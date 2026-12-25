@@ -46,7 +46,7 @@ export function selectedNothing(log) {
     return log.includes('No test files found');
 }
 
-const hexOf =bytes => Buffer.from(bytes).toString('hex').slice(0, MAX_HEX_CHARS);
+const hexOf = bytes => Buffer.from(bytes).toString('hex').slice(0, MAX_HEX_CHARS);
 
 /** Each byte array fast-check printed as a counterexample, as hex; else the line's text as hex. */
 export function counterexamples(log) {
@@ -118,7 +118,9 @@ function main(argv) {
         writeFileSync(path.join(outDir, 'title'), report.title);
         writeFileSync(path.join(outDir, 'body'), report.body);
     } else {
-        throw new Error('usage: fuzz-night.mjs seed [<override>] | runs [<override>] | report <seed> <log> <out dir>');
+        throw new Error(
+            'usage: fuzz-night.mjs seed [<override>] | runs [<override>] | report <seed> <log> <out dir>',
+        );
     }
 }
 

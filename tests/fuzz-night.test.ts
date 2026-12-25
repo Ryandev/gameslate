@@ -19,11 +19,15 @@ describe('the nightly property run', () => {
         // vitest's filter is plain text: a file is selected when its path includes it
         const filter = workflow.match(/vitest run --reporter=verbose (\S+) >/)?.[1];
         expect(filter).toBeDefined();
-        const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
-            cwd: ROOT,
-            encoding: 'utf8',
-            maxBuffer: 1 << 26,
-        })
+        const files = execFileSync(
+            'git',
+            ['ls-files', '--cached', '--others', '--exclude-standard'],
+            {
+                cwd: ROOT,
+                encoding: 'utf8',
+                maxBuffer: 1 << 26,
+            },
+        )
             .split('\n')
             .filter(f => f !== '');
         const selected = files.filter(f => f.includes(filter ?? '\0'));
@@ -122,7 +126,13 @@ describe('the nightly property run', () => {
         try {
             execFileSync(
                 'node',
-                [path.join(ROOT, 'tools/fuzz-night.mjs'), 'report', '1', log, path.join(dir, 'out')],
+                [
+                    path.join(ROOT, 'tools/fuzz-night.mjs'),
+                    'report',
+                    '1',
+                    log,
+                    path.join(dir, 'out'),
+                ],
                 { stdio: 'pipe' },
             );
         } catch (e) {
