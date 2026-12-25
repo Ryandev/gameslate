@@ -479,6 +479,28 @@ describe('PluginInstaller: updates', () => {
         expect(info()?.wants).toEqual([]);
     });
 
+    it('FILES-30: an update held with the old-form key of a */ line still waits for the yes, and the yes installs it', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'], files: ['*.cdi'] });
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'], files: ['*.cdi', '*/*.gdi'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        /* the record as an older core wrote it: the line's key without the mark */
+        const file = path.join(root, STATE_FILE);
+        const text = fs.readFileSync(file, 'utf8');
+        const old = text.replace(',\\"wide\\"]', ']');
+        expect(old).not.toBe(text);
+        fs.writeFileSync(file, old);
+        const again = s.make();
+        await again.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        const update = again.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(update?.automatic).toBe(false);
+        expect(update?.wants.map(w => w.key)).toEqual(['files:["~/Games/Demo","*/*.gdi","wide"]']);
+        await again.update('demo', update?.sha256 ?? '');
+        expect(versionOn()).toBe('1.1.0');
+    });
+
     it('FILES-07: a damaged record of allowed files fails the check and refuses an install before it changes anything', async () => {
         const s = setup();
         const installer = await installLatest(s, { folders: ['~/Games/Demo'] });

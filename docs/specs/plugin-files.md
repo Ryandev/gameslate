@@ -296,18 +296,27 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   marks, and spaces, `_`, `.`, `-`, `(`, `)`, `[`, `]`, `'`, `,`, `&`, `!` and `+`; starting with
   a letter, a digit, `_`, `(` or `[` (so never `.`, `..` or `-x`); at most 128 characters; no
   space or `.` at the end; no control, format (bidi, zero-width) or separator character other
-  than the space; and not a name Windows opens as a device (`nul`, `con`, `com1`, also with an
+  than the space, and no default-ignorable one (U+3164, a variation selector: invisible in a
+  name); and not a name Windows opens as a device (`nul`, `con`, `com1`, also with an
   extension or a space before it). Any other character (`/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`,
   `|`, `~`, `#`) leaves the folder out, not a reason to refuse the others. The reach is the
   real folder's name only: what a manifest may write stays FILES-02's.
 - **FILES-28** What FILES-25 refuses is refused for these names too: a link is never followed,
-  the folder rule judges each folder, and the folder and file limits count them. By FILES-27 a
+  the folder rule judges each folder, and the folder and file limits count them. Every folder
+  FILES-27 reaches counts toward the 256 of FILES-25, whether or not it holds a declared file: a
+  location with more than 256 such folders is refused whole, where before only plain names
+  counted (a release-named folder per game rarely comes near it). By FILES-27 a
   name cannot lead outside the picked folder, and each file is still checked where it is opened.
 - **FILES-29** A yes given before FILES-27 doesn't cover a `*` folder part: the pattern's text
   is the same but it reaches more folders, so a `*/` grant carries a mark
   (`folderNames: "wide"`) and one accepted without it is asked again, in FILES-06's words
   _(the maintainer's pick, 2026-12-25, #551; decided here, for review)_. Other grants are
-  unchanged.
+  unchanged. A page opened before the deploy still sends the unmarked form, which the daemon
+  refuses as changed: the sentence it shows says to reload the page.
+- **FILES-30** An update already held when FILES-29 came in stores a `*` folder line under the
+  unmarked key. Such a line is still asked, as the marked line, and the update neither installs
+  by itself nor is counted allowed; only a line the player has allowed (or the manifest no longer
+  wants) leaves it, and the yes to the marked line installs it.
 
 ## Tests
 
@@ -350,7 +359,8 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
 - **FILES-27..29:** `files.test.ts` (`isReachableFolderName`, a row per kind of name),
   `input-folders.test.ts` ("Sonic Adventure (USA)/disc.gdi" and its tracks handed; `.hidden`, a
   link, a newline, a bidi control, `nul`, a long name not) and `file-grants.test.ts` (the mark;
-  an old yes asks again).
+  an old yes asks again); **FILES-30:** `installer.test.ts` (a held update with the unmarked
+  key stays held and its yes installs it).
 - **FILES-24..26:** `input-folders.test.ts` (a disc folder per game: only the named types,
   with the folder in each name; no top-level file, link, hidden, odd-named or deeper folder;
   a refused folder left out; the file limit across folders; the checked folders) and the

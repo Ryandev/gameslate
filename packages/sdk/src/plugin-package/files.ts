@@ -21,7 +21,8 @@ export const MAX_FILE_GRANTS = 500;
 
 /* a subfolder as `subfolders` takes it: a plain name not starting with `.` */
 const FOLDER_PART = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
-/** The folder part that stands for any one plainly-named subfolder of the picked folder
+/** The folder part that stands for any one real subfolder of the picked folder whose
+ * name FILES-27 reaches (a release's name, "Sonic Adventure (USA)", as well as a plain one)
  * (FILES-24): `*` whole, never a part of a name (`d*` is refused). */
 export const ANY_SUBFOLDER = '*';
 
@@ -106,8 +107,10 @@ export const MAX_REACHED_FOLDER_NAME = 128;
 
 /* A real folder's name: a letter, digit, `_`, `(` or `[` first (never `.`, `..` or `-x`), then
  * letters, digits, combining marks, and the space and punctuation a release's name uses. Nothing
- * else: no separator, control, bidi or zero-width character, no `~` or `:` (FILES-27). */
-const REACHED_NAME = /^[\p{L}\p{N}_([][\p{L}\p{N}\p{M}_.\-()[\]',&!+ ]*$/u;
+ * else: no separator, control, bidi or zero-width character, no default-ignorable one (U+3164,
+ * a variation selector: invisible in a name), no `~` or `:` (FILES-27). */
+const REACHED_NAME =
+    /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}_([][\p{L}\p{N}\p{M}_.\-()[\]',&!+ ]*$/u;
 /* the devices Windows opens by name, also with a superscript digit (`COM¹`) */
 const REACHED_DEVICE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 
