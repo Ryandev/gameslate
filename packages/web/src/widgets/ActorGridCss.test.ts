@@ -33,4 +33,13 @@ describe('the enemy grid’s stylesheet', () => {
         expect(rule('.actor-tile-btn')).toContain('align-self: stretch');
         expect(rule('.actor-tile')).toContain('display: flex');
     });
+
+    it('QUEST-95: on a phone the tick leaves the name’s line, small on the picture’s corner', () => {
+        const at = css.indexOf('@media (max-width: 699px) {\n    .actor-tile-label');
+        expect(at).toBeGreaterThan(0);
+        const phone = css.slice(at, css.indexOf('\n}\n', at));
+        expect(phone).toContain('display: block');
+        expect(phone).toContain('position: absolute');
+        expect(phone).toContain('scale(0.7)');
+    });
 });

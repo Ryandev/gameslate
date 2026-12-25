@@ -5761,6 +5761,21 @@ select {
 .actor-tile-label .unknown-mark {
     flex: none;
 }
+/* QUEST-95: on a phone the label is about 65px, so a tick beside the name would break ordinary
+ * names mid-word: it is small, on the picture's corner, out of the name's line */
+@media (max-width: 699px) {
+    .actor-tile-label {
+        display: block;
+    }
+    .actor-tile-label .guide-mark,
+    .actor-tile-label .unknown-mark {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        transform: scale(0.7);
+        transform-origin: top right;
+    }
+}
 .actor-details-name {
     margin: 0 0 6px;
     font-size: 15px;

@@ -209,3 +209,6 @@
 - **QUEST-94** Where "?" tiles show what is kept back, "Not met yet: N" is not said again; "Not
   tracked: N" stays, as the tiles do not tell the two apart. The one-column list keeps both.
   With a chip held the "?" tiles stay out (QUEST-63), so an unmet enemy is not marked as in "Bosses".
+- **QUEST-95** On a phone (under 700 px) the tick or ring is small and on the picture's corner, out
+  of the name's line, so an ordinary name stays whole ("Merman" with its tick on one line); on a
+  wider screen it stays beside the name (QUEST-93).
