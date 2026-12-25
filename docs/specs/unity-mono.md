@@ -37,7 +37,8 @@ own (native) memory, so a pack could place only what happens to note its positio
 
 - **`readUnityPlaces(memory, found.native, objects)`** (sdk 0.34.0) takes the managed addresses of
   components (scripts, enemies, controllers) and says of each: `at`, with x, y and z in the scene;
-  `destroyed`; or `unread`, with why, which is "not now". For an engine it doesn't know it is `refused`.
+  `destroyed`; or `unread`, with why, which is "not now": the plugin calls `refreshMappings` then, as
+  for any pointer it follows. For an engine it doesn't know it is `refused`.
 - **The way there:** the object's `m_CachedPtr`, its GameObject, the first of its components (always
   the transform), the tree of transforms it is in and its number there. A tree keeps three lists by
   that number: each one's place in its parent, its parent's number, and the transform itself. The
@@ -116,7 +117,7 @@ own (native) memory, so a pack could place only what happens to note its positio
 
 - **MONO-18** A `found` answer says where the engine keeps things only for a build of Unity GameSlate
   has a layout for, by the build id of the file that holds the engine. For another it says why not,
-  naming the file and the build id; no nearby layout is tried, and the classes are answered as ever. On a
+  naming the file and the build id; no nearby layout is tried, and the classes are answered as ever. While that file can't be read yet the whole answer is `waiting`, as for the other files a lookup needs. On a
   core that says nothing of it, asking for places is `refused` too.
 - **MONO-19** Each layout, and the sum itself, agree with that engine's own code: its functions, run on
   objects of ours, say the same places. _Held by a test run by hand with the engine
@@ -127,7 +128,7 @@ own (native) memory, so a pack could place only what happens to note its positio
   fails, with no GameObject, whose number the tree gives another transform, whose way there changed
   while it was read, or whose place is no finite number. The others in the call are still told.
 - **MONO-22** A call ends: at most 4,096 reads, 32 parents, and parents that go round are left at the
-  first repeat. Past the reads, what is left is `unread`, and says to ask for fewer.
+  first repeat. Past the reads, every object not answered yet is `unread`, and says to ask for fewer: about 186 objects three parents deep fit.
 
 ### What is said
 
@@ -266,7 +267,7 @@ programs).
   | The layout's 12 numbers | core to plugin | the core: constants, the same for every player |
   | The reason for none | core to plugin | the core's words, a file name from the core's list, a build id |
 
-  Nothing goes to the plugin's log, a report or off the PC by it. The places are the game's own numbers,
+  The plugin's log can gain one fixed line of the core's ("waiting for UnityPlayer.so to be readable"); nothing goes to a report or off the PC by it. The places are the game's own numbers,
   and leave the sandbox only in the state a plugin already sends. Its own bounds (MONO-22) guard
   against a misread, not a hostile plugin: that one is held by the read budget and the sandbox's clock, as before.
 - **A nested class is no wider reach**: it is in the same process, listed in the same table, and
@@ -288,6 +289,13 @@ programs).
   in one call, within microseconds, so a frame drawn in between can put it a frame's step off.
   One case is left: an object given a new parent keeps its place by the game
   writing two things, and a read that falls between the two and ends before the second would mix them.
+- **Seen in the running game** (2026-12-25, a copy of Blasphemous with no Steam, network or saves, a
+  recipe of presses written beforehand): the player's native place against the controller's own
+  `m_prevPos`, five times a second through two rooms. Standing still they agree to about 0.01 units,
+  walking to 0.1 and jumping to 0.2, as the field is the step before. At a doorway they were 0.8 apart
+  in six samples, both standing still, and agreed again after: most likely the game stands the
+  player on the door's mark without the controller. No enemy with such a field was met, so an
+  enemy's place has no second witness yet.
 - **Not built:** a GameObject's own address (ask for one of its components), whether an object is switched
   on, rotations, and what a UI element's place means on screen.
 - **Not built:** structs by name, Windows and Proton games (a PE library), IL2CPP

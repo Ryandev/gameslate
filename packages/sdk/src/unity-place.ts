@@ -46,7 +46,7 @@ export type UnityPlace =
     | { readonly kind: 'at'; readonly at: readonly [number, number, number] }
     /** the game has destroyed it (or never gave it an engine half) */
     | { readonly kind: 'destroyed' }
-    /** not now: the next poll may tell */
+    /** not now. Call `refreshMappings()`: the game may have mapped more memory; the next poll may tell */
     | { readonly kind: 'unread'; readonly why: string };
 
 export type UnityPlaces =
@@ -60,7 +60,7 @@ export const MOST_PLACE_READS = 4096;
 /** Past any object's depth: a chain this long is a misread. */
 export const MOST_PLACE_PARENTS = 32;
 
-const NO_MEMORY = 'memory that is no longer there';
+const NO_MEMORY = "memory that can't be read now";
 const TOO_MANY = 'too many reads for one call: ask for fewer objects';
 const CHANGED = 'something of its scene that changed while it was read';
 const NOT_ON_AN_OBJECT = 'no component of a GameObject';
@@ -360,7 +360,8 @@ class PlaceReader {
 /**
  * Where each object stands, by its managed address: a component (a script, an enemy, a controller),
  * not a GameObject. `native` is `MonoFound.native`. One object that can't be told now is `unread`,
- * and says nothing of the others. Ask for all of a poll's objects in one call: it is about
+ * and says nothing of the others; call `memory.refreshMappings()` then, as for any pointer you
+ * follow. Past `MOST_PLACE_READS` every object left is `unread`, not only the last ones. Ask for all of a poll's objects in one call: it is about
  * `13 + parents` crossings of the sandbox however many there are.
  */
 export function readUnityPlaces(

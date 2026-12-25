@@ -204,7 +204,7 @@ describe('MONO-21: never a wrong place', () => {
             expect(which, `read ${n}`).toBeGreaterThanOrEqual(0);
             expect(places[which]).toEqual({
                 kind: 'unread',
-                why: 'memory that is no longer there',
+                why: "memory that can't be read now",
             });
             expect(places[1 - which]).toEqual([RIGHT[0], RIGHT[3]][1 - which]);
             failed[which] = (failed[which] ?? 0) + 1;
