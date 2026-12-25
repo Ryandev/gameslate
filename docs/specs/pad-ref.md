@@ -66,7 +66,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
 - **PADREF-21** The words a row's `when` may hold are a closed list, the same for every pack:
   held, tapped twice, tapped fast, in the air, flying, in water, with a direction, standing still,
   running, crouching, aiming, in battle, in a menu, holding something, at the right spot, pressed
-  in. A word outside it is refused.
+  in, pressed again (PADREF-36). A word outside it is refused.
 - **PADREF-22** A row's `short` is a few words (40 characters at most); a longer one is refused.
 - **PADREF-23** A row's `when` is a list of 1 to 3 of those words, none twice: a move can be held
   and with a direction. A bare word, an empty list, four words or a repeated word is refused.
@@ -82,3 +82,26 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
   refuses a row whose label is only its button's name and that has no `short`.
 - **PADREF-27** A group's id in `buttons` or `with` (the N64's `C`) is all the group's buttons,
   and the pack check accepts it where the pad has that group.
+- **PADREF-33** A row takes `needs` (1 to 6 item ids): what a move takes, **all** of them (swimming
+  takes three relics); a move with another way is another row. The pack check refuses an item the
+  catalogue lacks, as an entry's `needs`. A row with `needs` is no button's plain use (PADREF-38).
+- **PADREF-34** A row takes `revealWhen`, a condition, as an entry does: until it holds the row is
+  withheld, neither shown nor counted nor on its button (PADREF-07), whichever the spoiler level.
+  The pack check reads it like any condition. `padUses` takes a view of each row for it.
+- **PADREF-35** A row takes `also`: 1 to 4 plain needs that are not collected things ("a shield in
+  that hand", "MP", "deep water"), each 1 to 40 characters. They are always shown and never a
+  spoiler. A row with `also` is no button's plain use (PADREF-38).
+- **PADREF-36** A row's `when` takes one word more: "pressed again" (a second jump, changing
+  back).
+- **PADREF-37** A row takes `sequence`: 1 to 8 steps of the motion before the press in `buttons`,
+  drawn as an entry's `sequence` is. A row's step is one of `a`, `up`, `down`, `left`, `right`,
+  `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` (the last six relative to
+  the way the player faces; case ignored), the one vocabulary the web draws as arrows; another
+  word is refused for a row. An entry's `sequence` is left as it was (any word: a pack may name
+  a note the web prints as text). The pack check refuses a row with `sequence` and no `buttons`.
+- **PADREF-38** A row with `needs` or `also` is never a button's plain use (PADREF-13).
+- _PADREF-39 (not built: the drawing) A row's `needs` are named as far as the spoiler setting
+  allows, as anywhere else: a needed item not found is "?" when hidden. `also` is shown at every
+  level._
+- _PADREF-40 (not built: the drawing) A use shows its `sequence` as arrows before its button, and
+  its `needs` and `also` on its line in the box under the pad._

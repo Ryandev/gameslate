@@ -72,6 +72,8 @@ describe('a Ref row on the pad: the contract', () => {
             entryId: 'e',
             entryTitle: 'e',
             label,
+            needs: [],
+            also: [],
             detail: '',
             text: label,
             with: [],
