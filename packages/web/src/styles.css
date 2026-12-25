@@ -4448,6 +4448,22 @@ select {
     color: var(--muted);
 }
 
+/* the strip that holds the level bar wraps, the bar going to a line of its own where its text would
+ * run out of the card (ITEMS-55) */
+.vitals-strip.has-level {
+    flex-wrap: wrap;
+    row-gap: 8px;
+}
+
+.vitals-strip.has-level > .vital:not(.level-bar) {
+    flex: 1 1 140px;
+}
+
+.vitals-strip.has-level > .level-bar {
+    flex: 1 1 auto;
+    min-width: max-content;
+}
+
 .vital {
     flex: 1;
     min-width: 0;
@@ -4482,6 +4498,181 @@ select {
     min-width: 3ch;
     text-align: right;
     font-variant-numeric: tabular-nums;
+}
+
+/* The level bar (MAP-123, ITEMS-55): a slim track and "320 to level 14", in the strip and on the Map */
+.level-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.level-bar-track {
+    flex: 1;
+    min-width: 40px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.level-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent, var(--magic));
+}
+
+.level-bar-text {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* In the Map's top bar, a row of its own after the area name, so nothing lies over it (MAP-130);
+ * taps pass through to the map */
+.map-bar-top > .map-status-bars {
+    flex: 0 0 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    pointer-events: none;
+}
+
+.map-level-bar {
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+    padding: 3px 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.boss-bars {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* readable at arm's length: name 16 px or more, bar 12 px or more (MAP-121); one row a boss (MAP-130) */
+.boss-bar {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(48px, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 5px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid var(--border);
+    color: var(--ink);
+}
+
+.boss-bar-name {
+    min-width: 0;
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.boss-bar-amount {
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    /* with no bar the amount takes the rest of the row, at its end */
+    grid-column: -2 / -1;
+    justify-self: end;
+}
+
+.boss-bar-track {
+    height: 12px;
+    border-radius: 6px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.boss-bar-fill {
+    display: block;
+    height: 100%;
+    background: #c4495d;
+}
+
+/* The chips and search above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
+.actor-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.actor-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.actor-chip {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.actor-chip[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+}
+
+.actor-chip:focus-visible,
+.actor-search:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.actor-search {
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+}
+
+/* A hurt enemy's thin bar under its pin (MAP-120) */
+.enemy-health {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 2px);
+    width: 28px;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 35%, var(--surface));
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.enemy-health-fill {
+    display: block;
+    height: 100%;
+    background: #c4495d;
 }
 
 /* The once-per-origin offer to move from an IP address to the .local name (hostSwitch.ts): at the

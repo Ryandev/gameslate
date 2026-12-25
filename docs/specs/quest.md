@@ -88,7 +88,7 @@
   many rows (ipad landscape)")_
 - **QUEST-20** A pack's Ref list of enemies may name its filters: each a kind (boss or not, area)
   with its own choices, each choice a chip. The list stays one list; a pack that names none
-  reads as before. (The chips are not built: the web half of #458.) _(#458, the maintainer,
+  reads as before. The chips are drawn above the list (QUEST-23). _(#458, the maintainer,
   2026-12-24: "how about a filter under enemies instead, in case we want different filters later
   like by area etc")_
 - **QUEST-21** An enemy's facts may say which choices of which filters it is in, several choices
@@ -97,5 +97,19 @@
   the pack check reports, never drawn as if it were fine. _(#458)_
 - **QUEST-22** A filter's choice may be held back by a condition (an area not reached), so below
   the "Everything" spoiler setting it is not offered before then; a condition naming something the
-  pack doesn't declare is reported by the pack check. (Holding it back in the app is not built:
-  the web half of #458.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
+  pack doesn't declare is reported by the pack check. (QUEST-24 holds it back.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
+- **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All", then each
+  filter's choices, one row for each kind of filter. Choosing one narrows the list to the enemies in it;
+  choices of different kinds combine (both must hold), and "All" in a row clears that kind. The
+  choice is kept while the page is open, not after a reload. A filter whose area starts "here"
+  (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
+  search box over the names the player may see narrows the list too. When nothing is left the
+  list says why: which filters and words are on. The line of how many are "Not met yet" and "Not
+  tracked" (the whole list's, as it is without any chip) is drawn only while no chip is held and
+  no search is typed; it is never counted from the chips. _(#458, the maintainer, 2026-12-24;
+  the lead's review: a whole list's number under a filtered one reads as a mistake)_
+- **QUEST-24** Below "Everything", a choice whose `revealWhen` is not met is not offered as a
+  chip, and one chosen before is let go when it is no longer offered; a search matches only names
+  the list would show (never a name it keeps back). A filter no entry of the loaded file has a
+  value for (a list built before the filter existed) is not drawn and not held, so
+  `startsOnHere` cannot empty the list; "All" is the state of a filter not drawn. _(#458)_

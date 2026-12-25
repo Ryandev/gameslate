@@ -3,6 +3,7 @@ import type { CustomMapPin, EnemyActor, MapLandmark, PinDoneWord } from '@gamesl
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
+import { hurtFill } from './enemyHealth.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
@@ -116,6 +117,8 @@ export function LiveActorPin(props: {
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
     const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
+    /* only an enemy's health is drawn: an NPC carries none (MAP-120) */
+    const fill = kind === 'enemy' ? hurtFill(actor.health) : null;
     return (
         <button
             type="button"
@@ -155,6 +158,11 @@ export function LiveActorPin(props: {
                         />
                     )}
                 </GlyphToken>
+            )}
+            {fill !== null && (
+                <span className="enemy-health" aria-hidden="true" data-testid="enemy-health">
+                    <span className="enemy-health-fill" style={{ width: `${fill * 100}%` }} />
+                </span>
             )}
             <span className="landmark-tag">{actor.label}</span>
         </button>

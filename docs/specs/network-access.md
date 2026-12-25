@@ -171,7 +171,7 @@ address.
   cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
   is over it as it is sent, and drains); until then it is sent nothing, and once its queue is down
   to 64 KiB (NETWORK-26) it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
-  queue is over the line. A trail from a screen has at most 200 waypoints, and the trail's and the
+  queue is over the line or while it is skipped (NETWORK-26). A trail from a screen has at most 200 waypoints, and the trail's and the
   spotlight's labels and ids are bounded as a state's are, so the budget of messages also bounds
   what the daemon queues. The bound is per screen: the daemon's most is that times the sockets it
   allows.
@@ -196,6 +196,14 @@ address.
 - **NETWORK-28** When a file is cut to the bounds (NETWORK-25) and a copy `.over-cap` is already
   there, a different file is kept as `.over-cap.1`, `.2`, ... (at most 20 copies, then the log says
   it was not kept), and one the same as a copy is not kept twice, so the log's "kept" is true. _(#299.)_
+- **NETWORK-29** A pins file (`completed-pins.json`, `custom-pins.json`) that is there but can't be
+  parsed or fails its schema is not read as empty and then written over: it is first kept beside
+  itself as `.unreadable` (a different file as `.unreadable.1`, `.2`, ... as for the guides, and
+  one the same as a copy not twice), and the log says so. With 20 copies kept already the start
+  fails, naming the file. A first run, with no file, keeps nothing. _(#464: after a power cut the
+  next save would have lost every note.)_
+- **NETWORK-30** A done mark that isn't kept is answered with the marks that are, as a refused note
+  is answered with the notes, except to a skipped screen (NETWORK-26). _(#464.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's

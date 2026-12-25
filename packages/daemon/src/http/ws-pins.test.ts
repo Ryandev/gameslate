@@ -202,6 +202,42 @@ describe('pins over the socket', () => {
         }
     });
 
+    it('NETWORK-30: a refused mark is not answered to a skipped screen', async () => {
+        const s = await serve(['real-game']);
+        const a = await skippedScreen(s);
+        const before = a.sends.mock.calls.length;
+        try {
+            a.ws.send(
+                JSON.stringify({ type: 'pin:done', gameId: 'made-up', pinKey: 'k', done: true }),
+            );
+            a.ws.send(markDone);
+            await vi.waitFor(() => expect(s.host.store.completedPins).toHaveProperty('real-game'));
+            expect(s.host.store.completedPins).not.toHaveProperty('made-up');
+            expect(a.sends.mock.calls.length).toBe(before);
+        } finally {
+            a.ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-30: a refused mark is answered with the marks that are kept', async () => {
+        const s = await serve(['real-game']);
+        const a = await s.screen('pc');
+        try {
+            a.ws.send(
+                JSON.stringify({ type: 'pin:done', gameId: 'made-up', pinKey: 'k', done: true }),
+            );
+            await vi.waitFor(() => expect(a.sent('ui:completedPins')).toBe(1));
+            expect(a.sent('ui:customPins')).toBe(0);
+            expect(JSON.stringify(a.told.find(m => m.type === 'ui:completedPins'))).not.toContain(
+                'made-up',
+            );
+        } finally {
+            a.ws.terminate();
+            s.close();
+        }
+    });
+
     it('NETWORK-26: a refused note is not answered to a skipped screen', async () => {
         const s = await serve(['real-game']);
         const a = await skippedScreen(s);

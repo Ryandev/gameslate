@@ -61,6 +61,43 @@ describe('the map build in the notification area', () => {
     });
 });
 
+describe('a failed build in the notification area, on every tab the Map included', () => {
+    it("MAP-119: gives the first part's reason and says the maps shown are the earlier ones", () => {
+        const t = render(
+            <MapsBuildToast
+                job={job({
+                    state: 'failed',
+                    failed: 34,
+                    built: 0,
+                    earlierMaps: true,
+                    failures: [{ label: 'Picture', error: 'a webp image, but png' }],
+                })}
+            />,
+        );
+        expect(t.text()).toContain(
+            'The maps could not be built: Picture: a webp image, but png (and 33 more). ' +
+                'The maps shown are from the earlier build.',
+        );
+    });
+});
+
+describe('a failed build that left no earlier maps shown', () => {
+    const toast = (over: Partial<JobStatus>) =>
+        render(
+            <MapsBuildToast job={job({ state: 'failed', built: 0, failed: 5, ...over })} />,
+        ).text();
+
+    it('MAP-119: a first build, or one that built some parts, does not say the earlier maps are shown', () => {
+        for (const over of [{ earlierMaps: false }, {}, { earlierMaps: true, built: 2 }]) {
+            expect(toast(over)).toContain('The maps could not be built: 5 of 38 parts failed.');
+            expect(toast(over)).not.toContain('earlier build');
+        }
+        expect(toast({ earlierMaps: true })).toContain(
+            'The maps shown are from the earlier build.',
+        );
+    });
+});
+
 describe('the toast for the game on screen', () => {
     const plugins = (j: object | null) => ({
         plugins: [],
