@@ -128,6 +128,36 @@ describe('PADREF-02: a tap on a button lights it and opens all its uses in one b
         }
     });
 
+    it('PADREF-74: scrolls to a box whose top is in view but whose end is below the screen', () => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        const at = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+        try {
+            const h = window.innerHeight;
+            at.mockReturnValue(new DOMRect(0, h - 300, 300, 400));
+            const r = board(MOVES, { width: PHONE });
+            tap(r, '[data-label="Z"]');
+            expect(scroll).toHaveBeenCalledTimes(1);
+        } finally {
+            at.mockRestore();
+        }
+    });
+
+    it('PADREF-74: leaves a box taller than the screen with its top where it is', () => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        const at = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+        try {
+            const h = window.innerHeight;
+            at.mockReturnValue(new DOMRect(0, 100, 300, h + 400));
+            const r = board(MOVES, { width: PHONE });
+            tap(r, '[data-label="Z"]');
+            expect(scroll).not.toHaveBeenCalled();
+        } finally {
+            at.mockRestore();
+        }
+    });
+
     it('fades the other labels while one is tapped, in the muted ink', () => {
         const r = board();
         tap(r, '[data-label="A"]');
@@ -313,6 +343,26 @@ describe('PADREF-60: a tap on another label of the open group moves on, it does 
         expect(box(r)).not.toBeNull();
         tap(r, `[data-label="${keys[1]}"]`);
         expect(box(r)).toBeNull();
+    });
+});
+
+describe('PADREF-74: a second label of the open group brings the box into view too', () => {
+    it('scrolls again when the next C label is tapped and the box is off the screen', () => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        const at = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+        try {
+            at.mockReturnValue(new DOMRect(0, 5000, 300, 200));
+            const r = board();
+            const keys = [...r.container.querySelectorAll('.pad-label')]
+                .map(l => l.getAttribute('data-label') ?? '')
+                .filter(k => k.startsWith('c'));
+            tap(r, `[data-label="${keys[0]}"]`);
+            tap(r, `[data-label="${keys[1]}"]`);
+            expect(scroll).toHaveBeenCalledTimes(2);
+        } finally {
+            at.mockRestore();
+        }
     });
 });
 

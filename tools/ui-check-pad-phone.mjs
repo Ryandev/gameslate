@@ -17,10 +17,13 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import {
     boxProblems,
+    boxInView,
     glyphProblems,
+    labelProblems,
     linesProblems,
     measureBox,
     measureGlyphs,
+    measureLabels,
     measureLines,
 } from './ui-check-pad-box.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
@@ -53,6 +56,12 @@ async function tapSet(page, where, failures) {
     if (n === 0) failures.push(`${where}: no label to tap`);
     for (let t = 0; t < n; t++) {
         await taps.nth(t).click();
+        /* the page scrolls smoothly: give it a moment before saying the end is off screen (PADREF-74) */
+        const seen = await page.waitForFunction(boxInView, undefined, { timeout: 4000 }).then(
+            () => true,
+            () => false,
+        );
+        if (!seen) failures.push(`${where} tap ${t + 1}: the box opens past the screen's end`);
         const box = await page.evaluate(measureBox);
         const problems = box
             ? [
@@ -60,6 +69,7 @@ async function tapSet(page, where, failures) {
                   ...boxProblems(box),
                   ...glyphProblems(await page.evaluate(measureGlyphs)),
                   ...linesProblems(await page.evaluate(measureLines)),
+                  ...labelProblems(await page.evaluate(measureLabels)),
               ]
             : ['no box'];
         for (const p of problems) failures.push(`${where} tap ${t + 1}: ${p}`);
@@ -82,9 +92,13 @@ async function checkWords(page, name, failures) {
 
 /** The pad at one size: both sets tapped, the words checked, a picture when asked. */
 async function checkSize({ browser, size, theme, sheet, script, shots }, failures) {
-    const page = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+    const page = await browser.newPage({
+        viewport: { width: size.width, height: size.height },
+        /* a headless page drops a smooth scroll; the player who asks for none gets none */
+        reducedMotion: 'reduce',
+    });
     await page.setContent(
-        `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style></head><body>` +
+        `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style><style>html,body{height:auto;overflow:auto}</style></head><body>` +
             `<div style="width:${size.card}px;margin:0 auto"><section class="ref-acc is-open"><div class="ref-acc-body" id="root"></div></section></div></body></html>`,
     );
     /* a game's pale page: the frame the theme sets on <html> and the colours its pages are cut from */

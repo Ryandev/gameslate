@@ -42,3 +42,14 @@ export function measureLines(): {
     plusFirst: boolean;
 }[];
 export function linesProblems(lines: ReturnType<typeof measureLines>): string[];
+
+export function measureLabels(): {
+    lit: boolean;
+    weight: number;
+    pill: boolean;
+    outerFrame: boolean;
+    innerFrame: boolean;
+}[];
+export function labelProblems(labels: ReturnType<typeof measureLabels>): string[];
+
+export function boxInView(): boolean;

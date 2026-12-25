@@ -237,25 +237,14 @@
     color: var(--pad-name);
     white-space: nowrap;
 }
-/* another button tapped: the rest step back but stay readable, so the colour is --muted, not a
- * fade (4.5:1 on the card) */
-.pad-label.is-faded,
-.pad-row.is-faded {
-    color: var(--pad-quiet);
-}
-.pad-label.is-faded .pad-label-name,
-.pad-label.is-faded .pad-label-more,
-.pad-row.is-faded .pad-label-name,
-.pad-row.is-faded .pad-label-more {
-    color: var(--pad-quiet);
-    background: transparent;
-}
-.pad-label.is-lit,
+/* another button tapped: the rest keep their ink, bold name and "+N more" pill (they were
+ * switched off, PADREF-72); the tapped one is the one with a frame, round its words only (PADREF-73) */
 .pad-row.is-lit {
     border-color: var(--pad-line-lit);
+    background: var(--pad-lit);
 }
-.pad-row.is-lit,
 .pad-label.is-lit .pad-label-words {
+    border-color: var(--pad-line-lit);
     background: var(--pad-lit);
 }
 .pad-label:focus-visible,
@@ -290,7 +279,8 @@
     gap: 2px;
     align-items: inherit;
     max-width: 100%;
-    padding: 2px 6px;
+    padding: 1px 5px;
+    border: 1px solid transparent;
     border-radius: var(--radius-xs);
     background: var(--pad-panel);
 }
@@ -448,12 +438,4 @@
 .pad-use-cap {
     font-style: italic;
     color: var(--muted);
-}
-
-/* on a pale page the faded labels keep the ink (4.5:1): they step back in weight instead */
-:is([data-frame='page'], .ref-manual)
-    .pad-board
-    :is(.pad-label, .pad-row).is-faded
-    .pad-label-name {
-    font-weight: 400;
 }

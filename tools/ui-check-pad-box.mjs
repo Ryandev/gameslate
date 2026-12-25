@@ -111,6 +111,46 @@ export function linesProblems(lines) {
         );
 }
 
+/** Runs in the page: how each label on the pad looks, tapped or not (PADREF-72, PADREF-73). */
+export function measureLabels() {
+    const clear = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+    return [...document.querySelectorAll('.pad-label')].map(l => {
+        const name = l.querySelector('.pad-label-name');
+        const more = l.querySelector('.pad-label-more');
+        const words = l.querySelector('.pad-label-words');
+        const outer = window.getComputedStyle(l);
+        const inner = words ? window.getComputedStyle(words) : null;
+        return {
+            lit: l.classList.contains('is-lit'),
+            weight: name ? Number(window.getComputedStyle(name).fontWeight) : 700,
+            pill: more ? !clear(window.getComputedStyle(more).backgroundColor) : true,
+            outerFrame: !clear(outer.borderTopColor) && parseFloat(outer.borderTopWidth) > 0,
+            innerFrame: inner
+                ? !clear(inner.borderTopColor) && parseFloat(inner.borderTopWidth) > 0
+                : false,
+        };
+    });
+}
+
+/** A label that looks switched off, or a frame wider than the words it is round. */
+export function labelProblems(labels) {
+    const out = [];
+    if (labels.some(l => l.weight < 600)) out.push('a label has lost its bold name');
+    if (labels.some(l => !l.pill)) out.push('a "+N more" has lost its pill');
+    if (labels.some(l => l.lit && l.outerFrame))
+        out.push("a tapped label's frame is its whole box, not its words");
+    if (labels.some(l => l.lit && !l.innerFrame))
+        out.push('a tapped label has no frame round its words');
+    return out;
+}
+
+/** Runs in the page: is the open box's end on the screen, or its top where it was (taller box)? */
+export function boxInView() {
+    const r = document.querySelector('.pad-box')?.getBoundingClientRect();
+    if (!r) return true;
+    return r.bottom <= window.innerHeight + 0.5 || (r.height > window.innerHeight && r.top >= -0.5);
+}
+
 /** What is wrong with the box: chips and words under 14 px or 4.5:1, off the screen, a leak. */
 export function boxProblems(m) {
     const problems = [];

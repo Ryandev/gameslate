@@ -8,7 +8,8 @@ import {
     type ReferenceRow,
     type SpoilerView,
 } from '@gameslate/sdk';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useBoxInView } from './useBoxInView.js';
 import { PadDrawing } from './PadDrawing.js';
 import { PadLabelButton, PadRow } from './PadLabelButtons.js';
 import { PadUseBox } from './PadUseBox.js';
@@ -23,7 +24,6 @@ import { useMeasuredWidth } from './useMeasuredWidth.js';
 /** a phone's pad runs past the card's padding, so it keeps its size on 360 px (PADREF-05) */
 const BLEED = 12;
 /** a box needs this much of its top in view to count as seen (px) */
-const HEAD_ROOM = 120;
 
 export interface PadPanelProps {
     /** the pad of every entry that names none; entries naming their own are sets (PADREF-25) */
@@ -65,15 +65,7 @@ function SetView({
     const tap = (id: string, from: string) =>
         setPick(pick?.id === id && pick.from === from ? null : { id, from });
     const openId = open?.id;
-    useEffect(() => {
-        const el = box.current;
-        if (openId === undefined || !el || typeof el.scrollIntoView !== 'function') return;
-        /* a box whose top is already in view stays: a long box scrolled to its end took the pad
-         * out of sight (2026-12-25) */
-        const top = el.getBoundingClientRect().top;
-        if (top < 0 || top > window.innerHeight - HEAD_ROOM)
-            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, [openId]);
+    useBoxInView(box, openId !== undefined, pick);
     return (
         <div className={`pad-set is-${layout.mode}`}>
             <div className="pad-figure" style={{ width: layout.width, height: layout.height }}>

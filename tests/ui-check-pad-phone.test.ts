@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     boxProblems,
+    labelProblems,
     linesProblems,
     glyphProblems,
     shoulderProblems,
@@ -58,6 +59,17 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         expect(linesProblems([l]).join('|')).toContain('alone on its line');
         expect(linesProblems([{ ...l, plusFirst: true }]).join('|')).toContain('starts with "+"');
         expect(linesProblems([{ ...l, alone: 0 }])).toEqual([]);
+    });
+
+    it('PADREF-72, PADREF-73: names a faded label, a lost pill, and a frame round the whole box', () => {
+        const ok = { lit: false, weight: 700, pill: true, outerFrame: false, innerFrame: false };
+        expect(labelProblems([ok, { ...ok, lit: true, innerFrame: true }])).toEqual([]);
+        expect(labelProblems([{ ...ok, weight: 400 }]).join('|')).toContain('bold');
+        expect(labelProblems([{ ...ok, pill: false }]).join('|')).toContain('pill');
+        expect(
+            labelProblems([{ ...ok, lit: true, outerFrame: true, innerFrame: true }]).join('|'),
+        ).toContain('whole box');
+        expect(labelProblems([{ ...ok, lit: true }]).join('|')).toContain('no frame');
     });
 
     it('PADREF-65: names a letter that sticks out of its outline', () => {

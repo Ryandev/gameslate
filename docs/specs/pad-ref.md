@@ -231,3 +231,11 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-69** The "+" stays with the press before it, so a wrapped line never starts with it.
 - **PADREF-70** A use whose second line only repeats its picture ("Jump" over "Cross") leaves the line out.
 - **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six.
+- **PADREF-72** Tapping a button does not switch the other labels off: they keep their ink, their
+  bold name and the pill on "+N more"; the tapped one is told apart by its frame.
+- **PADREF-73** The tapped label's frame is round its words, not round the whole box its words sit
+  in (which was twice their width on an iPad).
+- **PADREF-74** A box that opens past the end of the screen is scrolled into view, as an item's
+  details are (ITEMS-05), also when the tap is on another label of the box that is already open; a
+  box taller than the screen is left with its top where it is. No smooth scroll for a player who
+  asks for reduced motion. _(the lead, #540: iPad on its side)_
