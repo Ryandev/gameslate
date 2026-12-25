@@ -16,3 +16,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-14** A new plugin repo has a `vitest.config.ts` setting `testTimeout` and `hookTimeout`
   to 30 000 ms, as the core's has since #248, so `yarn test` doesn't fail an ordinary test on
   vitest's 5 s default on a slow runner.
+- **TEMPLATE-15** `@gameslate/sdk/testing` exports `playAsNext`, the walk a plugin's tests use to
+  play a pack's walkthrough as the Next step (what Next shows, in order, and each held-back thing a
+  step's title names), so the template's next-step test and a pack's own tests import one copy.
+  Nothing a plugin's `live.ts` imports from `@gameslate/sdk` or `@gameslate/sdk/plugin` reaches it,
+  and the template's next-step test carries no copy of the walk.
