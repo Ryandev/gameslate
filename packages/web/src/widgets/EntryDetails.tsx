@@ -1,3 +1,4 @@
+import { evaluate } from '@gameslate/sdk';
 import type { EvaluationContext, GameState, ReferenceEntry } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { IconNoteBadge } from '../icons.js';
@@ -44,6 +45,12 @@ interface EntryDetailsProps {
  */
 export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
     const needs = entry.needs ?? [];
+    /* a row held back (PADREF-34) stays out until its reveal is met: unknown does not reveal */
+    const rows = (entry.rows ?? []).filter(
+        r =>
+            r.revealWhen === undefined ||
+            (state !== null && evaluate(r.revealWhen, state, ctx) === 'met'),
+    );
     return (
         <>
             <FactLines
@@ -68,9 +75,9 @@ export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
                     {n}
                 </p>
             ))}
-            {entry.rows && (
+            {rows.length > 0 && (
                 <div className="quickref-rows">
-                    {entry.rows.map(r => (
+                    {rows.map(r => (
                         <div key={r.label} className="quickref-row-item">
                             <span className="quickref-row-lbl">{r.label}</span>
                             <p className="quickref-row-detail">{r.detail}</p>

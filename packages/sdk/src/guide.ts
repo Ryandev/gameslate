@@ -9,7 +9,7 @@ import type { Condition, EvaluationContext } from './condition.js';
 import { PackConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
 import { PadIdSchema } from './pads/index.js';
-import { padProblems, ReferenceRowSchema } from './ref-pad.js';
+import { padProblems, ReferenceRowSchema, rowNeedRefs, rowRevealSites } from './ref-pad.js';
 import type { GameState } from './types.js';
 
 /*
@@ -337,6 +337,16 @@ function filterChoiceSites(sec: ReferenceSection): Site[] {
     );
 }
 
+/* the conditions an entry holds, rows included */
+function entrySites(where: string, e: ReferenceEntry): Site[] {
+    const own: Array<[string, Condition | undefined]> = [
+        [`${where}.when`, e.when],
+        [where, e.revealWhen],
+        [`${where}.done`, e.done],
+    ];
+    return [...own.flatMap(([w, c]): Site[] => (c ? [[w, c]] : [])), ...rowRevealSites(where, e)];
+}
+
 export function guideConditionSites(
     reference: ReferenceSection[],
     walkthrough: Walkthrough | undefined,
@@ -344,11 +354,8 @@ export function guideConditionSites(
     const sites: Site[] = [];
     for (const sec of reference) {
         if (sec.when) sites.push([`reference ${sec.id}.when`, sec.when]);
-        for (const e of sec.entries) {
-            if (e.when) sites.push([`reference ${sec.id}/${e.id}.when`, e.when]);
-            if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
-            if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
-        }
+        for (const e of sec.entries)
+            for (const site of entrySites(`reference ${sec.id}/${e.id}`, e)) sites.push(site);
         for (const site of filterChoiceSites(sec)) sites.push(site);
     }
     for (const ch of walkthrough?.chapters ?? []) {
@@ -373,6 +380,7 @@ export function guideItemReferences(
             const where = `reference ${sec.id}/${e.id}`;
             if (e.item) refs.push([`${where}.item`, e.item]);
             for (const n of e.needs ?? []) refs.push([`${where}.needs`, n]);
+            for (const ref of rowNeedRefs(where, e)) refs.push(ref);
         }
     }
     for (const ch of walkthrough?.chapters ?? []) {
