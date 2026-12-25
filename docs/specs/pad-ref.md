@@ -129,6 +129,16 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-40** A use shows its `sequence` as arrows before its button, and its `needs` and `also`
   on its line in the box under the pad (PADREF-41 to 46).
 
+- **PADREF-53** A row takes `withDirection` (#540): the way a held D-pad is held, one of `up`,
+  `down`, `left`, `right`, `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back`
+  (case ignored, handed to the web lowercased; `a` is not a direction). Castlevania's "Cross +
+  D-pad" is `down` on foot and `up` as the wolf. A held D-pad with no `withDirection` stays valid.
+- **PADREF-54** The pack check refuses a `withDirection` on a row whose `with` has no D-pad, and
+  one with no `with`; other `with` rules are unchanged. A word outside PADREF-53's is refused by
+  the schema.
+- **PADREF-55** A `PadUse` carries `withDirection` (lowercased) when its row has one, and leaves it
+  out when not, so the web can draw it.
+
 ## The web half: needs, motions and sets in the box (#540)
 
 The box under a tapped button is a component of its own (`PadPanel`: a pad, its entries, the spoiler
