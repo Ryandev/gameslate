@@ -29,6 +29,19 @@ const entries = [
         row('Slash', ['Square']),
         row('Fireball', ['Triangle'], { sequence: ['down', 'down-forward', 'forward'], also: ['Hearts'] }),
     ]),
+    ReferenceEntrySchema.parse({
+        id: 'sixty-four',
+        title: 'On the N64',
+        pad: 'n64',
+        rows: [
+            row('Swing', ['B']),
+            row('Talk, open, grab', ['A']),
+            row('Raise your shield', ['R']),
+            row('Lock on', ['Z']),
+            row('Walk or run', ['stick']),
+            row('Look', ['cup']),
+        ],
+    }),
     entry('bat', 'As a bat', [
         row('Flap', ['Cross']),
         row('Change back', ['Triangle'], { when: ['pressed again'] }),

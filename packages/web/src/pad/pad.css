@@ -13,6 +13,8 @@
     --pad-line-lit: var(--accent-text);
     --pad-soft: var(--accent-soft);
     --pad-edge: var(--border);
+    --pad-panel: transparent;
+    --pad-lit: var(--accent-soft);
     margin: 4px 0 10px;
     color: var(--pad-text);
 }
@@ -25,6 +27,15 @@
     --pad-line-lit: var(--page-ink);
     --pad-soft: color-mix(in srgb, var(--page-ink) 14%, transparent);
     --pad-edge: color-mix(in srgb, var(--page-ink) 55%, transparent);
+    /* the words sit on a panel of paper that is the ink's opposite (white for dark ink, black for
+     * light), tinted by the page: the ink keeps 4.5:1 on it wherever the page's gradient is dark,
+     * which the bare page's darker end does not (the Zelda ports' gold: 4.4:1) */
+    --pad-panel: color-mix(
+        in srgb,
+        oklch(from var(--page-ink) calc(1 - l) 0 0) 86%,
+        var(--page-top)
+    );
+    --pad-lit: color-mix(in srgb, var(--pad-panel), var(--page-ink) 16%);
 }
 .pad-svg,
 .pad-glyph {
@@ -122,6 +133,7 @@
     opacity: 0.45;
 }
 .pad-button.is-lit .pad-k-outline,
+.pad-button.is-lit .pad-k-hidden,
 .pad-button.is-lit .pad-k-inner {
     fill: var(--accent);
     stroke: var(--accent-text);
@@ -155,7 +167,7 @@
     font-size: 14px;
     line-height: 1.3;
     color: var(--pad-text);
-    background: transparent;
+    background: var(--pad-panel);
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     cursor: pointer;
@@ -222,7 +234,7 @@
 .pad-label.is-lit,
 .pad-row.is-lit {
     border-color: var(--pad-line-lit);
-    background: var(--pad-soft);
+    background: var(--pad-lit);
 }
 .pad-label:focus-visible,
 .pad-row:focus-visible,

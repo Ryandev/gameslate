@@ -29,6 +29,10 @@ const THEMES = [
     { name: 'dark card' },
     { name: 'lavender page', page: ['#b6bbea', '#8f95c9'] },
     { name: 'gold page', page: ['#d8c99a', '#a08a58'] },
+    /* the demo's Zelda ports' gold (the gradient's darker end is the hard one) and Perfect Dark's
+     * blue page, whose ink is light */
+    { name: 'ship gold page', main: true, page: ['#dcc88c', '#947b43'] },
+    { name: 'blue page, light ink', page: ['#0060bf', '#000050'], ink: '#fff8e6' },
 ];
 const SIZES = [
     { name: 'phone', width: 390, height: 844, card: 390 - 24 },
@@ -77,18 +81,22 @@ async function checkSize({ browser, size, theme, sheet, script, shots }, failure
     );
     /* a game's pale page: the frame the theme sets on <html> and the colours its pages are cut from */
     if (theme.page)
-        await page.evaluate(([top, bottom]) => {
-            const root = document.documentElement;
-            root.dataset.frame = 'page';
-            root.style.setProperty('--page-top', top);
-            root.style.setProperty('--page-bottom', bottom);
-        }, theme.page);
+        await page.evaluate(
+            ([top, bottom, ink]) => {
+                const root = document.documentElement;
+                root.dataset.frame = 'page';
+                root.style.setProperty('--page-top', top);
+                root.style.setProperty('--page-bottom', bottom);
+                if (ink) root.style.setProperty('--page-ink', ink);
+            },
+            [...theme.page, theme.ink],
+        );
     await page.addScriptTag({ content: script });
     await page.evaluate(() => window.mountPad(document.getElementById('root')));
     await page.waitForSelector('.pad-board');
     const sets = await page.locator('.pad-switch-btn').count();
-    if (sets !== 2)
-        failures.push(`${size.name} ${theme.name}: ${sets} sets in the switch, wanted 2`);
+    if (sets !== 3)
+        failures.push(`${size.name} ${theme.name}: ${sets} sets in the switch, wanted 3`);
     let measured = 0;
     for (let s = 0; s < sets; s++) {
         await page.locator('.pad-switch-btn').nth(s).click();
@@ -103,7 +111,10 @@ async function checkSize({ browser, size, theme, sheet, script, shots }, failure
     if (shots) {
         fs.mkdirSync(shots, { recursive: true });
         await page.screenshot({
-            path: path.join(shots, `i540-pad-${size.name}${theme.page ? '' : '-dark'}.png`),
+            path: path.join(
+                shots,
+                `i540-pad-${size.name}${theme.main ? '' : `-${theme.name.replaceAll(' ', '-').replaceAll(',', '')}`}.png`,
+            ),
             fullPage: true,
         });
     }

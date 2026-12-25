@@ -198,17 +198,14 @@ export function measurePad(index) {
                 bg: backdrop(el),
             }),
         ),
-        /* a letter drawn on a button is read against the button's own fill, not the page */
+        /* a letter on a button is read on the button's own fill (a lit hidden one's too), not the page */
         letters: [...svg.querySelectorAll('.pad-k-letter')].map(t => {
-            const fills = [...t.parentElement.querySelectorAll('.pad-k-outline, .pad-k-inner')]
-                .map(e => window.getComputedStyle(e).fill)
-                .filter(f => f !== 'none');
-            const body = window.getComputedStyle(svg.querySelector('.pad-body')).fill;
-            return {
-                what: `letter ${t.textContent}`,
-                fg: window.getComputedStyle(t).fill,
-                bg: fills[0] ?? body,
-            };
+            const f = e => window.getComputedStyle(e).fill;
+            const own = [
+                ...t.parentElement.querySelectorAll('.pad-k-outline, .pad-k-hidden, .pad-k-inner'),
+            ];
+            const bg = own.map(f).find(c => c !== 'none') ?? f(svg.querySelector('.pad-body'));
+            return { what: `letter ${t.textContent}`, fg: f(t), bg };
         }),
         faded: faded ? { fg: window.getComputedStyle(faded).color, bg: backdrop(faded) } : null,
         /* the lit label's own tint is under 16% of the accent: measured on the card behind it */
