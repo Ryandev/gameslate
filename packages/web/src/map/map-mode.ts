@@ -24,12 +24,33 @@ export function modeShown(modes: readonly MapMode[], picked: MapMode | undefined
     return picked && modes.includes(picked) ? picked : 'render';
 }
 
+/** The options with this mode picked; `preferRenderedMaps` goes beside it for an older app (MAP-212). */
+export const withMapMode = <T extends object>(
+    options: T,
+    mapMode: MapMode,
+): T & { mapMode: MapMode; preferRenderedMaps: boolean } => ({
+    ...options,
+    mapMode,
+    preferRenderedMaps: mapMode !== 'outline',
+});
+
 /**
  * Whether Hybrid's lines are drawn: in Hybrid, and flat. Tilted or turned they can't follow the
  * floor (the picture is then the mesh, standing up), so they are left out (MAP-213).
  */
 export const hybridLinesOn = (mode: MapMode, tiltedOrTurned: boolean): boolean =>
     mode === 'hybrid' && !tiltedOrTurned;
+
+/**
+ * Whether a mesh is drawn lighter and sharp (MAP-216): in Render or Hybrid, and only a mesh that
+ * is the floor's whole picture (no rendered picture of its own: Doom's). A pack that paints its
+ * own pictures lifts them itself, and its mesh, drawn when tilted, is left as it is.
+ */
+export const meshLifted = (base: {
+    hasMeshLayer: boolean;
+    renderedMapUrl: string | null;
+    mode: MapMode;
+}): boolean => base.hasMeshLayer && !base.renderedMapUrl && base.mode !== 'outline';
 
 /** The mode the bottom button goes to next, wrapping round the modes the level has. */
 export function nextMode(modes: readonly MapMode[], current: MapMode): MapMode {

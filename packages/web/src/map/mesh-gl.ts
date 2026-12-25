@@ -206,6 +206,7 @@ precision highp float;
 
 uniform sampler2D u_atlas;
 uniform vec2 u_atlas_size;
+uniform float u_gamma;
 
 varying vec2 v_uv;
 varying vec4 v_tile;

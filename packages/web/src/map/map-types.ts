@@ -22,6 +22,8 @@ import type { MapMode } from './map-mode.js';
 export interface MapOptions {
     /** the Map's mode (MAP-211); absent: Render */
     mapMode?: MapMode;
+    /** written beside `mapMode` (true but for Outline) so a device still on an older app shows what was picked; read only to follow that app's own pick (MAP-212) */
+    preferRenderedMaps?: boolean;
     enable3dGestures?: boolean;
     showUncollected: boolean;
     showSecrets: boolean;

@@ -1,6 +1,6 @@
 import type { MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
-import { ATLAS_FILTERS } from './mesh-look.js';
+import { gammaFor, magFilterFor } from './mesh-look.js';
 import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';
 
 /*
@@ -31,6 +31,8 @@ export interface MeshView {
     vbH: number;
     angles: Camera3DAngles;
     pivotY: number;
+    /** a flat textured mesh in Render or Hybrid: lighter and sharp close up (MAP-216) */
+    lifted?: boolean;
 }
 
 const MAX_DPR = 2;
@@ -108,8 +110,8 @@ export function uploadMesh(st: MeshGl, mesh: ParsedMeshData, key: string): void 
     gl.bindTexture(gl.TEXTURE_2D, st.tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data.atlasBitmap);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl[ATLAS_FILTERS.min]);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl[ATLAS_FILTERS.mag]);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     st.loadedKey = key;
@@ -184,6 +186,8 @@ function setViewUniforms(st: MeshGl, view: MeshView): void {
         Math.sin(pitchRad),
         Math.cos(pitchRad),
     );
+    gl.uniform1f(u('u_gamma'), gammaFor(view.lifted === true));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl[magFilterFor(view.lifted === true)]);
     gl.uniform1i(u('u_atlas'), 0);
     gl.uniform2f(u('u_atlas_size'), st.atlasW, st.atlasH);
 }

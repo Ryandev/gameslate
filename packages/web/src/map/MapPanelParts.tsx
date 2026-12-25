@@ -1,3 +1,4 @@
+import { withMapMode } from './map-mode.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
 import { useBaseMap } from './useBaseMap.js';
@@ -398,7 +399,7 @@ export function MapBottomBar({
                 setAngles={v.setAngles3d}
                 modes={base.modes}
                 mode={base.mode}
-                onChangeMode={mapMode => p.onChangeMapOptions({ ...p.mapOptions, mapMode })}
+                onChangeMode={mapMode => p.onChangeMapOptions(withMapMode(p.mapOptions, mapMode))}
                 follow={hudState.follow}
                 onToggleFollow={camera.toggleFollow}
                 zoomPct={hudState.zoomPct}

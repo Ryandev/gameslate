@@ -64,11 +64,20 @@ describe('MAP-213: Hybrid draws the Outline’s lines over the picture', () => {
         expect(drawn.every(p => p.style.fill === 'none')).toBe(true);
     });
 
+    it('MAP-217: with no picture to go over, Hybrid draws the lines alone: no fill, no height shading, no raw drawing', () => {
+        const { container } = base({ kind: 'vector', hybrid: true });
+        expect(container.querySelectorAll('.map-hybrid-lines')).toHaveLength(1);
+        expect(container.querySelector('.map-vector-svg:not(.map-hybrid-lines)')).toBeNull();
+        expect(container.querySelector('canvas, img')).toBeNull();
+        const fills = [...container.querySelectorAll('path')].map(
+            p => (p as SVGElement).style.fill,
+        );
+        expect(new Set(fills)).toEqual(new Set(['none']));
+    });
+
     it('MAP-213: no line in Render or Outline', () => {
         expect(base({ kind: 'rendered' }).container.querySelector('.map-hybrid-lines')).toBeNull();
-        expect(
-            base({ kind: 'vector', hybrid: true }).container.querySelector('.map-hybrid-lines'),
-        ).toBeNull();
+        expect(base({ kind: 'vector' }).container.querySelector('.map-hybrid-lines')).toBeNull();
     });
 
     it('MAP-213: a steady width on screen at any zoom, and a dark edge under each light line', () => {

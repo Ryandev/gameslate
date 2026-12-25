@@ -18,6 +18,9 @@ const EDGE_INK = 'var(--hybrid-edge, rgba(8, 12, 20, 0.85))';
 export const linesOverKind = (kind: BaseMapKind): boolean =>
     kind === 'rendered' || kind === 'rendered-cells' || kind === 'mesh';
 
+/** The kind with no picture, where the lines stand alone: the plan under its fills is not shown. */
+export const linesAlone = (kind: BaseMapKind): boolean => kind === 'vector';
+
 /**
  * The plan's stroked shapes of the cells the Outline draws whole (MAP-19): a cell it keeps back,
  * as fog or not at all, has no line here either.

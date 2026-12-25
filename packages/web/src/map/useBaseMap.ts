@@ -4,7 +4,7 @@ import { cellViewFor, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { useHeights } from '../hooks/useHeights.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { baseMapKind } from './base-map-kind.js';
-import { hybridLinesOn } from './map-mode.js';
+import { hybridLinesOn, meshLifted } from './map-mode.js';
 import { loadMeshAndAtlas } from './mesh-gl.js';
 import {
     groundShading,
@@ -87,6 +87,7 @@ export function useBaseMap(
     return {
         kind,
         hybridLines: hybridLinesOn(v.base.mode, v.isTiltedOrRotated),
+        lifted: meshLifted(v.base),
         cellView,
         shading: groundShading(v.vectorFloorplan, heights, reference, shown),
     };

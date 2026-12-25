@@ -33,14 +33,17 @@ describe('saved preferences', () => {
         [{ preferRenderedMaps: false }, 'outline'],
         [{ mapMode: 'drawn' }, 'render'],
         [{ mapMode: 'hybrid' }, 'hybrid'],
-        [{ mapMode: 'outline', preferRenderedMaps: true }, 'outline'],
         [{ mapMode: 'sepia' }, 'render'],
+        /* an older app on this device toggled after the pick: its yes or no is the later word */
+        [{ mapMode: 'hybrid', preferRenderedMaps: false }, 'outline'],
+        [{ mapMode: 'outline', preferRenderedMaps: true }, 'render'],
     ])(
         'MAP-212: the Map opens on Render, and a saved pick %j carries over as %s',
         (saved, mode) => {
             const options = mapOptionsFromSaved(saved);
             expect(options.mapMode).toBe(mode);
-            expect(options).not.toHaveProperty('preferRenderedMaps');
+            /* written beside the name, so an older app on this device still shows the pick */
+            expect(options.preferRenderedMaps).toBe(mode !== 'outline');
         },
     );
 

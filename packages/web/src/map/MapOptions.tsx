@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { IconCheck, IconClose } from '../icons.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
-import { MAP_MODES, MAP_MODE_LABEL, modeShown } from './map-mode.js';
+import { MAP_MODES, MAP_MODE_LABEL, modeShown, withMapMode } from './map-mode.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
 /* Map Options: how the map is drawn ("Map view") and which pins show ("POIs"), MAP-33. */
@@ -121,7 +121,7 @@ function MapModeRows(props: { options: MapOptions; onChange: (next: MapOptions) 
             key={mode}
             label={MAP_MODE_LABEL[mode]}
             on={shown === mode}
-            onToggle={() => props.onChange({ ...props.options, mapMode: mode })}
+            onToggle={() => props.onChange(withMapMode(props.options, mode))}
         />
     ));
 }

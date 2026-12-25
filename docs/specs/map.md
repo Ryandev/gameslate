@@ -706,6 +706,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-216** A flat textured mesh (a game whose picture is its mesh, as Doom's) is drawn lighter
   than the game's own dark lighting: every colour is lifted by one curve that brightens shadows
   most and leaves black and white as they are, and a texel stays a hard, sharp square when zoomed
-  in close, where it was blurred. The same in Render and Hybrid (the mesh is drawn only in them,
-  and tilted); a pack that paints its own pictures lifts them itself. _(#529: "lift the brightness
+  in close, where it was blurred. The same in Render and Hybrid, tilted or flat, and never in
+  Outline. Only a mesh that is the floor's whole picture, with no rendered picture of its own: a
+  pack that paints its own pictures lifts them itself, and its mesh is left as it is. _(#529: "lift the brightness
   in Render and Hybrid alike and keep the texture sharp close up (it is dark and blurred today)")_
+- **MAP-217** Hybrid is never the Outline's fills or height shading: where the Map has no picture
+  to put the lines over (a level that hides cells, while its plan or its picture's cells are not
+  ready, or whose mesh names no cells), Hybrid draws the plan's lines alone, as it draws them over
+  a picture, so what the button says is what is drawn. _(#529, review)_
