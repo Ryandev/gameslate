@@ -306,6 +306,22 @@ describe('findNextStep', () => {
         ]);
     });
 
+    it('MISSIONS-36: an unsaved ending beats an optional errand still to do', () => {
+        const end: Walkthrough = {
+            chapters: [
+                chapter('temple', step('arrows', MET)),
+                { ...chapter('errand', step('card', UNMET)), optional: true },
+                chapter('castle', step('tower')),
+            ],
+        };
+        const next = findNextStep(end, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual([
+            'castle',
+            'tower',
+            false,
+        ]);
+    });
+
     it('MISSIONS-36: a chapter takes optional, and a non-boolean is refused', () => {
         const c = { id: 'a', title: 'A', steps: [{ id: 's', title: 'S', text: 't' }] };
         expect(WalkthroughChapterSchema.parse({ ...c, optional: true }).optional).toBe(true);

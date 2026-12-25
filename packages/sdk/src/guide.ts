@@ -234,7 +234,8 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
  * anything earlier in it even when the save no longer shows it (a burnt shield, an item swapped
  * for its upgrade), and one early item from a later chapter doesn't make the chapter behind.
  * Chapters done out of order (one temple before another) leave the earlier one still to do.
- * An `optional` chapter is passed over while any other chapter has a step to do (MISSIONS-36).
+ * An `optional` chapter is passed over while any other chapter has a step to do, tracked or
+ * untracked (MISSIONS-36).
  * Untracked steps are passed over while a tracked one is open: nothing says the player still has
  * them to do. With none open, the first step with no done condition after the furthest one done
  * (the game's last fights, which it never saves), marked untracked. null: nothing left after that either.
@@ -244,21 +245,30 @@ export function findNextStep(
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    for (const optional of [false, true]) {
+    const tracked = (optional: boolean): NextStep | null => {
         for (const chapter of walkthrough.chapters) {
             if ((chapter.optional === true) !== optional) continue;
             if (chapterBehind(chapter, state, ctx)) continue;
             const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
             if (step) return { chapter, step, tracked: true };
         }
-    }
-    return firstUntrackedAfterFurthestDone(walkthrough, state, ctx);
+        return null;
+    };
+    /* MISSIONS-36: a tracked step, then an untracked one, in a chapter that is not optional; then
+     * the same in the optional ones */
+    return (
+        tracked(false) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, false) ??
+        tracked(true) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, true)
+    );
 }
 
 function firstUntrackedAfterFurthestDone(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
+    optional: boolean,
 ): NextStep | null {
     const all = walkthrough.chapters.flatMap(chapter =>
         chapter.steps.map(step => ({ chapter, step })),
@@ -267,10 +277,10 @@ function firstUntrackedAfterFurthestDone(
     const furthest = status.lastIndexOf('done');
     if (furthest < 0) return null;
     /* only a step with nothing to read: one whose flag is just unread now may be done already */
-    const open = (i: number) => i > furthest && all[i]?.step.done === undefined;
-    /* a chapter that is not optional first (MISSIONS-36) */
-    const at = all.findIndex((a, i) => open(i) && a.chapter.optional !== true);
-    const found = all[at >= 0 ? at : all.findIndex((_, i) => open(i))];
+    const found = all.find(
+        ({ chapter, step }, i) =>
+            i > furthest && step.done === undefined && (chapter.optional === true) === optional,
+    );
     return found ? { ...found, tracked: false } : null;
 }
 

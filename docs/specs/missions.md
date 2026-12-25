@@ -189,11 +189,12 @@
   entry is not drawn (its heading with it), including one that had none to start with, whenever
   its tab's "hide" option is on. _(#272 item 3)_
 - **MISSIONS-36** A walkthrough chapter can say `optional: true` (an errand a player may leave).
-  The next step (MISSIONS-03) is taken from the first chapter not yet behind the player that is not
-  optional and has a step to do; only when no other chapter has one does it fall back to an optional
-  chapter's, and then to the untracked step after the furthest one done. An optional chapter is
-  drawn where it sits, never moved to the end. The untracked fallback likewise prefers a chapter that is not optional. NEXT does not stay in a
-  half-done optional chapter: while any non-optional chapter has a step to do it goes there, even
-  after a step of the optional one is done. An optional chapter it has passed over counts as not
-  reached (SPOILERS-10) until a step of its own is done. A chapter without `optional` reads as before. _(#565
+  The next step (MISSIONS-03) is, in this order: (a) the first step to do in a chapter not yet
+  behind the player that is not optional; (b) the untracked step after the furthest one done, in a
+  chapter that is not optional (the ending a game never saves); (c) the same as (a) in the optional
+  chapters; (d) the same as (b) in the optional chapters. So NEXT does not stay in a half-done
+  optional chapter: while (a) or (b) has a step it goes there, even after a step of the optional one
+  is done. An optional chapter is drawn where it sits, never moved to the end, and one NEXT has
+  passed over counts as not reached (SPOILERS-10) until a step of its own is done. A walkthrough
+  with no optional chapter reads as before. _(#565
   item 1)_
