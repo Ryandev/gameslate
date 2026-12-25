@@ -2,7 +2,8 @@
  * MAP-43 and MAP-44: the map's bottom tools have no zoom buttons and sit on one row inside the
  * map on a phone 340 px wide (the demo page's phone frame) and 390 px wide. On a page of its own,
  * the game's map layers are given a drawn picture and a mesh (a 1x1 picture and one empty
- * triangle, no game data), so the row holds everything it can: Tilt, Drawn and Follow, then the
+ * triangle, no game data), so the row holds everything it can: Tilt, the mode (Render, Outline or
+ * Hybrid, MAP-211) and Follow, then the
  * zoom readout once zoomed, and the tilt's angle once tilted.
  */
 import path from 'node:path';
@@ -154,7 +155,7 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
                 .catch(() => false);
             const flat = await readTools(page);
             /* MAP-43, MAP-44 */
-            const atFlat = rowProblems(flat, ['Tilt', 'Drawn', 'Follow']);
+            const atFlat = rowProblems(flat, ['Tilt', 'Render', 'Follow']);
             expect(game, atFlat.length === 0, `MAP-44: at ${width}px, flat: ${atFlat.join('; ')}`);
             await page.screenshot({ path: path.join(outDir, `map-tools-${game}-${width}.png`) });
 
@@ -170,7 +171,7 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
             await page.waitForTimeout(300);
             const busy = await readTools(page);
             /* MAP-44: zoomed and tilted, the readout and the angle in the row too */
-            const atBusy = rowProblems(busy, ['Drawn', 'Follow', 'back to the whole map']);
+            const atBusy = rowProblems(busy, ['Render', 'Follow', 'back to the whole map']);
             if (!busy.buttons.some(b => /°$/.test(b.name))) atBusy.push('no tilt angle');
             expect(
                 game,
@@ -180,8 +181,9 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
             await page.screenshot({
                 path: path.join(outDir, `map-tools-${game}-${width}-zoomed.png`),
             });
-            /* the other setting's word, "Outline", is the wider one */
-            await page.click('.map-bar-bottom button[title^="Switch between the drawn map"]');
+            /* the next mode's word, "Outline", is the wider one */
+            const modeButton = '.map-bar-bottom button[title^="Switch between Render"]';
+            await page.click(modeButton);
             const outline = rowProblems(await readTools(page), ['Outline', 'Follow']);
             /* MAP-44 */
             expect(
@@ -189,6 +191,18 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
                 outline.length === 0,
                 `MAP-44: at ${width}px, zoomed, tilted, Outline: ${outline.join('; ')}`,
             );
+            /* a plan with lines has a third mode, Hybrid, in the same place */
+            await page.click(modeButton);
+            const third = await readTools(page);
+            if (third.buttons.some(b => b.name === 'Hybrid')) {
+                const hybrid = rowProblems(third, ['Hybrid', 'Follow']);
+                /* MAP-44 */
+                expect(
+                    game,
+                    hybrid.length === 0,
+                    `MAP-44: at ${width}px, zoomed, tilted, Hybrid: ${hybrid.join('; ')}`,
+                );
+            }
         } finally {
             await page.context().close();
         }
