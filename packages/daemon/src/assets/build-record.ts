@@ -249,14 +249,20 @@ function codeOf(builtWith: AssetCode | undefined, installed: AssetCode | null): 
 export function readMapsBuilt(outDir: string, installed: AssetCode | null): MapsBuilt {
     try {
         const record = readRecord(outDir);
-        if (record)
+        if (record) {
+            /* a run that began after the failure drops `lastRun` (recordStarted), so this is the
+             * latest word (SETTINGS-140) */
+            const failed =
+                record.lastRun?.outcome === 'failed' ? { lastBuildFailed: true as const } : {};
             return record.builtAt
                 ? {
                       state: 'built',
                       at: record.builtAt,
                       code: codeOf(record.builtWith, installed),
+                      ...failed,
                   }
-                : { state: 'none' };
+                : { state: 'none', ...failed };
+        }
         /* a run from before this was recorded (whole, cancelled or failed: it can't say) */
         return readIfThere(path.join(outDir, 'manifest.json')) !== null
             ? {

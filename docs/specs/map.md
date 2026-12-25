@@ -553,6 +553,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
   until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
   doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
+- **MAP-190** One rule for a pin both the player and the game have ticked: the player's tick wins
+  everywhere. Its card and its title on the map say "Done" (not the category's word, "Opened"),
+  and the card offers no "Mark route" and still offers "Mark uncollected", as for a pin ticked by
+  hand alone (MAP-62). _(#302, left over from #295)_
 - **MAP-63** Such a pin stays in the AI's list of the map's pins once the game marks it done, with
   its state said (its category's word, "Opened"), so "which door needs the Blue Keycard?" still
   finds it, and a reply naming it gets its waypoint button; a pin marked done by hand leaves the list as before. _(#271)_
@@ -617,6 +621,25 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   earlier build left maps and this one built none: not on a first build, nor after a build some of
   whose parts built); the notification over every tab, the Map's included, says the same. The daemon logs the same facts under
   `gameslate:assets`. _(#461)_
+- **MAP-150** A live enemy or NPC may name the map cell it is in (`cell`, the same ids as MAP-19's
+  `exploredWhen` and MAP-99's pin `cell`; sdk 0.34.0). An actor that names none reads as before. A
+  value that isn't a cell id is refused where the state is read. _(#484)_
+- **MAP-151** At "Only what I've found", a live enemy or NPC whose cell a layer hides until
+  explored (MAP-19) is not drawn on the Map while that cell is not explored, so its marker doesn't
+  show where the room is. At the other two levels nothing changes. An actor whose cell no layer
+  names (a layer may draw a room with no condition, as MAP-99 draws a pin there), or no cell, or
+  whose cell's state isn't read, is drawn (unknown is never "not explored"). An enemy
+  the player has hurt (its health left is below its full amount) is one they have met and is drawn
+  wherever it is; one whose full amount isn't known is never hurt, so it stays hidden until its
+  room is explored. A hidden actor covers no static pin of its room either. _(#484)_
+- **MAP-152** An actor MAP-151 keeps off the Map is named nowhere else either: not in what the
+  chat is told (its enemy list and the NPCs among its pins), and not as a button a reply offers.
+  (Live actors have no spot card or chip of their own.) _(#484)_
+- **MAP-153** The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
+  the Map gets no named bar, as it gets no marker, and the level bar (MAP-123) stays where it is
+  out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
+  by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
+  _(#484)_
 - **MAP-120** A live enemy that has been hurt, one whose full amount the pack gives and whose
   amount left is below it, has a thin bar under its pin, filled by left / full (never past
   either end). An enemy at full health, or with no full amount, or no health at all, has none.
@@ -637,6 +660,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   level" (with the level counter: "Level 14, top level") and no bar. A counter the state doesn't
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
   _(#458)_
+- **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
+  problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
+  pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
+  condition for is (unknown is never "not explored"), and the pin the author meant to hide
+  would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
+  cell. A pin naming no cell is never one. The loader still accepts it. _(#382, a gap in #379)_
 - **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
   name and the floor and tool buttons, never over them: the area name first, then each boss on a
   row of its own with a small gap between two, then the level bar. No bar lies over the area name

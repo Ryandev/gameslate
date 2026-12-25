@@ -3,15 +3,15 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.3.0",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.0/dreamcast-0.3.0.zip",
-            "sha256": "46e634364b4a18bf21f99378b89521c6bd74b3146732e497850e2eaee379e0b0",
+            "version": "0.3.1",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.1/dreamcast-0.3.1.zip",
+            "sha256": "45c63d6f4234c7b7f748481165ead2d6abd3d985ddb07c0de6c4cb7c3adc6647",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.3.0",
+                "version": "0.3.1",
                 "sdkApi": 5,
-                "minSdk": "0.24.0",
+                "minSdk": "0.33.0",
                 "credits": [
                     {
                         "name": "reshaped/sonic-adventure",
@@ -77,24 +77,24 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "8424d7d95a6bc4459f0c9b6802d4d84649f7705611c802b3765095896c87a4a3"
+                    "sha256": "2cfc3ebb296af2d4a5246b9875fef0a5c7528f3f935068bef1bfffee806478f4"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "80eea06a88dc8d0bfc0bab772e3bf0a17bbe89ab1573461be4931bc9aa5eedc6"
+                    "sha256": "9c43942e92bf48e5c66099476a027f92133ac6329f1f813ac7cf894fa04e15cf"
                 }
             }
         },
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.30",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.30/gamecube-0.8.30.zip",
-            "sha256": "aa815d5042a59694089aff95ceab13900b3b00aa7f4dc3f1876f366f32265745",
+            "version": "0.8.31",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.31/gamecube-0.8.31.zip",
+            "sha256": "9d88f2430a86b19127064a3a026de1c19365bbcf43fece14f9309a122d8cc89b",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
-                "version": "0.8.30",
+                "version": "0.8.31",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -157,27 +157,27 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "5b70224560fc652e702bf788dfe154d41c5d902a0952463ff7c1f3f19ad7ab14"
+                    "sha256": "28cdf4df8515815da3121bf5dbef1bc2882fa12d82edf4761495bd5c9ad0fc58"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6da97d7cba5315b24a0839fcdbbd1a9a0fe1fc37eded2328cc029b6964e48b2b"
+                    "sha256": "6df8dbb7108dc648cb31eeb9c91c95c2cafab254a19a3a9d44007ff42d7d97a8"
                 }
             }
         },
         {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.10.17",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.17/idtech1-0.10.17.zip",
-            "sha256": "3d78d708870f85f44b302fd0a20873e79cf484f3f18006054163d9210582c92c",
+            "version": "0.10.18",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.18/idtech1-0.10.18.zip",
+            "sha256": "92a634eeceade5896d0bb0794e851262e4fa4374a717c62c550e0d602523540a",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.10.17",
+                "version": "0.10.18",
                 "sdkApi": 5,
-                "minSdk": "0.32.0",
+                "minSdk": "0.33.0",
                 "games": [
                     {
                         "id": "doom",
@@ -233,25 +233,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "c63ec444b583e81994695b23465f1a319670cc45e33126e8eb0b665b75e38334"
+                    "sha256": "4c642e9ece51ff74ba0349844a09b802ae8360ca24f2fd5af19c254d596c73bb"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "3ccad127e21f5e22e35ab421e0cec3963fea181f1c748ecbf27aedbe6fb42fb6"
+                    "sha256": "a1f137471fee3515971e0fff45a554c10381f0c890c0a443325f3eb54f69a9a1"
                 }
             }
         },
         {
             "id": "n64",
             "repo": "Ryandev/gameslate-n64",
-            "version": "0.159.32",
-            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.32/n64-0.159.32.zip",
-            "sha256": "a8fe1529fad97c136f1354ecb68214f600afb6471e0799890ebf38352fd0d754",
+            "version": "0.159.33",
+            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.33/n64-0.159.33.zip",
+            "sha256": "28a5e7b19e70f85ba9c025c8875a5690d073c0bfe970f64a0f9a403fce9ab829",
             "manifest": {
                 "id": "n64",
                 "name": "Nintendo 64",
                 "author": "Ryandev",
-                "version": "0.159.32",
+                "minSdk": "0.33.0",
+                "version": "0.159.33",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1215,25 +1216,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "ac0046924bd37033625003072d6d1802b85399a295756385e92e37b4a08159f1"
+                    "sha256": "30adbbd8b26b4d45631e24b1a6c43816626c70d2466191546fe54c430506826e"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "767d0b756f70688cea66163cea6cce94f7898854b6fecfccc042b576b7e04562"
+                    "sha256": "33557107572291a4e4150b712d5a144077123fe0f108dfb98dc86bbeb662161a"
                 }
             }
         },
         {
             "id": "perfect-dark",
             "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.11",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.11/perfect-dark-0.5.11.zip",
-            "sha256": "21c5d6d945998cbe71a89e6a9a09f510ecfa14d93488129384ae591fc98dd4d9",
+            "version": "0.5.12",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.12/perfect-dark-0.5.12.zip",
+            "sha256": "bacd9c22b1f5d1bcc0e16a2a72ac7f0a854017154d174dee97b54d0cc0ed7ffb",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.11",
+                "version": "0.5.12",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1298,25 +1299,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "a10323f4528cb4df7bf328704c74690c1fb1f2c3f6becd6f3c23c20f1e38a6d5"
+                    "sha256": "a394d4272a6d4d4dbdf77b1fb600eb306bd875a0b248a3d957f80b04ca231fb6"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "482ed68e4487169bcd318e7d781c7d6ad6b659be25d17470a968dec11de7469a"
+                    "sha256": "96280e36c3e25a57b96a9b121ff32b9b2818b4a556463462cfd8dfa712a46b1b"
                 }
             }
         },
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.43",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.43/ps1-0.4.43.zip",
-            "sha256": "8968f96ef18208417e41e8c00be0c9d8c2561bb65c568a5a88b64f9501aba07d",
+            "version": "0.4.45",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.45/ps1-0.4.45.zip",
+            "sha256": "9e1dac7d2f46726011b7956a4554c89f6631628bcdde954acb3604ed08373a20",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.43",
+                "version": "0.4.45",
                 "sdkApi": 5,
                 "minSdk": "0.33.0",
                 "games": [
@@ -1629,11 +1630,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "59d7a207d9b17f405eae9e8ec1b10cd1b35b64d41fbc49613f2f1bb2c2c03c3c"
+                    "sha256": "f3d700e6b9721f8f535b90e779f09d33c996f069b5cb0ff9478f5d9f0450b953"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b36fa8663692fe204c373414611428d4b798c30aeafdbca1b4def93073e1bd9b"
+                    "sha256": "9a3f9a647e5ce162092557e7e96ba54480d332101192e645ddca3842aa6b3717"
                 }
             }
         },
@@ -1828,14 +1829,14 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.24",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.24/shipofharkinian-0.8.24.zip",
-            "sha256": "ee30463f55ec3926a6ba74a9d23289908fae8eca7a628d54a62a7a9c51478de6",
+            "version": "0.8.26",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.26/shipofharkinian-0.8.26.zip",
+            "sha256": "7ae17d74c5f2a181e6cccea64e3de04a2b72331374877102980503dcd1543b1c",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.24",
+                "version": "0.8.26",
                 "sdkApi": 5,
                 "minSdk": "0.33.0",
                 "games": [
@@ -2026,7 +2027,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "3936d51a888488da0ede19374ab8836fbaec3a0bc2681b3a3e2091b5127c17ea"
+                    "sha256": "17a9974d83547c414272b08e4637170a28bf17cf9fa399dd09a230461f40baac"
                 },
                 "assets": {
                     "file": "assets.js",
@@ -2037,14 +2038,14 @@
         {
             "id": "timesplitters-2",
             "repo": "Ryandev/gameslate-timesplitters2",
-            "version": "0.4.11",
-            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.11/timesplitters-2-0.4.11.zip",
-            "sha256": "23d13aac05b5e78b504169c2a38a31290b4c9d3a73fa2378bc8c4d153239b600",
+            "version": "0.4.12",
+            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.12/timesplitters-2-0.4.12.zip",
+            "sha256": "e9d34147ac30fb63d5b4ee721f00dcaba530c85f43f929aab288a7ca7e386b4e",
             "manifest": {
                 "id": "timesplitters-2",
                 "name": "TimeSplitters 2",
                 "author": "Ryandev",
-                "version": "0.4.11",
+                "version": "0.4.12",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -2096,11 +2097,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "54dd8346172e474d599462af0a940f266b5de6bf64694cf60280cfec97cc64f0"
+                    "sha256": "3a0b8da4e65b936fe40f9c6f2211bb3a7045c0ab08b0a5dde2dd2291b6715c2f"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "60d429c0b2886b215c9c86f64a11d16d61a1424ee60291136bf0c14c0d7ccc58"
+                    "sha256": "790440c48ac51b45a936d7e8e493a535b2b7d42e32b822ab7bb18adc287507de"
                 }
             }
         },

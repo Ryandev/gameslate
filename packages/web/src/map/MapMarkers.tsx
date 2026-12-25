@@ -81,7 +81,7 @@ function LandmarkPin(props: {
     art: LocalPinArt;
     categories: readonly PinCategory[];
     isSpotlighted: boolean;
-    done: { done: boolean; auto: boolean };
+    done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
@@ -260,7 +260,7 @@ export function MapMarkers(props: {
     /** the pack's pin categories (their glyphs) */
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
-    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean };
+    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark, note?: CustomMapPin) => void;
     playerPinRef: RefObject<HTMLDivElement | null>;
     /** null: every pin drawn on its own (zoomed in) */

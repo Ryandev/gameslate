@@ -1,4 +1,4 @@
-import { guardNotNull, type GameManifest, type MapLandmark } from '@gameslate/sdk';
+import { guardNotNull, type GameManifest, type GameState, type MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { resolveTrailFromReplyOrQuery, type ReplyResult } from './reply-actions.js';
 import { cellMap, oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
@@ -335,6 +335,35 @@ describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back',
         expect(named(at({ b: true }))).toEqual(
             expect.arrayContaining(['Hidden Vault', 'Hidden Vault?']),
         );
+    });
+
+    it('MAP-152: offers no button naming a live NPC in a cell the level leaves out', () => {
+        const m = manifest(palacePins);
+        const withCell: GameManifest = {
+            ...m,
+            locations: {
+                ...m.locations,
+                temple: { name: 'Palace', map: cellMap(palacePins, ['b']) },
+            },
+        };
+        const at = (flags: Record<string, boolean>) => {
+            const st: GameState = {
+                ...atPalace,
+                flags,
+                npcs: [{ id: 'n1', label: 'Hollis', x: -200, y: 0, z: 0, cell: 'b' }],
+            };
+            return resolveTrailFromReplyOrQuery({
+                replyText: 'Talk to Hollis.',
+                userQuery: 'Who is here?',
+                manifest: withCell,
+                state: st,
+                maxTier: 3,
+                categoryShown: showAll,
+                spoilers: scopeAt('found', { state: st }),
+            });
+        };
+        expect(named(at({ b: false })).join('\n')).not.toContain('Hollis');
+        expect(named(at({ b: true })).join('\n')).toContain('Hollis');
     });
 
     it('offers no "More info" on an item the level keeps back', () => {

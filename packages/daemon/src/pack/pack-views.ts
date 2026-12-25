@@ -2,6 +2,7 @@ import {
     applyMissionLabels,
     packToData,
     packViewsFor,
+    resolveNamedConditionsOf,
     type GamePack,
     type GameState,
     type ServedPackData,
@@ -24,7 +25,10 @@ export interface PackProvider {
  * on this PC (mission-labels.ts), so the app and the AI name a mission alike.
  */
 export class PackCatalog {
+    /* each pack with its named conditions resolved, for the daemon's own reading (NAMEDCOND-02) */
     private readonly packs: ReadonlyMap<string, GamePack>;
+    /* the packs as the plugins wrote them, short: what `/api/packs` serves (the web resolves) */
+    private readonly written: ReadonlyMap<string, GamePack>;
     private readonly assetGameIds: ReadonlySet<string>;
     private lastSent: string | null = null;
     private readonly failing = new Set<string>();
@@ -40,7 +44,15 @@ export class PackCatalog {
         private readonly missionLabels: MissionLabelSource,
         private readonly providers: ReadonlyMap<string, PackProvider>,
     ) {
-        this.packs = new Map(packs.map(p => [p.id, p]));
+        const resolved = packs.flatMap((p): GamePack[] => {
+            const r = resolveNamedConditionsOf(p.catalogue);
+            if (r.ok) return [{ ...p, catalogue: r.catalogue }];
+            /* a pack the check would have refused is left out, never half-read */
+            console.error(`[plugins] ${p.id}: pack left out: ${r.problems.join('; ')}`);
+            return [];
+        });
+        this.packs = new Map(resolved.map(p => [p.id, p]));
+        this.written = new Map(packs.filter(p => this.packs.has(p.id)).map(p => [p.id, p]));
         this.assetGameIds = new Set(assetGameIds);
     }
 
@@ -69,7 +81,7 @@ export class PackCatalog {
 
     /** The pack as served, its mission titles labelled, or why the labels aren't shown. */
     findData(gameId: string): ServedPackData | undefined {
-        const pack = this.packs.get(gameId);
+        const pack = this.written.get(gameId);
         if (!pack) return undefined;
         const data = packToData(pack);
         const { labels, problem } = this.labelsFor(pack);

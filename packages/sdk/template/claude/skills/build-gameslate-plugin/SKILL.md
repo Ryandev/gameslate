@@ -221,6 +221,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   (sdk 0.5.13, ITEMS-26); the third only a look at the panel finds. Why: The Wind Waker showed its
   Triforce three times (a card, the grid, a checklist of "First shard" names behind the card)
   and its hearts and magic twice, and 22 other packs repeated a count (2026-12-15).
+- Experience to the next level is `expToNext` (what's left) and `expStep` (the whole level), the same
+  ids in every pack, named in the catalogue's `levelProgress` (`minSdk` 0.33.0). 0 left reads as "top
+  level", so send nothing in the moment a level is due.
 - A counter's `display` text is what the player reads: say "None" for a tier the player hasn't
   got (the state says so), never a bare dash, which reads as "not read". An unread counter shows
   "Not tracked" by itself (sdk 0.3.38).

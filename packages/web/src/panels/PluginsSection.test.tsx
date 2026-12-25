@@ -106,6 +106,47 @@ describe('PluginsSection', () => {
         expect(a.setFeature).toHaveBeenCalledWith('idtech1', 'live', false);
     });
 
+    describe('SETTINGS-141: the last build failed, from the build record', () => {
+        const failedGame: PluginView['games'][number] = {
+            ...doomGame,
+            sources: [],
+            maps: { state: 'none', lastBuildFailed: true },
+        };
+        const withJob = (running: JobStatus | null) =>
+            api({
+                data: {
+                    ...api().data!,
+                    plugins: [{ ...plugin, games: [failedGame] }],
+                    job: running,
+                },
+            });
+
+        it('says so with no job on screen, even with no folder found', () => {
+            const r = render(<PluginsSection mayChange api={withJob(null)} />);
+            expect(r.container.textContent).toContain('The last build failed.');
+        });
+
+        it('says nothing when the record holds no failure', () => {
+            const ok = api({
+                data: { ...api().data!, plugins: [{ ...plugin, games: [doomGame] }] },
+            });
+            const r = render(<PluginsSection mayChange api={ok} />);
+            expect(r.container.textContent).not.toContain('The last build failed');
+        });
+
+        it("leaves a failed job's own line, with its reason, the only one", () => {
+            const failed = job({ state: 'failed', error: 'the disc was unreadable' });
+            const r = render(<PluginsSection mayChange api={withJob(failed)} />);
+            expect(r.container.textContent?.match(/The last build failed/g)).toHaveLength(1);
+        });
+
+        it("keeps this game's note when the failed job on screen is another game's", () => {
+            const other = job({ gameId: 'heretic', state: 'failed', error: 'no disc' });
+            const r = render(<PluginsSection mayChange api={withJob(other)} />);
+            expect(r.container.textContent?.match(/The last build failed/g)).toHaveLength(1);
+        });
+    });
+
     it("SETTINGS-53: puts the plugin's Credits dropdown, its notices link inside, on its card", () => {
         const credited: PluginView = {
             ...plugin,

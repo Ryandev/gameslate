@@ -243,6 +243,16 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-140** Whether a game's last build failed is read from its build record, not from the
+  running job, so it survives a daemon restart: `maps` (`MapsBuilt`, `built` and `none`) carries
+  `lastBuildFailed: true` when the record's last run failed and no newer run has started or ended
+  otherwise, and leaves it out otherwise (a cancelled run is not a failure). Older daemons omit
+  it, and the schema allows that. _(#478, from #465's review: after a restart the cog stopped
+  saying the last build failed)_
+- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's row
+  in the cog says "The last build failed." in the attention colour under the maps line, and the
+  row is shown even with no folder found. A failed job on screen for the game keeps its own
+  line with the reason, and the row then adds no second one. _(#478)_
 - **SETTINGS-103** A build from the command line never drops maps another source built, as the
   cog's doesn't: `extract-assets --input` names only some of the game's files, so it is partial;
   a folder build (`--input-dir`, or the folder the plugin offers) is partial when the manifest

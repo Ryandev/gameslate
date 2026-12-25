@@ -6,7 +6,7 @@ import {
 } from './catalogue/actor-filters.js';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { Condition, EvaluationContext } from './condition.js';
-import { ConditionSchema, evaluate } from './condition.js';
+import { PackConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
 import type { GameState } from './types.js';
 
@@ -30,7 +30,7 @@ export const ReferenceEntrySchema = z
          * sdk 0.5.18) */
         icon: z.string().min(1).optional(),
         /** crosses the row off (a secret found); overrides owning `item` */
-        done: ConditionSchema.optional(),
+        done: PackConditionSchema.optional(),
         /** one line always shown; with it, `notes`, `rows` and `needs` open only on tap */
         summary: z.string().optional(),
         /** e.g. ocarina note glyphs: up/down/left/right/a */
@@ -54,10 +54,13 @@ export const ReferenceEntrySchema = z
         locationId: z.string().min(1).optional(),
         /** a "?" at spoiler level 2 and left out at level 1 until this holds (SPOILERS-06,
          * SPOILERS-11); absent = an entry nobody finds is shown */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         /** the choices of the section's `filters` it belongs to, by filter id (QUEST-60):
          * `{ kind: ['boss'], area: ['a'] }`; checked against the section's own filters */
         filters: z.record(Id, z.array(Id).min(1).max(20)).optional(),
+        /** the entry is drawn only while this holds; unmet it is left out, unknown it is drawn
+         * (QUEST-40, QUEST-41) */
+        when: PackConditionSchema.optional(),
     })
     .strict();
 export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
@@ -98,6 +101,8 @@ export const ReferenceSectionSchema = z
             .optional(),
         /** chips and a search box above the rows, as on the enemy list (QUEST-60) */
         filters: ActorFiltersSchema.optional(),
+        /** the whole section is drawn only while this holds (QUEST-40, QUEST-41) */
+        when: PackConditionSchema.optional(),
         entries: z.array(ReferenceEntrySchema).min(1),
     })
     .strict()
@@ -129,12 +134,12 @@ export const WalkthroughStepSchema = z
         /** what to do, in a sentence or two; shown on tap */
         text: z.string().min(1),
         /** absent: nothing in the save says it's done, so it reads "not tracked" */
-        done: ConditionSchema.optional(),
+        done: PackConditionSchema.optional(),
         needs: z.array(Id).optional(),
         pinId: z.string().min(1).optional(),
         locationId: z.string().min(1).optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
     })
     .strict();
 export type WalkthroughStep = z.infer<typeof WalkthroughStepSchema>;
@@ -145,7 +150,7 @@ export const WalkthroughChapterSchema = z
         title: z.string().min(1),
         locationId: z.string().min(1).optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
     })
     .strict();
@@ -254,6 +259,33 @@ function firstUntrackedAfterFurthestDone(
     return found ? { ...found, tracked: false } : null;
 }
 
+/** Whether a thing with this `when` is drawn now (QUEST-43, QUEST-47). A `when` leaves its thing out only when it reads unmet: no state, or unknown, draws it. */
+export function belongsNow(
+    when: Condition | undefined,
+    state: GameState | null,
+    ctx: EvaluationContext,
+): boolean {
+    if (!when || !state) return true;
+    return evaluate(when, state, ctx) !== 'unmet';
+}
+
+/**
+ * The reference as it is drawn now: a section or entry whose `when` is unmet is left out, and a
+ * section left with no entry goes with them (QUEST-40, QUEST-41).
+ */
+export function referenceNow(
+    sections: ReferenceSection[],
+    state: GameState | null,
+    ctx: EvaluationContext,
+): ReferenceSection[] {
+    return sections.flatMap(sec => {
+        if (!belongsNow(sec.when, state, ctx)) return [];
+        const entries = sec.entries.filter(e => belongsNow(e.when, state, ctx));
+        if (entries.length === sec.entries.length) return [sec];
+        return entries.length > 0 ? [{ ...sec, entries }] : [];
+    });
+}
+
 type Site = [string, Condition];
 
 /** Every condition in the guide, labelled for the pack contract check's messages. */
@@ -283,11 +315,13 @@ export function guideConditionSites(
 ): Site[] {
     const sites: Site[] = [];
     for (const sec of reference) {
+        if (sec.when) sites.push([`reference ${sec.id}.when`, sec.when]);
         for (const e of sec.entries) {
+            if (e.when) sites.push([`reference ${sec.id}/${e.id}.when`, e.when]);
             if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
             if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
         }
-        sites.push(...filterChoiceSites(sec));
+        for (const site of filterChoiceSites(sec)) sites.push(site);
     }
     for (const ch of walkthrough?.chapters ?? []) {
         if (ch.revealWhen) sites.push([`walkthrough ${ch.id}.revealWhen`, ch.revealWhen]);

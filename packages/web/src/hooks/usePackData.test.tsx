@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
-import { usePackData } from './usePackData.js';
+import { fetchPackData, usePackData } from './usePackData.js';
 
 const settle = () => act(async () => new Promise(r => setTimeout(r, 0)));
 
@@ -61,5 +61,37 @@ describe('usePackData', () => {
         hook.rerender();
         expect(hook.result.current.loading).toBe(false);
         hook.unmount();
+    });
+});
+
+describe('fetchPackData named conditions (NAMEDCOND-02)', () => {
+    const served = (done: { ref: string }, conditions: Record<string, unknown>) => ({
+        id: 'g',
+        title: 'G',
+        world: { unitsPerMeter: 1 },
+        buildsAssets: false,
+        catalogue: {
+            items: [],
+            counters: [{ id: 'hearts', label: 'Hearts', max: 9 }],
+            flagSets: [],
+            inventoryLayouts: [],
+            missions: [{ id: 'm', title: 'M', group: 'main', done }],
+            collectibles: [],
+            reference: [],
+            chips: [],
+            pinRules: [],
+            conditions,
+        },
+    });
+
+    it('resolves the names once, so what the app reads holds no { ref }', async () => {
+        stubPack(200, served({ ref: 'got' }, { got: { counter: 'hearts', gte: 2 } }));
+        const pack = await fetchPackData('g');
+        expect(pack?.catalogue.missions[0]?.done).toEqual({ counter: 'hearts', gte: 2 });
+    });
+
+    it('refuses a pack whose name names nothing', async () => {
+        stubPack(200, served({ ref: 'ghost' }, {}));
+        await expect(fetchPackData('g')).rejects.toThrow(/unknown condition "ghost"/);
     });
 });

@@ -1,5 +1,10 @@
-import type { Catalogue, PackData } from '@gameslate/sdk';
-import { collectReferences, slotItemIds } from '@gameslate/sdk';
+import type { Catalogue, GameState, PackData, ReferenceSection } from '@gameslate/sdk';
+import {
+    collectReferences,
+    createEvaluationContext,
+    referenceNow,
+    slotItemIds,
+} from '@gameslate/sdk';
 import type { PanelId } from '../settings/appConfig.js';
 import type { LocalAssets } from '../session/registryData.js';
 
@@ -30,11 +35,21 @@ export function formatNeeds(needs: string[][] | undefined): string | null {
 /** Ask-the-AI callback shared by widgets (prompt goes to Chat). */
 export type AskGuide = (prompt: string) => void;
 
+/** The catalogue's Ref sections as drawn now: a `when` that reads unmet leaves its part out (QUEST-44). */
+function drawnReference(catalogue: Catalogue, state: GameState | null): ReferenceSection[] {
+    if (!state) return catalogue.reference;
+    return referenceNow(catalogue.reference, state, createEvaluationContext(catalogue, state));
+}
+
 /** Sections to draw: the pack's own, or its actor list once its notes are built (QUEST-09). */
-export function packHasReference(pack: PackData | undefined, actorNotesBuilt: boolean): boolean {
+export function packHasReference(
+    pack: PackData | undefined,
+    actorNotesBuilt: boolean,
+    state: GameState | null = null,
+): boolean {
     return Boolean(
         pack &&
-        (pack.catalogue.reference.length > 0 ||
+        (drawnReference(pack.catalogue, state).length > 0 ||
             (pack.catalogue.actorNotes?.reference && actorNotesBuilt)),
     );
 }
@@ -47,21 +62,28 @@ export function packOffersPanel(
     pack: PackData | undefined,
     panel: PanelId,
     actorNotesBuilt: boolean,
+    state: GameState | null = null,
 ): boolean {
-    if (panel === 'reference') return packHasReference(pack, actorNotesBuilt);
+    if (panel === 'reference') return packHasReference(pack, actorNotesBuilt, state);
     if (panel === 'map') return pack?.panels?.map !== false;
     return true;
 }
 
-/** Items a slot grid or a Reference entry already displays, so the plain item list can skip them. */
-export function itemsShownElsewhere(catalogue: Catalogue): Set<string> {
+/**
+ * Items a slot grid or a Reference entry already displays, so the plain item list can skip them.
+ * An entry its `when` leaves out isn't drawn, so it shows nothing (QUEST-45).
+ */
+export function itemsShownElsewhere(
+    catalogue: Catalogue,
+    state: GameState | null = null,
+): Set<string> {
     const ids = new Set<string>();
     for (const layout of catalogue.inventoryLayouts) {
         if (layout.kind === 'slotGrid') {
             for (const slot of layout.slots) slotItemIds(slot).forEach(id => ids.add(id));
         }
     }
-    for (const section of catalogue.reference) {
+    for (const section of drawnReference(catalogue, state)) {
         for (const entry of section.entries) {
             /* an entry naming its item shows it (Quest's slot sections: the spiritual stones) */
             if (entry.item) ids.add(entry.item);
