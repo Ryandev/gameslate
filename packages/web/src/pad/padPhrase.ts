@@ -47,6 +47,15 @@ export const pressOf = (pad: PadId, use: PadUse): string => namesOf(pad, use.but
 
 /** Buttons that are leaned on, not tapped: no "single tap" beside them (PADREF-61). */
 const DIRECTIONAL = ['dpad', 'stick', 'cstick'];
+/** The PlayStation and Xbox sticks are L3 and R3, which are also the stick's click: moved is
+ * directional, pressed in is a tap (PADREF-81). */
+const CLICKABLE = ['L3', 'R3'];
+const leaned = (use: PadUse) =>
+    use.buttons.every(
+        b =>
+            DIRECTIONAL.includes(b) ||
+            (CLICKABLE.includes(b) && !(use.when ?? []).includes('pressed in')),
+    );
 
 /** How the press is made, in a few small words under its picture: "single tap" for a plain press,
  * "double tap", "hold", then the row's other words ("in the air"). A press with a held button, a
@@ -62,7 +71,7 @@ export function captionOf(use: PadUse): string | null {
         !when.includes('tapped fast') &&
         use.with.length === 0 &&
         use.sequence === undefined &&
-        !use.buttons.every(b => DIRECTIONAL.includes(b));
+        !leaned(use);
     const rest = when.filter(w => w !== 'held' && w !== 'pressed again' && w !== 'tapped twice');
     const words = [
         ...(double ? ['double tap'] : []),
