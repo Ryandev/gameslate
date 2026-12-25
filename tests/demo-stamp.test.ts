@@ -237,3 +237,69 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
         );
     });
 });
+
+describe('REMOTE-22: a merge brings in the lock the other side already had checked', () => {
+    const env = {
+        ...outsideGit,
+        GIT_AUTHOR_NAME: 't',
+        GIT_AUTHOR_EMAIL: 't@t',
+        GIT_COMMITTER_NAME: 't',
+        GIT_COMMITTER_EMAIL: 't@t',
+    };
+    /* a repo with a side branch that pinned 0.8.7, and the first branch back, one commit on */
+    function merging(mainPins: string | null) {
+        const r = repo('0.8.6');
+        const run = (...args: string[]) => {
+            try {
+                return execFileSync('git', ['-C', r.dir, ...args], { env, encoding: 'utf8' });
+            } catch (e) {
+                return String(e);
+            }
+        };
+        const home = run('rev-parse', '--abbrev-ref', 'HEAD').trim();
+        run('checkout', '-q', '-b', 'side');
+        r.pin('0.8.7');
+        run('commit', '-qm', 'side pin');
+        run('checkout', '-q', home);
+        if (mainPins) {
+            r.pin(mainPins);
+            run('commit', '-qm', 'main pin');
+        } else {
+            fs.writeFileSync(path.join(r.dir, 'other.txt'), 'x\n');
+            run('add', 'other.txt');
+            run('commit', '-qm', 'main other');
+        }
+        run('merge', '--no-ff', '--no-commit', 'side');
+        return { ...r, run };
+    }
+
+    it('(a) passes a staged lock identical to the one in MERGE_HEAD', () => {
+        const m = merging(null);
+        expect(fs.existsSync(path.join(m.dir, '.git', 'MERGE_HEAD'))).toBe(true);
+        expect(m.run('diff', '--cached', '--name-only')).toContain('plugins.lock.json');
+        expect(m.staged()).toBeNull();
+    });
+
+    it('(b) refuses a merged lock that differs from both sides', () => {
+        const m = merging('0.8.8');
+        m.writeLock('0.8.9');
+        m.writeCopy('0.8.9');
+        m.writeIndex('0.8.9');
+        m.run('add', 'plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json', INDEX);
+        expect(m.staged()).toMatch(/plugins.lock.json is staged, but yarn ui:demo has not passed/);
+    });
+
+    it('(c) refuses a changed lock outside a merge, as before', () => {
+        const r = repo('0.8.6');
+        r.pin('0.8.7');
+        expect(fs.existsSync(path.join(r.dir, '.git', 'MERGE_HEAD'))).toBe(false);
+        expect(r.staged()).toMatch(/plugins.lock.json is staged, but yarn ui:demo has not passed/);
+    });
+
+    it("(d) passes a merge whose lock is the first side's own, as before", () => {
+        const m = merging(null);
+        m.run('checkout', '-q', 'HEAD', '--', 'plugins.lock.json');
+        expect(m.run('diff', '--cached', '--name-only')).not.toContain('plugins.lock.json');
+        expect(m.staged()).toBeNull();
+    });
+});

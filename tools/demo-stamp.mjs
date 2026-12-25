@@ -133,12 +133,29 @@ export function unmatchedManifests(lockText, showStaged) {
     });
 }
 
+/**
+ * During a merge, the lock of the side being merged in (MERGE_HEAD), or undefined: a lock staged
+ * as that side's own text was checked when that side was committed, so a merge that takes it
+ * needs no second demo. A lock that differs from it (a mix of both sides) is no such lock.
+ * MERGE_HEAD is read by `git rev-parse --git-path`, which is right in a worktree too.
+ */
+function mergedInLock(git, repoRoot) {
+    const head = path.resolve(repoRoot, git(['rev-parse', '--git-path', 'MERGE_HEAD']).trim());
+    if (!fs.existsSync(head)) return undefined;
+    try {
+        return git(['show', `MERGE_HEAD:${LOCK}`]);
+    } catch {
+        return undefined; /* the other side holds no lock: nothing it was checked on */
+    }
+}
+
 /** The pre-commit hook's check: a staged plugins.lock.json the demo passed on, or a refusal. */
 export function checkStaged(repoRoot, env = process.env) {
     const git = args => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', env });
     const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '--', LOCK]);
     if (!staged.trim()) return null;
     const lockText = git(['show', `:${LOCK}`]);
+    if (lockText === mergedInLock(git, repoRoot)) return null;
     /* the index the commit is made from: `git commit -- <paths>` hands the hook a temporary one */
     const indexed = new Set(
         git(['ls-files', '--cached', '--', MANIFEST_COPIES, KNOWN_INDEX])
