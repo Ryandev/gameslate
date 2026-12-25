@@ -44,9 +44,10 @@ class EchoSocket {
 }
 
 const lab = pin('lab_chest', { label: 'Lesser Demon', world: [55, 0, 40] });
+const wholePin = pin('lab_whole_pin', { world: [30, 0, 30] });
 /* the Whole map has the lowest priority number, which a map with no player position opens on */
 function labMap(): LocationMapConfig {
-    const whole = oneLayerMap([], 'whole');
+    const whole = oneLayerMap([wholePin], 'whole');
     const local = oneLayerMap([lab], 'local');
     const [w] = whole.layers;
     const [l] = local.layers;
@@ -78,10 +79,11 @@ const manifest: GameManifest = {
     },
     items: {},
 };
-const here = state({ locationId: 'save_room' });
 const api: {
     show: () => void;
     tab: (panel: 'map' | 'missions') => void;
+    /** the player walks into another place */
+    move: (locationId: string) => void;
     /** the spotlight is not given to the Map, so only the floor asked for can choose the floor */
     unlit: boolean;
     /** the player's own place has a single floor: no Local/Whole switch */
@@ -93,12 +95,23 @@ const api: {
     where: { id: 'lab', pin: lab, layer: 'local' },
     show: () => undefined,
     tab: () => undefined,
+    move: () => undefined,
 };
 
 function Harness() {
     const live = useLiveSession();
     const [panel, setPanel] = useState<'map' | 'missions'>('map');
     api.tab = setPanel;
+    const [playerAt, setPlayerAt] = useState('save_room');
+    api.move = setPlayerAt;
+    const here = state({ locationId: playerAt });
+    const hereName = manifest.locations[playerAt]?.name ?? '';
+    const ownMap =
+        playerAt !== 'save_room'
+            ? (manifest.locations[playerAt]?.map ?? homeMap())
+            : api.single
+              ? oneLayerMap([], 'only')
+              : homeMap();
     const setActivePanel = (id: string) => setPanel(id === 'map' ? 'map' : 'missions');
     const [viewed, setViewed] = useState<ViewedArea | null>(null);
     const memo = useRef({
@@ -110,13 +123,13 @@ function Harness() {
         gameId: 'g',
         gameState: here,
         manifest,
-        hereName: 'Save Room',
+        hereName,
         viewedArea: viewed,
         setViewedArea: setViewed,
         showSpotlight: live.showSpotlight,
         resumeFollow: memo.resume,
         resumeLayer: memo.layer,
-        homeMap: api.single ? oneLayerMap([], 'only') : homeMap(),
+        homeMap: ownMap,
     });
     useLeaveViewedArea(panel === 'map', {
         viewedArea: viewed,
@@ -143,9 +156,9 @@ function Harness() {
     return (
         <MapPanel
             {...mapPanelProps({
-                locationId: 'save_room',
-                place: { title: 'Save Room' },
-                mapConfig: api.single ? oneLayerMap([], 'only') : homeMap(),
+                locationId: playerAt,
+                place: { title: hereName },
+                mapConfig: ownMap,
                 gameState: here,
                 spotlight: api.unlit ? undefined : live.spotlight,
                 followMemo: memo,
@@ -201,7 +214,7 @@ describe('Show on map through the real Map panel', () => {
             b.textContent?.includes('Follow'),
         );
 
-    it('MAP-311: Back leaves Follow on when it was on before Show on map', async () => {
+    it("MAP-311: picking a floor of the player's place leaves Follow on when it was on before Show on map", async () => {
         const r = render(<Harness />);
         r.click(r.button('Follow'));
         expect(following(r)).toBe(true);
@@ -212,7 +225,7 @@ describe('Show on map through the real Map panel', () => {
         expect(following(r)).toBe(true);
     });
 
-    it('MAP-311: Back leaves Follow off when it was off before', async () => {
+    it("MAP-311: picking a floor of the player's place leaves Follow off when it was off before", async () => {
         const r = render(<Harness />);
         act(() => api.show());
         await settle();
@@ -222,7 +235,7 @@ describe('Show on map through the real Map panel', () => {
     });
 
     /* the button is on Missions: the Map is not mounted when it is pressed */
-    it('ITEMS-76, MAP-311: from another tab, the floor with the pin, the lit pin, and Follow back', async () => {
+    it('ITEMS-76, MAP-311: from another tab, the floor with the pin, the lit pin, and Follow as it was after a floor pick', async () => {
         const r = render(<Harness />);
         r.click(r.button('Follow'));
         act(() => api.tab('missions'));
@@ -257,7 +270,7 @@ describe('Show on map through the real Map panel', () => {
         expect(selected(r)).toEqual(['Alchemy Laboratory']);
     });
 
-    it('MAP-310: the area name plate and the Back button are gone: the tab says the name once', async () => {
+    it('MAP-310: the name plate is not drawn and no Back button: the tab says the name once', async () => {
         const r = render(<Harness />);
         act(() => api.show());
         await settle();
@@ -379,5 +392,33 @@ describe('Show on map through the real Map panel', () => {
         r.click(r.button('Follow'));
         await settle();
         expect(following(r)).toBe(true);
+    });
+
+    it('MAP-311: when the player walks into the shown place the visit ends, Follow as it was, and it does not come back on leaving', async () => {
+        const r = render(<Harness />);
+        r.click(r.button('Follow'));
+        act(() => api.show());
+        await settle();
+        act(() => api.move('lab'));
+        await settle();
+        expect(r.container.querySelector('.seg-viewed')).toBeNull();
+        expect(following(r)).toBe(true);
+        act(() => api.move('crypt'));
+        await settle();
+        expect(r.container.querySelector('.seg-viewed')).toBeNull();
+        expect(r.container.querySelector('.map-landmark.is-spotlight')).toBeNull();
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toContain('Crypt');
+    });
+
+    it('ITEMS-76: showing a pin on another floor of the place already shown opens that floor, the pin lit', async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        api.where = { id: 'lab', pin: wholePin, layer: 'whole' };
+        act(() => api.show());
+        await settle();
+        expect(r.container.querySelector('.map-landmark.is-spotlight')?.textContent).toContain(
+            'lab whole pin',
+        );
     });
 });

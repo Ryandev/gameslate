@@ -842,6 +842,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-311** Picking a tab of the player's own place ends the visit: the tab goes, the Map is the
   player's own place on the floor picked, and Follow as it was before "Show on map" (on if it was
   on, off if it was off). Tapping Follow (the control) ends it too, and turns Follow on, as a tap
-  does at any other time. So does leaving the Map for another panel (Follow as it was):
+  does at any other time. So does the player walking into the place shown (it is theirs now; it
+  does not come back when they leave it again), and leaving the Map for another panel (Follow as it was):
   coming back opens on the player's own place as usual, Local map. A new game clears it.
   _(#565 item 4)_

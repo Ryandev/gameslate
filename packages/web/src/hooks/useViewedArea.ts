@@ -61,6 +61,14 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
                 : [],
         [manifest, id, area, difficulty],
     );
+    /* the player walked into the place shown: it is theirs now, and the visit is over */
+    const entered = id !== undefined && id === gameState?.locationId;
+    useEffect(() => {
+        if (!entered) return;
+        resumeFollow.current = wasFollowing;
+        setViewedArea(null);
+        showSpotlight(null);
+    }, [entered, wasFollowing, resumeFollow, setViewedArea, showSpotlight]);
     return useMemo(() => {
         /* the player's own floors, or with a single floor the place itself: a tab back to it */
         const floors = homeMap?.layers ?? [];

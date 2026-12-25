@@ -109,7 +109,7 @@ export function MapPanel(p: MapPanelProps) {
         v.resetForNewPlace();
         restoreFollow(p.followMemo, camera);
     });
-    useMirrorFollow(p, v.hudState.follow);
+    useMirrorFollow(p, v.hudState.follow, camera);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
     useMapCellFocus(p, layer, v);
