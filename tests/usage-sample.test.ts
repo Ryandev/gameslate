@@ -1,6 +1,12 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
     formatUsage,
+    main,
     parseProcStat,
     parseProcStatusRssKb,
     summariseUsage,
@@ -67,5 +73,86 @@ describe('usage-sample', () => {
         expect(line).toContain('2026-12-24: mean 1.4% of one core (peak 5.0%)');
         expect(line).toContain('pid 1234, 61 samples 1.0 s apart');
         expect(line).toContain('/proc/<pid>/stat deltas');
+    });
+
+    /* A reader that serves `good` samples, then fails as a process that has ended does. */
+    function fakeDeps(good: number, hasProc = true) {
+        const out: string[] = [];
+        const err: string[] = [];
+        let reads = 0;
+        let clock = 0;
+        const deps = {
+            readFile: (file: string) => {
+                if (file.endsWith('/stat')) {
+                    if (reads++ >= good) throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+                    return STAT;
+                }
+                return 'VmRSS:\t 1024 kB';
+            },
+            sleep: async () => {},
+            now: () => (clock += 1000),
+            hasProc: () => hasProc,
+            today: () => '2026-12-25',
+            out: (line: string) => out.push(line),
+            err: (line: string) => err.push(line),
+        };
+        return { deps, out, err };
+    }
+
+    it('PRINCIPLES-20: a process that ends early prints what was taken and exits 2', async () => {
+        const { deps, out, err } = fakeDeps(3);
+        expect(await main(['--pid', '7', '--seconds', '10'], deps)).toBe(2);
+        expect(out[0]).toContain('3 samples');
+        expect(err.join('\n')).toContain('process 7 cannot be read (it ended');
+        expect(err.join('\n')).toContain('ended early, after 3 samples');
+    });
+
+    it('PRINCIPLES-20: a process gone before two samples is one line and exit 1', async () => {
+        const { deps, out, err } = fakeDeps(1);
+        expect(await main(['--pid', '7', '--seconds', '10'], deps)).toBe(1);
+        expect(out).toEqual([]);
+        expect(err).toEqual([expect.stringContaining('usage-sample: process 7 cannot be read')]);
+        expect(err[0]).toContain('ESRCH');
+    });
+
+    it('PRINCIPLES-20: no /proc says it needs Linux, apart from a gone process', async () => {
+        const { deps, err } = fakeDeps(0, false);
+        expect(await main(['--pid', '7'], deps)).toBe(1);
+        expect(err).toEqual([expect.stringContaining('needs Linux /proc')]);
+    });
+
+    it('PRINCIPLES-20: a full run exits 0, and --seconds above 3600 is refused', async () => {
+        const full = fakeDeps(99);
+        expect(await main(['--pid', '7', '--seconds', '3'], full.deps)).toBe(0);
+        expect(full.out[0]).toContain('4 samples');
+        const long = fakeDeps(99);
+        expect(await main(['--pid', '7', '--seconds', '3601'], long.deps)).toBe(1);
+        expect(long.err[0]).toContain('2 to 3600');
+        expect(long.out).toEqual([]);
+    });
+
+    it('PRINCIPLES-20: run from a path with a space, it does not exit 0 silently', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage sample '));
+        try {
+            const script = path.join(dir, 'usage-sample.mjs');
+            fs.copyFileSync(path.resolve(import.meta.dirname, '../tools/usage-sample.mjs'), script);
+            const run = promisify(execFile)(process.execPath, [
+                script,
+                '--pid',
+                '2147483646',
+                '--seconds',
+                '2',
+            ]);
+            const failure = await run.then(
+                () => null,
+                (error: { code: number; stderr: string }) => error,
+            );
+            expect(failure?.code).toBe(1);
+            expect(failure?.stderr).toMatch(
+                /^usage-sample: (process 2147483646 cannot be read|needs Linux)/,
+            );
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
