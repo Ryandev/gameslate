@@ -849,8 +849,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-312** A way to another floor is marked on the Map without a route. Wherever the shown
   floor's walk data has a link to another floor (a door, stairs, a lift or a drop), a small tag sits
   at its place: an arrow (↑ up, ↓ down, ⤓ for a drop, none when the two floors are level) and "To
-  <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the two
-  areas' heights. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
+  <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the order of the floor
+  buttons (MAP-345), not the areas' heights. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
   adds "· needs <what>" as MAP-13's tag does. A place whose walk data isn't loaded, or whose floors
   have no such link, shows none. Nothing about it is written in a plugin. _(#596, the maintainer,
   2026-12-25: "nothing on the map says go through this door to get to 2F")_
@@ -875,3 +875,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
   off and saved on the device like the others, offered only where the place has more than one
   floor. Off, no MAP-312 tag is drawn; a route's own tags (MAP-13) stay. _(#596)_
+- **MAP-345** The arrow of a tag, a route's own (MAP-13) as well as MAP-312's, is read from the order
+  of the floor buttons (the map's floors listed lowest first), the same order the names "To 3F" are
+  read in, so it can't contradict them: ↑ to a floor listed after the shown one, ↓ to one listed
+  before. A drop keeps ⤓, and a way the walk data calls level (two floors at one height) has none.
+  A floor the buttons don't list keeps what the heights said. _(#596, review)_

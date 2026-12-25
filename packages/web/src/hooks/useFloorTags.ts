@@ -1,5 +1,5 @@
 import { guardNotNull, layerHidesCells, type MapLayer } from '@gameslate/sdk';
-import { floorExitsToMark } from '../nav/floorExits.js';
+import { directionByButtons, floorExitsToMark } from '../nav/floorExits.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { useMapLayer } from './useMapLayer.js';
@@ -29,6 +29,7 @@ export function useFloorTags(
 ): FloorTags {
     const { activeLayer, playerLayer } = layer;
     const { scope } = useSpoilers();
+    const order = p.mapConfig.layers.map(l => l.id);
     /* MAP-344: a link names no map cell yet, so at "Only what I've found" its tag could hang in a
      * room that is not drawn: where the shown floor holds rooms back, none is marked */
     const unknownCell = scope.level === 'found' && layerHidesCells(activeLayer, scope.level);
@@ -40,6 +41,7 @@ export function useFloorTags(
                   layerId: activeLayer.id,
                   canPass: routing.canPass,
                   drawn: layer.floors.map((f: MapLayer) => f.id),
+                  order,
                   unitsPerMeter: p.unitsPerMeter,
                   routeChanges: routing.floorChanges,
               });
@@ -50,5 +52,9 @@ export function useFloorTags(
         layer.setManualLayerId(floor === playerLayer.id ? null : floor);
         v.centerCameraOnWorld({ world: focus, layer: target }, FLOOR_TAG_FOCUS_ZOOM);
     };
-    return { changes: routing.floorChanges, exits, onShowFloor };
+    return {
+        changes: routing.floorChanges.map(c => directionByButtons(c, order)),
+        exits,
+        onShowFloor,
+    };
 }

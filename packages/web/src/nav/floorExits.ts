@@ -81,6 +81,20 @@ export function unmarkedByRoute(
     );
 }
 
+/**
+ * Which way a way goes by the order of the floor buttons (MAP-345), the same order the names are
+ * read in, so an arrow can't contradict them. A drop, a way between floors the buttons don't
+ * list and one the walk data calls level keep what they were.
+ */
+export function directionByButtons<T extends { from: string; to: string; direction: string }>(
+    way: T,
+    order: readonly string[],
+): T {
+    const [from, to] = [order.indexOf(way.from), order.indexOf(way.to)];
+    if (way.direction === 'drop' || way.direction === 'level' || from < 0 || to < 0) return way;
+    return { ...way, direction: to > from ? 'up' : 'down' };
+}
+
 /** What the tags on the shown floor are: the ways the level lets the player see, merged. */
 export function floorExitsToMark(p: {
     nav: NavMap | null;
@@ -88,11 +102,16 @@ export function floorExitsToMark(p: {
     canPass: (l: NavLink) => boolean;
     /** the floors the level lists (SPOILERS-36): a way to another is not marked */
     drawn: readonly string[];
+    /** every floor's id in the order of the floor buttons, lowest first (MAP-345) */
+    order: readonly string[];
     unitsPerMeter: number | undefined;
     routeChanges: readonly FloorChange[];
 }): FloorExit[] {
     if (!p.nav) return [];
-    const listed = p.nav.exits(p.layerId, p.canPass).filter(e => p.drawn.includes(e.to));
+    const listed = p.nav
+        .exits(p.layerId, p.canPass)
+        .filter(e => p.drawn.includes(e.to))
+        .map(e => directionByButtons(e, p.order));
     return unmarkedByRoute(mergeExits(listed, p.unitsPerMeter), p.routeChanges, p.unitsPerMeter);
 }
 

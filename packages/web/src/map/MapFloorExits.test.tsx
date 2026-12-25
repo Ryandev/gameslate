@@ -378,3 +378,47 @@ describe('MapPanel holds back a way into a room not drawn (MAP-344)', () => {
         expect(await open('found', false)).toEqual(['Up to Floor 2']);
     });
 });
+
+describe('the arrow follows the floor buttons, not the walk data heights (MAP-345)', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        centred.mockClear();
+    });
+    /* Floor 2 is the second button, but its walk data sits lower than Floor 1's */
+    const INVERTED: Record<string, NavGraph> = {
+        f1: graph(0, [link(90, 'f2')]),
+        f2: graph(-10, [link(70, 'f1')]),
+    };
+
+    it('MAP-345: a way to the next button up says up, whatever the heights', async () => {
+        serve(INVERTED);
+        const r = await openOn(0);
+        expect(exitTags(r)).toEqual(['Up to Floor 2']);
+    });
+
+    it('MAP-345: a way to the button below says down', async () => {
+        serve(INVERTED);
+        const r = await openOn(0);
+        act(() => r.container.querySelector<HTMLElement>('.map-floor-exit')?.click());
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(exitTags(r)).toEqual(['Down to Floor 1']);
+    });
+
+    it("MAP-345: a route's own tag says it too", async () => {
+        serve(INVERTED);
+        const goal = {
+            label: 'Goal',
+            world: [50, -10, 50] as [number, number, number],
+            layerId: 'f2',
+        };
+        const r = await openOn(0, {
+            activeTrail: { trail: { label: 'Go', waypoints: [goal] }, seq: 1 },
+        });
+        await settle();
+        act(() => r.container.querySelector<HTMLElement>('.map-floor-tag')?.click());
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 1');
+        expect(r.container.querySelector('.map-floor-tag')?.textContent).toBe('Up to Floor 2');
+    });
+});
