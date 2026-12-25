@@ -155,6 +155,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.36.0** (MAP-230 to MAP-232, #501): a boss (`boss: true`) may be sent without `x`, `y` and
+  `z`, all three or none (many float or stand fixed, so the game holds no position): it gets its
+  named bar on the Map and no marker. Anything else, and every NPC, still needs all three.
+  **A pack that sends a boss with no position sets `minSdk` to `0.36.0`**: an older core refuses
+  the whole state, not only the boss. `EnemyActor`'s `x`, `y` and `z` are now possibly missing, so
+  code that reads them asks `isPlaced(actor)` first (exported, with the `PlacedActor` type it
+  narrows to); `NpcActor` still has them.
 - **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
   `filters`, by the same schema and limits as the enemy list's, and each of its entries which
   choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box

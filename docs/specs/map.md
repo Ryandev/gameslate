@@ -648,7 +648,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
   by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
   _(#484)_
-- **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.35.0): many bosses float or
+- **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.36.0): many bosses float or
   stand fixed, so the game's own code holds none. `x`, `y` and `z` come together or not at all,
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
   state that breaks this is refused where it is read. A boss that gains or loses its position
