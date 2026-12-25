@@ -139,6 +139,12 @@ describe('PluginsSection', () => {
             const r = render(<PluginsSection mayChange api={withJob(failed)} />);
             expect(r.container.textContent?.match(/The last build failed/g)).toHaveLength(1);
         });
+
+        it("keeps this game's note when the failed job on screen is another game's", () => {
+            const other = job({ gameId: 'heretic', state: 'failed', error: 'no disc' });
+            const r = render(<PluginsSection mayChange api={withJob(other)} />);
+            expect(r.container.textContent?.match(/The last build failed/g)).toHaveLength(1);
+        });
     });
 
     it("SETTINGS-53: puts the plugin's Credits dropdown, its notices link inside, on its card", () => {

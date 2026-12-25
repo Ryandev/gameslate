@@ -167,7 +167,8 @@ function GameMaps(props: {
             </p>
             {/* SETTINGS-45: other asset code built them */}
             {older && <p className="plugin-job-note is-error">{older}</p>}
-            {/* SETTINGS-141: the record's word, so it outlives a restart; a failed job on screen says it with its reason */}
+            {/* SETTINGS-141: the record's word, so it outlives a restart; this game's failed job
+             * on screen says it with its reason (another game's doesn't count: `ours`) */}
             <RecordedFailure maps={game.maps} job={ours} />
             {game.unoffered.map(u => (
                 /* SETTINGS-43: found, but it leads outside the game folders */
