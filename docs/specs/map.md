@@ -884,3 +884,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   this level's map…" for a place with no map yet, and keeps showing an older map until the new one
   is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
   (#311 asks to leave it out unless cheap). _(#311)_
+- **MAP-354** The stock card line of an enemy or a person with no line from the pack (MAP-103)
+  says what it is and where, and nothing about the card's own buttons: "Enemy in Forest Temple.",
+  "NPC in Forest Temple." (the place as the manifest names it, else "this area"). It names no
+  Ask AI, Mark as done or Mark route: Ask AI needs a key most players haven't set up, and the
+  buttons are on the card. The pin's name is the card's heading, so the line doesn't repeat it.
+  _(#615, 1: two fresh reviewers put "tap Ask AI for how to defeat …" at the top of what a first-time
+  player trips over)_
+- **MAP-355** A pin's card has no "Dismiss" button: its X ("Close hint card") closes it, and
+  Escape and a tap outside do as before. Its buttons are Guided step, Mark route, Mark as done,
+  Ask AI and the like, never a second way to close. No recorded decision kept it (the "Dismiss"
+  of the build and pairing toasts, MAP-53, is another control). _(#615, 2: it wrapped onto a
+  line of its own, a third of a phone's screen)_

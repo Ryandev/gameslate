@@ -357,9 +357,6 @@ function SpotActions(props: SpotPopoverProps) {
             >
                 {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
             </button>
-            <button type="button" className="spot-action-btn" onClick={() => setSpotCard(null)}>
-                Dismiss
-            </button>
         </div>
     );
 }

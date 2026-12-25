@@ -69,17 +69,10 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
     const own = ownText(ctx, lm, needsText);
     /* the pack's own line about the pin wins over the stock one for its kind (MAP-103) */
     if (lm.kind === 'enemy') {
-        return (
-            own ??
-            `Enemy in ${where} — tap Ask AI for how to defeat ${lm.label} with your current gear, or Mark as done once cleared.`
-        );
+        /* MAP-354: what it is and where; the card's buttons are on the card */
+        return own ?? `Enemy in ${where}.`;
     }
-    if (lm.kind === 'npc') {
-        return (
-            own ??
-            `NPC in ${where} — tap Ask AI for ${lm.label}'s quest, schedule, or reward, or Mark route to highlight them.`
-        );
-    }
+    if (lm.kind === 'npc') return own ?? `NPC in ${where}.`;
     if (lm.requiresObjective) {
         /* the goal's line, then what the pin itself says (MAP-46) */
         const goal = objectiveLine(ctx, lm, lm.requiresObjective);

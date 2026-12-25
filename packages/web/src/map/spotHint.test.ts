@@ -186,6 +186,16 @@ describe('buildSpotHint', () => {
         );
     });
 
+    it('MAP-354: the stock line of an enemy or a person says what and where, not what to tap', () => {
+        const enemy = buildSpotHint(ctx(), pin('x', { kind: 'enemy', label: 'Odolwa' })).tier1;
+        const npc = buildSpotHint(ctx(), pin('y', { kind: 'npc', label: 'Postman' })).tier1;
+        expect(enemy).toBe('Enemy in Forest Temple.');
+        expect(npc).toBe('NPC in Forest Temple.');
+        const away = ctx({ locName: undefined });
+        expect(buildSpotHint(away, pin('x', { kind: 'enemy' })).tier1).toBe('Enemy in this area.');
+        for (const line of [enemy, npc]) expect(line).not.toMatch(/Ask AI|Mark|tap/);
+    });
+
     it("MAP-103: an enemy's needs win over its own context and the stock line", () => {
         const checkNotes = { temple: { wolfos: { name: 'Wolfos', needs: [['Bow']] } } };
         const foe = pin('wolfos', { kind: 'enemy', context: 'Weak to fire.' });
