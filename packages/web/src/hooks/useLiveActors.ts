@@ -5,10 +5,12 @@ import type { MapOptions } from '../map/map-types.js';
 import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 
+const unhurt = ({ health: _health, ...actor }: EnemyActor): EnemyActor => actor;
+
 /** Live actors on this floor, and the rooms they cover (static actor pins there would repeat them). */
 export function useLiveActors(
     gameState: GameState | null,
-    mapOptions: Pick<MapOptions, 'showEnemies' | 'showNpcs'>,
+    mapOptions: Pick<MapOptions, 'showEnemies' | 'showNpcs' | 'showHealthBars'>,
     activeLayer: MapLayer,
     layers: readonly MapLayer[],
 ) {
@@ -24,13 +26,26 @@ export function useLiveActors(
         },
         [layers, gameState, level],
     );
-    const enemies = useMemo(
-        () =>
-            mapOptions.showEnemies && gameState?.enemies
-                ? actorsOnFloor(drawn(gameState.enemies), activeLayer, floorCount, allMapRooms)
-                : [],
-        [mapOptions.showEnemies, gameState?.enemies, drawn, activeLayer, floorCount, allMapRooms],
-    );
+    const { showEnemies, showHealthBars } = mapOptions;
+    const enemies = useMemo(() => {
+        if (!showEnemies || !gameState?.enemies) return [];
+        const onFloor = actorsOnFloor(
+            drawn(gameState.enemies),
+            activeLayer,
+            floorCount,
+            allMapRooms,
+        );
+        /* MAP-194: "Health bars" off draws no bar under a hurt enemy: the pin gets no health */
+        return showHealthBars === false ? onFloor.map(unhurt) : onFloor;
+    }, [
+        showEnemies,
+        showHealthBars,
+        gameState?.enemies,
+        drawn,
+        activeLayer,
+        floorCount,
+        allMapRooms,
+    ]);
     const npcs = useMemo(
         () =>
             mapOptions.showNpcs !== false && gameState?.npcs

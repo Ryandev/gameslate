@@ -222,8 +222,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Triforce three times (a card, the grid, a checklist of "First shard" names behind the card)
   and its hearts and magic twice, and 22 other packs repeated a count (2026-12-15).
 - Experience to the next level is `expToNext` (what's left) and `expStep` (the whole level), the same
-  ids in every pack, named in the catalogue's `levelProgress` (`minSdk` 0.33.0). 0 left reads as "top
-  level", so send nothing in the moment a level is due.
+  ids in every pack, named in the catalogue's `levelProgress` (`minSdk` 0.33.0). 0 left with `expStep`
+  still sent reads as "Ready for level N+1" (a level is due); 0 left with no `expStep` reads as "top
+  level", so at the real cap send `expToNext` 0 and leave `expStep` out. In a game that levels up
+  by itself a moment after the EXP, send nothing in that moment: "Ready" is for a level the player
+  must take.
 - A counter's `display` text is what the player reads: say "None" for a tier the player hasn't
   got (the state says so), never a bare dash, which reads as "not read". An unread counter shows
   "Not tracked" by itself (sdk 0.3.38).
