@@ -74,6 +74,8 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
+- A core UI change is looked at on a real game's data too, on a phone and an iPad: the area name lay
+  over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
 - A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
   `tests/ui-baselines/`, and commit the images with the change.
 
@@ -153,7 +155,8 @@ see if the code were wrong.
 
 - **Failed reads abort.** Block each address a decode reads, one at a time, and check every
   failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
-  assert the list is empty and that it read the address under test).
+  assert the list is empty and that it read the address under test; Zelda's `failReadsInTurn` also
+  checks the next sample is whole).
 - **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
   battle unit), give them different values, so the test tells which was read.
 - **Not null first.** A row asserting a field is `undefined` first asserts the state isn't
@@ -198,6 +201,9 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   (`inspectPlugin`, `AssetSandbox`) passes it a clock that doesn't move (`now: () => 0`), every
   such call in the file. Why: on 2026-12-18, with the template's live test moved to one, its
   asset test still failed 1 run in 4 at a 50x slowed guest clock ("loading: interrupted").
+- **One pass doesn't prove an intermittent failure gone.** Make it happen first (slow the page, step
+  the clock) and see the fix stop it; else keep the ticket open until several runs pass where it
+  failed. Why: a demo check failed again twice after a fix that had passed (2026-12-24, core #373).
 - vitest's timeout (30 s in the core, `testTimeout` and `hookTimeout` in `vitest.config.ts`; 5 s in a plugin repo
   that sets none; or what the test names) holds a synchronous test too: one that finishes late
   fails. Why 30 s: on 2026-12-23 six ordinary tests that spawn a tool or walk the disk hit the

@@ -1,6 +1,7 @@
 import {
     effectiveLandmarkKind,
     selectMapLayer,
+    stateWithDrawnActors,
     worldToMapPoint,
     type CustomMapPin,
     type GameManifest,
@@ -121,13 +122,12 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
 function addNpcTargets(map: LocationMap, state: GameState, into: Targets): void {
     for (const np of state.npcs ?? []) {
         if (into.has(np.id)) continue;
-        const position = { x: np.x, y: np.y, z: np.z, headingDeg: 0, roomId: np.roomId };
         into.set(np.id, {
             id: np.id,
             label: np.label,
             kind: 'npc',
             world: [np.x, np.y, np.z],
-            layerId: selectMapLayer(map, position, null, 0).layerId,
+            layerId: selectMapLayer(map, { ...np, headingDeg: 0 }, null, 0).layerId,
             done: false,
         });
     }
@@ -137,7 +137,8 @@ function collectTargets(ctx: ReplyContext, state: GameState, map: LocationMap | 
     const targets: Targets = new Map();
     if (map) {
         addLandmarkTargets(map, ctx, state, targets);
-        addNpcTargets(map, state, targets);
+        /* MAP-152: no button names an actor the level keeps off the Map */
+        addNpcTargets(map, stateWithDrawnActors(state, map.layers, ctx.spoilers.level), targets);
     }
     for (const cp of ctx.customPinsForGame ?? []) {
         if (cp.locationId !== state.locationId) continue;

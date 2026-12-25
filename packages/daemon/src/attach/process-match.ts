@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { ReaderReason } from '@gameslate/sdk';
+import { plainPluginText, type ReaderReason } from '@gameslate/sdk';
 import {
     currentOs,
     PLATFORMS,
@@ -19,7 +19,12 @@ import { isGameSlateItself, neverReadRefusal, ownNodePath } from './never-read.j
  * PE image mapped into it. A process named like a supported game but with an unknown build gets
  * `unsupportedDetail` instead (offsets are never guessed for an unverified build).
  */
-/** The reason a plugin gives for not reading this executable, if it names it. */
+/** What the page says when a plugin's own reason is empty once cleaned (SHELL-43). */
+export const UNSUPPORTED_EXECUTABLE_SENTENCE = "GameSlate can't read this version of the game.";
+
+/** The reason a plugin gives for not reading this executable, if it names it, as plain text of at
+ * most 300 characters (SHELL-43): the plugin's words are hostile, so the core cleans them here,
+ * once, before any screen or log holds them. */
 export function knownUnsupported(
     plugins: readonly GamePlugin[],
     exeName: string,
@@ -27,7 +32,7 @@ export function knownUnsupported(
     const lower = exeName.toLowerCase();
     for (const plugin of plugins) {
         const hit = plugin.unsupportedExecutables?.find(u => u.executable.toLowerCase() === lower);
-        if (hit) return hit.reason;
+        if (hit) return plainPluginText(hit.reason) ?? UNSUPPORTED_EXECUTABLE_SENTENCE;
     }
     return undefined;
 }

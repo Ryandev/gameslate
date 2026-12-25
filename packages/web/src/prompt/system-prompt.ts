@@ -7,6 +7,7 @@ import {
     objectiveStatuses,
     variantShuffling,
     selectMapLayer,
+    stateWithDrawnActors,
     type CustomMapPin,
     type GameManifest,
     type PackData,
@@ -21,6 +22,7 @@ import {
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { autoDoneWord } from '../map/pinDone.js';
+import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import {
     boundedActorText,
     findDifficultyLabel,
@@ -387,7 +389,15 @@ function hintsForLevel<T>(scope: SpoilerScope, hints: T[]): T[] {
     return hints.filter(h => !scope.namesUnseen(JSON.stringify(h)));
 }
 
-export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string {
+export function buildSpoilerSafeSystemPrompt(given: SystemPromptParams): string {
+    /* MAP-152: an actor in a cell the level keeps off the Map is not in what the model is told */
+    const layers = given.manifest.locations[given.state.locationId]?.map?.layers ?? [];
+    logUnnamedCells(given.state.enemies, layers);
+    logUnnamedCells(given.state.npcs, layers);
+    const params: SystemPromptParams = {
+        ...given,
+        state: stateWithDrawnActors(given.state, layers, given.spoilers.level),
+    };
     const { manifest, hintGraph, state, maxTier, pack } = params;
     const shuffling = variantShuffling(state, pack?.catalogue);
     const activeObjectives = stageObjectives(manifest, state, shuffling);

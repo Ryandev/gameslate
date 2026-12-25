@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { z } from 'zod';
 import type { GamePack } from '../pack/pack.js';
+import { pinCellProblems } from '../map/cells.js';
 import { declaredPinCategories, undeclaredPinCategories } from '../map/pin-categories.js';
 import type { PluginManifest } from '../plugin-package/manifest.js';
 import {
@@ -181,4 +182,12 @@ export function registryPinCategoryProblems(
         const declared = declaredPinCategories(packs, gameId);
         return undeclaredPinCategories(gameId, manifest.locations, declared);
     });
+}
+
+/** Registry pins naming a map cell their layer's `exploredWhen` doesn't (MAP-124), for
+ * `gameslate-plugin validate`; the loader accepts them, and the map draws such a pin. */
+export function registryPinCellProblems(dir: string, games: readonly string[]): string[] {
+    return games.flatMap(gameId =>
+        pinCellProblems(gameId, readRegistryManifest(dir, gameId).locations),
+    );
 }

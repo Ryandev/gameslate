@@ -303,6 +303,14 @@ Beside REPORTS-25, from its security review (#137):
   no wrapper (the player's Steam launch option does), so "introduced" is the strictest check there
   is, on a socket already owner-only (0600 in a 0700 folder). The hello's pid is the wrapper's own
   word, so this stops a stray connection, not a same-user process that lies.
+- **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
+  screen, whether or not its top moved since the last frame: a scroll cut short while the page
+  below was not laid out leaves the row off screen and still, and the page then grows below it
+  (#373, WebKit). The 3 s limit still ends it.
+- **REPORTS-52** The demo's Details check (REPORTS-25) measures in one wait in the page, longer
+  than the 3 s settle limit, and a failure prints the row's top and bottom, the window's height,
+  the scroller's `scrollTop`, `scrollHeight` and `clientHeight`, how long it waited, whether About
+  was open and the row marked and focused, and the settle limit (#373). It passes on no less.
 
 ### Not built yet
 

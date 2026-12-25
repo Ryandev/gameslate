@@ -24,3 +24,11 @@ memory without checking its shape first. Walking a chain, count steps, not names
   (all gameslate-blasphemous, 2026-12-23, not yet checked in play).
 - **When work is spread over polls, only a finished look may reset the failure count,** and the biggest
   query is tried on a slow clock too.
+- **For the enemies, look for a static list of living things** (Blasphemous's `Entity.livingEntities`:
+  the player, people and shots too), and for where one stands, the movement controller that keeps its
+  last position; one without it needs `readUnityPlaces` (`memory-offsets.md`).
+- **Such a list holds enemies the player can't see yet:** buried, faded out, in a hidden corner. Each
+  kind needs a sign that it's in sight (`seen`, sdk 0.34.0, or the game's own state), or it isn't sent.
+- **Send nothing new while a room loads.** The game makes a fresh player and gives back what they had
+  last, so full health and no money showed for a moment: wait for its own "changing level" to end
+  (all gameslate-blasphemous, 2026-12-24 and 25).

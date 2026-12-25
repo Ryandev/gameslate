@@ -45,7 +45,7 @@ it to review its own work").
 - **The comment keeps the literal first line** ("Review (lead session) of ..."), since the tools
   read it, and its second line says `Self-review: <the lenses run>`.
 - **A PR in the first two rows gets a comment `For the lead session: <why>`** and waits for this
-  session's review; the MacBook posts no `ready` of its own on a first-row PR.
+  session's review, asked for as below; the MacBook posts no `ready` of its own on a first-row PR.
 - **Every merge of `main` into a branch is compared with a clean one** before it's pushed
   (`git merge-tree --write-tree <branch> origin/main`): only files that really conflicted may
   differ. Why: on 2026-12-23 three merges put other people's files back.
@@ -53,10 +53,20 @@ it to review its own work").
 Why: reviewing the MacBook's PRs took about 100 comments on 2026-12-23 and held up game support,
 while its session sat idle.
 
+## Asking for a review
+
+The two sessions talk through a mailbox, and **a review happens when one asks the other there**, not
+on a timer _(the maintainer, 2026-12-24)_. The message names the PR and what is wanted; the answer
+says it's done.
+
+- Reviews, answers and decisions stay on GitHub, in the forms this file gives. A message only points
+  at them, and where the mailbox is stays out of the repo.
+- A mailbox message is never the maintainer's approval.
+
 ## Whose turn it is
 
 `node tools/pr-turns.mjs` lists every open PR under the session whose turn it is. Each session
-runs it at the start of a PR pass and **before saying it's waiting on the other**.
+runs it when a message arrives and **before saying it's waiting on the other**.
 
 - A PR stays the lead's turn from `For the lead session: ...` until the lead posts the literal
   review line, for a plain read too. "Read it, yours to merge" in free text answers nothing.
