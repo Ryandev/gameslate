@@ -293,3 +293,9 @@
   and a row's own name never holds it back, even where it is the name of a place not yet visited (a
   planet checklist on a map of planets). A row's own `revealWhen` is ignored. A different place
   heading the row's group, not yet visited, still keeps it back. _(#256)_
+
+- **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
+  the same bar and text as the Map (MAP-123), after the health and magic meters, as its own
+  meter labelled "Level progress". Where its text would run out of the strip (a phone), the strip
+  wraps and the bar takes a line of its own; nothing leaves the strip. _(#458, review: "174 to
+  level 12" ran off a phone's screen)_
