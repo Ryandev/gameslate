@@ -54,6 +54,7 @@ export * from './pack/icons.js';
 export * from './spoilers.js';
 export * from './ref-gates.js';
 export * from './problems.js';
+export * from './map/actor-cells.js';
 export * from './map/cells.js';
 export * from './updates.js';
 export * from './network-access.js';

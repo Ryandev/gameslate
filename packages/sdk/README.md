@@ -155,6 +155,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.34.0** (MAP-150 to MAP-153, #484): a live enemy or NPC takes `cell` (a cell id of a layer's
+  `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
+  not drawn on the Map or named to the chat (an enemy the player has hurt still is).
+  `actorsInDrawnCells` and `stateWithDrawnActors` are the one rule. **A plugin that sets it requires
+  `@gameslate/sdk` ^0.34.0**: an older core drops `cell` and draws the actor.
 - **The next minor after 0.33.0** (ITEMS-64, ITEMS-74, #256): a checklist set (`collectibles`) may set
   `namesSafe: true` when its names are no spoiler (a cup or planet list whose names Missions already
   shows): its rows are named at every spoiler level, found or not, on the sheet and the map, and

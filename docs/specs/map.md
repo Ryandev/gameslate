@@ -617,6 +617,25 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   earlier build left maps and this one built none: not on a first build, nor after a build some of
   whose parts built); the notification over every tab, the Map's included, says the same. The daemon logs the same facts under
   `gameslate:assets`. _(#461)_
+- **MAP-150** A live enemy or NPC may name the map cell it is in (`cell`, the same ids as MAP-19's
+  `exploredWhen` and MAP-99's pin `cell`; sdk 0.34.0). An actor that names none reads as before. A
+  value that isn't a cell id is refused where the state is read. _(#484)_
+- **MAP-151** At "Only what I've found", a live enemy or NPC whose cell a layer hides until
+  explored (MAP-19) is not drawn on the Map while that cell is not explored, so its marker doesn't
+  show where the room is. At the other two levels nothing changes. An actor whose cell no layer
+  names (a layer may draw a room with no condition, as MAP-99 draws a pin there), or no cell, or
+  whose cell's state isn't read, is drawn (unknown is never "not explored"). An enemy
+  the player has hurt (its health left is below its full amount) is one they have met and is drawn
+  wherever it is; one whose full amount isn't known is never hurt, so it stays hidden until its
+  room is explored. A hidden actor covers no static pin of its room either. _(#484)_
+- **MAP-152** An actor MAP-151 keeps off the Map is named nowhere else either: not in what the
+  chat is told (its enemy list and the NPCs among its pins), and not as a button a reply offers.
+  (Live actors have no spot card or chip of their own.) _(#484)_
+- **MAP-153** The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
+  the Map gets no named bar, as it gets no marker, and the level bar (MAP-123) stays where it is
+  out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
+  by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
+  _(#484)_
 - **MAP-120** A live enemy that has been hurt, one whose full amount the pack gives and whose
   amount left is below it, has a thin bar under its pin, filled by left / full (never past
   either end). An enemy at full health, or with no full amount, or no health at all, has none.
