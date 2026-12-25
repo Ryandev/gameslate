@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * The laptop's watchdog for a remote run (REMOTE-17; docs/remote-check.md): started, in a process
+ * The laptop's watchdog for a remote run (REMOTE-17; `docs/remote-check.md` (in the core repo)): started, in a process
  * group of its own, before the PC's `run`, with a pipe from the check-and-commit that started it.
  * That process writes `done` and closes the pipe when the run has ended; a pipe that closes
  * without it means check-and-commit was stopped (Ctrl-C, a signal, kill -9, a crash), and this
