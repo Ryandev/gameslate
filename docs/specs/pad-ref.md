@@ -121,10 +121,38 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   a note the web prints as text). The pack check refuses a row with `sequence` and no `buttons`.
 - **PADREF-38** A row with `needs` or `also` is never a button's plain use (PADREF-13); when every row of a button has one, the plain use is
   the button's first row, as PADREF-13 says for rows that all have a `when`.
-- _PADREF-39 (not built: the drawing) A row's `needs` are named as far as the spoiler setting
-  allows, as anywhere else: a needed item not found is "?" when hidden. The page never prints the
-  item's id, or any stand-in for its name, where it may not show the name: the text of a hidden
-  need is exactly "?" and contains neither the id nor the item's label. `also` is shown at every
-  level._
-- _PADREF-40 (not built: the drawing) A use shows its `sequence` as arrows before its button, and
-  its `needs` and `also` on its line in the box under the pad._
+- **PADREF-39** A row's `needs` are named as far as the spoiler setting allows, as anywhere else:
+  a needed item not found is "?" when hidden. The page never prints the item's id, or any stand-in
+  for its name, where it may not show the name: the text of a hidden need is exactly "?" and
+  neither it nor any attribute of the page (a title, an aria name) holds the id or the item's
+  label. An item the catalogue lacks is "?" too, at every level. `also` is shown at every level.
+- **PADREF-40** A use shows its `sequence` as arrows before its button, and its `needs` and `also`
+  on its line in the box under the pad (PADREF-41 to 46).
+
+## The web half: needs, motions and sets in the box (#540)
+
+The box under a tapped button is a component of its own (`PadPanel`: a pad, its entries, the spoiler
+views), so a manual's Controls page embeds it as it is.
+
+- **PADREF-41** In a use's line each needed item is one chip, in the pack's order, named by the
+  page's spoiler path (the item's own view: found, the reveal, the level, Reveal on it): the name
+  when it may be shown, else exactly "?". Nothing else stands in for the name.
+- **PADREF-42** A row with three needs is one use, not three; its `also` words are chips of their
+  own beside the items, shown whatever the level and whatever the items show.
+- **PADREF-43** A row's `revealWhen` is read as the page reads any reveal: it holds the row back
+  unless it is met, whatever the level, and unknown never reveals. A row held back is not in the
+  box, the count ("+1 more") or the plain use, and a set whose every row is held back draws no pad.
+- **PADREF-44** A use's `sequence` is drawn with the arrows spells use (`Sequence`) ahead of its
+  button's name; `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` are
+  arrows too, each named for a screen reader ("forward"), and a word the arrows lack is printed as
+  text, as for a spell. A use with no motion draws none.
+- **PADREF-45** "pressed again" is said as "Pressed again", beside the row's other words
+  ("Pressed again, in the air").
+- **PADREF-46** Entries naming their own pad are sets (PADREF-25): the switch lists each by its
+  entry's title ("On foot", "As a bat"), and a tap swaps the pad and its uses.
+- **PADREF-47** The page names a need by the item's spoiler view: found or revealed is shown; the
+  level "everything" shows it; otherwise "?" (unknown is shown, as for any find). A row's reveal
+  that is unknown or unmet holds the row back.
+- **PADREF-48** The drawn pad and its box on a phone (390 px) keep every tap area at 44 px, the
+  labels at 14 px and the need chips readable (4.5:1), proven offline on the built page
+  (`tools/ui-check-pad.mjs`).
