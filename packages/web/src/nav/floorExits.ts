@@ -81,18 +81,28 @@ export function unmarkedByRoute(
     );
 }
 
+/** A floor's height range, as the map's layers give it (`yRange`). */
+type Floor = { id: string; yRange?: readonly [number, number] | undefined };
+
+const contains = (a: readonly [number, number], b: readonly [number, number]) =>
+    a[0] <= b[0] && a[1] >= b[1];
+
 /**
- * Which way a way goes by the order of the floor buttons (MAP-351), the same order the names are
- * read in, so an arrow can't contradict them. A drop, a way between floors the buttons don't
- * list and one the walk data calls level keep what they were.
+ * Which way a way goes (MAP-351), read from the floors' own heights and never from the order the
+ * pack lists them in: a pack may list a dungeon highest floor first or lowest first. A floor whose
+ * range lies wholly above the other's (both ends higher) is up; where one range lies inside the
+ * other (or they are equal, or one is not given) the stair's own direction, from the heights at it,
+ * stands, and a level one has no arrow. A drop stays a drop.
  */
-export function directionByButtons<T extends { from: string; to: string; direction: string }>(
+export function directionByHeights<T extends { from: string; to: string; direction: string }>(
     way: T,
-    order: readonly string[],
+    floors: readonly Floor[],
 ): T {
-    const [from, to] = [order.indexOf(way.from), order.indexOf(way.to)];
-    if (way.direction === 'drop' || way.direction === 'level' || from < 0 || to < 0) return way;
-    return { ...way, direction: to > from ? 'up' : 'down' };
+    if (way.direction === 'drop') return way;
+    const [from, to] = [floors.find(f => f.id === way.from), floors.find(f => f.id === way.to)];
+    const [a, b] = [from?.yRange, to?.yRange];
+    if (!a || !b || contains(a, b) || contains(b, a)) return way;
+    return { ...way, direction: b[0] > a[0] ? 'up' : 'down' };
 }
 
 /** What the tags on the shown floor are: the ways the level lets the player see, merged. */
@@ -102,8 +112,8 @@ export function floorExitsToMark(p: {
     canPass: (l: NavLink) => boolean;
     /** the floors the level lists (SPOILERS-36): a way to another is not marked */
     drawn: readonly string[];
-    /** every floor's id in the order of the floor buttons, lowest first (MAP-351) */
-    order: readonly string[];
+    /** the map's floors, for their height ranges (MAP-351) */
+    layers: readonly Floor[];
     /** where a point is on the screen at this zoom (MAP-313) */
     toScreen: ToScreen;
     routeChanges: readonly FloorChange[];
@@ -112,7 +122,7 @@ export function floorExitsToMark(p: {
     const listed = p.nav
         .exits(p.layerId, p.canPass)
         .filter(e => p.drawn.includes(e.to))
-        .map(e => directionByButtons(e, p.order));
+        .map(e => directionByHeights(e, p.layers));
     return unmarkedByRoute(mergeExits(listed, p.toScreen), p.routeChanges, p.toScreen);
 }
 

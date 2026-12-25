@@ -390,47 +390,97 @@ describe('MapPanel holds back a way into a room not drawn (MAP-350)', () => {
     });
 });
 
-describe('the arrow follows the floor buttons, not the walk data heights (MAP-351)', () => {
+describe("the arrow follows the floors' heights, not the order they are listed in (MAP-351)", () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         centred.mockClear();
     });
-    /* Floor 2 is the second button, but its walk data sits lower than Floor 1's */
-    const INVERTED: Record<string, NavGraph> = {
-        f1: graph(0, [link(90, 'f2')]),
-        f2: graph(-10, [link(70, 'f1')]),
+    type Range = [number, number];
+    /* the floors as a pack may list them: Floor 1's range and Floor 2's, in the order given */
+    const listed = (
+        low: Range,
+        high: Range,
+        order: 'low first' | 'high first',
+    ): LocationMapConfig => {
+        const [first] = twoFloors().layers;
+        if (!first) throw new Error('no layer');
+        const floors = [
+            { ...first, id: 'f1', name: named(1), yRange: low },
+            { ...first, id: 'f2', name: named(2), yRange: high },
+        ];
+        return { ...twoFloors(), layers: order === 'low first' ? floors : floors.reverse() };
     };
+    const STACKED: [Range, Range] = [
+        [-5, 5],
+        [5, 15],
+    ];
+    /* Fire's kind: one floor's range inside the other's, so only the stair can say */
+    const NESTED: [Range, Range] = [
+        [-100, 100],
+        [-20, 50],
+    ];
+    /* the stair's heights say down: the ranges must win */
+    const LOWER = { f1: graph(0, [link(90, 'f2')]), f2: graph(-10, [link(70, 'f1')]) };
+    const route = (r: Rendered) => r.container.querySelector('.map-floor-tag')?.textContent;
 
-    it('MAP-351: a way to the next button up says up, whatever the heights', async () => {
-        serve(INVERTED);
-        const r = await openOn(0);
+    it.each(['low first', 'high first'] as const)(
+        'MAP-351: with the floors listed %s, the stairs up from the lower floor say up',
+        async order => {
+            serve(GRAPHS);
+            const r = await openOn(0, { mapConfig: listed(...STACKED, order) });
+            expect(exitTags(r)).toEqual(['Up to Floor 2']);
+        },
+    );
+
+    it.each(['low first', 'high first'] as const)(
+        'MAP-351: with the floors listed %s, the door down from the upper floor says down',
+        async order => {
+            serve(GRAPHS);
+            const r = await openOn(10, { mapConfig: listed(...STACKED, order) });
+            expect(exitTags(r)).toEqual(['Down to Floor 1', 'Drop to Floor 1']);
+        },
+    );
+
+    it('MAP-351: the heights beat a stair that contradicts them', async () => {
+        /* Floor 2 is above Floor 1 by range, though its walk data sits lower */
+        serve({ f1: graph(0, [link(90, 'f2')]), f2: graph(-10, [link(70, 'f1')]) });
+        const r = await openOn(0, { mapConfig: listed(...STACKED, 'high first') });
         expect(exitTags(r)).toEqual(['Up to Floor 2']);
     });
 
-    it('MAP-351: a way to the button below says down', async () => {
-        serve(INVERTED);
-        const r = await openOn(0);
-        act(() => r.container.querySelector<HTMLElement>('.map-floor-exit')?.click());
-        await settle();
-        expect(shownFloor(r)).toBe('Floor 2');
-        expect(exitTags(r)).toEqual(['Down to Floor 1']);
+    it('MAP-351: a nested pair takes the stairs own direction, either way round', async () => {
+        serve(GRAPHS);
+        const up = await openOn(-80, { mapConfig: listed(...NESTED, 'low first') });
+        expect(exitTags(up)).toEqual(['Up to Floor 2']);
+        serve({ f1: graph(0, [link(90, 'f2')]), f2: graph(-10, []) });
+        const down = await openOn(-80, { mapConfig: listed(...NESTED, 'high first') });
+        expect(exitTags(down)).toEqual(['Down to Floor 2']);
     });
 
-    it("MAP-351: a route's own tag says it too", async () => {
-        serve(INVERTED);
+    it.each([
+        ['stacked, high first', { mapConfig: listed(...STACKED, 'high first'), lower: true }],
+        ['stacked, low first', { mapConfig: listed(...STACKED, 'low first'), lower: true }],
+        ['nested', { mapConfig: listed(...NESTED, 'low first'), lower: false }],
+    ])("MAP-351: a route's own tag says it too: %s", async (_, { mapConfig, lower }) => {
+        const [y, words] = lower ? [-10, 'Up to Floor 2'] : [10, 'Up to Floor 2'];
+        serve(lower ? LOWER : GRAPHS);
         const goal = {
             label: 'Goal',
-            world: [50, -10, 50] as [number, number, number],
+            world: [50, y, 50] as [number, number, number],
             layerId: 'f2',
         };
         const r = await openOn(0, {
+            mapConfig,
             activeTrail: { trail: { label: 'Go', waypoints: [goal] }, seq: 1 },
         });
         await settle();
-        act(() => r.container.querySelector<HTMLElement>('.map-floor-tag')?.click());
-        await settle();
+        /* where the map opens depends on how the floors are listed: be on the floor it leaves */
+        if (shownFloor(r) === 'Floor 2') {
+            act(() => r.container.querySelector<HTMLElement>('.map-floor-tag')?.click());
+            await settle();
+        }
         expect(shownFloor(r)).toBe('Floor 1');
-        expect(r.container.querySelector('.map-floor-tag')?.textContent).toBe('Up to Floor 2');
+        expect(route(r)).toBe(words);
     });
 });
 

@@ -850,8 +850,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-312** A way to another floor is marked on the Map without a route. Wherever the shown
   floor's walk data has a link to another floor (a door, stairs, a lift or a drop), a small tag sits
   at its place: an arrow (↑ up, ↓ down, ⤓ for a drop, none when the two floors are level) and "To
-  <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the order of the floor
-  buttons (MAP-351), not the areas' heights. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
+  <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the floors' height ranges
+  (MAP-351), never from the order the pack lists them in. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
   is marked with a lock after the text (MAP-352). A place whose walk data isn't loaded, or whose floors
   have no such link, shows none. Nothing about it is written in a plugin. _(#596, the maintainer,
   2026-12-25: "nothing on the map says go through this door to get to 2F")_
@@ -878,11 +878,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
   off and saved on the device like the others, offered only where the place has more than one
   floor. Off, no MAP-312 tag is drawn; a route's own tags (MAP-13) stay. _(#596)_
-- **MAP-351** The arrow of a tag, a route's own (MAP-13) as well as MAP-312's, is read from the order
-  of the floor buttons (the map's floors listed lowest first), the same order the names "To 3F" are
-  read in, so it can't contradict them: ↑ to a floor listed after the shown one, ↓ to one listed
-  before. A drop keeps ⤓, and a way the walk data calls level (two floors at one height) has none.
-  A floor the buttons don't list keeps what the heights said. _(#596, review)_
+- **MAP-351** The arrow of a tag, a route's own (MAP-13) as well as MAP-312's, is read from the floors'
+  `yRange`, never from the order the pack lists them in (a pack may list a dungeon highest floor
+  first or lowest first; nothing in the contract fixes it). A floor whose range lies wholly above
+  the other's (both ends higher) is up, ↑ to it and ↓ from it. Where one range lies inside the
+  other (or they are equal, or a floor gives none) the stair's own direction stands, read from the
+  heights at that stair; a level one has no arrow. A drop keeps ⤓. _(#596, re-review: the buttons'
+  order was assumed lowest first and every arrow was reversed on Zelda's maps, which list highest
+  first; the rule is the one the real maps bear out: Fire's 4F lies inside 2F/3F/5F, as do Forest
+  and Woodfall's 1F)_
 - **MAP-352** A tag stays short, whatever a way needs: an arrow, "To <floor>" and, where the player's
   state doesn't open it, a lock icon (MAP-312's "needs <what>" is not in the tag), so it never runs
   off a phone. Tapping a locked tag says what it needs, in words that wrap to at most 200 px (the

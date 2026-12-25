@@ -4,7 +4,7 @@ import {
     TAG_BOX,
     type ToScreen,
     floorExitLabel,
-    directionByButtons,
+    directionByHeights,
     floorExitsToMark,
     mergeExits,
     unmarkedByRoute,
@@ -145,7 +145,11 @@ describe('floorExitsToMark', () => {
             layerId: 'f2',
             canPass: open,
             drawn: ['f1', 'f2', 'f3'],
-            order: ['f1', 'f2', 'f3'],
+            layers: [
+                { id: 'f1', yRange: [0, 5] as [number, number] },
+                { id: 'f2', yRange: [5, 15] as [number, number] },
+                { id: 'f3', yRange: [15, 25] as [number, number] },
+            ],
             toScreen: flat,
             routeChanges: [],
             ...over,
@@ -182,29 +186,56 @@ describe('floorExitLabel', () => {
     });
 });
 
-describe('directionByButtons', () => {
-    const order = ['f1', 'f2', 'f3'];
+describe('directionByHeights', () => {
+    /* what the real maps list: a dungeon highest floor first as often as lowest first, and Fire's
+     * 4F lying inside the range of the floors beside it */
+    const stacked = [
+        { id: 'low', yRange: [-5, 5] as [number, number] },
+        { id: 'high', yRange: [5, 15] as [number, number] },
+    ];
+    const nested = [
+        { id: 'wide', yRange: [1960, 4960] as [number, number] },
+        { id: 'inner', yRange: [3560, 4700] as [number, number] },
+    ];
+    const way = (from: string, to: string, direction: string) => ({ from, to, direction });
+    const dir = (w: ReturnType<typeof way>, layers: typeof stacked) =>
+        directionByHeights(w, layers).direction;
+
     it.each([
-        ['f1', 'f3', 'up'],
-        ['f3', 'f2', 'down'],
-        ['f2', 'f3', 'up'],
-    ] as const)('MAP-351: %s to %s is %s by the order of the buttons', (from, to, direction) => {
-        const heights = direction === 'up' ? 'down' : 'up';
-        expect(directionByButtons({ from, to, direction: heights }, order).direction).toBe(
-            direction,
-        );
+        ['listed lowest first', stacked],
+        ['listed highest first', [...stacked].reverse()],
+    ])(
+        'MAP-351: a floor wholly above the other is up, %s, whatever the stair says',
+        (_, layers) => {
+            expect(dir(way('low', 'high', 'down'), layers)).toBe('up');
+            expect(dir(way('high', 'low', 'up'), layers)).toBe('down');
+        },
+    );
+
+    it.each([
+        ['listed wide first', nested],
+        ['listed inner first', [...nested].reverse()],
+    ])("MAP-351: one range inside the other takes the stair's own direction, %s", (_, layers) => {
+        expect(dir(way('wide', 'inner', 'up'), layers)).toBe('up');
+        expect(dir(way('wide', 'inner', 'down'), layers)).toBe('down');
+        expect(dir(way('inner', 'wide', 'down'), layers)).toBe('down');
     });
-    it('MAP-351: a drop stays a drop, a level way stays without an arrow', () => {
-        expect(
-            directionByButtons({ from: 'f2', to: 'f1', direction: 'drop' }, order).direction,
-        ).toBe('drop');
-        expect(
-            directionByButtons({ from: 'f1', to: 'f2', direction: 'level' }, order).direction,
-        ).toBe('level');
+
+    it('MAP-351: a nested pair whose stair is level has no arrow', () => {
+        expect(dir(way('wide', 'inner', 'level'), nested)).toBe('level');
     });
-    it('MAP-351: a floor the buttons do not list keeps what the heights said', () => {
-        expect(directionByButtons({ from: 'f1', to: 'x', direction: 'up' }, order).direction).toBe(
-            'up',
-        );
+
+    it("MAP-351: equal ranges, or a floor with no range, take the stair's own direction", () => {
+        const equal = [
+            { id: 'a', yRange: [0, 10] as [number, number] },
+            { id: 'b', yRange: [0, 10] as [number, number] },
+        ];
+        expect(dir(way('a', 'b', 'up'), equal)).toBe('up');
+        expect(dir(way('a', 'x', 'down'), stacked)).toBe('down');
+        expect(dir(way('a', 'b', 'up'), [{ id: 'a' }, { id: 'b' }] as typeof stacked)).toBe('up');
+    });
+
+    it('MAP-351: a drop stays a drop', () => {
+        expect(dir(way('high', 'low', 'drop'), stacked)).toBe('drop');
     });
 });
