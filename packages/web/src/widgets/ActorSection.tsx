@@ -266,9 +266,7 @@ export function ActorSection({
     const activeWords = activeFilterWords(filters, held, search);
     const filtered = activeWords.length > 0;
     /* QUEST-87: a held-back one is a "?" tile in its place, until a chip or word narrows the list */
-    const drawn = inFilters.filter(r =>
-        r.view === 'shown' ? nameMatches(r.name, search) : r.view === 'masked' && !filtered,
-    );
+    const drawn = inFilters.filter(r => shown.includes(r) || (r.view === 'masked' && !filtered));
     const nothingLeft = filtered && shown.length === 0;
     const badge = badgeText(rows, scope.level === 'found');
     /* no entry has a record of being met: one mark by the title, not the same "?" on every row */
