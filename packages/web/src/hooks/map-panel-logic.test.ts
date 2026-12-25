@@ -59,7 +59,7 @@ describe('baseLayerFor', () => {
     it('MAP-218: a picture with no plan has Render alone, whatever was picked, and no switch', () => {
         const base = baseLayerFor(
             opts({ localMapLayers: new Set(['f1']), mapOptions: { mapMode: 'hybrid' } as never }),
-            false,
+            'absent',
         );
         expect(base).toMatchObject({ modes: ['render'], mode: 'render', showRendered3d: true });
     });

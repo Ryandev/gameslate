@@ -721,3 +721,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   small health bars have a thin dark halo, in the colour of Hybrid's line edge, so they read on
   bright or busy pictures; the Outline has none. _(#529, trying it on Vagrant Story: a foe's red
   ring and dark dot stand out less on a picture than on the outline)_
+- **MAP-240** A line, for Hybrid, is a stroke that is not a floor tile's edge (a `ground` layer,
+  which the Outline's height shading replaces, MAP-71) and not in an ink meant for fills (a
+  background grid drawn in the fill ink): neither is drawn in Hybrid. A plan with no line beyond
+  its one outer frame offers Render and Outline only, no Hybrid; a saved Hybrid then shows Render.
+  _(#529, the lead, trying Doom, Chrono Trigger, Legend of Mana, Castlevania and Blasphemous)_

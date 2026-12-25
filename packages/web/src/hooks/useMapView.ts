@@ -7,6 +7,7 @@ import {
     waypointLayer,
     type FocusPoint,
 } from '../map/map-focus.js';
+import { planKind, type PlanKind } from '../map/plan-lines.js';
 import { modeShown, modesFor } from '../map/map-mode.js';
 import type { NavMap } from '../nav/navMap.js';
 import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
@@ -37,13 +38,13 @@ export type MapViewOptions = Pick<
 };
 
 /** Which base layers this floor has, and the URLs they load from. */
-export function baseLayerFor(o: MapViewOptions, hasPlan = true) {
+export function baseLayerFor(o: MapViewOptions, plan: PlanKind = 'lines') {
     const { activeLayer: layer, gameId } = o;
     const hasRenderedLayer = Boolean(gameId && o.localMapLayers?.has(layer.id));
     const hasMeshLayer = Boolean(gameId && o.localMeshes?.has(layer.id));
     /* A textured view: a pre-rendered image, or a mesh drawn from above */
     const hasTexturedView = hasRenderedLayer || hasMeshLayer;
-    const modes = modesFor(hasTexturedView, hasPlan);
+    const modes = modesFor(hasTexturedView, plan);
     const mode = modeShown(modes, o.mapOptions.mapMode);
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
     const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
@@ -123,7 +124,7 @@ export function useMapView(o: MapViewOptions) {
     } = useVectorFloorplan(urls.rawSvgUrl);
 
     /* the modes wait for the plan: Outline and Hybrid draw it (MAP-218) */
-    const base = baseLayerFor(o, vectorFloorplan !== null);
+    const base = baseLayerFor(o, planKind(vectorFloorplan, vbW, vbH));
 
     const view3d = useMemo(
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),

@@ -70,21 +70,22 @@ describe('MAP-215: the lines and the mesh agree on what is flat', () => {
 
 describe('MAP-218: a level with a picture and no outline data offers no Outline or Hybrid', () => {
     it('MAP-218: the modes a level has', () => {
-        expect(modesFor(true, true)).toEqual(['render', 'outline', 'hybrid']);
-        expect(modesFor(true, false)).toEqual(['render']);
-        expect(modesFor(false, true)).toEqual([]);
-        expect(modesFor(false, false)).toEqual([]);
+        expect(modesFor(true, 'lines')).toEqual(['render', 'outline', 'hybrid']);
+        expect(modesFor(true, 'absent')).toEqual(['render']);
+        expect(modesFor(true, 'fills')).toEqual(['render', 'outline']);
+        expect(modesFor(false, 'lines')).toEqual([]);
+        expect(modesFor(false, 'absent')).toEqual([]);
     });
 
     it('MAP-218: a saved Outline or Hybrid shows Render where the level has only Render', () => {
-        expect(modeShown(modesFor(true, false), 'hybrid')).toBe('render');
-        expect(modeShown(modesFor(true, false), 'outline')).toBe('render');
+        expect(modeShown(modesFor(true, 'absent'), 'hybrid')).toBe('render');
+        expect(modeShown(modesFor(true, 'absent'), 'outline')).toBe('render');
     });
 });
 
 describe('MAP-219: a dark halo on what stands over a picture', () => {
     it('MAP-219: the viewport says so in Render and Hybrid, never in Outline or with no picture', () => {
-        const all = modesFor(true, true);
+        const all = modesFor(true, 'lines');
         expect(viewportClass('render', all)).toContain('is-over-picture');
         expect(viewportClass('hybrid', all)).toContain('is-over-picture');
         expect(viewportClass('outline', all)).not.toContain('is-over-picture');

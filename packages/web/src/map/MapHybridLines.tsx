@@ -1,6 +1,7 @@
 import type { CellView } from '@gameslate/sdk';
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { BaseMapKind } from './base-map-kind.js';
+import { planLines } from './plan-lines.js';
 import { VectorShapeEl } from './MapVectorShapes.js';
 
 /*
@@ -25,9 +26,7 @@ export const linesAlone = (kind: BaseMapKind): boolean => kind === 'vector';
  * The plan's stroked shapes of the cells the Outline draws whole (MAP-19): a cell it keeps back,
  * as fog or not at all, has no line here either.
  */
-export function hybridLines(plan: ParsedVectorFloorplan, cellView: CellView): VectorShape[] {
-    return plan.shapes.filter(s => s.paint.stroke !== undefined && cellView(s.cell) === 'shown');
-}
+export const hybridLines = planLines;
 
 /* the shape as one line of the given width: its geometry, no fill, no ghosting */
 function inked(s: VectorShape, widthPx: number, ink: string): VectorShape {

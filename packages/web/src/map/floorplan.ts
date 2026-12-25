@@ -27,6 +27,11 @@ const PLAN_INKS: Record<string, string> = {
     '#64748b': 'var(--plan-line-muted)',
 };
 
+/** The inks meant for fills, as the map's variables: a stroke in one is not a line (MAP-240). */
+export const FILL_INKS: ReadonlySet<string> = new Set(
+    Object.values(PLAN_INKS).filter(ink => !ink.includes('line')),
+);
+
 export interface ParsedPolygon {
     pointsAttr: string;
     pts: Array<[number, number]>;

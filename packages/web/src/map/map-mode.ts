@@ -1,3 +1,5 @@
+import type { PlanKind } from './plan-lines.js';
+
 /*
  * The Map's three modes (MAP-211): the game's own picture alone (Render), the clean plan of its
  * rooms (Outline), and the picture with the plan's lines over it (Hybrid).
@@ -14,12 +16,14 @@ export const MAP_MODE_LABEL: Readonly<Record<MapMode, string>> = {
 
 /**
  * The modes a level has: all three where it has a picture (a render or a mesh) as well as its
- * outline data (the plan Outline and Hybrid draw), Render alone where it has a picture and no
- * plan, none where it has no picture. One mode, or none, shows no switch (MAP-218).
+ * outline data, Render and Outline where the plan has no line for Hybrid to draw (MAP-240), Render
+ * alone where it has a picture and no plan, none where it has no picture. One mode, or none, shows
+ * no switch (MAP-218).
  */
-export const modesFor = (hasPicture: boolean, hasPlan: boolean): readonly MapMode[] => {
+export const modesFor = (hasPicture: boolean, plan: PlanKind): readonly MapMode[] => {
     if (!hasPicture) return [];
-    return hasPlan ? MAP_MODES : ['render'];
+    if (plan === 'absent') return ['render'];
+    return plan === 'fills' ? ['render', 'outline'] : MAP_MODES;
 };
 
 /** The class the Map's viewport has over a picture (Render, Hybrid): its dots, arrow, pins and bars get a dark halo (MAP-219). */
