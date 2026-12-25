@@ -11,6 +11,8 @@ import {
 } from './MapHybridLines.js';
 import { hybridLinesOn } from './map-mode.js';
 import { BaseMap } from './MapLayers.js';
+import { floorplanToSvg } from '@gameslate/sdk';
+import { VectorShapeEl } from './MapVectorShapes.js';
 import { render } from '../testing/render.js';
 
 /* a plan as the sdk writes it: two rooms filled, each with a wall, a door and a step line; one line untagged */
@@ -115,6 +117,37 @@ describe('MAP-213: Hybrid draws the Outline’s lines over the picture', () => {
             expect(of('M10 10L40 10'), group).toBe('0.35');
             expect(of('M10 20L40 20'), group).toBe('0.6');
             expect(of('M10 30L40 30'), group).toBeNull();
+        }
+    });
+
+    it('MAP-242: other floors’ faint lines, as a plugin writes them, are as faint in Hybrid as in the Outline', () => {
+        /* a drawing as the sdk writes it: this floor's walls, and another floor's at 0.3 */
+        const svg = floorplanToSvg({
+            width: 100,
+            height: 100,
+            layers: [
+                { stroke: '#38bdf8', strokeOpacity: 0.3, paths: ['M10 10L40 10'] },
+                { stroke: '#38bdf8', paths: ['M10 20L40 20'] },
+            ],
+        });
+        const p = parseVectorFloorplan(svg);
+        if (!p) throw new Error('test drawing did not parse');
+        const outline = render(
+            <svg>
+                {p.shapes.map((s, i) => (
+                    <VectorShapeEl key={i} shape={s} unexplored={false} />
+                ))}
+            </svg>,
+        ).container;
+        const hybrid = render(
+            <HybridLines plan={p} cellView={() => 'shown'} vbW={100} vbH={100} />,
+        ).container;
+        const faint = (c: HTMLElement, group: string, d: string) =>
+            c.querySelector(`${group} path[d="${d}"]`)?.getAttribute('stroke-opacity');
+        expect(faint(outline, 'svg', 'M10 10L40 10')).toBe('0.3');
+        for (const group of ['.map-hybrid-line', '.map-hybrid-edge']) {
+            expect(faint(hybrid, group, 'M10 10L40 10'), group).toBe('0.3');
+            expect(faint(hybrid, group, 'M10 20L40 20'), group).toBeNull();
         }
     });
 

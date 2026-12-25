@@ -776,7 +776,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-242** A line in Hybrid is no heavier than the Outline draws a wall (about 1.5 px on
   screen, whatever width the plan gives it: a 3-wide backing line is no bolder), and it keeps the
   plan's `stroke-opacity` (the Map reads it, in the Outline too: 0.6 in some plans, 0.35 for steps),
-  its dark edge faint with it. _(#529, the lead: the backing line came out the boldest white line,
+  its dark edge faint with it: so another floor's faint lines (drawn at a low stroke-opacity) are as faint in Hybrid as in the Outline. _(#529, the lead: the backing line came out the boldest white line,
   and small holes filled white)_
 - **MAP-243** While a level's plan is still loading, the Map keeps the player's mode (Outline or
   Hybrid) and the mode button: the picture does not show in its place and the button does not go.
