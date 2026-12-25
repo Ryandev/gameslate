@@ -276,7 +276,7 @@
   is offered as before. A pin the player marked done by hand still reads "Done". _(#144: Sonic
   Adventure's emblems read "Opened")_
 - **MAP-103** A tapped pin's card (#406): when the game has marked the pin done, its sentence
-  says the pin's category's done word ("Your game's progress already shows Crisanta as done (Beaten).", MAP-305),
+  says the pin's category's done word ("Beaten.", MAP-305),
   `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
   enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
   and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. That text is the
@@ -571,11 +571,13 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
-- **MAP-305** The card of a pin the game has ticked done says so plainly, "Your game's progress
-  already shows <pin> as done (<word>)", with the category's `doneWord` (Opened, Collected,
-  Activated, Unlocked, Found) after it as the game's name for the tick, never as a verb of the
-  pin: a potion is not "opened". A `stillAPlace` pin (MAP-62) says "shows <pin> as done (<word>)"
-  and its route hint. _(#565, item 7: "Attack potion is already opened")_
+- **MAP-305** The card of a pin the game has ticked done says only the tick, in the pin's
+  category's `doneWord` ("Opened.", "Collected.", "Activated.", "Unlocked."), the heading above
+  it naming the pin, and then what the pin held (MAP-192): "Opened. Holds Tonic." A `stillAPlace`
+  pin (MAP-62) says "Opened. Mark route to go back to it." Where the line is read without the
+  heading, the pin leads it with the word lowercased ("Attack potion: opened."), as the payload's
+  `labelled`. The word is the game's name for the tick, never the pin's own text: a potion is not
+  "opened", the game's progress says so. _(#565, item 7: "Attack potion is already opened")_
 - **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_

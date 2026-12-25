@@ -7,6 +7,7 @@ import type {
     MapLandmark,
     ObjectiveMeta,
     PinCategory,
+    PinDoneWord,
     PinRule,
     Position3D,
 } from '@gameslate/sdk';
@@ -89,20 +90,38 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
 }
 
 /* MAP-62: the game ticked it and it is still a place: its own text, else the state and the route */
-function placeLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
+function placeLine(
+    ctx: SpotContext,
+    lm: MapLandmark,
+    needsText: string | null,
+    label?: string,
+): string {
     const word = autoDoneWord(ctx.pinCategories, lm);
     return (
-        ownText(ctx, lm, needsText) ??
-        `Your game's progress shows ${lm.label} as done (${word}). Mark route to go back to it.`
+        ownText(ctx, lm, needsText) ?? `${doneOpening(word, label)} Mark route to go back to it.`
     );
 }
 
-function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | undefined): string {
+/* MAP-305: the card's heading names the pin, so its line is only the tick ("Opened."); with a
+ * `label` the pin leads it ("door: opened.") */
+function doneOpening(word: PinDoneWord, label?: string): string {
+    return label === undefined ? `${word}.` : `${label}: ${word.toLowerCase()}.`;
+}
+
+function isGameDone(ctx: SpotContext, lm: MapLandmark): boolean {
+    return getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules).auto;
+}
+
+function pinTier1(
+    ctx: SpotContext,
+    lm: MapLandmark,
+    specific: FilteredHint | undefined,
+    label?: string,
+): string {
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
     const place = done.auto && isDonePlace(lm, done, ctx.pinCategories);
     if (done.auto && !place) {
-        const word = autoDoneWord(ctx.pinCategories, lm);
-        const done = `Your game's progress already shows ${lm.label} as done (${word}).`;
+        const done = doneOpening(autoDoneWord(ctx.pinCategories, lm), label);
         /* MAP-192: found, so what it held (its context, as the level gives it) follows */
         const held = cardText(ctx.pinCategories, lm);
         return held ? `${done} ${held}` : done;
@@ -112,7 +131,7 @@ function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | un
     }
     if (specific) return specific.availableTiers[1];
     const note = findCheckNote(ctx.checkNotes, ctx.gameState.locationId, lm);
-    if (place) return placeLine(ctx, lm, formatNeeds(note?.needs));
+    if (place) return placeLine(ctx, lm, formatNeeds(note?.needs), label);
     return pinLine(ctx, lm, formatNeeds(note?.needs));
 }
 
@@ -135,9 +154,12 @@ export function buildSpotHint(ctx: SpotContext, lm: MapLandmark | null): SpotHin
     const objectiveId = lm.requiresObjective;
     const specific = objectiveId ? matched.find(h => h.id.includes(objectiveId)) : undefined;
     const note = findCheckNote(ctx.checkNotes, ctx.gameState.locationId, lm);
+    const tier1 = pinTier1(ctx, lm, specific);
+    const labelled = pinTier1(ctx, lm, specific, lm.label);
     return {
         title: checkNoteTitle(lm, note),
-        tier1: pinTier1(ctx, lm, specific),
+        tier1,
+        ...(labelled !== tier1 && isGameDone(ctx, lm) ? { labelled } : {}),
         tier2: specific?.availableTiers[2],
         landmark: lm,
     };
