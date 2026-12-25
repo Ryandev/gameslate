@@ -187,8 +187,13 @@ export class AssetWriter {
     private earlier: LocalManifest['locations'] | undefined;
     /** the asset index an earlier run left (the Python renderer writes one too) */
     private readonly before: unknown;
-    /** the game's image format: an earlier run's, until this run writes an image */
-    private imageFormat: ImageFormat | null;
+    /** the game's image format: what this run's code wrote (MAP-117), null until it writes an image */
+    private imageFormat: ImageFormat | null = null;
+    /** the format an earlier run left: what the index says only when this run wrote no image */
+    private readonly earlierImageFormat: ImageFormat | null;
+    /** the format of an atlas kept as up to date, for the index when this run wrote no image and
+     * the earlier index is gone */
+    private keptImageFormat: ImageFormat | null = null;
     /**
      * Atlas files a mesh may link to: written by this run, or kept with an up-to-date asset. One
      * merely on disk may be stale (its asset is being rebuilt, or failed, or is gone).
@@ -196,6 +201,9 @@ export class AssetWriter {
     private readonly atlases = new Set<string>();
     /** Floorplan files a layer may draw from another asset (MAP-21), on the same terms as atlases. */
     private readonly floorplans = new Set<string>();
+    /** the format of the files each listed picture or mesh stands on (`list/id`): a part kept from
+     * an earlier run, or one written this run (a mesh's is its link's extension) */
+    private readonly listedFormat = new Map<string, ImageFormat>();
 
     constructor(
         private readonly store: AssetStore,
@@ -206,7 +214,12 @@ export class AssetWriter {
         store.makeFolders(dirs);
         this.before = readJson(store, ASSETS_MANIFEST);
         this.lists.sources.add(gameId);
-        this.imageFormat = this.earlierFormat();
+        this.earlierImageFormat = this.earlierFormat();
+    }
+
+    /** The format this run's code writes, once it has written an image (MAP-117, MAP-118). */
+    get writtenFormat(): ImageFormat | null {
+        return this.imageFormat;
     }
 
     /* An index without imageExt means WebP (the web app's default) if it lists any images. */
@@ -228,7 +241,9 @@ export class AssetWriter {
     ): { files: string[]; index: AssetIndex } {
         const format = assetFormat(outputs, this.imageFormat);
         const ordered = [...outputs].sort((a, b) => WRITE_ORDER[a.kind] - WRITE_ORDER[b.kind]);
-        const writes = ordered.map(o => this.fileFor(o, outputs, binaries, format ?? 'png'));
+        const writes = ordered.map(o =>
+            this.fileFor(o, outputs, binaries, format ?? this.keptImageFormat ?? 'png'),
+        );
         this.imageFormat = format;
         const files = [...new Set(writes.flatMap(write => write()))].sort();
         /* listed as it lands, not at the end: the Map draws this place while the rest build
@@ -243,7 +258,7 @@ export class AssetWriter {
      * asset until they're written (job.ts).
      */
     missingAtlases(outputs: readonly AssetOutputWire[]): string[] {
-        const format = assetFormat(outputs, this.imageFormat) ?? 'png';
+        const format = assetFormat(outputs, this.imageFormat) ?? this.keptImageFormat ?? 'png';
         return outputs.flatMap(o => {
             if (o.kind !== 'mesh') return [];
             const { format: ext, inAsset } = atlasOf(o, outputs, format);
@@ -270,14 +285,22 @@ export class AssetWriter {
             if (!f.startsWith(`${IMAGE_FOLDERS.atlas}/`)) continue;
             this.atlases.add(f);
             const ext = f.slice(f.lastIndexOf('.') + 1);
-            if (this.imageFormat === null && (ext === 'png' || ext === 'webp'))
-                this.imageFormat = ext;
+            if (this.keptImageFormat === null && (ext === 'png' || ext === 'webp'))
+                this.keptImageFormat = ext;
         }
     }
 
-    /** Lists an asset this run didn't write (up to date, or failed after an earlier build). */
-    keep(index: AssetIndex): void {
-        for (const { list, id } of index.entries) this.lists[list].add(id);
+    /**
+     * Lists an asset this run didn't write (up to date, or failed after an earlier build). Its
+     * `format` is the one its files are in: the index drops it if the game ends in another, as
+     * its files can't be reached by that extension (MAP-118).
+     */
+    keep(index: AssetIndex, format: ImageFormat | null = null): void {
+        for (const { list, id } of index.entries) {
+            this.lists[list].add(id);
+            const key = `${list}/${id}`;
+            if (format && !this.listedFormat.has(key)) this.listedFormat.set(key, format);
+        }
         for (const id of index.locations) this.keptLocations.add(id);
         for (const id of index.notes) this.notes.add(id);
         for (const id of index.labels) this.labels.add(id);
@@ -325,19 +348,30 @@ export class AssetWriter {
             locations: Object.fromEntries(locations),
         });
         this.store.writeAtomic(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
+        /* an earlier index in the other format names files this run's index cannot reach */
+        const keepsEarlier =
+            !complete &&
+            (this.imageFormat === null || this.imageFormat === this.earlierImageFormat);
+        const format = this.imageFormat ?? this.keptImageFormat ?? this.earlierImageFormat;
+        /* a kept or written part whose files are in the other format (its redo failed, or was cut
+         * short, or came before the picture that set the format) is not listed */
+        const reachable = (list: IndexList, id: string) => {
+            const had = this.listedFormat.get(`${list}/${id}`);
+            return had === undefined || format === null || had === format;
+        };
         const lists = Object.fromEntries(
             ALL_LISTS.map(key => [
                 key,
                 [
                     ...new Set([
-                        ...(complete ? [] : namesIn(this.before, key)),
-                        ...this.lists[key],
+                        ...(keepsEarlier ? namesIn(this.before, key) : []),
+                        ...[...this.lists[key]].filter(id => reachable(key, id)),
                     ]),
                 ].sort(),
             ]),
         );
         /* with no images anywhere, no extension: the web app's default stands */
-        const assets = { ...lists, ...(this.imageFormat ? { imageExt: this.imageFormat } : {}) };
+        const assets = { ...lists, ...(format ? { imageExt: format } : {}) };
         this.store.writeAtomic(ASSETS_MANIFEST, `${JSON.stringify(assets, null, 2)}\n`);
         return manifest;
     }
@@ -432,6 +466,7 @@ export class AssetWriter {
                     this.store.write(at('meshes', `${o.id}.bin`), data);
                     this.store.link(atlas, at('meshes', `${o.id}.${ext}`));
                     this.lists.meshes.add(o.id);
+                    this.listedFormat.set(`meshes/${o.id}`, ext);
                     return [`meshes/${o.id}.bin`, `meshes/${o.id}.${ext}`, ASSETS_MANIFEST];
                 };
             }
@@ -462,6 +497,7 @@ export class AssetWriter {
                     if ((o.purpose ?? 'atlas') === 'atlas') this.atlases.add(imageFile(o));
                     if (!list) return [imageFile(o)];
                     this.lists[list].add(o.id);
+                    this.listedFormat.set(`${list}/${o.id}`, formatOf(o));
                     /* listed: its stamp needs the index too, so a lost index rebuilds it */
                     return [imageFile(o), ASSETS_MANIFEST];
                 };

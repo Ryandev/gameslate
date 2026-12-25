@@ -512,7 +512,7 @@ describe('AssetWriter images by purpose and format', () => {
         expect(JSON.parse(read(dir, 'assets-manifest.json')).imageExt).toBe('png');
     });
 
-    it("refuses to mix formats in one game, this run's or an earlier one's", () => {
+    it("refuses to mix formats in one run, and takes an earlier run's format from the new code (MAP-117)", () => {
         const dir = tmp();
         const png = { kind: 'image', id: 'a', width: 2, height: 2, pixels: 0 } as const;
         const lossless = { ...png, id: 'b', encoding: { format: 'webp', lossless: true } } as const;
@@ -520,7 +520,12 @@ describe('AssetWriter images by purpose and format', () => {
         first.write([png], pixels());
         expect(() => first.write([lossless], pixels())).toThrow(/this game's images are png/);
         first.finish({ complete: true });
-        expect(() => new AssetWriter(dir, 'game', webp).write([lossless], pixels())).toThrow(/png/);
+        /* a later run is the new code's: the earlier run's PNG no longer binds it */
+        const later = new AssetWriter(dir, 'game', webp);
+        later.write([lossless], pixels());
+        later.finish({ complete: true });
+        expect(JSON.parse(read(dir, 'assets-manifest.json')).imageExt).toBe('webp');
+        expect(() => later.write([png], pixels())).toThrow(/this game's images are webp/);
     });
 
     /* Regression: the index was rewritten with only meshes and navs, and imageExt png, which
@@ -547,7 +552,6 @@ describe('AssetWriter images by purpose and format', () => {
             pixels: 0,
             purpose: 'icon',
         } as const;
-        expect(() => new AssetWriter(dir, 'game', webp).write([png], pixels())).toThrow(/webp/);
         const w = new AssetWriter(dir, 'game', webp);
         w.write([{ ...png, id: 'shield', encoding: { format: 'webp', lossless: true } }], pixels());
         w.finish({ complete: false });
