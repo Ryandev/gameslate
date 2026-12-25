@@ -360,6 +360,14 @@ describe("a new plugin's machine settings", () => {
         expect(lintCaps().status).toBe(0);
     }, 120_000);
 
+    it("TEMPLATE-14: its tests have the core's 30 s timeouts, not vitest's 5 s", () => {
+        /* Why: a plugin release failed on GitHub when an ordinary test ran past 5 s on a slow
+         * runner; the core has had 30 s since #248 (testing.md, "Time under load") */
+        const config = fs.readFileSync(path.join(scaffold('slow'), 'vitest.config.ts'), 'utf8');
+        expect(config).toMatch(/testTimeout: 30_000/);
+        expect(config).toMatch(/hookTimeout: 30_000/);
+    });
+
     /* the same test: its self-exclusion is any folder's machine-paths.test.ts */
     it("carries the core's machine-paths test", () => {
         expect(fs.readFileSync(path.join(scaffold(), 'plugin/machine-paths.test.ts'), 'utf8')).toBe(

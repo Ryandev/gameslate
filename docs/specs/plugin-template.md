@@ -13,3 +13,6 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-13** A new plugin repo's `yarn lint:caps` lints the files git tracks and the new ones it
   doesn't ignore, so a new file's warning is reported before the full check; a file git ignores
   (`private/`) is not linted.
+- **TEMPLATE-14** A new plugin repo has a `vitest.config.ts` setting `testTimeout` and `hookTimeout`
+  to 30 000 ms, as the core's has since #248, so `yarn test` doesn't fail an ordinary test on
+  vitest's 5 s default on a slow runner.
