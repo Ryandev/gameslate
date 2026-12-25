@@ -3,6 +3,7 @@ import type { PanelId } from './settings/appConfig.js';
 import { makeIconUrl } from './widgets/common.js';
 import type { GuideContext } from './prompt/guide-context.js';
 import { guideContext } from './prompt/guide-context.js';
+import { showAreaPin } from './hooks/useViewedArea.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { lastPlayedTitle, type StreamStatus } from './banners/NoGameBanner.js';
 
@@ -18,6 +19,19 @@ export function guideFor(m: AppModel): GuideContext {
         gameState: m.gameState,
         locMap: m.locMap,
         locationNames: m.manifest?.locations,
+        spoilers: m.spoilers.scope,
+        showInArea: (locationId, lm) =>
+            showAreaPin(
+                {
+                    gameId: m.gameId,
+                    setViewedArea: m.shell.setViewedArea,
+                    showSpotlight: m.live.showSpotlight,
+                    broadcastTrail: m.live.broadcastTrail,
+                    setActivePanel: m.setActivePanel,
+                },
+                locationId,
+                lm,
+            ),
         routeTo: m.way.plotRouteToLandmark,
         ask: prompt => {
             if (m.nav.enabledPanels.includes('chat')) m.setActivePanel('chat');

@@ -4603,6 +4603,11 @@ select {
     pointer-events: none;
 }
 
+.map-viewing {
+    margin-bottom: 0;
+    pointer-events: auto;
+}
+
 .map-level-bar {
     width: 100%;
     max-width: 420px;

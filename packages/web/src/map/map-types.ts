@@ -134,6 +134,8 @@ export interface MapPanelProps {
     onToggleOptions: () => void;
     /** the place shown, named in the map's corner */
     place: Place;
+    /** MAP-310: set while the map shows a place the player isn't in: where they are, and the way back */
+    viewing?: { hereName: string; onBack: () => void };
     spotlight?: { target: SpotlightTarget | null; seq: number } | null;
     activeTrail?: { trail: MapTrail | null; seq: number } | null;
     nudgeCard?: NudgeCardState | null;

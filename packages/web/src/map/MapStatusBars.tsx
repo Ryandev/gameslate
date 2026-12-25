@@ -8,16 +8,26 @@ import type { MapOptions, MapPanelProps } from './map-types.js';
 export function MapStatusBars({
     p,
 }: {
-    p: Pick<MapPanelProps, 'catalogue' | 'gameState'> & {
+    p: Pick<MapPanelProps, 'catalogue' | 'gameState' | 'viewing'> & {
         mapOptions?: Pick<MapOptions, 'showLevelBar'>;
     };
 }) {
     const level =
         p.mapOptions?.showLevelBar === false ? null : levelProgressFor(p.catalogue, p.gameState);
-    if (!level) return null;
+    const { viewing } = p;
+    if (!level && !viewing) return null;
     return (
         <div className="map-status-bars">
-            <LevelBar progress={level} className="map-level-bar" />
+            {/* MAP-310: a place the player isn't in says where they are, and the way back */}
+            {viewing && (
+                <div className="map-nav-problem map-viewing" role="status">
+                    You're in {viewing.hereName}
+                    <button type="button" className="map-nav-retry" onClick={viewing.onBack}>
+                        Back to {viewing.hereName}
+                    </button>
+                </div>
+            )}
+            {level && <LevelBar progress={level} className="map-level-bar" />}
         </div>
     );
 }

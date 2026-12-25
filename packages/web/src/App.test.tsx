@@ -119,6 +119,7 @@ function modelFor(link: Link): AppModel {
         prefs: { chatOptions: {}, inventoryOptions: {}, mapOptions: {} },
         chat: {},
         way: {},
+        spoilers: { scope: undefined },
         gameId: 'zelda-ish',
         gameState: { phase: 'in_stage' },
         manifest: { title: 'The Game' },

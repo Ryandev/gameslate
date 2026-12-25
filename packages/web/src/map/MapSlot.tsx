@@ -3,6 +3,7 @@ import type { Place } from '../app-props.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
+import { useViewedAreaOf } from '../hooks/useViewedArea.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
@@ -40,7 +41,10 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
         spot,
     } = m;
     const cells = useMapCellMarks(m);
-    return locMap ? (
+    /* ITEMS-76: an area the player isn't in, asked for from a step or row: its map, not theirs */
+    const viewed = useViewedAreaOf(m);
+    const mapConfig = viewed?.mapConfig ?? locMap;
+    return mapConfig ? (
         <MapPanel
             registryBaseUrl={REGISTRY_URL}
             pinRules={pinRules}
@@ -51,7 +55,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             mapsBuild={m.mapsBuild}
             actorNotes={m.actorNotes}
             locationId={gameState?.locationId ?? ''}
-            mapConfig={locMap}
+            mapConfig={mapConfig}
             positionRef={live.positionRef}
             trailRef={live.trailRef}
             roomId={gameState?.position?.roomId}
@@ -89,6 +93,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             {...cells}
             getSpotHint={spot.getSpotHint}
             onAskAiAboutSpot={spot.askAiAboutSpot}
+            {...viewed}
         />
     ) : (
         <NoMap m={m} />

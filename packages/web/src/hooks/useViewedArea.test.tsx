@@ -1,0 +1,94 @@
+import type { GameManifest } from '@gameslate/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
+import { renderHook } from '../testing/renderHook.js';
+import { showAreaPin, useViewedArea, type ViewedAreaDeps } from './useViewedArea.js';
+
+const lab = pin('lab_chest');
+const manifest: GameManifest = {
+    schemaVersion: 1,
+    gameId: 'g',
+    requiresStateSchema: 2,
+    title: 'G',
+    capabilities: ['location'],
+    locations: {
+        save_room: { name: 'Save Room', map: oneLayerMap([]) },
+        lab: { name: 'Alchemy Laboratory', map: oneLayerMap([lab]) },
+        crypt: { name: 'Crypt' },
+    },
+    items: {},
+};
+
+function deps(over: Partial<ViewedAreaDeps> = {}) {
+    const setViewedArea = vi.fn();
+    const showSpotlight = vi.fn();
+    const d: ViewedAreaDeps = {
+        gameId: 'g',
+        gameState: state({
+            locationId: 'save_room',
+            position: pos(5, 5, 5),
+            enemies: [{ id: 'bat', label: 'Bat', x: 1, y: 1, z: 1 }],
+        }),
+        manifest,
+        hereName: 'Save Room',
+        viewedArea: { gameId: 'g', locationId: 'lab' },
+        setViewedArea,
+        showSpotlight,
+        ...over,
+    };
+    return { d, setViewedArea, showSpotlight };
+}
+
+describe('useViewedArea', () => {
+    it.each<[string, Partial<ViewedAreaDeps>]>([
+        ['nothing asked for', { viewedArea: null }],
+        ['an area asked for in another game', { viewedArea: { gameId: 'h', locationId: 'lab' } }],
+        ['the area the player is in', { viewedArea: { gameId: 'g', locationId: 'save_room' } }],
+        ['an area with no map', { viewedArea: { gameId: 'g', locationId: 'crypt' } }],
+        ['an area the game lacks', { viewedArea: { gameId: 'g', locationId: 'nowhere' } }],
+    ])("ITEMS-76: leaves the player's own map alone for %s", (_, over) => {
+        const { result } = renderHook(() => useViewedArea(deps(over).d));
+        expect(result.current).toBeNull();
+    });
+
+    it("ITEMS-77, MAP-310: reads the asked area's map and name, with none of the player's own place", () => {
+        const { d } = deps();
+        const { result } = renderHook(() => useViewedArea(d));
+        const v = result.current;
+        expect(v?.locationId).toBe('lab');
+        expect(v?.mapConfig).toBe(manifest.locations['lab']?.map);
+        expect(v?.place).toEqual({ title: 'Alchemy Laboratory' });
+        expect(v?.viewing?.hereName).toBe('Save Room');
+    });
+
+    it("MAP-310: draws nothing of the player's own place: no marker, trail, route or what is around them", () => {
+        const { d } = deps();
+        const { result } = renderHook(() => useViewedArea(d));
+        const v = result.current;
+        expect(v?.gameState?.locationId).toBe('lab');
+        expect([v?.gameState?.position, v?.positionRef?.current]).toEqual([null, null]);
+        expect([v?.gameState?.enemies, v?.trailRef?.current]).toEqual([[], []]);
+        expect([v?.activeTrail, v?.customPinsForLocation]).toEqual([null, []]);
+    });
+
+    it('MAP-311: the way back forgets the area and clears the highlight', () => {
+        const { d, setViewedArea, showSpotlight } = deps();
+        const { result } = renderHook(() => useViewedArea(d));
+        result.current?.viewing?.onBack();
+        expect(setViewedArea).toHaveBeenCalledWith(null);
+        expect(showSpotlight).toHaveBeenCalledWith(null);
+    });
+});
+
+describe('showAreaPin', () => {
+    it('ITEMS-76: asks for the area, highlights the pin there with no route, and shows the Map', () => {
+        const { d, setViewedArea, showSpotlight } = deps();
+        const setActivePanel = vi.fn();
+        const broadcastTrail = vi.fn();
+        showAreaPin({ ...d, setActivePanel, broadcastTrail }, 'lab', lab);
+        expect(setViewedArea).toHaveBeenCalledWith({ gameId: 'g', locationId: 'lab' });
+        expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest', label: 'lab chest' });
+        expect(setActivePanel).toHaveBeenCalledWith('map');
+        expect(broadcastTrail).toHaveBeenCalledWith(null);
+    });
+});

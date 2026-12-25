@@ -1,6 +1,7 @@
 import type { Catalogue, GameState, MapLandmark, ReferenceEntry } from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
@@ -16,6 +17,9 @@ export interface GuideContext {
     locationName: (locationId: string) => string | undefined;
     /** whether the player is in this location now */
     isHere: (locationId: string) => boolean;
+    /** ITEMS-75: how to open the pin on another area's map, when the player may open that area and
+     * its map has the pin; null (grey text only) otherwise */
+    otherArea?: (pinId: string, locationId: string) => (() => void) | null;
     ask: (prompt: string) => void;
     /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
     keyNames: readonly string[];
@@ -28,7 +32,12 @@ export interface GuideContextDeps {
     imageExt: ImageExt;
     gameState: GameState | null;
     locMap: LocationMap | undefined;
-    locationNames: Readonly<Record<string, { name?: string } | undefined>> | undefined;
+    locationNames:
+        Readonly<Record<string, { name?: string; map?: LocationMap } | undefined>> | undefined;
+    /** the spoiler scope: an area it keeps back is not opened (ITEMS-75) */
+    spoilers?: Pick<SpoilerScope, 'namesUnseen'>;
+    /** opens the Map on that area's pin (ITEMS-76); absent: no area is opened */
+    showInArea?: (locationId: string, lm: MapLandmark) => void;
     routeTo: (lm: MapLandmark) => void;
     ask: (prompt: string) => void;
 }
@@ -44,6 +53,15 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
             const here = deps.gameState?.locationId;
             if (!deps.locMap || (locationId !== undefined && locationId !== here)) return null;
             return findPinOnMap(deps.locMap, lm => lm.id === pinId)?.lm ?? null;
+        },
+        otherArea: (pinId, locationId) => {
+            const area = deps.locationNames?.[locationId];
+            const { showInArea } = deps;
+            if (!showInArea || !area?.map || !area.name) return null;
+            if (deps.gameState?.locationId === locationId || deps.spoilers?.namesUnseen(area.name))
+                return null;
+            const lm = findPinOnMap(area.map, m => m.id === pinId)?.lm;
+            return lm ? () => showInArea(locationId, lm) : null;
         },
         routeTo: deps.routeTo,
         locationName: id => deps.locationNames?.[id]?.name,
