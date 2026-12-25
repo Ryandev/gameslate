@@ -40,7 +40,7 @@
   design rule 11, and ITEMS-44's one count for a list of hundreds)_
 - **QUEST-11** An actor note may name its picture (`picture`, an image of the game's own art its
   asset code builds on the player's PC). Ref's list of actors shows it small before each name it
-  shows, and the actor's card, opened from that row or from a pin or live dot on the map, shows it
+  shows (a grid tile when the list is a grid, QUEST-80), and the actor's card, opened from that row or from a pin or live dot on the map, shows it
   above the facts, scaled up without smoothing so its pixels stay sharp. An actor the list keeps
   back (QUEST-10) shows no picture, as it shows no name; a picture not built yet is left out, never
   a broken image. _(the maintainer, 2026-12-17, testing Symphony of the Night's Enemy List: "we
@@ -82,8 +82,9 @@
   picture, large or small. _(#236)_
 - **QUEST-17** Opening an actor in Ref's list brings it into view and closes the one open before:
   one is open at a time. _(#143 point 5; design rule 11 of the UI checklist)_
-- **QUEST-19** A Ref section that isn't a slot grid draws its entries one per row at full width,
-  in order, however wide the screen: an iPad in landscape shows no second or third column.
+- **QUEST-19** A Ref section that isn't a slot grid or the list of enemies draws its entries one
+  per row at full width, in order, however wide the screen: an iPad in landscape shows no second
+  or third column. (The enemies are a grid of pictures: QUEST-80.)
   _(the maintainer, 2026-12-22, on #223: "its 1 column, many rows. Do that instead of 3 columns
   many rows (ipad landscape)")_
 - **QUEST-20** A pack's Ref list of enemies may name its filters: each a kind (boss or not, area)
@@ -163,3 +164,51 @@
 - **QUEST-66** The enemy list and a Ref section with filters draw no search box, only the chips
   (#523, the maintainer). This replaces the search the criteria QUEST-23, 24, 62 and 63 once
   named. _(#523)_
+
+## Ref's enemies as a grid of pictures (#533)
+
+- **QUEST-80** Ref's list of enemies, in every game, is a grid of pictures (QUEST-11) with the name
+  beneath each, as many columns as fit (about four on a phone); a long name takes two lines and
+  breaks between words. A held-back enemy draws no picture, as QUEST-10 says. _(#533, the
+  maintainer, 2026-12-25: "that layout for enemies looks much better than the rest")_
+- **QUEST-81** The facts of the tapped picture open right under the row it is in, as a full-width
+  row of the grid: the rows below move down, never the end of the list, never off screen. A mark
+  on the top edge points at the picture they belong to.
+- **QUEST-82** Tapping the open picture again closes the facts; tapping another moves them there;
+  one is open at a time (QUEST-17).
+- **QUEST-83** The tapped picture stays where it was under the finger: when closing or moving the
+  facts changes the height above it, the page scrolls by how far the picture moved.
+- **QUEST-84** An enemy with no picture built or none given is a tile with its name alone, never
+  a broken picture.
+- **QUEST-85** A list in which no shown enemy has a picture built stays the one-column list of
+  QUEST-19's rows.
+- **QUEST-86** The arrow keys move over the grid's pictures, Enter opens the focused one, Escape
+  closes the facts and returns to the picture they belonged to.
+- **QUEST-87** In the grid, an enemy the spoiler level holds back at level 2 is a "?" tile of the
+  same size, in its place, with no name and no picture; tapping it opens, under its row as
+  QUEST-81 says, the "?" and its Reveal, and once revealed it is drawn as any other. It is left
+  out while a chip is held (QUEST-63), and at level 1 the list is as QUEST-10
+  says: the met, and "More not met yet". The counts of QUEST-10 stay.
+- **QUEST-88** A slot section opens the details of a tapped slot as the enemy grid does (QUEST-81,
+  QUEST-83): a full-width row of the grid right under the tapped slot's row, a mark pointing at
+  the slot, the slot staying where it was; the "?" slot's Reveal opens there too. Both grids draw
+  the row with one component. (Its detail was below the whole grid until #533.)
+- **QUEST-89** Nothing of a held-back enemy or slot reaches the page's markup: a "?" tile, its
+  details and a "?" slot carry no name, no actor key (the name's slug) and no entry id in any
+  attribute, id or class, closed or open; they are named by their place in the grid. A slot
+  grid's details follow the columns the browser drew, as the enemy grid's do (QUEST-88). A name
+  of up to three lines is drawn whole under its picture, with an ellipsis after that.
+- **QUEST-90** A tile's name breaks at the tile's edge when one word is wider than the tile, as a
+  slot's name does, and ends in an ellipsis past three lines: never clipped with no sign.
+- **QUEST-91** The opened card names the enemy at its top, so a name cut on a small tile can be
+  read by touch; a "?" tile's card names nobody (QUEST-89).
+- **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
+  draws its enemies; a phone stays about four across. The details follow the columns drawn.
+- **QUEST-93** The tick or ring sits with the name, never over the picture's corner; the open tile
+  is outlined strongly, over its whole height.
+- **QUEST-94** Where "?" tiles show what is kept back, "Not met yet: N" is not said again; "Not
+  tracked: N" stays, as the tiles do not tell the two apart. The one-column list keeps both.
+  With a chip held the "?" tiles stay out (QUEST-63), so an unmet enemy is not marked as in "Bosses".
+- **QUEST-95** On a phone (under 700 px) the tick or ring is small and on the picture's corner, out
+  of the name's line, so an ordinary name stays whole ("Merman" with its tick on one line); on a
+  wider screen it stays beside the name (QUEST-93).

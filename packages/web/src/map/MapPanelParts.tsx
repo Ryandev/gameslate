@@ -21,6 +21,7 @@ import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
+import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
 import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
@@ -322,7 +323,7 @@ export function MapViewport({
                 partners={pins.partners}
                 landmarks={pins.landmarks}
                 notes={pins.notes}
-                noteDraft={pop.noteDraft}
+                noteDraft={draftOnFloor(pop.noteDraft, p.mapConfig.layers, v.view3d.layer.id)}
                 categories={p.pinCategories}
                 art={localPinArt(p, gameState)}
                 isSpotlit={pins.isSpotlighted}

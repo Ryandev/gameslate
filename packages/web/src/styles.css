@@ -5702,6 +5702,142 @@ select {
     margin: 8px auto 0;
     padding: 8px;
 }
+/* QUEST-80 to QUEST-84: Ref's enemies as a grid of pictures, the name beneath; about four across on
+ * a phone. The details are a full-width row of the grid right after the tapped picture's row. */
+.actor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+}
+/* QUEST-92: on an iPad the pictures are as large as Blasphemous draws them, six or seven across */
+@media (min-width: 700px) {
+    .actor-grid {
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    }
+}
+.actor-tile {
+    display: flex;
+    min-width: 0;
+}
+.actor-tile-btn {
+    position: relative;
+    width: 100%;
+    /* the tile's whole height, so the open one's outline doesn't stop short beside a long name */
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 4px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+.actor-tile.is-open .actor-tile-btn {
+    border-color: var(--accent, var(--ink));
+    box-shadow: 0 0 0 1px var(--accent, var(--ink));
+    background: var(--surface);
+}
+.actor-tile .actor-tile-pic {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+}
+/* no picture built: the name alone, in a frame of the same size */
+.actor-tile-blank {
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+}
+.actor-tile-name {
+    max-width: 100%;
+    font-size: 11.5px;
+    line-height: 1.2;
+    text-align: center;
+    /* up to three lines with an ellipsis after that; a word wider than the tile breaks at the
+     * edge, as .slot-name's does, rather than being clipped with no sign */
+    overflow-wrap: anywhere;
+    word-break: normal;
+    hyphens: manual;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+/* QUEST-93: the tick sits with the name, never over the picture's corner */
+.actor-tile-label {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    max-width: 100%;
+}
+.actor-tile-label .guide-mark,
+.actor-tile-label .unknown-mark {
+    flex: none;
+}
+/* QUEST-95: on a phone the label is about 65px, so a tick beside the name would break ordinary
+ * names mid-word: it is small, on the picture's corner, out of the name's line */
+@media (max-width: 699px) {
+    .actor-tile-label {
+        display: block;
+    }
+    .actor-tile-label .guide-mark,
+    .actor-tile-label .unknown-mark {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        transform: scale(0.7);
+        transform-origin: top right;
+    }
+}
+.actor-details-name {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+.actor-tile-blank.is-unseen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.slot-details-row {
+    grid-column: 1 / -1;
+}
+.actor-unseen {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+.actor-details {
+    grid-column: 1 / -1;
+    position: relative;
+    margin-top: 6px;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+/* the pointer mark: a notch on the top edge over the picture the details belong to */
+.actor-details::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: var(--actor-tip, 50%);
+    width: 12px;
+    height: 12px;
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    border-left: 1px solid var(--border-strong);
+    transform: translateX(-50%) rotate(45deg);
+}
 /* the map card is short on a phone held sideways: the facts come into view under it */
 .spot-popover .actor-picture {
     height: 96px;
