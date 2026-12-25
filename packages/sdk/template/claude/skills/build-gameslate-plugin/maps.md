@@ -322,6 +322,9 @@ Anything with a place to move through, a track or a board still gets one.
     below;
   - check what height the game reports for the player (there, eye level);
   - check the drawn stretches with the core's own planner, not only that a route exists.
+- **A pin from one room's actor list goes on the floor that draws that room, never by height,** and
+  look at every new pin on the built map: a test that the pin exists passed while Ocarina's Hanging
+  Target stood over empty ground, a floor above its own (2026-12-25).
 - **List a pin only on the floor its ground is on,** not on every floor whose height range holds
   it. A routes test picks the floor the way the app does (the first floor listing the pin),
   through the core's own planner: Perfect Dark 0.5.9's test used its own floor pick and passed

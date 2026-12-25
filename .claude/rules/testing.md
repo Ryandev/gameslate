@@ -265,9 +265,13 @@ with no code, spec or README to explain them:
 
 - What is each thing, at a glance? A boss that looks like a chest fails, though its pin exists.
 - What does each thing do when tapped? One that opens nothing, beside one that does, fails.
-- What would I ask next, and does the screen answer it ("how do I get to that floor")?
+- What would I ask next, and does the screen answer it ("how do I get to that floor")? Is the place
+  Missions sends me to on the Map, by name, on the phone too?
 - Is any number wrong on something untouched (an enemy never hit, a count never started)?
 - Did anyone ask for this? What nobody asked for is off, or isn't there.
+
+Take the pictures at about six points from the first minutes to the last fight: at two points nobody saw
+that the Map hides where Next is (#635, 2026-12-25).
 
 One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
 picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save

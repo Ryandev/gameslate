@@ -85,6 +85,8 @@ Read before you write the plugin's tests.
 - **A test on real files looks its own way,** not through the code's helpers: one that asked the code's
   own grid passed on the fault, as slivers narrower than a cell were missing from both
   (gameslate-shipofharkinian `8705d81`, 2026-12-25).
+- **When a fix makes an old test fail, ask first what the test protects.** One was loosened as "out of
+  date" when it was right: Next prints a step's title whatever its `revealWhen` (2026-12-25).
 - **That an entry has a `revealWhen` proves nothing.** Evaluate it in the state just before, and
   expect it unmet.
 - **A headless recipe presses one button at a time.** Anything needing two at once (Wind Waker's
