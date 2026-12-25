@@ -1,0 +1,58 @@
+/*
+ * What the pad's open box is measured for (PADREF-48): its chips and words at 14 px and 4.5:1, kept
+ * on the screen, a hidden relic never printed as its id. `measureBox` runs in the page; the rest is
+ * plain. Apart from ui-check-pad-phone.mjs so a test can read it.
+ */
+import { contrast } from './css-colour.mjs';
+
+const TEXT_MIN = 14;
+const INK = 4.5;
+
+/** Runs in the page: what the open box says and how it is drawn. */
+export function measureBox() {
+    const box = document.querySelector('.pad-box');
+    if (!box) return null;
+    const backdrop = el => {
+        for (let n = el; n; n = n.parentElement) {
+            const c = window.getComputedStyle(n).backgroundColor;
+            /* a tint (alpha under 1) is no card: the colour behind it is the card's */
+            const alpha =
+                /^rgba\(.*,\s*([\d.]+)\)$/.exec(c)?.[1] ?? /\/\s*([\d.]+)\)$/.exec(c)?.[1];
+            if (c && c !== 'transparent' && (alpha === undefined || Number(alpha) >= 0.99))
+                return c;
+        }
+        return 'rgb(0, 0, 0)';
+    };
+    const ink = el => ({
+        px: parseFloat(window.getComputedStyle(el).fontSize),
+        fg: window.getComputedStyle(el).color,
+        bg: backdrop(el),
+    });
+    const at = box.getBoundingClientRect();
+    return {
+        chips: [...box.querySelectorAll('.pad-chip')].map(c => ({
+            text: c.textContent,
+            ...ink(c),
+        })),
+        words: [...box.querySelectorAll('.pad-use-when, .pad-use-text, .pad-use-detail')].map(ink),
+        arrows: box.querySelectorAll('.oca-note').length,
+        right: at.right,
+        viewport: window.innerWidth,
+        scrolls: document.documentElement.scrollWidth > window.innerWidth + 1,
+        html: document.body.innerHTML,
+    };
+}
+
+/** What is wrong with the box: chips and words under 14 px or 4.5:1, off the screen, a leak. */
+export function boxProblems(m) {
+    const problems = [];
+    for (const t of [...m.chips, ...m.words]) {
+        if (t.px < TEXT_MIN - 0.01) problems.push(`box text of ${t.px.toFixed(1)} px (under 14)`);
+        const c = contrast(t.fg, t.bg);
+        if (c < INK) problems.push(`box text at ${c.toFixed(2)}:1 (under ${INK})`);
+    }
+    if (m.right > m.viewport + 0.5) problems.push('the box runs off the screen');
+    if (m.scrolls) problems.push('the page scrolls sideways');
+    if (/>wolf</.test(m.html)) problems.push('a hidden relic is printed as its id');
+    return problems;
+}

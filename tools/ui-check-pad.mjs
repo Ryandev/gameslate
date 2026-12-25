@@ -129,7 +129,7 @@ export function padPageProblems(m) {
 }
 
 /** Measured in the page: the first pad, as padPageProblems takes it; null where none is drawn. */
-function measurePad(index) {
+export function measurePad(index) {
     const board = document.querySelectorAll('.pad-board')[index];
     if (!board) return null;
     const box = el => {
@@ -149,7 +149,11 @@ function measurePad(index) {
     const backdrop = el => {
         for (let n = el; n; n = n.parentElement) {
             const c = window.getComputedStyle(n).backgroundColor;
-            if (c && !c.startsWith('rgba(0, 0, 0, 0') && c !== 'transparent') return c;
+            /* a tint (alpha under 1) is no card: the colour behind it is the card's */
+            const alpha =
+                /^rgba\(.*,\s*([\d.]+)\)$/.exec(c)?.[1] ?? /\/\s*([\d.]+)\)$/.exec(c)?.[1];
+            if (c && c !== 'transparent' && (alpha === undefined || Number(alpha) >= 0.99))
+                return c;
         }
         return 'rgb(0, 0, 0)';
     };

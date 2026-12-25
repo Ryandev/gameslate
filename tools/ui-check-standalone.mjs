@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export const STANDALONE_CHECKS = ['ui-check-map-bars.mjs'];
+export const STANDALONE_CHECKS = ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs'];
 
 /** Runs each listed script; returns one failure line for each that did not exit 0. */
 export function runStandaloneChecks(checks = STANDALONE_CHECKS) {
