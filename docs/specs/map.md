@@ -884,3 +884,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   this level's map…" for a place with no map yet, and keeps showing an older map until the new one
   is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
   (#311 asks to leave it out unless cheap). _(#311)_
+
+
+- **MAP-340** A walk link may name the map cell its near side is in (`cell`, the same ids as a pin's
+  MAP-99 and MAP-19's `exploredWhen`; sdk 0.39.0). It is optional: walk data without it parses as
+  before, and a `cell` that isn't a cell id is refused. _(#604)_
+- **MAP-341** `navLinkCellProblems(gameId, graphs, layers)` lists, as one line for the game naming how many
+  links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
+  does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
+  plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_

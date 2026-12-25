@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
 
 /*
@@ -27,6 +28,9 @@ export const NavLinkSchema = z.object({
     to: z.number().int().nonnegative(),
     /** for stairs or a door between floors: the map layer id whose graph `to` indexes */
     toLayer: z.string().min(1).optional(),
+    /** the map cell its near side is in, as a pin's `cell` is (MAP-99, MAP-340, sdk 0.39.0): where the
+     * level holds that cell back, the floor tag for this link isn't drawn. Without it the tag is. */
+    cell: z.string().regex(CELL_ID_PATTERN, 'a cell id').optional(),
     /** the opening's two ends (x, z); a route crosses somewhere along it */
     a: Point,
     b: Point,
