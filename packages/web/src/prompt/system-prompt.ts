@@ -33,7 +33,7 @@ import {
 import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
 import { PROMPT_ACTORS_MAX, promptLiveState, type StageObjective } from './prompt-state.js';
 import { floorWithheld } from '../spoilers/floorSpoilers.js';
-import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { inLayer, pinAsShown, pinAsShownOnMap, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -422,7 +422,8 @@ export function buildSpoilerSafeSystemPrompt(given: SystemPromptParams): string 
     );
     const otherLocationNotes = addPlayerNotes(params, mapLandmarks);
     const diffLabel = findDifficultyLabel(manifest, state.difficulty);
-    const focused = params.focusedLandmark;
+    const focused =
+        params.focusedLandmark && pinAsShownOnMap(params.focusedLandmark, layers, params);
     return [
         ...guidanceLines(params),
         ...directiveLines(params, mapLandmarks.length),
