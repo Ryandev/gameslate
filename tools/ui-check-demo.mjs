@@ -42,7 +42,7 @@ import { checkGameQuits } from './ui-check-no-game.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { runStandaloneChecks } from './ui-check-standalone.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
-import { checkSpecs } from './ui-check-specs.mjs';
+import { checkSpecs, stripMissed } from './ui-check-specs.mjs';
 import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
@@ -470,7 +470,7 @@ try {
 
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
-failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only));
+failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...stripMissed(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);

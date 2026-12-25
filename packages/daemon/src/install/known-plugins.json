@@ -1227,14 +1227,14 @@
         {
             "id": "perfect-dark",
             "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.12",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.12/perfect-dark-0.5.12.zip",
-            "sha256": "bacd9c22b1f5d1bcc0e16a2a72ac7f0a854017154d174dee97b54d0cc0ed7ffb",
+            "version": "0.5.14",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.14/perfect-dark-0.5.14.zip",
+            "sha256": "16b745d2f09570bbb4e1160c29c71a0ea117c396a5e2cbbd03593f55469ae325",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.12",
+                "version": "0.5.14",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1299,25 +1299,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "a394d4272a6d4d4dbdf77b1fb600eb306bd875a0b248a3d957f80b04ca231fb6"
+                    "sha256": "339faebcc3787fac7d1e4e9ae6346d38a3fc6eb657ec8a346c06cb576cbba67c"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "96280e36c3e25a57b96a9b121ff32b9b2818b4a556463462cfd8dfa712a46b1b"
+                    "sha256": "97c0a5425b67458241bac00177fbc75d14caa8672c649edcb92a1053e47bdb8e"
                 }
             }
         },
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.46",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.46/ps1-0.4.46.zip",
-            "sha256": "4ed211293d0506ce54566018530e15b9381ce511a55d88df84fb1c0a70c6138c",
+            "version": "0.4.50",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.50/ps1-0.4.50.zip",
+            "sha256": "3991ad5f5839a2edab5df80eaa08938b791ae022b9d9fdd139d1cdbbd091dad9",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.46",
+                "version": "0.4.50",
                 "sdkApi": 5,
                 "minSdk": "0.33.0",
                 "games": [
@@ -1630,26 +1630,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "b4d0ac54db465ddc9236a761bb1071a3198013b6cd8f7e06247947f817b29263"
+                    "sha256": "7726d607f1badb9759c4c0c872e8e4d235cd0d56a8e433956640cd6546becd68"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "8db35784ab56689c7b917b44db61445718e431c184a309cae93fefd3fe08c5e4"
+                    "sha256": "6f19206520960408c4cd225004ef1b5a95ec1c8af24083348ff7453d8efbed05"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.20",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.20/ps3-0.2.20.zip",
-            "sha256": "685f70d5aebdb77315b2c24d7e052ab2f8629a77a1794eb4df92adb1787d5d76",
+            "version": "0.2.21",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.21/ps3-0.2.21.zip",
+            "sha256": "4dcad42f306db012d7d1e91e1e08505465cdee268c9dcaf948cf61da931cefc4",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.20",
+                "version": "0.2.21",
                 "sdkApi": 5,
-                "minSdk": "0.33.0",
+                "minSdk": "0.35.0",
                 "credits": [
                     {
                         "name": "Soulbrandt (JonathanDC64)",
@@ -1818,11 +1818,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "6957e38d32a4f43c13bdcafe0c81cf901100bad0fa508e2ad260901b750c3b42"
+                    "sha256": "ec30e99c0ff9736d539ed7c46c37e7ae285ee025ef8d6c2a5622f08ae999488b"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "2be1fa2fda6efad83a2d9bc270190072372ab7aaa057c789c0cb4eca95381729"
+                    "sha256": "0bb730d952b33a5467a4ddedfee2a8fb64f5a8b56793c636a503fbbd51e80362"
                 }
             }
         },

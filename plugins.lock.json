@@ -32,23 +32,23 @@
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.5.12",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.12/perfect-dark-0.5.12.zip",
-      "sha256": "bacd9c22b1f5d1bcc0e16a2a72ac7f0a854017154d174dee97b54d0cc0ed7ffb"
+      "version": "0.5.14",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.14/perfect-dark-0.5.14.zip",
+      "sha256": "16b745d2f09570bbb4e1160c29c71a0ea117c396a5e2cbbd03593f55469ae325"
     },
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.46",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.46/ps1-0.4.46.zip",
-      "sha256": "4ed211293d0506ce54566018530e15b9381ce511a55d88df84fb1c0a70c6138c"
+      "version": "0.4.50",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.50/ps1-0.4.50.zip",
+      "sha256": "3991ad5f5839a2edab5df80eaa08938b791ae022b9d9fdd139d1cdbbd091dad9"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.20",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.20/ps3-0.2.20.zip",
-      "sha256": "685f70d5aebdb77315b2c24d7e052ab2f8629a77a1794eb4df92adb1787d5d76"
+      "version": "0.2.21",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.21/ps3-0.2.21.zip",
+      "sha256": "4dcad42f306db012d7d1e91e1e08505465cdee268c9dcaf948cf61da931cefc4"
     },
     {
       "id": "shipofharkinian",
