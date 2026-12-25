@@ -100,10 +100,25 @@ export function patternSubfolders(patterns: readonly string[]): string[] {
 export const patternsReachAnySubfolder = (patterns: readonly string[]): boolean =>
     patterns.some(p => p.startsWith(`${ANY_SUBFOLDER}/`));
 
-/** Whether a real folder's name is one a pattern could name (a plain, short name Windows can
- * open): the only subfolders `*` reaches (FILES-24). */
-export const isPlainSubfolderName = (name: string): boolean =>
-    folderPartProblem(name) === null && name !== ANY_SUBFOLDER && windowsNameProblem(name) === null;
+/** The longest real folder name `*` reaches (FILES-27): a release's name with its regions and
+ * revision runs to about 100 characters. */
+export const MAX_REACHED_FOLDER_NAME = 128;
+
+/* A real folder's name: a letter, digit, `_`, `(` or `[` first (never `.`, `..` or `-x`), then
+ * letters, digits, combining marks, and the space and punctuation a release's name uses. Nothing
+ * else: no separator, control, bidi or zero-width character, no `~` or `:` (FILES-27). */
+const REACHED_NAME = /^[\p{L}\p{N}_([][\p{L}\p{N}\p{M}_.\-()[\]',&!+ ]*$/u;
+/* the devices Windows opens by name, also with a superscript digit (`COM¹`) */
+const REACHED_DEVICE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/i;
+
+/** Whether a real folder's name is one `*` reaches (FILES-27): wider than what a pattern may
+ * write (FILES-02), since a disc's folder is named for its release ("Sonic Adventure (USA)"),
+ * but never a name that can leave the picked folder, hide, or open as a device. */
+export function isReachableFolderName(name: string): boolean {
+    if (name.length > MAX_REACHED_FOLDER_NAME || !REACHED_NAME.test(name)) return false;
+    if (name.endsWith(' ') || name.endsWith('.')) return false;
+    return !REACHED_DEVICE.test((name.split('.')[0] ?? '').trimEnd());
+}
 
 /* Letter case folded for A-Z alone, as patterns hold ASCII only: a Unicode fold would let the
  * Kelvin sign match `k` (FILES-03). */
@@ -137,7 +152,7 @@ function globMatches(glob: string, name: string): boolean {
 }
 
 /** Whether a file named `name`, at the top of the picked folder (`folder` '') or in its
- * subfolder `folder` (as the pattern writes it; a `*` folder part takes any plain one), is one `patterns` declare: its whole name, in
+ * subfolder `folder` (as the pattern writes it; a `*` folder part takes any name FILES-27 reaches), is one `patterns` declare: its whole name, in
  * any letter case of A-Z, and never a hidden file (FILES-03). */
 export function declaresFile(patterns: readonly string[], folder: string, name: string): boolean {
     if (name.startsWith('.')) return false;
@@ -146,7 +161,7 @@ export function declaresFile(patterns: readonly string[], folder: string, name: 
         const s = splitPattern(p);
         const folderOk =
             s.folder === ANY_SUBFOLDER
-                ? folder !== '' && isPlainSubfolderName(folder)
+                ? folder !== '' && isReachableFolderName(folder)
                 : s.folder === folder;
         return folderOk && globMatches(s.name, lower);
     });

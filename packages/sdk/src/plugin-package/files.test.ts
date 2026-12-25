@@ -4,6 +4,7 @@ import {
     declaresFile,
     filePatternProblem,
     filePatternsProblem,
+    isReachableFolderName,
     patternsNameTheirFiles,
     patternSubfolders,
 } from './files.js';
@@ -165,10 +166,74 @@ describe('a * folder part', () => {
         expect(declaresFile(p, 'Sonic_Adventure', 'disc.GDI')).toBe(true);
         expect(declaresFile(p, '', 'disc.gdi')).toBe(false);
         expect(declaresFile(p, '.hidden', 'disc.gdi')).toBe(false);
-        expect(declaresFile(p, 'a b', 'disc.gdi')).toBe(false);
+        expect(declaresFile(p, 'a\nb', 'disc.gdi')).toBe(false);
         expect(declaresFile(p, 'nul', 'disc.gdi')).toBe(false);
         expect(declaresFile(p, 'x', 'disc.bin')).toBe(false);
     });
+
+    it('FILES-27: takes a disc folder named for its release', () => {
+        expect(declaresFile(['*/*.gdi'], 'Sonic Adventure (USA)', 'disc.gdi')).toBe(true);
+    });
+
+    it('FILES-27: a folder a pattern names stays as strict as FILES-02', () => {
+        expect(filePatternProblem('Sonic Adventure (USA)/disc.gdi')).not.toBeNull();
+        expect(filePatternProblem('a b/disc.gdi')).not.toBeNull();
+    });
+
+    it.each([
+        'Sonic Adventure (USA)',
+        'Disc [Rev A]',
+        "Director's Cut, Part 1 & 2!",
+        'Mega+Man',
+        'Sonic_Adventure-2.5',
+        'Pokémon Stadion Ünïcode',
+        '日本語のゲーム',
+        '(first)',
+        '[first]',
+        '9 Lives',
+        'a'.repeat(128),
+    ])('FILES-27: %s is a folder name `*` reaches', name =>
+        expect(isReachableFolderName(name)).toBe(true),
+    );
+
+    it.each([
+        ['', 'empty'],
+        ['.', 'dot'],
+        ['..', 'dot dot'],
+        ['.hidden', 'leading dot'],
+        ['-rf', 'leading dash'],
+        ["'x", 'leading apostrophe'],
+        [' x', 'leading space'],
+        ['x ', 'trailing space'],
+        ['x.', 'trailing dot'],
+        ['a/b', 'separator'],
+        ['a\\b', 'backslash'],
+        ['a:b', 'colon'],
+        ['a*b', 'star'],
+        ['a?b', 'question mark'],
+        ['a"b', 'quote'],
+        ['a<b', 'angle'],
+        ['a|b', 'pipe'],
+        ['a~b', 'tilde'],
+        ['a#b', 'hash'],
+        ['a\nb', 'newline'],
+        ['a\tb', 'tab'],
+        ['a\u0000b', 'nul character'],
+        ['a‮b', 'bidi override'],
+        ['a⁦b', 'bidi isolate'],
+        ['a​b', 'zero-width space'],
+        ['a b', 'no-break space'],
+        ['a　b', 'ideographic space'],
+        ['a\u0085b', 'next line'],
+        ['nul', 'device'],
+        ['NUL.txt', 'device with extension'],
+        ['nul .x', 'device with a space'],
+        ['COM1', 'device'],
+        ['a'.repeat(129), 'very long'],
+        ['*', 'the any-folder part itself'],
+    ])('FILES-27: %j (%s) is a folder name `*` does not reach', name =>
+        expect(isReachableFolderName(name)).toBe(false),
+    );
 
     it('FILES-24: names no subfolder of its own', () => {
         expect(patternSubfolders(['*/*.gdi', 'mods/*.o2r'])).toEqual(['mods']);

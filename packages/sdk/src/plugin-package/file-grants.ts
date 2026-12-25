@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { declaredFiles, MAX_FOLDER_CHARS, MAX_PATTERN_CHARS } from './files.js';
+import {
+    declaredFiles,
+    MAX_FOLDER_CHARS,
+    MAX_PATTERN_CHARS,
+    patternsReachAnySubfolder,
+} from './files.js';
 import type { PluginManifest } from './manifest.js';
 import type { PluginPermission } from './permissions.js';
 
@@ -14,11 +19,19 @@ import type { PluginPermission } from './permissions.js';
 export const FileGrantSchema = z.object({
     folder: z.string().max(MAX_FOLDER_CHARS),
     pattern: z.string().max(MAX_PATTERN_CHARS),
+    /* set on a pattern whose folder part is a star, once the star reaches names with spaces and
+     * brackets (FILES-27): a yes recorded without it was given for the narrower reach and is
+     * asked again (FILES-29) */
+    folderNames: z.literal('wide').optional(),
 });
 export type FileGrant = z.infer<typeof FileGrantSchema>;
 
-/** A grant's identity: compared word for word (FILES-10). */
-export const fileGrantKey = (g: FileGrant): string => JSON.stringify([g.folder, g.pattern]);
+/** A grant's identity: compared word for word (FILES-10), with the reach of a `*` folder part
+ * (FILES-29). An unmarked grant's key is what it always was. */
+export const fileGrantKey = (g: FileGrant): string =>
+    JSON.stringify(
+        g.folderNames === undefined ? [g.folder, g.pattern] : [g.folder, g.pattern, g.folderNames],
+    );
 
 /** Every grant some games' locations pair, once each, in manifest order. */
 export function gamesFileGrants(
@@ -29,7 +42,9 @@ export function gamesFileGrants(
         for (const location of game.inputs)
             for (const folder of location.folders)
                 for (const pattern of declaredFiles(location)) {
-                    const grant = { folder, pattern };
+                    const grant: FileGrant = patternsReachAnySubfolder([pattern])
+                        ? { folder, pattern, folderNames: 'wide' }
+                        : { folder, pattern };
                     seen.set(fileGrantKey(grant), grant);
                 }
     return [...seen.values()];
