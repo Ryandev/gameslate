@@ -78,20 +78,23 @@ export function checklistRows(o: {
     return o.entries.flatMap(entry => {
         const status = collectibleRowStatus(entry, o.state);
         if (status === null) return [];
+        const place = o.placeName(entry);
+        const namesSafe = o.namesSafe === true;
         const view = o.scope.view(
             spoilerKey.row(o.setId, entry.id),
             {
                 found: foundOf(status),
-                safe:
-                    o.namesSafe === true
-                        ? 'met'
-                        : entry.revealWhen
-                          ? evaluate(entry.revealWhen, o.state)
-                          : undefined,
+                safe: namesSafe
+                    ? 'met'
+                    : entry.revealWhen
+                      ? evaluate(entry.revealWhen, o.state)
+                      : undefined,
                 kind: 'find',
             },
-            /* its place heads its group: an area not visited keeps the row back (SPOILERS-07) */
-            [entry.name, o.placeName(entry)],
+            /* its place heads its group: an area not visited keeps the row back (SPOILERS-07); a
+             * namesSafe row's own name never does, so a row named for a place (a planet) still
+             * shows, while a different unvisited place heading it still holds it (ITEMS-74) */
+            namesSafe ? (place === entry.name ? [] : [place]) : [entry.name, place],
         );
         return [{ entry, status, view }];
     });

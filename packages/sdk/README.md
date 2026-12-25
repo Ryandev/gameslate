@@ -155,6 +155,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **The next minor after 0.33.0** (ITEMS-64, ITEMS-74, #256): a checklist set (`collectibles`) may set
+  `namesSafe: true` when its names are no spoiler (a cup or planet list whose names Missions already
+  shows): its rows are named at every spoiler level, found or not, on the sheet and the map, and
+  `spoilerProblems` no longer counts them as gating a title that names one. A row's own `revealWhen`
+  is then ignored; a row still waits for an unvisited place heading its group. **A plugin that sets
+  `namesSafe` sets `minSdk` to the release that carries it**: the catalogue schema is strict, so an
+  older core refuses the catalogue.
 - **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
   wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
   the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is

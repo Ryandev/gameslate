@@ -43,6 +43,8 @@ export interface MapOptions {
 export interface CellList {
     id: string;
     title: string;
+    /** the set's `namesSafe` (ITEMS-64, ITEMS-74): the map names its rows as the sheet does */
+    namesSafe?: boolean;
 }
 
 /** The cells a tap on such a list opened the map on (MAP-30): centred on once, then outlined. */

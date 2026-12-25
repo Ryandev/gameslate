@@ -289,3 +289,7 @@
   spoiler level, found or not, where a row with no `revealWhen` is a "?" while not found. The
   set's entries then gate no name, so a mission or Ref title that names one is no
   `spoilerProblems` finding. _(#256: a cup or planet checklist whose names Missions already shows)_
+- **ITEMS-74** A `namesSafe` set's rows are named alike on the sheet and on the map's cells (MAP-29),
+  and a row's own name never holds it back, even where it is the name of a place not yet visited (a
+  planet checklist on a map of planets). A row's own `revealWhen` is ignored. A different place
+  heading the row's group, not yet visited, still keeps it back. _(#256)_
