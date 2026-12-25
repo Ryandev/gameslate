@@ -198,9 +198,9 @@ const cells = cellMap([], ['a', 'b']);
 
 function card(
     enemies: EnemyActor[] | undefined,
-    opts: { label?: string; id?: string; level?: SpoilerLevel } = {},
+    opts: { label?: string; id?: string; level?: SpoilerLevel; bars?: boolean } = {},
 ) {
-    const { label = 'Dracula', id = 'e1', level = 'all' } = opts;
+    const { label = 'Dracula', id = 'e1', level = 'all', bars = true } = opts;
     const landmark = {
         id,
         label,
@@ -219,7 +219,7 @@ function card(
         setNoteDraft: vi.fn(),
         noteTitleInputRef: { current: null },
         gameState: state({ enemies, flags }),
-        enemyBars: { layers: cells.layers },
+        enemyBars: bars ? { layers: cells.layers } : undefined,
         manualDoneForGame: new Set(),
         pinRules: [],
         pinCategories: undefined,
@@ -232,15 +232,20 @@ function card(
         onTogglePinDone: vi.fn(),
         onTriggerWayfind: vi.fn(),
     };
-    const draw = (next: EnemyActor[] | undefined) => {
+    const draw = (next: EnemyActor[] | undefined, tapped: string = label) => {
         const gameState = state({ enemies: next, flags });
+        const spotCard = {
+            ...props.spotCard,
+            payload: { ...props.spotCard.payload, landmark: { ...landmark, label: tapped } },
+        };
         return underSpoilers(
-            <SpotPopover {...props} gameState={gameState} />,
+            <SpotPopover {...props} spotCard={spotCard} gameState={gameState} />,
             scopeAt(level, { state: gameState }),
         );
     };
     const ui = render(draw(enemies));
-    const again = (next: EnemyActor[] | undefined) => ui.rerender(draw(next));
+    const again = (next: EnemyActor[] | undefined, tapped?: string) =>
+        ui.rerender(draw(next, tapped));
     return { ui, again };
 }
 const at = (health: EnemyActor['health']): EnemyActor[] => [enemy({ health })];
@@ -384,5 +389,35 @@ describe("the card of an enemy that isn't live says why (MAP-344, MAP-345, MAP-3
         again(elsewhere());
         expect(ui.text()).toContain('Defeated or out of sight');
         expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('.spot-enemy-bar.is-away')).toBeNull();
+        expect(ui.container.querySelector('.spot-enemy-bar.is-gone')).not.toBeNull();
+    });
+
+    it('MAP-346: an enemy that was never live is not out of sight, it says the line', () => {
+        const { ui } = card(elsewhere());
+        expect(ui.text()).not.toContain('Defeated or out of sight');
+        expect(ui.container.querySelector('.spot-enemy-bar.is-gone')).toBeNull();
+    });
+
+    it('MAP-345: a live enemy with the pin id under another name says no line and no bar', () => {
+        const renamed = [enemy({ label: '?', health: { left: 5, full: 9 } })];
+        const { ui } = card(renamed);
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('[role="meter"]')).toBeNull();
+        expect(ui.container.querySelector('.spot-enemy-bar')).toBeNull();
+    });
+
+    it('MAP-346: tapping another pin with the same id (another name) starts afresh', () => {
+        const { ui, again } = card(at({ left: 10, full: 18 }));
+        again(elsewhere(), 'Zombie');
+        expect(ui.text()).toContain(LINE);
+        expect(ui.text()).not.toContain('10 / 18');
+        expect(ui.text()).not.toContain('out of sight');
+    });
+
+    it('MAP-345: with Health bars off the line is not drawn', () => {
+        const { ui } = card(elsewhere(), { bars: false });
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('.spot-enemy-bar')).toBeNull();
     });
 });

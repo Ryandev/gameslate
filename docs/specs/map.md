@@ -806,7 +806,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   maintainer, 2026-12-25: "no enemy health bar on tap still")_
 - **MAP-345** The line is not said with "Health bars" off, in a game whose live enemies carry no
   health, for a pin that is no enemy, for an enemy the level holds back (MAP-303), or for a live
-  enemy whose health the game doesn't give (that card says nothing, as before). _(#599)_
+  enemy whose health the game doesn't give, or one with the pin's id under another name (those
+  cards say nothing, as before). _(#599)_
 - **MAP-346** When the enemy of an open card that was not live becomes live (the same id and
   name), the bar and amounts take the line's place (MAP-303). An enemy that was live and left
   keeps its last reading and says "Defeated or out of sight", not the line. _(#599)_

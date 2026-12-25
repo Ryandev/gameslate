@@ -37,7 +37,7 @@ function useReading(enemies: readonly EnemyActor[], id: string, label: string) {
     const sample = ended ? null : amountsOf(live);
     const [last, setLast] = useState<Amounts | null>(sample);
     if (sample && !same(sample, last)) setLast(sample);
-    return { shown: sample ?? last, ended, seen };
+    return { shown: sample ?? last, ended };
 }
 
 function Held({
@@ -51,11 +51,12 @@ function Held({
     enemies: readonly EnemyActor[];
     givesHealth: boolean;
 }) {
-    const { shown, ended, seen } = useReading(enemies, id, label);
+    const { shown, ended } = useReading(enemies, id, label);
     /* MAP-344: not live, in a game that gives health: say why there is no bar. A live enemy
-     * without health says nothing (MAP-345). */
+     * without health says nothing, nor does one with this id under another name (a slot reused,
+     * or a name held back): it is near, so "once you're near it" would be false (MAP-345). */
     if (!shown) {
-        return !seen && givesHealth ? (
+        return !ended && givesHealth && !enemies.some(e => e.id === id) ? (
             <div className="spot-enemy-bar is-away">
                 <span className="spot-enemy-status">{AWAY_LINE}</span>
             </div>
@@ -110,7 +111,7 @@ export function EnemyCardBar({
     if (all.some(e => e.id === lm.id) && !drawn.some(e => e.id === lm.id)) return null;
     return (
         <Held
-            key={lm.id}
+            key={`${lm.id}\n${lm.label}`}
             id={lm.id}
             label={lm.label}
             enemies={drawn}
