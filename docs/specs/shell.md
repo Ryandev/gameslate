@@ -222,3 +222,8 @@
   on this device, a reload included (`gameslate.rebuildDismissed.<game>`); another game's is
   unaffected, and a plugin update that needs a rebuild shows it again. The quiet line (MAP-101)
   stays after a dismissal.
+- **SHELL-56** The rebuild toast (SHELL-53) is not shown while Settings is open: its **Rebuild**
+  only takes the player there, where the game's card already has the build button, and over
+  Settings it covers the cards' heads on a phone. Closing Settings shows it again while the maps
+  are still older and it was not dismissed; opening Settings is not a dismissal (SHELL-55 holds),
+  and on every other page it shows as SHELL-53 says. _(the maintainer, 2026-12-25)_

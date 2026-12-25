@@ -13,7 +13,7 @@ const model = (over: Record<string, unknown> = {}) => {
         pack: { title: 'Castlevania', buildsAssets: true },
         mapsOlderBy: 'plug',
         mapsOlderVersion: '0.3.0',
-        shell: { openPlugin },
+        shell: { openPlugin, showGlobalSettings: false },
         ...over,
     } as unknown as SlotModel;
     return { m, openPlugin };
@@ -76,6 +76,38 @@ describe('the toast that says a game needs its maps rebuilt', () => {
             <RebuildToastSlot m={model({ mapsOlderVersion: '0.4.0' }).m} mayChange />,
         );
         expect(updated.text()).toContain('has an update');
+    });
+
+    it('SHELL-56: hidden while Settings is open, back when it closes, on the other pages as before', () => {
+        const on = (open: boolean) => (
+            <RebuildToastSlot
+                m={model({ shell: { openPlugin: vi.fn(), showGlobalSettings: open } }).m}
+                mayChange
+            />
+        );
+        const t = render(on(false));
+        expect(t.text()).toContain('has an update');
+        t.rerender(on(true));
+        expect(t.container.innerHTML).toBe('');
+        t.rerender(on(false));
+        expect(t.text()).toContain('has an update');
+    });
+
+    it('SHELL-56: opening Settings is not a dismissal, and a dismissed toast stays dismissed after Settings', () => {
+        const on = (open: boolean) => (
+            <RebuildToastSlot
+                m={model({ shell: { openPlugin: vi.fn(), showGlobalSettings: open } }).m}
+                mayChange
+            />
+        );
+        const t = render(on(false));
+        t.rerender(on(true));
+        t.rerender(on(false));
+        expect(localStorage.length).toBe(0);
+        act(() => t.container.querySelector<HTMLButtonElement>('[aria-label=Dismiss]')?.click());
+        t.rerender(on(true));
+        t.rerender(on(false));
+        expect(t.container.innerHTML).toBe('');
     });
 
     it('SHELL-53: it is a notice, not drawn as the failed-build toast', () => {

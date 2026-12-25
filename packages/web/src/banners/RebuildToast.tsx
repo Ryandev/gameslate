@@ -33,6 +33,7 @@ export function RebuildToast({
     version,
     mayChange,
     onOpen,
+    hidden = false,
     store = localStorage,
 }: {
     gameId: string;
@@ -45,11 +46,13 @@ export function RebuildToast({
     /** whether this page may change plugins (PAIRING-17) */
     mayChange: boolean;
     onOpen: (pluginId: string) => void;
+    /** Settings is open (SHELL-56): not shown, and not dismissed either */
+    hidden?: boolean;
     store?: Storage;
 }) {
     const [gone, setGone] = useState<string | null>(null);
     const key = `${gameId}\n${version}`;
-    if (gone === key || rebuildDismissed(gameId, version, store)) return null;
+    if (hidden || gone === key || rebuildDismissed(gameId, version, store)) return null;
     const dismiss = () => {
         rememberDismissed(gameId, version, store);
         setGone(key);
@@ -103,6 +106,7 @@ export function RebuildToastSlot({
             version={m.mapsOlderVersion}
             mayChange={mayChange}
             onOpen={m.shell.openPlugin}
+            hidden={m.shell.showGlobalSettings}
         />
     );
 }
