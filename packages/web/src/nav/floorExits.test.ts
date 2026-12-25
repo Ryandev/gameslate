@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { NavGraph, NavLink } from '@gameslate/sdk';
 import {
-    EXIT_MERGE_METRES,
+    TAG_BOX,
+    type ToScreen,
     floorExitLabel,
     directionByButtons,
     floorExitsToMark,
@@ -70,30 +71,34 @@ describe('NavMap.exits', () => {
     });
 });
 
+/* the screen at one pixel a unit: x across, z down */
+const flat: ToScreen = p => [p[0], p[2]];
+const W = TAG_BOX.width;
+const H = TAG_BOX.height;
+
 describe('mergeExits', () => {
-    it('MAP-313: holes within the distance, one chaining to the next, are one tag at their middle', () => {
-        const d = EXIT_MERGE_METRES;
-        const merged = mergeExits([exit(0), exit(d), exit(2 * d)], 1);
+    it('MAP-313: holes whose tags overlap, one chaining to the next, are one tag at their middle', () => {
+        const merged = mergeExits([exit(0), exit(W * 0.9), exit(W * 1.8)], flat);
         expect(merged).toHaveLength(1);
-        expect(merged[0]?.at).toEqual([d, 10, 50]);
-        expect(merged[0]?.arrive).toEqual([d, 0, 50]);
+        expect(merged[0]?.at).toEqual([W * 0.9, 10, 50]);
+        expect(merged[0]?.arrive).toEqual([W * 0.9, 0, 50]);
     });
 
-    it('MAP-313: exactly the distance merges, a hair more does not', () => {
-        const d = EXIT_MERGE_METRES;
-        expect(mergeExits([exit(0), exit(d)], 1)).toHaveLength(1);
-        expect(mergeExits([exit(0), exit(d + 0.001)], 1)).toHaveLength(2);
+    it('MAP-313: tags that only touch stay two, a hair less than touching is one', () => {
+        expect(mergeExits([exit(0), exit(W)], flat)).toHaveLength(2);
+        expect(mergeExits([exit(0), exit(W - 0.001)], flat)).toHaveLength(1);
+        const down = (z: number) => exit(0, { at: [0, 10, z] });
+        expect(mergeExits([down(50), down(50 + H)], flat)).toHaveLength(2);
+        expect(mergeExits([down(50), down(50 + H - 0.001)], flat)).toHaveLength(1);
     });
 
-    it("MAP-313: the distance is in the game's units per metre", () => {
-        const d = EXIT_MERGE_METRES * 100;
-        expect(mergeExits([exit(0), exit(d)], 100)).toHaveLength(1);
-        expect(mergeExits([exit(0), exit(d + 1)], 100)).toHaveLength(2);
-    });
-
-    it('MAP-313: with no units per metre known, only ways at one spot join', () => {
-        expect(mergeExits([exit(0), exit(0.001)], undefined)).toHaveLength(2);
-        expect(mergeExits([exit(5), exit(5)], undefined)).toHaveLength(1);
+    it('MAP-313: what overlaps is read on the screen at this zoom: the same ways merge zoomed out and part zoomed in', () => {
+        const at =
+            (zoom: number): ToScreen =>
+            p => [p[0] * zoom, p[2] * zoom];
+        const row = [exit(0), exit(15), exit(30), exit(45), exit(60)];
+        expect(mergeExits(row, at(1))).toHaveLength(1);
+        expect(mergeExits(row, at(5)).length).toBeGreaterThan(1);
     });
 
     it.each([
@@ -101,7 +106,7 @@ describe('mergeExits', () => {
         ['another direction', { direction: 'down' as const }],
         ['another need', { needs: 'a small key' }],
     ])('MAP-313: ways to %s stay apart', (_, over) => {
-        expect(mergeExits([exit(0), exit(1, over)], 1)).toHaveLength(2);
+        expect(mergeExits([exit(0), exit(1, over)], flat)).toHaveLength(2);
     });
 });
 
@@ -114,24 +119,22 @@ describe('unmarkedByRoute', () => {
         direction: 'down',
         needs: null,
     });
-    it('MAP-313: leaves out a way the route tag already marks, within the distance', () => {
-        const d = EXIT_MERGE_METRES;
-        expect(unmarkedByRoute([exit(0)], [change(d)], 1)).toEqual([]);
-        expect(unmarkedByRoute([exit(0)], [change(d + 0.001)], 1)).toHaveLength(1);
-        expect(unmarkedByRoute([exit(0)], [change(0, 'f3')], 1)).toHaveLength(1);
+    it('MAP-313: leaves out a way the route tag already marks, where their tags would overlap', () => {
+        expect(unmarkedByRoute([exit(0)], [change(W - 0.001)], flat)).toEqual([]);
+        expect(unmarkedByRoute([exit(0)], [change(W)], flat)).toHaveLength(1);
+        expect(unmarkedByRoute([exit(0)], [change(0, 'f3')], flat)).toHaveLength(1);
     });
 
     it("MAP-313: a route using a long chain's end hole leaves the merged tag out, not only one near the middle", () => {
-        const d = EXIT_MERGE_METRES;
         const chain = mergeExits(
-            [0, 1, 2, 3, 4].map(k => exit(k * d * 0.9)),
-            1,
+            [0, 1, 2, 3, 4].map(k => exit(k * W * 0.9)),
+            flat,
         );
         expect(chain).toHaveLength(1);
-        /* the middle is 7 m from either end: past the reach of the merged position alone */
-        expect(unmarkedByRoute(chain, [change(0)], 1)).toEqual([]);
-        expect(unmarkedByRoute(chain, [change(4 * d * 0.9)], 1)).toEqual([]);
-        expect(unmarkedByRoute(chain, [change(30)], 1)).toHaveLength(1);
+        /* the middle is far from either end: past the reach of the merged position alone */
+        expect(unmarkedByRoute(chain, [change(0)], flat)).toEqual([]);
+        expect(unmarkedByRoute(chain, [change(4 * W * 0.9)], flat)).toEqual([]);
+        expect(unmarkedByRoute(chain, [change(30 * W)], flat)).toHaveLength(1);
     });
 });
 
@@ -143,7 +146,7 @@ describe('floorExitsToMark', () => {
             canPass: open,
             drawn: ['f1', 'f2', 'f3'],
             order: ['f1', 'f2', 'f3'],
-            unitsPerMeter: 1,
+            toScreen: flat,
             routeChanges: [],
             ...over,
         });

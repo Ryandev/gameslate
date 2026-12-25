@@ -856,10 +856,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   2026-12-25: "nothing on the map says go through this door to get to 2F")_
 - **MAP-313** A drop is marked on the floor the player falls from only: the floor they land on
   doesn't offer it as a way up. Ways to the same floor, in the same direction, that need the same
-  thing and lie within `EXIT_MERGE_METRES` (4 m, times the game's units per metre) of one another,
-  one chaining to the next, are ONE tag, at their middle, so a row of holes doesn't crowd the pins;
-  4 m exactly merges, a hair more doesn't. A way the route's own tag (MAP-13) already marks, to the
-  same floor within that distance, gets no second tag. _(#596)_
+  thing and whose tags would overlap on the screen at the zoom now (a tag is `TAG_BOX`, 64 by 26
+  px; touching edges don't overlap), one chaining to the next, are ONE tag, at their middle, so a
+  row of holes doesn't pile up: zoomed in they part, zoomed out they join. A way the route's own
+  tag (MAP-13) already marks, to the same floor under its tag, gets no second tag. _(#596; review:
+  a distance in metres joined none of a row of holes 13 to 18 m apart)_
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
   withheld). _(#596)_

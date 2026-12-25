@@ -1,5 +1,6 @@
 import { guardNotNull, layerHidesCells, type MapLayer } from '@gameslate/sdk';
-import { directionByButtons, floorExitsToMark } from '../nav/floorExits.js';
+import { directionByButtons, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
+import { projectWorldToMap3D } from '../map/map-projection.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { useMapLayer } from './useMapLayer.js';
@@ -16,7 +17,7 @@ export const FLOOR_TAG_FOCUS_ZOOM = 2.05;
  * show its floor, centred on where it comes out (MAP-315).
  */
 export function useFloorTags(
-    p: Pick<MapPanelProps, 'mapConfig' | 'mapOptions' | 'unitsPerMeter'>,
+    p: Pick<MapPanelProps, 'mapConfig' | 'mapOptions'>,
     {
         layer,
         routing,
@@ -33,6 +34,15 @@ export function useFloorTags(
     /* MAP-344: a link names no map cell yet, so at "Only what I've found" its tag could hang in a
      * room that is not drawn: where the shown floor holds rooms back, none is marked */
     const unknownCell = scope.level === 'found' && layerHidesCells(activeLayer, scope.level);
+    /* where a way is on the screen at this zoom: tags that would overlap there are one (MAP-313);
+     * a viewport not yet measured counts a viewBox unit as a pixel */
+    const zoom = v.hudState.zoomPct / 100;
+    const [vbW, vpW] = [v.view3d.vbW, v.camera.geomRef.current.vpW];
+    const pxPerUnit = ((vpW > 0 ? vpW : vbW) * zoom) / vbW;
+    const toScreen: ToScreen = ([x, y, z]) => {
+        const uv = projectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
+        return [uv.u * pxPerUnit, uv.v * pxPerUnit];
+    };
     const exits =
         p.mapOptions.showFloorExits === false || unknownCell
             ? []
@@ -42,7 +52,7 @@ export function useFloorTags(
                   canPass: routing.canPass,
                   drawn: layer.floors.map((f: MapLayer) => f.id),
                   order,
-                  unitsPerMeter: p.unitsPerMeter,
+                  toScreen,
                   routeChanges: routing.floorChanges,
               });
     /* back to following the player's floor when it's theirs */

@@ -422,3 +422,26 @@ describe('the arrow follows the floor buttons, not the walk data heights (MAP-34
         expect(r.container.querySelector('.map-floor-tag')?.textContent).toBe('Up to Floor 2');
     });
 });
+
+describe('a row of holes is one tag by what overlaps on the screen (MAP-313)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const holes = (xs: number[]): Record<string, NavGraph> => ({
+        f1: graph(0, []),
+        f2: graph(
+            10,
+            xs.map(x => link(x, 'f1', { kind: 'drop' })),
+        ),
+    });
+
+    it('MAP-313: five holes whose tags overlap on the screen (the map is 3.6 px a unit here) are one drop tag', async () => {
+        serve(holes([10, 16, 22, 28, 34]));
+        const r = await openOn(10);
+        expect(exitTags(r)).toEqual(['Drop to Floor 1']);
+    });
+
+    it('MAP-313: holes whose tags would not overlap stay two tags', async () => {
+        serve(holes([5, 95]));
+        const r = await openOn(10);
+        expect(exitTags(r)).toEqual(['Drop to Floor 1', 'Drop to Floor 1']);
+    });
+});

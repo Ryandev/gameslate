@@ -7,8 +7,17 @@ import type { FloorChange, NavMap, RoutePoint } from './navMap.js';
  * already marks.
  */
 
-/** Ways to one floor this close (in metres, times the game's units per metre) are one tag. */
-export const EXIT_MERGE_METRES = 4;
+/** A tag's box on the screen, in pixels: ways whose tags would overlap there are one tag. */
+export const TAG_BOX = { width: 64, height: 26 } as const;
+
+/** Where a world point is on the screen now, in pixels: it moves with the zoom (MAP-313). */
+export type ToScreen = (at: RoutePoint) => readonly [number, number];
+
+/** Whether tags drawn at these two ways would overlap on the screen (touching edges don't). */
+const overlap = (toScreen: ToScreen, a: RoutePoint, b: RoutePoint): boolean => {
+    const [pa, pb] = [toScreen(a), toScreen(b)];
+    return Math.abs(pa[0] - pb[0]) < TAG_BOX.width && Math.abs(pa[1] - pb[1]) < TAG_BOX.height;
+};
 
 /** A floor change as the Map marks it: a drop is its own kind of way down. */
 export interface FloorExit extends Omit<FloorChange, 'direction'> {
@@ -16,11 +25,6 @@ export interface FloorExit extends Omit<FloorChange, 'direction'> {
     /** where each way merged into this tag is (absent: the tag's own place) */
     members?: readonly RoutePoint[];
 }
-
-/* A game that gives no units per metre has no distance to merge by: only ways at one spot join. */
-const reachOf = (unitsPerMeter: number | undefined) => EXIT_MERGE_METRES * (unitsPerMeter ?? 0);
-
-const distance = (a: RoutePoint, b: RoutePoint) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 const mean = (points: readonly RoutePoint[]): RoutePoint => {
     const average = (k: 0 | 1 | 2) => points.reduce((s, p) => s + p[k], 0) / points.length;
@@ -36,14 +40,11 @@ interface Group {
     members: FloorExit[];
 }
 
-/** Ways within `EXIT_MERGE_METRES` of one another, one chaining to the next, become one at their middle. */
-export function mergeExits(
-    exits: readonly FloorExit[],
-    unitsPerMeter: number | undefined,
-): FloorExit[] {
-    const reach = reachOf(unitsPerMeter);
+/** Ways whose tags would overlap on the screen, one chaining to the next, become one at their
+ * middle: the same floor, kind and need only. */
+export function mergeExits(exits: readonly FloorExit[], toScreen: ToScreen): FloorExit[] {
     const joins = (g: Group, e: FloorExit) =>
-        kindOf(g.first) === kindOf(e) && g.members.some(m => distance(m.at, e.at) <= reach);
+        kindOf(g.first) === kindOf(e) && g.members.some(m => overlap(toScreen, m.at, e.at));
     const earlier = (a: FloorExit, b: FloorExit) => (exits.indexOf(a) <= exits.indexOf(b) ? a : b);
     let groups: Group[] = [];
     for (const e of exits) {
@@ -63,20 +64,19 @@ export function mergeExits(
 }
 
 /** Those the route's own tag (MAP-13) doesn't already mark: none of the ways it stands for (a
- * chain's end hole, not only its middle) is to the same floor within reach. */
+ * chain's end hole, not only its middle) is to the same floor under its tag. */
 export function unmarkedByRoute(
     exits: readonly FloorExit[],
     routeChanges: readonly FloorChange[],
-    unitsPerMeter: number | undefined,
+    toScreen: ToScreen,
 ): FloorExit[] {
-    const reach = reachOf(unitsPerMeter);
     return exits.filter(
         e =>
             !routeChanges.some(
                 c =>
                     c.from === e.from &&
                     c.to === e.to &&
-                    (e.members ?? [e.at]).some(at => distance(c.at, at) <= reach),
+                    (e.members ?? [e.at]).some(at => overlap(toScreen, c.at, at)),
             ),
     );
 }
@@ -104,7 +104,8 @@ export function floorExitsToMark(p: {
     drawn: readonly string[];
     /** every floor's id in the order of the floor buttons, lowest first (MAP-345) */
     order: readonly string[];
-    unitsPerMeter: number | undefined;
+    /** where a point is on the screen at this zoom (MAP-313) */
+    toScreen: ToScreen;
     routeChanges: readonly FloorChange[];
 }): FloorExit[] {
     if (!p.nav) return [];
@@ -112,7 +113,7 @@ export function floorExitsToMark(p: {
         .exits(p.layerId, p.canPass)
         .filter(e => p.drawn.includes(e.to))
         .map(e => directionByButtons(e, p.order));
-    return unmarkedByRoute(mergeExits(listed, p.unitsPerMeter), p.routeChanges, p.unitsPerMeter);
+    return unmarkedByRoute(mergeExits(listed, p.toScreen), p.routeChanges, p.toScreen);
 }
 
 const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
