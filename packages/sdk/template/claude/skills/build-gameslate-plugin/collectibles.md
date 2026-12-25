@@ -77,8 +77,9 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   ("Not on skill 3: MAP02") counts that label in its 400: budget the text after it, as
   gameslate-idtech1's `levelsText` does, or the core refuses the whole file. A golden hash of
   the extractor's outputs (gameslate-idtech1's `yarn golden`) runs in CI and the release run, not
-  in `yarn run check`: run it before releasing a change to what the asset code writes, or the
-  release fails (idtech1 0.10.6, 2026-12-21). Where the same
+  in `yarn run check`: run it before handing back a change to what the asset code writes (a monster
+  list too), or the push or release fails; `yarn golden:update` takes a change you meant (idtech1
+  0.10.6, 2026-12-21). Where the same
   engine's games name their enemies differently (Freedoom renames every Doom monster), one table
   names them for both the live dots and the asset code, picked by the same input (the IWAD's file
   name on the command line and in the WAD list), with a test gated on the free game's files that
@@ -95,7 +96,8 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   every table a renamed game touches, the difficulties too: DOOM-18 renamed the items and left
   Freedoom's skills labelled with Doom's names (gameslate-idtech1#17). A changed id reaches the
   core's copies too: the demo's frame (`tools/demo-frame-*.mjs`) and a committed fixture built by
-  the pack (`tools/fixtures/doom-freedoom`, which DEMO-07 compares) change in the pin's commit.
+  the pack (`tools/fixtures/doom-freedoom/manifest.json`, which DEMO-07 compares: any change to
+  E1M1's pins) change in the pin's commit.
   The free game's test strips its own names before looking for the other's, in any case
   ("Pump-action Shotgun" holds "Shotgun"), and skips ids (`shotgun_zombie`) (gameslate-idtech1
   `names.ts`, DOOM-18).

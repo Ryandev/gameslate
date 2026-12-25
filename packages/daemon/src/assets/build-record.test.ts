@@ -43,22 +43,48 @@ describe('recordRun and readMapsBuilt', () => {
         expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'none' });
     });
 
-    it.each(['failed', 'cancelled'] as const)('reads none after a %s first run', outcome => {
+    it('reads none, and a failed last build, after a failed first run (SETTINGS-140)', () => {
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
-        recordRun(dir, { outcome, built: 3, replacedAll: true }, NEW, at(GOOD));
-        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'none' });
+        recordRun(dir, { outcome: 'failed', built: 3, replacedAll: true }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none', lastBuildFailed: true });
     });
 
-    it.each(['failed', 'cancelled'] as const)(
-        "keeps a good build's time after a %s run",
-        outcome => {
-            fs.mkdirSync(dir);
-            recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
-            recordRun(dir, { outcome, built: 2, replacedAll: true }, NEW, at(LATER));
-            expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: GOOD, code: CURRENT });
-        },
-    );
+    it('reads none after a cancelled first run, which is not a failure (SETTINGS-140)', () => {
+        fs.mkdirSync(dir);
+        fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
+        recordRun(dir, { outcome: 'cancelled', built: 3, replacedAll: true }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none' });
+    });
+
+    it("keeps a good build's time after a failed run, and says it failed (SETTINGS-140)", () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        recordRun(dir, { outcome: 'failed', built: 2, replacedAll: true }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({
+            state: 'built',
+            at: GOOD,
+            code: CURRENT,
+            lastBuildFailed: true,
+        });
+    });
+
+    it("keeps a good build's time after a cancelled run, with no failure said", () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        recordRun(dir, { outcome: 'cancelled', built: 2, replacedAll: true }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'built', at: GOOD, code: CURRENT });
+    });
+
+    it('stops saying the last build failed once a newer run starts or succeeds (SETTINGS-140)', () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        recordRun(dir, { outcome: 'failed', built: 0, replacedAll: false }, NEW, at(LATER));
+        recordStarted(dir, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'built', at: GOOD, code: CURRENT });
+        recordRun(dir, { ...WHOLE, built: 1 }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'built', at: LATER, code: CURRENT });
+    });
 
     it('moves the time for a run that built something, not for one that found all up to date', () => {
         fs.mkdirSync(dir);

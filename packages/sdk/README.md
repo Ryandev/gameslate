@@ -160,6 +160,21 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   not drawn on the Map or named to the chat (an enemy the player has hurt still is).
   `actorsInDrawnCells` and `stateWithDrawnActors` are the one rule. **A plugin that sets it requires
   `@gameslate/sdk` ^0.34.0**: an older core drops `cell` and draws the actor.
+- **Next minor after 0.33.0** (QUEST-40 to 46, #243): a Ref section or entry may carry a `when`
+  (a condition): drawn only while it holds, never changed by the spoiler setting (it says which
+  variant of a game an entry belongs to, not how safe it is). Unmet, it and its count are left out,
+  and a section left with no entry goes too; with no live state, or unknown, it is drawn.
+  `referenceNow(sections, state, ctx)` gives the sections as drawn. **A plugin that sets a Ref
+  `when` sets `minSdk` to that release**: the schema is strict, so an older core refuses it.
+- **0.34.0** (MONO-23 to MONO-25, #502): `readUnityPlaces` says of each object that stands somewhere
+  whether it can be seen, as `seen`: `active` (its GameObject and every parent switched on), `renderer`
+  (`on`, `off`, or `none` for an object that isn't a renderer: ask for the renderer's address) and a
+  sprite's `alpha`. What can't be told is `unknown`, and all of it is on a core older than this
+  (no `minSdk` is needed for that).
+- **0.34.0** (MONO-18 to MONO-22, #502): where a Unity object stands, from Unity's own memory:
+  `readUnityPlaces(memory, found.native, objects)` takes components' managed addresses and says of
+  each `at` (x, y, z in the scene), `destroyed` or `unread`; for a Unity the core has no layout for, or
+  on a core older than this, it is `refused` (no `minSdk` is needed for that).
 - **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
   wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
   the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is

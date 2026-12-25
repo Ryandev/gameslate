@@ -656,6 +656,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   level" (with the level counter: "Level 14, top level") and no bar. A counter the state doesn't
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
   _(#458)_
+- **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
+  problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
+  pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
+  condition for is (unknown is never "not explored"), and the pin the author meant to hide
+  would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
+  cell. A pin naming no cell is never one. The loader still accepts it. _(#382, a gap in #379)_
 - **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
   name and the floor and tool buttons, never over them: the area name first, then each boss on a
   row of its own with a small gap between two, then the level bar. No bar lies over the area name

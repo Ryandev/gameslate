@@ -20,3 +20,9 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   table found throws. An item can sit inside another entity (SotN's Alchemy Laboratory glass
   cases: params index a relic table in the overlay), so a gated disc test lists what in play has
   no placement, and names why each (bought, a boss's reward) (gameslate-ps1 SOTN-36).
+- **Run the game's own routine off the disc when a formula or a place is unclear** (gameslate-ps1's
+  `plugin/psx-cpu.ts`). An entity's own code can stand it elsewhere than its layout record does
+  (Symphony of the Night's Castle Keep lift, SOTN-55, 2026-12-25).
+- **Draw what a room sets up at each of its ways in on every screen of it,** and look at the joins: an
+  object that draws one screen at a time stops short of the next, so take the rows between from the
+  screen half way (SOTN-78, SOTN-79, 2026-12-25).

@@ -311,6 +311,22 @@ describe("a new plugin's machine settings", () => {
         expect(row).not.toContain('{{');
     });
 
+    it("TEMPLATE-11: its README carries the core's disclaimer and a link to its own issues", () => {
+        const readme = fs.readFileSync(path.join(scaffold('claim'), 'README.md'), 'utf8');
+        const core = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+        const disclaimer =
+            /## Disclaimer\n\n([\s\S]*?)\n\nIf you hold rights/.exec(core)?.[1] ?? '';
+        expect(disclaimer).toContain('unofficial');
+        expect(readme).toContain(disclaimer);
+        expect(readme).toContain('https://github.com/Ryandev/gameslate-claim/issues/new');
+    });
+
+    it("TEMPLATE-12: it has the core's LICENSE file", () => {
+        expect(fs.readFileSync(path.join(scaffold(), 'LICENSE'), 'utf8')).toBe(
+            fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8'),
+        );
+    });
+
     /* the same test: its self-exclusion is any folder's machine-paths.test.ts */
     it("carries the core's machine-paths test", () => {
         expect(fs.readFileSync(path.join(scaffold(), 'plugin/machine-paths.test.ts'), 'utf8')).toBe(

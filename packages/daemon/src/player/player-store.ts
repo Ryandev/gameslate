@@ -158,7 +158,7 @@ export class PlayerStore {
         const read = readPersistedJson(file, GuidesFileSchema);
         if (read !== undefined && read.dropped.length === 0) return read.guides;
         if (!fs.existsSync(file)) return {};
-        this.keepUnreadable(file);
+        this.keepUnreadable(file, 'every guide');
         for (const why of read?.dropped ?? []) console.warn(`[gameslate] Dropped a guide: ${why}`);
         return read?.guides ?? {};
     }
@@ -176,7 +176,14 @@ export class PlayerStore {
         bound: (records: T) => T,
         none: T,
     ): T {
-        const read = readPersistedJson(file, schema) ?? none;
+        const saved = readPersistedJson(file, schema);
+        if (saved === undefined) {
+            /* a file that is there but can't be read is kept before the next save writes over it
+             * (NETWORK-29); a first run has none */
+            if (fs.existsSync(file)) this.keepUnreadable(file, 'all of the pins');
+            return none;
+        }
+        const read = saved;
         const bounded = bound(read);
         if (JSON.stringify(bounded) === JSON.stringify(read)) return read;
         const kept = this.keepBeside(file, '.over-cap');
@@ -188,13 +195,13 @@ export class PlayerStore {
         return bounded;
     }
 
-    private keepUnreadable(file: string): void {
+    private keepUnreadable(file: string, what: string): void {
         const kept = this.keepBeside(file, '.unreadable');
         guardNotNull(
             kept,
             `${file} could not be read and ${MAX_UNREADABLE_COPIES} copies are kept already`,
         );
-        console.warn(`[gameslate] Kept ${file} as ${kept}: not every guide could be read`);
+        console.warn(`[gameslate] Kept ${file} as ${kept}: not ${what} could be read`);
     }
 
     /** Copies the file to `file + ext`, never over a copy: a different file goes to `ext.1`, `.2`,
