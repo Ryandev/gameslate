@@ -1,0 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { STANDALONE_CHECKS } from '../tools/ui-check-standalone.mjs';
+
+const TOOLS = path.resolve(import.meta.dirname, '../tools');
+const read = (f: string) => fs.readFileSync(path.join(TOOLS, f), 'utf8');
+
+/** A check script that runs itself on load (`await main();` at its top level), not a library. */
+const runsItself = (source: string) => /^await main\(\);?\s*$/m.test(source);
+
+describe('the checks that are a script of their own (DEMO-58)', () => {
+    it('DEMO-58: every such ui-check script is in the list ui:demo runs', () => {
+        const scripts = fs
+            .readdirSync(TOOLS)
+            .filter(f => /^ui-check.*\.mjs$/.test(f) && runsItself(read(f)));
+        expect(scripts).toContain('ui-check-map-bars.mjs');
+        expect(scripts.filter(f => !STANDALONE_CHECKS.includes(f))).toEqual([]);
+    });
+
+    it('DEMO-58: every file in the list exists and ui-check-demo.mjs runs the list', () => {
+        for (const f of STANDALONE_CHECKS) expect(fs.existsSync(path.join(TOOLS, f))).toBe(true);
+        expect(read('ui-check-demo.mjs')).toMatch(
+            /failures\.push\(\.\.\.runStandaloneChecks\(\)\)/,
+        );
+    });
+
+    it('DEMO-58: the bars script refuses a stylesheet older than the source', () => {
+        expect(read('ui-check-map-bars.mjs')).toContain('older than styles.css');
+    });
+});

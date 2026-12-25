@@ -21,6 +21,8 @@ import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
 
+const SRC_CSS = path.join(ROOT, 'packages/web/src/styles.css');
+
 const WINDOWS = [
     { name: 'phone', width: 390, height: 844 },
     { name: 'ipad', width: 1180, height: 820 },
@@ -254,6 +256,10 @@ function measureStrip() {
 async function main() {
     const css = fs.readdirSync(ASSETS).find(f => f.endsWith('.css'));
     if (!css) throw new Error('no built stylesheet: run `yarn build:web` first');
+    if (fs.statSync(path.join(ASSETS, css)).mtimeMs < fs.statSync(SRC_CSS).mtimeMs)
+        throw new Error(
+            'the built stylesheet is older than styles.css: run `yarn build:web` first',
+        );
     const sheet = fs.readFileSync(path.join(ASSETS, css), 'utf8');
     const { bars, strip } = await drawn();
     const failures = [];
