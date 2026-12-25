@@ -3,6 +3,7 @@ import type { CellView, MapLayer } from '@gameslate/sdk';
 import { parseVectorFloorplan, type ParsedVectorFloorplan } from './floorplan.js';
 import {
     HYBRID_EDGE_PX,
+    HYBRID_LINE_MAX_PX,
     HYBRID_LINE_PX,
     HybridLines,
     hybridLines,
@@ -84,10 +85,8 @@ describe('MAP-213: Hybrid draws the Outline’s lines over the picture', () => {
             container.querySelector(`.map-hybrid-line path[d="${d}"]`) as SVGElement;
         expect(line('M10 10L40 10').getAttribute('opacity')).toBe('0.7');
         expect(line('M10 20L40 20').getAttribute('opacity')).toBeNull();
-        expect(Number(line('M10 20L40 20').getAttribute('stroke-width'))).toBeCloseTo(
-            2 * HYBRID_LINE_PX,
-            6,
-        );
+        /* a plan's heavy backing line is no bolder than the Outline's wall (MAP-242) */
+        expect(Number(line('M10 20L40 20').getAttribute('stroke-width'))).toBe(HYBRID_LINE_MAX_PX);
         expect(line('M10 10L40 10').getAttribute('stroke-width')).toBe(String(HYBRID_LINE_PX));
         /* its edge is still the wider */
         expect(
@@ -97,6 +96,26 @@ describe('MAP-213: Hybrid draws the Outline’s lines over the picture', () => {
                     ?.getAttribute('stroke-width'),
             ),
         ).toBeGreaterThan(Number(line('M10 20L40 20').getAttribute('stroke-width')));
+    });
+
+    it('MAP-242: a line honours the plan’s stroke-opacity (Xenogears asks 0.6, Doom’s steps 0.35), its edge too', () => {
+        const svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+            '<g stroke="#38bdf8" fill="none" stroke-opacity="0.35"><path d="M10 10L40 10"/></g>' +
+            '<path stroke="#38bdf8" fill="none" stroke-opacity="0.6" d="M10 20L40 20"/>' +
+            '<path stroke="#38bdf8" fill="none" d="M10 30L40 30"/></svg>';
+        const p = parseVectorFloorplan(svg);
+        if (!p) throw new Error('test drawing did not parse');
+        const { container } = render(
+            <HybridLines plan={p} cellView={() => 'shown'} vbW={100} vbH={100} />,
+        );
+        for (const group of ['map-hybrid-line', 'map-hybrid-edge']) {
+            const of = (d: string) =>
+                container.querySelector(`.${group} path[d="${d}"]`)?.getAttribute('stroke-opacity');
+            expect(of('M10 10L40 10'), group).toBe('0.35');
+            expect(of('M10 20L40 20'), group).toBe('0.6');
+            expect(of('M10 30L40 30'), group).toBeNull();
+        }
     });
 
     it('MAP-217: with no picture to go over, Hybrid draws the lines alone: no fill, no height shading, no raw drawing', () => {

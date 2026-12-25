@@ -11,6 +11,8 @@ import { VectorShapeEl } from './MapVectorShapes.js';
  * a line is as thick at any zoom.
  */
 export const HYBRID_LINE_PX = 1.4;
+/* the heaviest a line gets: about what the Outline draws a wall at; a plan's 3-wide backing line is no bolder */
+export const HYBRID_LINE_MAX_PX = 1.5;
 export const HYBRID_EDGE_PX = 3.4;
 const LINE_INK = 'var(--hybrid-line, #f4f7fb)';
 const EDGE_INK = 'var(--hybrid-edge, rgba(8, 12, 20, 0.85))';
@@ -31,11 +33,20 @@ export const hybridLines = planLines;
 /* the plan's own width of a stroke, the one a line without a width of its own has */
 const PLAN_STROKE_PX = 1.2;
 
-/* the shape as one line over the picture: its geometry and its own strength (opacity, width
- * relative to the plan's usual), no fill, ink and edge of ours (MAP-241) */
-function inked(s: VectorShape, widthPx: number, ink: string): VectorShape {
+/** A line's width on screen: its own relative to the plan's usual, never heavier than the cap (MAP-242). */
+export function lineWidthPx(s: VectorShape): number {
     const own = Number(s.attrs.strokeWidth ?? PLAN_STROKE_PX) / PLAN_STROKE_PX;
-    const width = widthPx + (Number.isFinite(own) && own > 0 ? (own - 1) * HYBRID_LINE_PX : 0);
+    return Math.min(
+        HYBRID_LINE_MAX_PX,
+        Number.isFinite(own) && own > 0 ? own * HYBRID_LINE_PX : HYBRID_LINE_PX,
+    );
+}
+
+/* the shape as one line over the picture: its geometry and its own strength (opacity, stroke
+ * opacity, width relative to the plan's usual), no fill, ink and edge of ours (MAP-241); an edge
+ * is the line's width and the edge's margin on both sides */
+function inked(s: VectorShape, ink: string, extraPx: number): VectorShape {
+    const width = lineWidthPx(s) + extraPx;
     return {
         ...s,
         attrs: { ...s.attrs, strokeWidth: String(width), vectorEffect: 'non-scaling-stroke' },
@@ -63,18 +74,14 @@ export function HybridLines(props: {
                 {lines.map((s, i) => (
                     <VectorShapeEl
                         key={i}
-                        shape={inked(s, HYBRID_EDGE_PX, EDGE_INK)}
+                        shape={inked(s, EDGE_INK, HYBRID_EDGE_PX - HYBRID_LINE_PX)}
                         unexplored={false}
                     />
                 ))}
             </g>
             <g className="map-hybrid-line" strokeLinecap="round" strokeLinejoin="round">
                 {lines.map((s, i) => (
-                    <VectorShapeEl
-                        key={i}
-                        shape={inked(s, HYBRID_LINE_PX, LINE_INK)}
-                        unexplored={false}
-                    />
+                    <VectorShapeEl key={i} shape={inked(s, LINE_INK, 0)} unexplored={false} />
                 ))}
             </g>
         </svg>

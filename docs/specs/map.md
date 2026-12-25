@@ -773,3 +773,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-252** The Map's pins, going to a note, wayfinding to it (the floor its route names) and the floor the AI's prompt names for it are one function (`noteLayer`), so they agree. _(#544)_
 - **MAP-253** Placing a note never rewrites it: the saved list keeps its old `layerId`, so the player can go back to an older plugin. _(#544)_
 - **MAP-254** While a note is edited, its preview dot is on the floor the note is placed on (MAP-250), not on no floor; saving it keeps the floor id it has. _(#544)_
+- **MAP-242** A line in Hybrid is no heavier than the Outline draws a wall (about 1.5 px on
+  screen, whatever width the plan gives it: a 3-wide backing line is no bolder), and it keeps the
+  plan's `stroke-opacity` (the Map reads it, in the Outline too: 0.6 in some plans, 0.35 for steps),
+  its dark edge faint with it. _(#529, the lead: the backing line came out the boldest white line,
+  and small holes filled white)_
