@@ -155,6 +155,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **The next minor after 0.33.0** (ITEMS-64, ITEMS-74, #256): a checklist set (`collectibles`) may set
+  `namesSafe: true` when its names are no spoiler (a cup or planet list whose names Missions already
+  shows): its rows are named at every spoiler level, found or not, on the sheet and the map, and
+  `spoilerProblems` no longer counts them as gating a title that names one. A row's own `revealWhen`
+  is then ignored; a row still waits for an unvisited place heading its group. **A plugin that sets
+  `namesSafe` sets `minSdk` to the release that carries it**: the catalogue schema is strict, so an
+  older core refuses the catalogue.
 - **Next minor after 0.33.0** (QUEST-40 to 46, #243): a Ref section or entry may carry a `when`
   (a condition): drawn only while it holds, never changed by the spoiler setting (it says which
   variant of a game an entry belongs to, not how safe it is). Unmet, it and its count are left out,
