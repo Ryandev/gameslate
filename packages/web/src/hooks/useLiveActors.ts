@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
-import type { GameState, MapLayer } from '@gameslate/sdk';
+import { useCallback, useMemo } from 'react';
+import { actorsInDrawnCells, type EnemyActor, type GameState, type MapLayer } from '@gameslate/sdk';
 import { actorsOnFloor, roomsCoveredLive } from '../map/liveActors.js';
 import type { MapOptions } from '../map/map-types.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
 
 /** Live actors on this floor, and the rooms they cover (static actor pins there would repeat them). */
 export function useLiveActors(
@@ -10,21 +11,28 @@ export function useLiveActors(
     activeLayer: MapLayer,
     layers: readonly MapLayer[],
 ) {
+    const { level } = useSpoilers().scope;
     const allMapRooms = useMemo(() => new Set(layers.flatMap(l => l.rooms)), [layers]);
     const floorCount = layers.length;
+    /* MAP-151: an actor in a cell the level hides is not drawn. Its room still covers the static
+     * pins there (below): those go by their own cells. */
+    const drawn = useCallback(
+        (actors: readonly EnemyActor[]) => actorsInDrawnCells(actors, layers, gameState, level),
+        [layers, gameState, level],
+    );
     const enemies = useMemo(
         () =>
             mapOptions.showEnemies && gameState?.enemies
-                ? actorsOnFloor(gameState.enemies, activeLayer, floorCount, allMapRooms)
+                ? actorsOnFloor(drawn(gameState.enemies), activeLayer, floorCount, allMapRooms)
                 : [],
-        [mapOptions.showEnemies, gameState?.enemies, activeLayer, floorCount, allMapRooms],
+        [mapOptions.showEnemies, gameState?.enemies, drawn, activeLayer, floorCount, allMapRooms],
     );
     const npcs = useMemo(
         () =>
             mapOptions.showNpcs !== false && gameState?.npcs
-                ? actorsOnFloor(gameState.npcs, activeLayer, floorCount, allMapRooms)
+                ? actorsOnFloor(drawn(gameState.npcs), activeLayer, floorCount, allMapRooms)
                 : [],
-        [mapOptions.showNpcs, gameState?.npcs, activeLayer, floorCount, allMapRooms],
+        [mapOptions.showNpcs, gameState?.npcs, drawn, activeLayer, floorCount, allMapRooms],
     );
     const playerRoomId = gameState?.position?.roomId;
     const npcCoveredRooms = useMemo(

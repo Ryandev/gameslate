@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CELL_ID_PATTERN } from './cell-id.js';
 import { UnsupportedVersionSchema } from './unsupported-version.js';
 import { PackViewsSchema } from './views.js';
 import { boundedId, boundedRecord, boundedText, STATE_LIMITS } from './state/state-limits.js';
@@ -73,6 +74,11 @@ export const EnemyActorSchema = z.object({
     z: z.number().finite(),
     headingDeg: z.number().finite().optional(),
     roomId: z.number().int().optional(),
+    /**
+     * The map cell (`data-cell`, a layer's `exploredWhen`) it is in (MAP-150, sdk 0.34.0): where
+     * the level hides that cell it is not drawn or named until the cell is explored (MAP-151).
+     */
+    cell: z.string().regex(CELL_ID_PATTERN, 'a cell id').optional(),
     /**
      * Hit points as the game holds them (MAP-115, sdk 0.33.0): what is left and, where the pack
      * knows it, the full amount. Shown as read, never clamped. Without `full` no bar is drawn.

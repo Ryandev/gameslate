@@ -155,6 +155,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.34.0** (MAP-150 to MAP-153, #484): a live enemy or NPC takes `cell` (a cell id of a layer's
+  `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
+  not drawn on the Map or named to the chat (an enemy the player has hurt still is).
+  `actorsInDrawnCells` and `stateWithDrawnActors` are the one rule. **A plugin that sets it requires
+  `@gameslate/sdk` ^0.34.0**: an older core drops `cell` and draws the actor.
 - **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
   wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
   the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is

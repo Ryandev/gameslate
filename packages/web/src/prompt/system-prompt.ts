@@ -7,6 +7,7 @@ import {
     objectiveStatuses,
     variantShuffling,
     selectMapLayer,
+    stateWithDrawnActors,
     type CustomMapPin,
     type GameManifest,
     type PackData,
@@ -387,7 +388,13 @@ function hintsForLevel<T>(scope: SpoilerScope, hints: T[]): T[] {
     return hints.filter(h => !scope.namesUnseen(JSON.stringify(h)));
 }
 
-export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string {
+export function buildSpoilerSafeSystemPrompt(given: SystemPromptParams): string {
+    /* MAP-152: an actor in a cell the level keeps off the Map is not in what the model is told */
+    const layers = given.manifest.locations[given.state.locationId]?.map?.layers ?? [];
+    const params: SystemPromptParams = {
+        ...given,
+        state: stateWithDrawnActors(given.state, layers, given.spoilers.level),
+    };
     const { manifest, hintGraph, state, maxTier, pack } = params;
     const shuffling = variantShuffling(state, pack?.catalogue);
     const activeObjectives = stageObjectives(manifest, state, shuffling);
