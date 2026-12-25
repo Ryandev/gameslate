@@ -4642,9 +4642,11 @@ select {
 }
 
 .actor-chip {
-    min-height: 36px;
+    /* a whole touch-sized button, not a pseudo-element: the phone's scrolling row clips one (THEME-05) */
+    min-height: 44px;
+    min-width: 44px;
     padding: 0 14px;
-    border-radius: 18px;
+    border-radius: 22px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--ink);
@@ -4654,9 +4656,10 @@ select {
 }
 
 .actor-chip[aria-pressed='true'] {
-    background: var(--ink);
-    color: var(--surface);
-    border-color: var(--ink);
+    /* the selection colours, as the Map's floor buttons (THEME-04, MAP-03) */
+    background: var(--active-bg);
+    color: var(--active-ink);
+    border-color: var(--active-bg);
 }
 
 .actor-chip:focus-visible {
