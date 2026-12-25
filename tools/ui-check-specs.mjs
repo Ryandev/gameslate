@@ -19,6 +19,8 @@ import { checkWhereLines } from './ui-check-facts.mjs';
 import { checkCounterRow } from './ui-check-counters.mjs';
 import { checkRebuildStrip } from './ui-check-strip.mjs';
 
+export { stripMissed } from './ui-check-strip.mjs';
+
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
 
