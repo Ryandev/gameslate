@@ -29,6 +29,7 @@ import {
     type KeptFilters,
 } from './useReferenceFilters.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
+import { PadBoard } from '../pad/PadBoard.js';
 
 export interface ReferenceSectionsProps {
     sections: ReferenceSection[];
@@ -187,6 +188,11 @@ function SectionBody({
                 <p className="empty-note">Nothing unlocked yet.</p>
             )}
             {section.intro && <p className="guide-intro">{section.intro}</p>}
+            {/* PADREF-18: no pad named, nothing here */}
+            <PadBoard
+                section={section}
+                view={e => views.find(v => v.entry.id === e.id)?.view ?? 'withheld'}
+            />
             {f.filters.length > 0 && (
                 <ActorFilterChips filters={f.filters} held={f.held} state={state} onPick={f.pick} />
             )}

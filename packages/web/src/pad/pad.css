@@ -1,0 +1,290 @@
+/* The game's pad in Ref (pad/PadBoard.tsx, docs/specs/pad-ref.md). Built on the app's tokens, so a
+ * game's theme moves it too. Fills and strokes follow the shape's kind: ours alone (PADREF-11). */
+
+.pad-board {
+    margin: 4px 0 10px;
+    color: var(--ink);
+}
+
+.pad-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.pad-switch-btn {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.pad-switch-btn[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink-on-accent);
+}
+
+.pad-figure {
+    position: relative;
+    margin-inline: auto;
+}
+.pad-set.is-narrow .pad-figure {
+    margin-inline: -12px;
+}
+.pad-svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+}
+
+.pad-body {
+    fill: var(--surface-subtle);
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+}
+.pad-k-outline {
+    fill: var(--surface);
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+.pad-k-inner {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+.pad-k-solid {
+    fill: currentColor;
+}
+.pad-k-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.pad-k-letter {
+    fill: currentColor;
+    font-weight: 700;
+    dominant-baseline: auto;
+}
+/* a button under the pad is dashed, and says so (PADREF-09) */
+.pad-k-hidden {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+}
+.pad-k-decor {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    opacity: 0.4;
+}
+.pad-button.is-faint {
+    opacity: 0.45;
+}
+.pad-button.is-lit .pad-k-outline,
+.pad-button.is-lit .pad-k-inner {
+    fill: var(--accent);
+    stroke: var(--accent-text);
+}
+.pad-button.is-lit .pad-k-letter {
+    fill: var(--ink-on-accent);
+}
+
+.pad-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+}
+.pad-line.is-underneath {
+    stroke-dasharray: 5 4;
+}
+.pad-line.is-lit {
+    stroke: var(--accent-text);
+    stroke-width: 2.6;
+}
+.pad-tap {
+    fill: transparent;
+    cursor: pointer;
+}
+
+/* a label beside the pad, or a row under it: a real button, 44 px or more (PADREF-05) */
+.pad-label,
+.pad-row {
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.pad-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 2px 4px;
+    overflow: hidden;
+}
+.pad-label.is-top {
+    justify-content: flex-end;
+}
+.pad-label.is-bottom {
+    justify-content: flex-start;
+}
+.pad-label.align-right,
+.pad-label.align-right .pad-label-text {
+    text-align: right;
+    align-items: flex-end;
+}
+.pad-label.align-left {
+    text-align: left;
+    align-items: flex-start;
+}
+.pad-label.align-center {
+    text-align: center;
+    align-items: center;
+}
+.pad-label-name {
+    font-weight: 700;
+    color: var(--accent-text);
+}
+.pad-label-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.pad-label-more {
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    white-space: nowrap;
+}
+/* another button tapped: the rest step back but stay readable, so the colour is --muted, not a
+ * fade (4.5:1 on the card) */
+.pad-label.is-faded,
+.pad-row.is-faded {
+    color: var(--muted);
+}
+.pad-label.is-faded .pad-label-name,
+.pad-label.is-faded .pad-label-more,
+.pad-row.is-faded .pad-label-name,
+.pad-row.is-faded .pad-label-more {
+    color: var(--muted);
+    background: transparent;
+}
+.pad-label.is-lit,
+.pad-row.is-lit {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+.pad-label:focus-visible,
+.pad-row:focus-visible,
+.pad-switch-btn:focus-visible {
+    outline: 3px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.pad-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+}
+.pad-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 8px;
+    text-align: left;
+    border-color: var(--border);
+}
+.pad-row-glyph {
+    flex: none;
+    display: flex;
+    justify-content: center;
+    min-width: 44px;
+}
+.pad-row-words {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+}
+.pad-glyph {
+    color: var(--ink);
+}
+
+/* the box under the pad (PADREF-02) */
+.pad-box {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    scroll-margin: 8px;
+}
+.pad-box:focus-visible {
+    outline: 3px solid var(--accent-text);
+}
+.pad-box-button + .pad-box-button {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+}
+.pad-box-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 15px;
+}
+.pad-box-count {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+}
+.pad-uses {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.pad-use {
+    display: grid;
+    grid-template-columns: minmax(80px, 30%) 1fr;
+    gap: 4px 10px;
+    padding: 4px 0;
+    font-size: 14px;
+}
+.pad-use-when {
+    color: var(--muted);
+}
+.pad-use-what {
+    display: flex;
+    flex-direction: column;
+}
+.pad-use-text {
+    font-weight: 700;
+}
+.pad-use-detail {
+    color: var(--ink);
+}
