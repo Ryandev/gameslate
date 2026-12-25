@@ -975,6 +975,48 @@ select {
     user-select: none;
 }
 
+/* a floor's base map: the shown one and, while it fades out (MAP-335), the one just left; the fade's
+ * length is set inline from FADE_MS, so the two stay together */
+.map-floor-layer {
+    position: absolute;
+    inset: 0;
+}
+
+.map-floor-layer.is-leaving {
+    transform-origin: 0 0;
+    pointer-events: none;
+    animation: map-floor-out ease-out forwards;
+}
+
+.map-floor-layer.is-fading-in {
+    animation: map-floor-in ease-in;
+}
+
+@keyframes map-floor-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes map-floor-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .map-floor-layer.is-leaving,
+    .map-floor-layer.is-fading-in {
+        animation: none;
+    }
+}
+
 .map-viewport {
     /* the thin dark edge under Hybrid's lines, and round what stands over a picture (MAP-213, MAP-219) */
     --hybrid-edge: rgba(8, 12, 20, 0.85);

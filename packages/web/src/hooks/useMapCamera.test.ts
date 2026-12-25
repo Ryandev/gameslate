@@ -53,6 +53,20 @@ describe('MapCamera', () => {
         });
     });
 
+    it('MAP-334: centres at exactly the zoom given, even a lower one, and ends follow', () => {
+        const c = camera({ zoom: 3, follow: true });
+        c.centerOnMapPointAtZoom(300, 200, 2);
+        expect(c.camRef.current).toEqual({ zoom: 2, panX: -400, panY: -250, follow: false });
+    });
+
+    it('MAP-334: the zoom given stays within what the map can zoom', () => {
+        const c = camera({ zoom: 3 });
+        c.centerOnMapPointAtZoom(200, 150, 0.4);
+        expect(c.camRef.current.zoom).toBe(1);
+        c.centerOnMapPointAtZoom(200, 150, 40);
+        expect(c.camRef.current.zoom).toBe(6);
+    });
+
     it('zooms out to the whole map unless following the player', () => {
         const free = camera({ zoom: 3, panX: -100, panY: -50 });
         free.zoomOutUnlessFollowing();

@@ -871,3 +871,31 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
   off and saved on the device like the others, offered only where the place has more than one
   floor. Off, no MAP-312 tag is drawn; a route's own tags (MAP-13) stay. _(#596)_
+
+### Tapping between floors crossfades them in place (#597)
+
+Two floors of one place _overlap_ when the world each drawing covers (its viewBox taken back through
+its `affine`) shares a quarter of the smaller one. A floor's drawing is _in one frame_ with another's
+when their affines are the same, and _married up_ when they differ only by a scale and a shift (no
+turn, no mirror). Nothing is read from a game or a plugin.
+
+- **MAP-333** Changing between two floors in one frame leaves the camera where it is: the same
+  place and zoom, so a staircase stays under the same spot of the screen.
+- **MAP-334** Changing between two overlapping floors married up keeps the place at the centre of
+  the stage and the size of a stretch of the world: the camera moves to the new drawing's spot for it
+  and zooms by the ratio of the drawings' scales, and the old drawing is laid on the new one's frame
+  for the fade. While following the player the follow decides the view, and nothing moves.
+- **MAP-335** The two fade together for 200 ms, the old one out and the new one in, both drawn in
+  Render, Outline and Hybrid; #596's tags and every pin are not in either layer, so they show at full
+  strength throughout. A floor tapped again mid-fade holds the one just left, and none is held once
+  the fade is over.
+- **MAP-336** Floors that don't overlap, are turned or mirrored against each other, or whose
+  affine can't be inverted change at once and the camera is left, as before.
+- **MAP-337** Once the fade is over, a kept place that is well outside what the new floor draws (its
+  landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent; before the
+  fade is over the view doesn't move to it.
+- **MAP-338** With the device set to reduce motion there is no fade and no old drawing held, but the
+  place and zoom are kept as in MAP-333 and MAP-334 (the off-floor check of MAP-337 runs at once).
+- **MAP-339** Tilted or turned, a change of floor is as it was, with no fade and no kept place: the
+  tilted view is left for later (#597). The old floor's 3D mesh never sets the pivot the new floor
+  turns around.

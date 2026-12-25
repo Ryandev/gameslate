@@ -169,7 +169,7 @@ export function BaseMap(props: BaseMapProps) {
     );
 }
 
-type BaseMapProps = {
+export type BaseMapProps = {
     kind: BaseMapKind;
     view: MapView3D;
     gameId: string | null | undefined;

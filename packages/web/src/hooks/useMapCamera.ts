@@ -150,17 +150,25 @@ export class MapCamera {
 
     /** Centre on a viewBox point, zooming in to at least minZoom; ends follow mode. */
     centerOnMapPoint = (u: number, v: number, minZoom: number): void => {
+        this.centerAt(u, v, Math.max(this.camRef.current.zoom, minZoom));
+    };
+
+    /** Centre on a map point at exactly this zoom (within what the map zooms), lower or higher. */
+    centerOnMapPointAtZoom = (u: number, v: number, zoom: number): void => {
+        this.centerAt(u, v, Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)));
+    };
+
+    private centerAt(u: number, v: number, zoom: number): void {
         this.recomputeStageGeometry();
         const { stW, stH, vpW, vpH } = this.geomRef.current;
         const c = this.camRef.current;
         c.follow = false;
-        const zoom = Math.max(c.zoom, minZoom);
         const pxX = (u / this.vbW) * vpW;
         const pxY = (v / this.vbH) * vpH;
         this.setPan(zoom, stW * 0.5 - pxX * zoom, stH * 0.5 - pxY * zoom);
         this.applyCameraDom();
         this.syncHudState();
-    };
+    }
 
     /** The viewBox point at the centre of the stage. */
     stageCenterPoint = (): { u: number; v: number } => {
