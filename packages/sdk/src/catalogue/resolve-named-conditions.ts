@@ -12,6 +12,22 @@ import type { Catalogue } from './catalogue.js';
  * to walk (NAMEDCOND-06). */
 export const MAX_NAMED_DEPTH = 16;
 
+/** The most nodes (every object, array and value, each use of a name counted) a named condition,
+ * or all the uses of names in a catalogue, may write out to: a cap, so a small table of names that
+ * each use the next several times can't take exponential time to read (NAMEDCOND-06). The biggest
+ * pack known, the Star Fox 64 one, was about 98 KB of JSON written out: at least 6 bytes a node,
+ * so at most about 16,000 nodes; the cap is six times that. */
+export const MAX_NAMED_SIZE = 100_000;
+
+/** What resolving a value gives, with what a name later used again needs without a new walk. */
+interface Resolved {
+    value: unknown;
+    /** the names on the longest chain below, this one first: its length is the depth */
+    chain: string[];
+    /** nodes, written out in full */
+    size: number;
+}
+
 export type NamedConditionResolution =
     { ok: true; catalogue: Catalogue } | { ok: false; problems: string[] };
 
@@ -30,53 +46,79 @@ function refName(value: unknown): string | null {
 
 /**
  * The catalogue with each `{ ref }` replaced by the condition it names, or what is wrong: a name
- * that names nothing, a cycle, a chain deeper than `MAX_NAMED_DEPTH`. The input is not changed.
- * A name that several places use is one object, so the resolved catalogue is no bigger than the
- * short one in memory (NAMEDCOND-03).
+ * that names nothing, a cycle, a chain deeper than `MAX_NAMED_DEPTH`, a name or a catalogue that
+ * writes out to more than `MAX_NAMED_SIZE` nodes. The input is not changed. A name that several
+ * places use is one object, so the resolved catalogue is no bigger than the short one in memory
+ * (NAMEDCOND-03). Each finished name keeps its depth and size, so a name is walked once and the
+ * caps hold whatever order the names are used in.
  */
 export function resolveNamedConditionsOf(input: Catalogue): NamedConditionResolution {
     const catalogue = structuredClone(input);
     const table = catalogue.conditions ?? {};
     const problems = new Set<string>();
-    const done = new Map<string, unknown>();
+    const done = new Map<string, Resolved>();
+    const unresolved = (name: string): Resolved => ({ value: { ref: name }, chain: [], size: 1 });
 
-    const resolveName = (name: string, path: string[], where: string): unknown => {
+    const resolveName = (name: string, path: string[], where: string): Resolved => {
         if (!Object.hasOwn(table, name)) {
             problems.add(`${where}: unknown condition "${name}"`);
-            return { ref: name };
+            return unresolved(name);
         }
         if (path.includes(name)) {
             problems.add(
                 `condition cycle: ${[...path.slice(path.indexOf(name)), name].join(' -> ')}`,
             );
-            return { ref: name };
+            return unresolved(name);
         }
-        if (path.length >= MAX_NAMED_DEPTH) {
+        const known = done.get(name);
+        if (known) return known;
+        const inner = walk(table[name], [...path, name], `condition ${name}`);
+        const resolved: Resolved = { ...inner, chain: [name, ...inner.chain] };
+        if (resolved.chain.length > MAX_NAMED_DEPTH) {
             problems.add(
-                `condition chain deeper than ${MAX_NAMED_DEPTH}: ${[...path, name].join(' -> ')}`,
+                `condition chain deeper than ${MAX_NAMED_DEPTH}: ${resolved.chain.join(' -> ')}`,
             );
-            return { ref: name };
         }
-        if (done.has(name)) return done.get(name);
-        const value = walk(table[name], [...path, name], `condition ${name}`);
-        done.set(name, value);
-        return value;
+        if (resolved.size > MAX_NAMED_SIZE) {
+            problems.add(
+                `condition ${name} is too big: written out it is more than ${MAX_NAMED_SIZE} nodes`,
+            );
+        }
+        done.set(name, resolved);
+        return resolved;
     };
 
-    const walk = (value: unknown, path: string[], where: string): unknown => {
+    let used = 0;
+    const walk = (value: unknown, path: string[], where: string): Resolved => {
         const name = refName(value);
-        if (name !== null) return resolveName(name, path, where);
-        if (!isRecord(value)) return value;
-        for (const [key, child] of Object.entries(value)) {
-            Reflect.set(value, key, walk(child, path, `${where}.${key}`));
+        if (name !== null) {
+            const named = resolveName(name, path, where);
+            // A use in the catalogue itself (not inside another name, whose size has it already).
+            if (path.length === 0) used += named.size;
+            return named;
         }
-        return value;
+        if (!isRecord(value)) return { value, chain: [], size: 1 };
+        let size = 1;
+        let chain: string[] = [];
+        for (const [key, child] of Object.entries(value)) {
+            const walked = walk(child, path, `${where}.${key}`);
+            Reflect.set(value, key, walked.value);
+            size += walked.size;
+            if (walked.chain.length > chain.length) chain = walked.chain;
+        }
+        return { value, chain, size };
     };
 
     for (const [key, child] of Object.entries(catalogue)) {
-        if (key !== 'conditions') Reflect.set(catalogue, key, walk(child, [], key));
+        if (key !== 'conditions') Reflect.set(catalogue, key, walk(child, [], key).value);
     }
-    for (const name of Object.keys(table)) Reflect.set(table, name, resolveName(name, [], ''));
+    for (const name of Object.keys(table))
+        Reflect.set(table, name, resolveName(name, [], '').value);
+    if (used > MAX_NAMED_SIZE) {
+        problems.add(
+            `the catalogue's uses of conditions write out to more than ${MAX_NAMED_SIZE} nodes`,
+        );
+    }
     return problems.size > 0 ? { ok: false, problems: [...problems] } : { ok: true, catalogue };
 }
 

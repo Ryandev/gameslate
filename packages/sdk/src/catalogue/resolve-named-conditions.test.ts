@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Condition, ConditionResult } from '../condition.js';
 import { collectReferences, ConditionSchema, evaluate } from '../condition.js';
 import { unpairedUnprovenGates } from '../ref-gates.js';
-import { MAX_NAMED_DEPTH, resolveNamedConditions } from './resolve-named-conditions.js';
+import {
+    MAX_NAMED_DEPTH,
+    MAX_NAMED_SIZE,
+    resolveNamedConditions,
+    resolveNamedConditionsOf,
+} from './resolve-named-conditions.js';
 import { createEvaluationContext } from '../status.js';
 import type { GameState } from '../types.js';
 import type { Catalogue } from './catalogue.js';
@@ -48,6 +53,12 @@ const chain = (n: number): Catalogue =>
             ]),
         ),
     );
+
+/** what resolving refuses, or nothing */
+const refusals = (cat: Catalogue): string[] => {
+    const result = resolveNamedConditionsOf(cat);
+    return result.ok ? [] : result.problems;
+};
 
 describe('named conditions', () => {
     it('NAMEDCOND-01: the table and a { ref } parse, in a mission and in another entry', () => {
@@ -194,6 +205,82 @@ describe('named conditions', () => {
         expect(problems).toHaveLength(1);
         expect(problems[0]).toMatch(/^condition chain deeper than 16: reached -> n1 -> /);
         expect(() => resolveNamedConditions(chain(MAX_NAMED_DEPTH + 1))).toThrow(/deeper than 16/);
+    });
+
+    it('NAMEDCOND-06: the depth cap holds whatever order the names are used in', () => {
+        const names = chain(40).conditions!;
+        const using = (order: string[]): Catalogue => ({
+            ...base,
+            conditions: names,
+            missions: order.map((n, i) => ({
+                id: `m${i}`,
+                title: 'M',
+                group: 'main',
+                done: { ref: n },
+            })),
+        });
+        for (const order of [['reached'], ['n30', 'n20', 'n10', 'reached']]) {
+            expect(refusals(using(order)).join('\n')).toMatch(/condition chain deeper than 16: /);
+        }
+    });
+
+    it('NAMEDCOND-06: a table whose names each use the next four times is refused, fast', () => {
+        const wide = (n: number): Catalogue =>
+            withConditions(
+                Object.fromEntries(
+                    Array.from({ length: n }, (_, i): [string, Condition] => [
+                        i === 0 ? 'reached' : `n${i}`,
+                        i === n - 1
+                            ? { has: 'key' }
+                            : { all: Array.from({ length: 4 }, () => ({ ref: `n${i + 1}` })) },
+                    ]),
+                ),
+            );
+        const started = Date.now();
+        const problems = refusals(wide(14));
+        expect(Date.now() - started).toBeLessThan(1000);
+        expect(problems.join('\n')).toMatch(/too big|write out to more/);
+        expect(() => resolveNamedConditions(wide(14))).toThrow(/nodes/);
+        expect(checkCatalogue(wide(14)).join('\n')).toMatch(/nodes/);
+        // and a table of the same shape, well under the cap, is accepted
+        expect(resolveNamedConditionsOf(wide(6)).ok).toBe(true);
+    });
+
+    it('NAMEDCOND-06: a catalogue whose uses together pass the cap is refused', () => {
+        // the name is under the cap; 400 missions each using its ~300 nodes pass it together
+        const body: Condition = {
+            all: Array.from({ length: 300 }, () => ({ has: 'key' })),
+        };
+        const cat: Catalogue = {
+            ...withConditions({ reached: body }),
+            missions: Array.from({ length: 400 }, (_, i) => ({
+                id: `m${i}`,
+                title: 'M',
+                group: 'main',
+                done: { ref: 'reached' },
+            })),
+        };
+        expect(refusals(cat)[0]).toMatch(/uses of conditions write out/);
+    });
+
+    it('NAMEDCOND-06: a pack as big as the biggest known (98 KB written out) is accepted', () => {
+        // Star Fox 64 shape: 150 gates each repeating one chain of 40 clears, written as a name
+        const clears: Condition = {
+            all: Array.from({ length: 40 }, (_, i) => ({ counter: 'clears', gte: i })),
+        };
+        const cat: Catalogue = {
+            ...withConditions({ reached: clears }),
+            missions: Array.from({ length: 150 }, (_, i) => ({
+                id: `m${i}`,
+                title: 'M',
+                group: 'main',
+                done: { ref: 'reached' },
+            })),
+        };
+        const resolved = resolveNamedConditions(cat);
+        const written = JSON.stringify(resolved.missions.map(m => m.done)).length;
+        expect(written).toBeGreaterThan(98_000);
+        expect(MAX_NAMED_SIZE).toBeGreaterThan(5 * 150 * (1 + 40 * 3));
     });
 
     it('NAMEDCOND-07: what a named condition reads is checked, once where it is written', () => {
