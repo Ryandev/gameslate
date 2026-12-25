@@ -559,6 +559,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-64** "Hide completed markers" keeps drawing such a pin, in the done pin's quieter look;
   the word and the quieter look carry its state. A pin marked done by hand goes with the toggle
   as before. _(#271; the builder's pick)_
+- **MAP-180** A pin the game marked done in a `stillAPlace` category (MAP-62) draws the done
+  pin's quieter look without the line through its label: a crossed-out label says "gone", and the
+  pin is still a place to go. A pin of any other category, or one the player ticked by hand, keeps
+  the line. _(#449)_
 - **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_

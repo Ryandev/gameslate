@@ -1,4 +1,5 @@
 import type { MapLandmark } from '@gameslate/sdk';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { MapPinButton } from './MapPins.js';
 import { pin } from '../testing/fixtures.js';
@@ -76,6 +77,26 @@ describe('a map pin', () => {
     it("MAP-48: the game's tick reads as the pack's word for the pin", () => {
         const { button } = pinButton({ done: { done: true, auto: true }, doneWord: 'Collected' });
         expect(button.title).toBe('blue key (Collected)');
+    });
+
+    it.each([
+        ['ticked by the game, in a stillAPlace category', true, true, true],
+        ['ticked by the player by hand', false, true, false],
+        ['ticked by the game, in another category', true, false, false],
+    ] as const)('MAP-180: %s: is-place is %s', (_name, auto, stillAPlace, place) => {
+        const { button } = pinButton({ done: { done: true, auto }, stillAPlace });
+        expect(button.classList.contains('is-place')).toBe(place);
+    });
+
+    it('MAP-180: a pin that is not done never carries is-place', () => {
+        const { button } = pinButton({ done: { done: false, auto: true }, stillAPlace: true });
+        expect(button.classList.contains('is-place')).toBe(false);
+    });
+
+    it('MAP-180: the stylesheet draws a place pin with no line through its label', () => {
+        const css = readFileSync('packages/web/src/styles.css', 'utf8');
+        const rule = /\.map-landmark\.is-done\.is-place \.landmark-tag\s*\{([^}]*)\}/.exec(css);
+        expect(rule?.[1]).toMatch(/text-decoration:\s*none/);
     });
 
     it('opens its own landmark on a press with no pointer (a keyboard, or a tap handed on)', () => {
