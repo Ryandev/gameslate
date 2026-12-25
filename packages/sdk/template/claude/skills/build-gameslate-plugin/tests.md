@@ -180,3 +180,12 @@ Read before you write the plugin's tests.
 - **A test over a run checks that the run finished,** or a replay that lost its way passes. Compare
   with the game's own totals, and note when a menu shows only its first page.
 - **A mutation run on a loaded machine needs a long test timeout,** or timeouts count as caught.
+- **"Another X near here" needs the case where the only X near is the thing itself,** and "leads to
+  another floor" the case that lands on the same floor. A pit beside its own start read "Way through",
+  and the test asked for that (gameslate-shipofharkinian, 2026-12-25).
+- **When one game's lists learn to step back, hold its sister to the same test.** In a randomizer
+  Ocarina's lists stopped naming places and Majora's went on, one saying 0/15 under a card's 15/15.
+  Open the sheet behind each card: the two disagreed only after a tap (2026-12-25).
+- **Compare a game's lists by id, not name:** Castlevania has two enemies called "Minotaur".
+- **A longer label can pass every test and still break a line.** Look at it on a phone with the game's
+  longest place name (Castlevania's strip, 2026-12-25).
