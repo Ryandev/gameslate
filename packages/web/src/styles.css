@@ -4623,6 +4623,19 @@ select {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    position: relative;
+}
+
+/* on a phone a filter with many choices is one line that scrolls sideways (QUEST-64) */
+@media (max-width: 600px) {
+    .actor-filter-row {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .actor-chip {
+        flex: none;
+    }
 }
 
 .actor-chip {

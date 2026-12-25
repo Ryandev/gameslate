@@ -72,6 +72,52 @@ function typeInto(container: HTMLElement, value: string) {
 const names = (r: { container: HTMLElement }) =>
     [...r.container.querySelectorAll('.guide-entry-title')].map(e => e.textContent);
 
+describe('a pick lets go of a place held on its own (QUEST-65)', () => {
+    const placed: ReferenceSection = {
+        ...SECTION,
+        filters: [
+            ...(SECTION.filters ?? []),
+            {
+                id: 'area',
+                label: 'Area',
+                startsOnHere: true,
+                choices: [{ id: 'keep', label: 'Keep', locationId: 'keep' }],
+            },
+        ],
+        entries: SECTION.entries.map(e => ({
+            ...e,
+            filters: { ...e.filters, ...(e.id === 'drac' ? {} : { area: ['keep'] }) },
+        })),
+    };
+    function listAt(locationId: string) {
+        const s = state({ flags: {}, locationId });
+        return render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[placed]}
+                    state={s}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt('all', { state: s }),
+            ),
+        );
+    }
+
+    it('QUEST-65: Bosses lists the bosses in a place with none; a tapped place stays', () => {
+        const auto = listAt('keep');
+        expect(names(auto)).toEqual(['Bat', 'Zombie', 'Plain']);
+        auto.click(auto.button('Bosses'));
+        expect(names(auto)).toEqual(['Dracula']);
+        const tapped = listAt('keep');
+        tapped.click(tapped.button('Keep'));
+        tapped.click(tapped.button('Bosses'));
+        expect(names(tapped)).toEqual([]);
+    });
+});
+
 describe('a Ref section with filters (QUEST-62)', () => {
     it('QUEST-62: draws the chips and narrows its rows by a choice', () => {
         const r = list(SECTION);

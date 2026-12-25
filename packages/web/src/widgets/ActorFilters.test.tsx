@@ -114,6 +114,19 @@ describe('the chips above the list (QUEST-23)', () => {
         expect(names(r)).toHaveLength(4);
     });
 
+    it('QUEST-65: Bosses lets go of the place held on its own; a tapped place stays', () => {
+        /* the player is in the Keep, where no boss is */
+        const auto = list('all', {}, 'keep');
+        auto.click(auto.button('Bosses'));
+        expect(names(auto)).toEqual(['Dracula']);
+        expect(chips(auto, 'Area')[0]).toEqual(['All', 'true']);
+        const tapped = list('all', {}, 'keep');
+        tapped.click(tapped.button('Keep'));
+        tapped.click(tapped.button('Bosses'));
+        expect(names(tapped)).toEqual([]);
+        expect(chips(tapped, 'Area')[1]).toEqual(['Keep', 'true']);
+    });
+
     it('QUEST-23: with no choice naming the place, no area is held', () => {
         expect(names(list('all', {}, 'elsewhere'))).toHaveLength(4);
     });

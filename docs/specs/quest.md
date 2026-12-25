@@ -151,3 +151,14 @@
   `revealWhen` is not met is not offered; a search matches only rows the section would show. While a choice is held the "?" rows are left
   out, as in the enemy list, so a chip never says how many hidden entries are in it; a chip
   exists only for what a shown row is in; and "Nothing matches" is said when no shown row is left.
+
+## Filters on a phone, and a place held on its own (#523)
+
+- **QUEST-64** On a phone (600 px wide or less) each filter's choices take one line: the row
+  scrolls sideways instead of wrapping, and the choice held is scrolled into view. Tablets and
+  wider screens wrap as before. Both the enemy list and a Ref section with filters. _(#523)_
+- **QUEST-65** A pick of a choice in one filter lets go of a place another filter held only
+  because it "starts here" (the player's own place, never tapped); a place the player tapped stays,
+  and the pick of "All" lets go of nothing. So tapping "Bosses" in a place with no boss lists the
+  bosses, not "Nothing matches". The enemy list and a Ref section with filters read the same
+  rule. _(#523)_

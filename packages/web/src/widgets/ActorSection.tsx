@@ -17,6 +17,7 @@ import {
     heldChoices,
     nameMatches,
     passesFilters,
+    pickChoice,
     type FilterPicks,
 } from './actorFilters.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
@@ -217,7 +218,9 @@ export function ActorSection({
                             held={held}
                             state={state}
                             search={search}
-                            onPick={(id, choice) => setPicks({ ...picks, [id]: choice })}
+                            onPick={(id, choice) =>
+                                setPicks(pickChoice({ filters, picks, held }, id, choice))
+                            }
                             onSearch={setSearch}
                             searchLabel="Search enemies"
                         />

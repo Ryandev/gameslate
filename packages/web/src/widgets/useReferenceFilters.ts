@@ -5,6 +5,7 @@ import {
     heldChoices,
     nameMatches,
     passesFilters,
+    pickChoice,
     type FilterPicks,
 } from './actorFilters.js';
 import { useSpoilers } from './Spoilers.js';
@@ -65,7 +66,8 @@ export function useReferenceFilters<T extends { entry: ReferenceEntry; view: Spo
         search,
         rows,
         activeWords: activeFilterWords(filters, held, search),
-        pick: (id, choice) => keep({ ...kept, picks: { ...picks, [id]: choice } }),
+        pick: (id, choice) =>
+            keep({ ...kept, picks: pickChoice({ filters, picks, held }, id, choice) }),
         setSearch: text => keep({ ...kept, search: text }),
     };
 }
