@@ -184,7 +184,7 @@
   greyed as an empty count. _(gameslate-ps1's
   Symphony of the Night, 2026-12-17: its Map % cell, moved to a percent of tenths, would have read
   "2006")_
-- **ITEMS-75** A `duration` of an hour or more reads in hours, "7h 29m 03s", on the Items card,
+- **ITEMS-78** A `duration` of an hour or more reads in hours, "7h 29m 03s", on the Items card,
   the counter row and in chip text (`{counter:id}`); the milliseconds are left off, since they
   are noise at that length. Under an hour keeps 1'23"456 (ITEMS-38), and a time below zero keeps
   its sign (ITEMS-40: -2h 00m 00s). _(#565, item 7: "449'03\"200" for about 7.5 hours)_

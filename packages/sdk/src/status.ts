@@ -238,7 +238,7 @@ const MS_PER_SECOND = 1000;
 const isDuration = (ms: number) => Number.isInteger(ms);
 
 /** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000; an hour or more reads in
- * hours without the milliseconds (ITEMS-75): 26_943_200 → 7h 29m 03s. */
+ * hours without the milliseconds (ITEMS-78): 26_943_200 → 7h 29m 03s. */
 export function formatDuration(signedMs: number): string {
     guard(Number.isInteger(signedMs), `${signedMs} isn't a duration in whole milliseconds`);
     const sign = signedMs < 0 ? '-' : '';
