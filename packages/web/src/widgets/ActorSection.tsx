@@ -5,11 +5,20 @@ import type {
     GameState,
     SpoilerView,
 } from '@gameslate/sdk';
-import { spoilerKey } from '@gameslate/sdk';
 import { useState } from 'react';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { actorMet, ActorFactsCard } from './ActorFactsCard.js';
+import { actorNameView } from './actorNameView.js';
+import { ActorFilterChips } from './ActorFilterChips.js';
+import {
+    activeFilterWords,
+    drawnFilters,
+    heldChoices,
+    nameMatches,
+    passesFilters,
+    type FilterPicks,
+} from './actorFilters.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
 import { useSpoilers } from './Spoilers.js';
 
@@ -45,19 +54,7 @@ function useActorRows(notes: ActorNotes, state: GameState | null, namesSafe: boo
     return Object.entries(notes).flatMap(([key, facts]) => {
         if (facts.name === undefined) return [];
         const met = actorMet(facts, state);
-        const view = scope.view(
-            spoilerKey.actor(key),
-            {
-                found: met,
-                /* the pack says the names are no spoiler (QUEST-14): named at every level */
-                ...(namesSafe ? { safe: 'met' as const } : {}),
-                /* no record of meeting it, or none read yet: nothing says it's been seen, so it
-                   waits for level 3 rather than being named on an unknown */
-                ...(!namesSafe && !(facts.seenWhen && state) ? { safe: 'unknown' as const } : {}),
-                kind: 'find',
-            },
-            [facts.name],
-        );
+        const view = actorNameView({ scope, key, facts, state, namesSafe });
         return [{ key, name: facts.name, facts, met, view }];
     });
 }
@@ -153,6 +150,20 @@ function KeptCount({
     );
 }
 
+/* The whole list's counts, as it is without any chip: never counted from the chips, and drawn only
+ * while none is held and no search is typed, since the whole list's number under a filtered one
+ * reads as a mistake (QUEST-23). */
+function KeptCounts({ rows }: { rows: readonly ActorRow[] }) {
+    const masked = rows.filter(r => r.view === 'masked');
+    const notMet = masked.filter(r => r.met === 'unmet').length;
+    return (
+        <>
+            <KeptCount label="Not met yet" count={notMet} />
+            <KeptCount label="Not tracked" count={masked.length - notMet} unknown />
+        </>
+    );
+}
+
 export function ActorSection({
     section,
     notes,
@@ -163,13 +174,23 @@ export function ActorSection({
 }: ActorSectionProps) {
     const { scope } = useSpoilers();
     const [openKey, setOpenKey] = useState<string | null>(null);
+    /* kept while the page is open, not after a reload (QUEST-23) */
+    const [picks, setPicks] = useState<FilterPicks>({});
+    const [search, setSearch] = useState('');
     const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
-    const shown = rows.filter(r => r.view === 'shown');
-    const masked = rows.filter(r => r.view === 'masked');
-    const notMet = masked.filter(r => r.met === 'unmet').length;
-    const notTracked = masked.length - notMet;
-    const withheld = rows.some(r => r.view === 'withheld' && r.met === 'unmet');
+    const filters = drawnFilters(
+        section.filters ?? [],
+        rows.map(r => r.facts),
+    );
+    const held = heldChoices(filters, picks, scope, state);
+    const inFilters = rows.filter(r => passesFilters(r.facts, held));
+    const shown = inFilters.filter(r => r.view === 'shown' && nameMatches(r.name, search));
+    const withheld = inFilters.some(r => r.view === 'withheld' && r.met === 'unmet');
+    /* something is on and nothing is shown: say what is on, not a bare empty list (QUEST-23) */
+    const activeWords = activeFilterWords(filters, held, search);
+    const filtered = activeWords.length > 0;
+    const nothingLeft = filtered && shown.length === 0;
     const badge = badgeText(rows, scope.level === 'found');
     /* no entry has a record of being met: one mark by the title, not the same "?" on every row */
     const noRecords = rows.every(r => !r.facts.seenWhen);
@@ -190,6 +211,21 @@ export function ActorSection({
             {open && (
                 <div id={`ref-acc-${section.id}`} className="ref-acc-body">
                     {section.intro && <p className="guide-intro">{section.intro}</p>}
+                    {(section.filters?.length ?? 0) > 0 && (
+                        <ActorFilterChips
+                            filters={filters}
+                            held={held}
+                            state={state}
+                            search={search}
+                            onPick={(id, choice) => setPicks({ ...picks, [id]: choice })}
+                            onSearch={setSearch}
+                        />
+                    )}
+                    {nothingLeft && (
+                        <p className="empty-note actor-none">
+                            No enemies match {activeWords.join(', ')}.
+                        </p>
+                    )}
                     {shown.map(r => (
                         <ActorEntry
                             key={r.key}
@@ -201,8 +237,7 @@ export function ActorSection({
                             showMark={!noRecords}
                         />
                     ))}
-                    <KeptCount label="Not met yet" count={notMet} />
-                    <KeptCount label="Not tracked" count={notTracked} unknown />
+                    {!filtered && <KeptCounts rows={rows} />}
                     {withheld && <p className="empty-note">More not met yet</p>}
                 </div>
             )}
