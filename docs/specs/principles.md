@@ -43,3 +43,15 @@ reviewed by the maintainer).
   `packages/drive` also runs `ssh` and `rsync` to the gaming PC the developer names
   (`pc-host.ts`), which is outside the carve-out wording for downloading BizHawk; the scan does not
   see it and review holds it.
+
+## Resource use (principle 9, #339)
+
+- **PRINCIPLES-20** `yarn usage-sample --pid <pid> --seconds <n>` measures a running process on
+  Linux (the gaming PC) and prints its mean and peak CPU, as a share of one core, and its mean and
+  peak resident memory in megabytes, together with how it was taken: the process id, the number of
+  samples, the interval and the date. CPU comes from the change in the process's own CPU time
+  between two samples, never from `ps`'s average over the process's whole life. A run with fewer
+  than two samples, or a process that has gone, fails and names which.
+- _PRINCIPLES-21 (not built: waits on the gaming PC and the maintainer) The daemon's CPU and
+  memory are measured idle, while a game is played and while a map is built, written in
+  `PRINCIPLES.md` with the command that took them, and a limit the maintainer chooses is checked._
