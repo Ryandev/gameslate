@@ -156,7 +156,6 @@ describe('collectReferences', () => {
             flagSets: ['gs', 'objects'],
             variants: ['randomizer'],
             flags: ['is_adult'],
-            refs: [],
         });
     });
 });

@@ -9,7 +9,7 @@ import type {
     CollectibleEntry,
 } from './catalogue/catalogue.js';
 import type { ReferenceEntry } from './guide.js';
-import type { ConditionResult, EvaluationContext } from './condition.js';
+import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
 import type { ObjectiveView } from './logic.js';
 import { getObjectiveStatus } from './logic.js';
@@ -28,9 +28,7 @@ export function createEvaluationContext(catalogue: Catalogue, state: GameState):
     const cache = new Map<string, ConditionResult>();
     const inProgress = new Set<string>();
     const ctx: EvaluationContext = {
-        ...(catalogue.conditions
-            ? { named: catalogue.conditions, namedResults: new Map<string, ConditionResult>() }
-            : {}),
+        shared: new Map<Condition, ConditionResult>(),
         missionStatus: (id: string): ConditionResult => {
             const cached = cache.get(id);
             if (cached) return cached;
