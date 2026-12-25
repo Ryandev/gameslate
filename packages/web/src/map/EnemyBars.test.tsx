@@ -132,8 +132,8 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
         expect(r.container.querySelector<HTMLElement>('.level-bar-fill')?.style.width).toBe('20%');
     });
 
-    it('MAP-123: at the cap, text and no bar; the Map draws nothing for a pack naming none', () => {
-        const s = state({ counters: { next: 0, step: 400, lv: 99 } });
+    it('MAP-123: at the cap (step not reported), text and no bar; the Map draws nothing for a pack naming none', () => {
+        const s = state({ counters: { next: 0, lv: 99 } });
         const r = render(
             <MapStatusBars
                 p={{ catalogue, gameState: s, actorNotes: null, mapConfig: oneLayerMap([]) }}

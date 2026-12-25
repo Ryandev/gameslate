@@ -609,7 +609,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-116** A pack may name, by its own ids, the counters of its level progress: what is
   left to the next level (0 at the cap), and optionally the size of the current level's step and
   the level now. With a step, the Map draws a slim bar filled by (step - left) / step and the
-  amount left ("320 to level 14"); without a step, or at the cap, the amount left as text only. A
+  amount left ("320 to level 14"); without a step, the amount left as text only; with 0 left and the step still
+  reported, the next level is ready (a full bar and "Ready for level 14"); with 0 left and no step, the cap (text only). A
   counter it names that the pack doesn't declare is a problem the pack check reports. A pack
   that names none reads as before. The Map draws it (MAP-123). _(#458, the maintainer, 2026-12-24: "no exp bar, cannot see when I will level up
   next")_
@@ -664,8 +665,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
   after the area name (MAP-130): with a step counter read, filled by (step - left) / step (never past either end)
   and, beside it, "320 to level 14" (the level counter plus one; "320 to the next level" with no
-  level counter); without a step, only that text; with nothing left to go (0, the cap), "Top
-  level" (with the level counter: "Level 14, top level") and no bar. A counter the state doesn't
+  level counter); without a step, only that text; with nothing left to go (0) and the step counter
+  still reported, the next level is ready: a full bar and "Ready for level 14" ("Ready for the next level" with no level
+  counter); with 0 left and no step (not named, or not reported), the cap: "Top level" (with the level counter:
+  "Level 14, top level") and no bar. A counter the state doesn't
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
   _(#458)_
 - **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
