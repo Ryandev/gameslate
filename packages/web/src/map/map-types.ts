@@ -69,9 +69,6 @@ export const cellListKey = (gameId: string | null | undefined, setId: string) =>
 export interface SpotHintPayload {
     title: string;
     tier1: string;
-    /** for a pin the game ticked done: tier1 with the pin named in front ("door: opened."), for
-     * where the card's heading isn't beside it (MAP-305) */
-    labelled?: string;
     tier2?: string;
     landmark?: MapLandmark;
     customPin?: CustomMapPin;

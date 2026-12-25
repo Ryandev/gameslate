@@ -574,10 +574,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-305** The card of a pin the game has ticked done says only the tick, in the pin's
   category's `doneWord` ("Opened.", "Collected.", "Activated.", "Unlocked."), the heading above
   it naming the pin, and then what the pin held (MAP-192): "Opened. Holds Tonic." A `stillAPlace`
-  pin (MAP-62) says "Opened. Mark route to go back to it." Where the line is read without the
-  heading, the pin leads it with the word lowercased ("Attack potion: opened."), as the payload's
-  `labelled`. The word is the game's name for the tick, never the pin's own text: a potion is not
-  "opened", the game's progress says so. _(#565, item 7: "Attack potion is already opened")_
+  pin (MAP-62) says "Opened. Mark route to go back to it." The word is the game's name for the
+  tick, never a verb of the pin: a potion is not "opened", the game's progress says so. _(#565, item 7: "Attack potion is already opened")_
 - **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_

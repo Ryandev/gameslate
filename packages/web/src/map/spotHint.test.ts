@@ -51,7 +51,6 @@ describe('buildSpotHint', () => {
         expect(buildSpotHint(opened, door).tier1).toBe('Needs the Blue Keycard.');
         const bare = buildSpotHint(opened, pin('door', { ...door, context: undefined }));
         expect(bare.tier1).toBe('Opened. Mark route to go back to it.');
-        expect(bare.labelled).toBe('door: opened. Mark route to go back to it.');
         /* a category that is no place keeps the done line, in its category's word (#144), and
          * its context follows (MAP-192) */
         expect(buildSpotHint(ctx({ gameState: opened.gameState }), door).tier1).toBe(
@@ -68,8 +67,6 @@ describe('buildSpotHint', () => {
             ];
             const got = buildSpotHint(ctx({ gameState: state1, pinCategories: cats }), potion);
             expect(got.tier1).toBe(`${word}.`);
-            /* without the card's heading the pin is named, the word lowercased */
-            expect(got.labelled).toBe(`potion: ${word.toLowerCase()}.`);
             const holding = buildSpotHint(
                 ctx({ gameState: state1, pinCategories: cats }),
                 pin('potion', {
@@ -79,7 +76,6 @@ describe('buildSpotHint', () => {
                 }),
             );
             expect(holding.tier1).toBe(`${word}. Tonic.`);
-            expect(holding.labelled).toBe(`potion: ${word.toLowerCase()}. Tonic.`);
         }
     });
 
