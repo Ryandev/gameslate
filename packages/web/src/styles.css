@@ -1938,6 +1938,11 @@ select {
     box-shadow: none;
 }
 
+/* still a place to go (MAP-180): the quieter look, with no line through the label */
+.map-landmark.is-done.is-place .landmark-tag {
+    text-decoration: none;
+}
+
 .spot-title-wrap {
     display: inline-flex;
     align-items: center;

@@ -11,7 +11,7 @@ import {
     type PinRule,
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
-import { autoDoneWord } from './pinDone.js';
+import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
@@ -105,6 +105,7 @@ function LandmarkPin(props: {
             isSpotlighted={props.isSpotlighted}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
+            stillAPlace={isStillAPlace(props.categories, lm)}
             onOpen={props.onOpen}
             glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
         />
