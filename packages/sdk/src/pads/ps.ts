@@ -1,3 +1,4 @@
+import { crossPath } from './cross.js';
 import type { Pad } from './types.js';
 
 /** Our own drawing of a ps pad (PADREF-11, PADREF-15). */
@@ -12,10 +13,10 @@ export const PS_PAD: Pad = {
         {
             id: 'L2',
             name: 'L2',
-            x: 106,
+            x: 102,
             y: 2,
             side: 'top',
-            route: [[106, -20]],
+            route: [[102, -20]],
             hit: { x: 88, y: -26, w: 56, h: 56 },
             layer: 'behind',
             align: 'left',
@@ -23,12 +24,12 @@ export const PS_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M66 34C66 10 74 2 92 2C112 2 122 10 124 34Z' },
+                    attrs: { d: 'M62 34C62 10 70 2 88 2C108 2 118 10 120 34Z' },
                 },
                 {
                     kind: 'letter',
                     tag: 'text',
-                    attrs: { x: 95, y: 25.4, 'font-size': 15, 'text-anchor': 'middle' },
+                    attrs: { x: 91, y: 25.4, 'font-size': 15, 'text-anchor': 'middle' },
                     text: 'L2',
                 },
             ],
@@ -36,10 +37,10 @@ export const PS_PAD: Pad = {
         {
             id: 'R2',
             name: 'R2',
-            x: 294,
+            x: 298,
             y: 2,
             side: 'top',
-            route: [[294, -20]],
+            route: [[298, -20]],
             hit: { x: 256, y: -26, w: 56, h: 56 },
             layer: 'behind',
             align: 'right',
@@ -47,12 +48,12 @@ export const PS_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M334 34C334 10 326 2 308 2C288 2 278 10 276 34Z' },
+                    attrs: { d: 'M338 34C338 10 330 2 312 2C292 2 282 10 280 34Z' },
                 },
                 {
                     kind: 'letter',
                     tag: 'text',
-                    attrs: { x: 305, y: 25.4, 'font-size': 15, 'text-anchor': 'middle' },
+                    attrs: { x: 309, y: 25.4, 'font-size': 15, 'text-anchor': 'middle' },
                     text: 'R2',
                 },
             ],
@@ -118,7 +119,7 @@ export const PS_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M74 95h20v21h21v20h-21v21h-20v-21h-21v-20h21Z' },
+                    attrs: { d: crossPath(74, 95, 20, 21) },
                 },
             ],
         },
@@ -126,20 +127,20 @@ export const PS_PAD: Pad = {
             id: 'select',
             name: 'Select',
             x: 171,
-            y: 94,
+            y: 151,
             side: 'bottom',
             route: [
-                [190, 124],
+                [190, 151],
                 [190, 250],
             ],
-            hit: { cx: 171, cy: 94, r: 28 },
+            hit: { x: 128, y: 104, w: 56, h: 56 },
             layer: 'front',
             align: 'right',
             shapes: [
                 {
                     kind: 'outline',
                     tag: 'rect',
-                    attrs: { x: 159, y: 88, width: 24, height: 12, rx: 3 },
+                    attrs: { x: 159, y: 145, width: 24, height: 12, rx: 3 },
                 },
             ],
         },
@@ -147,16 +148,16 @@ export const PS_PAD: Pad = {
             id: 'start',
             name: 'Start',
             x: 229,
-            y: 94,
+            y: 151,
             side: 'bottom',
             route: [
-                [210, 124],
+                [210, 151],
                 [210, 250],
             ],
-            hit: { cx: 229, cy: 94, r: 28 },
+            hit: { x: 192, y: 104, w: 56, h: 56 },
             layer: 'front',
             align: 'left',
-            shapes: [{ kind: 'outline', tag: 'path', attrs: { d: 'M218 86L242 94L218 102Z' } }],
+            shapes: [{ kind: 'outline', tag: 'path', attrs: { d: 'M218 143L242 151L218 159Z' } }],
         },
         {
             id: 'L3',
