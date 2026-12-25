@@ -194,7 +194,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     shows as 196.0%, while `include/game.h`'s comment beside the ending names reads the other
     way. Derive the text's figure from the constant in code (`roomsToTenthsOfPercent(1847)`), so
     a test holds it.
-  - **A walkthrough step's title is a name `spoilerProblems` guards.** A boss step titled with
+  - **A walkthrough step's title is a name `spoilerProblems` guards,** and Next shows it before its
+    own `revealWhen` is met: `next-step.test.ts` (every scaffold) plays the guide as Next. A boss step titled with
     the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
     title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
   - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
@@ -208,7 +209,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     `done` is the `all` of the steps above it, or the next-step card moves on when the last
     *listed* step falls first. Put a step the route can skip (a ring before or after a boss)
     after the step it is often skipped for. Test it with `findNextStep` on "everything done but
-    these" states. (gameslate-ps1 SotN, 2026-12-17's correctness review.)
+    these" states.
   - **A time-attack or event flag's place comes from the code that sets it**, not the step it
     sounds like: SotN's "final save point" record is set on one cell of the Black Marble
     Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
@@ -223,8 +224,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     whose counter opens it from the inventory.
   - Where an item is comes from the game's data where there is any (SoH's randomizer location
     table names every vanilla check's item, scene and chest flag), not from a guide or memory:
-    on 2026-12-08 it placed the Spirit Temple's Silver Gauntlets and Mirror Shield chests on the
-    Desert Colossus map (the statue's hands), which no walkthrough said.
+    it put two Spirit Temple chests on the Desert Colossus map, which no walkthrough said.
   - A step done by an item accepts its upgrades: a save shows only the newest (the Ocarina of
     Time replaces the Fairy Ocarina, gauntlets the bracelet), and a shield can burn. Give such a
     step `done: { any: [...] }`, or the next-step card sends an adult back to the forest.
@@ -235,6 +235,12 @@ Read when you write a walkthrough, a Ref manual or hint text.
     open until their own last step, so the card goes back for one skipped.
   - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
     one: a dungeon's chest in a chapter named for the town outside needs its own.
+  - **In a game with days or cycles, check each person and object on every day,** and write each
+    step for a player who has just reset the cycle: what is shut again, what they keep. A `done`
+    marks what a reset wipes apart from what the save keeps (`thisCycle` in
+    gameslate-shipofharkinian's Majora's Mask `walkthrough.ts`), or a finished step comes back.
+  - **Before calling a step untracked, look at the scene switch flags the pack already streams:**
+    a door opened or a web burnt is often one of them (2026-12-25).
   - The guide describes the plain game: a run whose variant is `shuffled` (or undeclared) gets
     a note in its place, so declare every variant the decoder emits.
 
