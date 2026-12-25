@@ -334,3 +334,67 @@ describe('MapPanel tags centre the floor they show (MAP-315)', () => {
         expect(zoom).toBe(2.05);
     });
 });
+
+/* Floor 1's stairs at x=90 are in the tower and its door at x=30 in no cell the layer names */
+describe('MapPanel leaves a way in a room not entered yet out of the tags (MAP-342, MAP-343)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const CELLS: Record<string, NavGraph> = {
+        f1: graph(0, [link(90, 'f2', { cell: 'tower' }), link(30, 'f2')]),
+        f2: graph(10, []),
+    };
+    const withTower = (explored: boolean) => {
+        const base = twoFloors();
+        const [first, ...rest] = base.layers;
+        if (!first) throw new Error('no layer');
+        const gameState = state({ position: null, flags: { tower: explored } });
+        const props = mapPanelProps({
+            mapConfig: {
+                ...base,
+                layers: [{ ...first, exploredWhen: { tower: { flag: 'tower' } } }, ...rest],
+            },
+            gameState,
+            localNavs: new Set(['f1', 'f2']),
+            positionRef: { current: { x: 50, y: 0, z: 50, headingDeg: 0 } },
+            yCoord: 0,
+        });
+        return { props, gameState };
+    };
+    const open = async (
+        explored: boolean,
+        level: 'found' | 'all' = 'found',
+        over: Partial<MapPanelProps> = {},
+    ) => {
+        const { props, gameState } = withTower(explored);
+        const r = render(
+            underSpoilers(<MapPanel {...props} {...over} />, scopeAt(level, { state: gameState })),
+        );
+        await settle();
+        return r;
+    };
+
+    it('MAP-342: the tower stairs have no tag until the tower is explored; the door in no cell does', async () => {
+        serve(CELLS);
+        expect(exitTags(await open(false))).toEqual(['Up to Floor 2']);
+        expect(exitTags(await open(true))).toEqual(['Up to Floor 2', 'Up to Floor 2']);
+    });
+
+    it('MAP-342: at Everything the room is drawn, so is its tag', async () => {
+        serve(CELLS);
+        expect(exitTags(await open(false, 'all'))).toEqual(['Up to Floor 2', 'Up to Floor 2']);
+    });
+
+    it("MAP-343: the route's own tag over a link in a room not entered is still drawn", async () => {
+        serve({ f1: graph(0, [link(90, 'f2', { cell: 'tower' })]), f2: graph(10, []) });
+        const goal = {
+            label: 'Goal',
+            world: [50, 10, 50] as [number, number, number],
+            layerId: 'f2',
+        };
+        const r = await open(false, 'found', {
+            activeTrail: { trail: { label: 'Go', waypoints: [goal] }, seq: 1 },
+        });
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(r.container.querySelector('.map-floor-tag')?.textContent).toBe('From Floor 1');
+    });
+});

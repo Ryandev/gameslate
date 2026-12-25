@@ -1,4 +1,4 @@
-import type { NavLink } from '@gameslate/sdk';
+import { cellWithheld, type CellView, type NavLink } from '@gameslate/sdk';
 import type { FloorChange, NavMap, RoutePoint } from './navMap.js';
 
 /*
@@ -15,6 +15,8 @@ export interface FloorExit extends Omit<FloorChange, 'direction'> {
     direction: FloorChange['direction'] | 'drop';
     /** where each way merged into this tag is (absent: the tag's own place) */
     members?: readonly RoutePoint[];
+    /** the map cell its link names (MAP-340); absent: it names none */
+    cell?: string;
 }
 
 /* A game that gives no units per metre has no distance to merge by: only ways at one spot join. */
@@ -90,9 +92,13 @@ export function floorExitsToMark(p: {
     drawn: readonly string[];
     unitsPerMeter: number | undefined;
     routeChanges: readonly FloorChange[];
+    /** what the level draws of the shown floor's cells (MAP-342); none: every cell */
+    cellView?: CellView;
 }): FloorExit[] {
     if (!p.nav) return [];
-    const listed = p.nav.exits(p.layerId, p.canPass).filter(e => p.drawn.includes(e.to));
+    const listed = p.nav
+        .exits(p.layerId, p.canPass)
+        .filter(e => p.drawn.includes(e.to) && !cellWithheld(p.cellView, e.cell));
     return unmarkedByRoute(mergeExits(listed, p.unitsPerMeter), p.routeChanges, p.unitsPerMeter);
 }
 

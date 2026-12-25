@@ -1,4 +1,5 @@
-import { guardNotNull, type MapLayer } from '@gameslate/sdk';
+import { cellViewFor, guardNotNull, type MapLayer } from '@gameslate/sdk';
+import { useSpoilers } from '../widgets/Spoilers.js';
 import { floorExitsToMark } from '../nav/floorExits.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
@@ -15,7 +16,7 @@ export const FLOOR_TAG_FOCUS_ZOOM = 2.05;
  * show its floor, centred on where it comes out (MAP-315).
  */
 export function useFloorTags(
-    p: Pick<MapPanelProps, 'mapConfig' | 'mapOptions' | 'unitsPerMeter'>,
+    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions' | 'unitsPerMeter'>,
     {
         layer,
         routing,
@@ -27,6 +28,7 @@ export function useFloorTags(
     },
 ): FloorTags {
     const { activeLayer, playerLayer } = layer;
+    const { scope } = useSpoilers();
     const exits =
         p.mapOptions.showFloorExits === false
             ? []
@@ -37,6 +39,7 @@ export function useFloorTags(
                   drawn: layer.floors.map((f: MapLayer) => f.id),
                   unitsPerMeter: p.unitsPerMeter,
                   routeChanges: routing.floorChanges,
+                  cellView: cellViewFor(activeLayer, p.gameState, scope.level),
               });
     /* back to following the player's floor when it's theirs */
     const onShowFloor = ({ floor, focus }: ShowFloor) => {

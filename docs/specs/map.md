@@ -862,7 +862,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   same floor within that distance, gets no second tag. _(#596)_
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
-  withheld). A link names no map cell, so a room not explored (MAP-99) leaves its tag as it is:
+  withheld). A link that names no map cell (MAP-340) leaves its tag as it is:
   unknown is never "not explored". _(#596)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
   comes out, at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
@@ -871,3 +871,16 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
   off and saved on the device like the others, offered only where the place has more than one
   floor. Off, no MAP-312 tag is drawn; a route's own tags (MAP-13) stay. _(#596)_
+- **MAP-340** A walk link may name the map cell its near side is in (`cell`, the same ids as a pin's
+  MAP-99 and MAP-19's `exploredWhen`; sdk 0.39.0). It is optional: walk data without it parses as
+  before, and a `cell` that isn't a cell id is refused. _(#604)_
+- **MAP-341** `navLinkCellProblems(graphs, layers)` lists, as one line for the game naming how many
+  links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
+  does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
+  plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+- **MAP-342** A MAP-312 tag whose link names a cell the level holds back (MAP-99: the cell isn't explored
+  at "Only what I've found") is not drawn, and is drawn once the cell is explored; the test is the pins'
+  own (`cellWithheld`). A link naming no cell, or a cell its floor names no condition for, is drawn as
+  before. Merging (MAP-313) joins only the ways that are drawn. _(#604)_
+- **MAP-343** Which cells are held back changes no route: the route line, its banner and its own floor
+  tags (MAP-13) are the same whether or not a link's cell is explored. _(#604)_

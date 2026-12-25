@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NavGraph, NavLink } from '@gameslate/sdk';
+import type { CellView, NavGraph, NavLink } from '@gameslate/sdk';
 import {
     EXIT_MERGE_METRES,
     floorExitLabel,
@@ -153,6 +153,65 @@ describe('floorExitsToMark', () => {
     });
     it('MAP-312: no walk data, no tags', () => {
         expect(ask({ nav: null })).toEqual([]);
+    });
+
+    describe('a link naming a cell (MAP-342)', () => {
+        /* f2's door to f1 is in the tower, its two holes in the hall and the cellar's is in none */
+        const cells = new NavMap({
+            f1: graph(0, []),
+            f2: graph(10, [
+                via(10, { toLayer: 'f1', cell: 'tower' }),
+                via(60, { toLayer: 'f1', kind: 'drop', cell: 'hall' }),
+                via(80, { toLayer: 'f1', kind: 'drop' }),
+            ]),
+        });
+        const held =
+            (...cells: string[]): CellView =>
+            cell =>
+                cell !== undefined && cells.includes(cell) ? 'withheld' : 'shown';
+        const marked = (cellView?: CellView) =>
+            floorExitsToMark({
+                nav: cells,
+                layerId: 'f2',
+                canPass: open,
+                drawn: ['f1', 'f2'],
+                unitsPerMeter: 1,
+                routeChanges: [],
+                ...(cellView ? { cellView } : {}),
+            }).map(e => `${e.direction}@${e.at[0]}`);
+
+        it('MAP-342: leaves out the way in a cell the level holds back, and draws it once explored', () => {
+            expect(marked(held('tower'))).toEqual(['drop@60', 'drop@80']);
+            expect(marked(held())).toEqual(['down@10', 'drop@60', 'drop@80']);
+        });
+
+        it('MAP-342: draws a link that names no cell, whatever is held back', () => {
+            expect(marked(held('tower', 'hall'))).toEqual(['drop@80']);
+        });
+
+        it('MAP-342: with no view of the cells, every way is drawn', () => {
+            expect(marked()).toEqual(['down@10', 'drop@60', 'drop@80']);
+        });
+
+        it('MAP-342: merges only the ways that are drawn', () => {
+            const near = new NavMap({
+                f1: graph(0, []),
+                f2: graph(10, [
+                    via(60, { toLayer: 'f1', kind: 'drop', cell: 'hall' }),
+                    via(62, { toLayer: 'f1', kind: 'drop' }),
+                ]),
+            });
+            const got = floorExitsToMark({
+                nav: near,
+                layerId: 'f2',
+                canPass: open,
+                drawn: ['f1', 'f2'],
+                unitsPerMeter: 1,
+                routeChanges: [],
+                cellView: held('hall'),
+            });
+            expect(got.map(e => e.at[0])).toEqual([62]);
+        });
     });
 });
 

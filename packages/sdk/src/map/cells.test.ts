@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
     cellViewFor,
+    cellWithheld,
     layerHidesCells,
     mapCellMarks,
+    navLinkCellProblems,
     pinCellProblems,
     type MapCellRow,
 } from './cells.js';
@@ -170,5 +172,59 @@ describe('pinCellProblems', () => {
         const problems = pinCellProblems('g', locations(undefined, [pin('a', 'hall')]));
         expect(problems).toHaveLength(1);
         expect(problems[0]).toMatch('"A" (a) names cell "hall"');
+    });
+});
+
+/* MAP-342: the test a pin and a walk link share for a cell the level holds back */
+describe('cellWithheld', () => {
+    const view = cellViewFor({ exploredWhen: { tower: { flag: 'tower' } } }, unread, 'found');
+    const read = cellViewFor(
+        { exploredWhen: { tower: { flag: 'tower' } } },
+        { ...unread, flags: { tower: false } },
+        'found',
+    );
+
+    it('MAP-342: is true only for a cell the view withholds', () => {
+        expect(cellWithheld(read, 'tower')).toBe(true);
+        expect(cellWithheld(read, 'cellar')).toBe(false);
+        expect(cellWithheld(read, undefined)).toBe(false);
+        expect(cellWithheld(undefined, 'tower')).toBe(false);
+        /* unknown is never "not explored" */
+        expect(cellWithheld(view, 'tower')).toBe(false);
+    });
+});
+
+/* MAP-341: a walk link's cell that its floor's exploredWhen doesn't name is a pack problem */
+describe('navLinkCellProblems', () => {
+    const link = (cell?: string) => ({
+        from: 0,
+        to: 0,
+        a: [0, 0] as [number, number],
+        b: [0, 1] as [number, number],
+        kind: 'door' as const,
+        toLayer: 'f2',
+        ...(cell === undefined ? {} : { cell }),
+    });
+    const graph = (...cells: Array<string | undefined>) => ({
+        schemaVersion: 1 as const,
+        areas: [{ floor: 0, loops: [] }],
+        links: cells.map(link),
+    });
+    const layers = [{ id: 'f1', exploredWhen: { hall: { flag: 'a' } } }, { id: 'f2' }];
+
+    it('MAP-341: passes links naming a declared cell, or none', () => {
+        expect(navLinkCellProblems('g', { f1: graph('hall', undefined) }, layers)).toEqual([]);
+    });
+
+    it('MAP-341: names how many links and the first, by floor', () => {
+        const problems = navLinkCellProblems('g', { f1: graph('hall', 'hal', 'toString') }, layers);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch('g: 2 walk link(s)');
+        expect(problems[0]).toMatch('link 1 names cell "hal" on f1');
+    });
+
+    it('MAP-341: a floor with no exploredWhen, or none listed, is a problem for a link naming a cell', () => {
+        expect(navLinkCellProblems('g', { f2: graph('hall') }, layers)).toHaveLength(1);
+        expect(navLinkCellProblems('g', { f9: graph('hall') }, layers)).toHaveLength(1);
     });
 });
