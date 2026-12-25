@@ -32,6 +32,7 @@ const sink = () => ({
     showTrail: vi.fn(),
     setCompletedPins: vi.fn(),
     setCustomPins: vi.fn(),
+    dropCustomPin: vi.fn(),
     applyPatch: vi.fn(),
     currentGameId: () => 'doom',
 });

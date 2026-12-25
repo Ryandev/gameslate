@@ -10,10 +10,10 @@ const categories: PinCategory[] = [
     { id: 'chests', label: 'Chests', shownByDefault: true, doneWord: 'Collected' },
 ];
 
-function card(category: string, manual: string[] = []) {
+function card(category: string, manual: string[] = [], alsoByGame = false) {
     const landmark = pin('blue_door', {
         category,
-        ...(manual.length > 0 ? {} : { collectedBy: { flag: 'opened' } }),
+        ...(manual.length > 0 && !alsoByGame ? {} : { collectedBy: { flag: 'opened' } }),
     });
     const props: SpotPopoverProps = {
         spotCard: {
@@ -53,6 +53,13 @@ describe('SpotPopover', () => {
         const { text, button } = card('chests');
         expect(text()).toContain('Collected');
         expect(button('Mark route')).toBeUndefined();
+    });
+    it('MAP-190: a pin the player ticked and the game later ticked says Done, with no route', () => {
+        const { text, button } = card('doors', ['town:blue_door'], true);
+        expect(text()).toContain('Done');
+        expect(text()).not.toContain('Opened');
+        expect(button('Mark route')).toBeUndefined();
+        expect(button('Mark uncollected')).toBeDefined();
     });
     it('MAP-62: a pin of the category the player ticked by hand is Done and offers no route', () => {
         const { text, button } = card('doors', ['town:blue_door']);

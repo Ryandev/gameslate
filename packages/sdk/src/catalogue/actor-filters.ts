@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ConditionSchema } from '../condition.js';
+import { PackConditionSchema } from '../condition.js';
 import type { Condition } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
@@ -21,7 +21,7 @@ export const ActorFilterChoiceSchema = z
         label: z.string().min(1).max(40),
         /** the choice is offered below spoiler level 3 once this holds (an area reached): an
          * area not reached is not named by its chip (QUEST-22) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         /** the state's `locationId` this choice stands for, so a filter that `startsOnHere` opens
          * on the area the player is in */
         locationId: z.string().min(1).optional(),

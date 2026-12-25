@@ -19,6 +19,9 @@ const NOT_MACHINE_SETTINGS = new Set([
     'CI',
     /* tools/check-and-commit.mjs sets it for the pre-commit hook it starts */
     'GAMESLATE_CHECKED_TREE',
+    /* a git hook's own variable: remote-check.test.ts compares it to tell the throwaway index the
+     * tools under test set from the one a hook hands in */
+    'GIT_INDEX_FILE',
 ]);
 const READS = [
     /\bprocess\.env\.([A-Z][A-Z0-9_]*)/g,

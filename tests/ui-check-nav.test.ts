@@ -74,7 +74,9 @@ describe('openPanel', () => {
         expect(err.message).toBe(
             "Inventory tab didn't open (current tab: map; tabs shown: map, reference; pack loaded: no)",
         );
-        expect((err.cause as Error).message).toContain('Timeout 50ms');
+        /* the budget left after the click is what the wait is given (49 ms on a loaded runner), so
+         * the number isn't asserted, only that the cause is the wait's timeout */
+        expect((err.cause as Error).message).toMatch(/^Timeout \d+ms exceeded$/);
         const none = await failure(
             openPanel(fakePage(null, { current: null, tabs: [], packPending: false }), 'Ref', {
                 timeoutMs: 50,

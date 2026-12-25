@@ -72,6 +72,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
 | [release-plugins.md](release-plugins.md) | `RELPLUG-`: what `yarn release-plugins` refuses before it waits for a quiet machine (#241, #245) |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
+| [named-conditions.md](named-conditions.md) | `NAMEDCOND-`: a pack's named conditions and `{ ref }` (#242) |
 | [result.md](result.md) | `RESULT-`: the sdk's shared `Success`/`Failure` and `guardSuccess` (#235) |
 | [freshness.md](freshness.md) | `FRESH-`: the 7-day install age gate and the nightly list of dependencies with older updates (#226) |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |

@@ -4,6 +4,7 @@ import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
 import { hurtFill } from './enemyHealth.js';
+import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
@@ -61,7 +62,7 @@ export function MapPinButton(props: {
     top: string;
     tokenUrl: string | null | undefined;
     isSpotlighted: boolean;
-    done: { done: boolean; auto: boolean };
+    done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
     /** the pack says this pin stays a place once the game ticks it (MAP-62): no line through it */
@@ -79,7 +80,7 @@ export function MapPinButton(props: {
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
-                    ? `${props.label} (${done.auto ? props.doneWord : 'Done'})`
+                    ? `${props.label} (${doneStatusWord(done, props.doneWord)})`
                     : `Tap for options: ${props.label}`
             }
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}

@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ServedPackDataSchema, guard, type ServedPackData } from '@gameslate/sdk';
+import {
+    ServedPackDataSchema,
+    guard,
+    resolveNamedConditions,
+    type ServedPackData,
+} from '@gameslate/sdk';
 
 /*
  * The current game's pack (catalogue, pin categories, world scale), served by the daemon from the
@@ -14,7 +19,9 @@ export async function fetchPackData(gameId: string): Promise<ServedPackData | nu
     guard(resp.ok, `pack ${gameId}: HTTP ${resp.status}`);
     const parsed = ServedPackDataSchema.safeParse(await resp.json());
     guard(parsed.success, () => `pack ${gameId} fails its schema: ${parsed.error?.message}`);
-    return parsed.data;
+    /* the pack is served short, its names resolved once here: nothing after reads a `{ ref }` */
+    const { data } = parsed;
+    return { ...data, catalogue: resolveNamedConditions(data.catalogue) };
 }
 
 export interface PackLoad {
