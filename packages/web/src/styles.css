@@ -381,8 +381,9 @@ select {
 
 .tool-btn.active {
     border-color: var(--accent);
-    color: var(--accent-text);
-    background: var(--accent-soft);
+    /* MAP-255: a solid backing, as the floor buttons have, so the text reads over bright ground */
+    color: var(--active-ink);
+    background: var(--active-bg);
 }
 
 .plain-icon-btn {
@@ -958,6 +959,32 @@ select {
     height: 100%;
     display: block;
     user-select: none;
+}
+
+.map-viewport {
+    /* the thin dark edge under Hybrid's lines, and round what stands over a picture (MAP-213, MAP-219) */
+    --hybrid-edge: rgba(8, 12, 20, 0.85);
+}
+
+/* MAP-219: over a picture (Render, Hybrid) the dots, the player's arrow, pins and small health
+ * bars have a thin dark halo, as the lines have their edge: the Outline's flat ground needs none */
+.map-viewport.is-over-picture :is(.landmark-token, .landmark-dot, .partner-mark) {
+    filter: drop-shadow(0 0 1px var(--hybrid-edge)) drop-shadow(0 0 1px var(--hybrid-edge));
+}
+
+.map-viewport.is-over-picture .player-pin {
+    filter: drop-shadow(0 0 1px var(--hybrid-edge)) drop-shadow(0 0 1px var(--hybrid-edge))
+        drop-shadow(0 2px 4px rgba(24, 23, 21, 0.2));
+}
+
+.map-viewport.is-over-picture .enemy-health {
+    box-shadow: 0 0 0 1px var(--hybrid-edge);
+}
+
+.map-hybrid-lines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
 }
 
 /* the height-shaded ground (MAP-65): under the plan's SVG, which is positioned above it */

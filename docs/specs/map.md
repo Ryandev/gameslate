@@ -136,16 +136,16 @@
   or nothing, never the raw drawing of every cell. _(the maintainer, 2026-12-17, live
   review of Castlevania: Symphony of the Night: "Can we have the map actually rendered (or an
   option in the map UI, like Windwaker from line to render or whatever it was)")_
-- **MAP-28** The map's switch between a place's rendered picture and its line plan reads
-  "Drawn" and "Outline", in every game, and the Map Options row that picks the picture by default
-  reads "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
+- **MAP-28** _(superseded by MAP-211: the switch's names are now Render, Outline and Hybrid.)_ The map's switch between a place's rendered picture and its line plan read
+  "Drawn" and "Outline", in every game, and the Map Options row that picked the picture by default
+  read "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
   testing Symphony of the Night's drawn rooms: "we need a better name than Line/3D, here its not
   3D, maybe Line/Render ? or Outline/Drawn (to apply across all games)")_
 - **MAP-29** A checklist whose rows are places on the map (each entry's `mapCell`, a cell id its
   drawings tag) gets a Map Options switch, "Areas not explored" (with several such lists, each
   names its list: "Areas not explored: Rooms"; renamed from "Rooms left" by the maintainer,
   2026-12-17: "the slightly obscure name 'Rooms left'"), off until turned on. On, every cell of the list's rows not yet found is marked with a pale veil
-  and a thin light edge, on the Drawn picture and the Outline alike, on every layer whose drawing
+  and a thin light edge, on the Render picture and the Outline alike, on every layer whose drawing
   has the cell (a drawing names cells it doesn't draw in a `cellAreas` layer, so a layer drawn
   room by room can still mark a room's cells one by one). A row found or out of the list (its
   `when` unmet) isn't marked; a row not read gets a dashed edge, no veil, as every not-tracked
@@ -181,7 +181,7 @@
   the PC rebuilt its maps a minute after the deploy, and the open Map kept the drawing it had
   fetched, whose address never changed)_
 - **MAP-33** Map Options has two groups, each under its heading and set off by a rule, read out
-  as a group. "Map view", how the map is drawn: "Drawn map" (with a rendered picture), "Area
+  as a group. "Map view", how the map is drawn: "Render", "Outline" and "Hybrid" (with a rendered picture), "Area
   names" (on a floor where the spoiler level draws place names, MAP-31), "Areas not explored"
   (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt", "Health bars" and "Level bar" (MAP-194,
   MAP-195) and "Group nearby pins". "POIs", which
@@ -258,9 +258,9 @@
   ("2.5×") takes the map back to the whole of it; its name and tooltip say so. (Until
   2026-12-20 the tools had + and − buttons, a double-click and the keyboard did nothing, and a
   trackpad took a whole step per event.)
-- **MAP-44** The map's bottom tools (Tilt or North, Drawn or Outline, Follow, and the zoom
+- **MAP-44** The map's bottom tools (Tilt or North, Render, Outline or Hybrid, Follow, and the zoom
   readout once zoomed) sit on one row inside the map on a phone 340 px wide (the demo page's phone
-  frame) and 390 px wide, tilted or flat, showing Drawn or Outline. Found on the demo page, where they wrapped onto a second
+  frame) and 390 px wide, tilted or flat, showing Render, Outline or Hybrid. Found on the demo page, where they wrapped onto a second
   row with + and − (the maintainer, 2026-12-20).
 - **MAP-45** While the PC builds the current game's maps and the Map has no map of the place the player is in to show, the Map says "Building this level's map…" where the map will be, with no count and no bar (the count is the notification area's, MAP-53: one count on the page), from the job the cog shows (`/api/plugins`, polled while the game's pack builds maps, every second while the job runs). Before the build has listed its parts it says only "Getting the game's files ready…". A failed build says "The map could not be built:" and why. A build of another game, or one that has finished, is not said; when a build ends the PC says `assets:updated` and the map loads in place. _(the maintainer, 2026-12-20, #94: "the map page is 'building...'"; until then the Map said none were built and to press "Build maps" while a build ran; amended 2026-12-20, #133: it was "Building the map…" with "N of M parts built" and a bar, for the whole build, and is now only for a place whose part is not stored yet)_
 - **MAP-46** The pin's card for a pin that stands for a stage goal says both: the goal's line
@@ -707,6 +707,57 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+- **MAP-211** The Map has three modes, named Render, Outline and Hybrid in every game, replacing
+  the two of MAP-28 ("Drawn" is gone from the app): Render is the game's own picture alone,
+  Outline the plan of its rooms with its height shading, Hybrid the Render with the Outline's
+  lines over it (MAP-213). The bottom button shows the mode now and a tap steps to the next of
+  the modes the level has, in that order, round again; Map Options names all three. A level with
+  one kind only (no picture) shows no switch. _(the maintainer, 2026-12-25, #529: "Render/Outline/Hybrid,
+  where hybrid draws the outlines over the maps")_
+- **MAP-212** The Map opens on Render. The player's pick is remembered on the device, and a
+  pick saved before MAP-211 carries over: "Drawn" (a saved yes, or a saved name `drawn`, or
+  nothing) is Render, a saved Outline stays Outline. _(#529)_
+- **MAP-213** Hybrid draws the Render with the Outline's lines over it: the plan's walls, doors,
+  steps and drops, as the app draws them from the plan it already has (never painted into a
+  picture, so a pack needs no change and no rebuild), as lines only: no fills and no height
+  shading. A line is the same width on screen at any zoom, light over a thin dark edge so it reads
+  on bright and on dark ground. _(#529: "hybrid draws the outlines over the maps")_
+- **MAP-214** Hybrid's lines follow the Outline's fog and hidden-room rules (MAP-19): a line of a
+  cell the Outline keeps back, as fog or not at all, is not drawn in Hybrid either, at every
+  spoiler level. _(#529)_
+- **MAP-215** A flat textured mesh (a game whose picture is its mesh, as Doom's) counts as a
+  picture: Hybrid draws the lines over it. Tilted or turned, where the lines cannot follow the
+  floor, they are left out and the picture stands alone. _(#529)_
+- **MAP-216** A flat textured mesh (a game whose picture is its mesh, as Doom's) is drawn lighter
+  than the game's own dark lighting: every colour is lifted by one curve that brightens shadows
+  most and leaves black and white as they are, and a texel stays a hard, sharp square when zoomed
+  in close, where it was blurred. The same in Render and Hybrid, tilted or flat, and never in
+  Outline. Only a mesh that is the floor's whole picture, with no rendered picture of its own: a
+  pack that paints its own pictures lifts them itself, and its mesh is left as it is. _(#529: "lift the brightness
+  in Render and Hybrid alike and keep the texture sharp close up (it is dark and blurred today)")_
+- **MAP-217** Hybrid is never the Outline's fills or height shading: where the Map has no picture
+  to put the lines over (a level that hides cells, while its plan or its picture's cells are not
+  ready, or whose mesh names no cells), Hybrid draws the plan's lines alone, as it draws them over
+  a picture, so what the button says is what is drawn. _(#529, review)_
+- **MAP-218** A level with a picture and no outline data (no plan to draw) has Render alone: no
+  Outline or Hybrid, no switch on the bottom button and no mode rows in Map Options, and a saved
+  Outline or Hybrid shows Render there. The modes are kept while the plan loads (MAP-243). _(#529, the lead)_
+- **MAP-219** Over a picture, in Render and Hybrid, the dots, the player's arrow, pins and the
+  small health bars have a thin dark halo, in the colour of Hybrid's line edge, so they read on
+  bright or busy pictures; the Outline has none. _(#529, trying it on Vagrant Story: a foe's red
+  ring and dark dot stand out less on a picture than on the outline)_
+- **MAP-240** A line, for Hybrid, is a stroke that is not a floor tile's edge (a `ground` layer,
+  which the Outline's height shading replaces, MAP-71) and not in an ink meant for fills (a
+  background grid drawn in the fill ink): neither is drawn in Hybrid. A `walls` stroke is a line. A plan with no line beyond
+  its one outer frame (one closed four-sided box whose corners are the corners of the bounds of everything the plan draws: a path with more corners or a second subpath is never one, however far it spans) offers Render and Outline only, no Hybrid; a saved Hybrid then shows Render.
+  _(#529, the lead, trying Doom, Chrono Trigger, Legend of Mana, Castlevania and Blasphemous)_
+- **MAP-241** Hybrid shows the Outline's lines at the strength the Outline shows them: a stroke with
+  keeps its own opacity and its width relative to the plan's usual (only the ink is lightened,
+  over its dark edge); `ground` strokes are never drawn; `walls` strokes are drawn like any other,
+  at their own strength, so a wall a plan draws twice (faint with no role, bright under `walls`)
+  shows its bright copy at full strength and its faint copy faint. A plan whose only strokes are
+  ground or in a fill ink offers no Hybrid (MAP-240). _(#529, the lead, trying a stacked
+  game: an upper floor's faint lines came out as bright as the player's own)_
 
 ### Enemy health on the label, not pinned (#553)
 
@@ -757,3 +808,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-252** The Map's pins, going to a note, wayfinding to it (the floor its route names) and the floor the AI's prompt names for it are one function (`noteLayer`), so they agree. _(#544)_
 - **MAP-253** Placing a note never rewrites it: the saved list keeps its old `layerId`, so the player can go back to an older plugin. _(#544)_
 - **MAP-254** While a note is edited, its preview dot is on the floor the note is placed on (MAP-250), not on no floor; saving it keeps the floor id it has. _(#544)_
+- **MAP-242** A line in Hybrid is no heavier than the Outline draws a wall (about 1.5 px on
+  screen, whatever width the plan gives it: a 3-wide backing line is no bolder), and it keeps the
+  plan's `stroke-opacity` (the Map reads it, in the Outline too: 0.6 in some plans, 0.35 for steps),
+  its dark edge faint with it: so another floor's faint lines (drawn at a low stroke-opacity) are as faint in Hybrid as in the Outline. _(#529, the lead: the backing line came out the boldest white line,
+  and small holes filled white)_
+- **MAP-243** While a level's plan is still loading, the Map keeps the player's mode (Outline or
+  Hybrid) and the mode button: the picture does not show in its place and the button does not go.
+  Only once the plan is known to be missing (its fetch finished and found none) does the level fall
+  back to Render alone (MAP-218). _(#529, the lead: seen at each new room with the plan slowed)_
+- **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
+  the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
+  such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
