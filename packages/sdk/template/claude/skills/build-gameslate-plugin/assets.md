@@ -179,8 +179,9 @@ In the sandbox:
   Never read the whole disc before the first map (Symphony of the Night's went from 81 s to 1.4 s,
   Legend of Mana's from 30 to 3; 2026-12-24).
 - **One asset writes at most 256 MB, counted raw** (RGBA before encoding): a 1200 px render is
-  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Split
-  it into an asset per layer (The Wind Waker's Savage Labyrinth builds a textured asset a room,
+  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Multiply
+  rooms by picture bytes before writing the painter, and split it into an asset per layer, small
+  enough to hold in memory too (The Wind Waker's Savage Labyrinth builds a textured asset a room,
   2026-12-15: "this asset is over its output quota").
 - **A layer's atlas, mesh and render share the layer's id; write the atlas first.** The writer
   takes the first image of a mesh's atlas id as the atlas and refuses a `map` image there ("its

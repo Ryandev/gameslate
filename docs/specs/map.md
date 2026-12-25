@@ -183,7 +183,8 @@
 - **MAP-33** Map Options has two groups, each under its heading and set off by a rule, read out
   as a group. "Map view", how the map is drawn: "Drawn map" (with a rendered picture), "Area
   names" (on a floor where the spoiler level draws place names, MAP-31), "Areas not explored"
-  (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt" and "Group nearby pins". "POIs", which
+  (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt", "Health bars" and "Level bar" (MAP-194,
+  MAP-195) and "Group nearby pins". "POIs", which
   pins show: the kinds of pin, "Hide completed markers" and the pack's pin categories; the kind
   once called "Points of interest" is "Secrets & collectibles", so no row repeats the heading.
   A switch is offered only where the map has what it turns. "Area names" is on until turned off, saved on
@@ -336,7 +337,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   after is over it.
 - **MAP-72** A plan without heights, a device without WebGL2, a heights file that doesn't load
   or doesn't pass the app's own check, and a plan whose ground or walls shapes are tagged with
-  map cells (which the shaded drawing could not hide or fog, MAP-19), draw the SVG as today,
+  map cells (MAP-19) where the heights name no cells (MAP-111), draw the SVG as today,
   including its `ground` and `walls` layers. So does a plan whose graphics context is lost
   while it is open.
 - **MAP-73** A heights file that is damaged is refused when the map is built, with the reason, and
@@ -356,7 +357,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-77** The app checks a heights file again before it draws it, since the file is the plugin's:
   its magic, version, counts against the limits, exact length, and every number finite; a file
   that fails is not drawn (MAP-72). A file longer than the largest a heights file can be
-  (6,000,016 bytes) is not read, by its announced length or by what arrives; and the heights of a
+  (6,000,016 bytes; a version 2 file's own largest, MAP-109) is not read, by its announced length or by what arrives; and the heights of a
   drawing stay while its next revision loads, so a rebuild doesn't flip the map to the SVG.
 - **MAP-90** The shading glides to a new height as the player's marker glides to a new place, a
   share of the way each frame, so ten samples a second don't show as jumps; another drawing starts
@@ -369,6 +370,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   moved to another screen, or the page zoomed), at the new density, once a frame and sending no
   geometry; until then it would stay as soft or as heavy as the screen it was drawn for. _(#345,
   found by reading the code)_
+- **MAP-109** A heights file may name the cell of each triangle and each wall: version 2 (a 20-byte
+  header, then the same triangles and walls, then a slot a triangle and a wall, 0 for no cell, then
+  the names), checked by the writer and by the app's reader (MAP-73, MAP-77): a slot past the
+  names, a name that is no cell id, a cut-off or long block are refused. A file that names no cell
+  stays version 1. A core that knows only version 1 refuses a version 2 file and draws the SVG
+  (MAP-72), so a plugin may write version 2 before every core can read it. _(#367)_
+- **MAP-110** The ground and walls of a cell the layer does not show (masked, or withheld) are not
+  drawn at any spoiler level, and stay out of the depth test, so they can't hide the floor under
+  them. A triangle or wall with no cell, or a cell the layer names no condition for, is drawn
+  (MAP-19). The shader's pixels are covered by string and mask-byte tests, and the live check of a hidden
+  room is a runsheet item. _(#367)_
+- **MAP-111** A plan whose ground or walls shapes name cells is shaded when the heights name cells
+  too; where they don't, it is drawn as the SVG, as before (MAP-72). _(#367)_
+- **MAP-112** At "What's left, not what it is" the fog covers a masked cell's ground and walls
+  shapes like any other shape of that cell, over the shaded ground. _(#367)_
+- **MAP-113** A picked floor's middle height (MAP-70) comes only from the ground of cells shown. _(#367)_
+- **MAP-114** Entering a room (a cell shown that was not) sends the card the mask of the cells shown,
+  a byte a corner and a wall, and no geometry (MAP-67); a poll that opens none sends nothing. _(#367)_
 - _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._
@@ -535,12 +554,20 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
   until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
   doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
+- **MAP-190** One rule for a pin both the player and the game have ticked: the player's tick wins
+  everywhere. Its card and its title on the map say "Done" (not the category's word, "Opened"),
+  and the card offers no "Mark route" and still offers "Mark uncollected", as for a pin ticked by
+  hand alone (MAP-62). _(#302, left over from #295)_
 - **MAP-63** Such a pin stays in the AI's list of the map's pins once the game marks it done, with
   its state said (its category's word, "Opened"), so "which door needs the Blue Keycard?" still
   finds it, and a reply naming it gets its waypoint button; a pin marked done by hand leaves the list as before. _(#271)_
 - **MAP-64** "Hide completed markers" keeps drawing such a pin, in the done pin's quieter look;
   the word and the quieter look carry its state. A pin marked done by hand goes with the toggle
   as before. _(#271; the builder's pick)_
+- **MAP-180** A pin the game marked done in a `stillAPlace` category (MAP-62) draws the done
+  pin's quieter look without the line through its label: a crossed-out label says "gone", and the
+  pin is still a place to go. A pin of any other category, or one the player ticked by hand, keeps
+  the line. _(#449)_
 - **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_
@@ -572,3 +599,127 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   objective is second and "3. Locate secret hangar" where it is third. A pin whose objective isn't
   active keeps its own label, so nothing only a harder difficulty has shows. _(#388, the
   maintainer, 2026-12-24)_
+- **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
+  and, where the pack knows it, the full amount; and a flag saying it is a boss. A pack that
+  gives neither reads as before, and a change in what is left reaches the phone though the enemy
+  stood still. The Map draws the bar under the pin (MAP-120) and the boss bar (MAP-121). _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+- **MAP-191** A live enemy or NPC that stands still still reaches the phone when its map cell, its
+  name or which way it faces changes, or when it gains or loses one: a pack that sends a `cell`
+  without a `roomId` has the Map show or hide it by the new cell (MAP-150), and a renamed one is
+  drawn under its new name. _(#517)_
+- **MAP-116** A pack may name, by its own ids, the counters of its level progress: what is
+  left to the next level (0 at the cap), and optionally the size of the current level's step and
+  the level now. With a step, the Map draws a slim bar filled by (step - left) / step and the
+  amount left ("320 to level 14"); without a step, the amount left as text only; with 0 left and the step still
+  reported, the next level is ready (a full bar and "Ready for level 14"); with 0 left and no step, the cap (text only). A
+  counter it names that the pack doesn't declare is a problem the pack check reports. A pack
+  that names none reads as before. The Map draws it (MAP-123). _(#458, the maintainer, 2026-12-24: "no exp bar, cannot see when I will level up
+  next")_
+- **MAP-117** A build takes its pictures' format (PNG or WebP) from the plugin's code as it is
+  now, never from the folder an earlier build left: a game last built with PNG pictures, whose
+  plugin now makes WebP, builds every part again as WebP and ends `done`, where it ended `failed`
+  on every picture ("a webp image, but this game's images are png"). The index then says WebP and
+  lists no PNG. One run still never mixes formats: a part that makes a second format fails with
+  that reason. _(#461, the maintainer, 2026-12-24)_
+- **MAP-118** A part kept as up to date whose pictures are in the other format than this run
+  builds in is built again with the rest, instead of failing the parts that follow or leaving
+  the index pointing at files that are not there: a plugin that changed format for some parts
+  (the others' stamps still match) ends with every picture in the new format. _(#461)_
+- **MAP-119** A build that ended failed is said so where the player looks, and logged. The cog's
+  line for the game names that the last build failed, why in one line (the first part's reason,
+  and how many others), and that the maps shown are the earlier ones only where that holds (an
+  earlier build left maps and this one built none: not on a first build, nor after a build some of
+  whose parts built); the notification over every tab, the Map's included, says the same. The daemon logs the same facts under
+  `gameslate:assets`. _(#461)_
+- **MAP-150** A live enemy or NPC may name the map cell it is in (`cell`, the same ids as MAP-19's
+  `exploredWhen` and MAP-99's pin `cell`; sdk 0.34.0). An actor that names none reads as before. A
+  value that isn't a cell id is refused where the state is read. _(#484)_
+- **MAP-151** At "Only what I've found", a live enemy or NPC whose cell a layer hides until
+  explored (MAP-19) is not drawn on the Map while that cell is not explored, so its marker doesn't
+  show where the room is. At the other two levels nothing changes. An actor whose cell no layer
+  names (a layer may draw a room with no condition, as MAP-99 draws a pin there), or no cell, or
+  whose cell's state isn't read, is drawn (unknown is never "not explored"). An enemy
+  the player has hurt (its health left is below its full amount) is one they have met and is drawn
+  wherever it is; one whose full amount isn't known is never hurt, so it stays hidden until its
+  room is explored. A hidden actor covers no static pin of its room either. _(#484)_
+- **MAP-152** An actor MAP-151 keeps off the Map is named nowhere else either: not in what the
+  chat is told (its enemy list and the NPCs among its pins), and not as a button a reply offers.
+  (Live actors have no spot card or chip of their own.) _(#484)_
+- **MAP-153** The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
+  the Map gets no named bar, as it gets no marker, and the level bar (MAP-123) stays where it is
+  out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
+  by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
+  _(#484)_
+- **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.36.0): many bosses float or
+  stand fixed, so the game's own code holds none. `x`, `y` and `z` come together or not at all,
+  and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
+  state that breaks this is refused where it is read. A boss that gains or loses its position
+  counts as a change. _(#501)_
+- **MAP-231** A boss with no position that is in its fight (MAP-121) gets its named bar as any
+  boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
+  as any boss does, so a boss in a cell the level hides has no bar and is not named. _(#501)_
+- **MAP-232** An enemy with no position has no marker, no hurt bar (MAP-120) under one, is on no
+  floor, and covers no room (so a static pin of its room is not hidden by it). The chat is
+  still told its name as any live enemy's (MAP-152 aside), and no position. _(#501)_
+- **MAP-120** A live enemy that has been hurt, one whose full amount the pack gives and whose
+  amount left is below it, has a thin bar under its pin, filled by left / full (never past
+  either end). An enemy at full health, or with no full amount, or no health at all, has none.
+  _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+- **MAP-121** While a live boss has its health (the pack's `boss`), the Map shows a bar along
+  its top with the boss's name, its amount left and the full amount where known, large enough to
+  read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
+  high), a boss on one row (name, bar, amount), the amounts with a thousands separator
+  ("8,450 / 12,000"). With no full amount the amount left is text with no fill. A boss with no health, or an
+  enemy that is not a boss, has none. _(#458)_
+- **MAP-122** The boss bar names the boss as the pack labels it (the pin's label), at every
+  spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
+  2026-12-24)_
+- **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
+  after the area name (MAP-130): with a step counter read, filled by (step - left) / step (never past either end)
+  and, beside it, "320 to level 14" (the level counter plus one; "320 to the next level" with no
+  level counter); without a step, only that text; with nothing left to go (0) and the step counter
+  still reported, the next level is ready: a full bar and "Ready for level 14" ("Ready for the next level" with no level
+  counter); with 0 left and no step (not named, or not reported), the cap: "Top level" (with the level counter:
+  "Level 14, top level") and no bar. A counter the state doesn't
+  report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
+  _(#458)_
+- **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
+  problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
+  pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
+  condition for is (unknown is never "not explored"), and the pin the author meant to hide
+  would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
+  cell. A pin naming no cell is never one. The loader still accepts it. _(#382, a gap in #379)_
+- **MAP-194** Map Options has a "Health bars" switch, under "Map view" (MAP-33), on until turned
+  off and saved on the device like the others. Off, the small bar under a hurt enemy (MAP-120)
+  and the boss bars along the top (MAP-121) are not drawn; nothing else changes: the enemies stay
+  on the Map (MAP-33's "Enemies" turns them) and the chat's facts are as before. The row is
+  offered only while a live enemy carries `health`. _(#522, the maintainer, 2026-12-25: "the
+  health bars I assume is a toggle under the map settings?")_
+- **MAP-195** Map Options has a "Level bar" switch, beside "Health bars", on until turned off and
+  saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
+  ITEMS-55, is as before). The row is offered only where the pack names `levelProgress`
+  (MAP-116). _(#522)_
+- **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
+  name and the floor and tool buttons, never over them: the area name first, then each boss on a
+  row of its own with a small gap between two, then the level bar. No bar lies over the area name
+  or another bar, and what a bar says is not cut off, on a phone (390 px) and a tablet (1180 x
+  820). _(#458, review: the area name lay over "Doppleganger10" and the start of the level bar)_
+- **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
+  level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
+  bar covered about 220 of 1640 px on an iPad)_
+
+### Secret cells (#412)
+
+- **MAP-170** A map layer's `secretWhen` (a condition per cell id; an sdk change) marks a cell secret: until its condition holds it is drawn as nothing at every spoiler level but Everything, on the flat map, the shaded map and the 3D mesh: no fog (not even at level 2), no outline. A condition that is not read is not "open": the cell stays out. At Everything it is drawn. A cell not named in `secretWhen` is unaffected; one named in both `secretWhen` and `exploredWhen` stays out while shut and follows `exploredWhen` once open. _(#412)_
+- **MAP-171** A layer with `secretWhen` hides cells (`layerHidesCells`) below Everything. Its picture shows only inside the cells drawn (MAP-27), so a shut secret cell is a hole in it, the secret's own shape, at every level but Everything; a layer has one picture, so it cannot change when the cell opens. _(#412, part of it: a second picture of the opened state is still to do)_
+- **MAP-172** A pin whose `cell` is a secret cell that is still shut is not drawn, named or counted, as for any cell the level leaves out (MAP-99). _(#412)_
+- **MAP-173** The registry refuses a `secretWhen` key that is not a valid cell id (MAP-19), as it does for `exploredWhen`. _(#412)_
+- **MAP-220** A live enemy or NPC in a shut secret cell is left out as MAP-151 leaves out one in an unexplored cell: at "Only what I've found" and "What's left", off the Map, the boss bar and what the chat is told. A layer names a cell when `exploredWhen` or `secretWhen` does. Once the cell is open, or at Everything, it is drawn; a hurt enemy is drawn wherever it is. _(#412)_
+
+### A note when an update changes the floors (#544)
+
+- **MAP-250** A note whose floor id is no longer on the map is placed by its saved `world` position, on the floor `selectMapLayer` gives that spot (heading 0, no previous floor): the rule that puts the player on a floor, from the floors' own bounds, so it needs no walk graphs and holds in every game. A note whose floor still exists stays on it, whatever its height. _(#544)_
+- **MAP-251** A note whose floor is gone and that no floor's height range holds goes where `selectMapLayer` falls back to, the floor of the lowest `priority`, not nowhere. _(#544)_
+- **MAP-252** The Map's pins, going to a note, wayfinding to it (the floor its route names) and the floor the AI's prompt names for it are one function (`noteLayer`), so they agree. _(#544)_
+- **MAP-253** Placing a note never rewrites it: the saved list keeps its old `layerId`, so the player can go back to an older plugin. _(#544)_
+- **MAP-254** While a note is edited, its preview dot is on the floor the note is placed on (MAP-250), not on no floor; saving it keeps the floor id it has. _(#544)_

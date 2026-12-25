@@ -40,6 +40,7 @@ import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkGameQuits } from './ui-check-no-game.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
+import { runStandaloneChecks } from './ui-check-standalone.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
 import { checkChecklistMarks } from './ui-check-marks.mjs';
@@ -473,5 +474,7 @@ failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
+/* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset */
+if (!process.env.GAMESLATE_DEMO_GAMES) failures.push(...runStandaloneChecks());
 
 endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: process.env.GAMESLATE_DEMO_GAMES });

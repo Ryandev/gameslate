@@ -344,11 +344,14 @@ function gatedNames(cat: Catalogue, entryNames: boolean): Gated[] {
             /* SPOILERS-35: "Snacker, the shark of the bay" holds the name "Snacker" */
             ...(entryNames ? of(`reference ${e.id}`, entryName(e.title), e.revealWhen) : []),
         ]),
-        ...cat.collectibles.flatMap(set =>
-            (set.entries ?? []).flatMap(e =>
-                of(`collectible ${set.id}/${e.id}`, e.name, e.revealWhen),
+        /* ITEMS-64: a set whose names are safe gates none */
+        ...cat.collectibles
+            .filter(set => set.namesSafe !== true)
+            .flatMap(set =>
+                (set.entries ?? []).flatMap(e =>
+                    of(`collectible ${set.id}/${e.id}`, e.name, e.revealWhen),
+                ),
             ),
-        ),
     ];
 }
 

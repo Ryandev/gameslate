@@ -288,6 +288,11 @@ the app would otherwise draw.
   evaluated with the pack's catalogue as context, as a counter's is (SPOILERS-40), so a
   `{ mission }` condition resolves once the mission is done and stays withheld until then. The row's
   reveal also decides whether the chat's prompt names the counters it lists (SPOILERS-37). _(#396)_
+- **SPOILERS-44** A suggested question's pin (a chat chip) is one the Map lists: not one its pack
+  hides (`hiddenWhen`), and given to the prompt as the level draws it (SPOILERS-19), so a context
+  held back is not in the prompt of the pin the player asks about, whoever hands it over (a
+  chip, a checklist row's Ask, the Map's Ask AI): the prompt takes the tapped pin as the Map draws it. _(#520: "Holds Tonic." reached
+  the AI through a chip at the default level)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

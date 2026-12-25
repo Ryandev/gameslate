@@ -16,6 +16,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
+import { hasMaps } from '../assets/job-format.js';
 import { applyJobEvent } from './job-status.js';
 import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
@@ -289,6 +290,7 @@ export class PluginControl {
             outDir: path.join(this.opts.localAssetsDir, gameId),
             firstLocation: this.liveLocation(gameId),
         });
+        status.earlierMaps = hasMaps(spec.outDir);
         /* beside a running game, the build takes one thread's half (MAP-86) */
         if (how === 'launch' || this.liveLocation(gameId) !== null) spec.gentle = true;
         void this.runJob(job, game.downloads, spec)

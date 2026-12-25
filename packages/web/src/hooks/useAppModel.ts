@@ -97,7 +97,7 @@ function useCore() {
         [gameId, mapOptions, pack],
     );
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
-    const nav = usePanelNav(pack, actorLoad.notes !== null);
+    const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
     const { setActivePanel } = nav;
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 

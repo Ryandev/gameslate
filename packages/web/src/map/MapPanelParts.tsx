@@ -1,3 +1,4 @@
+import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
 import { useBaseMap } from './useBaseMap.js';
 import { actorLabelToSlug, guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
@@ -19,6 +20,7 @@ import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
+import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
 import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
@@ -94,13 +96,17 @@ export function MapChromeLayer({
                 place={p.place}
                 optionsOpen={p.optionsOpen}
                 onToggleOptions={p.onToggleOptions}
-            />
+            >
+                <MapStatusBars p={p} />
+            </MapTopBar>
             {p.optionsOpen && (
                 <MapOptionsPopover
                     options={mapOptions}
                     onChange={p.onChangeMapOptions}
                     hasLocalMaps={(p.localMapLayers?.size ?? 0) > 0}
                     hasPlaceNames={namesDrawn}
+                    hasHealthBars={p.gameState?.enemies?.some(e => e.health) ?? false}
+                    hasLevelBar={p.catalogue?.levelProgress !== undefined}
                     markedPinCount={p.manualDoneForGame.size}
                     {...pinCategoryOptions(p, pins.categoryShown)}
                     {...cellListOptions(p.cellLists, mapOptions, gameId, p.onChangeMapOptions)}
@@ -319,7 +325,7 @@ export function MapViewport({
                 partners={pins.partners}
                 landmarks={pins.landmarks}
                 notes={pins.notes}
-                noteDraft={pop.noteDraft}
+                noteDraft={draftOnFloor(pop.noteDraft, p.mapConfig.layers, v.view3d.layer.id)}
                 categories={p.pinCategories}
                 art={localPinArt(p, gameState)}
                 isSpotlit={pins.isSpotlighted}

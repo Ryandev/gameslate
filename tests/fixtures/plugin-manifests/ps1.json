@@ -2,8 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.41",
+    "version": "0.4.46",
     "sdkApi": 5,
+    "minSdk": "0.33.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -314,10 +315,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "de4664acf3ecaf26741ad6e328e1004058e6124c82c2c0e809e4808e84b22305"
+        "sha256": "b4d0ac54db465ddc9236a761bb1071a3198013b6cd8f7e06247947f817b29263"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "f1079748368dd35b8ba8ad25151645b6b6a4f19227435fce111dbc12a17eda4a"
+        "sha256": "8db35784ab56689c7b917b44db61445718e431c184a309cae93fefd3fe08c5e4"
     }
 }

@@ -12,6 +12,7 @@ import {
     type GameState,
     type MapLandmark,
     type MapLayer,
+    type PackData,
     type PinCategory,
     type PinRule,
     type SpoilerView,
@@ -123,6 +124,29 @@ export function pinAsShown(lm: MapLandmark, locationId: string, c: PinSpoilerCon
     if (lm.context === undefined || pinContextShown(lm, locationId, c)) return lm;
     const { context: _context, ...rest } = lm;
     return rest;
+}
+
+/** SPOILERS-44: a pin handed over from outside the Map (a chip, a checklist row) as the Map draws
+ * it, with its own floor's cells. */
+export function pinAsShownOnMap(
+    lm: MapLandmark,
+    layers: readonly MapLayer[],
+    p: {
+        state: GameState;
+        spoilers: SpoilerScope;
+        pack?: PackData;
+        manualDoneForGame?: Set<string>;
+    },
+): MapLandmark {
+    const c = {
+        scope: p.spoilers,
+        state: p.state,
+        pinRules: p.pack?.catalogue.pinRules ?? [],
+        manualDoneForGame: p.manualDoneForGame,
+        pinCategories: p.pack?.catalogue.pinCategories,
+    };
+    const layer = layers.find(l => l.landmarks.some(m => m.id === lm.id));
+    return pinAsShown(lm, p.state.locationId, layer ? inLayer(c, layer) : c);
 }
 
 /** A pin another place may name (a pin's links, the chat): drawn by name, or routed to by the

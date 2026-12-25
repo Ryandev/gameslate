@@ -4,14 +4,14 @@ import {
     effectiveLandmarkKind,
     findPinIcon,
     type CustomMapPin,
-    type EnemyActor,
+    type PlacedActor,
     type GameState,
     type MapLandmark,
     type PinCategory,
     type PinRule,
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
-import { autoDoneWord } from './pinDone.js';
+import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
@@ -81,7 +81,7 @@ function LandmarkPin(props: {
     art: LocalPinArt;
     categories: readonly PinCategory[];
     isSpotlighted: boolean;
-    done: { done: boolean; auto: boolean };
+    done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
@@ -105,6 +105,7 @@ function LandmarkPin(props: {
             isSpotlighted={props.isSpotlighted}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
+            stillAPlace={isStillAPlace(props.categories, lm)}
             onOpen={props.onOpen}
             glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
         />
@@ -214,8 +215,8 @@ function PlayerPin({ pinRef }: { pinRef: RefObject<HTMLDivElement | null> }) {
 
 /** Live actors streamed from the game's memory. */
 function LiveActors(props: {
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     view: MapView3D;
     token: (id: string, kind: string, label: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
@@ -249,18 +250,19 @@ function LiveActors(props: {
 
 export function MapMarkers(props: {
     view: MapView3D;
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     /** co-op partners on this floor (COOP-05) */
     partners: readonly PartnerOnMap[];
     landmarks: readonly MapLandmark[];
     notes: readonly CustomMapPin[];
+    /** the note being written, when it is on this floor (`draftOnFloor`) */
     noteDraft: NoteDraft | null;
     art: LocalPinArt;
     /** the pack's pin categories (their glyphs) */
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
-    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean };
+    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark, note?: CustomMapPin) => void;
     playerPinRef: RefObject<HTMLDivElement | null>;
     /** null: every pin drawn on its own (zoomed in) */
@@ -323,7 +325,7 @@ export function MapMarkers(props: {
             })}
 
             {/* Where the note being written will go */}
-            {noteDraft && noteDraft.layerId === view.layer.id && (
+            {noteDraft && (
                 <div
                     className="custom-pin-preview"
                     style={{ left: pct(noteDraft.u, view.vbW), top: pct(noteDraft.v, view.vbH) }}

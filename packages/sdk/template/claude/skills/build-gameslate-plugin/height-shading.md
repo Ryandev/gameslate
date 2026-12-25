@@ -8,6 +8,12 @@ Read before you shade a map's ground by height, relative to the player.
     `drawing.heights = { data: encodeHeights({ triangles, walls }), reach }`: triangles in the
     drawing's x and y with the height in the game's units, each wall a line with its bottom and
     top. Use the ground's real triangles, not the grid the drawing was made from.
+  - A map that hides rooms (a layer's `exploredWhen`, ground or walls shapes tagged with
+    `data-cell`) is shaded only when the heights name the cells too: pass `triangleCells` and
+    `wallCells` to `encodeHeights` (one cell id or `undefined` a triangle and a wall, the same ids
+    as the drawing's `data-cell`; MAP-109 to MAP-114, #367). Without them the app draws the flat
+    SVG, which is right but unshaded. A core older than that release refuses the file and also
+    draws the flat SVG.
   - `reach` is about the climb between one stretch and the next; the app draws walls within a
     fifteenth of it from the player's height, so give each wall its own span and don't join
     walls that run down a hill.
@@ -36,9 +42,8 @@ The rest is what the first fourteen games taught on 2026-12-23 and 24.
   floor is shaded around its own ground, and needs a finite `yRange`. Where a place opens on a wider
   map listing the same room (The Wind Waker's Great Sea), its close-up counts as picked (#345).
 - **Check which view the Map opens on.** A game with a mesh opens on Drawn, where no shading shows.
-- **A map that hides rooms (`exploredWhen`) can't be shaded yet** (MAP-72; core #367): it draws flat.
-  Never take the cells off to get the shading: every hidden room's ground showed (Ocarina of Time's
-  Forest Temple, 2026-12-24).
+- **Never take a map's cells off to get the shading;** name them in the heights (above). Without them
+  every hidden room's ground showed (Ocarina of Time's Forest Temple, 2026-12-24).
 
 ## Which ground to shade
 

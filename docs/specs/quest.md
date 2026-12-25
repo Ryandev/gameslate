@@ -40,7 +40,7 @@
   design rule 11, and ITEMS-44's one count for a list of hundreds)_
 - **QUEST-11** An actor note may name its picture (`picture`, an image of the game's own art its
   asset code builds on the player's PC). Ref's list of actors shows it small before each name it
-  shows, and the actor's card, opened from that row or from a pin or live dot on the map, shows it
+  shows (a grid tile when the list is a grid, QUEST-80), and the actor's card, opened from that row or from a pin or live dot on the map, shows it
   above the facts, scaled up without smoothing so its pixels stay sharp. An actor the list keeps
   back (QUEST-10) shows no picture, as it shows no name; a picture not built yet is left out, never
   a broken image. _(the maintainer, 2026-12-17, testing Symphony of the Night's Enemy List: "we
@@ -82,7 +82,133 @@
   picture, large or small. _(#236)_
 - **QUEST-17** Opening an actor in Ref's list brings it into view and closes the one open before:
   one is open at a time. _(#143 point 5; design rule 11 of the UI checklist)_
-- **QUEST-19** A Ref section that isn't a slot grid draws its entries one per row at full width,
-  in order, however wide the screen: an iPad in landscape shows no second or third column.
+- **QUEST-19** A Ref section that isn't a slot grid or the list of enemies draws its entries one
+  per row at full width, in order, however wide the screen: an iPad in landscape shows no second
+  or third column. (The enemies are a grid of pictures: QUEST-80.)
   _(the maintainer, 2026-12-22, on #223: "its 1 column, many rows. Do that instead of 3 columns
   many rows (ipad landscape)")_
+- **QUEST-20** A pack's Ref list of enemies may name its filters: each a kind (boss or not, area)
+  with its own choices, each choice a chip. The list stays one list; a pack that names none
+  reads as before. The chips are drawn above the list (QUEST-23). _(#458, the maintainer,
+  2026-12-24: "how about a filter under enemies instead, in case we want different filters later
+  like by area etc")_
+- **QUEST-21** An enemy's facts may say which choices of which filters it is in, several choices
+  of one filter allowed (met in two areas); a filter or choice the list doesn't declare, a
+  repeated id, or an area filter that starts on "here" with no choice naming a place is a problem
+  the pack check reports, never drawn as if it were fine. _(#458)_
+- **QUEST-22** A filter's choice may be held back by a condition (an area not reached), so below
+  the "Everything" spoiler setting it is not offered before then; a condition naming something the
+  pack doesn't declare is reported by the pack check. (QUEST-24 holds it back.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
+- **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All", then each
+  filter's choices, one row for each kind of filter. Choosing one narrows the list to the enemies in it;
+  choices of different kinds combine (both must hold), and "All" in a row clears that kind. The
+  choice is kept while the page is open, not after a reload. A filter whose area starts "here"
+  (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
+  There is no search box: buttons only (#523, the maintainer). When nothing is left the
+  list says why: which filters are on. The line of how many are "Not met yet" and "Not
+  tracked" (the whole list's, as it is without any chip) is drawn only while no chip is held; it is never counted from the chips. _(#458, the maintainer, 2026-12-24;
+  the lead's review: a whole list's number under a filtered one reads as a mistake)_
+- **QUEST-24** Below "Everything", a choice whose `revealWhen` is not met is not offered as a
+  chip, and one chosen before is let go when it is no longer offered. A filter no entry of the loaded file has a
+  value for (a list built before the filter existed) is not drawn and not held, so
+  `startsOnHere` cannot empty the list; "All" is the state of a filter not drawn. _(#458)_
+- **QUEST-40** A Ref section and a Ref entry may each carry a `when` (a condition), drawn only
+  while it holds: unmet, the entry or section is left out (a section left with no entry goes with
+  it) and out of every count. Unlike `revealWhen`, a spoiler setting never changes it: it says
+  which variant of a game an entry belongs to (Doom's How to Play in a Freedoom game), not how
+  safe it is to show. _(#243, sdk, the pack-boundary lens on DOOMREF-04)_
+- **QUEST-41** With no live state, or a `when` that reads unknown, the entry or section is drawn,
+  as a Ref without `when` is today (and as an unknown checklist `when` is drawn, ITEMS-43): only a
+  definite unmet leaves it out. _(#243)_
+- **QUEST-42** A `when` naming something the pack doesn't declare is reported by the pack check,
+  on a section and on an entry. _(#243)_
+- **QUEST-43** The Ref page draws what `when` leaves: a section or entry whose `when` is unmet is
+  not on the page. _(#243)_
+- **QUEST-44** A pack whose every Ref section a `when` leaves out offers no Reference page or tab
+  (with no state read, the page is offered as before). _(#243)_
+- **QUEST-45** An item named only by a Ref entry that `when` leaves out is not counted as shown
+  there: the Items list draws it (with no state read, as before). _(#243)_
+- **QUEST-46** `referenceNow` returns new sections and leaves the pack's own untouched. _(#243)_
+- **QUEST-47** Inventory reads the same entries: a slot's detail takes the first item guide or Ref
+  entry naming its item whose `when` is not unmet, and an entry a `when` leaves out takes no
+  part in it (a `when` on an item guide entry holds as on a Ref entry). _(#243)_
+
+## Filters on a Ref section written in the catalogue (#490)
+
+- **QUEST-60** A Ref section of the catalogue (`catalogue.reference`) may name `filters`, by the
+  same schema and limits as the enemy list's (QUEST-20), and each of its entries may say which
+  choices of which filters it is in (`filters`, as QUEST-21). A pack keeps one list, with a
+  "Bosses" choice, in place of two sections. A section that names none reads as before. _(#490,
+  the maintainer, 2026-12-24: "how about a filter under enemies instead")_
+- **QUEST-61** The schema refuses a section whose filters repeat an id, whose "start here" filter
+  has no choice naming a place, or whose entry names a filter or a choice the section doesn't
+  declare, or names filters when the section declares none; the message names the entry.
+- **QUEST-62** A Ref section with filters draws, above its rows, the same chips (buttons only, no search box) as
+  the enemy list (QUEST-23), from the same component, and narrows its rows the same way; when
+  nothing is left it says which filters are on.
+- **QUEST-63** The chips follow the spoiler rules of QUEST-24: below "Everything", a choice whose
+  `revealWhen` is not met is not offered. While a choice is held the "?" rows are left
+  out, as in the enemy list, so a chip never says how many hidden entries are in it; a chip
+  exists only for what a shown row is in; and "Nothing matches" is said when no shown row is left.
+
+## Filters on a phone, and a place held on its own (#523)
+
+- **QUEST-64** On a phone (600 px wide or less) each filter's choices take one line: the row
+  scrolls sideways instead of wrapping, and the choice held is scrolled into view. Tablets and
+  wider screens wrap as before. Both the enemy list and a Ref section with filters. _(#523)_
+- **QUEST-65** A pick of a choice in one filter lets go of a place another filter held only
+  because it "starts here" (the player's own place, never tapped); a place the player tapped stays,
+  and the pick of "All" lets go of nothing. So tapping "Bosses" in a place with no boss lists the
+  bosses, not "Nothing matches". The enemy list and a Ref section with filters read the same
+  rule. _(#523)_
+- **QUEST-66** The enemy list and a Ref section with filters draw no search box, only the chips
+  (#523, the maintainer). This replaces the search the criteria QUEST-23, 24, 62 and 63 once
+  named. _(#523)_
+
+## Ref's enemies as a grid of pictures (#533)
+
+- **QUEST-80** Ref's list of enemies, in every game, is a grid of pictures (QUEST-11) with the name
+  beneath each, as many columns as fit (about four on a phone); a long name takes two lines and
+  breaks between words. A held-back enemy draws no picture, as QUEST-10 says. _(#533, the
+  maintainer, 2026-12-25: "that layout for enemies looks much better than the rest")_
+- **QUEST-81** The facts of the tapped picture open right under the row it is in, as a full-width
+  row of the grid: the rows below move down, never the end of the list, never off screen. A mark
+  on the top edge points at the picture they belong to.
+- **QUEST-82** Tapping the open picture again closes the facts; tapping another moves them there;
+  one is open at a time (QUEST-17).
+- **QUEST-83** The tapped picture stays where it was under the finger: when closing or moving the
+  facts changes the height above it, the page scrolls by how far the picture moved.
+- **QUEST-84** An enemy with no picture built or none given is a tile with its name alone, never
+  a broken picture.
+- **QUEST-85** A list in which no shown enemy has a picture built stays the one-column list of
+  QUEST-19's rows.
+- **QUEST-86** The arrow keys move over the grid's pictures, Enter opens the focused one, Escape
+  closes the facts and returns to the picture they belonged to.
+- **QUEST-87** In the grid, an enemy the spoiler level holds back at level 2 is a "?" tile of the
+  same size, in its place, with no name and no picture; tapping it opens, under its row as
+  QUEST-81 says, the "?" and its Reveal, and once revealed it is drawn as any other. It is left
+  out while a chip is held (QUEST-63), and at level 1 the list is as QUEST-10
+  says: the met, and "More not met yet". The counts of QUEST-10 stay.
+- **QUEST-88** A slot section opens the details of a tapped slot as the enemy grid does (QUEST-81,
+  QUEST-83): a full-width row of the grid right under the tapped slot's row, a mark pointing at
+  the slot, the slot staying where it was; the "?" slot's Reveal opens there too. Both grids draw
+  the row with one component. (Its detail was below the whole grid until #533.)
+- **QUEST-89** Nothing of a held-back enemy or slot reaches the page's markup: a "?" tile, its
+  details and a "?" slot carry no name, no actor key (the name's slug) and no entry id in any
+  attribute, id or class, closed or open; they are named by their place in the grid. A slot
+  grid's details follow the columns the browser drew, as the enemy grid's do (QUEST-88). A name
+  of up to three lines is drawn whole under its picture, with an ellipsis after that.
+- **QUEST-90** A tile's name breaks at the tile's edge when one word is wider than the tile, as a
+  slot's name does, and ends in an ellipsis past three lines: never clipped with no sign.
+- **QUEST-91** The opened card names the enemy at its top, so a name cut on a small tile can be
+  read by touch; a "?" tile's card names nobody (QUEST-89).
+- **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
+  draws its enemies; a phone stays about four across. The details follow the columns drawn.
+- **QUEST-93** The tick or ring sits with the name, never over the picture's corner; the open tile
+  is outlined strongly, over its whole height.
+- **QUEST-94** Where "?" tiles show what is kept back, "Not met yet: N" is not said again; "Not
+  tracked: N" stays, as the tiles do not tell the two apart. The one-column list keeps both.
+  With a chip held the "?" tiles stay out (QUEST-63), so an unmet enemy is not marked as in "Bosses".
+- **QUEST-95** On a phone (under 700 px) the tick or ring is small and on the picture's corner, out
+  of the name's line, so an ordinary name stays whole ("Merman" with its tick on one line); on a
+  wider screen it stays beside the name (QUEST-93).

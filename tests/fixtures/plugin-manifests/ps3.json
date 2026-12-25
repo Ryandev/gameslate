@@ -1,9 +1,9 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.2.18",
+    "version": "0.2.20",
     "sdkApi": 5,
-    "minSdk": "0.23.0",
+    "minSdk": "0.33.0",
     "credits": [
         {
             "name": "Soulbrandt (JonathanDC64)",
@@ -142,6 +142,27 @@
                         "15.tpf",
                         "16.tpf"
                     ]
+                },
+                {
+                    "label": "Demon's Souls' param folder (the same disc): the enemies' health and souls for Ref",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                        "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/param"
+                    ],
+                    "partial": true,
+                    "files": [
+                        "gameparam/npcparam.param",
+                        "gameparam/speffectparam.param"
+                    ]
                 }
             ]
         }
@@ -151,10 +172,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "459949dbca05c790c84ad4cdc33294c2580c0361fad04e9f973c24fe7d4b450a"
+        "sha256": "6957e38d32a4f43c13bdcafe0c81cf901100bad0fa508e2ad260901b750c3b42"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "809f9fc3cc97adfa1e998a36b85104a1241f682f691017414d9c5ab40d0661d0"
+        "sha256": "2be1fa2fda6efad83a2d9bc270190072372ab7aaa057c789c0cb4eca95381729"
     }
 }

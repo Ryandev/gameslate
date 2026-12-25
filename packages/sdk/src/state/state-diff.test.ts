@@ -118,3 +118,65 @@ describe('diffGameState', () => {
         expect(diff({ locationId: 'b' }).patch).toEqual({});
     });
 });
+
+describe('MAP-115: an enemy that is hit, standing still', () => {
+    const hurt = (left: number, full?: number): Partial<GameState> => ({
+        enemies: [{ ...enemy, health: { left, full } }],
+    });
+    const from = (a: Partial<GameState>, b: Partial<GameState>) =>
+        diffGameState({ ...base, ...a }, { ...base, ...b });
+
+    it('reaches the phone as a live change', () => {
+        const d = from(hurt(100, 100), hurt(60, 100));
+        expect(d.patch.enemies).toEqual(hurt(60, 100).enemies);
+        expect(d).toMatchObject({ live: true, discrete: false });
+    });
+
+    it('is a live change when the full amount becomes known', () => {
+        expect(from(hurt(60), hurt(60, 100))).toMatchObject({ live: true, discrete: false });
+    });
+
+    it('is no change when it is the same', () => {
+        expect(from(hurt(60, 100), hurt(60, 100)).patch).toEqual({});
+    });
+
+    it('is a discrete change when an enemy becomes a boss', () => {
+        const d = from({}, { enemies: [{ ...enemy, boss: true }] });
+        expect(d).toMatchObject({ discrete: true });
+    });
+});
+
+describe('MAP-191: an enemy that stands still but is placed or named differently', () => {
+    const only = (e: { cell?: string; label?: string; headingDeg?: number }) => ({
+        enemies: [{ ...enemy, ...e }],
+    });
+    const from = (a: Partial<GameState>, b: Partial<GameState>) =>
+        diffGameState({ ...base, ...a }, { ...base, ...b });
+
+    it.each<[string, Partial<GameState>, Partial<GameState>]>([
+        ['another cell', only({ cell: 'a' }), only({ cell: 'b' })],
+        ['its cell gone', only({ cell: 'a' }), only({})],
+        ['a cell appearing', only({}), only({ cell: 'a' })],
+        ['another label', only({ label: 'Guard' }), only({ label: 'Captain' })],
+    ])('%s is a discrete change', (_name, a, b) => {
+        const d = from(a, b);
+        expect(d.patch.enemies).toEqual(b.enemies);
+        expect(d).toMatchObject({ discrete: true, live: false });
+    });
+
+    it.each<[string, Partial<GameState>, Partial<GameState>, boolean]>([
+        ['turned 90°', only({ headingDeg: 0 }), only({ headingDeg: 90 }), true],
+        ['facing appearing', only({}), only({ headingDeg: 90 }), true],
+        ['facing gone', only({ headingDeg: 90 }), only({}), true],
+        ['jitter 1°', only({ headingDeg: 0 }), only({ headingDeg: 1 }), false],
+        ['359° is 1° from 0°', only({ headingDeg: 0 }), only({ headingDeg: 359 }), false],
+    ])('facing: %s', (_name, a, b, patched) => {
+        const d = from(a, b);
+        expect('enemies' in d.patch).toBe(patched);
+        expect(d).toMatchObject({ discrete: false, live: patched });
+    });
+
+    it('the same cell is no change', () => {
+        expect(from(only({ cell: 'a' }), only({ cell: 'a' })).patch).toEqual({});
+    });
+});

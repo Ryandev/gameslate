@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cellViewFor, layerHidesCells, mapCellMarks, type MapCellRow } from './cells.js';
+import {
+    cellViewFor,
+    layerHidesCells,
+    mapCellMarks,
+    pinCellProblems,
+    type MapCellRow,
+} from './cells.js';
+import type { GameManifest } from '../registry.js';
 import type { SpoilerLevel } from '../spoilers.js';
 import type { GameState } from '../types.js';
 
@@ -45,6 +52,51 @@ describe('cellViewFor', () => {
     });
 });
 
+describe('MAP-170, MAP-171: a layer’s secret cells', () => {
+    const layer = {
+        secretWhen: { nook: { flag: 'wallBroken' } },
+        exploredWhen: { nook: { flag: 'seen' }, hall: { flag: 'seen' } },
+    };
+    const withFlags = (flags: Record<string, boolean>): GameState => ({ ...unread, flags });
+
+    it.each<[SpoilerLevel, 'shown' | 'masked' | 'withheld']>([
+        ['found', 'withheld'],
+        /* never the fog level 2 draws for a room not yet explored */
+        ['left', 'withheld'],
+        ['all', 'shown'],
+    ])('level %s: a shut cell is %s', (level, view) => {
+        expect(cellViewFor(layer, withFlags({ wallBroken: false }), level)('nook')).toBe(view);
+    });
+
+    it('stays out while the condition is not read, at every level but Everything', () => {
+        expect(cellViewFor(layer, unread, 'left')('nook')).toBe('withheld');
+        expect(cellViewFor(layer, null, 'found')('nook')).toBe('withheld');
+    });
+
+    it('opens once its condition holds, then follows exploredWhen', () => {
+        const open = withFlags({ wallBroken: true, seen: false });
+        expect(cellViewFor(layer, open, 'left')('nook')).toBe('masked');
+        expect(
+            cellViewFor(layer, withFlags({ wallBroken: true, seen: true }), 'left')('nook'),
+        ).toBe('shown');
+    });
+
+    it('leaves a cell it does not name as it was, with no exploredWhen at all', () => {
+        const only = { secretWhen: layer.secretWhen };
+        expect(cellViewFor(only, unread, 'left')('hall')).toBe('shown');
+        expect(cellViewFor(only, unread, 'left')(undefined)).toBe('shown');
+        expect(cellViewFor(only, unread, 'left')('nook')).toBe('withheld');
+    });
+
+    it('hides cells below Everything, so a picture holding the ground is not drawn', () => {
+        expect(layerHidesCells(only(), 'left')).toBe(true);
+        expect(layerHidesCells(only(), 'all')).toBe(false);
+    });
+    function only() {
+        return { secretWhen: layer.secretWhen };
+    }
+});
+
 /* MAP-29: which cells Map Options' "<list> left" marks, by the row's state and the level */
 describe('mapCellMarks', () => {
     const row = (
@@ -76,5 +128,47 @@ describe('mapCellMarks', () => {
                 ? 'kept back'
                 : 'none';
         expect(got).toBe(mark);
+    });
+});
+
+/* MAP-124: a pin's cell that its layer's exploredWhen doesn't name is a pack problem */
+describe('pinCellProblems', () => {
+    const pin = (id: string, cell?: string) => ({
+        id,
+        label: id.toUpperCase(),
+        world: [0, 0, 0],
+        ...(cell === undefined ? {} : { cell }),
+    });
+    const locations = (exploredWhen: object | undefined, landmarks: object[]) =>
+        ({
+            room: {
+                name: 'Room',
+                objectives: [],
+                map: { layers: [{ id: 'l', exploredWhen, landmarks }] },
+            },
+        }) as unknown as GameManifest['locations'];
+    const WHEN = { hall: { flag: 'a' }, tower: { flag: 'b' } };
+
+    it('passes pins naming a declared cell, or none', () => {
+        const all = [pin('a', 'hall'), pin('b', 'tower'), pin('c')];
+        expect(pinCellProblems('g', locations(WHEN, all))).toEqual([]);
+    });
+
+    it('names a mistyped cell: how many pins, and the first', () => {
+        const all = [pin('a', 'hall'), pin('b', 'towr'), pin('c', 'hal')];
+        const problems = pinCellProblems('g', locations(WHEN, all));
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch('g: 2 pin(s)');
+        expect(problems[0]).toMatch('"B" (b) names cell "towr" in room/l');
+    });
+
+    it('does not take an inherited property for a declared cell', () => {
+        expect(pinCellProblems('g', locations({}, [pin('a', 'toString')]))).toHaveLength(1);
+    });
+
+    it('reports a cell named on a layer with no exploredWhen', () => {
+        const problems = pinCellProblems('g', locations(undefined, [pin('a', 'hall')]));
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch('"A" (a) names cell "hall"');
     });
 });

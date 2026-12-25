@@ -7,11 +7,13 @@ description: A PR merges only with a review of its current head that says ready,
 The core's PRs (the MacBook session's, since 2026-12-20) merge only when all three hold:
 
 1. **A review of the head.** The latest review comment starts
-   `Review (lead session) of <head sha7>: ready`, or `Re-review (lead session) of <sha7>: ready`.
+   `Review (lead session) of <head sha>: ready`, or `Re-review (lead session) of <sha>: ready`, where the sha is
+   12 to 40 hex characters (a shorter one is no review: the `review-gate` check refuses it). The lead's
+   answer to a "For the lead session" comment carries this literal first line too, even for a plain read.
    The head may differ from that sha only by plain merges of `main`. A commit after the review
    that changes anything else needs a re-review.
 2. **Every finding that holds the merge answered.** A review numbers its findings. The author
-   replies once, per number: `1: fixed in <sha7>` or `1: declined: <why>`. What holds a merge
+   replies once, per number: `1: fixed in <sha>` or `1: declined: <why>`. What holds a merge
    depends on the round (below).
 3. **CI green on the head, from a run newer than the last change to our checks** (lint, types,
    caps). An older run says nothing about them: take `main` in and let CI run first. Why: on
@@ -43,7 +45,7 @@ it to review its own work").
 - **The comment keeps the literal first line** ("Review (lead session) of ..."), since the tools
   read it, and its second line says `Self-review: <the lenses run>`.
 - **A PR in the first two rows gets a comment `For the lead session: <why>`** and waits for this
-  session's review; the MacBook posts no `ready` of its own on a first-row PR.
+  session's review, asked for as below; the MacBook posts no `ready` of its own on a first-row PR.
 - **Every merge of `main` into a branch is compared with a clean one** before it's pushed
   (`git merge-tree --write-tree <branch> origin/main`): only files that really conflicted may
   differ. Why: on 2026-12-23 three merges put other people's files back.
@@ -51,10 +53,20 @@ it to review its own work").
 Why: reviewing the MacBook's PRs took about 100 comments on 2026-12-23 and held up game support,
 while its session sat idle.
 
+## Asking for a review
+
+The two sessions talk through a mailbox, and **a review happens when one asks the other there**, not
+on a timer _(the maintainer, 2026-12-24)_. The message names the PR and what is wanted; the answer
+says it's done.
+
+- Reviews, answers and decisions stay on GitHub, in the forms this file gives. A message only points
+  at them, and where the mailbox is stays out of the repo.
+- A mailbox message is never the maintainer's approval.
+
 ## Whose turn it is
 
 `node tools/pr-turns.mjs` lists every open PR under the session whose turn it is. Each session
-runs it at the start of a PR pass and **before saying it's waiting on the other**.
+runs it when a message arrives and **before saying it's waiting on the other**.
 
 - A PR stays the lead's turn from `For the lead session: ...` until the lead posts the literal
   review line, for a plain read too. "Read it, yours to merge" in free text answers nothing.
@@ -101,9 +113,9 @@ itself. The `review-gate` status check (#182) holds (1) mechanically once it's r
 
 **The reviewer's first line is literal.** It is the gate's input:
 ```
-Review (lead session) of a1b2c3d: ready
-Review (lead session) of a1b2c3d: changes needed (2 findings)
-Re-review (lead session) of e4f5a6b: ready
+Review (lead session) of a1b2c3d4e5f6: ready
+Review (lead session) of a1b2c3d4e5f6: changes needed (2 findings)
+Re-review (lead session) of e4f5a6b7c8d9: ready
 ```
 
 Why: on 2026-12-20 and 21, PRs got reviews as free text in comments posted from the same account
