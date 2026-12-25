@@ -8,7 +8,9 @@
  * topmost thing there is the hurt enemy itself (so the bar is wholly visible), that a boss is
  * above a hurt enemy, and that the player's arrow is the topmost thing at its own centre. No
  * screenshot is taken, so no baseline is touched.
- * Run `yarn build:web` first, then `node tools/ui-check-map-crowd.mjs`.
+ * It reads the BUILT stylesheet in packages/web/dist/assets, so it tests whatever was last built:
+ * run `yarn build:web` first, then `node tools/ui-check-map-crowd.mjs`. It exits non-zero, naming
+ * that command, when the built CSS is missing or older than packages/web/src/styles.css.
  */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,6 +21,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
+const SRC_CSS = path.join(ROOT, 'packages/web/src/styles.css');
 const W = 390;
 const H = 844;
 
@@ -38,6 +41,8 @@ const hurtB = { id: 'hurtB', label: 'Hurt B', ...at(250, 300), health: { left: 6
 const boss = { id: 'boss', label: 'Boss', ...at(200, 600), boss: true, health: { left: 500, full: 1000 } };
 const hurtC = { id: 'hurtC', label: 'Hurt C', ...at(215, 600 + 24), health: { left: 10, full: 100 } };
 const hurt = [hurtA, hurtB, boss, hurtC];
+/* a hurt enemy on the boss's exact spot, where the player's arrow will stand (its bar is not asked) */
+const under = { id: 'under', label: 'Under', ...at(200, 600), health: { left: 40, full: 100 } };
 
 /* unhurt enemies over each one's token and bar, then a grid over the whole map */
 const crowd = [];
@@ -56,7 +61,7 @@ for (const dx of [-6, 0, 6]) pin('g' + dx, 250 + dx, 300 + 22);
 for (const dx of [-6, 0, 6]) pin('h' + dx, 340 + dx, 100);
 
 export function crowdMarkup() {
-    const enemies = [...hurt, ...crowd];
+    const enemies = [...hurt, under, ...crowd];
     return renderToStaticMarkup(
         <MapMarkers view={view} npcs={[]} enemies={enemies} partners={[]} landmarks={pins} notes={[]}
             noteDraft={null} art={{ gameId: null, actors: undefined, icons: undefined, imageExt: 'png',
@@ -89,7 +94,7 @@ async function drawn() {
 function measure() {
     const top = (x, y) => document.elementsFromPoint(x, y)[0] ?? null;
     const bars = [...document.querySelectorAll('.map-landmark.kind-enemy')]
-        .filter(b => b.querySelector('.enemy-health'))
+        .filter(b => b.querySelector('.enemy-health') && !b.title.startsWith('Under'))
         .map(btn => {
             const r = btn.querySelector('.enemy-health').getBoundingClientRect();
             const hidden = [0.02, 0.25, 0.5, 0.75, 0.98]
@@ -103,7 +108,10 @@ function measure() {
     const bubbles = document.querySelectorAll('.map-cluster').length;
     const player = document.querySelector('.player-pin');
     const pr = player.getBoundingClientRect();
-    const t = top(pr.left + pr.width / 2, pr.top + pr.height / 2);
+    const cx = pr.left + pr.width / 2;
+    const cy = pr.top + pr.height / 2;
+    /* the real stacking: what the browser hits at the arrow's centre */
+    const t = document.elementFromPoint(cx, cy);
     /* the boss over the hurt enemy next to it: topmost where their tokens meet */
     const rank = label => {
         const b = [...document.querySelectorAll('.map-landmark')].find(e =>
@@ -114,16 +122,26 @@ function measure() {
     return {
         bars,
         bubbles,
-        playerOnTop: Boolean(t && player.contains(t)),
+        playerOnTop: t === player || Boolean(t && player.contains(t)),
         z: { hurt: rank('Hurt A'), boss: rank('Boss'), imp: rank('Imp') },
         pinZ: Number(window.getComputedStyle(document.querySelector('.map-cluster')).zIndex),
     };
 }
 
 async function main() {
-    const css = fs.readdirSync(ASSETS).find(f => f.endsWith('.css'));
-    if (!css) throw new Error('no built stylesheet: run `yarn build:web` first');
-    const sheet = fs.readFileSync(path.join(ASSETS, css), 'utf8');
+    const css = fs.existsSync(ASSETS) ? fs.readdirSync(ASSETS).find(f => f.endsWith('.css')) : null;
+    if (!css) {
+        console.error('ui-check-map-crowd: no built stylesheet; run `yarn build:web` first');
+        process.exit(1);
+    }
+    const built = path.join(ASSETS, css);
+    if (fs.statSync(built).mtimeMs < fs.statSync(SRC_CSS).mtimeMs) {
+        console.error(
+            'ui-check-map-crowd: the built stylesheet is older than packages/web/src/styles.css; run `yarn build:web` first',
+        );
+        process.exit(1);
+    }
+    const sheet = fs.readFileSync(built, 'utf8');
     const { crowdMarkup } = await drawn();
     const failures = [];
     const browser = await chromium.launch();
@@ -136,16 +154,19 @@ async function main() {
             <div class="fm-map-panel"><div class="map-stage" style="width:${W}px;height:${H}px">
             <div class="map-viewport">${crowdMarkup()}</div></div></div></body></html>`;
         await page.setContent(html);
-        /* the player's arrow stands on hurt A's token */
-        await page.evaluate(
-            ([x, y]) => {
-                const p = document.querySelector('.player-pin');
-                p.style.opacity = '1';
-                p.style.left = `${x - 13}px`;
-                p.style.top = `${y - 13}px`;
-            },
-            [120, 200],
-        );
+        /* the player's arrow stands on the boss's token, with a hurt enemy drawn on the same spot */
+        await page.evaluate(() => {
+            const b = [...document.querySelectorAll('.map-landmark')].find(e =>
+                e.title.startsWith('Boss'),
+            );
+            const r = b.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const y = r.top + r.height / 2;
+            const p = document.querySelector('.player-pin');
+            p.style.opacity = '1';
+            p.style.left = `${x - 13}px`;
+            p.style.top = `${y - 13}px`;
+        });
         m = await page.evaluate(measure);
         await page.close();
     } finally {
