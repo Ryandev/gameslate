@@ -80,11 +80,17 @@ export type MapsCode = z.infer<typeof MapsCodeSchema>;
 
 /** Whether a game's maps are built on the PC (`local-assets/<id>/manifest.json`), by the cog or
  * by `extract-assets`, and by which asset code. Unknown when the daemon couldn't tell: never shown
- * as "not built". */
+ * as "not built". `lastBuildFailed` is the build record's own word that the last run failed, so it
+ * outlives the job status (SETTINGS-140); left out otherwise, and by older daemons. */
 export const MapsBuiltSchema = z.discriminatedUnion('state', [
     /** `at`: when the last whole build finished (ISO 8601) */
-    z.object({ state: z.literal('built'), at: z.string().datetime(), code: MapsCodeSchema }),
-    z.object({ state: z.literal('none') }),
+    z.object({
+        state: z.literal('built'),
+        at: z.string().datetime(),
+        code: MapsCodeSchema,
+        lastBuildFailed: z.literal(true).optional(),
+    }),
+    z.object({ state: z.literal('none'), lastBuildFailed: z.literal(true).optional() }),
     /** `code`: null when the build record can't be read */
     z.object({
         state: z.literal('unknown'),
@@ -207,6 +213,9 @@ export const JobStatusSchema = z.object({
     notes: z.array(z.string()),
     failures: z.array(z.object({ label: z.string(), error: z.string() })),
     error: z.string().optional(),
+    /** maps from an earlier build stood when this one began (MAP-119): a failed build then says the
+     * maps shown are those, if it built none; absent for a daemon that doesn't say */
+    earlierMaps: z.boolean().optional(),
 });
 export type JobStatus = z.infer<typeof JobStatusSchema>;
 

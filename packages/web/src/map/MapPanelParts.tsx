@@ -1,3 +1,4 @@
+import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
 import { useBaseMap } from './useBaseMap.js';
 import { actorLabelToSlug, guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
@@ -94,7 +95,9 @@ export function MapChromeLayer({
                 place={p.place}
                 optionsOpen={p.optionsOpen}
                 onToggleOptions={p.onToggleOptions}
-            />
+            >
+                <MapStatusBars p={p} />
+            </MapTopBar>
             {p.optionsOpen && (
                 <MapOptionsPopover
                     options={mapOptions}

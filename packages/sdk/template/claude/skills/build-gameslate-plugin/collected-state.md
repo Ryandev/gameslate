@@ -252,3 +252,6 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   - Know a chest by the shape of its talk script; the rest are gifts, named by what they give.
   - Find every way the scripts write a flag first (Xenogears has four).
   - Read the save's copy of the record: the field's own is junk while a room loads.
+- **Two things can set one flag:** a bookcase in each of Symphony of the Night's castles sets the same
+  one, so the second's pin was named before the player had been near it. Ask for its own square of the
+  map too, and test every pin whose flag another shares (SOTN-57, 2026-12-24).

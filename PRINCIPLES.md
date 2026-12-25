@@ -25,12 +25,16 @@ own folder. On Windows it asks Windows for read-only access, and only to emulato
   (`vm_write`, `task_for_pid`) and anything under a `tests/` folder get past it. It reads
   `.ts .tsx .mts .cts .mjs .cjs .js .py .sh .ps1 .service .c .h` files and the extensionless
   scripts directly under `deploy/`. Reviewers check for the rest.
-- One exception, for developers: `gameslate drive` is a testing tool that comes in the same
-  command. It can press keys into a window, send RetroArch any command it takes, pause and resume a
+- One exception, for developers: `gameslate drive` is a testing tool built from the
+  repository. It can press keys into a window, send RetroArch any command it takes, pause and resume a
   program (`freeze` and `thaw`), change memory in an emulator it starts itself, and put a save
   into an emulator's own profile (`headless save-import`, and `attract --save`), to test a plugin.
-  It does not run unless you type it. We want it out of player builds
-  ([#337](https://github.com/Ryandev/gameslate/issues/337)).
+  It does not run unless you type it, and it is not in player builds: it is a separate file
+  (`gameslate-drive.mjs`) that player builds (the release packages, the tester zip, the installers
+  and the Windows launcher) leave out. The developer's deploy to the gaming PC ships it on purpose:
+  that is the developer's own test machine, and `gs-game` needs it
+  ([#337](https://github.com/Ryandev/gameslate/issues/337),
+  [a test holds it](tests/drive-not-in-player-build.test.ts)).
   Its code is [named in the test](tests/no-memory-writes.test.ts) as the one place allowed to.
 - On Linux, GameSlate starts your game itself, through a small wrapper, so it is allowed to read it.
   The wrapper starts the game; it does not write to it. Review holds that: the scan reads the

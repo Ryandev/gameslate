@@ -88,7 +88,7 @@
   many rows (ipad landscape)")_
 - **QUEST-20** A pack's Ref list of enemies may name its filters: each a kind (boss or not, area)
   with its own choices, each choice a chip. The list stays one list; a pack that names none
-  reads as before. (The chips are not built: the web half of #458.) _(#458, the maintainer,
+  reads as before. The chips are drawn above the list (QUEST-23). _(#458, the maintainer,
   2026-12-24: "how about a filter under enemies instead, in case we want different filters later
   like by area etc")_
 - **QUEST-21** An enemy's facts may say which choices of which filters it is in, several choices
@@ -97,5 +97,57 @@
   the pack check reports, never drawn as if it were fine. _(#458)_
 - **QUEST-22** A filter's choice may be held back by a condition (an area not reached), so below
   the "Everything" spoiler setting it is not offered before then; a condition naming something the
-  pack doesn't declare is reported by the pack check. (Holding it back in the app is not built:
-  the web half of #458.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
+  pack doesn't declare is reported by the pack check. (QUEST-24 holds it back.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
+- **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All", then each
+  filter's choices, one row for each kind of filter. Choosing one narrows the list to the enemies in it;
+  choices of different kinds combine (both must hold), and "All" in a row clears that kind. The
+  choice is kept while the page is open, not after a reload. A filter whose area starts "here"
+  (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
+  search box over the names the player may see narrows the list too. When nothing is left the
+  list says why: which filters and words are on. The line of how many are "Not met yet" and "Not
+  tracked" (the whole list's, as it is without any chip) is drawn only while no chip is held and
+  no search is typed; it is never counted from the chips. _(#458, the maintainer, 2026-12-24;
+  the lead's review: a whole list's number under a filtered one reads as a mistake)_
+- **QUEST-24** Below "Everything", a choice whose `revealWhen` is not met is not offered as a
+  chip, and one chosen before is let go when it is no longer offered; a search matches only names
+  the list would show (never a name it keeps back). A filter no entry of the loaded file has a
+  value for (a list built before the filter existed) is not drawn and not held, so
+  `startsOnHere` cannot empty the list; "All" is the state of a filter not drawn. _(#458)_
+- **QUEST-40** A Ref section and a Ref entry may each carry a `when` (a condition), drawn only
+  while it holds: unmet, the entry or section is left out (a section left with no entry goes with
+  it) and out of every count. Unlike `revealWhen`, a spoiler setting never changes it: it says
+  which variant of a game an entry belongs to (Doom's How to Play in a Freedoom game), not how
+  safe it is to show. _(#243, sdk, the pack-boundary lens on DOOMREF-04)_
+- **QUEST-41** With no live state, or a `when` that reads unknown, the entry or section is drawn,
+  as a Ref without `when` is today (and as an unknown checklist `when` is drawn, ITEMS-43): only a
+  definite unmet leaves it out. _(#243)_
+- **QUEST-42** A `when` naming something the pack doesn't declare is reported by the pack check,
+  on a section and on an entry. _(#243)_
+- **QUEST-43** The Ref page draws what `when` leaves: a section or entry whose `when` is unmet is
+  not on the page. _(#243)_
+- **QUEST-44** A pack whose every Ref section a `when` leaves out offers no Reference page or tab
+  (with no state read, the page is offered as before). _(#243)_
+- **QUEST-45** An item named only by a Ref entry that `when` leaves out is not counted as shown
+  there: the Items list draws it (with no state read, as before). _(#243)_
+- **QUEST-46** `referenceNow` returns new sections and leaves the pack's own untouched. _(#243)_
+- **QUEST-47** Inventory reads the same entries: a slot's detail takes the first item guide or Ref
+  entry naming its item whose `when` is not unmet, and an entry a `when` leaves out takes no
+  part in it (a `when` on an item guide entry holds as on a Ref entry). _(#243)_
+
+## Filters on a Ref section written in the catalogue (#490)
+
+- **QUEST-60** A Ref section of the catalogue (`catalogue.reference`) may name `filters`, by the
+  same schema and limits as the enemy list's (QUEST-20), and each of its entries may say which
+  choices of which filters it is in (`filters`, as QUEST-21). A pack keeps one list, with a
+  "Bosses" choice, in place of two sections. A section that names none reads as before. _(#490,
+  the maintainer, 2026-12-24: "how about a filter under enemies instead")_
+- **QUEST-61** The schema refuses a section whose filters repeat an id, whose "start here" filter
+  has no choice naming a place, or whose entry names a filter or a choice the section doesn't
+  declare, or names filters when the section declares none; the message names the entry.
+- **QUEST-62** A Ref section with filters draws, above its rows, the same chips and search box as
+  the enemy list (QUEST-23), from the same component, and narrows its rows the same way; when
+  nothing is left it says which filters and words are on.
+- **QUEST-63** The chips follow the spoiler rules of QUEST-24: below "Everything", a choice whose
+  `revealWhen` is not met is not offered; a search matches only rows the section would show. While a choice is held the "?" rows are left
+  out, as in the enemy list, so a chip never says how many hidden entries are in it; a chip
+  exists only for what a shown row is in; and "Nothing matches" is said when no shown row is left.

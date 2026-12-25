@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { CustomMapPin, MapLandmark } from '@gameslate/sdk';
 import { makePinKey } from '../ai/llm.js';
 import { deleteCustomPin, resetGamePins, setPinDone, upsertCustomPin } from '../map/pinState.js';
+import { nextSavedAt } from '../session/liveMessages.js';
 import type { LiveSession } from './useLiveSession.js';
 
 /**
@@ -34,8 +35,15 @@ export function useMapPins(live: LiveSession, flashToast: (msg: string) => void)
     const upsertPin = (pin: CustomMapPin) => {
         const gid = activeGameId();
         if (!gid) return;
-        live.updateCustomPins(all => upsertCustomPin(all, gid, pin));
-        send({ type: 'pin:custom:upsert', gameId: gid, pin });
+        const stamped = {
+            ...pin,
+            savedAt: nextSavedAt(
+                customPinsForGame.find(p => p.id === pin.id),
+                Date.now(),
+            ),
+        };
+        live.updateCustomPins(all => upsertCustomPin(all, gid, stamped));
+        send({ type: 'pin:custom:upsert', gameId: gid, pin: stamped });
         flashToast(`Saved note: ${pin.label}`);
     };
     const deletePin = (pinId: string) => {

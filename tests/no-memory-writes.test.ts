@@ -26,7 +26,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 /** Folders whose code is allowed to write to a running emulator, with why. Nothing else is. */
 export const ALLOWED: Readonly<Record<string, string>> = {
     'packages/drive/':
-        "the developer tool behind `gameslate drive`: it starts its own BizHawk or RetroArch and writes RAM through that emulator's own scripting (`--poke`), to test a plugin's reads. It is not part of what a player runs, but it ships in the same command today (#337 tracks that)",
+        "the developer tool behind `gameslate drive`: it starts its own BizHawk or RetroArch and writes RAM through that emulator's own scripting (`--poke`), to test a plugin's reads. It is not part of what a player runs: it builds to its own file, which no package lists (#337)",
 };
 
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|mjs|cjs|js|py|sh|ps1|service|c|h)$|^deploy\/[^/.]+$/;

@@ -18,57 +18,76 @@ export type Condition =
     /* state.difficulty: a difficulty, or a phase of a game's clock (MM `day_1`) */
     | { difficulty: string }
     | { variant: string }
+    /* a condition the pack's `conditions` table names, so a long chain is written once: the form
+     * a pack is written in. `resolveNamedConditions` replaces each with the named condition's own
+     * object where a catalogue loads, so `evaluate` and the rest never see one (NAMEDCOND-02) */
+    | { ref: string }
     | { all: Condition[] }
     | { any: Condition[] }
     | { not: Condition };
 
-/* Built once: z.lazy calls its getter on every parse, so a union built inside it was rebuilt for
- * each condition parsed, nested ones included. Reading SotN's map manifest held the daemon's
+function buildConditionSchema(allowRef: boolean): z.ZodType<Condition> {
+    let union: z.ZodType<Condition> | undefined;
+    const self: z.ZodType<Condition> = z.lazy(
+        () =>
+            (union ??= z.union([
+                z.object({ has: z.string().min(1) }).strict(),
+                z.object({ flag: z.string().min(1) }).strict(),
+                z
+                    .object({
+                        bit: z
+                            .object({
+                                set: z.string().min(1),
+                                index: z.number().int().nonnegative(),
+                                mask: z.number().int().min(1).max(255),
+                            })
+                            .strict(),
+                    })
+                    .strict(),
+                z
+                    .object({
+                        byte: z
+                            .object({
+                                set: z.string().min(1),
+                                index: z.number().int().nonnegative(),
+                                eq: z.number().int().min(0).max(255),
+                            })
+                            .strict(),
+                    })
+                    .strict(),
+                z
+                    .object({
+                        counter: z.string().min(1),
+                        gte: z.number().optional(),
+                        lte: z.number().optional(),
+                    })
+                    .strict(),
+                z.object({ mission: z.string().min(1) }).strict(),
+                z.object({ at: z.string().min(1) }).strict(),
+                z.object({ difficulty: z.string().min(1) }).strict(),
+                z.object({ variant: z.string().min(1) }).strict(),
+                /* never in a map file or an actor-notes file: they hold no table (NAMEDCOND-08) */
+                z
+                    .object({ ref: z.string().min(1) })
+                    .strict()
+                    .refine(() => allowRef, {
+                        message: 'a { ref } is only for a pack catalogue, which names conditions',
+                    }),
+                z.object({ all: z.array(self).min(1) }).strict(),
+                z.object({ any: z.array(self).min(1) }).strict(),
+                z.object({ not: self }).strict(),
+            ])),
+    );
+    return self;
+}
+
+/* Built once each: z.lazy calls its getter on every parse, so a union built inside it was rebuilt
+ * for each condition parsed, nested ones included. Reading SotN's map manifest held the daemon's
  * event loop for 1.4 s (profiled on the gaming PC, 2026-12-19). */
-let conditionUnion: z.ZodType<Condition> | undefined;
-export const ConditionSchema: z.ZodType<Condition> = z.lazy(
-    () =>
-        (conditionUnion ??= z.union([
-            z.object({ has: z.string().min(1) }).strict(),
-            z.object({ flag: z.string().min(1) }).strict(),
-            z
-                .object({
-                    bit: z
-                        .object({
-                            set: z.string().min(1),
-                            index: z.number().int().nonnegative(),
-                            mask: z.number().int().min(1).max(255),
-                        })
-                        .strict(),
-                })
-                .strict(),
-            z
-                .object({
-                    byte: z
-                        .object({
-                            set: z.string().min(1),
-                            index: z.number().int().nonnegative(),
-                            eq: z.number().int().min(0).max(255),
-                        })
-                        .strict(),
-                })
-                .strict(),
-            z
-                .object({
-                    counter: z.string().min(1),
-                    gte: z.number().optional(),
-                    lte: z.number().optional(),
-                })
-                .strict(),
-            z.object({ mission: z.string().min(1) }).strict(),
-            z.object({ at: z.string().min(1) }).strict(),
-            z.object({ difficulty: z.string().min(1) }).strict(),
-            z.object({ variant: z.string().min(1) }).strict(),
-            z.object({ all: z.array(ConditionSchema).min(1) }).strict(),
-            z.object({ any: z.array(ConditionSchema).min(1) }).strict(),
-            z.object({ not: ConditionSchema }).strict(),
-        ])),
-);
+/** A condition in a map, navigation or actor-notes file: no `{ ref }`, those files have no table. */
+export const ConditionSchema: z.ZodType<Condition> = buildConditionSchema(false);
+/** A condition in a pack's catalogue, where `{ ref }` names one of its `conditions`. */
+export const PackConditionSchema: z.ZodType<Condition> = buildConditionSchema(true);
 
 /**
  * `unknown` means the state needed to decide isn't streamed (an old bridge, an untracked flag
@@ -80,6 +99,9 @@ export type ConditionResult = 'met' | 'unmet' | 'unknown';
 export interface EvaluationContext {
     /** Resolves `{ mission }` conditions. Missing → those conditions are `unknown`. */
     missionStatus?: (missionId: string) => ConditionResult;
+    /** Results by condition object: a context is made for one state (`createEvaluationContext`),
+     * so a named condition that many gates share (`resolveNamedConditions`) is read once. */
+    shared?: Map<Condition, ConditionResult>;
 }
 
 function fromBoolean(value: boolean): ConditionResult {
@@ -172,6 +194,14 @@ export function evaluate(
 ): ConditionResult {
     const leaf = evaluateLeaf(cond, state, ctx);
     if (leaf !== null) return leaf;
+    const seen = ctx.shared?.get(cond);
+    if (seen !== undefined) return seen;
+    const result = evaluateCompound(cond, state, ctx);
+    ctx.shared?.set(cond, result);
+    return result;
+}
+
+function evaluateCompound(cond: Condition, state: GameState, ctx: EvaluationContext) {
     if ('all' in cond) return evaluateAll(cond.all, state, ctx);
     if ('any' in cond) return evaluateAny(cond.any, state, ctx);
     if ('not' in cond) return negate(evaluate(cond.not, state, ctx));

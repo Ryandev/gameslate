@@ -26,7 +26,7 @@ const browserClock: SettleClock = {
  * scroll then left the problem's row thousands of pixels below the screen). Stops once the row
  * has stayed put, inside the viewport, for SETTLE_STABLE_MS and SETTLE_STABLE_FRAMES frames; or
  * after SETTLE_LIMIT_MS; or at the player's first scroll, tap or key, so it never fights them.
- * A row that sits still off screen is not settled. Returns a function that stops it.
+ * A row that sits still off screen is not settled, and is scrolled to again (REPORTS-42). Returns a function that stops it.
  */
 export function settleIntoView(target: HTMLElement, clock: SettleClock = browserClock): () => void {
     const started = clock.now();
@@ -44,12 +44,18 @@ export function settleIntoView(target: HTMLElement, clock: SettleClock = browser
     const tick = () => {
         const at = clock.now();
         let rect = target.getBoundingClientRect();
-        if (rect.top !== lastTop) {
+        const offScreen = rect.top < 0 || rect.bottom > window.innerHeight;
+        if (rect.top !== lastTop || offScreen) {
+            const moved = rect.top !== lastTop;
             target.scrollIntoView({ block: 'center' });
             rect = target.getBoundingClientRect();
+            if (!moved && rect.top === lastTop) {
+                stillFrames++;
+            } else {
+                stableSince = at;
+                stillFrames = 0;
+            }
             lastTop = rect.top;
-            stableSince = at;
-            stillFrames = 0;
         } else {
             stillFrames++;
         }

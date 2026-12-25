@@ -31,9 +31,60 @@ export async function openSettings(page, section) {
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }
 
-/** Opens a panel by the app's name for it. */
-export async function openPanel(page, label) {
-    await page.click(`[data-panel-tab="${idOf(label)}"]`);
+/* How long a clicked tab has to become the current one: generous, since a loaded machine runs
+ * WebKit slowly (SHELL-42). */
+const TAB_OPEN_TIMEOUT_MS = 30_000;
+
+/** What the page shows of its tabs, read in the browser: the tab marked current, every tab
+ * rendered, and whether a "loading the pack" notice is still up (PackPending, SHELL-30). */
+const readTabState = () => ({
+    current:
+        document
+            .querySelector('[data-panel-tab][aria-current="page"]')
+            ?.getAttribute('data-panel-tab') ?? null,
+    tabs: [...document.querySelectorAll('[data-panel-tab]')].map(e =>
+        e.getAttribute('data-panel-tab'),
+    ),
+    packPending: document.querySelector('.pack-pending') !== null,
+});
+
+/** The words for a tab that didn't open: which tab is current instead, which are shown (usePanelNav
+ * moves to the first one when the open tab leaves the list as the pack arrives), and whether the
+ * pack had loaded (no pending notice; a Map in front shows none, so "yes" there is only likely). */
+export function tabFailureMessage(label, state) {
+    const current = state.current ?? 'none';
+    const shown = state.tabs.length > 0 ? state.tabs.join(', ') : 'none';
+    const loaded = state.packPending ? 'no' : 'yes';
+    return `${label} tab didn't open (current tab: ${current}; tabs shown: ${shown}; pack loaded: ${loaded})`;
+}
+
+/** Opens a panel by the app's name for it, and waits until that tab is the current one (the app
+ * marks it aria-current="page"): a click that returned at once let a check measure the Map
+ * where Inventory should have been (#169, SHELL-42). */
+export async function openPanel(page, label, options = {}) {
+    const timeoutMs = options.timeoutMs ?? TAB_OPEN_TIMEOUT_MS;
+    const tab = `[data-panel-tab="${idOf(label)}"]`;
+    /* one deadline for the click and the wait, so a tab that never renders fails within timeoutMs */
+    const deadline = Date.now() + timeoutMs;
+    const remaining = () => Math.max(1, deadline - Date.now());
+    try {
+        await page.click(tab, { timeout: remaining() });
+        await page.waitForSelector(`${tab}[aria-current="page"]`, { timeout: remaining() });
+    } catch (cause) {
+        /* only a timeout means the tab didn't open; anything else (a closed page, a bad selector)
+         * is not that story and goes up unchanged */
+        const timedOut =
+            cause instanceof Error &&
+            (cause.name === 'TimeoutError' || cause.message.includes('Timeout'));
+        if (!timedOut) throw cause;
+        let message = `${label} tab didn't open`;
+        try {
+            message = tabFailureMessage(label, await page.evaluate(readTabState));
+        } catch {
+            /* the page is gone too: the short message stands */
+        }
+        throw new Error(message, { cause });
+    }
 }
 
 /*

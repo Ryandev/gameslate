@@ -18,7 +18,7 @@ function pinButton(over: Partial<Parameters<typeof MapPinButton>[0]> = {}) {
             top="20%"
             tokenUrl={null}
             isSpotlighted={false}
-            done={{ done: false, auto: false }}
+            done={{ done: false, auto: false, manual: false }}
             doneWord="Opened"
             onOpen={onOpen}
             {...over}
@@ -53,19 +53,32 @@ describe('a map pin', () => {
         ["the game's token", { tokenUrl: '/local-assets/g/icons/key.webp' }],
         ['a glyph', { glyph: { glyph: 'key', role: 'item' } }],
     ] as const)('%s carries the done tick on the token', (_name, over) => {
-        const { container } = pinButton({ ...over, done: { done: true, auto: false } });
+        const { container } = pinButton({
+            ...over,
+            done: { done: true, auto: false, manual: true },
+        });
         expect(container.querySelector('.token-done-pip svg')).not.toBeNull();
     });
 
     it.each([
         [
             'not done: it offers its options',
-            { done: false, auto: false },
+            { done: false, auto: false, manual: false },
             'Tap for options: blue key',
             false,
         ],
-        ['ticked off by the player', { done: true, auto: false }, 'blue key (Done)', true],
-        ['done by the game itself', { done: true, auto: true }, 'blue key (Opened)', true],
+        [
+            'ticked off by the player',
+            { done: true, auto: false, manual: true },
+            'blue key (Done)',
+            true,
+        ],
+        [
+            'done by the game itself',
+            { done: true, auto: true, manual: false },
+            'blue key (Opened)',
+            true,
+        ],
     ] as const)('%s', (_name, done, title, ticked) => {
         const { button } = pinButton({ done });
         expect(button.title).toBe(title);
@@ -73,8 +86,16 @@ describe('a map pin', () => {
         expect(button.querySelector('svg') !== null).toBe(ticked);
     });
 
+    it('MAP-190: a pin ticked by hand and by the game says Done, as its card does', () => {
+        const { button } = pinButton({ done: { done: true, auto: true, manual: true } });
+        expect(button.title).toBe('blue key (Done)');
+    });
+
     it("MAP-48: the game's tick reads as the pack's word for the pin", () => {
-        const { button } = pinButton({ done: { done: true, auto: true }, doneWord: 'Collected' });
+        const { button } = pinButton({
+            done: { done: true, auto: true, manual: false },
+            doneWord: 'Collected',
+        });
         expect(button.title).toBe('blue key (Collected)');
     });
 

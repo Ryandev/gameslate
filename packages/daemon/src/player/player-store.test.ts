@@ -98,6 +98,33 @@ describe('PlayerStore', () => {
         expect(fs.readFileSync(`${file}.over-cap.1`, 'utf8')).toBe(over('b'));
     });
 
+    it.each(['completed-pins.json', 'custom-pins.json'])(
+        'NETWORK-29: a %s that cannot be parsed is kept beside itself before a save writes over it',
+        name => {
+            fresh();
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const file = path.join(dir, name);
+            fs.writeFileSync(file, '{"g":["a",');
+            const store = new PlayerStore(dir);
+            expect(store.completedPins).toEqual({});
+            expect(store.customPins).toEqual({});
+            expect(fs.readFileSync(`${file}.unreadable`, 'utf8')).toBe('{"g":["a",');
+            expect(warn.mock.calls.flat().join('\n')).toContain('.unreadable');
+            /* the same bytes are not kept twice; a different file goes to .1 */
+            new PlayerStore(dir);
+            expect(fs.existsSync(`${file}.unreadable.1`)).toBe(false);
+            fs.writeFileSync(file, '[1]');
+            new PlayerStore(dir);
+            expect(fs.readFileSync(`${file}.unreadable`, 'utf8')).toBe('{"g":["a",');
+            expect(fs.readFileSync(`${file}.unreadable.1`, 'utf8')).toBe('[1]');
+        },
+    );
+
+    it('NETWORK-29: a first run, with no pins file, keeps nothing', () => {
+        fresh();
+        expect(fs.readdirSync(dir)).toEqual([]);
+    });
+
     it('writes owner-only files', () => {
         fresh().setCustomPins({});
         expect(fs.statSync(path.join(dir, 'custom-pins.json')).mode & 0o777).toBe(0o600);

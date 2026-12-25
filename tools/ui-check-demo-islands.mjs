@@ -10,6 +10,8 @@
  * they are built (or none after). Run by tools/ui-check-demo-page.mjs.
  */
 
+import { openPanel } from './ui-check-nav.mjs';
+
 /* about 3 MB a second: the 28.8 MB WAD takes some ten seconds, each piece of it seen arriving */
 const THROUGHPUT_BYTES_PER_S = 3_000_000;
 const SAMPLE_MS = 200;
@@ -86,7 +88,7 @@ function throttle(cdp, on) {
 
 /* Inventory while the map builds: its live values and names, and any pictures */
 async function readInventory(page) {
-    await page.click('[data-panel-tab="inventory"]');
+    await openPanel(page, 'Inventory');
     await page.waitForTimeout(500);
     const inventory = await page.evaluate(() => ({
         values: document.querySelectorAll('#app main .counter-val').length,
@@ -94,7 +96,7 @@ async function readInventory(page) {
         pictures: document.querySelectorAll('#app main img').length,
         mapBuilding: document.querySelector('[data-testid=map-build-progress]') !== null,
     }));
-    await page.click('[data-panel-tab="map"]');
+    await openPanel(page, 'Map');
     return inventory;
 }
 
@@ -240,12 +242,12 @@ export async function checkIslands(page, expect) {
     expectBytesRising(seen, expect);
     expectIslands(seen, inventory, expect);
     /* after the build, the pictures and the map come in place */
-    await page.click('[data-panel-tab="inventory"]');
+    await openPanel(page, 'Inventory');
     expect(
         await appears(page, () => document.querySelectorAll('#app main img').length > 0),
         'DEMO-37: after the build Inventory still has no pictures',
     );
-    await page.click('[data-panel-tab="map"]');
+    await openPanel(page, 'Map');
     expect(
         await appears(page, () => document.querySelector('#app .map-stage') !== null),
         'DEMO-37: after the build the Map does not show the map',

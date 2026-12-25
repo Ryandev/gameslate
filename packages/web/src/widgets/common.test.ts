@@ -1,7 +1,7 @@
 import type { PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { packData } from '../testing/fixtures.js';
-import { itemsShownElsewhere, makeIconUrl, packOffersPanel } from './common.js';
+import { packData, state } from '../testing/fixtures.js';
+import { itemsShownElsewhere, makeIconUrl, packHasReference, packOffersPanel } from './common.js';
 
 function pack(over: Partial<PackData> = {}, referenceSections = 0): PackData {
     return {
@@ -115,5 +115,41 @@ describe("the items Items' own list leaves out, as another part of the guide sho
             'hover_boots',
             'sword',
         ]);
+    });
+});
+
+describe('a Ref entry that when hides (QUEST-44, QUEST-45)', () => {
+    const hidden = { not: { has: 'pistol' } } as const;
+    const withWhen = () =>
+        packData({
+            items: ['pistol', 'stone', 'map'].map(id => ({ id, label: id })),
+            reference: [
+                {
+                    id: 'quest',
+                    title: 'Quest',
+                    entries: [
+                        { id: 'stone-entry', title: 'Stone', item: 'stone', when: hidden },
+                        { id: 'temple', title: 'Temple', revealWhen: { has: 'map' }, when: hidden },
+                    ],
+                },
+            ],
+        });
+    const held = state({ inventory: ['pistol'] });
+
+    it('QUEST-45: an item named only by a hidden entry is not shown elsewhere', () => {
+        const { catalogue } = withWhen();
+        expect([...itemsShownElsewhere(catalogue, held)]).toEqual([]);
+    });
+    it('QUEST-45: it is shown elsewhere while the entry is drawn, or with no state', () => {
+        const { catalogue } = withWhen();
+        expect([...itemsShownElsewhere(catalogue, state())].sort()).toEqual(['map', 'stone']);
+        expect([...itemsShownElsewhere(catalogue, null)].sort()).toEqual(['map', 'stone']);
+    });
+    it('QUEST-44: the pack offers no Reference when every section is hidden', () => {
+        const p = withWhen();
+        expect(packHasReference(p, false, held)).toBe(false);
+        expect(packOffersPanel(p, 'reference', false, held)).toBe(false);
+        expect(packHasReference(p, false, state())).toBe(true);
+        expect(packHasReference(p, false, null)).toBe(true);
     });
 });
