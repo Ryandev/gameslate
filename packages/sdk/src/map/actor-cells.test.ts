@@ -57,6 +57,7 @@ describe('MAP-151: an actor in a cell the level hides is left out', () => {
     it('leaves out the unexplored cell\'s actor at "Only what I\'ve found"', () => {
         expect(ids(actorsInDrawnCells(actors, [layer], base, 'found'))).toEqual([
             'hall-guard',
+            'nowhere',
             'uncelled',
         ]);
     });
@@ -112,26 +113,25 @@ describe('MAP-152: what the chat is told leaves the same actors out', () => {
     });
 });
 
-describe('MAP-151: a cell no layer names stays hidden at "Only what I\'ve found"', () => {
-    const typo = actor('typo', { cell: 'boss_room' });
-    it('leaves it out unless hurt, and not while no layer hides cells', () => {
-        expect(actorsInDrawnCells([typo], [layer], base, 'found')).toEqual([]);
-        const hurt = actor('hurt', { cell: 'boss_room', health: { left: 1, full: 9 } });
-        expect(actorsInDrawnCells([hurt], [layer], base, 'found')).toEqual([hurt]);
-        expect(actorsInDrawnCells([typo], [{}], base, 'found')).toEqual([typo]);
-        expect(actorsInDrawnCells([typo], [layer], base, 'left')).toEqual([typo]);
+describe("MAP-151: a cell no layer names is drawn, as a pin's is", () => {
+    it('draws it at every level, with or without a layer that hides cells', () => {
+        const typo = actor('typo', { cell: 'boss_room' });
+        for (const level of ['found', 'left', 'all'] as const) {
+            expect(actorsInDrawnCells([typo], [layer], base, level)).toEqual([typo]);
+            expect(actorsInDrawnCells([typo], [{}], base, level)).toEqual([typo]);
+        }
     });
 });
 
 describe('MAP-153: a cell no layer names is said once on the PC', () => {
-    it('logs it once under gameslate:map, and leaves the actor out', () => {
+    it('logs it once under gameslate:map, and draws the actor', () => {
         const lines: string[] = [];
         const before = debug.log;
         debug.log = (...args: unknown[]) => void lines.push(args.join(' '));
         debug.enable('gameslate:map');
         try {
             const a = [actor('x', { cell: 'dungeon-9' })];
-            expect(actorsInDrawnCells(a, [layer], base, 'found')).toEqual([]);
+            expect(actorsInDrawnCells(a, [layer], base, 'found')).toEqual(a);
             actorsInDrawnCells(a, [layer], base, 'found');
             expect(lines.filter(l => l.includes('dungeon-9'))).toHaveLength(1);
             /* a layer that hides no cells has no cell to name: nothing to say */

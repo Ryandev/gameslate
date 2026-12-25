@@ -66,14 +66,10 @@ describe('MAP-151: the Map draws a live actor by its cell', () => {
         const titles = drawnActors('found', enemies, npcs);
         expect(has(titles, 'ghoul in a')).toBe(true);
         expect(has(titles, 'ghoul loose')).toBe(true);
-        expect(has(titles, 'ghoul cellar')).toBe(false);
+        expect(has(titles, 'ghoul cellar')).toBe(true);
         expect(has(titles, 'baker in a')).toBe(true);
         expect(has(titles, 'ghoul in b')).toBe(false);
         expect(has(titles, 'baker in b')).toBe(false);
-    });
-
-    it('MAP-151: a cell no layer names (a typo) is left out at "Only what I\'ve found" only', () => {
-        expect(has(drawnActors('left', enemies), 'ghoul cellar')).toBe(true);
     });
 
     it('still draws an enemy the player has hurt', () => {
@@ -114,11 +110,9 @@ describe('MAP-153: the boss bar follows MAP-151', () => {
     };
 
     it('gives a full-health boss in a cell not explored no bar, and the level bar stays', () => {
-        for (const cell of ['b', 'boss_room']) {
-            const c = bars('found', [bossIn(cell)]);
-            expect(c.querySelector('.boss-bar')).toBeNull();
-            expect(c.querySelector('.level-bar')).not.toBeNull();
-        }
+        const c = bars('found', [bossIn('b')]);
+        expect(c.querySelector('.boss-bar')).toBeNull();
+        expect(c.querySelector('.level-bar')).not.toBeNull();
     });
 
     it('gives one a bar when explored, hurt, or at the other two levels', () => {
