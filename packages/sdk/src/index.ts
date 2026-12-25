@@ -12,6 +12,8 @@ export * from './catalogue/resolve-named-conditions.js';
 export * from './count-repeats.js';
 export * from './counter-opens.js';
 export * from './guide.js';
+export * from './pads/index.js';
+export * from './ref-pad.js';
 export * from './facts.js';
 export * from './mission-labels.js';
 export * from './status.js';
