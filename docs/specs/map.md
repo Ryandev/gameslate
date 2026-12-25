@@ -824,9 +824,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
   such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
 - **MAP-310** A Map opened on a place the player isn't in (ITEMS-76) names that place in its
-  corner as always, and under it has one control, a button "Back to <the player's place>" (its
-  label says where the player is; no separate line). It draws no player marker, no walked trail
-  and no route or waypoint. _(#565 item 4)_
+  corner as always, and in the same row as the name has one control, a button "Back" (its name for
+  screen readers is "Back to <the player's place>"), so it covers no pin or area name. It draws no
+  player marker, no walked trail and no route or waypoint. _(#565 item 4)_
 - **MAP-311** On such a Map, Follow brings the player's own place back (as the button back does),
   clears the highlight, and the Map is the player's again, with Follow as it was before "Show on
   map": on if it was on, off if it was off. The place shown is otherwise kept until then, through

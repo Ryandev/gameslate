@@ -386,7 +386,10 @@ describe('MapSlot', () => {
             ],
         };
     };
-    const slot = (flags: Record<string, boolean>) => {
+    const slot = (
+        flags: Record<string, boolean>,
+        followMemo = { now: { current: false }, resume: { current: false } },
+    ) => {
         vi.stubGlobal(
             'fetch',
             vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
@@ -433,7 +436,7 @@ describe('MapSlot', () => {
             collectibleLoad: { status: 'idle', bySet: {} },
             manifest: null,
             shell: {
-                followMemo: { now: { current: false }, resume: { current: false } },
+                followMemo,
                 cellFocus: null,
                 leaveCellFocus: noop,
                 markCellFocusApplied: noop,
@@ -452,5 +455,12 @@ describe('MapSlot', () => {
     it('SPOILERS-40: lists a floor gated on a mission once the mission is done, and not before', () => {
         expect(slot({ rescued: true })).toEqual(['Main stage', 'Secret stage', 'Last stage']);
         expect(slot({ rescued: false })).toEqual(['Main stage', 'Last stage']);
+    });
+
+    it('MAP-311: the Map slot hands the panel the Follow memory: one on arrival comes on', () => {
+        const memo = { now: { current: false }, resume: { current: true } };
+        const names = slot({ rescued: true }, memo);
+        expect(names.length).toBeGreaterThan(0);
+        expect(memo.resume.current).toBe(false);
     });
 });

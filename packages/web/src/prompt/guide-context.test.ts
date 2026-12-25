@@ -1,8 +1,7 @@
-import type { Catalogue, GameManifest, MapLandmark } from '@gameslate/sdk';
+import type { Catalogue, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { guideContext, type GuideContextDeps } from './guide-context.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
-import { scopeAt } from '../testing/spoilers.js';
 
 const catalogue: Catalogue = {
     items: [
@@ -91,7 +90,7 @@ describe('guideContext', () => {
 
     describe('ITEMS-75, ITEMS-76: a pin on another area the player may open', () => {
         const lab = pin('lab_chest');
-        const shown: [string, MapLandmark][] = [];
+        const shown: [string, MapLandmark, string][] = [];
         const elsewhere = (over: Partial<GuideContextDeps> = {}) =>
             guideContext(
                 deps({
@@ -100,15 +99,15 @@ describe('guideContext', () => {
                         lab: { name: 'Alchemy Laboratory', map: oneLayerMap([lab]) },
                         crypt: { name: 'Crypt' },
                     },
-                    showInArea: (id, lm) => shown.push([id, lm]),
+                    showInArea: (id, lm, layerId) => shown.push([id, lm, layerId]),
                     ...over,
                 }),
             );
 
-        it('hands back the opener of that area on its pin', () => {
+        it('ITEMS-75: hands back the opener of that area, on the floor that holds its pin, whether or not the player has been there', () => {
             shown.length = 0;
             elsewhere().otherArea?.('lab_chest', 'lab')?.();
-            expect(shown).toEqual([['lab', lab]]);
+            expect(shown).toEqual([['lab', lab, 'f1']]);
         });
 
         it.each<[string, Partial<GuideContextDeps>, string, string]>([
@@ -119,29 +118,6 @@ describe('guideContext', () => {
             ['no way to open an area', { showInArea: undefined }, 'lab', 'lab_chest'],
         ])('none for %s', (_, over, locationId, pinId) => {
             expect(elsewhere(over).otherArea?.(pinId, locationId) ?? null).toBeNull();
-        });
-
-        it('SPOILERS-12: none for an area the setting keeps back, one once visited or at "Everything"', () => {
-            const manifest: GameManifest = {
-                schemaVersion: 1,
-                gameId: 'g',
-                requiresStateSchema: 2,
-                title: 'G',
-                capabilities: ['location'],
-                locations: { lab: { name: 'Alchemy Laboratory' } },
-                items: {},
-            };
-            const at = (level: 'found' | 'all', visited: string[]) =>
-                elsewhere({
-                    spoilers: scopeAt(level, {
-                        state: state({ locationId: 'deku_tree' }),
-                        manifest,
-                        visited,
-                    }),
-                }).otherArea?.('lab_chest', 'lab') ?? null;
-            expect(at('found', [])).toBeNull();
-            expect(at('found', ['lab'])).not.toBeNull();
-            expect(at('all', [])).not.toBeNull();
         });
     });
 });

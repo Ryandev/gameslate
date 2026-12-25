@@ -1,11 +1,5 @@
 import { useMemo } from 'react';
-import type {
-    GameManifest,
-    GameState,
-    MapLandmark,
-    MapTrail,
-    SpotlightTarget,
-} from '@gameslate/sdk';
+import type { GameManifest, GameState, MapLandmark, SpotlightTarget } from '@gameslate/sdk';
 import { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { AppModel } from './useAppModel.js';
@@ -20,6 +14,8 @@ export interface ViewedArea {
     locationId: string;
     /** whether the Map was following the player when it was left (MAP-311) */
     wasFollowing: boolean;
+    /** the floor that holds the pin, which the map opens on */
+    layerId?: string;
 }
 
 export interface ViewedAreaDeps {
@@ -43,6 +39,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
     const { gameId, gameState, manifest, viewedArea, setViewedArea, showSpotlight } = d;
     const { resumeFollow } = d;
     const wasFollowing = viewedArea?.wasFollowing ?? false;
+    const layerId = viewedArea?.layerId;
     const id = viewedArea?.gameId === gameId ? viewedArea?.locationId : undefined;
     const area = id !== undefined && id !== gameState?.locationId ? manifest?.locations[id] : null;
     const difficulty = gameState?.difficulty;
@@ -54,11 +51,19 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
         [manifest, id, area, difficulty],
     );
     return useMemo(() => {
+        const back = {
+            label: `Back to ${d.hereName}`,
+            onClick: () => {
+                resumeFollow.current = wasFollowing;
+                setViewedArea(null);
+                showSpotlight(null);
+            },
+        };
         if (id === undefined || !area?.map) return null;
         return {
             locationId: id,
             mapConfig: area.map,
-            place: { title: area.name },
+            place: { title: area.name, back },
             /* nothing of the player's own place: not their marker, trail, route or what's around them */
             gameState: gameState && {
                 ...gameState,
@@ -76,14 +81,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             customPinsForLocation: [],
             activeObjectives: objectives,
             activeObjectiveIds: new Set(objectives.map(o => o.id)),
-            viewing: {
-                hereName: d.hereName,
-                onBack: () => {
-                    resumeFollow.current = wasFollowing;
-                    setViewedArea(null);
-                    showSpotlight(null);
-                },
-            },
+            viewing: { hereName: d.hereName, onBack: back.onClick, layerId },
         };
     }, [
         id,
@@ -95,23 +93,30 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
         showSpotlight,
         resumeFollow,
         wasFollowing,
+        layerId,
     ]);
 }
 
 /** "Show on map" for a pin of another area: asks for the area, highlights the pin there (no route
- * is drawn, and one for the player's own place is cleared), and brings the Map up. */
+ * is drawn: the Map shows none while another place is shown, and the player's own route is left
+ * alone, since clearing it goes through the daemon, whose echo of the clear wipes the pin's
+ * highlight), and brings the Map up. */
 export function showAreaPin(
     d: Pick<ViewedAreaDeps, 'gameId' | 'setViewedArea' | 'showSpotlight'> & {
         setActivePanel: (panel: PanelId) => void;
-        broadcastTrail: (trail: MapTrail | null) => void;
         /** whether the Map is following the player now */
         followNow: { current: boolean };
     },
     locationId: string,
     lm: MapLandmark,
+    layerId: string,
 ): void {
-    d.setViewedArea({ gameId: d.gameId, locationId, wasFollowing: d.followNow.current });
-    d.broadcastTrail(null);
+    d.setViewedArea({
+        gameId: d.gameId,
+        locationId,
+        wasFollowing: d.followNow.current,
+        layerId,
+    });
     d.showSpotlight({ landmarkId: lm.id, label: lm.label });
     d.setActivePanel('map');
 }

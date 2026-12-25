@@ -18,18 +18,20 @@ describe('MapPanel viewing another place', () => {
     });
 
     const viewing = (back: () => void) => ({ hereName: 'Save Room', onBack: back });
+    const place = (back: () => void) => ({
+        title: 'Alchemy Laboratory',
+        back: { label: 'Back to Save Room', onClick: back },
+    });
 
-    it("MAP-310: offers one way back, named for the player's place, under the place's own name", () => {
+    it("MAP-310: offers one way back, named for the player's place, beside the place's own name", () => {
         const back = vi.fn();
-        const r = render(
-            <MapPanel
-                {...props({ place: { title: 'Alchemy Laboratory' }, viewing: viewing(back) })}
-            />,
-        );
+        const r = render(<MapPanel {...props({ place: place(back), viewing: viewing(back) })} />);
         expect(r.text()).toContain('Alchemy Laboratory');
         expect(r.text()).not.toContain("You're in");
         expect(r.container.querySelectorAll('.map-viewing')).toHaveLength(1);
-        r.click(r.button('Back to Save Room'));
+        const button = r.container.querySelector<HTMLButtonElement>('.map-viewing');
+        expect(button?.getAttribute('aria-label')).toBe('Back to Save Room');
+        r.click(button ?? undefined);
         expect(back).toHaveBeenCalledTimes(1);
     });
 

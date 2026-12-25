@@ -156,6 +156,27 @@ export function CameraTools(props: CameraToolsProps) {
     );
 }
 
+/** The place's name, and beside it, on a place the player isn't in, the way back (MAP-310): in the
+ * name's row, so it covers no pin. */
+function PlaceWithBack({ title, back }: { title: string; back: Place['back'] }) {
+    return (
+        <>
+            <PlaceCaption title={title} />
+            {back && (
+                <button
+                    type="button"
+                    className="map-nav-retry map-viewing"
+                    aria-label={back.label}
+                    title={back.label}
+                    onClick={back.onClick}
+                >
+                    Back
+                </button>
+            )}
+        </>
+    );
+}
+
 /** Floor tabs, Note and Nudge; in single-panel mode also the panel options and settings. */
 export function MapTopBar(props: {
     floors: readonly MapLayer[];
@@ -176,7 +197,7 @@ export function MapTopBar(props: {
      * over it (MAP-37); else the place's own name, a lone floor's only name on the map */
     const shown = props.floors.find(f => f.id === props.activeFloorId);
     const captionTitle = (hasFloorButtons && shown && levelAbove(shown)) || props.place.title;
-    const placeCaption = <PlaceCaption title={captionTitle} />;
+    const placeCaption = <PlaceWithBack title={captionTitle} back={props.place.back} />;
     return (
         <div className={`map-bar-top ${hasFloorButtons ? '' : 'has-place-in-corner'}`}>
             <div className="map-floors-and-place">

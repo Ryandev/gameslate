@@ -19,19 +19,18 @@ export function guideFor(m: AppModel): GuideContext {
         gameState: m.gameState,
         locMap: m.locMap,
         locationNames: m.manifest?.locations,
-        spoilers: m.spoilers.scope,
-        showInArea: (locationId, lm) =>
+        showInArea: (locationId, lm, layerId) =>
             showAreaPin(
                 {
                     gameId: m.gameId,
                     setViewedArea: m.shell.setViewedArea,
                     showSpotlight: m.live.showSpotlight,
-                    broadcastTrail: m.live.broadcastTrail,
                     setActivePanel: m.setActivePanel,
                     followNow: m.shell.followMemo.now,
                 },
                 locationId,
                 lm,
+                layerId,
             ),
         routeTo: m.way.plotRouteToLandmark,
         ask: prompt => {
@@ -77,7 +76,8 @@ export function tabTitlesOf(m: AppModel, live: boolean): Partial<Record<PanelId,
 }
 
 /** The place shown, as the map's corner names it. */
-export type Place = { title: string };
+/** `back`: set while the map shows another place than the player's: the way back (MAP-310) */
+export type Place = { title: string; back?: { label: string; onClick: () => void } };
 
 /**
  * The age, form or act to show with the meters, or '' when the pack's status strip, shown above

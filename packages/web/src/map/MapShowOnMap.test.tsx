@@ -1,0 +1,180 @@
+import type { GameManifest, LocationMapConfig } from '@gameslate/sdk';
+import { act, useRef, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showAreaPin, useViewedArea, type ViewedArea } from '../hooks/useViewedArea.js';
+import { useLiveSession } from '../hooks/useLiveSession.js';
+import { mapPanelProps } from '../testing/mapPanelProps.js';
+import { oneLayerMap, pin, state } from '../testing/fixtures.js';
+import { render } from '../testing/render.js';
+import { MapPanel } from './MapPanel.js';
+
+/* "Show on map" through the real Map panel, the real live session and a daemon that echoes every
+ * spotlight and trail back to its screens, as the real one does (ws-session.ts). */
+
+class EchoSocket {
+    static OPEN = 1;
+    readyState = 1;
+    onopen: (() => void) | null = null;
+    onclose: (() => void) | null = null;
+    onmessage: ((ev: { data: string }) => void) | null = null;
+    send = (raw: string) => {
+        const msg = JSON.parse(raw) as { type: string; clear?: boolean; landmarkId?: string };
+        const echo =
+            msg.type === 'spotlight'
+                ? {
+                      type: 'ui:spotlight',
+                      target: msg.clear || !msg.landmarkId ? null : { landmarkId: msg.landmarkId },
+                  }
+                : msg.type === 'trail'
+                  ? { type: 'ui:trail', trail: null }
+                  : null;
+        if (echo)
+            setTimeout(
+                () => this.onmessage?.({ data: JSON.stringify({ ...echo, timestamp: 1 }) }),
+                5,
+            );
+    };
+    close = vi.fn();
+}
+
+const lab = pin('lab_chest', { label: 'Lesser Demon', world: [55, 0, 40] });
+/* the Whole map has the lowest priority number, which a map with no player position opens on */
+function labMap(): LocationMapConfig {
+    const whole = oneLayerMap([], 'whole');
+    const local = oneLayerMap([lab], 'local');
+    const [w] = whole.layers;
+    const [l] = local.layers;
+    if (!w || !l) throw new Error('no layers');
+    return { ...whole, layers: [w, { ...l, priority: 5 }] };
+}
+const manifest: GameManifest = {
+    schemaVersion: 1,
+    gameId: 'g',
+    requiresStateSchema: 2,
+    title: 'G',
+    capabilities: ['location'],
+    locations: {
+        save_room: { name: 'Save Room', map: oneLayerMap([], 'room') },
+        lab: { name: 'Alchemy Laboratory', map: labMap() },
+    },
+    items: {},
+};
+const here = state({ locationId: 'save_room' });
+const api: { show: () => void; tab: (panel: 'map' | 'missions') => void } = {
+    show: () => undefined,
+    tab: () => undefined,
+};
+
+function Harness() {
+    const live = useLiveSession();
+    const [panel, setPanel] = useState<'map' | 'missions'>('map');
+    api.tab = setPanel;
+    const setActivePanel = (id: string) => setPanel(id === 'map' ? 'map' : 'missions');
+    const [viewed, setViewed] = useState<ViewedArea | null>(null);
+    const memo = useRef({ now: { current: false }, resume: { current: false } }).current;
+    const viewedProps = useViewedArea({
+        gameId: 'g',
+        gameState: here,
+        manifest,
+        hereName: 'Save Room',
+        viewedArea: viewed,
+        setViewedArea: setViewed,
+        showSpotlight: live.showSpotlight,
+        resumeFollow: memo.resume,
+    });
+    api.show = () =>
+        showAreaPin(
+            {
+                gameId: 'g',
+                setViewedArea: setViewed,
+                showSpotlight: live.showSpotlight,
+                setActivePanel,
+                followNow: memo.now,
+            },
+            'lab',
+            lab,
+            'local',
+        );
+    if (panel !== 'map') return <p>Missions</p>;
+    return (
+        <MapPanel
+            {...mapPanelProps({
+                locationId: 'save_room',
+                mapConfig: manifest.locations['save_room']?.map ?? labMap(),
+                gameState: here,
+                spotlight: live.spotlight,
+                followMemo: memo,
+                ...viewedProps,
+            })}
+        />
+    );
+}
+
+const settle = () => act(() => new Promise<void>(done => setTimeout(done, 40)));
+
+describe('Show on map through the real Map panel', () => {
+    beforeEach(() => {
+        vi.stubGlobal('WebSocket', EchoSocket);
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it("ITEMS-76: opens on the floor that holds the pin, not the map's first", async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        expect(r.container.querySelector('.fl-btn.active')?.textContent).toBe('local');
+    });
+
+    it("ITEMS-76: the pin stays lit once the daemon's echoes have come back", async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        expect(r.container.querySelector('.map-landmark.is-spotlight')).not.toBeNull();
+    });
+
+    const following = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('.tool-btn.active')].some(b =>
+            b.textContent?.includes('Follow'),
+        );
+
+    it('MAP-311: Back leaves Follow on when it was on before Show on map', async () => {
+        const r = render(<Harness />);
+        r.click(r.button('Follow'));
+        expect(following(r)).toBe(true);
+        act(() => api.show());
+        await settle();
+        r.click(r.container.querySelector<HTMLElement>('.map-viewing') ?? undefined);
+        await settle();
+        expect(following(r)).toBe(true);
+    });
+
+    it('MAP-311: Back leaves Follow off when it was off before', async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        r.click(r.container.querySelector<HTMLElement>('.map-viewing') ?? undefined);
+        await settle();
+        expect(following(r)).toBe(false);
+    });
+
+    /* the button is on Missions: the Map is not mounted when it is pressed */
+    it('ITEMS-76, MAP-311: from another tab, the floor with the pin, the lit pin, and Follow back', async () => {
+        const r = render(<Harness />);
+        r.click(r.button('Follow'));
+        act(() => api.tab('missions'));
+        act(() => api.show());
+        await settle();
+        expect(r.container.querySelector('.fl-btn.active')?.textContent).toBe('local');
+        expect(r.container.querySelector('.map-landmark.is-spotlight')).not.toBeNull();
+        r.click(r.container.querySelector<HTMLElement>('.map-viewing') ?? undefined);
+        await settle();
+        expect(following(r)).toBe(true);
+    });
+});

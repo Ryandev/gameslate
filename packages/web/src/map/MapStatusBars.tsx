@@ -8,26 +8,15 @@ import type { MapOptions, MapPanelProps } from './map-types.js';
 export function MapStatusBars({
     p,
 }: {
-    p: Pick<MapPanelProps, 'catalogue' | 'gameState' | 'viewing'> & {
+    p: Pick<MapPanelProps, 'catalogue' | 'gameState'> & {
         mapOptions?: Pick<MapOptions, 'showLevelBar'>;
     };
 }) {
     const level =
         p.mapOptions?.showLevelBar === false ? null : levelProgressFor(p.catalogue, p.gameState);
-    const { viewing } = p;
-    if (!level && !viewing) return null;
+    if (!level) return null;
     return (
         <div className="map-status-bars">
-            {/* MAP-310: a place the player isn't in has one control, the way back, named for theirs */}
-            {viewing && (
-                <button
-                    type="button"
-                    className="map-nav-retry map-viewing"
-                    onClick={viewing.onBack}
-                >
-                    Back to {viewing.hereName}
-                </button>
-            )}
             {level && <LevelBar progress={level} className="map-level-bar" />}
         </div>
     );

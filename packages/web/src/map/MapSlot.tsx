@@ -93,6 +93,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             {...cells}
             getSpotHint={spot.getSpotHint}
             onAskAiAboutSpot={spot.askAiAboutSpot}
+            followMemo={m.shell.followMemo}
             {...viewed}
         />
     ) : (

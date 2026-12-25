@@ -4605,9 +4605,11 @@ select {
 
 /* the way back from another place's map: its own button over the dimmed row, so it takes taps */
 .map-viewing {
-    margin-left: 0;
+    margin-left: 8px;
     pointer-events: auto;
-    background: var(--surface);
+    align-self: flex-start;
+    min-height: 28px;
+    padding: 2px 10px;
 }
 
 .map-level-bar {

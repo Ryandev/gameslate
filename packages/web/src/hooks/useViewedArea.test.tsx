@@ -31,7 +31,7 @@ function deps(over: Partial<ViewedAreaDeps> = {}) {
         }),
         manifest,
         hereName: 'Save Room',
-        viewedArea: { gameId: 'g', locationId: 'lab', wasFollowing: true },
+        viewedArea: { gameId: 'g', locationId: 'lab', wasFollowing: true, layerId: 'f1' },
         setViewedArea,
         showSpotlight,
         resumeFollow: { current: false },
@@ -70,7 +70,9 @@ describe('useViewedArea', () => {
         const v = result.current;
         expect(v?.locationId).toBe('lab');
         expect(v?.mapConfig).toBe(manifest.locations['lab']?.map);
-        expect(v?.place).toEqual({ title: 'Alchemy Laboratory' });
+        expect(v?.place?.title).toBe('Alchemy Laboratory');
+        expect(v?.place?.back?.label).toBe('Back to Save Room');
+        expect(v?.viewing?.layerId).toBe('f1');
         expect(v?.viewing?.hereName).toBe('Save Room');
     });
 
@@ -95,22 +97,17 @@ describe('useViewedArea', () => {
 });
 
 describe('showAreaPin', () => {
-    it('ITEMS-76: asks for the area, highlights the pin there with no route, and shows the Map', () => {
+    it('ITEMS-76: asks for the area, highlights the pin there with no route sent to the daemon, and shows the Map', () => {
         const { d, setViewedArea, showSpotlight } = deps();
         const setActivePanel = vi.fn();
-        const broadcastTrail = vi.fn();
-        showAreaPin(
-            { ...d, setActivePanel, broadcastTrail, followNow: { current: true } },
-            'lab',
-            lab,
-        );
+        showAreaPin({ ...d, setActivePanel, followNow: { current: true } }, 'lab', lab, 'f1');
         expect(setViewedArea).toHaveBeenCalledWith({
             gameId: 'g',
             locationId: 'lab',
             wasFollowing: true,
+            layerId: 'f1',
         });
         expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest', label: 'lab chest' });
         expect(setActivePanel).toHaveBeenCalledWith('map');
-        expect(broadcastTrail).toHaveBeenCalledWith(null);
     });
 });

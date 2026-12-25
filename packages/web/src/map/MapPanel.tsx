@@ -103,7 +103,8 @@ export function MapPanel(p: MapPanelProps) {
      * order, and a reset after the focus would undo a spotlight the panel opened with. (The
      * reset only runs after render, when `pop` below exists.) */
     useOnPlaceChange(`${p.gameId ?? ''}:${p.locationId}`, () => {
-        layer.setManualLayerId(null);
+        /* ITEMS-76: another place's map opens on the floor that holds the pin */
+        layer.setManualLayerId(p.viewing?.layerId ?? null);
         pop.closeAll();
         v.resetForNewPlace();
         restoreFollow(p.followMemo, camera);
