@@ -46,6 +46,10 @@ function measure() {
         const el = document.querySelector(sel);
         return el ? box(el) : null;
     };
+    const pxOf = (sel, prop) => {
+        const el = document.querySelector(sel);
+        return el ? parseFloat(window.getComputedStyle(el)[prop]) : null;
+    };
     const bossRows = document.querySelectorAll('.boss-bar, .boss-bars').length;
     return {
         stage: one('.map-stage'),
@@ -55,6 +59,10 @@ function measure() {
         statusBars: one('.map-status-bars'),
         bossRows,
         level: one('.level-bar'),
+        back: one('.map-viewing'),
+        backFont: pxOf('.map-viewing', 'fontSize'),
+        nameFont: pxOf('.map-place-caption', 'fontSize'),
+        toolHeight: one('.tool-btn')?.h ?? null,
         levelText: one('.level-bar-text'),
     };
 }
@@ -70,7 +78,30 @@ const inside = (inner, outer) =>
     inner.top >= outer.top - SLACK &&
     inner.bottom <= outer.bottom + SLACK;
 
-function judge(label, m, { bosses: expectBosses, level: expectLevel }, fail) {
+/* MAP-310: the way back is the area name's own type size and a tool button's height, and the two sit
+ * on one centre line, beside each other */
+function judgeBack(label, m, fail) {
+    fail(Boolean(m.back), `${label}: no way back drawn`);
+    if (!m.back) return;
+    fail(
+        m.backFont === m.nameFont,
+        `${label}: Back is ${m.backFont}px, the area name ${m.nameFont}px`,
+    );
+    fail(
+        Math.abs(m.back.h - m.toolHeight) <= SLACK,
+        `${label}: Back is ${m.back.h}px high, a tool button ${m.toolHeight}px`,
+    );
+    const centre = r => (r.top + r.bottom) / 2;
+    fail(
+        Math.abs(centre(m.back) - centre(m.caption)) <= 1,
+        `${label}: Back and the area name are not centred on each other`,
+    );
+    fail(m.back.left >= m.caption.right - SLACK, `${label}: Back is not beside the name`);
+    fail(inside(m.back, m.stage), `${label}: Back leaves the Map`);
+}
+
+function judge(label, m, { bosses: expectBosses, level: expectLevel, back }, fail) {
+    if (back) judgeBack(label, m, fail);
     fail(
         m.bossRows === 0,
         `${label}: ${m.bossRows} boss rows with ${expectBosses} bosses in the fight, wanted none (MAP-300)`,
@@ -172,9 +203,11 @@ async function main() {
                 { floors: true, bosses: 2, level: true },
                 { floors: false, bosses: 0, level: true },
                 { floors: true, bosses: 1, level: false },
+                { floors: false, bosses: 0, level: false, back: true },
+                { floors: true, bosses: 0, level: true, back: true },
             ];
             for (const v of variants) {
-                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}`;
+                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.back ? ' + way back' : ''}`;
                 await page.setContent(html(bars(v)));
                 const m = await page.evaluate(measure);
                 measured++;

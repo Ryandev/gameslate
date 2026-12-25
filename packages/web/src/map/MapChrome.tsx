@@ -159,21 +159,20 @@ export function CameraTools(props: CameraToolsProps) {
 /** The place's name, and beside it, on a place the player isn't in, the way back (MAP-310): in the
  * name's row, so it covers no pin. */
 function PlaceWithBack({ title, back }: { title: string; back: Place['back'] }) {
+    if (!back) return <PlaceCaption title={title} />;
     return (
-        <>
+        <div className="map-place-line">
             <PlaceCaption title={title} />
-            {back && (
-                <button
-                    type="button"
-                    className="map-nav-retry map-viewing"
-                    aria-label={back.label}
-                    title={back.label}
-                    onClick={back.onClick}
-                >
-                    Back
-                </button>
-            )}
-        </>
+            <button
+                type="button"
+                className="tool-btn map-viewing"
+                aria-label={back.label}
+                title={back.label}
+                onClick={back.onClick}
+            >
+                Back
+            </button>
+        </div>
     );
 }
 

@@ -4603,13 +4603,26 @@ select {
     pointer-events: none;
 }
 
-/* the way back from another place's map: its own button over the dimmed row, so it takes taps */
+/* MAP-310: the area's name and the way back from another place's map on one line, centred on each
+ * other; the button is a .tool-btn (Follow's and Render's height) at the name's own type size,
+ * and takes taps over the dimmed row */
+.map-place-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+.map-place-line > .map-place-caption {
+    min-width: 0;
+}
+.map-place-caption,
 .map-viewing {
-    margin-left: 8px;
+    font-size: 12px;
+}
+.map-viewing {
     pointer-events: auto;
-    align-self: flex-start;
-    min-height: 28px;
-    padding: 2px 10px;
+    flex: 0 0 auto;
 }
 
 .map-level-bar {

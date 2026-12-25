@@ -34,7 +34,7 @@ export function bars(variant) {
         <div className="fm-map-panel"><div className="map-stage">
             <MapTopBar floors={variant.floors ? floors : []} activeFloorId="a" onSelectFloor={noop}
                 noteActive={false} onNote={noop} nudgeActive={false} onNudge={noop}
-                place={{ title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
+                place={variant.back ? { title: 'Alchemy Laboratory', back: { label: 'Back to Save Room', onClick: noop } } : { title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
                 <MapStatusBars p={p} />
             </MapTopBar>
         </div></div>,
