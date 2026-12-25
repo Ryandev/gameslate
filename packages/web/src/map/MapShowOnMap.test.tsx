@@ -11,6 +11,7 @@ import { useLiveSession } from '../hooks/useLiveSession.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
+import { stubFloorWidths } from '../testing/floorWidths.js';
 import { MapPanel } from './MapPanel.js';
 
 /* "Show on map" through the real Map panel, the real live session and a daemon that echoes every
@@ -314,5 +315,49 @@ describe('Show on map through the real Map panel', () => {
             'home_local',
             'Crypt of the Forgotten Kings and Their Long Names',
         ]);
+    });
+
+    const pick = (r: ReturnType<typeof render>, value: string) => {
+        const select = r.container.querySelector<HTMLSelectElement>('select');
+        if (!select) throw new Error('no select');
+        act(() => {
+            select.value = value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    };
+
+    it('MAP-310: where the floors and the place do not fit one row, the set is one dropdown on the place, its name unabridged', async () => {
+        stubFloorWidths({ rowPx: 500, roomPx: 300 });
+        api.where = {
+            id: 'crypt',
+            pin: pin('crypt_pin'),
+            layer: 'crypt1',
+        };
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        expect(tabs(r)).toHaveLength(0);
+        expect(r.container.querySelectorAll('select')).toHaveLength(1);
+        const select = r.container.querySelector('select');
+        expect(select?.selectedOptions[0]?.textContent).toBe(
+            'Crypt of the Forgotten Kings and Their Long Names',
+        );
+        expect([...(select?.options ?? [])].map(o => o.textContent)).toEqual([
+            'home_whole',
+            'home_local',
+            'Crypt of the Forgotten Kings and Their Long Names',
+        ]);
+    });
+
+    it("MAP-310, MAP-311: picking one of the player's floors in that dropdown ends the visit, on that floor", async () => {
+        stubFloorWidths({ rowPx: 500, roomPx: 300 });
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        pick(r, 'tab:home_local');
+        await settle();
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Save Room');
+        expect(r.container.querySelector<HTMLSelectElement>('select')?.value).toBe('home_local');
+        expect(r.container.querySelector('.map-landmark.is-spotlight')).toBeNull();
     });
 });
