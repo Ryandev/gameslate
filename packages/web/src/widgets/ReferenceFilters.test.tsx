@@ -1,6 +1,6 @@
 import { guardNotNull } from '@gameslate/sdk';
 import type { ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { state } from '../testing/fixtures.js';
@@ -134,5 +134,122 @@ describe('what is offered (QUEST-63)', () => {
         typeInto(r.container, 'secretfiend');
         expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
         expect(names(r)).toEqual([]);
+    });
+});
+
+describe('a held chip over rows that are kept back (QUEST-63)', () => {
+    const withSecret = (kind: string[]): ReferenceSection => ({
+        ...SECTION,
+        entries: [
+            ...SECTION.entries,
+            {
+                id: 'secret',
+                title: 'Secretfiend',
+                summary: 'x',
+                filters: { kind },
+                revealWhen: { flag: 'never' },
+            },
+        ],
+    });
+    const chipTexts = (r: ReturnType<typeof list>) =>
+        [...r.container.querySelectorAll('.actor-chip')].map(e => e.textContent);
+
+    it('QUEST-63: a held chip draws no "?" row for a masked row in it', () => {
+        const r = list(withSecret(['boss']), 'left', { never: false });
+        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(1);
+        r.click(r.button('Bosses'));
+        expect(names(r)).toEqual(['Dracula']);
+        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+    });
+
+    it('QUEST-63: chips that leave only a masked row say nothing matches, drawing none', () => {
+        const two: ReferenceSection = {
+            ...SECTION,
+            filters: [
+                ...(SECTION.filters ?? []),
+                {
+                    id: 'area',
+                    label: 'Area',
+                    choices: [
+                        { id: 'keep', label: 'Keep' },
+                        { id: 'cave', label: 'Cave' },
+                    ],
+                },
+            ],
+            entries: [
+                {
+                    id: 'a',
+                    title: 'Alpha',
+                    summary: 'x',
+                    filters: { kind: ['boss'], area: ['keep'] },
+                },
+                {
+                    id: 'b',
+                    title: 'Beta',
+                    summary: 'x',
+                    filters: { kind: ['common'], area: ['cave'] },
+                },
+                {
+                    id: 's',
+                    title: 'Secretfiend',
+                    summary: 'x',
+                    filters: { kind: ['boss'], area: ['cave'] },
+                    revealWhen: { flag: 'never' },
+                },
+            ],
+        };
+        const r = list(two, 'left', { never: false });
+        r.click(r.button('Bosses'));
+        r.click(r.button('Cave'));
+        expect(names(r)).toEqual([]);
+        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        expect(r.container.querySelector('.actor-none')?.textContent).toBe(
+            'Nothing matches Kind: Bosses, Area: Cave.',
+        );
+    });
+
+    it('QUEST-63: a filter whose only members are masked rows is not drawn', () => {
+        const base = withSecret(['boss']);
+        const section: ReferenceSection = {
+            ...base,
+            filters: [
+                ...(base.filters ?? []),
+                { id: 'area', label: 'Area', choices: [{ id: 'crypt', label: 'Crypt' }] },
+            ],
+            entries: base.entries.map(e =>
+                e.id === 'secret' ? { ...e, filters: { ...e.filters, area: ['crypt'] } } : e,
+            ),
+        };
+        const r = list(section, 'left', { never: false });
+        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(1);
+        expect(chipTexts(r)).not.toContain('Crypt');
+        expect(r.container.textContent).not.toContain('Area');
+        /* at Everything the row is shown, so its filter is drawn */
+        expect(chipTexts(list(section, 'all', {}))).toContain('Crypt');
+    });
+});
+
+describe('the chips are kept while the page is open (QUEST-62)', () => {
+    it('QUEST-62: closing and opening the section keeps the chips and the search', () => {
+        function Page() {
+            const [open, setOpen] = useState(true);
+            return (
+                <ReferenceSections
+                    sections={[SECTION]}
+                    state={state({})}
+                    ctx={{}}
+                    isOpen={() => open}
+                    onToggle={() => setOpen(!open)}
+                    guide={guide}
+                />
+            );
+        }
+        const r = render(underSpoilers(<Page />, scopeAt('all', { state: state({}) })));
+        r.click(r.button('Bosses'));
+        expect(names(r)).toEqual(['Dracula']);
+        r.click(r.button('Enemies'));
+        expect(names(r)).toEqual([]);
+        r.click(r.button('Enemies'));
+        expect(names(r)).toEqual(['Dracula']);
     });
 });

@@ -266,6 +266,17 @@ export function guideSections(
     return [...reference, { id: 'itemGuide', title: 'Item guide', entries: itemGuide }];
 }
 
+/* the conditions a section's filter choices hold back (QUEST-60) */
+function filterChoiceSites(sec: ReferenceSection): Site[] {
+    return (sec.filters ?? []).flatMap(f =>
+        f.choices.flatMap((c): Site[] =>
+            c.revealWhen
+                ? [[`reference ${sec.id} filter ${f.id}/${c.id}.revealWhen`, c.revealWhen]]
+                : [],
+        ),
+    );
+}
+
 export function guideConditionSites(
     reference: ReferenceSection[],
     walkthrough: Walkthrough | undefined,
@@ -276,6 +287,7 @@ export function guideConditionSites(
             if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
             if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
         }
+        sites.push(...filterChoiceSites(sec));
     }
     for (const ch of walkthrough?.chapters ?? []) {
         if (ch.revealWhen) sites.push([`walkthrough ${ch.id}.revealWhen`, ch.revealWhen]);

@@ -128,4 +128,6 @@
   the enemy list (QUEST-23), from the same component, and narrows its rows the same way; when
   nothing is left it says which filters and words are on.
 - **QUEST-63** The chips follow the spoiler rules of QUEST-24: below "Everything", a choice whose
-  `revealWhen` is not met is not offered; a search matches only rows the section would show.
+  `revealWhen` is not met is not offered; a search matches only rows the section would show. While a choice is held the "?" rows are left
+  out, as in the enemy list, so a chip never says how many hidden entries are in it; a chip
+  exists only for what a shown row is in; and "Nothing matches" is said when no shown row is left.

@@ -22,7 +22,12 @@ import { ActorPicture } from './ActorFactsCard.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
 import { AskAction, EntryIcon, PinAction, StatusMark } from './GuideBits.js';
 import { ActorFilterChips } from './ActorFilterChips.js';
-import { useReferenceFilters } from './useReferenceFilters.js';
+import {
+    NO_FILTERS,
+    useReferenceFilters,
+    type FilterMemory,
+    type KeptFilters,
+} from './useReferenceFilters.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
 
 export interface ReferenceSectionsProps {
@@ -153,6 +158,7 @@ function sectionViews(
 const listedViews = (section: ReferenceSection, views: EntryView[]) =>
     section.slots ? views : views.filter(v => v.view !== 'withheld');
 
+/* with no state read, nothing is known to be locked: say nothing (fail-loud) */
 function SectionBody({
     section,
     views,
@@ -161,7 +167,9 @@ function SectionBody({
     guide,
     selected,
     onSelect,
+    memory,
 }: {
+    memory: FilterMemory;
     section: ReferenceSection;
     views: EntryView[];
     state: GameState | null;
@@ -171,11 +179,10 @@ function SectionBody({
     onSelect: (entryId: string | null) => void;
 }) {
     const listed = listedViews(section, views);
-    const f = useReferenceFilters(section.filters, listed, state);
+    const f = useReferenceFilters(section.filters, listed, state, memory);
     const rows = f.rows;
     return (
         <div className="ref-acc-body">
-            {/* with no state read, nothing is known to be locked: say nothing (fail-loud) */}
             {listed.length === 0 && state !== null && (
                 <p className="empty-note">Nothing unlocked yet.</p>
             )}
@@ -242,6 +249,8 @@ export function ReferenceSections({
 }: ReferenceSectionsProps) {
     /* one picked slot on the page: a tap in one section's grid moves the cursor from another */
     const [selected, setSelected] = useState<string | null>(null);
+    /* the chips and search of each section, kept while the page is open as the enemy list's are */
+    const [kept, setKept] = useState<Record<string, KeptFilters>>({});
     const { scope } = useSpoilers();
     return (
         <>
@@ -276,6 +285,10 @@ export function ReferenceSections({
                                     guide={guide}
                                     selected={selected}
                                     onSelect={setSelected}
+                                    memory={{
+                                        kept: kept[sec.id] ?? NO_FILTERS,
+                                        keep: next => setKept(k => ({ ...k, [sec.id]: next })),
+                                    }}
                                 />
                             </div>
                         )}
