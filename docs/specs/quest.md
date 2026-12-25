@@ -99,3 +99,15 @@
   the "Everything" spoiler setting it is not offered before then; a condition naming something the
   pack doesn't declare is reported by the pack check. (Holding it back in the app is not built:
   the web half of #458.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
+- **QUEST-40** A Ref section and a Ref entry may each carry a `when` (a condition), drawn only
+  while it holds: unmet, the entry or section is left out (a section left with no entry goes with
+  it) and out of every count. Unlike `revealWhen`, a spoiler setting never changes it: it says
+  which variant of a game an entry belongs to (Doom's How to Play in a Freedoom game), not how
+  safe it is to show. _(#243, sdk, the pack-boundary lens on DOOMREF-04)_
+- **QUEST-41** With no live state, or a `when` that reads unknown, the entry or section is drawn,
+  as a Ref without `when` is today (and as an unknown checklist `when` is drawn, ITEMS-43): only a
+  definite unmet leaves it out. _(#243)_
+- **QUEST-42** A `when` naming something the pack doesn't declare is reported by the pack check,
+  on a section and on an entry. _(#243)_
+- **QUEST-43** The Ref page draws what `when` leaves: a section or entry whose `when` is unmet is
+  not on the page. _(#243)_

@@ -10,6 +10,7 @@ import {
     getStepStatus,
     ReferenceEntrySchema,
     ReferenceSectionSchema,
+    referenceNow,
 } from './guide.js';
 import type { GameState } from './types.js';
 
@@ -234,6 +235,49 @@ describe('findNextStep', () => {
     });
 });
 
+describe('referenceNow: a when keeps an entry or section out (QUEST-40, QUEST-41)', () => {
+    const sections = (): ReturnType<typeof ReferenceSectionSchema.parse>[] => [
+        ReferenceSectionSchema.parse({
+            id: 'play',
+            title: 'How to play',
+            entries: [
+                { id: 'a', title: 'A' },
+                { id: 'b', title: 'B', when: UNMET },
+                { id: 'c', title: 'C', when: MET },
+                { id: 'd', title: 'D', when: UNKNOWN },
+            ],
+        }),
+        ReferenceSectionSchema.parse({
+            id: 'gone',
+            title: 'Gone',
+            when: UNMET,
+            entries: [{ id: 'g', title: 'G' }],
+        }),
+        ReferenceSectionSchema.parse({
+            id: 'empty',
+            title: 'Empty',
+            entries: [{ id: 'h', title: 'H', when: UNMET }],
+        }),
+    ];
+    const ids = (s: ReturnType<typeof sections>) => s.map(x => [x.id, x.entries.map(e => e.id)]);
+
+    it('QUEST-40: an unmet entry, an unmet section and a section left empty are left out', () => {
+        expect(ids(referenceNow(sections(), state, ctx))).toEqual([['play', ['a', 'c', 'd']]]);
+    });
+    it('QUEST-41: with no state nothing is left out, and an unknown when is drawn', () => {
+        expect(ids(referenceNow(sections(), null, ctx))).toEqual(ids(sections()));
+        const unknownSection = [
+            ReferenceSectionSchema.parse({
+                id: 's',
+                title: 'S',
+                when: UNKNOWN,
+                entries: [{ id: 'e', title: 'E' }],
+            }),
+        ];
+        expect(ids(referenceNow(unknownSection, state, ctx))).toEqual([['s', ['e']]]);
+    });
+});
+
 describe('checkCatalogue: the guide', () => {
     const base: Catalogue = {
         items: [{ id: 'slingshot', label: 'Slingshot' }],
@@ -323,6 +367,33 @@ describe('checkCatalogue: the guide', () => {
                 ],
             },
             'duplicate item guide item id "slingshot"',
+        ],
+        [
+            "a reference entry's when naming an unknown item (QUEST-42)",
+            {
+                reference: [
+                    {
+                        id: 'sec',
+                        title: 'S',
+                        entries: [{ id: 'f', title: 'F', when: { has: 'bow' } }],
+                    },
+                ],
+            },
+            'reference sec/f.when: unknown item "bow"',
+        ],
+        [
+            "a reference section's when naming an unknown item (QUEST-42)",
+            {
+                reference: [
+                    {
+                        id: 'sec',
+                        title: 'S',
+                        when: { has: 'bow' },
+                        entries: [{ id: 'f', title: 'F' }],
+                    },
+                ],
+            },
+            'reference sec.when: unknown item "bow"',
         ],
         [
             'a step id used twice across chapters',

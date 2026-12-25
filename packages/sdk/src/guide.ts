@@ -50,6 +50,9 @@ export const ReferenceEntrySchema = z
         /** a "?" at spoiler level 2 and left out at level 1 until this holds (SPOILERS-06,
          * SPOILERS-11); absent = an entry nobody finds is shown */
         revealWhen: ConditionSchema.optional(),
+        /** the entry is drawn only while this holds; unmet it is left out, unknown it is drawn
+         * (QUEST-40, QUEST-41) */
+        when: ConditionSchema.optional(),
     })
     .strict();
 export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
@@ -68,6 +71,8 @@ export const ReferenceSectionSchema = z
             .object({ columns: z.number().int().min(1).max(12) })
             .strict()
             .optional(),
+        /** the whole section is drawn only while this holds (QUEST-40, QUEST-41) */
+        when: ConditionSchema.optional(),
         entries: z.array(ReferenceEntrySchema).min(1),
     })
     .strict()
@@ -216,6 +221,33 @@ function firstUntrackedAfterFurthestDone(
     return found ? { ...found, tracked: false } : null;
 }
 
+/** A `when` leaves its thing out only when it reads unmet: no state, or unknown, draws it. */
+function belongsNow(
+    when: Condition | undefined,
+    state: GameState | null,
+    ctx: EvaluationContext,
+): boolean {
+    if (!when || !state) return true;
+    return evaluate(when, state, ctx) !== 'unmet';
+}
+
+/**
+ * The reference as it is drawn now: a section or entry whose `when` is unmet is left out, and a
+ * section left with no entry goes with them (QUEST-40, QUEST-41).
+ */
+export function referenceNow(
+    sections: ReferenceSection[],
+    state: GameState | null,
+    ctx: EvaluationContext,
+): ReferenceSection[] {
+    return sections.flatMap(sec => {
+        if (!belongsNow(sec.when, state, ctx)) return [];
+        const entries = sec.entries.filter(e => belongsNow(e.when, state, ctx));
+        if (entries.length === sec.entries.length) return [sec];
+        return entries.length > 0 ? [{ ...sec, entries }] : [];
+    });
+}
+
 type Site = [string, Condition];
 
 /** Every condition in the guide, labelled for the pack contract check's messages. */
@@ -234,7 +266,9 @@ export function guideConditionSites(
 ): Site[] {
     const sites: Site[] = [];
     for (const sec of reference) {
+        if (sec.when) sites.push([`reference ${sec.id}.when`, sec.when]);
         for (const e of sec.entries) {
+            if (e.when) sites.push([`reference ${sec.id}/${e.id}.when`, e.when]);
             if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
             if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
         }
