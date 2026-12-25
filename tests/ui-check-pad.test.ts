@@ -32,6 +32,22 @@ describe('PADREF-31: padUnseen (a pad-bearing pack that drew none fails the run)
     });
 });
 
+describe('PADREF-49: text on a pale page', () => {
+    const dark = 'rgb(236, 235, 228)';
+    const pale = ['rgb(182, 187, 234)', 'rgb(160, 138, 88)'];
+    const inks = (fg: string) => ({ inks: [{ what: 'pad-label-name', fg, bg: pale }] });
+
+    it('names light text on a gradient page, by its worst stop', () => {
+        expect(padPageProblems({ ...base, ...inks(dark) }).join('|')).toContain(
+            'pad-label-name text is',
+        );
+    });
+
+    it('passes the page ink on it', () => {
+        expect(padPageProblems({ ...base, ...inks('rgb(26, 23, 18)') })).toEqual([]);
+    });
+});
+
 describe('PADREF-31: padPageProblems (the drawn page check)', () => {
     it('names a line through a button and a lit label under 4.5:1, and lines along each other', () => {
         const through = { ...base, buttons: [{ key: 'B', box: box(240, 190, 20, 20) }] };
@@ -39,7 +55,7 @@ describe('PADREF-31: padPageProblems (the drawn page check)', () => {
         const own = { ...base, buttons: [{ key: 'A', box: box(290, 190, 20, 20) }] };
         expect(padPageProblems(own)).toEqual([]);
         const lit = { fg: 'rgb(60, 60, 55)', bg: 'rgb(31, 32, 28)' };
-        expect(padPageProblems({ ...base, lit }).join('|')).toContain('lit label');
+        expect(padPageProblems({ ...base, lit }).join('|')).toContain('lit text');
         const along = {
             ...base,
             lines: [
@@ -99,6 +115,6 @@ describe('PADREF-31: padPageProblems (the drawn page check)', () => {
 
     it('PADREF-02: names a faded label under 4.5:1', () => {
         const faded = { fg: 'rgb(60, 60, 55)', bg: 'rgb(31, 32, 28)' };
-        expect(padPageProblems({ ...base, faded })[0]).toContain('faded label');
+        expect(padPageProblems({ ...base, faded })[0]).toContain('faded text');
     });
 });

@@ -156,3 +156,22 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-48** The drawn pad and its box on a phone (390 px) keep every tap area at 44 px, the
   labels at 14 px and the need chips readable (4.5:1), proven offline on the built page
   (`tools/ui-check-pad.mjs`).
+
+## Pale pages, either of, held, motions' lines (#540)
+
+- **PADREF-49** What the pad writes beside its drawing (the labels, the rows, the lines) is in the
+  page's own ink wherever the card or page is pale: a game's `data-frame='page'`, a manual's paper.
+  Every word is 4.5:1 on it, on the darker end of a gradient page too, measured from the real
+  styles on a dark card, a lavender page and a gold page (`tools/ui-check-pad-phone.mjs`). The
+  drawing and the box keep their dark surfaces and light ink; the drawing's letters are read on
+  their buttons' fills, and the demo run's own "text on the gold page" check passes on the page
+  (the same check, run offline).
+- **PADREF-50** A button's picture in a row on a phone shows whole: a shoulder button's, drawn off
+  its tap area, is framed on its shapes (L1, L2, R1, R2), checked on the built page.
+- **PADREF-51** A use of either of two buttons with a held one reads "(Square or Circle) + D-pad",
+  never all three as if pressed together; one button reads "L1 + L2", unchanged (PADREF-28). The
+  contract has no way to name the direction a held D-pad or stick points (down on foot, up as a
+  wolf): the box says "D-pad" and the row's `detail` has to say which way.
+- **PADREF-52** Opening a button's box scrolls it into view only when its top is off the screen: a
+  long box no longer carries the pad out of sight. A line starts at its button's edge: the buttons
+  are drawn over the lines' start, never the lines over a button's symbol.

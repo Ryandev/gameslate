@@ -56,3 +56,24 @@ export function boxProblems(m) {
     if (/>wolf</.test(m.html)) problems.push('a hidden relic is printed as its id');
     return problems;
 }
+
+/** Runs in the page: each row glyph's drawn shapes against the frame it is drawn in. */
+export function measureGlyphs() {
+    return [...document.querySelectorAll('.pad-row-glyph .pad-glyph')].map(svg => {
+        const vb = svg.viewBox.baseVal;
+        const b = svg.getBBox();
+        return { vb: [vb.x, vb.y, vb.width, vb.height], bb: [b.x, b.y, b.width, b.height] };
+    });
+}
+
+/** A glyph cut off: its shapes reach outside its frame (a shoulder button's, 2026-12-25). */
+export function glyphProblems(glyphs) {
+    return glyphs.flatMap(({ vb, bb }, i) =>
+        bb[0] < vb[0] - 0.5 ||
+        bb[1] < vb[1] - 0.5 ||
+        bb[0] + bb[2] > vb[0] + vb[2] + 0.5 ||
+        bb[1] + bb[3] > vb[1] + vb[3] + 0.5
+            ? [`the picture in row ${i + 1} is cut off`]
+            : [],
+    );
+}

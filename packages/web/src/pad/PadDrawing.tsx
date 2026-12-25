@@ -64,6 +64,7 @@ export function PadDrawing({ pad, layout, doing, lit, litLabels, tappable, onTap
     const s = layout.scale;
     const [, vy = 0] = p.viewBox.split(' ').map(Number);
     const [ox, oy] = layout.origin;
+    const at = `translate(${ox} ${oy - vy * s}) scale(${s})`;
     const button = (b: (typeof p.buttons)[number]) => (
         <g
             key={b.id}
@@ -87,16 +88,12 @@ export function PadDrawing({ pad, layout, doing, lit, litLabels, tappable, onTap
             aria-hidden="true"
             focusable="false"
         >
-            <g transform={`translate(${ox} ${oy - vy * s}) scale(${s})`}>
+            {/* the body first, then the lines, then the buttons over their lines' start, so a line
+             * begins at its button's edge and never runs over its symbol */}
+            <g transform={at}>
                 {p.buttons.filter(b => b.layer === 'behind').map(button)}
                 <path className="pad-body" d={p.body} />
                 <Shapes shapes={p.decor} scale={s} />
-                {p.buttons.filter(b => b.layer !== 'behind').map(button)}
-                {p.groups.map(g => (
-                    <g key={g.id} className="pad-mark" data-group={g.id}>
-                        <PadShapeEl shape={g.mark} scale={s} />
-                    </g>
-                ))}
             </g>
             {layout.labels.map(l => (
                 <polyline
@@ -111,6 +108,14 @@ export function PadDrawing({ pad, layout, doing, lit, litLabels, tappable, onTap
                     points={l.line.map(([x, y]) => `${x},${y}`).join(' ')}
                 />
             ))}
+            <g transform={at}>
+                {p.buttons.filter(b => b.layer !== 'behind').map(button)}
+                {p.groups.map(g => (
+                    <g key={g.id} className="pad-mark" data-group={g.id}>
+                        <PadShapeEl shape={g.mark} scale={s} />
+                    </g>
+                ))}
+            </g>
             <TapAreas taps={layout.taps} tappable={tappable} onTap={onTap} />
         </svg>
     );

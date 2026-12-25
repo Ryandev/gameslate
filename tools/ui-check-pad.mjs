@@ -87,6 +87,9 @@ function lineProblems(m) {
     return problems;
 }
 
+/** The least contrast of `fg` on a background, or on each stop of a gradient one. */
+const worst = (fg, bg) => Math.min(...[bg].flat().map(b => contrast(fg, b)));
+
 /** What is wrong with the sizes and inks: taps under 44 px, text under 14 px, labels under 4.5:1. */
 function sizeProblems(m) {
     const problems = [];
@@ -105,11 +108,12 @@ function sizeProblems(m) {
     for (const [what, pair] of [
         ['faded', m.faded],
         ['lit', m.lit],
-    ])
-        if (pair && contrast(pair.fg, pair.bg) < TEXT_CONTRAST)
-            problems.push(
-                `a ${what} label is ${contrast(pair.fg, pair.bg).toFixed(2)}:1 (under ${TEXT_CONTRAST})`,
-            );
+        ...[...(m.inks ?? []), ...(m.letters ?? [])].map(ink => [ink.what, ink]),
+    ]) {
+        const c = pair ? worst(pair.fg, pair.bg) : TEXT_CONTRAST;
+        if (c < TEXT_CONTRAST)
+            problems.push(`${what} text is ${c.toFixed(2)}:1 (under ${TEXT_CONTRAST})`);
+    }
     return problems;
 }
 
@@ -146,16 +150,20 @@ export function measurePad(index) {
     const lit = board.querySelector(
         '.pad-label.is-lit .pad-label-name, .pad-row.is-lit .pad-label-name',
     );
+    /* the colours behind an element: the first solid one, or a gradient page's stops (the worst
+     * of them is measured); a tint (alpha under 1) is no card, the colour behind it is */
     const backdrop = el => {
         for (let n = el; n; n = n.parentElement) {
-            const c = window.getComputedStyle(n).backgroundColor;
-            /* a tint (alpha under 1) is no card: the colour behind it is the card's */
+            const st = window.getComputedStyle(n);
+            const stops = st.backgroundImage.match(/(?:rgba?|color)\([^)]*\)/g);
+            if (stops) return stops;
+            const c = st.backgroundColor;
             const alpha =
                 /^rgba\(.*,\s*([\d.]+)\)$/.exec(c)?.[1] ?? /\/\s*([\d.]+)\)$/.exec(c)?.[1];
             if (c && c !== 'transparent' && (alpha === undefined || Number(alpha) >= 0.99))
-                return c;
+                return [c];
         }
-        return 'rgb(0, 0, 0)';
+        return ['rgb(0, 0, 0)'];
     };
     return {
         drawing: box(svg.querySelector(':scope > g')),
@@ -183,6 +191,25 @@ export function measurePad(index) {
             key: b.dataset.button,
             box: box(b),
         })),
+        inks: [...board.querySelectorAll('.pad-label-name, .pad-label-text, .pad-label-more')].map(
+            el => ({
+                what: el.className,
+                fg: window.getComputedStyle(el).color,
+                bg: backdrop(el),
+            }),
+        ),
+        /* a letter drawn on a button is read against the button's own fill, not the page */
+        letters: [...svg.querySelectorAll('.pad-k-letter')].map(t => {
+            const fills = [...t.parentElement.querySelectorAll('.pad-k-outline, .pad-k-inner')]
+                .map(e => window.getComputedStyle(e).fill)
+                .filter(f => f !== 'none');
+            const body = window.getComputedStyle(svg.querySelector('.pad-body')).fill;
+            return {
+                what: `letter ${t.textContent}`,
+                fg: window.getComputedStyle(t).fill,
+                bg: fills[0] ?? body,
+            };
+        }),
         faded: faded ? { fg: window.getComputedStyle(faded).color, bg: backdrop(faded) } : null,
         /* the lit label's own tint is under 16% of the accent: measured on the card behind it */
         lit: lit

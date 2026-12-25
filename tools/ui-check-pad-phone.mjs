@@ -15,13 +15,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { boxProblems, measureBox } from './ui-check-pad-box.mjs';
+import { boxProblems, glyphProblems, measureBox, measureGlyphs } from './ui-check-pad-box.mjs';
+import { checkTextOnGold } from './ui-check-theme.mjs';
 import { measurePad, padPageProblems } from './ui-check-pad.mjs';
 import { bundle } from './ui-check-pad-phone-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
 const SRC_CSS = path.join(ROOT, 'packages/web/src/pad/pad.css');
+/* the card the pad sits on: the app's dark one, and the pale pages of two games (a lavender one
+ * and the stock gold), the text on them measured from the real styles */
+const THEMES = [
+    { name: 'dark card' },
+    { name: 'lavender page', page: ['#b6bbea', '#8f95c9'] },
+    { name: 'gold page', page: ['#d8c99a', '#a08a58'] },
+];
 const SIZES = [
     { name: 'phone', width: 390, height: 844, card: 390 - 24 },
     { name: 'ipad', width: 1180, height: 820, card: 760 },
@@ -36,7 +44,11 @@ async function tapSet(page, where, failures) {
         await taps.nth(t).click();
         const box = await page.evaluate(measureBox);
         const problems = box
-            ? [...padPageProblems(await page.evaluate(measurePad, 0)), ...boxProblems(box)]
+            ? [
+                  ...padPageProblems(await page.evaluate(measurePad, 0)),
+                  ...boxProblems(box),
+                  ...glyphProblems(await page.evaluate(measureGlyphs)),
+              ]
             : ['no box'];
         for (const p of problems) failures.push(`${where} tap ${t + 1}: ${p}`);
     }
@@ -57,27 +69,41 @@ async function checkWords(page, name, failures) {
 }
 
 /** The pad at one size: both sets tapped, the words checked, a picture when asked. */
-async function checkSize(browser, size, { sheet, script, shots }, failures) {
+async function checkSize({ browser, size, theme, sheet, script, shots }, failures) {
     const page = await browser.newPage({ viewport: { width: size.width, height: size.height } });
     await page.setContent(
         `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style></head><body>` +
             `<div style="width:${size.card}px;margin:0 auto"><section class="ref-acc is-open"><div class="ref-acc-body" id="root"></div></section></div></body></html>`,
     );
+    /* a game's pale page: the frame the theme sets on <html> and the colours its pages are cut from */
+    if (theme.page)
+        await page.evaluate(([top, bottom]) => {
+            const root = document.documentElement;
+            root.dataset.frame = 'page';
+            root.style.setProperty('--page-top', top);
+            root.style.setProperty('--page-bottom', bottom);
+        }, theme.page);
     await page.addScriptTag({ content: script });
     await page.evaluate(() => window.mountPad(document.getElementById('root')));
     await page.waitForSelector('.pad-board');
     const sets = await page.locator('.pad-switch-btn').count();
-    if (sets !== 2) failures.push(`${size.name}: ${sets} sets in the switch, wanted 2`);
+    if (sets !== 2)
+        failures.push(`${size.name} ${theme.name}: ${sets} sets in the switch, wanted 2`);
     let measured = 0;
     for (let s = 0; s < sets; s++) {
         await page.locator('.pad-switch-btn').nth(s).click();
-        measured += await tapSet(page, `${size.name} set ${s + 1}`, failures);
+        measured += await tapSet(page, `${size.name} ${theme.name} set ${s + 1}`, failures);
     }
-    await checkWords(page, size.name, failures);
+    /* the demo run's own oracle for text on a game's gold page (ui-check-theme.mjs) */
+    if (theme.page)
+        await checkTextOnGold(page, size.name, `${size.name} ${theme.name}`, (_, ok, message) => {
+            if (!ok) failures.push(message);
+        });
+    await checkWords(page, `${size.name} ${theme.name}`, failures);
     if (shots) {
         fs.mkdirSync(shots, { recursive: true });
         await page.screenshot({
-            path: path.join(shots, `i540-pad-${size.name}.png`),
+            path: path.join(shots, `i540-pad-${size.name}${theme.page ? '' : '-dark'}.png`),
             fullPage: true,
         });
     }
@@ -100,7 +126,11 @@ async function main() {
     const browser = await chromium.launch();
     try {
         for (const size of SIZES)
-            measured += await checkSize(browser, size, { sheet, script, shots }, failures);
+            for (const theme of THEMES)
+                measured += await checkSize(
+                    { browser, size, theme, sheet, script, shots },
+                    failures,
+                );
     } finally {
         await browser.close();
     }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { boxProblems, type BoxMeasure } from '../tools/ui-check-pad-box.mjs';
+import { boxProblems, glyphProblems, type BoxMeasure } from '../tools/ui-check-pad-box.mjs';
 import { bundle } from '../tools/ui-check-pad-phone-entry.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
@@ -29,6 +29,13 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         expect(boxProblems(faint).join('|')).toContain(':1 (under 4.5)');
         expect(boxProblems({ ...clean, right: 500 }).join('|')).toContain('off the screen');
         expect(boxProblems({ ...clean, scrolls: true }).join('|')).toContain('sideways');
+    });
+
+    it('PADREF-50: names a row picture whose shapes lie outside its frame', () => {
+        expect(glyphProblems([{ vb: [0, 0, 50, 40], bb: [2, 2, 40, 30] }])).toEqual([]);
+        expect(glyphProblems([{ vb: [88, -26, 68, 68], bb: [66, 2, 58, 32] }])[0]).toContain(
+            'cut off',
+        );
     });
 
     it('PADREF-39: names a hidden relic printed as its id', () => {

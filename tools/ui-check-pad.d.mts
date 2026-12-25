@@ -13,8 +13,10 @@ export function padPageProblems(m: {
     lines: { key: string; points: number[][] }[];
     text: number[];
     buttons?: { key: string; box: Box }[];
-    faded: { fg: string; bg: string } | null;
-    lit?: { fg: string; bg: string } | null;
+    faded: { fg: string; bg: string | string[] } | null;
+    lit?: { fg: string; bg: string | string[] } | null;
+    letters?: { what: string; fg: string; bg: string }[];
+    inks?: { what: string; fg: string; bg: string | string[] }[];
 }): string[];
 export function padUnseen(
     onlyGames: string | undefined,

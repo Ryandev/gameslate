@@ -101,7 +101,31 @@ describe('PADREF-02: a tap on a button lights it and opens all its uses in one b
         tap(r, '[data-label="Z"]');
         expect(box(r)?.textContent).toContain('Crouch in full');
         expect(box(r)?.nextElementSibling?.className).toContain('pad-rows');
-        expect(scroll).toHaveBeenCalled();
+        /* jsdom's box is at the top of the screen, in view: nothing to scroll to */
+        expect(scroll).not.toHaveBeenCalled();
+    });
+
+    it('PADREF-52: the lines are drawn before the front buttons, so none runs over a symbol', () => {
+        const r = board();
+        const svg = r.container.querySelector('.pad-svg');
+        const first = svg?.querySelector('.pad-line');
+        const front = svg?.querySelector('[data-button="A"]');
+        expect(first).not.toBeNull();
+        expect(Boolean((first?.compareDocumentPosition(front ?? first) ?? 0) & 4)).toBe(true);
+    });
+
+    it('PADREF-52: scrolls to a box that opens below the fold, and not to one already in view', () => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        const at = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+        try {
+            at.mockReturnValue(new DOMRect(0, 5000, 300, 200));
+            const r = board(MOVES, { width: PHONE });
+            tap(r, '[data-label="Z"]');
+            expect(scroll).toHaveBeenCalledTimes(1);
+        } finally {
+            at.mockRestore();
+        }
     });
 
     it('fades the other labels while one is tapped, in the muted ink', () => {
@@ -302,6 +326,17 @@ describe('PADREF-28: buttons pressed together read "L1 + R1", not "L1 while hold
         expect(conditionOf('ps', use({ when: ['held'] }))).toBe('Holding R1');
         expect(conditionOf('ps', use({ with: [], buttons: ['L1', 'R1'] }))).toBe('L1 or R1');
         expect(conditionOf('ps', use({ with: [] }))).toBe('By itself');
+    });
+
+    it('PADREF-51: either of two buttons with a held one is "(A or B) + held", not all three', () => {
+        const sub = use({ buttons: ['L1', 'R1'], with: ['L2'] });
+        expect(conditionOf('ps', sub)).toBe('(L1 or R1) + L2');
+        expect(conditionOf('ps', { ...sub, when: ['in battle'] })).toBe(
+            '(L1 or R1) + L2, in battle',
+        );
+        expect(conditionOf('ps', use({ buttons: ['L1'], with: ['L2', 'R2'] }))).toBe(
+            'L1 + L2 + R2',
+        );
     });
 });
 

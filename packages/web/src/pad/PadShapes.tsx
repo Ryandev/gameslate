@@ -1,5 +1,13 @@
 import type { PadButton, PadShape } from '@gameslate/sdk';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { TEXT_MIN } from './padLayout.js';
+
+interface Box {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
 
 /* The pad's shapes as React SVG (the app blocks raw HTML insertion, so no markup strings). Each
  * kind of shape takes its look from pad.css: ours alone, no maker's mark or colour (PADREF-11). */
@@ -36,27 +44,41 @@ export function PadShapeEl({ shape, scale }: { shape: PadShape; scale: number })
     }
 }
 
-/** A button's own shapes, small, to lead its row or its box: its letter or shape, never decor. */
+const MARGIN = 6;
+
+/** A button's own shapes, small, to lead its row or its box: its letter or shape, never decor.
+ * Framed on where the shapes are drawn: a shoulder button's shape lies off its tap area, so the
+ * area alone cut it off (read from the drawn shapes once they are, the area before). */
 export function PadGlyph({ button, px = 32 }: { button: PadButton; px?: number }) {
     const hit = button.hit;
-    const box =
+    const area =
         'r' in hit
             ? { x: hit.cx - hit.r, y: hit.cy - hit.r, w: 2 * hit.r, h: 2 * hit.r }
             : { x: hit.x, y: hit.y, w: hit.w, h: hit.h };
-    const m = 6;
-    const [w, h] = [box.w + 2 * m, box.h + 2 * m];
+    const [drawn, setDrawn] = useState<Box | null>(null);
+    const shapes = useRef<SVGGElement>(null);
+    useLayoutEffect(() => {
+        const g = shapes.current;
+        if (g === null || typeof g.getBBox !== 'function') return;
+        const b = g.getBBox();
+        if (b.width > 0 && b.height > 0) setDrawn({ x: b.x, y: b.y, w: b.width, h: b.height });
+    }, [button]);
+    const box = drawn ?? area;
+    const [w, h] = [box.w + 2 * MARGIN, box.h + 2 * MARGIN];
     return (
         <svg
             className="pad-glyph"
-            viewBox={`${box.x - m} ${box.y - m} ${w} ${h}`}
+            viewBox={`${box.x - MARGIN} ${box.y - MARGIN} ${w} ${h}`}
             height={px}
             width={(px * w) / h}
             aria-hidden="true"
             focusable="false"
         >
-            {button.shapes.map((s, i) => (
-                <PadShapeEl key={i} shape={s} scale={px / h} />
-            ))}
+            <g ref={shapes}>
+                {button.shapes.map((s, i) => (
+                    <PadShapeEl key={i} shape={s} scale={px / h} />
+                ))}
+            </g>
         </svg>
     );
 }

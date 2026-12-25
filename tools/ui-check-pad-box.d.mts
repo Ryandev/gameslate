@@ -14,3 +14,9 @@ export interface BoxMeasure {
 }
 export function measureBox(): BoxMeasure | null;
 export function boxProblems(m: BoxMeasure): string[];
+export interface GlyphMeasure {
+    vb: number[];
+    bb: number[];
+}
+export function measureGlyphs(): GlyphMeasure[];
+export function glyphProblems(glyphs: GlyphMeasure[]): string[];
