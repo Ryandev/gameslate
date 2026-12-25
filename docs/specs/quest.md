@@ -40,7 +40,7 @@
   design rule 11, and ITEMS-44's one count for a list of hundreds)_
 - **QUEST-11** An actor note may name its picture (`picture`, an image of the game's own art its
   asset code builds on the player's PC). Ref's list of actors shows it small before each name it
-  shows, and the actor's card, opened from that row or from a pin or live dot on the map, shows it
+  shows (a grid tile when the list is a grid, QUEST-80), and the actor's card, opened from that row or from a pin or live dot on the map, shows it
   above the facts, scaled up without smoothing so its pixels stay sharp. An actor the list keeps
   back (QUEST-10) shows no picture, as it shows no name; a picture not built yet is left out, never
   a broken image. _(the maintainer, 2026-12-17, testing Symphony of the Night's Enemy List: "we
@@ -82,8 +82,9 @@
   picture, large or small. _(#236)_
 - **QUEST-17** Opening an actor in Ref's list brings it into view and closes the one open before:
   one is open at a time. _(#143 point 5; design rule 11 of the UI checklist)_
-- **QUEST-19** A Ref section that isn't a slot grid draws its entries one per row at full width,
-  in order, however wide the screen: an iPad in landscape shows no second or third column.
+- **QUEST-19** A Ref section that isn't a slot grid or the list of enemies draws its entries one
+  per row at full width, in order, however wide the screen: an iPad in landscape shows no second
+  or third column. (The enemies are a grid of pictures: QUEST-80.)
   _(the maintainer, 2026-12-22, on #223: "its 1 column, many rows. Do that instead of 3 columns
   many rows (ipad landscape)")_
 - **QUEST-20** A pack's Ref list of enemies may name its filters: each a kind (boss or not, area)
@@ -151,3 +152,20 @@
   `revealWhen` is not met is not offered; a search matches only rows the section would show. While a choice is held the "?" rows are left
   out, as in the enemy list, so a chip never says how many hidden entries are in it; a chip
   exists only for what a shown row is in; and "Nothing matches" is said when no shown row is left.
+- **QUEST-80** Ref's list of enemies, in every game, is a grid of pictures (QUEST-11) with the name
+  beneath each, as many columns as fit (about four on a phone); a long name takes two lines and
+  breaks between words. A held-back enemy draws no picture, as QUEST-10 says. _(#533, the
+  maintainer, 2026-12-25: "that layout for enemies looks much better than the rest")_
+- **QUEST-81** The facts of the tapped picture open right under the row it is in, as a full-width
+  row of the grid: the rows below move down, never the end of the list, never off screen. A mark
+  on the top edge points at the picture they belong to.
+- **QUEST-82** Tapping the open picture again closes the facts; tapping another moves them there;
+  one is open at a time (QUEST-17).
+- **QUEST-83** The tapped picture stays where it was under the finger: when closing or moving the
+  facts changes the height above it, the page scrolls by how far the picture moved.
+- **QUEST-84** An enemy with no picture built or none given is a tile with its name alone, never
+  a broken picture.
+- **QUEST-85** A list in which no shown enemy has a picture built stays the one-column list of
+  QUEST-19's rows.
+- **QUEST-86** The arrow keys move over the grid's pictures, Enter opens the focused one, Escape
+  closes the facts and returns to the picture they belonged to.

@@ -290,13 +290,17 @@ export async function monstersShown(page) {
     await tab.click();
     await page.locator('.ref-acc-head', { hasText: 'Monsters' }).click();
     const listed = await page
-        .locator('.actor-entry .guide-entry-title', { hasText: /^Serpentipede$/ })
+        .locator('.actor-entry .guide-entry-title, .actor-entry .actor-tile-name', {
+            hasText: /^Serpentipede$/,
+        })
         .waitFor({ timeout: 15000 })
         .then(
             () => true,
             () => false,
         );
-    const names = await page.locator('.actor-entry .guide-entry-title').allInnerTexts();
+    const names = await page
+        .locator('.actor-entry .guide-entry-title, .actor-entry .actor-tile-name')
+        .allInnerTexts();
     expect(listed, `DEMO-40: Ref's Monsters has no Serpentipede (${JSON.stringify(names)})`);
     expect(
         !names.some(n => ['Imp', 'Zombieman', 'Demon', 'Cacodemon'].includes(n)),

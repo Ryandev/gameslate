@@ -19,6 +19,7 @@ import {
     passesFilters,
     type FilterPicks,
 } from './actorFilters.js';
+import { ActorGrid, type GridTile } from './ActorGrid.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
 import { useSpoilers } from './Spoilers.js';
 
@@ -122,6 +123,18 @@ function ActorEntry({
     );
 }
 
+/* QUEST-80, QUEST-85: the shown rows as tiles, or none when no row has a picture to draw */
+function gridTiles(shown: readonly ActorRow[], pictureSrc: ActorPictureSrc): GridTile[] | null {
+    const tiles = shown.map(r => ({
+        key: r.key,
+        name: r.name,
+        facts: r.facts,
+        mark: MARK[r.met],
+        picture: pictureSrc(r.facts.picture),
+    }));
+    return tiles.some(t => t.picture) ? tiles : null;
+}
+
 /* "met/listed" over the rows whose record is read; level 1 counts the met alone (SPOILERS-09) */
 function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null {
     const read = rows.filter(r => r.met !== 'unknown');
@@ -162,6 +175,46 @@ function KeptCounts({ rows }: { rows: readonly ActorRow[] }) {
             <KeptCount label="Not tracked" count={masked.length - notMet} unknown />
         </>
     );
+}
+
+/* QUEST-80: the grid of pictures; QUEST-85: none with a picture built stays the one-column list */
+function ActorRows({
+    shown,
+    pictureSrc,
+    state,
+    openKey,
+    onOpen,
+    showMark,
+}: {
+    shown: readonly ActorRow[];
+    pictureSrc: ActorPictureSrc;
+    state: GameState | null;
+    openKey: string | null;
+    onOpen: (key: string | null) => void;
+    showMark: boolean;
+}) {
+    const tiles = gridTiles(shown, pictureSrc);
+    if (tiles)
+        return (
+            <ActorGrid
+                tiles={tiles}
+                state={state}
+                openKey={openKey}
+                onOpen={onOpen}
+                showMark={showMark}
+            />
+        );
+    return shown.map(r => (
+        <ActorEntry
+            key={r.key}
+            row={r}
+            pictureSrc={pictureSrc}
+            state={state}
+            open={openKey === r.key}
+            onToggle={() => onOpen(openKey === r.key ? null : r.key)}
+            showMark={showMark}
+        />
+    ));
 }
 
 export function ActorSection({
@@ -227,17 +280,14 @@ export function ActorSection({
                             No enemies match {activeWords.join(', ')}.
                         </p>
                     )}
-                    {shown.map(r => (
-                        <ActorEntry
-                            key={r.key}
-                            row={r}
-                            pictureSrc={pictureSrc}
-                            state={state}
-                            open={openKey === r.key}
-                            onToggle={() => setOpenKey(openKey === r.key ? null : r.key)}
-                            showMark={!noRecords}
-                        />
-                    ))}
+                    <ActorRows
+                        shown={shown}
+                        pictureSrc={pictureSrc}
+                        state={state}
+                        openKey={openKey}
+                        onOpen={setOpenKey}
+                        showMark={!noRecords}
+                    />
                     {!filtered && <KeptCounts rows={rows} />}
                     {withheld && <p className="empty-note">More not met yet</p>}
                 </div>

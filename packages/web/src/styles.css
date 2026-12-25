@@ -5672,6 +5672,89 @@ select {
     margin: 8px auto 0;
     padding: 8px;
 }
+/* QUEST-80 to QUEST-84: Ref's enemies as a grid of pictures, the name beneath; about four across on
+ * a phone. The details are a full-width row of the grid right after the tapped picture's row. */
+.actor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+}
+.actor-tile {
+    min-width: 0;
+}
+.actor-tile-btn {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+.actor-tile.is-open .actor-tile-btn {
+    border-color: var(--accent, var(--border-strong));
+    background: var(--surface);
+}
+.actor-tile .actor-tile-pic {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+}
+/* no picture built: the name alone, in a frame of the same size */
+.actor-tile-blank {
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+}
+.actor-tile-name {
+    max-width: 100%;
+    font-size: 11.5px;
+    line-height: 1.2;
+    text-align: center;
+    /* two lines, whole words: a long name wraps between words, never mid-word */
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: manual;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.actor-tile-btn .guide-mark,
+.actor-tile-btn .unknown-mark {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+}
+.actor-details {
+    grid-column: 1 / -1;
+    position: relative;
+    margin-top: 6px;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+/* the pointer mark: a notch on the top edge over the picture the details belong to */
+.actor-details::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: var(--actor-tip, 50%);
+    width: 12px;
+    height: 12px;
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    border-left: 1px solid var(--border-strong);
+    transform: translateX(-50%) rotate(45deg);
+}
 /* the map card is short on a phone held sideways: the facts come into view under it */
 .spot-popover .actor-picture {
     height: 96px;
