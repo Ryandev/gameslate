@@ -131,7 +131,7 @@ function floorsOf(saved: CustomMapPin) {
     };
 }
 
-describe('MAP-250..252: every place puts a note on the same floor', () => {
+describe('MAP-250, MAP-251, MAP-252: every place puts a note on the same floor', () => {
     it.each([
         ['MAP-250 a note on a gone floor, at the upper storey height', 'gone', 40, 'upper'],
         ['MAP-250 a note on a gone floor, at the lower storey height', 'gone', 5, 'lower'],

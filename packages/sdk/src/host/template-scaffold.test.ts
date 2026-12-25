@@ -327,6 +327,47 @@ describe("a new plugin's machine settings", () => {
         );
     });
 
+    it('TEMPLATE-13: its lint caps count a new file git does not ignore, tracked or not', () => {
+        /* Why: lint-caps linted only tracked files, so a new file's warning showed first in the
+         * full check and cost a failed run in a plugin repo (testing.md, "Policy scans") */
+        const dir = installed(scaffold('newfile'));
+        const outsideGit = Object.fromEntries(
+            Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+        );
+        const lintCaps = () =>
+            spawnSync('node', ['tools/lint-caps.mjs'], {
+                cwd: dir,
+                encoding: 'utf8',
+                env: outsideGit,
+            });
+        git(dir, ['add', '.']);
+        expect(lintCaps().status).toBe(0);
+        fs.writeFileSync(
+            path.join(dir, 'plugin/untracked-cast.ts'),
+            'export const n = JSON.parse("1") as number;\n',
+        );
+        expect(git(dir, ['ls-files', '--', 'plugin/untracked-cast.ts'])).toBe('');
+        const over = lintCaps();
+        expect(over.status).toBe(1);
+        expect(over.stderr).toMatch(/plugin: (errors|warnings) \d+ > cap 0/);
+        /* a new file git ignores is not linted */
+        fs.rmSync(path.join(dir, 'plugin/untracked-cast.ts'));
+        fs.mkdirSync(path.join(dir, 'private'), { recursive: true });
+        fs.writeFileSync(
+            path.join(dir, 'private/ignored-cast.ts'),
+            'export const n = JSON.parse("1") as number;\n',
+        );
+        expect(lintCaps().status).toBe(0);
+    }, 120_000);
+
+    it("TEMPLATE-14: its tests have the core's 30 s timeouts, not vitest's 5 s", () => {
+        /* Why: a plugin release failed on GitHub when an ordinary test ran past 5 s on a slow
+         * runner; the core has had 30 s since #248 (testing.md, "Time under load") */
+        const config = fs.readFileSync(path.join(scaffold('slow'), 'vitest.config.ts'), 'utf8');
+        expect(config).toMatch(/testTimeout: 30_000/);
+        expect(config).toMatch(/hookTimeout: 30_000/);
+    });
+
     /* the same test: its self-exclusion is any folder's machine-paths.test.ts */
     it("carries the core's machine-paths test", () => {
         expect(fs.readFileSync(path.join(scaffold(), 'plugin/machine-paths.test.ts'), 'utf8')).toBe(
