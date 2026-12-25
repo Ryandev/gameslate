@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { guardNotNull, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { directionByButtons, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
 import { projectWorldToMap3D } from '../map/map-projection.js';
@@ -30,6 +31,7 @@ export function useFloorTags(
 ): FloorTags {
     const { activeLayer, playerLayer } = layer;
     const { scope } = useSpoilers();
+    const [said, onSay] = useState<string | null>(null);
     const order = p.mapConfig.layers.map(l => l.id);
     /* MAP-344: a link names no map cell yet, so at "Only what I've found" its tag could hang in a
      * room that is not drawn: where the shown floor holds rooms back, none is marked */
@@ -66,5 +68,7 @@ export function useFloorTags(
         changes: routing.floorChanges.map(c => directionByButtons(c, order)),
         exits,
         onShowFloor,
+        said,
+        onSay,
     };
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { MapLayer } from '@gameslate/sdk';
 import { IconLock } from '../icons.js';
 import { floorExitLabel, type FloorExit } from '../nav/floorExits.js';
@@ -22,6 +21,10 @@ export interface FloorTags {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
     onShowFloor: (to: ShowFloor) => void;
+    /** the locked way that has said what it needs (MAP-346), kept by the panel so laying the labels
+     * out again follows it */
+    said: string | null;
+    onSay: (key: string) => void;
 }
 
 /* A floor's name in a tag is its button's (MAP-15); the tags' floors are the map's own. */
@@ -73,14 +76,17 @@ export function FloorExitTags({
     layers,
     view,
     onShowFloor,
+    said,
+    onSay,
 }: {
     exits: readonly FloorExit[];
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
+    said: string | null;
+    onSay: (key: string) => void;
 }) {
     /* MAP-346: a locked way says what it needs on the first tap and goes on the second */
-    const [said, setSaid] = useState<string | null>(null);
     return (
         <>
             {exits.map((e, i) => {
@@ -95,7 +101,7 @@ export function FloorExitTags({
                         className="map-floor-exit"
                         label={spoken}
                         onTap={() =>
-                            tell ? setSaid(key) : onShowFloor({ floor: e.to, focus: e.arrive })
+                            tell ? onSay(key) : onShowFloor({ floor: e.to, focus: e.arrive })
                         }
                     >
                         {arrow && (
@@ -131,6 +137,8 @@ export function FloorChangeTags({
     layers,
     view,
     onShowFloor,
+    said,
+    onSay,
 }: {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
@@ -138,6 +146,8 @@ export function FloorChangeTags({
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
+    said: string | null;
+    onSay: (key: string) => void;
 }) {
     const tags = changes.flatMap((c, i) => {
         if (c.from === layer.id)
@@ -173,7 +183,14 @@ export function FloorChangeTags({
                     <span className="wayfind-title-txt">{t.label}</span>
                 </TagButton>
             ))}
-            <FloorExitTags exits={exits} layers={layers} view={view} onShowFloor={onShowFloor} />
+            <FloorExitTags
+                exits={exits}
+                layers={layers}
+                view={view}
+                onShowFloor={onShowFloor}
+                said={said}
+                onSay={onSay}
+            />
         </>
     );
 }

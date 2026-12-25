@@ -799,8 +799,8 @@ select {
  */
 .map-floor-anchor {
     position: absolute;
-    transform: translate(-50%, -50%);
-    z-index: 6;
+    /* no transform: that would make the anchor one layer, and the dot must stay under the pins */
+    margin: -4px 0 0 -4px;
     width: 8px;
     height: 8px;
     padding: 0;
@@ -813,11 +813,15 @@ select {
 .map-floor-anchor .trail-dot {
     position: absolute;
     inset: 0;
+    z-index: 3;
     box-shadow: 0 0 0 2px var(--surface);
 }
 
 .map-floor-label {
     position: absolute;
+    z-index: 6;
+    width: max-content;
+    max-width: min(240px, 70vw);
     left: 100%;
     top: 50%;
     transform: translateY(-50%);

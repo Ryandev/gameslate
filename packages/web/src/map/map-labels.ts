@@ -221,8 +221,8 @@ function arrangePlaceNames(
 }
 
 /* Floor tags (MAP-347): each hangs its label off its dot like a pin's name, first among the pin
- * labels so they make room for it. With no side free it keeps its right, on top: a way is never
- * left unmarked. Returns the boxes the dots and labels took. */
+ * labels so they make room for it. With no side free it takes the first that stays on the map, on top of what
+ * is there: a way is never left unmarked. Returns the boxes the dots and labels took. */
 function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {
     const tags = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')].flatMap(el => {
         const label = el.querySelector('.map-floor-label');
@@ -230,10 +230,16 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
         const { width, height } = boxOf(label);
         return [{ anchor: boxOf(el), width, height, el }];
     });
+    const bounds = boxOf(viewport);
     const taken = tags.map(t => t.anchor);
-    for (const { label, side } of placeLabels(tags, obstacles, boxOf(viewport))) {
-        label.el.dataset.labelSide = side === 'hidden' ? 'right' : side;
-        if (side !== 'hidden') taken.push(labelBox(label.anchor, label, side));
+    for (const { label, side } of placeLabels(tags, obstacles, bounds)) {
+        /* none free: the first side that stays on the map, else the right */
+        const shown =
+            side === 'hidden'
+                ? (SIDES.find(s => inside(labelBox(label.anchor, label, s), bounds)) ?? 'right')
+                : side;
+        label.el.dataset.labelSide = shown;
+        taken.push(labelBox(label.anchor, label, shown));
     }
     return taken;
 }

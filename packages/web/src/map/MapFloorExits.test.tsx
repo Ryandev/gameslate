@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useState, type ComponentProps } from 'react';
 import type {
     LocationMapConfig,
     NavGraph,
@@ -157,6 +157,12 @@ describe('MapPanel marks the ways to other floors', () => {
     });
 });
 
+/* the panel keeps which locked tag has spoken; a stand-in for it */
+function Tags(props: Omit<ComponentProps<typeof FloorExitTags>, 'said' | 'onSay'>) {
+    const [said, onSay] = useState<string | null>(null);
+    return <FloorExitTags {...props} said={said} onSay={onSay} />;
+}
+
 describe('FloorExitTags', () => {
     const exit: FloorExit = {
         from: 'f1',
@@ -173,7 +179,7 @@ describe('FloorExitTags', () => {
         if (!first) throw new Error('no layer');
         const shown = vi.fn();
         const r = render(
-            <FloorExitTags
+            <Tags
                 exits={[exit]}
                 layers={layers}
                 view={{
@@ -466,7 +472,7 @@ describe('a way that needs nothing taps straight through (MAP-346)', () => {
             needs: null,
         };
         const r = render(
-            <FloorExitTags
+            <Tags
                 exits={[free]}
                 layers={layers}
                 view={{
