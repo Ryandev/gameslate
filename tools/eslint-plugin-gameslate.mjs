@@ -360,6 +360,47 @@ const noSpreadCall = {
     },
 };
 
+/**
+ * `require('debug')`, `import('debug')` and their subpaths (`debug/src/browser`), in code a plugin's
+ * bundle reaches (SDKREACH-04). `no-restricted-imports` covers only the static `import` forms, so
+ * this is its other half; a computed specifier can't be read, and the build's walk catches what
+ * such a line loads.
+ */
+const DEBUG_MODULE = /^debug(?:\/|$)/;
+const noDebugModule = {
+    meta: {
+        type: 'problem',
+        schema: [],
+        messages: {
+            debug: "A plugin's bundle runs where `debug` doesn't exist: log in the daemon or the web app, not in sdk code a plugin reaches (docs/specs/sdk-reach-lint.md).",
+        },
+    },
+    create(context) {
+        const check = (node, specifier) => {
+            if (!specifier) return;
+            const text =
+                specifier.type === 'Literal' && typeof specifier.value === 'string'
+                    ? specifier.value
+                    : specifier.type === 'TemplateLiteral' &&
+                        specifier.expressions.length === 0 &&
+                        specifier.quasis.length === 1
+                      ? specifier.quasis[0].value.cooked
+                      : undefined;
+            if (text !== undefined && DEBUG_MODULE.test(text))
+                context.report({ node, messageId: 'debug' });
+        };
+        return {
+            ImportExpression(node) {
+                check(node, node.source);
+            },
+            CallExpression(node) {
+                if (node.callee.type === 'Identifier' && node.callee.name === 'require')
+                    check(node, node.arguments[0]);
+            },
+        };
+    },
+};
+
 export default {
     meta: { name: 'eslint-plugin-gameslate' },
     rules: {
@@ -367,5 +408,6 @@ export default {
         'catch-recovers': catchRecovers,
         'no-ignored-result': makeNoIgnoredResult(ts),
         'no-spread-call': noSpreadCall,
+        'no-debug-module': noDebugModule,
     },
 };

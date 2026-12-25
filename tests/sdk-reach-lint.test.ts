@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { SDK_REACH_ENTRIES } from '../tools/sdk-reach-scope.mjs';
-import { walk } from './node-free.test';
+import { walk } from './walk-imports';
 
 /*
  * What a plugin's bundle reaches in the sdk may not import `debug` or spread a call's arguments
@@ -32,8 +32,31 @@ describe('the sdk files a plugin reaches: lint', { timeout: LINT_BUDGET_MS }, ()
         ['a named import', "import { debug } from 'debug';\nexport const log = debug;"],
         ['a type import', "import type { Debugger } from 'debug';\nexport type L = Debugger;"],
         ['a side-effect import', "import 'debug';"],
+        ['a subpath import', "import debug from 'debug/src/browser';\nexport const l = debug;"],
+        ['a subpath side-effect import', "import 'debug/src/node';"],
     ])('SDKREACH-01: refuses %s of debug', async (_, code) => {
         expect(await lintIds(PLAIN, code)).toContain('no-restricted-imports');
+    });
+
+    it.each([
+        ['a require', "export const log = require('debug');"],
+        ['a require of a subpath', "export const log = require('debug/src/browser');"],
+        ['a dynamic import', "export const log = () => import('debug');"],
+        ['a dynamic import of a subpath', "export const log = () => import('debug/src/node');"],
+    ])('SDKREACH-04: refuses %s of debug', async (_, code) => {
+        expect(await lintIds(PLAIN, code)).toContain('gameslate/no-debug-module');
+    });
+
+    it('SDKREACH-04: leaves another module, a lookalike name and a host file no plugin reaches alone', async () => {
+        const other = lines(
+            "export const a = () => import('debugger');",
+            "export const b = require('zod');",
+            "export const c = () => import('./debug');",
+        );
+        expect(await lintIds(PLAIN, other)).not.toContain('gameslate/no-debug-module');
+        expect(await lintIds(NODE_ONLY_HOST, "export const l = require('debug');")).not.toContain(
+            'gameslate/no-debug-module',
+        );
     });
 
     it('SDKREACH-01: refuses it in a host file the extraction core reaches', async () => {
@@ -114,6 +137,18 @@ const sdkFiles = (dir: string): string[] =>
         if (entry.isDirectory()) return sdkFiles(rel);
         return /\.ts$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [rel] : [];
     });
+
+describe('the import walk', () => {
+    it('SDKREACH-06: lives in a module that registers no tests, and no test file imports another', () => {
+        const helper = fs.readFileSync(path.join(ROOT, 'tests/walk-imports.ts'), 'utf8');
+        expect(helper).not.toMatch(/from\s+['"]vitest['"]/);
+        for (const file of ['tests/sdk-reach-lint.test.ts', 'tests/node-free.test.ts']) {
+            const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+            expect(text, file).toContain("from './walk-imports'");
+            expect(text, file).not.toMatch(/from\s+['"]\.\/[\w-]+\.test['"]/);
+        }
+    });
+});
 
 describe('the lint scope and the files the entries reach', { timeout: LINT_BUDGET_MS }, () => {
     const reached = [...new Set(SDK_REACH_ENTRIES.flatMap(e => walk(e).files))]

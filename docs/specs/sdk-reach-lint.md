@@ -17,3 +17,14 @@ is in `tools/sdk-reach-scope.mjs`; a test keeps it in step with what the entries
   reachable from `@gameslate/sdk`, `@gameslate/sdk/plugin` or `@gameslate/sdk/assets-core` is under
   the `debug` rule, every non-host, non-`testing/` sdk file is under the spread rule, and nothing
   reachable is outside both. A file the entries reach that the scope misses fails a test, not CI.
+- **SDKREACH-04** The `debug` ban holds in every form a bundle could load it by: a subpath
+  (`debug/src/browser`, by `no-restricted-imports`), and `require('debug')` or a dynamic
+  `import('debug')`, subpaths included (`gameslate/no-debug-module`), in the same files as
+  SDKREACH-01. A computed specifier can't be read and is left to the build.
+- **SDKREACH-05** `gameslate/no-spread-call` is tested as a rule, on snippets: an array or object
+  spread, a rest, `.apply` or `Reflect.apply` with a literal list and a marked statement are
+  accepted; `push(...x)`, `new X(...a)`, `.apply` or `Reflect.apply` or `Reflect.construct` with a
+  list that isn't a literal, and a marker without a reason are reported.
+- **SDKREACH-06** The import walk lives in `tests/walk-imports.ts`, which both
+  `tests/node-free.test.ts` and `tests/sdk-reach-lint.test.ts` import: importing it registers no
+  test blocks, so no describe runs twice.

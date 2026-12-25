@@ -1,0 +1,36 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+/*
+ * The import walk of DEMO-20, shared by tests/node-free.test.ts and tests/sdk-reach-lint.test.ts:
+ * it lives apart from both so that importing it registers no test blocks.
+ */
+
+export const ROOT = path.resolve(import.meta.dirname, '..');
+
+/* `import x from 'm'`, `export * from 'm'`, `import('m')`, and the side-effect form `import 'm'` (the
+ * sandbox installs Node's watchdog with exactly that kind of line) */
+const IMPORT =
+    /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g;
+
+/** Every file reachable from `entry` by relative imports, and every bare specifier they name. */
+export function walk(entry: string, root: string = ROOT): { files: string[]; packages: string[] } {
+    const files = new Set<string>();
+    const packages = new Set<string>();
+    const visit = (file: string): void => {
+        if (files.has(file)) return;
+        files.add(file);
+        const text = fs.readFileSync(path.join(root, file), 'utf8');
+        for (const m of text.matchAll(IMPORT)) {
+            const spec = m[1] ?? m[2] ?? m[3] ?? '';
+            if (spec.startsWith('.')) {
+                const target = path.posix
+                    .join(path.posix.dirname(file), spec)
+                    .replace(/\.js$/, '.ts');
+                visit(target);
+            } else packages.add(spec);
+        }
+    };
+    visit(entry);
+    return { files: [...files].sort(), packages: [...packages].sort() };
+}
