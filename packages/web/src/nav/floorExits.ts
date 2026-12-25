@@ -129,14 +129,13 @@ export function floorExitsToMark(p: {
 const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
 const SPOKEN = { up: 'Up to', down: 'Down to', drop: 'Drop to', level: 'To' } as const;
 
-/** A tag's words: its arrow, its short text ("To 1F", the need kept out so it stays short: MAP-352),
- * what it needs and all of it read out in full ("Up to 1F · needs a small key"). */
+/** A tag's words (MAP-352): its arrow and "To 1F", and the same read out ("Up to 1F"), and whether
+ * the way is locked, which is drawn as a lock and never said: no reason is in a tag's words. */
 export function floorExitLabel(e: FloorExit, toName: string) {
-    const needs = e.needs ? ` · needs ${e.needs}` : '';
     return {
         arrow: ARROW[e.direction],
         text: `To ${toName}`,
-        needs: e.needs,
-        spoken: `${SPOKEN[e.direction]} ${toName}${needs}`,
+        locked: e.needs !== null,
+        spoken: `${SPOKEN[e.direction]} ${toName}`,
     };
 }

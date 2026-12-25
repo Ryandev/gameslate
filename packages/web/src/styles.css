@@ -868,14 +868,6 @@ select {
     font-weight: 700;
 }
 
-/* the need, once the tag is tapped: wraps rather than running off a phone (MAP-352) */
-.map-floor-exit-need {
-    white-space: normal;
-    max-width: min(200px, 55vw);
-    text-align: left;
-    font-weight: 500;
-}
-
 .map-floor-exit-lock {
     display: inline-flex;
 }

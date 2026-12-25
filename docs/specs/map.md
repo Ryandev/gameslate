@@ -852,7 +852,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   at its place: an arrow (↑ up, ↓ down, ⤓ for a drop, none when the two floors are level) and "To
   <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the floors' height ranges
   (MAP-351), never from the order the pack lists them in. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
-  is marked with a lock after the text (MAP-352). A place whose walk data isn't loaded, or whose floors
+  is drawn locked, with a lock after the text and no words about it (MAP-352). A place whose walk data isn't loaded, or whose floors
   have no such link, shows none. Nothing about it is written in a plugin. _(#596, the maintainer,
   2026-12-25: "nothing on the map says go through this door to get to 2F")_
 - **MAP-313** A drop is marked on the floor the player falls from only: the floor they land on
@@ -887,11 +887,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   order was assumed lowest first and every arrow was reversed on Zelda's maps, which list highest
   first; the rule is the one the real maps bear out: Fire's 4F lies inside 2F/3F/5F, as do Forest
   and Woodfall's 1F)_
-- **MAP-352** A tag stays short, whatever a way needs: an arrow, "To <floor>" and, where the player's
-  state doesn't open it, a lock icon (MAP-312's "needs <what>" is not in the tag), so it never runs
-  off a phone. Tapping a locked tag says what it needs, in words that wrap to at most 200 px (the
-  screen reader's name for it already says "· needs <what>"); a second tap shows the floor
-  (MAP-315). A way that needs nothing shows the floor on the first tap. _(#596, review)_
+- **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
+  2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
+  the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
+  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, keeps its
+  "· needs <what>", and the route line says it). So a tag is as short as the floor's name and never
+  runs off a phone. A tap shows the floor (MAP-315), locked or not. _(#596, review)_
 - **MAP-353** A tag has its place in the label layout (the same pass as the pins' names, MAP-31):
   its dot sits at the way, and its label hangs off the dot on the first free side (right, left,
   below, above) that covers no pin, place name or the player. Tags choose before the pins' names, so

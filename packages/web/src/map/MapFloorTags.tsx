@@ -21,10 +21,6 @@ export interface FloorTags {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
     onShowFloor: (to: ShowFloor) => void;
-    /** the locked way that has said what it needs (MAP-352), kept by the panel so laying the labels
-     * out again follows it */
-    said: string | null;
-    onSay: (key: string) => void;
 }
 
 /* A floor's name in a tag is its button's (MAP-15); the tags' floors are the map's own. */
@@ -76,23 +72,16 @@ export function FloorExitTags({
     layers,
     view,
     onShowFloor,
-    said,
-    onSay,
 }: {
     exits: readonly FloorExit[];
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
-    said: string | null;
-    onSay: (key: string) => void;
 }) {
-    /* MAP-352: a locked way says what it needs on the first tap and goes on the second */
     return (
         <>
             {exits.map((e, i) => {
-                const { arrow, text, spoken, needs } = floorExitLabel(e, nameOf(layers, e.to));
-                const key = `${e.to}@${e.at.join(',')}`;
-                const tell = needs !== null && said !== key;
+                const { arrow, text, spoken, locked } = floorExitLabel(e, nameOf(layers, e.to));
                 return (
                     <TagButton
                         key={`exit-${i}`}
@@ -100,9 +89,7 @@ export function FloorExitTags({
                         view={view}
                         className="map-floor-exit"
                         label={spoken}
-                        onTap={() =>
-                            tell ? onSay(key) : onShowFloor({ floor: e.to, focus: e.arrive })
-                        }
+                        onTap={() => onShowFloor({ floor: e.to, focus: e.arrive })}
                     >
                         {arrow && (
                             <span className="map-floor-exit-arrow" aria-hidden="true">
@@ -110,13 +97,10 @@ export function FloorExitTags({
                             </span>
                         )}
                         <span className="wayfind-title-txt">{text}</span>
-                        {needs !== null && (
+                        {locked && (
                             <span className="map-floor-exit-lock" aria-hidden="true">
                                 <IconLock />
                             </span>
-                        )}
-                        {needs !== null && !tell && (
-                            <span className="map-floor-exit-need">needs {needs}</span>
                         )}
                     </TagButton>
                 );
@@ -137,8 +121,6 @@ export function FloorChangeTags({
     layers,
     view,
     onShowFloor,
-    said,
-    onSay,
 }: {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
@@ -146,8 +128,6 @@ export function FloorChangeTags({
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
-    said: string | null;
-    onSay: (key: string) => void;
 }) {
     const tags = changes.flatMap((c, i) => {
         if (c.from === layer.id)
@@ -183,14 +163,7 @@ export function FloorChangeTags({
                     <span className="wayfind-title-txt">{t.label}</span>
                 </TagButton>
             ))}
-            <FloorExitTags
-                exits={exits}
-                layers={layers}
-                view={view}
-                onShowFloor={onShowFloor}
-                said={said}
-                onSay={onSay}
-            />
+            <FloorExitTags exits={exits} layers={layers} view={view} onShowFloor={onShowFloor} />
         </>
     );
 }

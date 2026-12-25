@@ -1,4 +1,4 @@
-import { act, useState, type ComponentProps } from 'react';
+import { act } from 'react';
 import type {
     LocationMapConfig,
     NavGraph,
@@ -157,12 +157,6 @@ describe('MapPanel marks the ways to other floors', () => {
     });
 });
 
-/* the panel keeps which locked tag has spoken; a stand-in for it */
-function Tags(props: Omit<ComponentProps<typeof FloorExitTags>, 'said' | 'onSay'>) {
-    const [said, onSay] = useState<string | null>(null);
-    return <FloorExitTags {...props} said={said} onSay={onSay} />;
-}
-
 describe('FloorExitTags', () => {
     const exit: FloorExit = {
         from: 'f1',
@@ -175,11 +169,11 @@ describe('FloorExitTags', () => {
     const layers = twoFloors().layers;
     const [first] = layers;
 
-    it('MAP-312, MAP-352: says where it goes with a lock, says what it needs when tapped, then taps through to where it comes out', () => {
+    it('MAP-352: a locked way reads only "To <floor>" with its lock: no reason in its words, name or title, and one tap goes', () => {
         if (!first) throw new Error('no layer');
         const shown = vi.fn();
         const r = render(
-            <Tags
+            <FloorExitTags
                 exits={[exit]}
                 layers={layers}
                 view={{
@@ -195,11 +189,9 @@ describe('FloorExitTags', () => {
         const tag = r.container.querySelector<HTMLElement>('.map-floor-exit');
         expect(tag?.textContent).toBe('↑To Floor 2');
         expect(tag?.querySelector('.map-floor-exit-lock')).not.toBeNull();
-        expect(tag?.getAttribute('aria-label')).toBe('Up to Floor 2 · needs a small key');
-        /* a locked way says what it needs first; a second tap goes */
-        act(() => tag?.click());
-        expect(shown).not.toHaveBeenCalled();
-        expect(tag?.textContent).toBe('↑To Floor 2needs a small key');
+        expect(tag?.getAttribute('aria-label')).toBe('Up to Floor 2');
+        expect(tag?.hasAttribute('title')).toBe(false);
+        expect(r.container.innerHTML).not.toMatch(/needs|small key/i);
         act(() => tag?.click());
         expect(shown).toHaveBeenCalledWith({ floor: 'f2', focus: [70, 10, 50] });
     });
@@ -507,9 +499,8 @@ describe('a row of holes is one tag by what overlaps on the screen (MAP-313)', (
     });
 });
 
-describe('a way that needs nothing taps straight through (MAP-352)', () => {
-    it('MAP-352: no lock, no need said, one tap goes', () => {
-        const shown = vi.fn();
+describe('a way that needs nothing has no lock (MAP-352)', () => {
+    it('MAP-352: no lock on an open way', () => {
         const layers = twoFloors().layers;
         const [first] = layers;
         if (!first) throw new Error('no layer');
@@ -522,7 +513,7 @@ describe('a way that needs nothing taps straight through (MAP-352)', () => {
             needs: null,
         };
         const r = render(
-            <Tags
+            <FloorExitTags
                 exits={[free]}
                 layers={layers}
                 view={{
@@ -532,13 +523,10 @@ describe('a way that needs nothing taps straight through (MAP-352)', () => {
                     angles: { yawDeg: 0, pitchDeg: 90 },
                     pivotY: 0,
                 }}
-                onShowFloor={shown}
+                onShowFloor={vi.fn()}
             />,
         );
-        const tag = r.container.querySelector<HTMLElement>('.map-floor-exit');
-        expect(tag?.querySelector('.map-floor-exit-lock')).toBeNull();
-        act(() => tag?.click());
-        expect(shown).toHaveBeenCalledTimes(1);
+        expect(r.container.querySelector('.map-floor-exit-lock')).toBeNull();
     });
 });
 

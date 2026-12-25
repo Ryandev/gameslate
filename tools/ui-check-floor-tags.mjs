@@ -133,24 +133,28 @@ async function checkSize(ctx, name, size) {
         ok(t.box.w <= 140, `MAP-352: "${t.text}" is ${Math.round(t.box.w)} px wide`);
         ok(!m.pins.some(p => overlaps(t.box, p)), `MAP-353: "${t.text}" is covered by a pin`);
     }
-    /* the locked stair says its need on the first tap, within the screen */
+    /* MAP-352: a locked stair reads only "To 3F" and a lock, and one tap on it opens the floor */
     const lock = page.locator('.map-floor-label', { has: page.locator('.map-floor-exit-lock') });
+    ok((await lock.count()) > 0, 'MAP-352: no locked tag to tap');
     if ((await lock.count()) > 0) {
-        /* a real tap at its middle: whatever is on top of it takes it */
+        const words = await lock
+            .first()
+            .evaluate(el =>
+                [
+                    el.textContent,
+                    el.parentElement.getAttribute('aria-label'),
+                    el.parentElement.getAttribute('title'),
+                ].join(' '),
+            );
+        ok(!/need|key/i.test(words), `MAP-352: a locked tag says why (${words})`);
+        const before = await page.locator('.fl-btn.active').innerText();
         const at = await lock.first().boundingBox();
+        /* a real tap at its middle: whatever is on top of it takes it */
         await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
         await page.waitForTimeout(300);
-        const said = await page.evaluate(() => {
-            const el = document.querySelector('.map-floor-exit-need');
-            const r = el?.closest('.map-floor-label')?.getBoundingClientRect();
-            return r ? { right: r.right, left: r.left, w: r.width } : null;
-        });
-        ok(said !== null, 'MAP-352: the first tap on a locked tag says nothing');
-        ok(
-            !said || (said.left >= 0 && said.right <= size.width),
-            'MAP-352: the need runs off the screen',
-        );
-    } else ok(false, 'MAP-352: no locked tag to tap');
+        const after = await page.locator('.fl-btn.active').innerText();
+        ok(after !== before, `MAP-352: a tap on the locked tag stayed on ${before}`);
+    }
     if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i596-tags-${name}.png`) });
     await page.close();
 }

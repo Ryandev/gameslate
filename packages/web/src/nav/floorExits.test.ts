@@ -167,21 +167,21 @@ describe('floorExitsToMark', () => {
 
 describe('floorExitLabel', () => {
     it.each([
-        ['up', null, { arrow: '↑', text: 'To 1F', spoken: 'Up to 1F', needs: null }],
-        ['down', null, { arrow: '↓', text: 'To 1F', spoken: 'Down to 1F', needs: null }],
-        ['drop', null, { arrow: '⤓', text: 'To 1F', spoken: 'Drop to 1F', needs: null }],
-        ['level', null, { arrow: '', text: 'To 1F', spoken: 'To 1F', needs: null }],
+        ['up', null, { arrow: '↑', text: 'To 1F', spoken: 'Up to 1F', locked: false }],
+        ['down', null, { arrow: '↓', text: 'To 1F', spoken: 'Down to 1F', locked: false }],
+        ['drop', null, { arrow: '⤓', text: 'To 1F', spoken: 'Drop to 1F', locked: false }],
+        ['level', null, { arrow: '', text: 'To 1F', spoken: 'To 1F', locked: false }],
         [
             'up',
             'a small key',
             {
                 arrow: '↑',
                 text: 'To 1F',
-                spoken: 'Up to 1F · needs a small key',
-                needs: 'a small key',
+                spoken: 'Up to 1F',
+                locked: true,
             },
         ],
-    ] as const)('MAP-312: %s needing %s', (direction, needs, words) => {
+    ] as const)('MAP-352: %s needing %s says only where it goes', (direction, needs, words) => {
         expect(floorExitLabel(exit(0, { direction, needs }), '1F')).toEqual(words);
     });
 });
