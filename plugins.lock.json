@@ -18,9 +18,9 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.10.18",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.18/idtech1-0.10.18.zip",
-      "sha256": "92a634eeceade5896d0bb0794e851262e4fa4374a717c62c550e0d602523540a"
+      "version": "0.10.20",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.20/idtech1-0.10.20.zip",
+      "sha256": "c66c8c730c750e6675d4d3219696ed859aeafff3ca5999006e1d4c9edf632987"
     },
     {
       "id": "n64",
@@ -53,9 +53,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.26",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.26/shipofharkinian-0.8.26.zip",
-      "sha256": "7ae17d74c5f2a181e6cccea64e3de04a2b72331374877102980503dcd1543b1c"
+      "version": "0.8.27",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.27/shipofharkinian-0.8.27.zip",
+      "sha256": "799cf20b0daec16cb523f6ff1c09a495dbd6482cea3a189c3b81e5b97a8a045b"
     },
     {
       "id": "timesplitters-2",
