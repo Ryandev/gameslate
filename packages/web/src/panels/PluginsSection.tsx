@@ -26,7 +26,16 @@ const FINISHED_LABEL = { done: 'Done', failed: 'Failed', cancelled: 'Cancelled' 
 /** One line for a job: progress while running, then what it built (or that all was up to date). */
 export function jobSummary(job: JobStatus): string {
     if (job.state === 'running') {
-        const now = job.building?.length ? job.building.join(', ') : job.current;
+        /* MAP-321: a rest names no part, not even the one that finished last */
+        const now = job.resting
+            ? 'resting'
+            : job.building?.length
+              ? job.building.join(', ')
+              : job.current;
+        if (job.gentle) {
+            const slow = `Building slowly while you play: ${job.done} of ${job.total || '…'}`;
+            return now ? `${slow} · ${now}` : slow;
+        }
         return `Building ${job.done} of ${job.total || '…'}${now ? `: ${now}` : ''}`;
     }
     if (job.state === 'done' && job.built === 0 && job.failed === 0 && job.upToDate > 0) {

@@ -442,7 +442,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
   installed asset code was cancelled or failed (MAP-81).
 - **MAP-86** A build the PC starts by itself, or one the player starts while the game is being
-  read, uses one builder thread and rests after each part as long as the part took, so that the
+  read, uses one builder thread and rests after each part as long as the part took (in rests of at most five seconds, the rest
+  owed carried on to the next parts: MAP-322), so that the
   game's frame rate is the last thing it takes; Node gives no priority to one thread. This is
   decided once, when the build starts, and held to its end: a build pressed before the game
   launches keeps every thread while the game is played, and a build begun at launch stays gentle
@@ -846,3 +847,20 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   does not come back when they leave it again), and leaving the Map for another panel (Follow as it was):
   coming back opens on the player's own place as usual, Local map. A new game clears it.
   _(#565 item 4)_
+- **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
+  notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
+  of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with
+  " · resting" after it while the build rests between parts. The Map's words for a place with no
+  map yet (MAP-45) become "Building this level's map slowly while you play…", still with no count
+  (one count on the page). The cog's job line reads the bar's sentence, then " · " and the part
+  being built, or "resting" while it rests. A build that is not gentle reads as it did. _(#594)_
+- **MAP-321** While a build rests between parts its status names no part: `building` is empty,
+  `current` (the part that finished last) is dropped, and `resting` is set; the next part to start
+  clears `resting`. The cog never shows a finished part's name through a rest. _(#594)_
+- **MAP-322** A gentle build's rest after a part is at most five seconds. The rest a part owes
+  (as long as it took, MAP-86) that is not yet paid carries over to the rests after the parts that
+  follow, so one part of minutes is not followed by minutes of nothing, and over a run the rests
+  still add up to the time the parts took. None follows the last part (MAP-104). _(#594)_
+- **MAP-323** A part's stamp is saved when the part is stored, not at the run's end, through a
+  file that is replaced whole. A build whose process is killed after some parts leaves them as up
+  to date for the next run, which builds only the rest. _(#594)_

@@ -133,11 +133,17 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   `down`, `left`, `right`, `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back`
   (case ignored, handed to the web lowercased; `a` is not a direction). Castlevania's "Cross +
   D-pad" is `down` on foot and `up` as the wolf. A held D-pad with no `withDirection` stays valid.
-- **PADREF-54** The pack check refuses a `withDirection` on a row whose `with` has no D-pad, and
-  one with no `with`; other `with` rules are unchanged. A word outside PADREF-53's is refused by
+- **PADREF-54** The pack check refuses a `withDirection` on a row with no D-pad in `with` (widened
+  by PADREF-66 to `buttons` too); other `with` rules are unchanged. A word outside PADREF-53's is refused by
   the schema.
 - **PADREF-55** A `PadUse` carries `withDirection` (lowercased) when its row has one, and leaves it
   out when not, so the web can draw it.
+- **PADREF-66** A row whose `buttons` hold the D-pad takes `withDirection` too (#540): Castlevania's
+  Duck (down) and Save and Warp (up) press the D-pad by itself, so there is no `with` to put it
+  in. The word is checked as PADREF-53's; a row with the D-pad in `with` is as before.
+- **PADREF-67** The pack check names both fields when a row has a `withDirection` and neither
+  `buttons` nor `with` holds the D-pad, and a `PadUse` of a D-pad-in-`buttons` row carries its
+  direction (lowercased) beside `buttons`, so the web can caption the arrow "hold" or "single tap".
 
 ## The web half: needs, motions and sets in the box (#540)
 

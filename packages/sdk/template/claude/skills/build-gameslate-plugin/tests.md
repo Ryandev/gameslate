@@ -25,6 +25,10 @@ Read before you write the plugin's tests.
   a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
   letters only: the trace reads no `TS2-01`, and finds no criteria at all), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
   `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
+  After a fetch, take an id free on every open branch, not only yours
+  (`git grep -hoE 'AREA-[0-9]+' $(git for-each-ref --format='%(refname)' refs/heads refs/remotes) -- docs/specs | sort -u`):
+  three branches took MM-64 and MM-65 between them in one day, and the test sees a clash only once they
+  are joined (2026-12-25).
   The trace only sees the id, so name it on the test that checks the promise itself: a criterion
   for "the coin on the Coins counter" is held by a test of which picture each counter shows, not
   by one that the coin decodes. Prove it by breaking the promise (drop the counter's icon), not

@@ -24,6 +24,14 @@ Read when you write a walkthrough, a Ref manual or hint text.
     2026-12-21). A booklet's short captions (a character's line beside their picture) are where
     the OCR misreads most ("fo" for "to"), so a copied run there passes `overlap`: read them
     against your text by eye (Paper Mario's Twink line, 2026-12-21).
+  - **Read the game's own booklet first, the US one where there are several.** It gives the page
+    order, the topics a new player needs and what needn't be held back; the code then settles each
+    fact. Symphony of the Night's Ref was written from guides, and the booklet, read last, still
+    added what each sub-weapon does and what ends poison, a curse and stone (gameslate-ps1
+    SOTN-103 to SOTN-105, 2026-12-25).
+  - **Two playable characters: check each item fact in both characters' code**, and say whose it is
+    on any card both can see. Alucard's Holy Water card described Richter's flames, and a cost was
+    given for one where the other's differs (gameslate-ps1, 2026-12-25).
   - **Read which release a guide walks before counting it.** A guide site files a guide under
     every platform the game came out on; the guide's own header says which it covers ("Platform:
     Wii"). Sonic Unleashed's three GameFAQs walkthroughs, filed under PlayStation 3, all cover the
@@ -302,7 +310,13 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **When a hint correction disagrees with the game's code, the code wins.** A reviewer said MM's
   barn defence starts at 2 AM; the invasion actor runs from `CLOCK_TIME(2, 30)`. Check timings and
   rewards in the decomp (the Oceanside Spider House's wallet is chosen by the day it's paid out),
-  then name a walkthrough that agrees (2026-12-05).
+  then name a walkthrough that agrees (2026-12-05). A giver's hours are the door's as well as theirs:
+  read the door's own schedule too. Majora's Mask's Madame Aroma is in the Milk Bar until late, but
+  from 10 PM its door wants Romani's Mask (2026-12-25).
+- **Check a text that places something against the room it is in,** read from the game's files (its
+  chest, enemy or pin), never by searching your texts for floor words. Why: such a search passed
+  "in the deepest pit" for the Lens of Truth, whose chest is level with the well's way in
+  (2026-12-25).
 - **Write a Ref panel's rules from the game's code, and check the instructions in the ROM.** With
   the guides behind bot walls, Bomberman Hero's pickup panel came from its pickup routine instead:
   one `switch` on the touched object's type (a jump table of 25 cases) says what every pickup

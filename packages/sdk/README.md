@@ -415,7 +415,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   (`AuthorityCheckSchema`, `authorityText`), `foldersError` and the disc status `cant-tell`.
 - **0.15.0**: an input location may list the files its asset code reads, `files`: patterns
   relative to the folder the player picks (`*.z64`, `shipofharkinian.json`, `mods/*.o2r`), one
-  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each plainly-named folder inside, FILES-24..26) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
+  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each folder inside whose name FILES-27 allows (spaces and brackets too), FILES-24..29) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
   FILES-01..03). A build hands the asset code only the files that match, never a hidden one;
   `subfolders` and `extensions` still say the same thing (`*.z64`, `mods/*.z64`) and can't be
   given beside `files`. A manifest using `files` must declare `minSdk: "0.15.0"`. Don't move a
