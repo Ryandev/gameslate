@@ -1,3 +1,4 @@
+import { Fragment, useRef } from 'react';
 import type {
     EvaluationContext,
     GameState,
@@ -9,11 +10,13 @@ import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
 import { UnseenMark, UnseenRow } from './Spoilers.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
-import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import { PinAction, StatusMark } from './GuideBits.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
+import { useGridColumns } from '../hooks/useGridColumns.js';
 import { slotGridColumns } from './slot-columns.js';
+import { detailsAfter, tipPercent } from './actorGridLayout.js';
+import { RowDetails, useKeepInPlace } from './RowDetails.js';
 
 /*
  * A Ref section drawn as a game's quest screen: its entries' pictures in a grid, greyed until
@@ -54,24 +57,26 @@ function EntrySlot(props: {
     status: GuideStatus;
     guide: GuideContext;
     selected: boolean;
-    onToggle: () => void;
+    onToggle: (el: HTMLElement) => void;
+    /** what reaches the DOM: the entry's id only while it is drawn, else a place (QUEST-89) */
+    domKey: string;
 }) {
     const { entry, view } = props.view;
     if (view === 'withheld')
         return (
-            <div className="slot-cell" role="listitem">
+            <div className="slot-cell" role="listitem" data-tile={props.domKey}>
                 <span className="mm-mask-slot is-blank" aria-label="Missing" />
             </div>
         );
     if (view === 'masked')
         return (
-            <div className="slot-cell" role="listitem">
+            <div className="slot-cell" role="listitem" data-tile={props.domKey}>
                 <button
                     type="button"
                     className={`mm-mask-slot is-unseen ${props.selected ? 'is-selected' : ''}`}
                     aria-label="Not seen yet"
                     aria-pressed={props.selected}
-                    onClick={props.onToggle}
+                    onClick={e => props.onToggle(e.currentTarget)}
                 >
                     <UnseenMark />
                 </button>
@@ -80,13 +85,13 @@ function EntrySlot(props: {
     const icon = entryIconSrc(props.guide, entry);
     /* named under its icon: songs share one note, so the icon alone doesn't say which */
     return (
-        <div className="slot-cell" role="listitem">
+        <div className="slot-cell" role="listitem" data-tile={props.domKey}>
             <button
                 type="button"
                 className={`mm-mask-slot ${SLOT_CLASS[props.status]} ${props.selected ? 'is-selected' : ''}`}
                 title={entry.title}
                 aria-pressed={props.selected}
-                onClick={props.onToggle}
+                onClick={e => props.onToggle(e.currentTarget)}
             >
                 {icon ? (
                     <img src={icon} alt={entry.title} className="mm-mask-img" loading="lazy" />
@@ -109,12 +114,17 @@ function EntrySlotDetail(props: {
     state: GameState | null;
     ctx: EvaluationContext;
     guide: GuideContext;
+    tip: number;
     onClose: () => void;
 }) {
     const { entry, status, guide } = props;
-    const ref = useScrolledIntoView<HTMLDivElement>(entry.id, true);
     return (
-        <div className="mm-mask-detail" ref={ref}>
+        <RowDetails
+            scrollKey={entry.id}
+            tip={props.tip}
+            className="mm-mask-detail"
+            label={`${entry.title}, details`}
+        >
             <div className="mm-mask-detail-top">
                 <div className="mm-mask-detail-title-wrap">
                     <strong>{entry.title}</strong>
@@ -139,50 +149,80 @@ function EntrySlotDetail(props: {
                     <PinAction guide={guide} pinId={entry.pinId} locationId={entry.locationId} />
                 </div>
             </div>
-        </div>
+        </RowDetails>
     );
 }
 
 export function ReferenceSlotGrid(props: GridProps) {
     const { selected, onSelect, columns, views, state, ctx, guide } = props;
+    const grid = useRef<HTMLDivElement>(null);
     const statusOf = (e: ReferenceEntry): GuideStatus =>
         state ? getReferenceEntryStatus(e, state, ctx) : 'untracked';
     /* a slot that goes blank again (the level lowered) closes its detail */
     const chosen = views.find(v => v.entry.id === selected && v.view !== 'withheld');
+    const remember = useKeepInPlace(grid, chosen?.entry.id ?? null);
+    /* QUEST-88: the details open under the tapped slot's row, as the enemy grid's do: by the
+     * columns the browser drew (a narrow screen's rules may differ from the declared ones) */
+    const across = useGridColumns(grid);
+    /* QUEST-89: a held-back slot's id may be its name, so only a drawn one's reaches the DOM */
+    const domKey = (v: SlotView, i: number) => (v.view === 'shown' ? v.entry.id : `slot-${i}`);
+    const at = chosen ? views.indexOf(chosen) : -1;
+    const after = at >= 0 ? detailsAfter(at, across, views.length) : -1;
+    const tip = tipPercent(Math.max(at, 0), across);
     return (
-        <>
-            <div
-                className={`mm-mask-grid ${columns <= 4 ? 'slot-grid-wide' : ''}`}
-                style={{ gridTemplateColumns: slotGridColumns(columns, views.length) }}
-                data-columns={columns}
-                role="list"
-            >
-                {views.map(v => (
+        <div
+            ref={grid}
+            className={`mm-mask-grid ${columns <= 4 ? 'slot-grid-wide' : ''}`}
+            style={{ gridTemplateColumns: slotGridColumns(columns, views.length) }}
+            data-columns={columns}
+            role="list"
+        >
+            {views.map((v, i) => (
+                <Fragment key={v.entry.id}>
                     <EntrySlot
-                        key={v.entry.id}
                         view={v}
                         status={statusOf(v.entry)}
                         guide={guide}
                         selected={chosen?.entry.id === v.entry.id}
-                        onToggle={() => onSelect(selected === v.entry.id ? null : v.entry.id)}
+                        domKey={domKey(v, i)}
+                        onToggle={el => {
+                            remember(domKey(v, i), el);
+                            onSelect(selected === v.entry.id ? null : v.entry.id);
+                        }}
                     />
-                ))}
-            </div>
-            {chosen?.view === 'masked' && (
-                <div className="mm-mask-detail">
-                    <UnseenRow revealKey={spoilerKey.reference(props.sectionId, chosen.entry.id)} />
-                </div>
-            )}
-            {chosen?.view === 'shown' && (
-                <EntrySlotDetail
-                    entry={chosen.entry}
-                    status={statusOf(chosen.entry)}
-                    state={state}
-                    ctx={ctx}
-                    guide={guide}
-                    onClose={() => onSelect(null)}
-                />
-            )}
-        </>
+                    {chosen && i === after && (
+                        <div className="slot-details-row" role="listitem">
+                            {chosen.view === 'masked' && (
+                                <RowDetails
+                                    scrollKey={chosen.entry.id}
+                                    tip={tip}
+                                    className="mm-mask-detail"
+                                    label="Not seen yet"
+                                >
+                                    <UnseenRow
+                                        domKey={domKey(chosen, at)}
+                                        revealKey={spoilerKey.reference(
+                                            props.sectionId,
+                                            chosen.entry.id,
+                                        )}
+                                    />
+                                </RowDetails>
+                            )}
+                            {chosen.view === 'shown' && (
+                                <EntrySlotDetail
+                                    entry={chosen.entry}
+                                    status={statusOf(chosen.entry)}
+                                    state={state}
+                                    ctx={ctx}
+                                    guide={guide}
+                                    tip={tip}
+                                    onClose={() => onSelect(null)}
+                                />
+                            )}
+                        </div>
+                    )}
+                </Fragment>
+            ))}
+        </div>
     );
 }
