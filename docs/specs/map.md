@@ -886,3 +886,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   off a phone. Tapping a locked tag says what it needs, in words that wrap to at most 200 px (the
   screen reader's name for it already says "· needs <what>"); a second tap shows the floor
   (MAP-315). A way that needs nothing shows the floor on the first tap. _(#596, review)_
+- **MAP-347** A tag has its place in the label layout (the same pass as the pins' names, MAP-31):
+  its dot sits at the way, and its label hangs off the dot on the first free side (right, left,
+  below, above) that covers no pin, place name or the player. Tags choose before the pins' names, so
+  those make room for them. With no side free the tag still shows, on its right: a way is never left
+  unmarked. A tag is drawn over the pins, and only its label takes a tap (the dot lets it through),
+  so a tap on a tag is the tag's and never the pin under it. Route tags (MAP-13) are laid out the
+  same way. _(#596, review: on Woodfall's middle floor 2 of 3 tags lay under a pin, and a tap on
+  the middle of one opened the pin's card)_

@@ -308,4 +308,60 @@ describe('arrangeMapLabels', () => {
         /* the pin sits on the same spot: its label takes what's left (below is covered: the mark reaches 4 px lower) */
         expect(pin.dataset.labelSide).toBe('above');
     });
+
+    /* a floor tag (MAP-347): its dot at the way's place, its label hung off the dot like a pin's */
+    const tagEl = (dot: Box) => {
+        const anchor = document.createElement('button');
+        anchor.className = 'map-floor-anchor map-floor-exit';
+        const label = document.createElement('span');
+        label.className = 'map-floor-label';
+        anchor.append(label);
+        placeAt(anchor, dot);
+        placeAt(label, box(0, 0, 64, 26));
+        return anchor;
+    };
+    const pinAtBox = (b: Box) => {
+        const pin = pinEl(false);
+        placeAt(pin, b);
+        placeAt(pin.firstElementChild as Element, b);
+        return pin;
+    };
+    it('MAP-347: a tag whose right side is under a pin takes a free side, clear of every pin', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        /* the pin covers the way's place and the tag's right side */
+        const pin = pinAtBox(box(100, 90, 20, 20));
+        const tag = tagEl(box(96, 96, 8, 8));
+        viewport.append(pin, tag);
+        arrangeMapLabels(viewport);
+        expect(tag.dataset.labelSide).toBe('left');
+        const side = tag.dataset.labelSide as Exclude<LabelSide, 'hidden'>;
+        expect(
+            overlaps(
+                labelBox(box(96, 96, 8, 8), { width: 64, height: 26 }, side),
+                box(100, 90, 20, 20),
+            ),
+        ).toBe(false);
+    });
+
+    it('MAP-347: a pin names its side clear of a tag, which chooses first', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const tag = tagEl(box(200, 200, 8, 8));
+        /* the pin's right label would cover the tag's dot */
+        const pin = pinAtBox(box(140, 196, 20, 20));
+        viewport.append(pin, tag);
+        arrangeMapLabels(viewport);
+        expect(tag.dataset.labelSide).toBe('right');
+        expect(pin.dataset.labelSide).not.toBe('right');
+    });
+
+    it('MAP-347: with no side free a tag still shows, on its right, over what is there', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 100, 40));
+        const tag = tagEl(box(46, 16, 8, 8));
+        viewport.append(tag);
+        arrangeMapLabels(viewport);
+        expect(tag.dataset.labelSide).toBe('right');
+    });
 });

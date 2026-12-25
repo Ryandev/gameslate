@@ -12,7 +12,7 @@ import { MapPanel } from './MapPanel.js';
 import { FloorExitTags } from './MapFloorTags.js';
 import { MapOptionsPopover } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
-import { oneLayerMap, state } from '../testing/fixtures.js';
+import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import type { FloorExit } from '../nav/floorExits.js';
@@ -483,5 +483,29 @@ describe('a way that needs nothing taps straight through (MAP-346)', () => {
         expect(tag?.querySelector('.map-floor-exit-lock')).toBeNull();
         act(() => tag?.click());
         expect(shown).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a tag is over a pin on its door and takes its own tap (MAP-347)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const withPinOnDoor = (): LocationMapConfig => {
+        const base = twoFloors();
+        const [first, second] = base.layers;
+        if (!first || !second) throw new Error('no layers');
+        const door = pin('door', { world: [90, 0, 50] });
+        return { ...base, layers: [{ ...first, landmarks: [...first.landmarks, door] }, second] };
+    };
+
+    it('MAP-347: the tag is drawn after the pins, so over them, and its label is what takes the tap', async () => {
+        serve(GRAPHS);
+        const r = await openOn(0, { mapConfig: withPinOnDoor() });
+        const marker = r.container.querySelector('.map-landmark');
+        const tag = r.container.querySelector<HTMLElement>('.map-floor-exit');
+        expect(marker).not.toBeNull();
+        expect(tag).not.toBeNull();
+        expect(marker?.compareDocumentPosition(tag as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        act(() => tag?.querySelector<HTMLElement>('.map-floor-label')?.click());
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
     });
 });

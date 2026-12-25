@@ -47,7 +47,7 @@ function TagButton({
     return (
         <button
             type="button"
-            className={`trail-tag ${className}`}
+            className={`map-floor-anchor ${className}`}
             aria-label={label}
             style={{
                 left: `${((uv.u / view.vbW) * 100).toFixed(2)}%`,
@@ -59,7 +59,7 @@ function TagButton({
             }}
         >
             <span className="trail-dot" aria-hidden="true" />
-            {children}
+            <span className="trail-tag map-floor-label">{children}</span>
         </button>
     );
 }

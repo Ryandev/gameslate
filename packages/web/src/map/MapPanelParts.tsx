@@ -294,12 +294,6 @@ export function MapViewport({
                 routeCasingRef={el.routeCasing}
             />
             <RouteWaypoints waypoints={pins.waypoints} view={v.view3d} />
-            <FloorChangeTags
-                {...floorTags}
-                layer={activeLayer}
-                layers={floorsNamedAsButtons(p.mapConfig.layers, p.place.title)}
-                view={v.view3d}
-            />
             <MapMarkers
                 view={v.view3d}
                 npcs={pins.actors.npcs}
@@ -322,6 +316,13 @@ export function MapViewport({
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
                 placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
+            />
+            {/* after the pins, so a tag is over them and takes its own tap (MAP-347) */}
+            <FloorChangeTags
+                {...floorTags}
+                layer={activeLayer}
+                layers={floorsNamedAsButtons(p.mapConfig.layers, p.place.title)}
+                view={v.view3d}
             />
         </div>
     );
