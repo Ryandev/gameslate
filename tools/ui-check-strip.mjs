@@ -5,28 +5,47 @@
 
 import { DEMO_OLDER_MAPS } from './demo-games.mjs';
 
+/**
+ * What the strip covers, given the boxes read in the page. The page scrolls inside `.fm-main`,
+ * a flex sibling that starts where the strip ends, so a control inside it that has scrolled up
+ * is clipped at the strip's edge, not covered (it overlaps the strip's box only because it is
+ * out of sight). So: the page must begin at or below the strip, and no control outside the page
+ * may sit on the strip.
+ */
+export function stripCovers(strip, main, controls) {
+    const covered = [];
+    if (!main || main.top < strip.bottom - 0.5)
+        covered.push('the page, which starts under the strip');
+    for (const { name, rect: r, inMain } of controls) {
+        const overlaps =
+            r.left < strip.right &&
+            r.right > strip.left &&
+            r.top < strip.bottom &&
+            r.bottom > strip.top;
+        if (overlaps && !inMain) covered.push(name);
+    }
+    return covered;
+}
+
 function measureStrip() {
     const strip = document.querySelector('.rebuild-strip');
     if (!strip || !strip.getClientRects().length) return null;
-    const box = strip.getBoundingClientRect();
-    const covered = [];
-    for (const el of document.querySelectorAll(
-        'button, [role="tab"], a[href], [role="button"], summary',
-    )) {
-        if (strip.contains(el) || !el.getClientRects().length) continue;
-        const r = el.getBoundingClientRect();
-        const overlaps =
-            r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
-        if (!overlaps) continue;
-        /* painted under the strip: a point of the control inside the strip lands on the strip */
-        const x = Math.min(Math.max(r.left + r.width / 2, box.left + 1), box.right - 1);
-        const y = Math.min(Math.max(r.top + r.height / 2, box.top + 1), box.bottom - 1);
-        if (strip.contains(document.elementFromPoint(x, y)))
-            covered.push(
-                (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30),
-            );
-    }
-    return { position: window.getComputedStyle(strip).position, covered };
+    const main = document.querySelector('main.fm-main');
+    const controls = [
+        ...document.querySelectorAll('button, [role="tab"], a[href], [role="button"], summary'),
+    ]
+        .filter(el => !strip.contains(el) && el.getClientRects().length)
+        .map(el => ({
+            name: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30),
+            rect: el.getBoundingClientRect().toJSON(),
+            inMain: Boolean(main?.contains(el)),
+        }));
+    return {
+        position: window.getComputedStyle(strip).position,
+        strip: strip.getBoundingClientRect().toJSON(),
+        main: main?.getBoundingClientRect().toJSON() ?? null,
+        controls,
+    };
 }
 
 /* the games whose pages showed the strip at least once this run */
@@ -57,6 +76,6 @@ export async function checkRebuildStrip(page, { game, at, expect }) {
         ['static', 'relative'].includes(strip.position),
         `${at} the rebuild strip is ${strip.position}, not in the page flow`,
     );
-    for (const name of strip.covered)
+    for (const name of stripCovers(strip.strip, strip.main, strip.controls))
         expect(game, false, `${at} the rebuild strip covers "${name}"`);
 }
