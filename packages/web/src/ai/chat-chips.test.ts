@@ -479,6 +479,7 @@ describe('SPOILERS-44: a chip gives the prompt a pin as the Map shows it', () =>
                 lm =>
                     isPinVisible(lm, {
                         gameState: s,
+                        locationId: s.locationId,
                         manualDoneForGame: undefined,
                         pinRules: [],
                         mapOptions: mapOptionsFromSaved({}),

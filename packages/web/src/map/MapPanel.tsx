@@ -133,7 +133,7 @@ export function MapPanel(p: MapPanelProps) {
             const at = waypointLayer(routeDest, mapConfig.layers, activeLayer, routing.nav);
             v.centerCameraOnWorld({ world: routeDest.world, layer: at }, BANNER_FOCUS_ZOOM);
         } else if (trail?.nudgeOnly) {
-            pop.showSpotHint(p.getSpotHint(pins.destination()));
+            pop.showSpotHint(p.getSpotHint(pins.destination(), p.locationId));
         }
     };
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el };

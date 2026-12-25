@@ -31,6 +31,7 @@ export interface SpotCardState {
 
 export interface SpotPopoverProps extends Pick<
     MapPanelProps,
+    | 'locationId'
     | 'onAskAiAboutSpot'
     | 'onContinueNudgeInChat'
     | 'onDeleteCustomPin'
@@ -64,7 +65,10 @@ export interface SpotPopoverProps extends Pick<
 function spotPin(p: SpotPopoverProps) {
     const spotLm = p.spotCard.payload.landmark;
     const spotDone = spotLm
-        ? getLandmarkDoneState(spotLm, p.gameState, p.manualDoneForGame, p.pinRules)
+        ? getLandmarkDoneState(spotLm, p.gameState, p.manualDoneForGame, {
+              rules: p.pinRules,
+              place: p.locationId,
+          })
         : null;
     /* MAP-62: a pin the game ticked that is still a place keeps its route */
     const routable =
@@ -188,7 +192,12 @@ function PinLinks(props: SpotPopoverProps) {
 /** Whether the card's pin is done, by the game's tick or the player's own (MAP-62). */
 const doneNow = (p: SpotPopoverProps) => {
     const lm = p.spotCard.payload.landmark;
-    return lm ? getLandmarkDoneState(lm, p.gameState, p.manualDoneForGame, p.pinRules).done : false;
+    return lm
+        ? getLandmarkDoneState(lm, p.gameState, p.manualDoneForGame, {
+              rules: p.pinRules,
+              place: p.locationId,
+          }).done
+        : false;
 };
 
 /** Hint text (and the guided step), or the AI reply once asked. */

@@ -97,7 +97,7 @@ export function useNudge(deps: NudgeDeps) {
 }
 
 export interface SpotDeps {
-    spot: Omit<SpotContext, 'gameState'> & { gameState: GameState | null };
+    spot: Omit<SpotContext, 'gameState' | 'locationId'> & { gameState: GameState | null };
     customPinsForLocation: CustomMapPin[];
     checkNotes: CheckNotes | null;
     locationTitle: string;
@@ -112,9 +112,9 @@ export interface SpotDeps {
 
 /** What the map's spot card shows for a pin, and its "Ask AI" (a fresh question, not a chat turn). */
 export function spotCard(deps: SpotDeps) {
-    const getSpotHint = (lm: MapLandmark | null): SpotHintPayload | null => {
+    const getSpotHint = (lm: MapLandmark | null, place: string): SpotHintPayload | null => {
         const { gameState } = deps.spot;
-        return gameState ? buildSpotHint({ ...deps.spot, gameState }, lm) : null;
+        return gameState ? buildSpotHint({ ...deps.spot, gameState, locationId: place }, lm) : null;
     };
 
     const askAiAboutSpot = async (

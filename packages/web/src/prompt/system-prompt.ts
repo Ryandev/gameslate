@@ -121,17 +121,16 @@ function promptLandmark(lm: MapLandmark, kind: string, floor: string): PromptLan
     };
 }
 
-/* MAP-63: a done pin leaves the list, unless the game ticked it and its category is still a place;
- * a hidden pin leaves it either way */
+/* MAP-63: a done pin leaves the list unless the game ticked it and it is still a place; a hidden one always */
 function doneListing(
     lm: MapLandmark,
     p: SystemPromptParams,
-    pinRules: readonly PinRule[],
+    on: { rules: readonly PinRule[]; place: string },
 ): 'gone' | 'place' | 'open' {
-    const done = getLandmarkDoneState(lm, p.state, p.manualDoneForGame, pinRules);
-    if (!done.done) return isLandmarkHidden(lm, p.state, pinRules) ? 'gone' : 'open';
+    const done = getLandmarkDoneState(lm, p.state, p.manualDoneForGame, on);
+    if (!done.done) return isLandmarkHidden(lm, p.state, on.rules, on.place) ? 'gone' : 'open';
     if (!isDonePlace(lm, done, p.pack?.catalogue.pinCategories)) return 'gone';
-    return isLandmarkHidden(lm, p.state, pinRules) ? 'gone' : 'place';
+    return isLandmarkHidden(lm, p.state, on.rules, on.place) ? 'gone' : 'place';
 }
 
 /* Pins worth routing to: not calibration or enemies, for an active objective, not done or hidden,
@@ -157,7 +156,7 @@ function mapLandmarksFor(
                 const kind = effectiveLandmarkKind(lm);
                 if (kind === 'calibration' || kind === 'enemy') continue;
                 if (lm.requiresObjective && !activeObjSet.has(lm.requiresObjective)) continue;
-                const done = doneListing(lm, p, pinRules);
+                const done = doneListing(lm, p, { rules: pinRules, place: state.locationId });
                 if (done === 'gone') continue;
                 if (!inShownCategory(lm, p.categoryShown)) continue;
                 /* SPOILERS-15: only the pins the map draws by name, their context as it draws it */

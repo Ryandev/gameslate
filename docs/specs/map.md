@@ -572,6 +572,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
+- **MAP-367** A pin rule tied to a place (`match.at`, a location id) holds only for the pins of that
+  place's map, whatever map is open and wherever the player is: the player in Woodfall Temple
+  looking at Snowhead's map sees a Snowhead fairy ticked by Snowhead's rule only, never by
+  Woodfall's. A rule with no place holds for a pin of any map. A pin that does not say which place
+  it is on matches no rule tied to a place. Nothing new comes from a pack: a pin is on the map of
+  the location whose layers hold it. _(#627)_
+- **MAP-368** Every reader of a pin's rules says which place's map the pin is on: the map and its
+  markers, the card, the lists and counts of pins, and what the AI is told of them (collected,
+  hidden, icon, reveal, area, findable). _(#627)_
 - **MAP-305** The card of a pin the game has ticked done says only the tick, in the pin's
   category's `doneWord` ("Opened.", "Collected.", "Activated.", "Unlocked."), the heading above
   it naming the pin, and then what the pin held (MAP-192): "Opened. Holds Tonic." A `stillAPlace`

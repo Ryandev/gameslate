@@ -11,6 +11,8 @@ import type { MapOptions, MapPanelProps } from './map-types.js';
 
 export interface PinVisibilityContext {
     gameState: GameState | null;
+    /** the place whose map the pins are on, for the pack's rules tied to a place (MAP-367) */
+    locationId: string;
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     mapOptions: MapOptions;
@@ -116,8 +118,11 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (ctx.isSpotlighted(lm)) return true;
     /* MAP-05: the pack says it isn't there (a beaten enemy that won't come back, an NPC on another
      * day), whatever its kind. Until 2026-12-09 only NPC pins asked, so beaten enemies stayed. */
-    if (isLandmarkHidden(lm, ctx.gameState, ctx.pinRules)) return false;
-    const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
+    if (isLandmarkHidden(lm, ctx.gameState, ctx.pinRules, ctx.locationId)) return false;
+    const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, {
+        rules: ctx.pinRules,
+        place: ctx.locationId,
+    });
     if (hiddenAsDone(lm, done, ctx)) return false;
     if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);

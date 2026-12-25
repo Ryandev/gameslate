@@ -34,7 +34,7 @@ const rules: PinRule[] = [
 
 describe('isPinCollected', () => {
     it.each([
-        ['matching rule met', { id: 'o1', label: 'Owl Statue' }, true],
+        ['matching rule met', { id: 'o1', label: 'Owl Statue', locationId: 'woodfall' }, true],
         ['label-only rule met', { id: 'c1', label: 'Hookshot Chest' }, true],
         ['no rule matches', { id: 'c2', label: 'Compass Chest' }, false],
         ['unknown is not collected', { id: 'f1', label: 'Stray Fairy (Room 3)' }, false],
@@ -47,13 +47,11 @@ describe('isPinCollected', () => {
         expect(isPinCollected(pin, rules, state)).toBe(expected);
     });
 
-    it('respects match.at', () => {
-        expect(
-            isPinCollected({ id: 'o1', label: 'Owl Statue' }, rules, {
-                ...state,
-                locationId: 'snowhead',
-            }),
-        ).toBe(false);
+    it("MAP-367: respects match.at by the pin's place, not the player's", () => {
+        const at = (locationId: string) => ({ id: 'o1', label: 'Owl Statue', locationId });
+        const away = { ...state, locationId: 'snowhead' };
+        expect(isPinCollected(at('snowhead'), rules, state)).toBe(false);
+        expect(isPinCollected(at('woodfall'), rules, away)).toBe(true);
     });
 });
 
@@ -86,7 +84,11 @@ describe('findPinIcon', () => {
         { id: 'boss', match: { kind: 'objective', labelContains: 'Boss' }, icon: 'boss_skull' },
     ];
     it.each([
-        ['specific rule wins by order', { id: 'a', label: 'Stray Fairy' }, 'fairy_green'],
+        [
+            'specific rule wins by order',
+            { id: 'a', label: 'Stray Fairy', locationId: 'woodfall' },
+            'fairy_green',
+        ],
         ['kind must match', { id: 'b', label: 'Boss Key Chest', kind: 'poi' }, undefined],
         ['kind matches', { id: 'c', label: 'Boss Door', kind: 'objective' }, 'boss_skull'],
         ['no rule', { id: 'd', label: 'Chest' }, undefined],

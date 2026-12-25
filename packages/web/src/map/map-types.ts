@@ -165,6 +165,8 @@ export interface MapPanelProps {
     onCellFocusApplied: (seq: number) => void;
     getSpotHint: (
         lm: MapLandmark | null,
+        /** the place whose map the pin is on (MAP-367) */
+        place: string,
         svgPoint?: { u: number; v: number },
     ) => SpotHintPayload | null;
     onAskAiAboutSpot: (

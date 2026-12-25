@@ -269,9 +269,12 @@ function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapL
                         kind !== 'calibration' &&
                         kind !== 'enemy' &&
                         /* SPOILERS-44: not a pin the pack says isn't there, as the Map leaves it out */
-                        !isLandmarkHidden(lm, state, pinRules) &&
+                        !isLandmarkHidden(lm, state, pinRules, state.locationId) &&
                         inShownCategory(lm, p.categoryShown) &&
-                        !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done &&
+                        !getLandmarkDoneState(lm, state, p.manualDoneForGame, {
+                            rules: pinRules,
+                            place: state.locationId,
+                        }).done &&
                         /* SPOILERS-16: only a pin the map draws by name */
                         pinSpoilerView(lm, state.locationId, sc) === 'shown'
                     );

@@ -6,6 +6,7 @@ import { hint, hintGraph, pin, state } from '../testing/fixtures.js';
 function ctx(over: Partial<SpotContext> = {}): SpotContext {
     return {
         gameState: state(),
+        locationId: 'temple',
         hintGraph: null,
         diffRanks: undefined,
         objectives: new Map(),

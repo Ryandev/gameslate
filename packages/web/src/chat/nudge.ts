@@ -73,7 +73,8 @@ export function pickNudgeTarget(
         !(lm.requiresObjective !== undefined && unknown.has(lm.requiresObjective)) &&
         effectiveLandmarkKind(lm) !== 'calibration' &&
         inShownCategory(lm, categoryShown) &&
-        !getLandmarkDoneState(lm, state, manualDone, pinRules).done &&
+        !getLandmarkDoneState(lm, state, manualDone, { rules: pinRules, place: state.locationId })
+            .done &&
         pinSpoilerView(
             lm,
             state.locationId,

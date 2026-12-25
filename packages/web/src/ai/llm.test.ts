@@ -25,7 +25,9 @@ describe('getLandmarkDoneState', () => {
         ['byte 12 when byte 13 is set', byte13, { index: 12, mask: 0x02 }, false],
     ])("reads a token pin's collectedBy from %s", (_name, s, bit, done) => {
         const token = pin('gs', { collectedBy: { bit: { set: 'gs', ...bit } } });
-        expect(getLandmarkDoneState(token, s, new Set(), []).done).toBe(done);
+        expect(getLandmarkDoneState(token, s, new Set(), { rules: [], place: 'temple' }).done).toBe(
+            done,
+        );
     });
 
     it("doesn't decode a contract-3 pin's gsFlag (contract 4: collectedBy only)", () => {
@@ -33,7 +35,9 @@ describe('getLandmarkDoneState', () => {
          * stats.gsFlags3, which the old code read; such a pin no longer parses (LandmarkSchema) */
         const old = { ...pin('gs'), gsFlag: { index: 12, mask: 0x02 } } as unknown as MapLandmark;
         const contract3 = { ...byte12, stats: { gsFlags3: 0x02 } };
-        expect(getLandmarkDoneState(old, contract3, new Set(), []).done).toBe(false);
+        expect(
+            getLandmarkDoneState(old, contract3, new Set(), { rules: [], place: 'temple' }).done,
+        ).toBe(false);
     });
 
     it("marks a pin done automatically when a pack rule's condition is met", () => {
@@ -42,12 +46,23 @@ describe('getLandmarkDoneState', () => {
         ];
         const statue = pin('st', { label: 'Statue' });
         expect(
-            getLandmarkDoneState(statue, state({ flags: { statue_on: true } }), new Set(), rules),
+            getLandmarkDoneState(statue, state({ flags: { statue_on: true } }), new Set(), {
+                rules: rules,
+                place: 'temple',
+            }),
         ).toEqual({ done: true, auto: true, manual: false });
         expect(
-            getLandmarkDoneState(statue, state({ flags: { statue_on: false } }), new Set(), rules),
+            getLandmarkDoneState(statue, state({ flags: { statue_on: false } }), new Set(), {
+                rules: rules,
+                place: 'temple',
+            }),
         ).toEqual({ done: false, auto: false, manual: false });
-        expect(getLandmarkDoneState(statue, state(), new Set(['temple:st']), rules)).toEqual({
+        expect(
+            getLandmarkDoneState(statue, state(), new Set(['temple:st']), {
+                rules: rules,
+                place: 'temple',
+            }),
+        ).toEqual({
             done: true,
             auto: false,
             manual: true,
@@ -58,9 +73,14 @@ describe('getLandmarkDoneState', () => {
     it('matches a kind rule against the kind the map draws a kind-less pin as', () => {
         const rules = [{ id: 'pois', match: { kind: 'poi' }, collectedBy: { flag: 'seen' } }];
         const seen = state({ flags: { seen: true } });
-        expect(getLandmarkDoneState(pin('sign'), seen, new Set(), rules).done).toBe(true);
+        expect(
+            getLandmarkDoneState(pin('sign'), seen, new Set(), { rules: rules, place: 'temple' })
+                .done,
+        ).toBe(true);
         const gate = pin('gate', { requiresObjective: 'open_gate' });
-        expect(getLandmarkDoneState(gate, seen, new Set(), rules).done).toBe(false);
+        expect(
+            getLandmarkDoneState(gate, seen, new Set(), { rules: rules, place: 'temple' }).done,
+        ).toBe(false);
     });
 });
 
@@ -68,8 +88,10 @@ describe('isLandmarkHidden', () => {
     it('matches a kind rule against the kind the map draws a kind-less pin as', () => {
         const rules = [{ id: 'entries', match: { kind: 'entry' }, hiddenWhen: { flag: 'night' } }];
         const night = state({ flags: { night: true } });
-        expect(isLandmarkHidden(pin('door', { spoilerFree: true }), night, rules)).toBe(true);
-        expect(isLandmarkHidden(pin('sign'), night, rules)).toBe(false);
+        expect(isLandmarkHidden(pin('door', { spoilerFree: true }), night, rules, 'temple')).toBe(
+            true,
+        );
+        expect(isLandmarkHidden(pin('sign'), night, rules, 'temple')).toBe(false);
     });
 });
 
@@ -114,12 +136,18 @@ describe('getLandmarkDoneState: a category that is still a place (MAP-62)', () =
             place: false,
         },
     ])('$name: is a done place: $place', ({ category, s, manual = [], place }) => {
-        const done = getLandmarkDoneState(tracked(category), s, new Set(manual), []);
+        const done = getLandmarkDoneState(tracked(category), s, new Set(manual), {
+            rules: [],
+            place: 'temple',
+        });
         expect(isDonePlace(tracked(category), done, categories)).toBe(place);
     });
 
     it('is no place when the caller has no categories', () => {
-        const done = getLandmarkDoneState(tracked('doors'), opened, new Set(), []);
+        const done = getLandmarkDoneState(tracked('doors'), opened, new Set(), {
+            rules: [],
+            place: 'temple',
+        });
         expect(done.done).toBe(true);
         expect(isDonePlace(tracked('doors'), done, undefined)).toBe(false);
     });

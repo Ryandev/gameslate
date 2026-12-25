@@ -220,6 +220,7 @@ function card(
     };
     const flags = { a: true, b: false };
     const props: SpotPopoverProps = {
+        locationId: 'temple',
         spotCard: {
             payload: { title: label, tier1: 'An enemy.', landmark },
             step2Open: false,

@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
+import type { CustomMapPin, GameState, MapLandmark } from '@gameslate/sdk';
 import { pointInPolygon } from '../map/floorplan.js';
-import { getLandmarkDoneState } from '../ai/llm.js';
+import { getLandmarkDoneState, type PinRulesOn } from '../ai/llm.js';
 import type { MapView3D } from '../map/map-projection.js';
 import type { MapPanelProps, SpotHintPayload } from '../map/map-types.js';
 import {
@@ -182,7 +182,10 @@ function stageHandlers(refs: {
 
 /** A player note's card: its text and whether it's marked done. */
 function noteCard(lm: MapLandmark, pin: CustomMapPin, d: MapPopoverDeps): SpotCardState {
-    const done = getLandmarkDoneState(lm, d.gameState, d.manualDoneForGame, d.pinRules);
+    const done = getLandmarkDoneState(lm, d.gameState, d.manualDoneForGame, {
+        rules: d.pinRules,
+        place: d.locationId,
+    });
     return cardFor({
         title: pin.label,
         tier1: notePinCardText(pin, done.manual),
@@ -230,7 +233,7 @@ export function useMapPopovers(d: MapPopoverDeps) {
         /* MAP-34: Map Options stayed open over the card's route banner (ui:demo, 2026-12-18) */
         if (d.optionsOpen) d.onToggleOptions();
         if (customPin) setSpotCard(noteCard(lm, customPin, d));
-        else showSpotHint(d.getSpotHint(lm));
+        else showSpotHint(d.getSpotHint(lm, d.locationId));
     };
 
     /** An outside tap first closes whatever popover is open; true when one was. */
@@ -245,7 +248,7 @@ export function useMapPopovers(d: MapPopoverDeps) {
         if (dismissOpenPopover()) return;
         const p = pointAt(clientX, clientY, false);
         if (p && hitsNudgeHighlight(p.u, p.v, d.nudgeHighlight)) {
-            showSpotHint(d.getSpotHint(d.destination(), p));
+            showSpotHint(d.getSpotHint(d.destination(), d.locationId, p));
         }
     };
 
@@ -269,7 +272,7 @@ export function openPins(
     pins: readonly MapLandmark[],
     gameState: GameState | null,
     manualDone: Set<string>,
-    pinRules: readonly PinRule[],
+    on: PinRulesOn,
 ): MapLandmark[] {
-    return pins.filter(p => !getLandmarkDoneState(p, gameState, manualDone, pinRules).done);
+    return pins.filter(p => !getLandmarkDoneState(p, gameState, manualDone, on).done);
 }

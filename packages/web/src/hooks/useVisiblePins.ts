@@ -98,6 +98,7 @@ function visibleNotes(
         | 'gameState'
         | 'manualDoneForGame'
         | 'pinRules'
+        | 'locationId'
         | 'mapOptions'
         | 'customPinsForLocation'
         | 'mapConfig'
@@ -111,7 +112,10 @@ function visibleNotes(
         const synth = noteLandmark(cp);
         if (isSpotlighted(synth)) return true;
         if (mapOptions.showCustomNotes === false) return false;
-        const done = getLandmarkDoneState(synth, gameState, manualDoneForGame, pinRules);
+        const done = getLandmarkDoneState(synth, gameState, manualDoneForGame, {
+            rules: pinRules,
+            place: p.locationId,
+        });
         return !(done.done && mapOptions.hideCompleted);
     });
 }
@@ -160,6 +164,7 @@ export function useVisiblePins(
     const passed = activeLayer.landmarks.filter(lm =>
         isPinVisible(lm, {
             gameState,
+            locationId: p.locationId,
             manualDoneForGame,
             pinRules,
             mapOptions,

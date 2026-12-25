@@ -48,11 +48,25 @@ export function inLayer(c: PinSpoilerContext, layer: MapLayer): PinSpoilerContex
 const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameState | null) =>
     c === undefined ? undefined : state ? evaluate(c, state) : 'unknown';
 
+/* what a pin rule reads of a pin: its kind as drawn and the place whose map it is on (MAP-367) */
+const ruleRef = (lm: MapLandmark, locationId: string) => ({
+    ...lm,
+    kind: effectiveLandmarkKind(lm),
+    locationId,
+});
+
 /** A pin that's done is found; one with a collected state (or an objective) is a thing to find;
  * the rest (a door, a person) nobody finds. */
-function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
-    if (getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules).done) return 'met';
-    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+function pinFound(lm: MapLandmark, c: PinSpoilerContext, locationId: string) {
+    if (
+        getLandmarkDoneState(lm, c.state, c.manualDoneForGame, {
+            rules: c.pinRules,
+            place: locationId,
+        }).done
+    ) {
+        return 'met';
+    }
+    const ref = ruleRef(lm, locationId);
     /* SPOILERS-39: the pack says its tracked pins are places (a door), so nobody finds them; one
      * waiting on an objective still is a find */
     const tracked =
@@ -64,9 +78,12 @@ function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
 }
 
 /* Whether the pin is found as far as its cell goes: found, and not just a place the game ticked. */
-function foundForCell(lm: MapLandmark, c: PinSpoilerContext): boolean {
-    const done = getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules);
-    return pinFound(lm, c) === 'met' && !isDonePlace(lm, done, c.pinCategories);
+function foundForCell(lm: MapLandmark, c: PinSpoilerContext, locationId: string): boolean {
+    const done = getLandmarkDoneState(lm, c.state, c.manualDoneForGame, {
+        rules: c.pinRules,
+        place: locationId,
+    });
+    return pinFound(lm, c, locationId) === 'met' && !isDonePlace(lm, done, c.pinCategories);
 }
 
 /** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
@@ -79,11 +96,11 @@ export function pinSpoilerView(
     /* MAP-99: a pin in a cell the level leaves out goes with it, unless it is found: no name,
      * no "?", for the map, the cards, the chips, the buttons and the model alike. An opened door
      * (MAP-62) is no find, so it goes with its room until the room is entered. */
-    if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c)) return 'withheld';
-    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c, locationId)) return 'withheld';
+    const ref = ruleRef(lm, locationId);
     const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
     const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
-    const found = pinFound(lm, c);
+    const found = pinFound(lm, c, locationId);
     const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
     const key = spoilerKey.pin(locationId, lm.id);
     const view = scope.view(key, { found, safe: resultOf(reveal, state), kind: 'title' }, [
@@ -107,14 +124,14 @@ export function pinContextShown(
     c: PinSpoilerContext,
 ): boolean {
     if (lm.context === undefined) return false;
-    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const ref = ruleRef(lm, locationId);
     const reveal = c.state
         ? findPinContextRevealWhen(ref, c.pinRules, c.state)
         : lm.contextRevealWhen;
     return (
         c.scope.view(
             spoilerKey.pinContext(locationId, lm.id),
-            { found: pinFound(lm, c), safe: resultOf(reveal, c.state), kind: 'title' },
+            { found: pinFound(lm, c, locationId), safe: resultOf(reveal, c.state), kind: 'title' },
             [lm.context],
         ) === 'shown' || c.scope.isRevealed(spoilerKey.pin(locationId, lm.id))
     );
@@ -125,13 +142,13 @@ export function pinContextShown(
  * the pin is found: that is what the line is for. */
 export function pinHoldsShown(lm: MapLandmark, locationId: string, c: PinSpoilerContext): boolean {
     if (lm.holds === undefined) return false;
-    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const ref = ruleRef(lm, locationId);
     const reveal = c.state ? findPinHoldsRevealWhen(ref, c.pinRules, c.state) : lm.holdsRevealWhen;
     return (
         c.scope.view(
             spoilerKey.pinHolds(locationId, lm.id),
             {
-                found: pinFound(lm, c),
+                found: pinFound(lm, c, locationId),
                 safe: reveal === undefined ? 'unmet' : resultOf(reveal, c.state),
                 kind: 'title',
             },

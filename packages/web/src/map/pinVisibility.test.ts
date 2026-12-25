@@ -11,6 +11,7 @@ const lm = (over: Partial<MapLandmark>): MapLandmark => ({
 });
 const ctx = (over: Partial<PinVisibilityContext> = {}): PinVisibilityContext => ({
     gameState: null,
+    locationId: 'temple',
     manualDoneForGame: undefined,
     pinRules: [],
     mapOptions: {

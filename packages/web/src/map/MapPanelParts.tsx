@@ -8,7 +8,7 @@ import { RevealButton } from '../widgets/Spoilers.js';
 import type { FloorChange, NavMap } from '../nav/navMap.js';
 import { FloorChangeTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
-import { getLandmarkDoneState } from '../ai/llm.js';
+import { getLandmarkDoneState, type PinRulesOn } from '../ai/llm.js';
 import { BaseMap, MapOverlay, RouteWaypoints } from './MapLayers.js';
 import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
@@ -168,6 +168,12 @@ function heldContextFor(
         : null;
 }
 
+/* the pack's pin rules, for the pins of the map this panel shows (MAP-367) */
+const pinsOn = (p: Pick<MapPanelProps, 'pinRules' | 'locationId'>): PinRulesOn => ({
+    rules: p.pinRules,
+    place: p.locationId,
+});
+
 /** The nudge card, the note editor, or a pin's spot card: at most one shows. */
 export function MapPopoverLayer({
     p,
@@ -221,6 +227,7 @@ export function MapPopoverLayer({
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
+                    locationId={p.locationId}
                     enemyBars={enemyBarsFor(p)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
@@ -235,7 +242,7 @@ export function MapPopoverLayer({
                     onOpenPin={pop.openSpotCardForLandmark}
                     routeAll={routeAllFor({
                         pin: spotCard.payload.landmark,
-                        open: openPins(routable, gameState, manualDoneForGame, pinRules),
+                        open: openPins(routable, gameState, manualDoneForGame, pinsOn(p)),
                         floors: { shown: activeLayer.id, player: playerLayer.id },
                         categories: p.pinCategories,
                         nav,
@@ -264,7 +271,7 @@ export function MapViewport({
     floorChanges: readonly FloorChange[];
     onShowFloor: (layerId: string) => void;
 }) {
-    const { gameState, manualDoneForGame, pinRules, gameId } = p;
+    const { gameState, manualDoneForGame, gameId } = p;
     const tilted = v.isTiltedOrRotated;
     const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
     /* After every render: labels clear the player as the animation loop had drawn it then; a label
@@ -316,7 +323,7 @@ export function MapViewport({
                 categories={p.pinCategories}
                 art={localPinArt(p, gameState)}
                 isSpotlit={pins.isSpotlighted}
-                doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
+                doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinsOn(p))}
                 onOpen={(lm, note) => {
                     if (!pins.unseen.ids.has(lm.id)) return pop.openSpotCardForLandmark(lm, note);
                     /* MAP-34: a "?" pin's card is a popover too */

@@ -23,6 +23,8 @@ import { promptPinLabel } from '../prompt/prompt-names.js';
 
 export interface SpotContext {
     gameState: GameState;
+    /** the place whose map the card's pin is on, for the pack's rules tied to a place (MAP-367) */
+    locationId: string;
     hintGraph: HintGraph | null;
     diffRanks: Record<string, number> | undefined;
     /** the manifest's objectives (`objectivesById`); undefined until the manifest loads, when
@@ -99,7 +101,10 @@ function placeLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null):
 const doneOpening = (word: PinDoneWord): string => `${word}.`;
 
 function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | undefined): string {
-    const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
+    const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, {
+        rules: ctx.pinRules,
+        place: ctx.locationId,
+    });
     const place = done.auto && isDonePlace(lm, done, ctx.pinCategories);
     if (done.auto && !place) {
         const done = doneOpening(autoDoneWord(ctx.pinCategories, lm));

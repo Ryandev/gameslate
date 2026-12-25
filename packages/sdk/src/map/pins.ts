@@ -4,7 +4,9 @@ import { evaluate } from '../condition.js';
 import type { GameState } from '../types.js';
 
 /*
- * Pack knowledge about registry map pins: when a pin counts as collected and when it isn't
+ * Pack knowledge about registry map pins (a rule tied to a place reads the pin's `locationId`, never
+ * where the player is; the `_state` parameters the readers of a rule's effect don't use stay for
+ * the plugins that call them): when a pin counts as collected and when it isn't
  * there at all. Pins are matched by location, id and label (PinRule.match).
  */
 
@@ -23,10 +25,13 @@ export interface PinRef {
     holdsRevealWhen?: Condition;
     area?: string;
     storyLayer?: string;
+    /** the place (location id) whose map the pin is on, for a rule tied to a place (`match.at`);
+     * a pin that doesn't say matches no such rule (MAP-367) */
+    locationId?: string;
 }
 
-/** Whether `rule` matches `pin` while the player is at `locationId` (a pin's own location, for
- * a check that has no live state). */
+/** Whether `rule` matches `pin` on the map of place `locationId` (a pin's own place, for a check
+ * that has no live state). */
 export function pinRuleMatchesAt(rule: PinRule, pin: PinRef, locationId: string): boolean {
     const { at, kind, ids, label, labelContains, storyLayer } = rule.match;
     if (storyLayer !== undefined && pin.storyLayer !== storyLayer) return false;
@@ -38,8 +43,11 @@ export function pinRuleMatchesAt(rule: PinRule, pin: PinRef, locationId: string)
     return true;
 }
 
-function ruleMatches(rule: PinRule, pin: PinRef, state: GameState): boolean {
-    return pinRuleMatchesAt(rule, pin, state.locationId);
+/* MAP-367: a rule tied to a place is compared with the place of the pin's map, never with where
+ * the player is (`state` only answers the conditions) */
+function ruleMatches(rule: PinRule, pin: PinRef): boolean {
+    if (rule.match.at !== undefined && pin.locationId === undefined) return false;
+    return pinRuleMatchesAt(rule, pin, pin.locationId ?? '');
 }
 
 /** Only a definite `met` counts: an unstreamed flag must not mark a pin collected. */
@@ -48,7 +56,7 @@ export function isPinCollected(pin: PinRef, rules: readonly PinRule[], state: Ga
     return rules.some(
         r =>
             r.collectedBy !== undefined &&
-            ruleMatches(r, pin, state) &&
+            ruleMatches(r, pin) &&
             evaluate(r.collectedBy, state) === 'met',
     );
 }
@@ -59,7 +67,7 @@ export function isPinHidden(pin: PinRef, rules: readonly PinRule[], state: GameS
     return rules.some(
         r =>
             r.hiddenWhen !== undefined &&
-            ruleMatches(r, pin, state) &&
+            ruleMatches(r, pin) &&
             evaluate(r.hiddenWhen, state) === 'met',
     );
 }
@@ -68,9 +76,9 @@ export function isPinHidden(pin: PinRef, rules: readonly PinRule[], state: GameS
 export function findPinIcon(
     pin: PinRef,
     rules: readonly PinRule[],
-    state: GameState,
+    _state: GameState,
 ): string | undefined {
-    return rules.find(r => r.icon !== undefined && ruleMatches(r, pin, state))?.icon;
+    return rules.find(r => r.icon !== undefined && ruleMatches(r, pin))?.icon;
 }
 
 /** When a pin is safe to name before it's collected (SPOILERS-06): its own `revealWhen`, else the
@@ -78,18 +86,16 @@ export function findPinIcon(
 export function findPinRevealWhen(
     pin: PinRef,
     rules: readonly PinRule[],
-    state: GameState,
+    _state: GameState,
 ): Condition | undefined {
-    return (
-        pin.revealWhen ?? rules.find(r => r.revealWhen && ruleMatches(r, pin, state))?.revealWhen
-    );
+    return pin.revealWhen ?? rules.find(r => r.revealWhen && ruleMatches(r, pin))?.revealWhen;
 }
 
 /** Whether a pin is a thing to find: it has a collected state, its own or a rule's. */
-export function isPinFindable(pin: PinRef, rules: readonly PinRule[], state: GameState): boolean {
+export function isPinFindable(pin: PinRef, rules: readonly PinRule[], _state: GameState): boolean {
     return (
         pin.collectedBy !== undefined ||
-        rules.some(r => r.collectedBy !== undefined && ruleMatches(r, pin, state))
+        rules.some(r => r.collectedBy !== undefined && ruleMatches(r, pin))
     );
 }
 
@@ -98,11 +104,11 @@ export function isPinFindable(pin: PinRef, rules: readonly PinRule[], state: Gam
 export function findPinContextRevealWhen(
     pin: PinRef,
     rules: readonly PinRule[],
-    state: GameState,
+    _state: GameState,
 ): Condition | undefined {
     return (
         pin.contextRevealWhen ??
-        rules.find(r => r.contextRevealWhen && ruleMatches(r, pin, state))?.contextRevealWhen
+        rules.find(r => r.contextRevealWhen && ruleMatches(r, pin))?.contextRevealWhen
     );
 }
 
@@ -111,11 +117,11 @@ export function findPinContextRevealWhen(
 export function findPinHoldsRevealWhen(
     pin: PinRef,
     rules: readonly PinRule[],
-    state: GameState,
+    _state: GameState,
 ): Condition | undefined {
     return (
         pin.holdsRevealWhen ??
-        rules.find(r => r.holdsRevealWhen && ruleMatches(r, pin, state))?.holdsRevealWhen
+        rules.find(r => r.holdsRevealWhen && ruleMatches(r, pin))?.holdsRevealWhen
     );
 }
 
@@ -123,7 +129,7 @@ export function findPinHoldsRevealWhen(
 export function findPinArea(
     pin: PinRef,
     rules: readonly PinRule[],
-    state: GameState,
+    _state: GameState,
 ): string | undefined {
-    return pin.area ?? rules.find(r => r.area && ruleMatches(r, pin, state))?.area;
+    return pin.area ?? rules.find(r => r.area && ruleMatches(r, pin))?.area;
 }

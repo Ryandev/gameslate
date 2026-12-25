@@ -34,7 +34,10 @@ export function isSpent(ctx: SpoilerContext, state: GameState) {
     const rules = ctx.pack?.catalogue.pinRules ?? [];
     const categories = ctx.pack?.catalogue.pinCategories;
     return (lm: MapLandmark) => {
-        const done = getLandmarkDoneState(lm, state, ctx.manualDoneForGame, rules);
+        const done = getLandmarkDoneState(lm, state, ctx.manualDoneForGame, {
+            rules: rules,
+            place: state.locationId,
+        });
         return done.done && !isDonePlace(lm, done, categories);
     };
 }

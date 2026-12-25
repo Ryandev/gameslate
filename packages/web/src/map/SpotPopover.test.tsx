@@ -16,6 +16,7 @@ function card(category: string, manual: string[] = [], alsoByGame = false) {
         ...(manual.length > 0 && !alsoByGame ? {} : { collectedBy: { flag: 'opened' } }),
     });
     const props: SpotPopoverProps = {
+        locationId: 'temple',
         spotCard: {
             payload: { title: 'Blue door', tier1: 'A blue door.', landmark },
             step2Open: false,

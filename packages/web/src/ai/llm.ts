@@ -53,19 +53,25 @@ export function makePinKey(locationId: string | undefined, landmarkId: string): 
     return `${locationId ?? ''}:${landmarkId}`;
 }
 
-/* pin rules match the kind the map draws (PinRule.match.kind), not only a stated one */
-const withEffectiveKind = (lm: MapLandmark) => ({ ...lm, kind: effectiveLandmarkKind(lm) });
+/* pin rules match the kind the map draws (PinRule.match.kind), not only a stated one, and the
+ * place whose map the pin is on (PinRule.match.at, MAP-367), never where the player is */
+const asRuleRef = (lm: MapLandmark, place: string) => ({
+    ...lm,
+    kind: effectiveLandmarkKind(lm),
+    locationId: place,
+});
 
 export function isLandmarkAlreadyCollected(
     lm: MapLandmark,
     state: GameState | null | undefined,
     pinRules: readonly PinRule[],
+    place: string,
 ): boolean {
     if (!state) return false;
     if (lm.requiresObjective && state.objectives[lm.requiresObjective] === 'complete') {
         return true;
     }
-    return isPinCollected(withEffectiveKind(lm), pinRules, state);
+    return isPinCollected(asRuleRef(lm, place), pinRules, state);
 }
 
 /** The pack says this pin isn't there right now (e.g. an NPC on another day of the cycle). */
@@ -73,17 +79,24 @@ export function isLandmarkHidden(
     lm: MapLandmark,
     state: GameState | null | undefined,
     pinRules: readonly PinRule[],
+    place: string,
 ): boolean {
-    return Boolean(state && isPinHidden(withEffectiveKind(lm), pinRules, state));
+    return Boolean(state && isPinHidden(asRuleRef(lm, place), pinRules, state));
+}
+
+/** The pack's rules for pins, and the place whose map the pins are on (MAP-367). */
+export interface PinRulesOn {
+    rules: readonly PinRule[];
+    place: string;
 }
 
 export function getLandmarkDoneState(
     lm: MapLandmark,
     state: GameState | null | undefined,
     manualDoneForGame: Set<string> | undefined,
-    pinRules: readonly PinRule[],
+    { rules: pinRules, place }: PinRulesOn,
 ): { done: boolean; manual: boolean; auto: boolean } {
-    const auto = isLandmarkAlreadyCollected(lm, state, pinRules);
+    const auto = isLandmarkAlreadyCollected(lm, state, pinRules, place);
     const manual = Boolean(state && manualDoneForGame?.has(makePinKey(state.locationId, lm.id)));
     return { done: auto || manual, manual, auto };
 }
