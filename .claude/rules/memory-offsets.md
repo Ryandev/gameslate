@@ -422,6 +422,10 @@ and store versions.
 - Prefer fields inside blocks already read each tick (the save block is read in one
   `0x1430`-byte read) over new reads.
 - Sample consistently (`seqlockSample`) so one frame isn't half old and half new.
+- **A failed read drops the whole sample; it is never a 0.** What is absent by design (a null pointer,
+  a field this build has no offset for) is never read. A failure in an attempt the frame check throws
+  away doesn't count against the next one. Why: until 2026-12-25 one failed read in Zelda unticked a
+  switch or lost Link for a sample (gameslate-shipofharkinian's `plugin/zelda/sample.ts`).
 
 ## ptrace
 

@@ -269,5 +269,12 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **Look for the game's own list of characters before using the disc's placements,** and filter it by
   the player's part of the world, or people show on the wrong map. Some "enemies" are only trap
   launchers, with 1 health (Demon's Souls, 2026-12-23).
-- **After changing a README's `actors:`, run `yarn support --write`,** and keep prettier off a README
-  with the generated table.
+- **Health and bosses (sdk 0.33.0):** a live enemy takes `health: { left, full? }` and `boss: true`.
+  "Named" and "being fought" are different moments: `boss` puts up a bar with the name, so send it only
+  once the fight is on (the game's own bar, the first hurt, the monster awake). Before marking one,
+  check for copies (a bar tells the real Fool's Idol from its decoys), a boss's parts and leftover
+  pieces, and scenes that hide who it is; test each (gameslate-ps1, -ps3, 2026-12-24 and 25).
+- **A character's id and its name's text id can be out of step:** follow the text id in its own record.
+  TimeSplitters 2's names were one to three places out from character 59 on (2026-12-25).
+- **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
+  built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).
