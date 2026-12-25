@@ -14,9 +14,17 @@ export const MAP_MODE_LABEL: Readonly<Record<MapMode, string>> = {
 
 /**
  * The modes a level has: all three where it has a picture (a render or a mesh) as well as its
- * outline, none to switch between where it has the one kind.
+ * outline data (the plan Outline and Hybrid draw), Render alone where it has a picture and no
+ * plan, none where it has no picture. One mode, or none, shows no switch (MAP-218).
  */
-export const modesFor = (hasPicture: boolean): readonly MapMode[] => (hasPicture ? MAP_MODES : []);
+export const modesFor = (hasPicture: boolean, hasPlan: boolean): readonly MapMode[] => {
+    if (!hasPicture) return [];
+    return hasPlan ? MAP_MODES : ['render'];
+};
+
+/** The class the Map's viewport has over a picture (Render, Hybrid): its dots, arrow, pins and bars get a dark halo (MAP-219). */
+export const viewportClass = (mode: MapMode, modes: readonly MapMode[]): string =>
+    modes.length > 0 && mode !== 'outline' ? 'map-viewport is-over-picture' : 'map-viewport';
 
 /** The mode shown: the player's pick if the level has it, else Render, as the Map opens (MAP-212). */
 export function modeShown(modes: readonly MapMode[], picked: MapMode | undefined): MapMode {

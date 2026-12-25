@@ -714,3 +714,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   to put the lines over (a level that hides cells, while its plan or its picture's cells are not
   ready, or whose mesh names no cells), Hybrid draws the plan's lines alone, as it draws them over
   a picture, so what the button says is what is drawn. _(#529, review)_
+- **MAP-218** A level with a picture and no outline data (no plan to draw) has Render alone: no
+  Outline or Hybrid, no switch on the bottom button and no mode rows in Map Options, and a saved
+  Outline or Hybrid shows Render there. The modes appear once the plan has loaded. _(#529, the lead)_
+- **MAP-219** Over a picture, in Render and Hybrid, the dots, the player's arrow, pins and the
+  small health bars have a thin dark halo, in the colour of Hybrid's line edge, so they read on
+  bright or busy pictures; the Outline has none. _(#529, trying it on Vagrant Story: a foe's red
+  ring and dark dot stand out less on a picture than on the outline)_

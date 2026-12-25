@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { IconCheck, IconClose } from '../icons.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
-import { MAP_MODES, MAP_MODE_LABEL, modeShown, withMapMode } from './map-mode.js';
+import { MAP_MODE_LABEL, modeShown, withMapMode, type MapMode } from './map-mode.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
 /* Map Options: how the map is drawn ("Map view") and which pins show ("POIs"), MAP-33. */
@@ -114,9 +114,13 @@ function OptionGroup(props: { heading: ReactNode; children: ReactNode }) {
 }
 
 /** The mode picker: Render, Outline and Hybrid, the one on ticked (MAP-211). */
-function MapModeRows(props: { options: MapOptions; onChange: (next: MapOptions) => void }) {
-    const shown = modeShown(MAP_MODES, props.options.mapMode);
-    return MAP_MODES.map(mode => (
+function MapModeRows(props: {
+    modes: readonly MapMode[];
+    options: MapOptions;
+    onChange: (next: MapOptions) => void;
+}) {
+    const shown = modeShown(props.modes, props.options.mapMode);
+    return props.modes.map(mode => (
         <OptionSwitch
             key={mode}
             label={MAP_MODE_LABEL[mode]}
@@ -134,8 +138,8 @@ function MapModeRows(props: { options: MapOptions; onChange: (next: MapOptions) 
 export function MapOptionsPopover(props: {
     options: MapOptions;
     onChange: (next: MapOptions) => void;
-    /** The modes are only offered when this device has local map renders. */
-    hasLocalMaps: boolean;
+    /** the modes the shown floor has (MAP-211, MAP-218): none or one, and the row isn't offered */
+    modes: readonly MapMode[];
     /** whether the shown floor names its places (MAP-31): "Area names" turns them */
     hasPlaceNames: boolean;
     markedPinCount: number;
@@ -164,7 +168,9 @@ export function MapOptionsPopover(props: {
                 </button>
             </div>
             <OptionGroup heading="Map view">
-                {props.hasLocalMaps && <MapModeRows options={options} onChange={onChange} />}
+                {props.modes.length > 1 && (
+                    <MapModeRows modes={props.modes} options={options} onChange={onChange} />
+                )}
                 <OptionRows rows={drawing} options={options} onChange={onChange} />
                 {props.cellLists.map(l => (
                     <OptionSwitch

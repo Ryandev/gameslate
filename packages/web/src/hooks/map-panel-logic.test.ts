@@ -56,6 +56,14 @@ describe('baseLayerFor', () => {
         expect(baseLayerFor(opts({ gameId: null })).hasTexturedView).toBe(false);
     });
 
+    it('MAP-218: a picture with no plan has Render alone, whatever was picked, and no switch', () => {
+        const base = baseLayerFor(
+            opts({ localMapLayers: new Set(['f1']), mapOptions: { mapMode: 'hybrid' } as never }),
+            false,
+        );
+        expect(base).toMatchObject({ modes: ['render'], mode: 'render', showRendered3d: true });
+    });
+
     it('MAP-211, MAP-212: a level with a picture has three modes and opens on Render; one without has none', () => {
         const both = baseLayerFor(opts({ localMapLayers: new Set(['f1']) }));
         expect(both).toMatchObject({ modes: ['render', 'outline', 'hybrid'], mode: 'render' });

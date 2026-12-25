@@ -97,12 +97,33 @@ describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
         expect(reset).toHaveBeenCalledOnce();
     });
 
+    it('MAP-218: Map Options offers no mode row where the level has one mode or none', () => {
+        for (const modes of [[], ['render']] as const) {
+            const ui = render(
+                <MapOptionsPopover
+                    options={mapOptionsFromSaved({})}
+                    onChange={() => {}}
+                    modes={modes}
+                    hasPlaceNames={false}
+                    markedPinCount={0}
+                    onResetMarkedPins={() => {}}
+                    onClose={() => {}}
+                    categories={[]}
+                    onToggleCategory={() => {}}
+                    cellLists={[]}
+                    onToggleCellList={() => {}}
+                />,
+            );
+            expect(ui.text()).not.toMatch(/Render|Outline|Hybrid/);
+        }
+    });
+
     it('MAP-211: Map Options names all three modes, Render ticked by default', () => {
         const ui = render(
             <MapOptionsPopover
                 options={mapOptionsFromSaved({})}
                 onChange={() => {}}
-                hasLocalMaps
+                modes={MAP_MODES}
                 hasPlaceNames={false}
                 markedPinCount={0}
                 onResetMarkedPins={() => {}}
@@ -129,7 +150,7 @@ describe('MAP-29: a list of map cells is a Map Options switch', () => {
             <MapOptionsPopover
                 options={mapOptionsFromSaved({})}
                 onChange={() => {}}
-                hasLocalMaps={false}
+                modes={[]}
                 hasPlaceNames={false}
                 markedPinCount={0}
                 onResetMarkedPins={() => {}}
@@ -163,7 +184,7 @@ function popoverWith(over: Partial<Parameters<typeof MapOptionsPopover>[0]> = {}
         <MapOptionsPopover
             options={mapOptionsFromSaved({})}
             onChange={next => changes.push(next)}
-            hasLocalMaps
+            modes={MAP_MODES}
             hasPlaceNames
             markedPinCount={0}
             onResetMarkedPins={() => {}}

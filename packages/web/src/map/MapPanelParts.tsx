@@ -1,4 +1,4 @@
-import { withMapMode } from './map-mode.js';
+import { viewportClass, withMapMode } from './map-mode.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
 import { useBaseMap } from './useBaseMap.js';
@@ -70,9 +70,10 @@ export function MapChromeLayer({
     floors,
     pop,
     pins,
+    v,
     manualLayerId,
     setManualLayerId,
-}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins'> & {
+}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins' | 'v'> & {
     /** the floors the list draws (SPOILERS-36) */
     floors: readonly MapLayer[];
     manualLayerId: string | null;
@@ -103,7 +104,7 @@ export function MapChromeLayer({
                 <MapOptionsPopover
                     options={mapOptions}
                     onChange={p.onChangeMapOptions}
-                    hasLocalMaps={(p.localMapLayers?.size ?? 0) > 0}
+                    modes={v.base.modes}
                     hasPlaceNames={namesDrawn}
                     markedPinCount={p.manualDoneForGame.size}
                     {...pinCategoryOptions(p, pins.categoryShown)}
@@ -282,7 +283,7 @@ export function MapViewport({
         arrangeMapLabels(viewport);
     });
     return (
-        <div ref={el.viewport} className="map-viewport">
+        <div ref={el.viewport} className={viewportClass(v.base.mode, v.base.modes)}>
             <BaseMap
                 {...baseMap}
                 view={v.view3d}

@@ -1,7 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isTurnedOrTilted } from '../hooks/useMapView.js';
 import { baseMapKind } from './base-map-kind.js';
-import { hybridLinesOn, meshLifted, withMapMode, type MapMode } from './map-mode.js';
+import {
+    hybridLinesOn,
+    meshLifted,
+    modeShown,
+    modesFor,
+    viewportClass,
+    withMapMode,
+    type MapMode,
+} from './map-mode.js';
 
 const doom = { hasMeshLayer: true, renderedMapUrl: null };
 
@@ -57,4 +66,38 @@ describe('MAP-215: the lines and the mesh agree on what is flat', () => {
             expect(kind).toBe(lines ? 'rendered' : 'mesh');
         },
     );
+});
+
+describe('MAP-218: a level with a picture and no outline data offers no Outline or Hybrid', () => {
+    it('MAP-218: the modes a level has', () => {
+        expect(modesFor(true, true)).toEqual(['render', 'outline', 'hybrid']);
+        expect(modesFor(true, false)).toEqual(['render']);
+        expect(modesFor(false, true)).toEqual([]);
+        expect(modesFor(false, false)).toEqual([]);
+    });
+
+    it('MAP-218: a saved Outline or Hybrid shows Render where the level has only Render', () => {
+        expect(modeShown(modesFor(true, false), 'hybrid')).toBe('render');
+        expect(modeShown(modesFor(true, false), 'outline')).toBe('render');
+    });
+});
+
+describe('MAP-219: a dark halo on what stands over a picture', () => {
+    it('MAP-219: the viewport says so in Render and Hybrid, never in Outline or with no picture', () => {
+        const all = modesFor(true, true);
+        expect(viewportClass('render', all)).toContain('is-over-picture');
+        expect(viewportClass('hybrid', all)).toContain('is-over-picture');
+        expect(viewportClass('outline', all)).not.toContain('is-over-picture');
+        expect(viewportClass('outline', [])).not.toContain('is-over-picture');
+    });
+
+    it('MAP-219: the stylesheet gives the dots, arrow, pins and health bars the one edge colour the lines use', () => {
+        const css = readFileSync('packages/web/src/styles.css', 'utf8');
+        const rules = [...css.matchAll(/\.map-viewport\.is-over-picture([^{]*)\{([^}]*)\}/g)];
+        const reads = (sel: string) => rules.filter(r => r[1]?.includes(sel)).map(r => r[2]);
+        for (const sel of ['.landmark-dot', '.player-pin', '.partner-mark'])
+            expect(reads(sel).join(), sel).toContain('drop-shadow(0 0 1px var(--hybrid-edge))');
+        expect(reads('.enemy-health').join()).toContain('var(--hybrid-edge)');
+        expect(css).toMatch(/\.map-viewport\s*\{[^}]*--hybrid-edge:/);
+    });
 });

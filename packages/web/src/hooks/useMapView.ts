@@ -37,13 +37,13 @@ export type MapViewOptions = Pick<
 };
 
 /** Which base layers this floor has, and the URLs they load from. */
-export function baseLayerFor(o: MapViewOptions) {
+export function baseLayerFor(o: MapViewOptions, hasPlan = true) {
     const { activeLayer: layer, gameId } = o;
     const hasRenderedLayer = Boolean(gameId && o.localMapLayers?.has(layer.id));
     const hasMeshLayer = Boolean(gameId && o.localMeshes?.has(layer.id));
     /* A textured view: a pre-rendered image, or a mesh drawn from above */
     const hasTexturedView = hasRenderedLayer || hasMeshLayer;
-    const modes = modesFor(hasTexturedView);
+    const modes = modesFor(hasTexturedView, hasPlan);
     const mode = modeShown(modes, o.mapOptions.mapMode);
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
     const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
@@ -96,8 +96,8 @@ export function useMapView(o: MapViewOptions) {
     const gesturesEnabledRef = useRef<boolean>(mapOptions.enable3dGestures !== false);
     gesturesEnabledRef.current = mapOptions.enable3dGestures !== false;
 
-    const base = baseLayerFor(o);
-    const { hasMeshLayer } = base;
+    const urls = baseLayerFor(o);
+    const { hasMeshLayer } = urls;
     const hasMeshRef = useRef<boolean>(false);
     hasMeshRef.current = hasMeshLayer;
 
@@ -120,7 +120,10 @@ export function useMapView(o: MapViewOptions) {
         plan: vectorFloorplan,
         roomPolygons,
         settled: floorplanSettled,
-    } = useVectorFloorplan(base.rawSvgUrl);
+    } = useVectorFloorplan(urls.rawSvgUrl);
+
+    /* the modes wait for the plan: Outline and Hybrid draw it (MAP-218) */
+    const base = baseLayerFor(o, vectorFloorplan !== null);
 
     const view3d = useMemo(
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),
