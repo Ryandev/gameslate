@@ -1,0 +1,131 @@
+/*
+ * A page that draws the real Ref panel and the real top bar with the real stylesheets, over a
+ * made-up pack with a manual (the demo's packs have none: they come from released plugins).
+ * Built and driven by tools/ui-check-manual.mjs. Every word and picture here is invented.
+ */
+import { createRoot } from 'react-dom/client';
+import '../../packages/web/src/styles.css';
+import '../../packages/web/src/widgets/guide.css';
+import '../../packages/web/src/manual/manual.css';
+import { ReferencePanel } from '../../packages/web/src/panels/ReferencePanel.tsx';
+import { ManualBar } from '../../packages/web/src/manual/ManualBar.tsx';
+import { TopBar } from '../../packages/web/src/panels/ShellChrome.tsx';
+import { packData, state } from '../../packages/web/src/testing/fixtures.ts';
+import { stubGuide } from '../../packages/web/src/testing/guide.ts';
+import { scopeAt, underSpoilers } from '../../packages/web/src/testing/spoilers.tsx';
+
+const para = n =>
+    Array.from({ length: n }, (_, i) => `Another quiet line of the old tale, number ${i + 1}.`);
+const gem = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3 28 13 16 29 4 13Z" fill="#7a2a2a" stroke="#f2e9d3" stroke-width="2"/></svg>',
+)}`;
+
+const pack = packData({
+    items: [{ id: 'lamp', label: 'Lamp' }],
+    reference: [
+        {
+            id: 'lore',
+            title: 'The backstory',
+            entries: [
+                {
+                    id: 'a',
+                    title: 'The Hollow Keep',
+                    summary:
+                        'Long before the roads, a keep stood on the marsh. Its lamps never went out.',
+                    notes: para(14),
+                },
+                {
+                    id: 'b',
+                    title: 'The long winter',
+                    summary: 'The marsh froze for nine years, and the keep went quiet.',
+                    notes: para(16),
+                },
+            ],
+        },
+        {
+            id: 'sofar',
+            title: 'The story so far',
+            entries: [
+                {
+                    id: 'c',
+                    title: 'You reached the gate',
+                    summary: 'The gate stood open, and nobody was there.',
+                },
+                {
+                    id: 'd',
+                    title: 'You lit the lamp',
+                    summary: 'The first lamp caught, and the hall showed its stairs.',
+                    when: { has: 'lamp' },
+                },
+            ],
+        },
+        { id: 'cast', title: 'Cast', entries: [{ id: 'k', title: 'The keeper' }] },
+        { id: 'pad', title: 'Pad', entries: [{ id: 'p', title: 'Jump' }] },
+    ],
+    manual: {
+        logo: 'crest',
+        sections: [
+            { id: 'story', title: 'Story', kind: 'story', ref: 'lore', soFar: 'sofar' },
+            { id: 'cast', title: 'Characters', kind: 'people', ref: 'cast' },
+            { id: 'pad', title: 'Controls', kind: 'controls', ref: 'pad', pad: 'ps' },
+        ],
+    },
+});
+
+const query = new URLSearchParams(location.search);
+const full = query.get('save') === 'full';
+/* only the story page is built so far, so a bar long enough to slide is the bar alone */
+const many = Array.from('ABCDEFGHI', (c, i) => ({
+    id: `s${i}`,
+    title: `Section ${c}`,
+    kind: 'story',
+}));
+const guide = stubGuide({ iconSrc: () => gem });
+createRoot(document.getElementById('app')).render(
+    <div className="fm-shell">
+        <TopBar
+            enabledPanels={['map', 'inventory', 'missions', 'reference', 'chat']}
+            current="reference"
+            tabsDisabled={false}
+            onSelect={() => undefined}
+            onOpenSettings={() => undefined}
+            logo={null}
+            tabIconSrc={() => null}
+            titles={{}}
+            guides={[]}
+            onAddGuide={() => undefined}
+        />
+        <main className="fm-main">
+            {query.get('bar') === 'many' ? (
+                <section className="standalone-panel inv-panel quickref-panel ref-manual">
+                    <div className="p-body">
+                        <ManualBar
+                            sections={many}
+                            current="s7"
+                            onPick={() => undefined}
+                            logoSrc={gem}
+                            onLogo={() => undefined}
+                        />
+                    </div>
+                </section>
+            ) : (
+                underSpoilers(
+                    <ReferencePanel
+                        titleStrip={null}
+                        openPanelOptions={null}
+                        setOpenPanelOptions={() => undefined}
+                        pack={pack}
+                        packLoading={false}
+                        gameState={state({ inventory: full ? ['lamp'] : [] })}
+                        refOpen={{}}
+                        onToggleSection={() => undefined}
+                        guide={guide}
+                        actorNotes={null}
+                        actorPictureSrc={() => null}
+                    />,
+                    scopeAt('all'),
+                )
+            )}
+        </main>
+    </div>,
+);
