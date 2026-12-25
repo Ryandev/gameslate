@@ -220,6 +220,30 @@ function arrangePlaceNames(
     return placed.flatMap(p => (p.box ? [p.box] : []));
 }
 
+/* Floor tags (MAP-353): each hangs its label off its dot like a pin's name, first among the pin
+ * labels so they make room for it. With no side free it takes the first that stays on the map, on top of what
+ * is there: a way is never left unmarked. Returns the boxes the dots and labels took. */
+function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {
+    const tags = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')].flatMap(el => {
+        const label = el.querySelector('.map-floor-label');
+        if (!label || !isShown(label)) return [];
+        const { width, height } = boxOf(label);
+        return [{ anchor: boxOf(el), width, height, el }];
+    });
+    const bounds = boxOf(viewport);
+    const taken = tags.map(t => t.anchor);
+    for (const { label, side } of placeLabels(tags, obstacles, bounds)) {
+        /* none free: the first side that stays on the map, else the right */
+        const shown =
+            side === 'hidden'
+                ? (SIDES.find(s => inside(labelBox(label.anchor, label, s), bounds)) ?? 'right')
+                : side;
+        label.el.dataset.labelSide = shown;
+        taken.push(labelBox(label.anchor, label, shown));
+    }
+    return taken;
+}
+
 /**
  * Runs `placeNames` over the place names drawn in `viewport`, then `placeLabels` over its pins,
  * the names placed counting as obstacles, and marks each pin's side (`data-label-side`, which the
@@ -231,7 +255,7 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     const markers = markerBoxes(pins, viewport);
     const player = playerBoxes(viewport);
     const names = arrangePlaceNames(viewport, markers, player);
-    /* partner tags (COOP-07) choose first: each is the legend of a mark the player must tell apart */
+    /* partner tags (COOP-07) choose first, after the floor tags: each is the legend of a mark the player must tell apart */
     const partners = [...viewport.querySelectorAll<HTMLElement>('.partner-pin')].flatMap(pin => {
         const mark = pin.querySelector('.partner-mark');
         const tag = pin.querySelector('.partner-tag');
@@ -247,7 +271,8 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
         const { width, height } = boxOf(tag);
         return [{ anchor: boxOf(pin), width, height, pin }];
     });
-    const obstacles = [...markers, ...player, ...names];
+    const tagBoxes = arrangeFloorTags(viewport, [...markers, ...player, ...names]);
+    const obstacles = [...markers, ...player, ...names, ...tagBoxes];
     for (const { label, side } of placeLabels(
         [...partners, ...labels],
         obstacles,

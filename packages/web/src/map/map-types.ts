@@ -37,6 +37,8 @@ export interface MapOptions {
     showHealthBars?: boolean;
     /** the Map's level bar (MAP-195; absent: on) */
     showLevelBar?: boolean;
+    /** the tags at each way to another floor (MAP-312, MAP-316; absent: on) */
+    showFloorExits?: boolean;
     /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
     showPlaceNames?: boolean;
     /** Pins group into count bubbles below this zoom (1: never). */
