@@ -27,6 +27,23 @@ describe('saved preferences', () => {
         );
     });
 
+    it.each([
+        [{}, 'render'],
+        [{ preferRenderedMaps: true }, 'render'],
+        [{ preferRenderedMaps: false }, 'outline'],
+        [{ mapMode: 'drawn' }, 'render'],
+        [{ mapMode: 'hybrid' }, 'hybrid'],
+        [{ mapMode: 'outline', preferRenderedMaps: true }, 'outline'],
+        [{ mapMode: 'sepia' }, 'render'],
+    ])(
+        'MAP-212: the Map opens on Render, and a saved pick %j carries over as %s',
+        (saved, mode) => {
+            const options = mapOptionsFromSaved(saved);
+            expect(options.mapMode).toBe(mode);
+            expect(options).not.toHaveProperty('preferRenderedMaps');
+        },
+    );
+
     it('falls back to the Map for an unknown saved panel', () => {
         expect(activePanelFromSaved('chat')).toBe('chat');
         expect(activePanelFromSaved('quests')).toBe('map');

@@ -400,14 +400,9 @@ export function MapBottomBar({
                 isTiltedOrRotated={v.isTiltedOrRotated}
                 angles={v.angles3d}
                 setAngles={v.setAngles3d}
-                hasRenderedLayer={base.hasTexturedView}
-                showRendered3d={base.showRendered3d}
-                onToggleRendered={() =>
-                    p.onChangeMapOptions({
-                        ...p.mapOptions,
-                        preferRenderedMaps: !base.showRendered3d,
-                    })
-                }
+                modes={base.modes}
+                mode={base.mode}
+                onChangeMode={mapMode => p.onChangeMapOptions({ ...p.mapOptions, mapMode })}
                 follow={hudState.follow}
                 onToggleFollow={camera.toggleFollow}
                 zoomPct={hudState.zoomPct}

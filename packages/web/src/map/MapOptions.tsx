@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { IconCheck, IconClose } from '../icons.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
+import { MAP_MODES, MAP_MODE_LABEL, modeShown } from './map-mode.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
 /* Map Options: how the map is drawn ("Map view") and which pins show ("POIs"), MAP-33. */
@@ -10,14 +11,9 @@ type MapOptionKey = {
     [K in keyof MapOptions]-?: MapOptions[K] extends boolean | undefined ? K : never;
 }[keyof MapOptions];
 /* On unless switched off: these default to on for devices that never saved them. */
-const DEFAULT_ON = new Set<MapOptionKey>([
-    'preferRenderedMaps',
-    'enable3dGestures',
-    'showPlaceNames',
-]);
+const DEFAULT_ON = new Set<MapOptionKey>(['enable3dGestures', 'showPlaceNames']);
 type OptionRow = readonly [MapOptionKey, string];
 /* MAP-33: the switches for how the map is drawn, apart from which pins show */
-const DRAWN_MAP_ROW: OptionRow = ['preferRenderedMaps', 'Drawn map'];
 const AREA_NAMES_ROW: OptionRow = ['showPlaceNames', 'Area names'];
 const VIEW_ROWS: readonly OptionRow[] = [
     ['showWalkedTrail', 'Walked trail'],
@@ -117,15 +113,28 @@ function OptionGroup(props: { heading: ReactNode; children: ReactNode }) {
     );
 }
 
+/** The mode picker: Render, Outline and Hybrid, the one on ticked (MAP-211). */
+function MapModeRows(props: { options: MapOptions; onChange: (next: MapOptions) => void }) {
+    const shown = modeShown(MAP_MODES, props.options.mapMode);
+    return MAP_MODES.map(mode => (
+        <OptionSwitch
+            key={mode}
+            label={MAP_MODE_LABEL[mode]}
+            on={shown === mode}
+            onToggle={() => props.onChange({ ...props.options, mapMode: mode })}
+        />
+    ));
+}
+
 /**
- * How the map is drawn ("Map view": the drawn picture, area names, areas not explored, the
+ * How the map is drawn ("Map view": Render, Outline or Hybrid, area names, areas not explored, the
  * trail, grouping, gestures), then which pins show ("POIs"); also resets the pins marked done by
  * hand. A switch shows only where the map has what it turns (MAP-33).
  */
 export function MapOptionsPopover(props: {
     options: MapOptions;
     onChange: (next: MapOptions) => void;
-    /** The illustrated 3D render is only offered when this device has local map renders. */
+    /** The modes are only offered when this device has local map renders. */
     hasLocalMaps: boolean;
     /** whether the shown floor names its places (MAP-31): "Area names" turns them */
     hasPlaceNames: boolean;
@@ -140,10 +149,7 @@ export function MapOptionsPopover(props: {
     onToggleCellList: (id: string, shown: boolean) => void;
 }) {
     const { options, onChange } = props;
-    const drawing: OptionRow[] = [
-        ...(props.hasLocalMaps ? [DRAWN_MAP_ROW] : []),
-        ...(props.hasPlaceNames ? [AREA_NAMES_ROW] : []),
-    ];
+    const drawing: OptionRow[] = [...(props.hasPlaceNames ? [AREA_NAMES_ROW] : [])];
     return (
         <div className="panel-config-pop" onClick={e => e.stopPropagation()}>
             <div className="pop-title">
@@ -158,6 +164,7 @@ export function MapOptionsPopover(props: {
                 </button>
             </div>
             <OptionGroup heading="Map view">
+                {props.hasLocalMaps && <MapModeRows options={options} onChange={onChange} />}
                 <OptionRows rows={drawing} options={options} onChange={onChange} />
                 {props.cellLists.map(l => (
                     <OptionSwitch

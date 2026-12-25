@@ -15,11 +15,13 @@ import type { LocalAssets } from '../session/registryData.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import type { Place } from '../app-props.js';
+import type { MapMode } from './map-mode.js';
 
 /* The map panel's props and the shapes its parts share. */
 
 export interface MapOptions {
-    preferRenderedMaps?: boolean;
+    /** the Map's mode (MAP-211); absent: Render */
+    mapMode?: MapMode;
     enable3dGestures?: boolean;
     showUncollected: boolean;
     showSecrets: boolean;

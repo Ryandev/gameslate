@@ -1,6 +1,7 @@
 import type { ChatOptions, InventoryOptions, MissionsOptions, PanelId } from './appConfig.js';
 import { PANEL_ORDER } from './appConfig.js';
 import { GROUP_BELOW_ZOOM } from '../map/map-clusters.js';
+import { MAP_MODES, type MapMode } from '../map/map-mode.js';
 import type { MapOptions } from '../map/map-types.js';
 import { z } from 'zod';
 
@@ -14,7 +15,12 @@ const optBool = z.boolean().optional().catch(undefined);
 /* Each saved object: its optional fields, or {} when the saved value isn't an object at all. */
 const SavedMapOptionsSchema = z
     .object({
+        /* until MAP-211 the pick was a yes or no: Drawn (yes, or nothing saved) or Outline (no) */
         preferRenderedMaps: optBool,
+        mapMode: z
+            .preprocess(v => (v === 'drawn' ? 'render' : v), z.enum(MAP_MODES))
+            .optional()
+            .catch(undefined),
         enable3dGestures: optBool,
         showUncollected: optBool,
         showSecrets: optBool,
@@ -66,10 +72,14 @@ export function activePanelFromSaved(saved: string | null): PanelId {
     return PANEL_ORDER.find(p => p === saved) ?? 'map';
 }
 
+/* a saved name wins; before MAP-211 only a saved "no" meant Outline, the rest Drawn, now Render */
+const savedMapMode = (saved: { mapMode?: MapMode; preferRenderedMaps?: boolean }): MapMode =>
+    saved.mapMode ?? (saved.preferRenderedMaps === false ? 'outline' : 'render');
+
 export function mapOptionsFromSaved(raw: unknown): MapOptions {
     const saved = SavedMapOptionsSchema.parse(raw);
     return {
-        preferRenderedMaps: saved.preferRenderedMaps ?? true,
+        mapMode: savedMapMode(saved),
         enable3dGestures: saved.enable3dGestures ?? true,
         showUncollected: saved.showUncollected ?? true,
         showSecrets: saved.showSecrets ?? true,

@@ -3,20 +3,36 @@ import { CameraTools } from './MapChrome.js';
 import { MapOptionsPopover } from './MapOptions.js';
 import { mapOptionsFromSaved } from '../settings/prefs.js';
 import type { MapOptions } from './map-types.js';
+import { MAP_MODES, MAP_MODE_LABEL, type MapMode } from './map-mode.js';
 import { render } from '../testing/render.js';
 
-/* MAP-28: the picture / line plan switch says "Drawn" and "Outline" in every game. */
+/* MAP-211: the switch says Render, Outline and Hybrid in every game (it replaced MAP-28's Drawn and Outline). */
 
-function tools(showRendered3d: boolean, zoomPct = 100, onResetView = () => {}) {
+interface ToolsOptions {
+    zoomPct?: number;
+    onResetView?: () => void;
+    onChangeMode?: (m: MapMode) => void;
+    modes?: readonly MapMode[];
+}
+
+function tools(
+    mode: MapMode,
+    {
+        zoomPct = 100,
+        onResetView = () => {},
+        onChangeMode = () => {},
+        modes = MAP_MODES,
+    }: ToolsOptions = {},
+) {
     return render(
         <CameraTools
             hasMeshLayer={false}
             isTiltedOrRotated={false}
             angles={{ yawDeg: 0, pitchDeg: 90 }}
             setAngles={() => {}}
-            hasRenderedLayer
-            showRendered3d={showRendered3d}
-            onToggleRendered={vi.fn()}
+            modes={modes}
+            mode={mode}
+            onChangeMode={onChangeMode}
             follow={false}
             onToggleFollow={() => {}}
             zoomPct={zoomPct}
@@ -25,37 +41,63 @@ function tools(showRendered3d: boolean, zoomPct = 100, onResetView = () => {}) {
     );
 }
 
-describe('the Drawn / Outline switch (MAP-28)', () => {
+describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
     it.each([
-        [true, 'Drawn'],
-        [false, 'Outline'],
-    ])('with the picture shown %s, the switch reads %s', (shown, label) => {
-        const ui = tools(shown);
+        ['render', 'Render'],
+        ['outline', 'Outline'],
+        ['hybrid', 'Hybrid'],
+    ] as const)('in mode %s, the switch reads %s', (mode, label) => {
+        const ui = tools(mode);
         expect(ui.button(label)).toBeDefined();
-        expect(ui.text()).not.toMatch(/3D|Line/);
+        expect(ui.text()).not.toMatch(/3D|Line|Drawn/);
+    });
+
+    it.each([
+        ['render', 'outline'],
+        ['outline', 'hybrid'],
+        ['hybrid', 'render'],
+    ] as const)('MAP-211: a tap in %s goes to %s', (from, to) => {
+        const change = vi.fn();
+        const ui = tools(from, { onChangeMode: change });
+        ui.click(ui.button(MAP_MODE_LABEL[from]));
+        expect(change).toHaveBeenCalledExactlyOnceWith(to);
+    });
+
+    it('MAP-211: the button steps through only the modes the level has', () => {
+        const change = vi.fn();
+        const ui = tools('render', { onChangeMode: change, modes: ['render', 'hybrid'] });
+        ui.click(ui.button('Render'));
+        expect(change).toHaveBeenCalledExactlyOnceWith('hybrid');
+    });
+
+    it('MAP-211: a level with one kind shows no switch', () => {
+        const ui = tools('outline', { modes: [] });
+        expect(ui.button('Outline')).toBeUndefined();
+        expect(ui.button('Render')).toBeUndefined();
+        expect(ui.button('Follow')).toBeDefined();
     });
 
     it('MAP-43: the tools hold no + and − zoom buttons', () => {
-        const names = [...tools(true).container.querySelectorAll('button')].map(
+        const names = [...tools('render').container.querySelectorAll('button')].map(
             b => b.getAttribute('aria-label') ?? b.textContent,
         );
-        expect(names).toEqual(['Drawn', 'Follow']);
+        expect(names).toEqual(['Render', 'Follow']);
     });
 
     it('MAP-43: zoomed, the readout says it goes back to the whole map, and does', () => {
         const reset = vi.fn();
-        const ui = tools(true, 250, reset);
+        const ui = tools('render', { zoomPct: 250, onResetView: reset });
         const names = [...ui.container.querySelectorAll('button')].map(
             b => b.getAttribute('aria-label') ?? b.textContent,
         );
-        expect(names).toEqual(['Drawn', 'Follow', '2.5×: back to the whole map']);
+        expect(names).toEqual(['Render', 'Follow', '2.5×: back to the whole map']);
         const readout = ui.button('2.5×');
         expect(readout?.title).toMatch(/^Back to the whole map/);
         ui.click(readout);
         expect(reset).toHaveBeenCalledOnce();
     });
 
-    it('Map Options names the default "Drawn map"', () => {
+    it('MAP-211: Map Options names all three modes, Render ticked by default', () => {
         const ui = render(
             <MapOptionsPopover
                 options={mapOptionsFromSaved({})}
@@ -71,8 +113,12 @@ describe('the Drawn / Outline switch (MAP-28)', () => {
                 onToggleCellList={() => {}}
             />,
         );
-        expect(ui.text()).toContain('Drawn map');
-        expect(ui.text()).not.toContain('Illustrated 3D map');
+        expect(ui.text()).toContain('RenderOutlineHybrid');
+        expect(ui.text()).not.toMatch(/Drawn|Illustrated 3D map/);
+        const ticked = [...ui.container.querySelectorAll('.opt-row-btn')]
+            .filter(b => b.querySelector('.chk.on'))
+            .map(b => b.textContent);
+        expect(ticked).toContain('Render');
     });
 });
 
@@ -152,7 +198,9 @@ describe('MAP-33: Map Options in two groups, "Map view" and "POIs"', () => {
         expect(rowsByHeading(ui.container)).toEqual({
             '': [],
             'Map view': [
-                'Drawn map',
+                'Render',
+                'Outline',
+                'Hybrid',
                 'Area names',
                 'Areas not explored',
                 'Walked trail',

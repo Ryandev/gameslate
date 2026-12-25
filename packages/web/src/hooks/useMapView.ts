@@ -7,6 +7,7 @@ import {
     waypointLayer,
     type FocusPoint,
 } from '../map/map-focus.js';
+import { modeShown, modesFor } from '../map/map-mode.js';
 import type { NavMap } from '../nav/navMap.js';
 import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
@@ -42,6 +43,8 @@ export function baseLayerFor(o: MapViewOptions) {
     const hasMeshLayer = Boolean(gameId && o.localMeshes?.has(layer.id));
     /* A textured view: a pre-rendered image, or a mesh drawn from above */
     const hasTexturedView = hasRenderedLayer || hasMeshLayer;
+    const modes = modesFor(hasTexturedView);
+    const mode = modeShown(modes, o.mapOptions.mapMode);
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
     const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
     return {
@@ -54,7 +57,9 @@ export function baseLayerFor(o: MapViewOptions) {
             : null,
         hasMeshLayer,
         hasTexturedView,
-        showRendered3d: hasTexturedView && o.mapOptions.preferRenderedMaps !== false,
+        modes,
+        mode,
+        showRendered3d: mode !== 'outline',
     };
 }
 

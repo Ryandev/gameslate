@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 import { levelAbove, type MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { IconClose, IconCompass, IconLayers, IconLocate, IconPin, IconSliders } from '../icons.js';
+import { MAP_MODE_LABEL, nextMode, type MapMode } from './map-mode.js';
 import { MapFloorPicker } from './MapFloorPicker.js';
 import { PlaceCaption } from '../panels/PlaceCaption.js';
 import type { Place } from '../app-props.js';
@@ -68,16 +69,17 @@ type CameraToolsProps = {
     isTiltedOrRotated: boolean;
     angles: Camera3DAngles;
     setAngles: (next: Camera3DAngles | ((prev: Camera3DAngles) => Camera3DAngles)) => void;
-    hasRenderedLayer: boolean;
-    showRendered3d: boolean;
-    onToggleRendered: () => void;
+    /** the modes this level has (none to switch between with the one kind), MAP-211 */
+    modes: readonly MapMode[];
+    mode: MapMode;
+    onChangeMode: (mode: MapMode) => void;
     follow: boolean;
     onToggleFollow: () => void;
     zoomPct: number;
     onResetView: () => void;
 };
 
-/* Tilt (with a 3D mesh) or back to North (after a twist), and the Drawn / Outline switch. */
+/* Tilt (with a 3D mesh) or back to North (after a twist), and the Render / Outline / Hybrid switch. */
 function ViewModeButtons(props: CameraToolsProps) {
     const { angles } = props;
     const tilted = angles.pitchDeg < 85;
@@ -105,15 +107,15 @@ function ViewModeButtons(props: CameraToolsProps) {
                     <span>North</span>
                 </button>
             )}
-            {props.hasRenderedLayer && (
+            {props.modes.length > 1 && (
                 <button
                     type="button"
-                    className={`tool-btn ${props.showRendered3d ? 'active' : ''}`}
-                    title="Switch between the drawn map and the outline"
-                    onClick={props.onToggleRendered}
+                    className={`tool-btn ${props.mode === 'outline' ? '' : 'active'}`}
+                    title="Switch between Render, Outline and Hybrid"
+                    onClick={() => props.onChangeMode(nextMode(props.modes, props.mode))}
                 >
                     <IconLayers />
-                    <span>{props.showRendered3d ? 'Drawn' : 'Outline'}</span>
+                    <span>{MAP_MODE_LABEL[props.mode]}</span>
                 </button>
             )}
         </>
@@ -121,7 +123,7 @@ function ViewModeButtons(props: CameraToolsProps) {
 }
 
 /**
- * Tilt / North, drawn map vs outline, follow the player, and back to the whole map once zoomed.
+ * Tilt / North, Render, Outline or Hybrid, follow the player, and back to the whole map once zoomed.
  * No + and − buttons: the map zooms by pinch, double-tap or double-click, the wheel, and + and −
  * with the keyboard on it (MAP-43); without them the row stays one row on a phone (MAP-44).
  */

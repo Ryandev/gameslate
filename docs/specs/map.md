@@ -136,16 +136,16 @@
   or nothing, never the raw drawing of every cell. _(the maintainer, 2026-12-17, live
   review of Castlevania: Symphony of the Night: "Can we have the map actually rendered (or an
   option in the map UI, like Windwaker from line to render or whatever it was)")_
-- **MAP-28** The map's switch between a place's rendered picture and its line plan reads
-  "Drawn" and "Outline", in every game, and the Map Options row that picks the picture by default
-  reads "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
+- **MAP-28** _(superseded by MAP-211: the switch's names are now Render, Outline and Hybrid.)_ The map's switch between a place's rendered picture and its line plan read
+  "Drawn" and "Outline", in every game, and the Map Options row that picked the picture by default
+  read "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
   testing Symphony of the Night's drawn rooms: "we need a better name than Line/3D, here its not
   3D, maybe Line/Render ? or Outline/Drawn (to apply across all games)")_
 - **MAP-29** A checklist whose rows are places on the map (each entry's `mapCell`, a cell id its
   drawings tag) gets a Map Options switch, "Areas not explored" (with several such lists, each
   names its list: "Areas not explored: Rooms"; renamed from "Rooms left" by the maintainer,
   2026-12-17: "the slightly obscure name 'Rooms left'"), off until turned on. On, every cell of the list's rows not yet found is marked with a pale veil
-  and a thin light edge, on the Drawn picture and the Outline alike, on every layer whose drawing
+  and a thin light edge, on the Render picture and the Outline alike, on every layer whose drawing
   has the cell (a drawing names cells it doesn't draw in a `cellAreas` layer, so a layer drawn
   room by room can still mark a room's cells one by one). A row found or out of the list (its
   `when` unmet) isn't marked; a row not read gets a dashed edge, no veil, as every not-tracked
@@ -181,7 +181,7 @@
   the PC rebuilt its maps a minute after the deploy, and the open Map kept the drawing it had
   fetched, whose address never changed)_
 - **MAP-33** Map Options has two groups, each under its heading and set off by a rule, read out
-  as a group. "Map view", how the map is drawn: "Drawn map" (with a rendered picture), "Area
+  as a group. "Map view", how the map is drawn: "Render", "Outline" and "Hybrid" (with a rendered picture), "Area
   names" (on a floor where the spoiler level draws place names, MAP-31), "Areas not explored"
   (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt" and "Group nearby pins". "POIs", which
   pins show: the kinds of pin, "Hide completed markers" and the pack's pin categories; the kind
@@ -257,9 +257,9 @@
   ("2.5×") takes the map back to the whole of it; its name and tooltip say so. (Until
   2026-12-20 the tools had + and − buttons, a double-click and the keyboard did nothing, and a
   trackpad took a whole step per event.)
-- **MAP-44** The map's bottom tools (Tilt or North, Drawn or Outline, Follow, and the zoom
+- **MAP-44** The map's bottom tools (Tilt or North, Render, Outline or Hybrid, Follow, and the zoom
   readout once zoomed) sit on one row inside the map on a phone 340 px wide (the demo page's phone
-  frame) and 390 px wide, tilted or flat, showing Drawn or Outline. Found on the demo page, where they wrapped onto a second
+  frame) and 390 px wide, tilted or flat, showing Render, Outline or Hybrid. Found on the demo page, where they wrapped onto a second
   row with + and − (the maintainer, 2026-12-20).
 - **MAP-45** While the PC builds the current game's maps and the Map has no map of the place the player is in to show, the Map says "Building this level's map…" where the map will be, with no count and no bar (the count is the notification area's, MAP-53: one count on the page), from the job the cog shows (`/api/plugins`, polled while the game's pack builds maps, every second while the job runs). Before the build has listed its parts it says only "Getting the game's files ready…". A failed build says "The map could not be built:" and why. A build of another game, or one that has finished, is not said; when a build ends the PC says `assets:updated` and the map loads in place. _(the maintainer, 2026-12-20, #94: "the map page is 'building...'"; until then the Map said none were built and to press "Build maps" while a build ran; amended 2026-12-20, #133: it was "Building the map…" with "N of M parts built" and a bar, for the whole build, and is now only for a place whose part is not stored yet)_
 - **MAP-46** The pin's card for a pin that stands for a stage goal says both: the goal's line
@@ -682,3 +682,13 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+- **MAP-211** The Map has three modes, named Render, Outline and Hybrid in every game, replacing
+  the two of MAP-28 ("Drawn" is gone from the app): Render is the game's own picture alone,
+  Outline the plan of its rooms with its height shading, Hybrid the Render with the Outline's
+  lines over it (MAP-213). The bottom button shows the mode now and a tap steps to the next of
+  the modes the level has, in that order, round again; Map Options names all three. A level with
+  one kind only (no picture) shows no switch. _(the maintainer, 2026-12-25, #529: "Render/Outline/Hybrid,
+  where hybrid draws the outlines over the maps")_
+- **MAP-212** The Map opens on Render. The player's pick is remembered on the device, and a
+  pick saved before MAP-211 carries over: "Drawn" (a saved yes, or a saved name `drawn`, or
+  nothing) is Render, a saved Outline stays Outline. _(#529)_

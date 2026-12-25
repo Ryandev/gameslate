@@ -49,11 +49,25 @@ describe('baseLayerFor', () => {
         const plain = baseLayerFor(
             opts({
                 localMeshes: new Set(['f1']),
-                mapOptions: { preferRenderedMaps: false } as never,
+                mapOptions: { mapMode: 'outline' } as never,
             }),
         );
         expect(plain).toMatchObject({ hasMeshLayer: true, showRendered3d: false });
         expect(baseLayerFor(opts({ gameId: null })).hasTexturedView).toBe(false);
+    });
+
+    it('MAP-211, MAP-212: a level with a picture has three modes and opens on Render; one without has none', () => {
+        const both = baseLayerFor(opts({ localMapLayers: new Set(['f1']) }));
+        expect(both).toMatchObject({ modes: ['render', 'outline', 'hybrid'], mode: 'render' });
+        const hybrid = baseLayerFor(
+            opts({
+                localMapLayers: new Set(['f1']),
+                mapOptions: { mapMode: 'hybrid' } as never,
+            }),
+        );
+        expect(hybrid).toMatchObject({ mode: 'hybrid', showRendered3d: true });
+        const plain = baseLayerFor(opts({ mapOptions: { mapMode: 'hybrid' } as never }));
+        expect(plain).toMatchObject({ modes: [], mode: 'outline', showRendered3d: false });
     });
 });
 
