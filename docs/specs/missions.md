@@ -188,3 +188,9 @@
   one. An entry with more to get (`partial`), missed or open stays, and a timeline left with no
   entry is not drawn (its heading with it), including one that had none to start with, whenever
   its tab's "hide" option is on. _(#272 item 3)_
+- **MISSIONS-36** A walkthrough chapter can say `optional: true` (an errand a player may leave).
+  The next step (MISSIONS-03) is taken from the first chapter not yet behind the player that is not
+  optional and has a step to do; only when no other chapter has one does it fall back to an optional
+  chapter's, and then to the untracked step after the furthest one done. An optional chapter is
+  drawn where it sits, never moved to the end. A chapter without `optional` reads as before. _(#565
+  item 1)_

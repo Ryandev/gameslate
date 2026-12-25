@@ -155,6 +155,9 @@ export const WalkthroughChapterSchema = z
         id: Id,
         title: z.string().min(1),
         locationId: z.string().min(1).optional(),
+        /** an errand the player may leave: the next step is taken from another chapter while any
+         * has a step to do, and from this one only after (MISSIONS-36, sdk 0.37.0) */
+        optional: z.boolean().optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: PackConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
@@ -231,6 +234,7 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
  * anything earlier in it even when the save no longer shows it (a burnt shield, an item swapped
  * for its upgrade), and one early item from a later chapter doesn't make the chapter behind.
  * Chapters done out of order (one temple before another) leave the earlier one still to do.
+ * An `optional` chapter is passed over while any other chapter has a step to do (MISSIONS-36).
  * Untracked steps are passed over while a tracked one is open: nothing says the player still has
  * them to do. With none open, the first step with no done condition after the furthest one done
  * (the game's last fights, which it never saves), marked untracked. null: nothing left after that either.
@@ -240,10 +244,13 @@ export function findNextStep(
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    for (const chapter of walkthrough.chapters) {
-        if (chapterBehind(chapter, state, ctx)) continue;
-        const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
-        if (step) return { chapter, step, tracked: true };
+    for (const optional of [false, true]) {
+        for (const chapter of walkthrough.chapters) {
+            if ((chapter.optional === true) !== optional) continue;
+            if (chapterBehind(chapter, state, ctx)) continue;
+            const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
+            if (step) return { chapter, step, tracked: true };
+        }
     }
     return firstUntrackedAfterFurthestDone(walkthrough, state, ctx);
 }

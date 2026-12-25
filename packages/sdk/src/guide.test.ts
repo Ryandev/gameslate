@@ -11,6 +11,7 @@ import {
     ReferenceEntrySchema,
     ReferenceSectionSchema,
     referenceNow,
+    WalkthroughChapterSchema,
 } from './guide.js';
 import type { GameState } from './types.js';
 
@@ -227,6 +228,40 @@ describe('findNextStep', () => {
         };
         const next = findNextStep(ahead, state, ctx);
         expect([next?.step.id, next?.tracked]).toEqual(['x', false]);
+    });
+
+    it('MISSIONS-36: passes over an optional chapter while another has a step to do', () => {
+        const errand: Walkthrough = {
+            chapters: [
+                chapter('forest', step('sword', MET)),
+                { ...chapter('errand', step('card', UNMET)), optional: true },
+                chapter('castle', step('letter', UNMET)),
+            ],
+        };
+        const next = findNextStep(errand, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual([
+            'castle',
+            'letter',
+            true,
+        ]);
+    });
+
+    it('MISSIONS-36: falls back to the optional chapter once no other has a step to do', () => {
+        const errand: Walkthrough = {
+            chapters: [
+                chapter('forest', step('sword', MET)),
+                { ...chapter('errand', step('card', UNMET)), optional: true },
+                chapter('castle', step('letter', MET)),
+            ],
+        };
+        const next = findNextStep(errand, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual(['errand', 'card', true]);
+    });
+
+    it('MISSIONS-36: a chapter takes optional, and a non-boolean is refused', () => {
+        const c = { id: 'a', title: 'A', steps: [{ id: 's', title: 'S', text: 't' }] };
+        expect(WalkthroughChapterSchema.parse({ ...c, optional: true }).optional).toBe(true);
+        expect(WalkthroughChapterSchema.safeParse({ ...c, optional: 'yes' }).success).toBe(false);
     });
 
     it('is null when every tracked step is done and nothing follows', () => {
