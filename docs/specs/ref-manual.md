@@ -44,11 +44,8 @@ the schemas are strict, so an older core refuses the whole pack.
   longer is refused.
 - **REFMAN-14** An `onScreen`'s callouts and a bar label are short by the schema (above), so the
   bar fits a phone and a callout fits a line beside its number.
-- **REFMAN-15** Spoilers follow the app's setting and the entry's `revealWhen`, as everywhere
-  (SPOILERS-06): hidden is "?" and the entry's number; a nudge is the silhouette of its picture and
-  its `area`; everything is the entry. The sdk adds only `area`. _(the pages: not built, web)_
-- **REFMAN-16** Search never finds an entry that is held back, and the bestiary has no search box.
-  _(not built, web)_
+- _REFMAN-15 (not built, web) Spoilers follow the app's setting and the entry's `revealWhen`, as everywhere (SPOILERS-06): hidden is "?" and the entry's number; a nudge is the silhouette of its picture and its `area`; everything is the entry. The sdk adds only `area`._
+- _REFMAN-16 (not built, web) Search never finds an entry that is held back, and the bestiary has no search box._
 - **REFMAN-17** `totals: 'found'` (the default) says "13 found" while things are held back and never
   how many there are; `'ofAll'` says "13 of 28". `totalsOfAll` is the sdk's answer. The line itself
   is the web's.
