@@ -7,8 +7,11 @@ import type { NavLink } from '@gameslate/sdk';
 
 export type XZ = readonly [number, number];
 
-/* Keep the line off the walls: openings are narrowed by about a player's radius at each end. */
+/* Keep the line off the walls: openings are narrowed by about a player's radius at each end
+ * (16 is in the units of a game measured in map units), but by no more than this share of the
+ * opening, so a game measured in metres isn't pulled to every doorway's midpoint. */
 const CLEARANCE = 16;
+const MAX_CLEARANCE_SHARE = 0.25;
 
 export const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const mid = (l: NavLink): XZ => [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2];
@@ -18,7 +21,7 @@ const cross = (o: XZ, a: XZ, b: XZ) =>
 /** An opening narrowed by the clearance, oriented left/right for walking from `from`. */
 export function portal(l: NavLink, from: XZ): [XZ, XZ] {
     const len = dist(l.a, l.b);
-    const t = len > 2 * CLEARANCE ? CLEARANCE / len : 0.5;
+    const t = len > 0 ? Math.min(CLEARANCE / len, MAX_CLEARANCE_SHARE) : 0.5;
     const a: XZ = [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t];
     const b: XZ = [l.b[0] + (l.a[0] - l.b[0]) * t, l.b[1] + (l.a[1] - l.b[1]) * t];
     return cross(from, a, b) < 0 ? [b, a] : [a, b];

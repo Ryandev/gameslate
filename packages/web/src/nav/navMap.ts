@@ -1,4 +1,5 @@
 import {
+    collectReferences,
     navGraphFaults,
     navGraphFaultText,
     type NavArea,
@@ -68,6 +69,8 @@ interface Link {
     toLayer: string;
     /** it moves the player elsewhere than its opening: a teleporter, or stairs to another floor */
     jumps: boolean;
+    /** a plain walk into an area whose every way out is a plain walk back where it came from */
+    deadEnd: boolean;
 }
 
 /** A route's two points and the areas they're in. */
@@ -119,6 +122,8 @@ const lengthOf = (points: readonly RoutePoint[]) =>
         return q ? sum + Math.hypot(p[0] - q[0], p[2] - q[2]) : sum;
     }, 0);
 
+const needsItem = (l: NavLink) => !!l.requires && collectReferences(l.requires).items.length > 0;
+
 /** A place's walk graphs with links that lead nowhere (MAP-14): routing can't use them. */
 export class NavGraphsUnfit extends Error {
     constructor(readonly faults: readonly NavGraphFault[]) {
@@ -132,6 +137,8 @@ export class NavMap {
     private readonly links: Link[] = [];
     private readonly outgoing: number[][];
     private readonly hasTeleports: boolean;
+    /** links the last search expanded (what a search costs; the tests hold it down) */
+    lastSearchSteps = 0;
 
     /** Throws, naming the floor, when a link leads to an area or a floor that isn't there. */
     constructor(graphs: Readonly<Record<string, NavGraph>>) {
@@ -151,11 +158,21 @@ export class NavMap {
                     to: (offset.get(toLayer) ?? 0) + link.to,
                     toLayer,
                     jumps: (link.kind === 'teleport' || toLayer !== layer) && Boolean(link.dest),
+                    deadEnd: false,
                 });
             }
         }
         this.outgoing = this.areas.map(() => []);
         this.links.forEach((l, i) => this.outgoing[l.from]?.push(i));
+        const plain = (l: Link) => !l.jumps && l.link.kind !== 'teleport';
+        for (const l of this.links) {
+            l.deadEnd =
+                plain(l) &&
+                (this.outgoing[l.to] ?? []).every(k => {
+                    const back = this.links[k];
+                    return back !== undefined && plain(back) && back.to === l.from;
+                });
+        }
         this.hasTeleports = this.links.some(l => l.link.kind === 'teleport');
     }
 
@@ -224,22 +241,30 @@ export class NavMap {
             if (area === goalArea) relax(GOAL, cost + dist(at, to) * this.factor(area), via, to);
             for (const j of this.outgoing[area] ?? []) {
                 const l = links[j];
-                if (!l || !canPass(l.link)) continue;
+                /* a dead end is worth entering only for the goal in it */
+                if (!l || !canPass(l.link) || (l.deadEnd && l.to !== goalArea)) continue;
                 const walk = dist(at, mid(l.link)) * this.factor(area) + this.hop(l);
                 relax(j, cost + walk, via, this.landing(l));
             }
         };
+        /* a node queued dearer and then cheaper comes off twice: expand it once per cost */
+        const expanded = new Map<number, number>();
+        this.lastSearchSteps = 0;
         expand(start, from, 0, -1);
         while (open.size > 0) {
             const node = open.pop();
             if (node === undefined) break;
+            const cost = g.get(node) ?? 0;
+            if (node !== GOAL && cost >= (expanded.get(node) ?? Infinity)) continue;
+            expanded.set(node, cost);
+            this.lastSearchSteps++;
             if (node === GOAL) {
                 const seq: number[] = [];
                 for (let n = prev.get(GOAL) ?? -1; n !== -1; n = prev.get(n) ?? -1) seq.unshift(n);
                 return seq;
             }
             const l = links[node];
-            if (l) expand(l.to, this.landing(l), g.get(node) ?? 0, node);
+            if (l) expand(l.to, this.landing(l), cost, node);
         }
         return null;
     }
@@ -258,7 +283,10 @@ export class NavMap {
         let seq = this.search(ends, canPass);
         let needs: string[] = [];
         if (!seq) {
-            seq = this.search(ends, () => true);
+            /* what a switch or a flag asks is tried before what a key asks */
+            seq =
+                this.search(ends, l => canPass(l) || !needsItem(l)) ??
+                this.search(ends, () => true);
             if (!seq) return null;
             needs = [
                 ...new Set(

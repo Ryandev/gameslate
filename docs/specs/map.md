@@ -618,3 +618,20 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   earlier build left maps and this one built none: not on a first build, nor after a build some of
   whose parts built); the notification over every tab, the Map's included, says the same. The daemon logs the same facts under
   `gameslate:assets`. _(#461)_
+- **MAP-155** The router never takes a link into a dead end it has no reason to enter: an area
+  whose every way out (all plain walks) leads back to the area the link came from is entered
+  only when it holds the destination. The route found is the same length as before; the search
+  expands fewer links. Links that move the player elsewhere (a teleporter, stairs to another
+  floor) are always kept. _(#332, the router's first fault)_
+- **MAP-156** The router never expands a link it has already settled: a second, dearer way of
+  reaching a link is dropped when it comes off the queue, and a cheaper one found later still
+  replaces the first. The route is the same; each link is expanded once. _(#332)_
+- **MAP-157** When no way is open to the player as they are, the router tries ways that need
+  only something other than an item (a switch pulled, a flag set) before ways that need an item
+  (a key): a route that can go round through a switch door is not sent through a locked key
+  door, and says it needs the switch. Only when no such way exists does it allow every need.
+  _(#332, the second fault)_
+- **MAP-158** An opening is narrowed at each end by about a player's width (16 world units) but
+  never by more than a quarter of its own width, so in a game measured in metres a doorway 2
+  wide still keeps its middle half as the place to cross, not just its midpoint, while a wide
+  opening narrows as before. _(#332, the third fault)_
