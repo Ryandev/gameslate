@@ -19,3 +19,15 @@ export function openPanel(
     label: string,
     options?: { timeoutMs?: number },
 ): Promise<void>;
+
+/** The Playwright page calls `dismissRebuildToast` and `openSettingsPage` make. */
+export interface ToastPage {
+    locator(selector: string): {
+        count(): Promise<number>;
+        first(): { click(): Promise<unknown> };
+        waitFor(options: { state: 'detached' }): Promise<unknown>;
+    };
+}
+
+export function dismissRebuildToast(page: ToastPage): Promise<void>;
+export function openSettingsPage(page: ToastPage): Promise<void>;

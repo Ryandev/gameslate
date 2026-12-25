@@ -24,9 +24,28 @@ export async function panelTabs(page) {
     return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
 }
 
+/**
+ * Closes the rebuild toast (SHELL-53) with its Dismiss button, as a player would, when it is up:
+ * it lies over card heads at a phone's width while a game's maps are older than its plugin's
+ * (the demo's 2ship2harkinian, DEMO_OLDER_MAPS), and a click on a head under it never lands.
+ * Every check that clicks a card head goes through this, whichever way it reached the page.
+ */
+export async function dismissRebuildToast(page) {
+    const dismiss = page.locator('.rebuild-toast [aria-label="Dismiss"]');
+    if ((await dismiss.count()) === 0) return;
+    await dismiss.first().click();
+    await page.locator('.rebuild-toast').waitFor({ state: 'detached' });
+}
+
+/** Opens Settings (the bar's cog), the rebuild toast closed as a player would. */
+export async function openSettingsPage(page) {
+    await page.locator('[data-panel-tab="settings"]').first().click();
+    await dismissRebuildToast(page);
+}
+
 /** Opens Settings (the bar's cog) and the section named, which starts closed. */
 export async function openSettings(page, section) {
-    await page.locator('[data-panel-tab="settings"]').first().click();
+    await openSettingsPage(page);
     const head = page.locator('.settings-card > .ref-acc-head', { hasText: section });
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }

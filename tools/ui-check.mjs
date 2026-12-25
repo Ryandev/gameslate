@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { requireLocalEnv } from './local-env.mjs';
 import { openPcTunnel } from './pc-tunnel.mjs';
-import { openSettings } from './ui-check-nav.mjs';
+import { openSettings, dismissRebuildToast } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -262,6 +262,7 @@ if (await refNav.count()) {
     quickRefSongCount = await page.locator('.quickref-panel .mm-song-card').count();
     await page.screenshot({ path: path.join(OUT_DIR, 'verify_quick_reference_songs.png') });
 
+    await dismissRebuildToast(page);
     const heads = page.locator('.quickref-panel .ref-acc-head');
     const nHeads = await heads.count();
     if (nHeads > 1) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TabState } from '../tools/ui-check-nav.mjs';
-import { openPanel } from '../tools/ui-check-nav.mjs';
+import { dismissRebuildToast, openPanel, openSettingsPage } from '../tools/ui-check-nav.mjs';
 
 /* A page whose clicked tab becomes current after `opensAfterMs`, or never (null). */
 function fakePage(
@@ -141,5 +141,55 @@ describe('openPanel', () => {
         const err = await failure(openPanel(named, 'Inventory', { timeoutMs: 50 }));
         expect(err.message).toContain("Inventory tab didn't open");
         expect(err.cause).toBe(timeout);
+    });
+});
+
+/* A page with the cog and, when `toast`, the rebuild toast over the card heads until its
+ * Dismiss is clicked: the order of clicks is what a player's would be. */
+function toastPage(toast: boolean) {
+    const log: string[] = [];
+    let up = toast;
+    return {
+        log,
+        locator(selector: string) {
+            return {
+                count: () => Promise.resolve(selector.includes('rebuild-toast') && up ? 1 : 0),
+                first: () => ({
+                    click: () => {
+                        log.push(`click ${selector}`);
+                        if (selector.includes('aria-label="Dismiss"')) up = false;
+                        return Promise.resolve();
+                    },
+                }),
+                waitFor: () => {
+                    log.push(`gone ${up ? 'no' : 'yes'}`);
+                    return Promise.resolve();
+                },
+            };
+        },
+    };
+}
+
+describe('dismissRebuildToast', () => {
+    it("SHELL-53: presses the toast's Dismiss and waits for it to go, as a player would", async () => {
+        const page = toastPage(true);
+        await dismissRebuildToast(page);
+        expect(page.log).toEqual(['click .rebuild-toast [aria-label="Dismiss"]', 'gone yes']);
+    });
+
+    it('does nothing when the game has no toast', async () => {
+        const page = toastPage(false);
+        await dismissRebuildToast(page);
+        expect(page.log).toEqual([]);
+    });
+
+    it('openSettingsPage clicks the cog, then closes the toast', async () => {
+        const page = toastPage(true);
+        await openSettingsPage(page);
+        expect(page.log).toEqual([
+            'click [data-panel-tab="settings"]',
+            'click .rebuild-toast [aria-label="Dismiss"]',
+            'gone yes',
+        ]);
     });
 });

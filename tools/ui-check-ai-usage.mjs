@@ -8,7 +8,7 @@
 
 import path from 'node:path';
 import { contrast } from './css-colour.mjs';
-import { openSettings } from './ui-check-nav.mjs';
+import { openSettings, openSettingsPage } from './ui-check-nav.mjs';
 
 const USAGE_KEY = 'gameslate.aiUsage';
 const DAY_LIMIT = 1000;
@@ -77,7 +77,7 @@ export async function checkAiUsageBars(page, game, expect, outDir) {
     try {
         await tab.goto(page.url());
         await tab.waitForSelector('[data-panel-tab]');
-        await tab.locator('[data-panel-tab="settings"]').first().click();
+        await openSettingsPage(tab);
         const head = tab.locator('.settings-card > .ref-acc-head', { hasText: 'Chat AI' });
         const wasOpen = (await head.getAttribute('aria-expanded')) === 'true';
         await openSettings(tab, 'Chat AI');

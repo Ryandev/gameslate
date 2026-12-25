@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { openPanel } from './ui-check-nav.mjs';
+import { openPanel, dismissRebuildToast } from './ui-check-nav.mjs';
 
 export const IPAD_LANDSCAPE = { width: 1180, height: 820 };
 /* a phone, where a short row's slots would otherwise grow to fill the row (ITEMS-11) */
@@ -168,6 +168,7 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
         const missedBefore = countersMeasured.missed;
         for (const label of ['Inventory', 'Ref']) {
             await openPanel(page, label);
+            await dismissRebuildToast(page);
             const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
             while ((await heads.count()) > 0) await heads.first().click();
             /* the icons are lazy: scroll each into view, so it loads and takes its place */

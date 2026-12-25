@@ -1,7 +1,7 @@
 /* Ref's sections open, count and close (yarn ui:demo; tools/ui-check-demo.mjs). */
 
 import path from 'node:path';
-import { openPanel } from './ui-check-nav.mjs';
+import { openPanel, dismissRebuildToast } from './ui-check-nav.mjs';
 
 export async function checkZeldaReference(page, game, expect, OUT_DIR) {
     // Ref tab: accordion of >=4 sections; songs may be split across sections (OoT: songs + warps)
@@ -9,6 +9,7 @@ export async function checkZeldaReference(page, game, expect, OUT_DIR) {
     await page.waitForTimeout(300);
     const sections = await page.locator('.quickref-panel .ref-acc').count();
     expect(game, sections >= 4, `expected >=4 Ref sections, got ${sections}`);
+    await dismissRebuildToast(page);
     const heads = page.locator('.quickref-panel .ref-acc-head');
     for (let i = 0; i < (await heads.count()); i++) {
         if ((await heads.nth(i).getAttribute('aria-expanded')) === 'false')
@@ -46,6 +47,7 @@ export async function checkZeldaReference(page, game, expect, OUT_DIR) {
 export async function countQuestStones(page) {
     await openPanel(page, 'Ref');
     await page.waitForTimeout(300);
+    await dismissRebuildToast(page);
     const sec = name => page.locator(`.ref-acc:has(.ref-acc-title:text-is('${name}'))`);
     for (const name of ['Spiritual Stones', 'Medallions']) {
         const head = sec(name).locator('.ref-acc-head');

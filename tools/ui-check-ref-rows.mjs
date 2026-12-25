@@ -5,7 +5,7 @@
  */
 
 import { IPAD_LANDSCAPE } from './ui-check-slots.mjs';
-import { openPanel } from './ui-check-nav.mjs';
+import { openPanel, dismissRebuildToast } from './ui-check-nav.mjs';
 
 /* sub-pixel layout rounding */
 const SLACK_PX = 1;
@@ -52,6 +52,7 @@ export async function checkRefRows({ browser, engine, game, url, ready, expect }
         await page.goto(url);
         await ready(page);
         await openPanel(page, 'Ref');
+        await dismissRebuildToast(page);
         const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
         while ((await heads.count()) > 0) await heads.first().click();
         /* settled when no section is closed and every open section's list is attached */

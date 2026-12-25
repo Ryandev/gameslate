@@ -1,6 +1,8 @@
 /* Offline check of Settings → About → Report a problem (docs/specs/reports.md; ui-check-specs.mjs
  * runs it). `expect(game, ok, message)` records a failure. */
 
+import { openSettingsPage } from './ui-check-nav.mjs';
+
 const MIN_TOUCH_PX = 44;
 const MIN_TEXT_PX = 120;
 
@@ -127,7 +129,7 @@ async function checkReportCopy(browser, { engine, game, url, expect, c }) {
             () => window.isSecureContext && window.navigator.clipboard !== undefined,
         );
         expect(game, secure === !c.plainHttp, `${at} the page's secure context is ${secure}`);
-        await page.locator('[data-panel-tab="settings"]').first().click();
+        await openSettingsPage(page);
         const about = page.locator('.settings-card', {
             has: page.locator('.ref-acc-title', { hasText: /^About$/ }),
         });
@@ -203,7 +205,7 @@ export async function checkPluginWords({ browser, engine, game, url, expect }) {
         await page.route('**/api/problems/messages', json(PLUGIN_WORDS));
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        await page.locator('[data-panel-tab="settings"]').first().click();
+        await openSettingsPage(page);
         const about = page.locator('.settings-card', {
             has: page.locator('.ref-acc-title', { hasText: /^About$/ }),
         });

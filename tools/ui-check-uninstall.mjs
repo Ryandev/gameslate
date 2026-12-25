@@ -20,6 +20,7 @@ import {
     UninstallPostResponseSchema,
     UninstallResponseSchema,
 } from '../packages/sdk/src/uninstall.ts';
+import { openSettingsPage } from './ui-check-nav.mjs';
 
 /* where ui-check-demo.mjs keeps its screenshots */
 const OUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.harness');
@@ -109,7 +110,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         const { posts, release } = await stubUninstall(page);
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        await page.locator('[data-panel-tab="settings"]').first().click();
+        await openSettingsPage(page);
         const card = page.locator('.settings-card', {
             has: page.locator('.ref-acc-title', { hasText: /^Uninstall GameSlate$/ }),
         });

@@ -4,6 +4,7 @@
  * `expect(game, ok, message)` records a failure. */
 
 import { luminance } from './css-colour.mjs';
+import { openSettingsPage } from './ui-check-nav.mjs';
 
 const MIN_TOUCH_PX = 44;
 const LABEL = 'Let other devices on this network connect';
@@ -39,8 +40,7 @@ export async function checkNetworkSwitch(page, game, expect) {
         has: page.locator('.ref-acc-title', { hasText: /^Share with another device$/ }),
     });
     /* the checks before may have left Settings (the report sheet's Escape) */
-    if ((await card.count()) === 0)
-        await page.locator('[data-panel-tab="settings"]').first().click();
+    if ((await card.count()) === 0) await openSettingsPage(page);
     await card.waitFor({ timeout: 5000 });
     const head = card.locator('> .ref-acc-head');
     const wasOpen = (await head.getAttribute('aria-expanded')) === 'true';

@@ -9,7 +9,13 @@ import { checkNetworkSwitch } from './ui-check-network.mjs';
 import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
-import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
+import {
+    forEachSubtab,
+    openPanel,
+    openSettingsPage,
+    panelTabs,
+    dismissRebuildToast,
+} from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkGuides } from './ui-check-guides.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
@@ -23,6 +29,7 @@ const TOUCH_PX = 44;
 
 /** Opens every closed section on the page shown, so its whole content is measured. */
 async function openAllSections(page) {
+    await dismissRebuildToast(page);
     const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
     for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
         await closed.first().click();
@@ -373,7 +380,7 @@ export async function checkSpecs(page, game, expect) {
         await checkEachSubtab(page, game, label, expect);
         if (label === 'Chat') await checkNoAiNote(page, game, expect);
     }
-    await page.locator('[data-panel-tab="settings"]').first().click();
+    await openSettingsPage(page);
     await checkPage(page, { game, label: 'Settings', expect });
     await checkSettingsLevels(page, game, expect);
     await checkQrButton(page, game, expect);

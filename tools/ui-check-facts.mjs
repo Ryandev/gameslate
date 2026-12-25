@@ -6,7 +6,7 @@
  */
 
 import { closeRouted } from './close-routed.mjs';
-import { openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
+import { openPanel, panelTabs, PANEL_LABEL, dismissRebuildToast } from './ui-check-nav.mjs';
 import {
     CHECK_ICON,
     checkRefIcons,
@@ -153,6 +153,7 @@ async function routeCheckViews(page) {
 
 /** Opens every closed section on the page shown. */
 export async function openAllSections(page) {
+    await dismissRebuildToast(page);
     const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
     for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
         await closed.first().click();
