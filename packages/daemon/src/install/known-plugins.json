@@ -88,13 +88,14 @@
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.31",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.31/gamecube-0.8.31.zip",
-            "sha256": "9d88f2430a86b19127064a3a026de1c19365bbcf43fece14f9309a122d8cc89b",
+            "version": "0.8.32",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.32/gamecube-0.8.32.zip",
+            "sha256": "8ae136697cf26141d06e4cd3ab265cdab00db33626885d901435f199dab33b14",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
-                "version": "0.8.31",
+                "version": "0.8.32",
+                "minSdk": "0.35.0",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -157,11 +158,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "28cdf4df8515815da3121bf5dbef1bc2882fa12d82edf4761495bd5c9ad0fc58"
+                    "sha256": "d1db5fbe240abb8432cf7172c5e3720e88969c6b5b335b849b083081ecfdcbd4"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6df8dbb7108dc648cb31eeb9c91c95c2cafab254a19a3a9d44007ff42d7d97a8"
+                    "sha256": "0d90f65844347cc3223ae8980253ddc744db7ec44b2fbc5e96a25961a38cb127"
                 }
             }
         },
@@ -1310,16 +1311,16 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.50",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.50/ps1-0.4.50.zip",
-            "sha256": "3991ad5f5839a2edab5df80eaa08938b791ae022b9d9fdd139d1cdbbd091dad9",
+            "version": "0.4.51",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.51/ps1-0.4.51.zip",
+            "sha256": "293b659dd29555639919505ec631d8118bdbfe4a399fedad628db0aa9991a2fc",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.50",
+                "version": "0.4.51",
                 "sdkApi": 5,
-                "minSdk": "0.33.0",
+                "minSdk": "0.36.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1630,11 +1631,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "7726d607f1badb9759c4c0c872e8e4d235cd0d56a8e433956640cd6546becd68"
+                    "sha256": "fe19609f05def71d1b6263dd704e2889bfe9ff9511a1819f6498c4a187ab7b46"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6f19206520960408c4cd225004ef1b5a95ec1c8af24083348ff7453d8efbed05"
+                    "sha256": "ddaeeecea6f5218c4f50afc8a36a5be89f17438282169d167b31d9fd9f6da540"
                 }
             }
         },
