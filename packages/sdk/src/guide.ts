@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+    actorFilterDeclarationProblems,
+    ActorFiltersSchema,
+    type ActorFilter,
+} from './catalogue/actor-filters.js';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import { PackConditionSchema, evaluate } from './condition.js';
@@ -50,12 +55,35 @@ export const ReferenceEntrySchema = z
         /** a "?" at spoiler level 2 and left out at level 1 until this holds (SPOILERS-06,
          * SPOILERS-11); absent = an entry nobody finds is shown */
         revealWhen: PackConditionSchema.optional(),
+        /** the choices of the section's `filters` it belongs to, by filter id (QUEST-60):
+         * `{ kind: ['boss'], area: ['a'] }`; checked against the section's own filters */
+        filters: z.record(Id, z.array(Id).min(1).max(20)).optional(),
         /** the entry is drawn only while this holds; unmet it is left out, unknown it is drawn
          * (QUEST-40, QUEST-41) */
         when: PackConditionSchema.optional(),
     })
     .strict();
 export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
+
+/** What is wrong with a section's filters and the entries' picks of them (QUEST-61). */
+function referenceFilterProblems(
+    filters: readonly ActorFilter[] | undefined,
+    entries: readonly ReferenceEntry[],
+): string[] {
+    const choices = new Map((filters ?? []).map(f => [f.id, new Set(f.choices.map(c => c.id))]));
+    return [
+        ...actorFilterDeclarationProblems(filters),
+        ...entries.flatMap(e =>
+            Object.entries(e.filters ?? {}).flatMap(([filterId, chosen]) => {
+                const offered = choices.get(filterId);
+                if (offered === undefined) return [`entry ${e.id}: unknown filter "${filterId}"`];
+                return chosen
+                    .filter(c => !offered.has(c))
+                    .map(c => `entry ${e.id}: filter ${filterId} has no choice "${c}"`);
+            }),
+        ),
+    ];
+}
 
 export const ReferenceSectionSchema = z
     .object({
@@ -71,13 +99,23 @@ export const ReferenceSectionSchema = z
             .object({ columns: z.number().int().min(1).max(12) })
             .strict()
             .optional(),
+        /** chips and a search box above the rows, as on the enemy list (QUEST-60) */
+        filters: ActorFiltersSchema.optional(),
         /** the whole section is drawn only while this holds (QUEST-40, QUEST-41) */
         when: PackConditionSchema.optional(),
         entries: z.array(ReferenceEntrySchema).min(1),
     })
     .strict()
     .superRefine((section, ctx) => {
+        for (const message of referenceFilterProblems(section.filters, section.entries))
+            ctx.addIssue({ code: 'custom', path: ['filters'], message });
         if (!section.slots) return;
+        if (section.filters)
+            ctx.addIssue({
+                code: 'custom',
+                path: ['filters'],
+                message: 'a slot section keeps every slot in its place, so it takes no filters',
+            });
         section.entries.forEach((e, i) => {
             if (e.item === undefined && e.icon === undefined)
                 ctx.addIssue({
@@ -260,6 +298,17 @@ export function guideSections(
     return [...reference, { id: 'itemGuide', title: 'Item guide', entries: itemGuide }];
 }
 
+/* the conditions a section's filter choices hold back (QUEST-60) */
+function filterChoiceSites(sec: ReferenceSection): Site[] {
+    return (sec.filters ?? []).flatMap(f =>
+        f.choices.flatMap((c): Site[] =>
+            c.revealWhen
+                ? [[`reference ${sec.id} filter ${f.id}/${c.id}.revealWhen`, c.revealWhen]]
+                : [],
+        ),
+    );
+}
+
 export function guideConditionSites(
     reference: ReferenceSection[],
     walkthrough: Walkthrough | undefined,
@@ -272,6 +321,7 @@ export function guideConditionSites(
             if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
             if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
         }
+        for (const site of filterChoiceSites(sec)) sites.push(site);
     }
     for (const ch of walkthrough?.chapters ?? []) {
         if (ch.revealWhen) sites.push([`walkthrough ${ch.id}.revealWhen`, ch.revealWhen]);

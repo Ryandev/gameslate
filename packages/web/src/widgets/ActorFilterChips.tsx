@@ -12,6 +12,8 @@ export function ActorFilterChips(props: {
     search: string;
     onPick: (filterId: string, choiceId: string | null) => void;
     onSearch: (text: string) => void;
+    /** what the search box is for, said to a screen reader ("Search enemies") */
+    searchLabel: string;
 }) {
     const { scope } = useSpoilers();
     return (
@@ -48,7 +50,7 @@ export function ActorFilterChips(props: {
             <input
                 type="search"
                 className="actor-search"
-                aria-label="Search enemies"
+                aria-label={props.searchLabel}
                 placeholder="Search"
                 value={props.search}
                 onChange={e => props.onSearch(e.target.value)}

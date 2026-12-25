@@ -133,3 +133,21 @@
 - **QUEST-47** Inventory reads the same entries: a slot's detail takes the first item guide or Ref
   entry naming its item whose `when` is not unmet, and an entry a `when` leaves out takes no
   part in it (a `when` on an item guide entry holds as on a Ref entry). _(#243)_
+
+## Filters on a Ref section written in the catalogue (#490)
+
+- **QUEST-60** A Ref section of the catalogue (`catalogue.reference`) may name `filters`, by the
+  same schema and limits as the enemy list's (QUEST-20), and each of its entries may say which
+  choices of which filters it is in (`filters`, as QUEST-21). A pack keeps one list, with a
+  "Bosses" choice, in place of two sections. A section that names none reads as before. _(#490,
+  the maintainer, 2026-12-24: "how about a filter under enemies instead")_
+- **QUEST-61** The schema refuses a section whose filters repeat an id, whose "start here" filter
+  has no choice naming a place, or whose entry names a filter or a choice the section doesn't
+  declare, or names filters when the section declares none; the message names the entry.
+- **QUEST-62** A Ref section with filters draws, above its rows, the same chips and search box as
+  the enemy list (QUEST-23), from the same component, and narrows its rows the same way; when
+  nothing is left it says which filters and words are on.
+- **QUEST-63** The chips follow the spoiler rules of QUEST-24: below "Everything", a choice whose
+  `revealWhen` is not met is not offered; a search matches only rows the section would show. While a choice is held the "?" rows are left
+  out, as in the enemy list, so a chip never says how many hidden entries are in it; a chip
+  exists only for what a shown row is in; and "Nothing matches" is said when no shown row is left.
