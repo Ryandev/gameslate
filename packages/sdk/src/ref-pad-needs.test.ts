@@ -110,9 +110,16 @@ describe('PADREF-37: a row has a sequence', () => {
         ]);
         expect(padProblems([sec(entry([row('Hop', { sequence: ['down', 'up'] })]))])).toEqual([]);
     });
-    it('the use carries it', () => {
-        const e = entry([row('Hop', { sequence: ['down', 'up'] })]);
-        expect(padUses('ps', [e], shown).uses[0]?.sequence).toEqual(['down', 'up']);
+    it('the use carries it, its words lowercased', () => {
+        const e = entry([row('Hop', { sequence: ['Down-Forward', 'UP', 'a'] })]);
+        expect(padUses('ps', [e], shown).uses[0]?.sequence).toEqual(['down-forward', 'up', 'a']);
+    });
+    it('a sequence without buttons does not hide the other problems of its row', () => {
+        const e = entry([{ label: 'Hop', detail: 'd', sequence: ['up'], with: ['Square'] }]);
+        expect(padProblems([sec(e)])).toEqual([
+            'reference s/e row 1: sequence needs buttons, the press',
+            'reference s/e row 1: `with` needs `buttons`, what is pressed',
+        ]);
     });
 });
 
@@ -125,6 +132,7 @@ describe('PADREF-38: needs and also never make the plain use', () => {
         ]);
         const uses = padUses('ps', [e], shown).byButton.get('Cross') ?? [];
         expect(buttonSummary(uses).plain?.label).toBe('Jump');
+        /* every row has one: the first is the plain use, as PADREF-13 says for all-`when` rows */
         const all = padUses('ps', [entry([row('Double', { needs: ['boots'] })])], shown);
         expect(buttonSummary(all.byButton.get('Cross') ?? []).plain?.label).toBe('Double');
     });

@@ -96,12 +96,16 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
 - **PADREF-37** A row takes `sequence`: 1 to 8 steps of the motion before the press in `buttons`,
   drawn as an entry's `sequence` is. A row's step is one of `a`, `up`, `down`, `left`, `right`,
   `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` (the last six relative to
-  the way the player faces; case ignored), the one vocabulary the web draws as arrows; another
+  the way the player faces; case ignored), the one vocabulary the web draws as arrows, handed to it lowercased (`Down-Forward` comes out
+  `down-forward`); another
   word is refused for a row. An entry's `sequence` is left as it was (any word: a pack may name
   a note the web prints as text). The pack check refuses a row with `sequence` and no `buttons`.
-- **PADREF-38** A row with `needs` or `also` is never a button's plain use (PADREF-13).
+- **PADREF-38** A row with `needs` or `also` is never a button's plain use (PADREF-13); when every row of a button has one, the plain use is
+  the button's first row, as PADREF-13 says for rows that all have a `when`.
 - _PADREF-39 (not built: the drawing) A row's `needs` are named as far as the spoiler setting
-  allows, as anywhere else: a needed item not found is "?" when hidden. `also` is shown at every
+  allows, as anywhere else: a needed item not found is "?" when hidden. The page never prints the
+  item's id, or any stand-in for its name, where it may not show the name: the text of a hidden
+  need is exactly "?" and contains neither the id nor the item's label. `also` is shown at every
   level._
 - _PADREF-40 (not built: the drawing) A use shows its `sequence` as arrows before its button, and
   its `needs` and `also` on its line in the box under the pad._

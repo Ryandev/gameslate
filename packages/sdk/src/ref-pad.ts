@@ -147,13 +147,17 @@ function idProblems(where: string, pad: PadId, field: string, ids: readonly stri
 function rowProblems(where: string, pad: PadId | undefined, row: ReferenceRow): string[] {
     const pressed = row.buttons ?? [];
     const held = row.with ?? [];
-    if (row.sequence !== undefined && pressed.length === 0)
-        return [`${where}: sequence needs buttons, the press`];
-    if (pressed.length + held.length === 0) return [];
-    if (pad === undefined) return [`${where}: names buttons but no pad is named`];
-    if (pressed.length === 0) return [`${where}: \`with\` needs \`buttons\`, what is pressed`];
+    const seq =
+        row.sequence !== undefined && pressed.length === 0
+            ? [`${where}: sequence needs buttons, the press`]
+            : [];
+    if (pressed.length + held.length === 0) return seq;
+    if (pad === undefined) return [...seq, `${where}: names buttons but no pad is named`];
+    if (pressed.length === 0)
+        return [...seq, `${where}: \`with\` needs \`buttons\`, what is pressed`];
     const both = new Set(expandIds(pad, pressed));
     return [
+        ...seq,
         ...idProblems(where, pad, 'buttons', pressed),
         ...idProblems(where, pad, 'with', held),
         ...expandIds(pad, held)
@@ -223,7 +227,7 @@ function useOf(pad: PadId, e: ReferenceEntry, row: ReferenceRow): PadUse | undef
         with: held,
         needs: row.needs ?? [],
         also: row.also ?? [],
-        ...(row.sequence === undefined ? {} : { sequence: row.sequence }),
+        ...(row.sequence === undefined ? {} : { sequence: row.sequence.map(w => w.toLowerCase()) }),
         ...(row.short === undefined ? {} : { short: row.short }),
         ...(row.when === undefined ? {} : { when: row.when }),
     };
