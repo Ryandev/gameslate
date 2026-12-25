@@ -1,11 +1,7 @@
-import debug from 'debug';
 import type { MapLayer } from '../registry.js';
 import type { SpoilerLevel } from '../spoilers.js';
 import type { EnemyActor, GameState } from '../types.js';
 import { cellViewFor } from './cells.js';
-
-const log = debug('gameslate:map');
-const unnamedCellsLogged = new Set<string>();
 
 type HidingLayer = Pick<MapLayer, 'exploredWhen'>;
 
@@ -33,16 +29,26 @@ export function actorsInDrawnCells<T extends EnemyActor>(
                 ? [views[i]?.(cell)]
                 : [],
         );
-        if (naming.length === 0) {
-            /* the pack check can't see a live value: say so once per cell, on the PC */
-            if (layers.some(l => l.exploredWhen !== undefined) && !unnamedCellsLogged.has(cell)) {
-                unnamedCellsLogged.add(cell);
-                log('actor cell %s is named by no layer that hides cells', cell);
-            }
-            return true;
-        }
+        if (naming.length === 0) return true;
         return !naming.every(v => v === 'withheld');
     });
+}
+
+/**
+ * MAP-153: the cells these actors name that no layer names, while some layer hides cells (the pack
+ * check can't see a live value). They are drawn; the caller may say so. Pure, so a plugin bundle
+ * can take the sdk: logging is the web's.
+ */
+export function unnamedActorCells(
+    actors: readonly EnemyActor[],
+    layers: readonly HidingLayer[],
+): string[] {
+    if (!layers.some(l => l.exploredWhen !== undefined)) return [];
+    const named = (cell: string) =>
+        layers.some(l => l.exploredWhen !== undefined && Object.hasOwn(l.exploredWhen, cell));
+    return [
+        ...new Set(actors.flatMap(a => (a.cell !== undefined && !named(a.cell) ? [a.cell] : []))),
+    ];
 }
 
 /** The state with the actors `actorsInDrawnCells` leaves out taken out of its lists (MAP-152). */

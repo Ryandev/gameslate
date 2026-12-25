@@ -1,6 +1,5 @@
-import debug from 'debug';
 import { describe, expect, it } from 'vitest';
-import { actorsInDrawnCells, stateWithDrawnActors } from './actor-cells.js';
+import { actorsInDrawnCells, stateWithDrawnActors, unnamedActorCells } from './actor-cells.js';
 import { EnemyActorSchema, type EnemyActor, type GameState } from '../types.js';
 
 const base: GameState = {
@@ -123,23 +122,14 @@ describe("MAP-151: a cell no layer names is drawn, as a pin's is", () => {
     });
 });
 
-describe('MAP-153: a cell no layer names is said once on the PC', () => {
-    it('logs it once under gameslate:map, and draws the actor', () => {
-        const lines: string[] = [];
-        const before = debug.log;
-        debug.log = (...args: unknown[]) => void lines.push(args.join(' '));
-        debug.enable('gameslate:map');
-        try {
-            const a = [actor('x', { cell: 'dungeon-9' })];
-            expect(actorsInDrawnCells(a, [layer], base, 'found')).toEqual(a);
-            actorsInDrawnCells(a, [layer], base, 'found');
-            expect(lines.filter(l => l.includes('dungeon-9'))).toHaveLength(1);
-            /* a layer that hides no cells has no cell to name: nothing to say */
-            actorsInDrawnCells([actor('y', { cell: 'quiet-1' })], [{}], base, 'found');
-            expect(lines.some(l => l.includes('quiet-1'))).toBe(false);
-        } finally {
-            debug.disable();
-            debug.log = before;
-        }
+describe('MAP-153: a cell no layer names is told to the caller, and drawn', () => {
+    it('lists it, and draws the actor', () => {
+        const a = [actor('x', { cell: 'dungeon-9' }), actor('y', { cell: 'hall' }), actor('n', {})];
+        expect(actorsInDrawnCells(a, [layer], base, 'found')).toEqual(a);
+        expect(unnamedActorCells(a, [layer])).toEqual(['dungeon-9']);
+    });
+
+    it('has nothing to say when no layer hides cells, since there is no cell to name', () => {
+        expect(unnamedActorCells([actor('y', { cell: 'quiet-1' })], [{}])).toEqual([]);
     });
 });

@@ -1,4 +1,5 @@
 import { actorsInDrawnCells } from '@gameslate/sdk';
+import { logUnnamedCells } from './unnamed-cell-log.js';
 import { levelProgressFor } from '../levelProgress.js';
 import { LevelBar } from '../widgets/LevelBar.js';
 import { BossBars } from './BossBar.js';
@@ -16,6 +17,7 @@ export function MapStatusBars({
     const level = levelProgressFor(p.catalogue, p.gameState);
     const { level: spoilerLevel } = useSpoilers().scope;
     const enemies = p.gameState?.enemies;
+    logUnnamedCells(enemies, p.mapConfig.layers);
     const drawn = enemies
         ? actorsInDrawnCells(enemies, p.mapConfig.layers, p.gameState, spoilerLevel)
         : undefined;

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { actorsInDrawnCells, type EnemyActor, type GameState, type MapLayer } from '@gameslate/sdk';
 import { actorsOnFloor, roomsCoveredLive } from '../map/liveActors.js';
 import type { MapOptions } from '../map/map-types.js';
+import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 
 /** Live actors on this floor, and the rooms they cover (static actor pins there would repeat them). */
@@ -17,7 +18,10 @@ export function useLiveActors(
     /* MAP-151: an actor in a cell the level hides is not drawn, and covers no static pin: that
      * pin goes by its own cell, so it neither vanishes to tell the actor is there nor shows early. */
     const drawn = useCallback(
-        (actors: readonly EnemyActor[]) => actorsInDrawnCells(actors, layers, gameState, level),
+        (actors: readonly EnemyActor[]) => {
+            logUnnamedCells(actors, layers);
+            return actorsInDrawnCells(actors, layers, gameState, level);
+        },
         [layers, gameState, level],
     );
     const enemies = useMemo(
