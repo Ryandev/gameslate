@@ -278,5 +278,7 @@ Read before you read the game's actor list, or put enemies or people on a map or
   as the layer's `exploredWhen` and its pins' `cell`, so nobody shows in a room not yet entered.
 - **A character's id and its name's text id can be out of step:** follow the text id in its own record.
   TimeSplitters 2's names were one to three places out from character 59 on (2026-12-25).
+- **A Ref section in the catalogue takes `filters` too (`minSdk` 0.35.0):** one list with a "Bosses"
+  choice, not two sections. A choice that would name something unmet takes `revealWhen` (QUEST-63).
 - **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
   built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).

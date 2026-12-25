@@ -26,3 +26,6 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 - **Draw what a room sets up at each of its ways in on every screen of it,** and look at the joins: an
   object that draws one screen at a time stops short of the next, so take the rows between from the
   screen half way (SOTN-78, SOTN-79, 2026-12-25).
+- **A comparison with the game's screen that skips poor matches must also list the rooms that never
+  matched.** Otherwise a room drawn wrong everywhere reads as one no recording visited (Legend of
+  Mana's drawn scenes, 2026-12-25).

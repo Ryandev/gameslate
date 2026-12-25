@@ -174,10 +174,11 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     as "pin n64 0.159.23 (…)" doubled the subject and had to be amended before the push.
   - **A pack that serves renamed games names each thing both ways, from its own table.** Doom's
     pack serves id's IWADs and Freedoom's, which renames nearly every weapon, pickup, key form and
-    skill level, and a Ref entry has no per-variant `when` (core #243). How to Play draws each
-    through one helper, `bothNames` ("Pistol (Freedoom: Handgun)"), fed from the pack's names
-    table, and the test replaces every full pair, longest first, then finds no name of a renamed
-    thing left alone. Give the name check a plural (`(e?s)?`) and no hyphen in its edges: without
+    skill level. How to Play is written once per game, from one function fed by the pack's names
+    table, each entry with its `when` (`minSdk` 0.34.0) and a title of its own, so a player reads
+    only their game's names; the test finds no other game's name in what each one draws. (Until
+    0.34.0 each thing was named both ways, "Pistol (Freedoom: Handgun)": gameslate-idtech1 0.10.20
+    replaced it.) Give the name check a plural (`(e?s)?`) and no hyphen in its edges: without
     them "Imps", "Stimpacks" and "spider-like" passed. Run the turn stems over each entry read
     whole, not string by string: a row's "it" ("Contact: you later teleport across to it") takes
     its title's place, and the per-string sweep passed it. A source port's own default keys

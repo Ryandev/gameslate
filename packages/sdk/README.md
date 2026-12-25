@@ -155,6 +155,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
+  `filters`, by the same schema and limits as the enemy list's, and each of its entries which
+  choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
+  above it. A slot section takes none. And a catalogue may name its `conditions` once and refer
+  to them ("Named conditions" below, #242). **A plugin that uses either sets `minSdk` to
+  `0.35.0`**: an older core refuses it.
+- **0.35.0** (MAP-191, #517): a live enemy or person that stands still reaches the app when its
+  `cell`, its `label` or its facing changes; before, a new `cell` alone did not.
 - **0.34.0** (MAP-150 to MAP-153, #484): a live enemy or NPC takes `cell` (a cell id of a layer's
   `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
   not drawn on the Map or named to the chat (an enemy the player has hurt still is).
@@ -854,7 +862,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A catalogue may carry a `conditions` table, and any condition in the catalogue may be
 `{ ref: '<name>' }`, so a gate repeated across a pack is written once (NAMEDCOND-01). The table and
-the `{ ref }` need the sdk release that carries them, the next minor after 0.33.0: an older core
+the `{ ref }` need sdk 0.35.0 (`minSdk`): an older core
 refuses every pack that has either, since it does not know the shape. A pack that uses neither parses
 and runs unchanged. The names are resolved once where a catalogue is loaded; a plugin's own test that
 runs `evaluate`, `collectReferences` or `unpairedUnprovenGates` over its catalogue passes it through
