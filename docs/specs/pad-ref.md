@@ -39,6 +39,8 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
   `pad` (`n64`, `ps`, `xbox`, `gamecube` or `dreamcast`; the entry's wins over its section's).
   A row's uses are joined to its buttons: the list of uses has one use per row, and each button
   has the uses of the rows naming it.
+  A plugin that uses `pad`, `buttons`, `when` or `short` sets `minSdk` to the sdk that ships
+  this change (SETTINGS-65): the schemas are strict, so an older core refuses the whole pack.
 - **PADREF-13** A button's uses give their count and its plain use: the first use with no `when`,
   or the first use when all have one.
 - **PADREF-14** The buttons that can be tapped are those with at least one shown use; the rest

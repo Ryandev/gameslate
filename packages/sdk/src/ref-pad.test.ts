@@ -12,6 +12,8 @@ import {
     type PadUse,
     padProblems,
 } from './ref-pad.js';
+import { evaluate } from './condition.js';
+import type { GameState } from './types.js';
 import { spoilerView, type SpoilerLevel } from './spoilers.js';
 
 const entry = (id: string, rows: ReferenceEntry['rows'], extra: Partial<ReferenceEntry> = {}) =>
@@ -103,6 +105,13 @@ describe('a Ref row on the pad: the contract', () => {
         expect(() => entry('x', [row('r', ['A'], { when: 'on a Tuesday' })])).toThrow();
     });
 
+    it('PADREF-12: a row names at most 16 buttons, each id at most 24 characters', () => {
+        const ok = Array.from({ length: 16 }, (_, i) => `b${i}`);
+        expect(entry('x', [row('r', ok)]).rows).toHaveLength(1);
+        expect(() => entry('x', [row('r', [...ok, 'b16'])])).toThrow();
+        expect(() => entry('x', [row('r', ['x'.repeat(25)])])).toThrow();
+    });
+
     it('PADREF-22: a row takes a short of a few words only', () => {
         expect(() => entry('x', [row('r', ['A'], { short: 'x'.repeat(41) })])).toThrow();
         expect(() => entry('x', [row('r', ['A'], { short: '' })])).toThrow();
@@ -114,10 +123,21 @@ describe('PADREF-07: uses follow the spoiler level and revealWhen', () => {
     const unlearnt = entry('unlearnt', [row('Spin', ['A', 'B'])], {
         revealWhen: { flag: 'spin' },
     });
+    const flags = { learnt: true, spin: false };
+    const state: GameState = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'a',
+        position: null,
+        inventory: [],
+        objectives: {},
+        flags,
+        counters: {},
+    };
     const view = (level: SpoilerLevel) => (e: ReferenceEntry) =>
         spoilerView(level, {
             found: 'none',
-            safe: e.id === 'learnt' ? 'met' : 'unmet',
+            safe: e.revealWhen ? evaluate(e.revealWhen, state, {}) : undefined,
             kind: 'title',
         });
 
@@ -171,6 +191,15 @@ describe('PADREF-17: the pack check', () => {
         ]);
         expect(padProblems(sec('ps', [row('Jump', ['Cross', 'Cross'])]))).toEqual([
             'reference s/e row 1: names button "Cross" twice',
+        ]);
+    });
+
+    it('PADREF-17: one message for a button, however it is wrong', () => {
+        expect(padProblems(sec(undefined, [row('Jump', ['Nope', 'Nope'])]))).toEqual([
+            'reference s/e row 1: names buttons but no pad is named',
+        ]);
+        expect(padProblems(sec('ps', [row('Jump', ['Nope', 'Nope'])]))).toEqual([
+            'reference s/e row 1: pad ps has no button "Nope"',
         ]);
     });
 
@@ -246,8 +275,12 @@ describe('the pads are core data', () => {
             const off = lines
                 .filter(l => {
                     const [x, y] = l.end;
-                    const edge = x <= 0 || x >= 400 || y <= top + 24 || y >= top + h - 40;
-                    return !edge && l.side !== 'bottom';
+                    const edge =
+                        x <= 0 ||
+                        x >= 400 ||
+                        y <= top + 8 ||
+                        (l.side === 'bottom' && y >= 0.75 * h);
+                    return !edge;
                 })
                 .map(l => `${id} ${l.id} ends inside the drawing`);
             const crossed = lines.flatMap((s, i) =>

@@ -62,7 +62,7 @@ export const DREAMCAST_PAD: Pad = {
         },
         {
             id: 'stick',
-            name: 'Analog Thumb Pad',
+            name: 'Thumb pad',
             x: 88,
             y: 102,
             side: 'left',

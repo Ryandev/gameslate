@@ -98,7 +98,7 @@ export const N64_PAD: Pad = {
         },
         {
             id: 'stick',
-            name: 'Control Stick',
+            name: 'Stick',
             x: 200,
             y: 212,
             side: 'left',

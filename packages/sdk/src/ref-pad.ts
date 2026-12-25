@@ -28,13 +28,21 @@ export type RowWhen = (typeof ROW_WHEN_WORDS)[number];
 /** The longest `short`: a few words fit a line beside the pad (PADREF-22). */
 export const ROW_SHORT_MAX = 40;
 
+/** The most buttons a row names, and the longest button id (PADREF-12). */
+export const ROW_BUTTONS_MAX = 16;
+export const ROW_BUTTON_ID_MAX = 24;
+
 /** A Ref entry's row: a label and its detail, and optionally the pad's buttons it is for. */
 export const ReferenceRowSchema = z
     .object({
         label: z.string(),
         detail: z.string(),
         /** the pad's button ids it is done with (PADREF-12, PADREF-17) */
-        buttons: z.array(z.string().min(1)).min(1).optional(),
+        buttons: z
+            .array(z.string().min(1).max(ROW_BUTTON_ID_MAX))
+            .min(1)
+            .max(ROW_BUTTONS_MAX)
+            .optional(),
         /** what the move needs (PADREF-21) */
         when: z.enum(ROW_WHEN_WORDS).optional(),
         /** a few words for the line on the pad (PADREF-22) */
@@ -53,15 +61,15 @@ export function entryPad(
 
 function rowProblems(where: string, pad: PadId | undefined, row: ReferenceRow): string[] {
     const named = row.buttons ?? [];
-    if (named.length > 0 && pad === undefined)
-        return [`${where}: names buttons but no pad is named`];
-    const known = new Set(pad === undefined ? [] : PADS[pad].buttons.map(b => b.id));
-    return [
-        ...named.filter(b => !known.has(b)).map(b => `${where}: pad ${pad} has no button "${b}"`),
-        ...named
-            .filter((b, at) => named.indexOf(b) !== at)
-            .map(b => `${where}: names button "${b}" twice`),
-    ];
+    if (named.length === 0) return [];
+    if (pad === undefined) return [`${where}: names buttons but no pad is named`];
+    const known = new Set(PADS[pad].buttons.map(b => b.id));
+    return [...new Set(named)].flatMap(b => {
+        if (!known.has(b)) return [`${where}: pad ${pad} has no button "${b}"`];
+        return named.indexOf(b) === named.lastIndexOf(b)
+            ? []
+            : [`${where}: names button "${b}" twice`];
+    });
 }
 
 /** What the pack check finds wrong with the rows' buttons (PADREF-17). */

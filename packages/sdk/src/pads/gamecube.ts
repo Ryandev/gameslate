@@ -85,7 +85,7 @@ export const GAMECUBE_PAD: Pad = {
         },
         {
             id: 'stick',
-            name: 'Control Stick',
+            name: 'Stick',
             x: 84,
             y: 122,
             side: 'left',
@@ -139,7 +139,7 @@ export const GAMECUBE_PAD: Pad = {
         },
         {
             id: 'cstick',
-            name: 'C-stick',
+            name: 'Second stick',
             x: 258,
             y: 208,
             side: 'right',
