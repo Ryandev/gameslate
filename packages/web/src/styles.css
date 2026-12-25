@@ -1351,7 +1351,7 @@ select {
     width: 26px;
     height: 26px;
     pointer-events: none;
-    z-index: 5;
+    z-index: 9;
     filter: drop-shadow(0 2px 4px rgba(24, 23, 21, 0.2));
 }
 
@@ -1361,7 +1361,7 @@ select {
     transform: translate(-12px, -50%);
     display: inline-flex;
     pointer-events: none;
-    z-index: 5;
+    z-index: 9;
     --partner: var(--partner-1);
 }
 
@@ -1505,6 +1505,16 @@ select {
 
 .map-landmark.kind-enemy {
     z-index: 3;
+}
+
+/* MAP-200: a hurt enemy, and its bar, above every pin and group number; a boss in its fight above
+ * it; the player's arrow (z-index 9) above all */
+.map-landmark.kind-enemy.is-hurt {
+    z-index: 7;
+}
+
+.map-landmark.kind-enemy.is-boss-fight {
+    z-index: 8;
 }
 
 .map-landmark.kind-enemy .landmark-dot {

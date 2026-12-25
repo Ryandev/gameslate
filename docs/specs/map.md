@@ -645,3 +645,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+- **MAP-200** On a crowded Map a hurt enemy (MAP-120) is drawn above the enemies that are not
+  hurt, and a boss in its fight (MAP-121) above both, enemies of one kind keeping the order they
+  came in; a hurt enemy's bar is above every pin and every group's number, and the player's arrow
+  stays above all. On a phone (390 x 844) with about 200 enemies, pins that group and neighbours
+  drawn over each bar, a hurt enemy's bar is wholly visible. _(#491, the maintainer, 2026-12-25:
+  two hurt monsters' bars hidden under neighbouring dots and a pin group's number on Doom E1M6)_

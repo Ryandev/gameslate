@@ -22,3 +22,22 @@ export function fillOf(left: number, full: number | undefined): number | null {
     if (full === undefined || full <= 0) return null;
     return Math.min(1, Math.max(0, left / full));
 }
+
+/** How far up the crowd an enemy is drawn (MAP-200): unhurt, hurt, a boss in its fight. */
+export type DrawRank = 0 | 1 | 2;
+
+export function drawRank(e: EnemyActor): DrawRank {
+    if (e.boss === true && e.health !== undefined) return 2;
+    return hurtFill(e.health) !== null ? 1 : 0;
+}
+
+/**
+ * The enemies in the order they are drawn, later on top: unhurt first, then hurt, then a boss in
+ * its fight (MAP-200). Pure and stable: enemies of one rank keep the order they came in.
+ */
+export function inDrawOrder(enemies: readonly EnemyActor[]): EnemyActor[] {
+    return enemies
+        .map((e, i) => ({ e, i, rank: drawRank(e) }))
+        .sort((a, b) => a.rank - b.rank || a.i - b.i)
+        .map(x => x.e);
+}
