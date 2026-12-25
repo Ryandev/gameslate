@@ -28,7 +28,9 @@ const WINDOWS = [
 ];
 /* what a bar says may not be cut off, and a rounding of a sub-pixel is not an overlap */
 const SLACK = 0.5;
-/* the longest area name among the demo games' maps, and then some: it must shorten, not cover */
+/* a name far longer than any demo game has (a real game's, as Castlevania's): it must shorten, not cover */
+/* the longest area name the demo games have (Doom's, tools/fixtures/doom-freedoom/manifest.json) */
+const DEMO_LONGEST_NAME = 'E1M1: Outer Prison';
 const LONG_NAME = 'Castle Keep: Underground Waterway of the Forgotten Kings, Lower Cistern';
 
 /* runs in the page: every rectangle the assertions compare, by name */
@@ -205,7 +207,7 @@ async function main() {
                 { floors: true, bosses: 2, level: true },
                 { floors: false, bosses: 0, level: true },
                 { floors: true, bosses: 1, level: false },
-                { floors: false, bosses: 0, level: false, viewed: 'Alchemy Laboratory' },
+                { floors: false, bosses: 0, level: false, viewed: DEMO_LONGEST_NAME },
                 { floors: true, bosses: 0, level: true, viewed: LONG_NAME },
             ];
             for (const v of variants) {
