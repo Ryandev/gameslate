@@ -21,6 +21,8 @@ import { entryIconSrc } from '../prompt/guide-context.js';
 import { ActorPicture } from './ActorFactsCard.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
 import { AskAction, EntryIcon, PinAction, StatusMark } from './GuideBits.js';
+import { ActorFilterChips } from './ActorFilterChips.js';
+import { useReferenceFilters } from './useReferenceFilters.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
 
 export interface ReferenceSectionsProps {
@@ -169,6 +171,8 @@ function SectionBody({
     onSelect: (entryId: string | null) => void;
 }) {
     const listed = listedViews(section, views);
+    const f = useReferenceFilters(section.filters, listed, state);
+    const rows = f.rows;
     return (
         <div className="ref-acc-body">
             {/* with no state read, nothing is known to be locked: say nothing (fail-loud) */}
@@ -176,6 +180,20 @@ function SectionBody({
                 <p className="empty-note">Nothing unlocked yet.</p>
             )}
             {section.intro && <p className="guide-intro">{section.intro}</p>}
+            {f.filters.length > 0 && (
+                <ActorFilterChips
+                    filters={f.filters}
+                    held={f.held}
+                    state={state}
+                    search={f.search}
+                    onPick={f.pick}
+                    onSearch={f.setSearch}
+                    searchLabel={`Search ${section.title}`}
+                />
+            )}
+            {f.activeWords.length > 0 && rows.length === 0 && (
+                <p className="empty-note actor-none">Nothing matches {f.activeWords.join(', ')}.</p>
+            )}
             {section.slots ? (
                 <ReferenceSlotGrid
                     selected={selected}
@@ -189,7 +207,7 @@ function SectionBody({
                 />
             ) : (
                 <div className="mm-song-list ref-rows">
-                    {listed.map(v =>
+                    {rows.map(v =>
                         v.view === 'masked' ? (
                             <UnseenRow
                                 key={v.entry.id}
