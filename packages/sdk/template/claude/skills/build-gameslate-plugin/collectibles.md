@@ -39,7 +39,10 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   wallet, quiver, bottles), open a list too, each row with Show on map. A key's card counts the keys
   held, which a door takes, and its list the keys found, and says so in its title. Why: Majora's Mask
   shipped with four counts named as allowed and its keys unseen, and the maintainer asked for each in
-  turn ("small key too?", "and bottles", 2026-12-25). A list of hundreds (a castle's rooms) sets
+  turn ("small key too?", "and bottles", 2026-12-25). A card and
+  its list read the same fact: a card that reads what is held, over rows that read a chest's flag, is
+  tested on a save after the reset that clears one and not the other (its Compass card said Yes, its row
+  missing). A list of hundreds (a castle's rooms) sets
   `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
   **Building the list checks the maximum.** Take the whole from the code that computes the

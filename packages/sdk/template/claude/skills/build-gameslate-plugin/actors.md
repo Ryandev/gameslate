@@ -270,7 +270,9 @@ Read before you read the game's actor list, or put enemies or people on a map or
   the player's part of the world, or people show on the wrong map. Some "enemies" are only trap
   launchers, with 1 health (Demon's Souls, 2026-12-23).
 - **Health and bosses (sdk 0.33.0):** a live enemy takes `health: { left, full? }` and `boss: true`.
-  "Named" and "being fought" are different moments: `boss` puts up a bar with the name, so send it only
+  "Named" and "being fought" are different moments: any live enemy with both numbers has a bar under
+  its name, full until it is hurt, and none runs along the top (the core's MAP-300, MAP-301); `boss` marks
+  the one being fought and draws its bar over the others, so send it only
   once the fight is on (the game's own bar, the first hurt, the monster awake). Before marking one,
   check for copies (a bar tells the real Fool's Idol from its decoys), a boss's parts and leftover
   pieces, and scenes that hide who it is; test each (gameslate-ps1, -ps3, 2026-12-24 and 25).
