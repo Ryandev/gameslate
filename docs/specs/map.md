@@ -183,7 +183,8 @@
 - **MAP-33** Map Options has two groups, each under its heading and set off by a rule, read out
   as a group. "Map view", how the map is drawn: "Drawn map" (with a rendered picture), "Area
   names" (on a floor where the spoiler level draws place names, MAP-31), "Areas not explored"
-  (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt" and "Group nearby pins". "POIs", which
+  (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt", "Health bars" and "Level bar" (MAP-194,
+  MAP-195) and "Group nearby pins". "POIs", which
   pins show: the kinds of pin, "Hide completed markers" and the pack's pin categories; the kind
   once called "Points of interest" is "Secrets & collectibles", so no row repeats the heading.
   A switch is offered only where the map has what it turns. "Area names" is on until turned off, saved on
@@ -677,6 +678,16 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   condition for is (unknown is never "not explored"), and the pin the author meant to hide
   would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
   cell. A pin naming no cell is never one. The loader still accepts it. _(#382, a gap in #379)_
+- **MAP-194** Map Options has a "Health bars" switch, under "Map view" (MAP-33), on until turned
+  off and saved on the device like the others. Off, the small bar under a hurt enemy (MAP-120)
+  and the boss bars along the top (MAP-121) are not drawn; nothing else changes: the enemies stay
+  on the Map (MAP-33's "Enemies" turns them) and the chat's facts are as before. The row is
+  offered only while a live enemy carries `health`. _(#522, the maintainer, 2026-12-25: "the
+  health bars I assume is a toggle under the map settings?")_
+- **MAP-195** Map Options has a "Level bar" switch, beside "Health bars", on until turned off and
+  saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
+  ITEMS-55, is as before). The row is offered only where the pack names `levelProgress`
+  (MAP-116). _(#522)_
 - **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
   name and the floor and tool buttons, never over them: the area name first, then each boss on a
   row of its own with a small gap between two, then the level bar. No bar lies over the area name
