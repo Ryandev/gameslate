@@ -214,6 +214,11 @@ address.
   screen shows the edit and must get the kept note back; a refused done mark is too. The page
   drops nothing for a note it doesn't hold, and a skipped screen is answered nothing (NETWORK-26).
   _(#377: 36 ms and 0.94 MB per refusal.)_
+- **NETWORK-32** When the page drops a note the daemon refused (NETWORK-31), it says so on the
+  screen with a toast, "That note wasn't kept: the list is full", so the note doesn't vanish
+  unexplained. Said only when a note was dropped: a refusal of a note the page no longer holds as
+  that save (saved again since, or not held) says nothing. _(#508; wording proposed, the
+  maintainer to confirm.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's
