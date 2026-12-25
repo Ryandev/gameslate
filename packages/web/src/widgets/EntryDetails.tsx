@@ -22,9 +22,9 @@ const NOTES: Record<string, Note> = {
     'down-back': 'down-back',
 };
 
-export function Sequence({ steps }: { steps: string[] }) {
+export function Sequence({ steps, label = 'sequence' }: { steps: string[]; label?: string }) {
     return (
-        <div className="mm-song-notes" aria-label="sequence">
+        <div className="mm-song-notes" aria-label={label}>
             {steps.map((s, i) => {
                 const note = NOTES[s.toLowerCase()];
                 return note ? (

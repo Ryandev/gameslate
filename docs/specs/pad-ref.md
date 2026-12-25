@@ -156,8 +156,8 @@ views), so a manual's Controls page embeds it as it is.
   button's name; `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` are
   arrows too, each named for a screen reader ("forward"), and a word the arrows lack is printed as
   text, as for a spell. A use with no motion draws none.
-- **PADREF-45** "pressed again" is said as "Pressed again", beside the row's other words
-  ("Pressed again, in the air").
+- **PADREF-45** "pressed again" is a double tap: the press's picture twice and the caption "double
+  tap" (PADREF-56, PADREF-57).
 - **PADREF-46** Entries naming their own pad are sets (PADREF-25): the switch lists each by its
   entry's title ("On foot", "As a bat"), and a tap swaps the pad and its uses.
 - **PADREF-47** The page names a need by the item's spoiler view: found or revealed is shown; the
@@ -180,8 +180,25 @@ views), so a manual's Controls page embeds it as it is.
   its tap area, is framed on its shapes (L1, L2, R1, R2), checked on the built page.
 - **PADREF-51** A use of either of two buttons with a held one reads "(Square or Circle) + D-pad",
   never all three as if pressed together; one button reads "L1 + L2", unchanged (PADREF-28). The
-  contract has no way to name the direction a held D-pad or stick points (down on foot, up as a
-  wolf): the box says "D-pad" and the row's `detail` has to say which way.
+  box's left column draws the button pictures and the arrow of a held D-pad's direction instead of
+  these words (PADREF-56 to PADREF-58); the words stay on the cell for a screen reader.
 - **PADREF-52** Opening a button's box scrolls it into view only when its top is off the screen: a
   long box no longer carries the pad out of sight. A line starts at its button's edge: the buttons
   are drawn over the lines' start, never the lines over a button's symbol.
+
+## Pictures, not names, in the box; the shoulders (#540)
+
+- **PADREF-56** The box's left column holds the buttons' own pictures, never a button's name in
+  words ("Cross", "D-pad"): the press as its picture (two for a second press, any of two buttons
+  with a slash), then "+" and what is held. The cell's words are for a screen reader (its
+  `aria-label`, naming the buttons) and for nothing else.
+- **PADREF-57** A small caption in italics says how: "single tap" for a plain press, "hold",
+  "double tap", then the row's other words ("in the air"). A press with a held button or a motion has
+  no tap word, only its other words. No game's name is in these words.
+- **PADREF-58** A held D-pad is always the arrow of its `withDirection` (the arrows spells use),
+  never the word "D-pad"; with no direction, the whole D-pad's picture. A motion is arrows ahead of
+  the press: (down)(up)(X).
+- **PADREF-59** A pad's second-row shoulder buttons are drawn behind the first row's: L2 and R2
+  before L1 and R1, every one opaque (a faint button is dimmer in colour, not see-through), and the
+  back one's bottom edge unstroked, so only its sides and top show above the front one. Checked on
+  the built page on every skin (`tools/ui-check-pad-phone.mjs`).

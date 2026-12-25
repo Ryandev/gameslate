@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { boxProblems, glyphProblems, type BoxMeasure } from '../tools/ui-check-pad-box.mjs';
+import {
+    boxProblems,
+    glyphProblems,
+    shoulderProblems,
+    type BoxMeasure,
+} from '../tools/ui-check-pad-box.mjs';
 import { bundle } from '../tools/ui-check-pad-phone-entry.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
@@ -11,6 +16,8 @@ const clean: BoxMeasure = {
     chips: [{ text: 'Leap Stone', ...ink }],
     words: [ink],
     arrows: 2,
+    cells: ['single tap'],
+    shoulders: [],
     right: 380,
     viewport: 390,
     scrolls: false,
@@ -36,6 +43,25 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         expect(glyphProblems([{ vb: [88, -26, 68, 68], bb: [66, 2, 58, 32] }])[0]).toContain(
             'cut off',
         );
+    });
+
+    it('PADREF-56: names a button written out in the box', () => {
+        expect(boxProblems({ ...clean, cells: ['Cross + D-pad'] }).join('|')).toContain('in words');
+    });
+
+    it('PADREF-59: names a shoulder drawn over the one in front, see-through or with its bottom stroked', () => {
+        const ok = [
+            { id: 'L2', index: 0, opacity: 1, edgeFill: 'none', fillStroke: 'none' },
+            { id: 'L1', index: 2, opacity: 1, edgeFill: 'none', fillStroke: 'none' },
+        ];
+        expect(shoulderProblems(ok)).toEqual([]);
+        expect(shoulderProblems([{ ...ok[0], index: 3 }, ok[1]]).join('|')).toContain('over L1');
+        expect(shoulderProblems([{ ...ok[0], opacity: 0.45 }, ok[1]]).join('|')).toContain(
+            'see-through',
+        );
+        expect(
+            shoulderProblems([{ ...ok[0], fillStroke: 'rgb(1, 1, 1)' }, ok[1]]).join('|'),
+        ).toContain('stroked');
     });
 
     it('PADREF-39: names a hidden relic printed as its id', () => {

@@ -1,8 +1,7 @@
 import { PADS, buttonSummary, type PadId, type PadUse } from '@gameslate/sdk';
 import { forwardRef } from 'react';
 import { PadGlyph } from './PadShapes.js';
-import { Sequence } from '../widgets/EntryDetails.js';
-import { conditionOf, pressOf } from './padPhrase.js';
+import { PadUseWhen } from './PadUseWhen.js';
 
 /* The box under the pad: everything a tapped button does, in one place on an iPad and a phone
  * alike (PADREF-02). A group's tap (the N64's four C) lists each of its buttons with its own
@@ -49,19 +48,6 @@ function UseNeeds({ use, needName }: { use: PadUse; needName: BoxProps['needName
     );
 }
 
-/** What a use is done with: a motion as arrows, then the press, then its other words. */
-function UseWhen({ pad, use }: { pad: PadId; use: PadUse }) {
-    const words = conditionOf(pad, use);
-    if (use.sequence === undefined) return <span className="pad-use-when">{words}</span>;
-    return (
-        <span className="pad-use-when">
-            <Sequence steps={[...use.sequence]} />
-            <span className="pad-use-press">{pressOf(pad, use)}</span>
-            {words !== 'By itself' && <span className="pad-use-words">{words}</span>}
-        </span>
-    );
-}
-
 export const PadUseBox = forwardRef<HTMLElement, BoxProps>(function PadUseBox(
     { pad, buttons, byButton, needName },
     ref,
@@ -96,7 +82,7 @@ export const PadUseBox = forwardRef<HTMLElement, BoxProps>(function PadUseBox(
                         <ul className="pad-uses">
                             {uses.map((u, i) => (
                                 <li key={`${u.entryId}-${u.label}-${i}`} className="pad-use">
-                                    <UseWhen pad={pad} use={u} />
+                                    <PadUseWhen pad={pad} use={u} />
                                     <span className="pad-use-what">
                                         <span className="pad-use-text">{u.text}</span>
                                         <span className="pad-use-detail">{u.detail}</span>

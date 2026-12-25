@@ -44,3 +44,25 @@ export function conditionOf(pad: PadId, use: PadUse): string {
 
 /** The button(s) of the press itself, which a motion leads up to (PADREF-44). */
 export const pressOf = (pad: PadId, use: PadUse): string => namesOf(pad, use.buttons).join(' or ');
+
+/** How the press is made, in a few small words under its picture: "single tap" for a plain press,
+ * "hold", "double tap", then the row's other words ("in the air"). A press with a held button or a
+ * motion has no tap word: its picture says it (PADREF-57). */
+export function captionOf(use: PadUse): string | null {
+    const when = use.when ?? [];
+    const double = when.includes('pressed again') || when.includes('tapped twice');
+    const tap = when.includes('held')
+        ? 'hold'
+        : double
+          ? 'double tap'
+          : use.with.length === 0 && use.sequence === undefined
+            ? 'single tap'
+            : null;
+    const rest = when.filter(w => w !== 'held' && w !== 'pressed again' && w !== 'tapped twice');
+    const words = [...(tap === null ? [] : [tap]), ...rest];
+    return words.length === 0 ? null : words.join(', ');
+}
+
+/** Whether the press is made twice (a second press, a double tap). */
+export const pressedTwice = (use: PadUse): boolean =>
+    (use.when ?? []).some(w => w === 'pressed again' || w === 'tapped twice');

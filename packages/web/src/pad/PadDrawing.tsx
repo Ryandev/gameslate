@@ -22,8 +22,16 @@ interface DrawingProps {
 
 const classes = (...c: (string | false)[]) => c.filter(Boolean).join(' ');
 
-function Shapes({ shapes, scale }: { shapes: readonly PadShape[]; scale: number }) {
-    return shapes.map((s, i) => <PadShapeEl key={i} shape={s} scale={scale} />);
+function Shapes({
+    shapes,
+    scale,
+    behind,
+}: {
+    shapes: readonly PadShape[];
+    scale: number;
+    behind?: boolean;
+}) {
+    return shapes.map((s, i) => <PadShapeEl key={i} shape={s} scale={scale} behind={behind} />);
 }
 
 function TapAreas({
@@ -76,7 +84,7 @@ export function PadDrawing({ pad, layout, doing, lit, litLabels, tappable, onTap
                 !doing.has(b.id) && 'is-faint',
             )}
         >
-            <Shapes shapes={b.shapes} scale={s} />
+            <Shapes shapes={b.shapes} scale={s} behind={b.layer === 'behind'} />
         </g>
     );
     return (

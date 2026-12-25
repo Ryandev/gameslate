@@ -129,8 +129,17 @@
     stroke-width: 1.5;
     opacity: 0.4;
 }
+/* faint by colour, not by opacity: a see-through shoulder button would show the one behind it
+ * through itself (PADREF-59) */
 .pad-button.is-faint {
-    opacity: 0.45;
+    color: color-mix(in srgb, var(--ink) 60%, var(--surface));
+}
+/* a shoulder behind another: filled whole, stroked on its sides and top only */
+.pad-k-outline.is-fill {
+    stroke: none !important;
+}
+.pad-k-outline.is-edge {
+    fill: none !important;
 }
 .pad-button.is-lit .pad-k-outline,
 .pad-button.is-lit .pad-k-hidden,
@@ -367,18 +376,31 @@
 /* a motion, then the press it leads to (PADREF-44) */
 .pad-use-when {
     display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.pad-use-pictures {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    align-content: flex-start;
-    gap: 4px 6px;
+    gap: 4px;
 }
 .pad-use-when .mm-song-notes {
     display: inline-flex;
     gap: 3px;
 }
 .pad-use-press {
-    font-weight: 700;
-    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+.pad-plus,
+.pad-or {
+    color: var(--muted);
+}
+.pad-use-cap {
+    font-style: italic;
+    color: var(--muted);
 }
 
 /* on a pale page the faded labels keep the ink (4.5:1): they step back in weight instead */

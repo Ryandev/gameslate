@@ -282,17 +282,13 @@ export function IconNoteBadge({ note, size = 18 }: { note: IconNote; size?: numb
               : note === 'left'
                 ? '16,6 16,18 6,12'
                 : '8,6 18,12 8,18';
-    const label =
-        note === 'up'
-            ? 'C-Up'
-            : note === 'down'
-              ? 'C-Down'
-              : note === 'left'
-                ? 'C-Left'
-                : 'C-Right';
+    /* a direction is a direction (the arrows serve a pad's too), named for a screen reader */
+    const label = note.charAt(0).toUpperCase() + note.slice(1);
     return (
         <span
             className="oca-note is-c"
+            role="img"
+            aria-label={label}
             title={label}
             style={{ width: `${size}px`, height: `${size}px` }}
         >

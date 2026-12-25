@@ -148,9 +148,9 @@ describe('PADREF-40, PADREF-44: a use shows its motion as arrows before its butt
         const seq = use?.querySelector('[aria-label="sequence"]');
         expect(seq?.querySelectorAll('.oca-note').length).toBe(2);
         expect(seq?.textContent?.trim()).toBe('');
+        expect(use?.querySelectorAll('.pad-use-press .pad-glyph').length).toBe(1);
         const after = seq?.compareDocumentPosition(use?.querySelector('.pad-use-press') ?? seq);
         expect(Boolean((after ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-        expect(use?.querySelector('.pad-use-press')?.textContent).toContain('Cross');
     });
 
     it('a use with no motion has none drawn', () => {
@@ -160,14 +160,15 @@ describe('PADREF-40, PADREF-44: a use shows its motion as arrows before its butt
     });
 });
 
-describe('PADREF-45: "pressed again" is a use word', () => {
-    it('says "Pressed again" for changing back and "Pressed again, in the air" for the jump', () => {
+describe('PADREF-45: "pressed again" is a double tap', () => {
+    it('says "double tap" under two pictures for changing back, and "in the air" with it for the jump', () => {
         const r = panel();
         tap(r, 'Triangle');
-        expect(box(r)?.querySelector('.pad-use-when')?.textContent).toBe('Pressed again');
+        expect(box(r)?.querySelector('.pad-use-cap')?.textContent).toBe('double tap');
+        expect(box(r)?.querySelectorAll('.pad-use-when .pad-glyph').length).toBe(2);
         tap(r, 'Triangle');
         tap(r, 'Cross');
-        expect(box(r)?.textContent).toContain('Pressed again, in the air');
+        expect(box(r)?.textContent).toContain('double tap, in the air');
     });
 });
 

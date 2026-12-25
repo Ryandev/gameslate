@@ -7,6 +7,8 @@ export interface BoxMeasure {
     chips: (BoxInk & { text: string | null })[];
     words: BoxInk[];
     arrows: number;
+    cells: (string | null)[];
+    shoulders: Shoulder[];
     right: number;
     viewport: number;
     scrolls: boolean;
@@ -20,3 +22,11 @@ export interface GlyphMeasure {
 }
 export function measureGlyphs(): GlyphMeasure[];
 export function glyphProblems(glyphs: GlyphMeasure[]): string[];
+export interface Shoulder {
+    id: string;
+    index: number;
+    opacity: number;
+    edgeFill?: string;
+    fillStroke?: string;
+}
+export function shoulderProblems(shoulders: Shoulder[]): string[];

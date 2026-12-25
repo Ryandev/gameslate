@@ -23,12 +23,31 @@ function reactAttrs(attrs: PadShape['attrs']): Record<string, string | number> {
     );
 }
 
-export function PadShapeEl({ shape, scale }: { shape: PadShape; scale: number }) {
+/** A shoulder button drawn behind another: its outline's closing line (the bottom edge) is not
+ * stroked, so the button in front hides it and only the sides and the top show (PADREF-59). */
+const openedAtBottom = (d: unknown) => String(d).replace(/\s*Z\s*$/i, '');
+
+export function PadShapeEl({
+    shape,
+    scale,
+    behind = false,
+}: {
+    shape: PadShape;
+    scale: number;
+    behind?: boolean;
+}) {
     const cls = `pad-k-${shape.kind}`;
     const attrs = reactAttrs(shape.attrs);
     switch (shape.tag) {
         case 'path':
-            return <path className={cls} {...attrs} />;
+            return behind && shape.kind === 'outline' ? (
+                <>
+                    <path className={`${cls} is-fill`} {...attrs} />
+                    <path className={`${cls} is-edge`} {...attrs} d={openedAtBottom(attrs.d)} />
+                </>
+            ) : (
+                <path className={cls} {...attrs} />
+            );
         case 'circle':
             return <circle className={cls} {...attrs} />;
         case 'rect':

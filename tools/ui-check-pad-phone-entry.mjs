@@ -23,6 +23,10 @@ const entries = [
     entry('foot', 'On foot', [
         row('Jump', ['Cross']),
         row('Jump again', ['Cross'], { when: ['pressed again', 'in the air'], needs: ['leap'] }),
+        row('Jump higher', ['Cross'], { when: ['held'] }),
+        row('Drop through a floor', ['Cross'], { with: ['dpad'], withDirection: 'down' }),
+        row('Flying kick', ['Cross'], { with: ['dpad'], withDirection: 'down', when: ['in the air'] }),
+        row('Throw', ['Square', 'Circle'], { with: ['dpad'], withDirection: 'up' }),
         row('Super jump', ['Cross'], { sequence: ['down', 'up'], needs: ['boots'], also: ['MP'] }),
         row('Swim', ['Circle'], { when: ['in water'], needs: ['wolf', 'skill', 'symbol'], also: ['Deep water'] }),
         row('Guard', ['L1'], { also: ['A shield in that hand'] }),

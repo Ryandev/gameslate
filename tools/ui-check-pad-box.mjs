@@ -36,6 +36,25 @@ export function measureBox() {
         })),
         words: [...box.querySelectorAll('.pad-use-when, .pad-use-text, .pad-use-detail')].map(ink),
         arrows: box.querySelectorAll('.oca-note').length,
+        /* the left column: pictures and a caption, never a button's name (PADREF-56) */
+        /* the words only: a button's own letter is part of its picture */
+        cells: [...box.querySelectorAll('.pad-use-when')].map(c => {
+            const words = c.cloneNode(true);
+            for (const svg of words.querySelectorAll('svg')) svg.remove();
+            return words.textContent;
+        }),
+        /* the shoulders: L2 and R2 under L1 and R1, opaque, their bottom edge unstroked (PADREF-59) */
+        shoulders: ['L2', 'R2', 'L1', 'R1'].map(id => {
+            const g = document.querySelector(`.pad-svg [data-button="${id}"]`);
+            const own = sel => (g ? window.getComputedStyle(g.querySelector(sel)) : null);
+            return {
+                id,
+                index: g ? [...g.parentElement.children].indexOf(g) : -1,
+                opacity: g ? Number(window.getComputedStyle(g).opacity) : 1,
+                edgeFill: own('.is-edge')?.fill,
+                fillStroke: own('.is-fill')?.stroke,
+            };
+        }),
         right: at.right,
         viewport: window.innerWidth,
         scrolls: document.documentElement.scrollWidth > window.innerWidth + 1,
@@ -53,6 +72,10 @@ export function boxProblems(m) {
     }
     if (m.right > m.viewport + 0.5) problems.push('the box runs off the screen');
     if (m.scrolls) problems.push('the page scrolls sideways');
+    for (const c of m.cells)
+        if (/Cross|Circle|Square|Triangle|D-pad|L1|R1/i.test(c.replace(/[+/]/g, '')))
+            problems.push(`a button's name in words in the box: "${c}"`);
+    problems.push(...shoulderProblems(m.shoulders));
     if (/>wolf</.test(m.html)) problems.push('a hidden relic is printed as its id');
     return problems;
 }
@@ -76,4 +99,24 @@ export function glyphProblems(glyphs) {
             ? [`the picture in row ${i + 1} is cut off`]
             : [],
     );
+}
+
+/** The shoulders as drawn: the second row first (behind), every one opaque, the edge not stroked. */
+export function shoulderProblems(shoulders) {
+    const at = id => shoulders.find(s => s.id === id);
+    const problems = [];
+    for (const [back, front] of [
+        ['L2', 'L1'],
+        ['R2', 'R1'],
+    ])
+        if (at(back)?.index >= 0 && at(front)?.index >= 0 && at(back).index >= at(front).index)
+            problems.push(`${back} is drawn over ${front}, not behind it`);
+    for (const s of shoulders) {
+        if (s.index >= 0 && s.opacity < 1) problems.push(`${s.id} is see-through (${s.opacity})`);
+        if (s.edgeFill !== undefined && s.edgeFill !== 'none')
+            problems.push(`${s.id}'s edge is filled`);
+        if (s.fillStroke !== undefined && s.fillStroke !== 'none')
+            problems.push(`${s.id}'s bottom edge is stroked`);
+    }
+    return problems;
 }

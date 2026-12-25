@@ -1,0 +1,60 @@
+import { PADS, type PadId, type PadUse } from '@gameslate/sdk';
+import { Fragment } from 'react';
+import { Sequence } from '../widgets/EntryDetails.js';
+import { PadGlyph } from './PadShapes.js';
+import { captionOf, conditionOf, pressedTwice } from './padPhrase.js';
+
+/* The left column of a use in the box: the buttons' own pictures, never their names in words, and a
+ * small caption (PADREF-56 to PADREF-58): a motion as arrows, then the press (doubled for a second
+ * press), "+" and what is held (a held D-pad as the arrow of its `withDirection`, the whole D-pad's
+ * picture where the row names none). Words are for a screen reader, on the cell. */
+
+const GLYPH_PX = 26;
+
+function Pictures({ pad, ids }: { pad: PadId; ids: readonly string[] }) {
+    const buttons = PADS[pad].buttons.filter(b => ids.includes(b.id));
+    return buttons.map((b, i) => (
+        <Fragment key={b.id}>
+            {i > 0 && <span className="pad-or">/</span>}
+            <PadGlyph button={b} px={GLYPH_PX} />
+        </Fragment>
+    ));
+}
+
+/** What is held: the D-pad as its direction's arrow when the row names one, else as pictures. */
+function Held({ pad, use }: { pad: PadId; use: PadUse }) {
+    const others = use.with.filter(id => id !== 'dpad' || use.withDirection === undefined);
+    return (
+        <>
+            {use.withDirection !== undefined && use.with.includes('dpad') && (
+                <Sequence steps={[use.withDirection]} label="held direction" />
+            )}
+            <Pictures pad={pad} ids={others} />
+        </>
+    );
+}
+
+export function PadUseWhen({ pad, use }: { pad: PadId; use: PadUse }) {
+    const caption = captionOf(use);
+    const press = (
+        <span className="pad-use-press">
+            <Pictures pad={pad} ids={use.buttons} />
+        </span>
+    );
+    return (
+        <span className="pad-use-when" role="group" aria-label={conditionOf(pad, use)}>
+            <span className="pad-use-pictures">
+                {use.sequence !== undefined && <Sequence steps={[...use.sequence]} />}
+                {press}
+                {pressedTwice(use) && press}
+                {use.with.length > 0 && (
+                    <>
+                        <span className="pad-plus">+</span>
+                        <Held pad={pad} use={use} />
+                    </>
+                )}
+            </span>
+            {caption !== null && <span className="pad-use-cap">{caption}</span>}
+        </span>
+    );
+}
