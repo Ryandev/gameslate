@@ -25,10 +25,11 @@ named condition's own object, so `evaluate`, `collectReferences` and the gate ch
   itself) is refused, naming the names on it.
 - **NAMEDCOND-06** A table of names is read in bounded time, whatever order its names are used
   in: a chain of names deeper than 16 (one naming the next) is refused, and so is a name, or a
-  catalogue's uses of names, that written out in full (each use counted) passes 100,000 nodes.
-  A finished name keeps its depth and size, so a name is walked once. The biggest pack known
-  (Star Fox 64, about 98 KB written out) is at most about 16,000 nodes. `resolveNamedConditions`
-  throws on any refusal; the daemon leaves such a pack out and says so.
+  catalogue's uses of names, that written out in full (each use counted) passes 1,000,000 nodes.
+  A finished name keeps its depth and size, so a name is walked once, and a chain is refused
+  before it is walked past the cap. The biggest pack known (Star Fox 64, about 98 KB written out)
+  is at most about 49,000 nodes (a node can take 2 bytes), so the cap has twenty times that.
+  `resolveNamedConditions` throws on any refusal; the daemon leaves such a pack out and says so.
 - **NAMEDCOND-07** The ids, items, counters and missions a named condition reads are checked
   like any other condition's, once where the name is written.
 - **NAMEDCOND-08** A condition in a location's map file, a navigation graph or an actor-notes

@@ -15,9 +15,10 @@ export const MAX_NAMED_DEPTH = 16;
 /** The most nodes (every object, array and value, each use of a name counted) a named condition,
  * or all the uses of names in a catalogue, may write out to: a cap, so a small table of names that
  * each use the next several times can't take exponential time to read (NAMEDCOND-06). The biggest
- * pack known, the Star Fox 64 one, was about 98 KB of JSON written out: at least 6 bytes a node,
- * so at most about 16,000 nodes; the cap is six times that. */
-export const MAX_NAMED_SIZE = 100_000;
+ * pack known, the Star Fox 64 one, was about 98 KB of JSON written out; a node can take as few as
+ * 2 bytes (`[1,2,3]`), so that is at most about 49,000 nodes, and the cap is twenty times that.
+ * Written out to a million nodes is still read in well under a second. */
+export const MAX_NAMED_SIZE = 1_000_000;
 
 /** What resolving a value gives, with what a name later used again needs without a new walk. */
 interface Resolved {
@@ -57,6 +58,17 @@ export function resolveNamedConditionsOf(input: Catalogue): NamedConditionResolu
     const table = catalogue.conditions ?? {};
     const problems = new Set<string>();
     const done = new Map<string, Resolved>();
+    // One problem for the first chain too deep and one for the first name too big: the names
+    // above them are too deep or too big for the same reason, and say so no better.
+    let tooDeep = false;
+    let tooBig = false;
+    const refuseDepth = (names: string[]): void => {
+        if (tooDeep) return;
+        tooDeep = true;
+        problems.add(
+            `condition chain deeper than ${MAX_NAMED_DEPTH}: ${names.slice(0, MAX_NAMED_DEPTH + 1).join(' -> ')}`,
+        );
+    };
     const unresolved = (name: string): Resolved => ({ value: { ref: name }, chain: [], size: 1 });
 
     const resolveName = (name: string, path: string[], where: string): Resolved => {
@@ -70,16 +82,19 @@ export function resolveNamedConditionsOf(input: Catalogue): NamedConditionResolu
             );
             return unresolved(name);
         }
+        // Already a full chain above this name: refused whatever order the names are used in, and
+        // not walked, so a table of thousands of names in a chain can't overflow the stack.
+        if (path.length >= MAX_NAMED_DEPTH) {
+            refuseDepth([...path, name]);
+            return unresolved(name);
+        }
         const known = done.get(name);
         if (known) return known;
         const inner = walk(table[name], [...path, name], `condition ${name}`);
         const resolved: Resolved = { ...inner, chain: [name, ...inner.chain] };
-        if (resolved.chain.length > MAX_NAMED_DEPTH) {
-            problems.add(
-                `condition chain deeper than ${MAX_NAMED_DEPTH}: ${resolved.chain.join(' -> ')}`,
-            );
-        }
-        if (resolved.size > MAX_NAMED_SIZE) {
+        if (resolved.chain.length > MAX_NAMED_DEPTH) refuseDepth(resolved.chain);
+        if (resolved.size > MAX_NAMED_SIZE && !tooBig) {
+            tooBig = true;
             problems.add(
                 `condition ${name} is too big: written out it is more than ${MAX_NAMED_SIZE} nodes`,
             );

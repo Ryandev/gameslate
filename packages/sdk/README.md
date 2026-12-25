@@ -861,7 +861,7 @@ runs `evaluate`, `collectReferences` or `unpairedUnprovenGates` over its catalog
 `resolveNamedConditions` first. A `{ ref }` is refused in a map, navigation or actor-notes file.
 
 A table is also refused if a chain of names is deeper than 16, whatever order the names are used in,
-or if a name, or all the uses of names in the catalogue, write out to more than 100,000 nodes (each
+or if a name, or all the uses of names in the catalogue, write out to more than 1,000,000 nodes (each
 use counted; the NAMEDCOND-06 cap, well above the biggest pack known). It is a normal load failure.
 
 MIT licensed.
