@@ -569,6 +569,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin's quieter look without the line through its label: a crossed-out label says "gone", and the
   pin is still a place to go. A pin of any other category, or one the player ticked by hand, keeps
   the line. _(#449)_
+- **MAP-364** A pin in the category `bosses`, in any pack, is drawn as a boss: the skull glyph
+  (whatever glyph the category names) in the enemies' red ring, larger than an ordinary pin's
+  token (a glyph token and a picture token both). A pin the level
+  holds back as "?" (SPOILERS-12) is not drawn as one: no skull, no red. _(#600, the maintainer:
+  "isn't slogra and gaibon a boss?")_
+- **MAP-365** A boss's name shows without a tap at the overview zoom, where an ordinary item's
+  waits for a closer one, and when the labels can't all fit, a boss's is placed ahead of the other
+  pins' (only a spotlit pin's is before it). A boss ticked done has the ordinary done pin's
+  quieter look and label (MAP-180's rules), and loses that place. _(#600)_
+- **MAP-366** While a live boss on the Map has the pin's name, or stands within 30 map units of
+  it, the pin steps back: its name isn't drawn and its token is faint, so the name shows
+  once, on the live boss. It comes back when the boss is gone. _(#600)_
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
