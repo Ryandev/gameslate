@@ -221,8 +221,8 @@ function firstUntrackedAfterFurthestDone(
     return found ? { ...found, tracked: false } : null;
 }
 
-/** A `when` leaves its thing out only when it reads unmet: no state, or unknown, draws it. */
-function belongsNow(
+/** Whether a thing with this `when` is drawn now (QUEST-43, QUEST-47). A `when` leaves its thing out only when it reads unmet: no state, or unknown, draws it. */
+export function belongsNow(
     when: Condition | undefined,
     state: GameState | null,
     ctx: EvaluationContext,

@@ -38,7 +38,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
                 </div>
             </section>
         );
-    if (!pack || !packHasReference(pack, props.actorNotes !== null)) return null;
+    if (!pack || !packHasReference(pack, props.actorNotes !== null, gameState)) return null;
     const ctx = gameState ? createEvaluationContext(pack.catalogue, gameState) : {};
     const actorRef = pack.catalogue.actorNotes?.reference;
     return (

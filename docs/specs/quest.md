@@ -111,3 +111,11 @@
   on a section and on an entry. _(#243)_
 - **QUEST-43** The Ref page draws what `when` leaves: a section or entry whose `when` is unmet is
   not on the page. _(#243)_
+- **QUEST-44** A pack whose every Ref section a `when` leaves out offers no Reference page or tab
+  (with no state read, the page is offered as before). _(#243)_
+- **QUEST-45** An item named only by a Ref entry that `when` leaves out is not counted as shown
+  there: the Items list draws it (with no state read, as before). _(#243)_
+- **QUEST-46** `referenceNow` returns new sections and leaves the pack's own untouched. _(#243)_
+- **QUEST-47** Inventory reads the same entries: a slot's detail takes the first item guide or Ref
+  entry naming its item whose `when` is not unmet, and an entry a `when` leaves out takes no
+  part in it (a `when` on an item guide entry holds as on a Ref entry). _(#243)_

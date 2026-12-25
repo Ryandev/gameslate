@@ -155,6 +155,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **Next minor after 0.33.0** (QUEST-40 to 46, #243): a Ref section or entry may carry a `when`
+  (a condition): drawn only while it holds, never changed by the spoiler setting (it says which
+  variant of a game an entry belongs to, not how safe it is). Unmet, it and its count are left out,
+  and a section left with no entry goes too; with no live state, or unknown, it is drawn.
+  `referenceNow(sections, state, ctx)` gives the sections as drawn. **A plugin that sets a Ref
+  `when` sets `minSdk` to that release**: the schema is strict, so an older core refuses it.
 - **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
   wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
   the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is

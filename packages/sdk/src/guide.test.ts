@@ -278,6 +278,32 @@ describe('referenceNow: a when keeps an entry or section out (QUEST-40, QUEST-41
     });
 });
 
+describe('referenceNow leaves its input alone (QUEST-46)', () => {
+    const deepFreeze = <T>(v: T): T => {
+        if (typeof v === 'object' && v !== null) {
+            Object.values(v).forEach(deepFreeze);
+            Object.freeze(v);
+        }
+        return v;
+    };
+    it('QUEST-46: drops parts of a frozen reference without changing it', () => {
+        const input = deepFreeze([
+            ReferenceSectionSchema.parse({
+                id: 'play',
+                title: 'Play',
+                entries: [
+                    { id: 'a', title: 'A' },
+                    { id: 'b', title: 'B', when: UNMET },
+                ],
+            }),
+        ]);
+        const before = JSON.stringify(input);
+        const out = referenceNow(input, state, ctx);
+        expect(out[0]?.entries.map(e => e.id)).toEqual(['a']);
+        expect(JSON.stringify(input)).toBe(before);
+    });
+});
+
 describe('checkCatalogue: the guide', () => {
     const base: Catalogue = {
         items: [{ id: 'slingshot', label: 'Slingshot' }],

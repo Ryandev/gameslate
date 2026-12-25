@@ -271,7 +271,7 @@ function drawsPackInventory(props: InventoryPanelProps): boolean {
 export function InventoryPanel(props: InventoryPanelProps) {
     const { pack, gameId, gameState, localIcons, options } = props;
     /* pack: hide items already shown by a slot grid or a Reference entry */
-    const shownElsewhere = pack ? itemsShownElsewhere(pack.catalogue) : null;
+    const shownElsewhere = pack ? itemsShownElsewhere(pack.catalogue, gameState) : null;
     const visibleEquipItems =
         shownElsewhere && options.showFieldManual !== false
             ? props.sortedItems?.filter(id => !shownElsewhere.has(id))
