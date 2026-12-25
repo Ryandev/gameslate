@@ -102,7 +102,10 @@ function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | un
     const place = done.auto && isDonePlace(lm, done, ctx.pinCategories);
     if (done.auto && !place) {
         const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
-        return `${lm.label} is already ${word} in your live game progress.`;
+        const done = `${lm.label} is already ${word} in your live game progress.`;
+        /* MAP-192: found, so what it held (its context, as the level gives it) follows */
+        const held = cardContext(ctx.pinCategories, lm);
+        return held ? `${done} ${held}` : done;
     }
     if (done.manual) {
         return `You marked ${lm.label} as done. Tap "Mark uncollected" below if you still need it.`;

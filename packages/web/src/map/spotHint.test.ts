@@ -53,10 +53,23 @@ describe('buildSpotHint', () => {
         expect(bare.tier1).toBe(
             'door is opened in your live game progress. Mark route to go back to it.',
         );
-        /* a category that is no place keeps the done line, in its category's word (#144) */
+        /* a category that is no place keeps the done line, in its category's word (#144), and
+         * its context follows (MAP-192) */
         expect(buildSpotHint(ctx({ gameState: opened.gameState }), door).tier1).toBe(
-            'door is already opened in your live game progress.',
+            'door is already opened in your live game progress. Needs the Blue Keycard.',
         );
+    });
+
+    it('MAP-192: the card of a pin the game ticked says what it held, after that it is done', () => {
+        const chest = pin('chest', { collectedBy: { has: 'bow' }, context: 'Holds Tonic.' });
+        const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);
+        expect(got.tier1).toBe('chest is already opened in your live game progress. Holds Tonic.');
+        /* context the level kept back is not on the pin it is handed */
+        const held = buildSpotHint(
+            ctx({ gameState: state({ inventory: ['bow'] }) }),
+            pin('chest', { collectedBy: { has: 'bow' } }),
+        );
+        expect(held.tier1).toBe('chest is already opened in your live game progress.');
     });
 
     it('says a collected or hand-marked pin is done before anything else', () => {
