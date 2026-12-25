@@ -367,6 +367,11 @@ pinned to an address: `memory.mono.find()` (sdk 0.29.0) finds classes and fields
   layout for. Follow pointers again each poll: objects come and go with each scene.
 - **A destroyed Unity object stays in memory** with its last values. Check `m_CachedPtr`
   (`UnityEngine.Object`) is not 0 before believing it.
+- **Where an object stands** is in Unity's own memory, not in a field: `readUnityPlaces(memory,
+  found.native, objects)` (sdk 0.34.0) takes the addresses of components, a poll's in one call. Leave out
+  a `destroyed` one. For an `unread` one call `memory.refreshMappings()` (a new room may be in memory
+  mapped since) and keep its last place no longer than a poll or two. It says
+  `refused` for a Unity version the core has no layout for: say so in the README.
 - **A static of a per-thread kind, a constant and a struct are refused**, and a class still being set
   up is waited for: Mono writes a static's final offset only then.
 - Lists of objects read as `` List`1 `` in `mscorlib` (`_items`, `_size`); read their items with

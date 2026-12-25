@@ -54,6 +54,7 @@ function open(
         showTrail: vi.fn(),
         setCompletedPins: vi.fn(),
         setCustomPins: vi.fn(),
+        dropCustomPin: vi.fn(),
         applyPatch: vi.fn(),
         currentGameId: () => 'g',
     } satisfies LiveSocketOptions['sink'];
@@ -176,6 +177,7 @@ function openOn(transport: () => QuietTransport) {
         showTrail: vi.fn(),
         setCompletedPins: vi.fn(),
         setCustomPins: vi.fn(),
+        dropCustomPin: vi.fn(),
         applyPatch: vi.fn(),
         currentGameId: () => 'g',
     } satisfies LiveSocketOptions['sink'];
