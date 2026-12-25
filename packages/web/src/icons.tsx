@@ -222,13 +222,47 @@ export function IconBook({ size = 15 }: { size?: number }) {
     );
 }
 
-export function IconNoteBadge({
-    note,
-    size = 18,
-}: {
-    note: 'A' | 'up' | 'down' | 'left' | 'right';
-    size?: number;
-}) {
+/** The motions a move names relative to the way the player faces (PADREF-37), as the angle the
+ * right-pointing arrow turns and the words a screen reader gets. */
+const FACING = {
+    forward: { turn: 0, name: 'Forward' },
+    back: { turn: 180, name: 'Back' },
+    'up-forward': { turn: -45, name: 'Up and forward' },
+    'down-forward': { turn: 45, name: 'Down and forward' },
+    'up-back': { turn: -135, name: 'Up and back' },
+    'down-back': { turn: 135, name: 'Down and back' },
+} satisfies Record<string, { turn: number; name: string }>;
+
+export type IconNote = 'A' | 'up' | 'down' | 'left' | 'right' | keyof typeof FACING;
+
+function isFacing(note: IconNote): note is keyof typeof FACING {
+    return note in FACING;
+}
+
+export function IconNoteBadge({ note, size = 18 }: { note: IconNote; size?: number }) {
+    const facing = isFacing(note) ? FACING[note] : undefined;
+    if (facing) {
+        return (
+            <span
+                className="oca-note is-c"
+                role="img"
+                aria-label={facing.name}
+                title={facing.name}
+                style={{ width: `${size}px`, height: `${size}px` }}
+            >
+                <svg
+                    width={Math.round(size * 0.62)}
+                    height={Math.round(size * 0.62)}
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    style={{ transform: `rotate(${facing.turn}deg)` }}
+                >
+                    <polygon points="8,6 18,12 8,18" />
+                </svg>
+            </span>
+        );
+    }
     if (note === 'A') {
         return (
             <span

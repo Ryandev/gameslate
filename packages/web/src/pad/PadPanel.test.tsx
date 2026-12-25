@@ -2,7 +2,7 @@ import { ReferenceEntrySchema, ReferenceSectionSchema, type ReferenceEntry } fro
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
-import { PadBoard } from './PadBoard.js';
+import { PadPanel } from './PadPanel.js';
 import { conditionOf } from './padPhrase.js';
 
 const entry = (id: string, rows: object[], extra: object = {}): ReferenceEntry =>
@@ -46,7 +46,15 @@ function board(
 ) {
     const { width = WIDE, view = shown } = opts;
     const pad = 'pad' in opts ? opts.pad : 'n64';
-    return render(<PadBoard section={section(pad, entries)} view={view} width={width} />);
+    return render(
+        <PadPanel
+            pad={section(pad, entries).pad}
+            entries={entries}
+            view={view}
+            needName={() => null}
+            width={width}
+        />,
+    );
 }
 const tap = (r: ReturnType<typeof board>, sel: string) => {
     const el = r.container.querySelector(sel);
@@ -284,6 +292,8 @@ describe('PADREF-28: buttons pressed together read "L1 + R1", not "L1 while hold
         text: 'x',
         buttons: ['L1'],
         with: ['R1'],
+        needs: [],
+        also: [],
         ...extra,
     });
     it('says "L1 + R1" for with, and "holding R1" only when the row says held', () => {

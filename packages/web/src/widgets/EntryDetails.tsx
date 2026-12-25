@@ -1,19 +1,25 @@
-import { evaluate } from '@gameslate/sdk';
 import type { EvaluationContext, GameState, ReferenceEntry } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
-import { IconNoteBadge } from '../icons.js';
+import { IconNoteBadge, type IconNote } from '../icons.js';
 import { FactLines } from './FactLines.js';
 import { NeedItems } from './GuideBits.js';
+import { rowRevealed } from '../pad/padSpoilers.js';
 
 /* What a guide entry says once opened, wherever it opens: a Ref row, a Ref slot, an item's slot. */
 
-type Note = 'A' | 'up' | 'down' | 'left' | 'right';
+type Note = IconNote;
 const NOTES: Record<string, Note> = {
     a: 'A',
     up: 'up',
     down: 'down',
     left: 'left',
     right: 'right',
+    forward: 'forward',
+    back: 'back',
+    'up-forward': 'up-forward',
+    'down-forward': 'down-forward',
+    'up-back': 'up-back',
+    'down-back': 'down-back',
 };
 
 export function Sequence({ steps }: { steps: string[] }) {
@@ -46,11 +52,7 @@ interface EntryDetailsProps {
 export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
     const needs = entry.needs ?? [];
     /* a row held back (PADREF-34) stays out until its reveal is met: unknown does not reveal */
-    const rows = (entry.rows ?? []).filter(
-        r =>
-            r.revealWhen === undefined ||
-            (state !== null && evaluate(r.revealWhen, state, ctx) === 'met'),
-    );
+    const rows = (entry.rows ?? []).filter(r => rowRevealed(r, state, ctx));
     return (
         <>
             <FactLines

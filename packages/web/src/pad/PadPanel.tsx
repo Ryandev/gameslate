@@ -2,9 +2,10 @@ import {
     padSets,
     padTapTargets,
     padUses,
+    type PadId,
     type PadSet,
     type ReferenceEntry,
-    type ReferenceSection,
+    type ReferenceRow,
     type SpoilerView,
 } from '@gameslate/sdk';
 import { useEffect, useRef, useState } from 'react';
@@ -15,25 +16,39 @@ import { padLabels } from './padLabels.js';
 import { figureWidth, padLayout } from './padLayout.js';
 import { useMeasuredWidth } from './useMeasuredWidth.js';
 
-/* A Ref section's pad (docs/specs/pad-ref.md, #537): the drawing, the box of what a tapped button
+/* A pad with its moves (docs/specs/pad-ref.md, #537, #540): the drawing, the box of what a tapped button
  * does right under it, on a phone the list of buttons under that, and above all a switch when the
  * section has several sets of moves (PADREF-08). */
 
 /** a phone's pad runs past the card's padding, so it keeps its size on 360 px (PADREF-05) */
 const BLEED = 12;
 
-interface BoardProps {
-    section: ReferenceSection;
+export interface PadPanelProps {
+    /** the pad of every entry that names none; entries naming their own are sets (PADREF-25) */
+    pad: PadId | undefined;
+    entries: readonly ReferenceEntry[];
     /** each entry's spoiler view as the page works it out: only `shown` rows count (PADREF-07) */
     view: (entry: ReferenceEntry) => SpoilerView;
+    /** each row's, for its `revealWhen`; none given, every row of a shown entry is (PADREF-43) */
+    rowView?: (row: ReferenceRow, entry: ReferenceEntry) => SpoilerView;
+    /** the name an item need is drawn with, or null where it is kept back: drawn "?" (PADREF-39) */
+    needName: (itemId: string) => string | null;
     /** the drawing's width in px; measured when not given (tests give it) */
     width?: number;
 }
 
-function SetView({ set, view, width }: { set: PadSet; view: BoardProps['view']; width: number }) {
+type SetProps = Pick<PadPanelProps, 'view' | 'rowView' | 'needName'>;
+
+function SetView({
+    set,
+    view,
+    rowView,
+    needName,
+    width,
+}: SetProps & { set: PadSet; width: number }) {
     const [picked, setPicked] = useState<string | null>(null);
     const box = useRef<HTMLElement>(null);
-    const { byButton } = padUses(set.pad, set.entries, view);
+    const { byButton } = padUses(set.pad, set.entries, view, rowView);
     const targets = padTapTargets(set.pad, byButton);
     /* a button whose uses went away (the level changed) is no longer tapped */
     const open = targets.find(t => t.id === picked && t.tappable);
@@ -75,7 +90,13 @@ function SetView({ set, view, width }: { set: PadSet; view: BoardProps['view']; 
                 })}
             </div>
             {open && (
-                <PadUseBox ref={box} pad={set.pad} buttons={open.buttons} byButton={byButton} />
+                <PadUseBox
+                    ref={box}
+                    pad={set.pad}
+                    buttons={open.buttons}
+                    byButton={byButton}
+                    needName={needName}
+                />
             )}
             {layout.mode === 'narrow' && labels.length > 0 && (
                 <div className="pad-rows">
@@ -93,20 +114,25 @@ function SetView({ set, view, width }: { set: PadSet; view: BoardProps['view']; 
     );
 }
 
-/** The pad of a section, or nothing where it names none (PADREF-18, PADREF-25). */
-export function PadBoard({ section, view, width }: BoardProps) {
+/** The pad of some entries, or nothing where they name none (PADREF-18, PADREF-25). */
+export function PadPanel({ pad, entries, view, rowView, needName, width }: PadPanelProps) {
     /* a set the level withholds (its own entry, or all its rows) is no set: no switch for it,
      * no title, and no pad drawn with every button faint (PADREF-07, PADREF-08) */
-    const sets = padSets(section).filter(
+    const sets = padSets({
+        id: 'pad',
+        title: 'Pad',
+        ...(pad ? { pad } : {}),
+        entries: [...entries],
+    }).filter(
         s =>
-            padUses(s.pad, s.entries, view).uses.length > 0 &&
-            section.entries.every(e => e.id !== s.id || view(e) === 'shown'),
+            padUses(s.pad, s.entries, view, rowView).uses.length > 0 &&
+            entries.every(e => e.id !== s.id || view(e) === 'shown'),
     );
     const [setId, setSetId] = useState<string | null>(null);
     const [measureRef, measured] = useMeasuredWidth<HTMLDivElement>();
     const set = sets.find(s => s.id === setId) ?? sets[0];
     if (set === undefined) return null;
-    const titleOf = (s: PadSet) => section.entries.find(e => e.id === s.id)?.title ?? s.id;
+    const titleOf = (s: PadSet) => entries.find(e => e.id === s.id)?.title ?? s.id;
     const w = width ?? measured;
     return (
         <div className="pad-board" ref={measureRef}>
@@ -125,7 +151,14 @@ export function PadBoard({ section, view, width }: BoardProps) {
                     ))}
                 </div>
             )}
-            <SetView key={set.id} set={set} view={view} width={width ?? figureWidth(w, BLEED)} />
+            <SetView
+                key={set.id}
+                set={set}
+                view={view}
+                rowView={rowView}
+                needName={needName}
+                width={width ?? figureWidth(w, BLEED)}
+            />
         </div>
     );
 }

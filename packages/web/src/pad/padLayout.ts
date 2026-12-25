@@ -5,7 +5,7 @@ import type { PadLabel } from './padLabels.js';
  * Where everything on a drawn pad goes, in px (PADREF-01 to 05). Pure, so a test can hold it to
  * the criteria on the pads' own data. Wide (an iPad): the pad between two columns of labels, the
  * shoulder buttons' labels above it, a line from each button to its label. Narrow (a phone): the
- * pad alone, using the card's whole width; its list is below (PadBoard).
+ * pad alone, using the card's whole width; its list is below (PadPanel).
  */
 
 export type Pt = readonly [number, number];

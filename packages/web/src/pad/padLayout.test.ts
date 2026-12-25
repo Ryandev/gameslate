@@ -16,6 +16,8 @@ const use = (id: string): PadUse => ({
     text: `Use of ${id}`,
     buttons: [id],
     with: [],
+    needs: [],
+    also: [],
 });
 const everyButton = (pad: PadId, only?: readonly string[]) =>
     new Map(

@@ -37,3 +37,6 @@ export function conditionOf(pad: PadId, use: PadUse): string {
     ];
     return parts.length === 0 ? 'By itself' : sentence(parts);
 }
+
+/** The button(s) of the press itself, which a motion leads up to (PADREF-44). */
+export const pressOf = (pad: PadId, use: PadUse): string => namesOf(pad, use.buttons).join(' or ');

@@ -4,7 +4,7 @@ import type { PadLayout } from './padLayout.js';
 
 /* The drawn pad: its body, its buttons, the lines to the labels and the tap areas (PADREF-01 to
  * 05, 09). One SVG at the layout's px size; the pad itself is drawn in the pad's own units under
- * one scale, the lines in px so they keep one thickness. Labels are HTML beside it (PadBoard). */
+ * one scale, the lines in px so they keep one thickness. Labels are HTML beside it (PadPanel). */
 
 interface DrawingProps {
     pad: PadId;

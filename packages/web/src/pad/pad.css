@@ -1,4 +1,4 @@
-/* The game's pad in Ref (pad/PadBoard.tsx, docs/specs/pad-ref.md). Built on the app's tokens, so a
+/* The game's pad in Ref (pad/PadPanel.tsx, docs/specs/pad-ref.md). Built on the app's tokens, so a
  * game's theme moves it too. Fills and strokes follow the shape's kind: ours alone (PADREF-11). */
 
 .pad-board {
@@ -286,5 +286,51 @@
     font-weight: 700;
 }
 .pad-use-detail {
+    color: var(--ink);
+}
+
+/* what a use takes (PADREF-41, PADREF-42): one chip an item, or a plain need, 14 px and ink on the
+ * box's own surface so it reads as the rest of the box does (PADREF-48) */
+.pad-use-needs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin-top: 4px;
+}
+.pad-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 1px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--ink);
+}
+.pad-also {
+    border-style: dashed;
+}
+.pad-need.is-unseen {
+    min-width: 24px;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+/* a motion, then the press it leads to (PADREF-44) */
+.pad-use-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    gap: 4px 6px;
+}
+.pad-use-when .mm-song-notes {
+    display: inline-flex;
+    gap: 3px;
+}
+.pad-use-press {
+    font-weight: 700;
     color: var(--ink);
 }
