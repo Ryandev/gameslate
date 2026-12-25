@@ -26,5 +26,8 @@ export function arrowTarget(key: string, index: number, columns: number, count: 
         ArrowUp: -cols,
     };
     const next = index + (step[key] ?? 0);
-    return next < 0 || next >= count ? index : next;
+    if (next >= 0 && next < count) return next;
+    /* down into a shorter last row lands on its last picture, not nowhere */
+    const lastRowStart = Math.floor((count - 1) / cols) * cols;
+    return key === 'ArrowDown' && index < lastRowStart ? count - 1 : index;
 }

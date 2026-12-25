@@ -5718,12 +5718,12 @@ select {
     font-size: 11.5px;
     line-height: 1.2;
     text-align: center;
-    /* two lines, whole words: a long name wraps between words, never mid-word */
+    /* up to three lines, whole words, an ellipsis after that: never cut mid-word or silently */
     overflow-wrap: normal;
     word-break: normal;
     hyphens: manual;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }

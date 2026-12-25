@@ -13,6 +13,7 @@ import { entryIconSrc } from '../prompt/guide-context.js';
 import { IconClose } from '../icons.js';
 import { PinAction, StatusMark } from './GuideBits.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
+import { useGridColumns } from '../hooks/useGridColumns.js';
 import { slotGridColumns } from './slot-columns.js';
 import { detailsAfter, tipPercent } from './actorGridLayout.js';
 import { RowDetails, useKeepInPlace } from './RowDetails.js';
@@ -57,17 +58,19 @@ function EntrySlot(props: {
     guide: GuideContext;
     selected: boolean;
     onToggle: (el: HTMLElement) => void;
+    /** what reaches the DOM: the entry's id only while it is drawn, else a place (QUEST-89) */
+    domKey: string;
 }) {
     const { entry, view } = props.view;
     if (view === 'withheld')
         return (
-            <div className="slot-cell" role="listitem" data-tile={entry.id}>
+            <div className="slot-cell" role="listitem" data-tile={props.domKey}>
                 <span className="mm-mask-slot is-blank" aria-label="Missing" />
             </div>
         );
     if (view === 'masked')
         return (
-            <div className="slot-cell" role="listitem" data-tile={entry.id}>
+            <div className="slot-cell" role="listitem" data-tile={props.domKey}>
                 <button
                     type="button"
                     className={`mm-mask-slot is-unseen ${props.selected ? 'is-selected' : ''}`}
@@ -82,7 +85,7 @@ function EntrySlot(props: {
     const icon = entryIconSrc(props.guide, entry);
     /* named under its icon: songs share one note, so the icon alone doesn't say which */
     return (
-        <div className="slot-cell" role="listitem" data-tile={entry.id}>
+        <div className="slot-cell" role="listitem" data-tile={props.domKey}>
             <button
                 type="button"
                 className={`mm-mask-slot ${SLOT_CLASS[props.status]} ${props.selected ? 'is-selected' : ''}`}
@@ -158,8 +161,11 @@ export function ReferenceSlotGrid(props: GridProps) {
     /* a slot that goes blank again (the level lowered) closes its detail */
     const chosen = views.find(v => v.entry.id === selected && v.view !== 'withheld');
     const remember = useKeepInPlace(grid, chosen?.entry.id ?? null);
-    /* QUEST-88: the details open under the tapped slot's row, as the enemy grid's do */
-    const across = Math.max(1, Math.min(columns, views.length));
+    /* QUEST-88: the details open under the tapped slot's row, as the enemy grid's do: by the
+     * columns the browser drew (a narrow screen's rules may differ from the declared ones) */
+    const across = useGridColumns(grid);
+    /* QUEST-89: a held-back slot's id may be its name, so only a drawn one's reaches the DOM */
+    const domKey = (v: SlotView, i: number) => (v.view === 'shown' ? v.entry.id : `slot-${i}`);
     const at = chosen ? views.indexOf(chosen) : -1;
     const after = at >= 0 ? detailsAfter(at, across, views.length) : -1;
     const tip = tipPercent(Math.max(at, 0), across);
@@ -178,8 +184,9 @@ export function ReferenceSlotGrid(props: GridProps) {
                         status={statusOf(v.entry)}
                         guide={guide}
                         selected={chosen?.entry.id === v.entry.id}
+                        domKey={domKey(v, i)}
                         onToggle={el => {
-                            remember(v.entry.id, el);
+                            remember(domKey(v, i), el);
                             onSelect(selected === v.entry.id ? null : v.entry.id);
                         }}
                     />
@@ -193,6 +200,7 @@ export function ReferenceSlotGrid(props: GridProps) {
                                     label="Not seen yet"
                                 >
                                     <UnseenRow
+                                        domKey={domKey(chosen, at)}
                                         revealKey={spoilerKey.reference(
                                             props.sectionId,
                                             chosen.entry.id,

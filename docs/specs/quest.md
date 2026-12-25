@@ -178,3 +178,8 @@
   QUEST-83): a full-width row of the grid right under the tapped slot's row, a mark pointing at
   the slot, the slot staying where it was; the "?" slot's Reveal opens there too. Both grids draw
   the row with one component. (Its detail was below the whole grid until #533.)
+- **QUEST-89** Nothing of a held-back enemy or slot reaches the page's markup: a "?" tile, its
+  details and a "?" slot carry no name, no actor key (the name's slug) and no entry id in any
+  attribute, id or class, closed or open; they are named by their place in the grid. A slot
+  grid's details follow the columns the browser drew, as the enemy grid's do (QUEST-88). A name
+  of up to three lines is drawn whole under its picture, with an ellipsis after that.

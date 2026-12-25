@@ -125,7 +125,7 @@ function ActorEntry({
 
 /* QUEST-80, QUEST-85: the shown rows as tiles, or none when no row has a picture to draw */
 function gridTiles(rows: readonly ActorRow[], pictureSrc: ActorPictureSrc): GridTile[] | null {
-    const tiles = rows.map(r => {
+    const tiles = rows.map((r, i) => {
         const unseen = r.view !== 'shown';
         return {
             key: r.key,
@@ -135,6 +135,7 @@ function gridTiles(rows: readonly ActorRow[], pictureSrc: ActorPictureSrc): Grid
             /* a held-back one draws no picture, as it draws no name (QUEST-11) */
             picture: unseen ? null : pictureSrc(r.facts.picture),
             unseen,
+            dom: unseen ? `unseen-${i}` : r.key,
         };
     });
     return tiles.some(t => t.picture) ? tiles : null;

@@ -1,4 +1,4 @@
-import { guardNotNull } from '@gameslate/sdk';
+import { actorLabelToSlug, guardNotNull } from '@gameslate/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
@@ -179,8 +179,11 @@ describe('QUEST-86: keys', () => {
         expect(document.activeElement).toBe(btn(r, /^Bee/));
         press(document.activeElement ?? ant, 'ArrowDown');
         expect(document.activeElement).toBe(btn(r, /^Eel/));
+        /* Eel has no tile below it: the last row's last picture */
         press(document.activeElement ?? ant, 'ArrowDown');
-        expect(document.activeElement).toBe(btn(r, /^Eel/));
+        expect(document.activeElement).toBe(btn(r, /^Gnu/));
+        press(document.activeElement ?? ant, 'ArrowDown');
+        expect(document.activeElement).toBe(btn(r, /^Gnu/));
         press(btn(r, /^Ant/), 'ArrowLeft');
         expect(document.activeElement).toBe(btn(r, /^Ant/));
     });
@@ -198,7 +201,7 @@ describe('QUEST-86: keys', () => {
 describe('QUEST-87: a held-back enemy is a "?" tile', () => {
     const NOTED: ActorNotes = {
         ant: { name: 'Ant', picture: 'Ant-art', seenWhen: { flag: 'ant' } },
-        bee: { name: 'Bee', picture: 'Bee-art', seenWhen: { flag: 'bee' } },
+        giant_bee: { name: 'Giant Bee', picture: 'Bee-art', seenWhen: { flag: 'bee' } },
         cat: { name: 'Cat', picture: 'Cat-art', seenWhen: { flag: 'cat' } },
     };
     function held(
@@ -225,6 +228,14 @@ describe('QUEST-87: a held-back enemy is a "?" tile', () => {
         return r;
     }
 
+    /* the held-back name, as written, lower-cased and as the actor key (its slug), anywhere in the
+     * page's markup: an attribute, an id, a class, a title all count */
+    function leaks(container: HTMLElement): string[] {
+        const html = container.outerHTML;
+        const seen = ['Giant Bee', 'giant bee', actorLabelToSlug('Giant Bee'), 'Bee-art'];
+        return seen.filter(w => html.toLowerCase().includes(w.toLowerCase()));
+    }
+
     it('is a tile in its place with no name and no picture; Reveal sits in what opens under it', () => {
         const heard: string[] = [];
         const r = held('left', key => heard.push(key));
@@ -236,21 +247,46 @@ describe('QUEST-87: a held-back enemy is a "?" tile', () => {
             '?',
         ]);
         expect(tiles[1]?.querySelector('img')).toBeNull();
-        expect(r.container.innerHTML).not.toContain('Bee');
+        expect(leaks(r.container)).toEqual([]);
         act(() => tiles[1]?.querySelector('button')?.click());
         const details = r.container.querySelector('.actor-details');
         expect(details?.textContent).toContain('Reveal');
+        /* QUEST-89: open, the tile and its details still say nothing of the name */
+        expect(leaks(r.container)).toEqual([]);
         act(() => details?.querySelector<HTMLElement>('.reveal-btn')?.click());
-        expect(heard).toEqual(['actor:bee']);
+        expect(heard).toEqual(['actor:giant_bee']);
         /* once revealed it is drawn as any other */
         vi.restoreAllMocks();
-        const shown = held('left', undefined, ['actor:bee']);
-        expect(shown.container.textContent).toContain('Bee');
+        const shown = held('left', undefined, ['actor:giant_bee']);
+        expect(shown.container.textContent).toContain('Giant Bee');
     });
 
     it('at level 1 draws only the met, as before', () => {
         const r = held('found');
         expect(r.container.querySelectorAll('.actor-tile')).toHaveLength(1);
         expect(r.text()).toContain('More not met yet');
+    });
+});
+
+describe('QUEST-86: keys at the edges', () => {
+    it('ArrowDown into a shorter last row lands on its last picture', () => {
+        const r = grid();
+        /* three columns, seven tiles: Ant is above Dog, Fox above nothing but Gnu is the last */
+        const fox = btn(r, /^Fox/);
+        fox.focus();
+        fox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        expect(document.activeElement).toBe(btn(r, /^Gnu/));
+    });
+
+    it('Escape is kept from an enclosing panel only while details are open', () => {
+        const r = grid();
+        const heard: boolean[] = [];
+        document.body.addEventListener('keydown', e => heard.push(e.key === 'Escape'));
+        const cat = btn(r, /^Cat/);
+        cat.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(heard).toEqual([true]);
+        r.click(cat);
+        cat.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(heard).toEqual([true]);
     });
 });

@@ -2,6 +2,9 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
 
 /** The number of tracks a grid draws now: its computed `grid-template-columns`, at least 1. */
 export function trackCount(template: string): number {
+    /* a template not yet resolved to tracks (a test's DOM): `repeat(n, ...)` is n of them */
+    const repeated = /^repeat\((\d+),/.exec(template.trim());
+    if (repeated?.[1]) return Math.max(1, Number(repeated[1]));
     return Math.max(1, template.split(' ').filter(Boolean).length);
 }
 

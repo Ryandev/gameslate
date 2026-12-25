@@ -1,6 +1,6 @@
 import type { ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
@@ -240,5 +240,45 @@ describe('QUEST-88: a slot opens its details under its row', () => {
         const details = r.container.querySelector<HTMLElement>('.mm-mask-detail');
         expect(details?.style.getPropertyValue('--actor-tip')).toBe(tip);
         expect(details?.textContent).toContain('Place');
+    });
+});
+
+describe('QUEST-89: a held-back slot leaks no name; QUEST-88 follows the drawn columns', () => {
+    it('says nothing of a held-back slot in any attribute, closed or open', () => {
+        const r = renderStones([], 'left');
+        const leaks = () => ['opal', 'Opal'].filter(w => r.container.outerHTML.includes(w));
+        expect(leaks()).toEqual([]);
+        r.click(slots(r)[2]);
+        expect(leaks()).toEqual([]);
+    });
+
+    it('draws every shown slot with its name, beneath its icon or in the slot', () => {
+        const r = renderStones(['emerald'], 'all');
+        const names = [...r.container.querySelectorAll('.slot-cell')].map(c => c.textContent);
+        expect(names).toEqual(['Emerald', 'Ruby', 'Opal']);
+    });
+
+    it('puts the details after the row the browser drew, not the declared one', () => {
+        const real = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation(el => {
+            const style = real(el);
+            return el.classList.contains('mm-mask-grid')
+                ? new Proxy(style, {
+                      get: (t, k): unknown =>
+                          k === 'gridTemplateColumns' ? '50px 50px' : Reflect.get(t, k),
+                  })
+                : style;
+        });
+        const r = renderStones(['emerald']);
+        /* declared three across, drawn two: the first slot's row ends at the second */
+        r.click(slots(r)[0]);
+        const kids = [...(r.container.querySelector('.mm-mask-grid')?.children ?? [])];
+        expect(kids.map(c => c.classList.contains('slot-details-row'))).toEqual([
+            false,
+            false,
+            true,
+            false,
+        ]);
+        vi.restoreAllMocks();
     });
 });

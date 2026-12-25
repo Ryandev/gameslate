@@ -23,14 +23,19 @@ export interface GridTile {
     picture: string | null;
     /** held back by the spoiler level: a "?" with no name, its Reveal in what opens (QUEST-87) */
     unseen?: boolean;
+    /**
+     * What reaches the DOM (data-*, id, aria-*): the actor's key, which is its name's slug, so a
+     * held-back one gets an opaque one by place instead, never the name (QUEST-89).
+     */
+    dom: string;
 }
 
 function Details({ tile, state, tip }: { tile: GridTile; state: GameState | null; tip: number }) {
     return (
         <RowDetails
-            scrollKey={tile.key}
+            scrollKey={tile.dom}
             tip={tip}
-            id={`actor-details-${tile.key}`}
+            id={`actor-details-${tile.dom}`}
             label={tile.unseen ? 'Not seen yet' : `${tile.name}, details`}
         >
             {tile.unseen ? (
@@ -64,14 +69,14 @@ function Tile({
 }) {
     return (
         <div
-            data-tile={t.key}
+            data-tile={t.dom}
             className={`guide-entry actor-entry actor-tile is-${t.mark} ${isOpen ? 'is-open' : ''}`}
         >
             <button
                 type="button"
                 className="actor-tile-btn"
                 aria-expanded={isOpen}
-                aria-controls={isOpen ? `actor-details-${t.key}` : undefined}
+                aria-controls={isOpen ? `actor-details-${t.dom}` : undefined}
                 onClick={e => onTap(t, e.currentTarget)}
             >
                 {t.unseen ? (
@@ -89,7 +94,11 @@ function Tile({
                 ) : (
                     <span className="actor-tile-blank" aria-hidden="true" />
                 )}
-                {!t.unseen && <span className="actor-tile-name">{t.name}</span>}
+                {!t.unseen && (
+                    <span className="actor-tile-name" title={t.name}>
+                        {t.name}
+                    </span>
+                )}
                 {showMark && !t.unseen && <StatusMark status={t.mark} kind="actor" />}
             </button>
         </div>
@@ -121,13 +130,15 @@ export function ActorGrid({
         ...(grid.current?.querySelectorAll<HTMLElement>('.actor-tile-btn') ?? []),
     ];
     const tap = (tile: GridTile, el: HTMLElement) => {
-        remember(tile.key, el);
+        remember(tile.dom, el);
         onOpen(openKey === tile.key ? null : tile.key);
     };
     const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
         const list = buttons();
         const at = list.findIndex(b => b === e.target);
         if (e.key === 'Escape' && open) {
+            /* only while details are open: else Escape is the enclosing panel's to hear */
+            e.stopPropagation();
             /* back on the picture whose details close, so the keys carry on from it */
             onOpen(null);
             list[openIndex]?.focus();
@@ -141,11 +152,11 @@ export function ActorGrid({
     return (
         <div ref={grid} className="actor-grid" onKeyDown={onKeyDown}>
             {tiles.map((t, i) => (
-                <Fragment key={t.key}>
+                <Fragment key={t.dom}>
                     <Tile tile={t} isOpen={t.key === openKey} showMark={showMark} onTap={tap} />
                     {open && i === after && (
                         <Details
-                            key={`details-${open.key}`}
+                            key={`details-${open.dom}`}
                             tile={open}
                             state={state}
                             tip={tipPercent(openIndex, columns)}
