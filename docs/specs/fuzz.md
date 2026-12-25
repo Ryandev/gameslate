@@ -15,9 +15,14 @@ the shrunk input as hex; each find becomes a normal regression test. The tests t
   seed, the failing test files and each shrunk input as hex, so it can be run again and written
   down as a regression test. A night already reported opens no second issue.
 - **FUZZ-04** Nothing the failing test printed reaches the issue as text: only digits, hex and
-  the names of `*.fuzz.test.ts` files do (the log holds what a parser was fed).
+  the names of `*.fuzz.test.ts` files do (the log holds what a parser was fed). Only files on
+  a `FAIL` line are named: the verbose log lists passing files too.
 - **FUZZ-05** The job that writes issues checks out and runs nothing of the repo's; the job that
   runs the tests has a read-only token.
+- **FUZZ-07** A night that selects no test file fails as its own error ("no property tests
+  selected"), opening no issue as if it had found an input; and the file filter the workflow
+  gives vitest selects every `*.fuzz.test.ts` file and no other. A manual run's run count is a
+  positive whole number or it is refused, as the seed is.
 
 ## Not built yet
 

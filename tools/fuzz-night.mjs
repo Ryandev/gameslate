@@ -3,6 +3,7 @@
  * The nightly property run's two small jobs (.github/workflows/fuzz.yml, docs/specs/fuzz.md):
  *
  *   node tools/fuzz-night.mjs seed [<override>]       prints the night's seed
+ *   node tools/fuzz-night.mjs runs [<override>]       prints the runs per property
  *   node tools/fuzz-night.mjs report <seed> <log> <out dir>
  *       reads the failing run's log and writes <out dir>/title and <out dir>/body
  *
@@ -30,7 +31,22 @@ export function chooseSeed(override, now = new Date()) {
     return n;
 }
 
-const hexOf = bytes => Buffer.from(bytes).toString('hex').slice(0, MAX_HEX_CHARS);
+const DEFAULT_RUNS = 5000;
+
+/** The runs per property from a manual run: a positive whole number or it is refused. */
+export function chooseRuns(override) {
+    if (override === undefined || override === '') return DEFAULT_RUNS;
+    const n = Number(override);
+    if (!Number.isSafeInteger(n) || n < 1) throw new Error(`not a run count: ${override}`);
+    return n;
+}
+
+/** True when vitest found no file to run: the night's own error, not a found input (FUZZ-07). */
+export function selectedNothing(log) {
+    return log.includes('No test files found');
+}
+
+const hexOf =bytes => Buffer.from(bytes).toString('hex').slice(0, MAX_HEX_CHARS);
 
 /** Each byte array fast-check printed as a counterexample, as hex; else the line's text as hex. */
 export function counterexamples(log) {
@@ -56,17 +72,19 @@ export function counterexamples(log) {
     return out.slice(0, MAX_INPUTS);
 }
 
-/** The fuzz test files the log names, by repo-relative path. */
+/** The fuzz test files on the log's `FAIL` lines (the verbose reporter also prints passing ones). */
 export function failingFiles(log) {
     const names = new Set();
-    for (const m of log.matchAll(/([\w./-]+\.fuzz\.test\.ts)/g)) {
-        const name = m[1];
+    for (const line of log.split('\n')) {
+        if (!/^\s*FAIL\b/.test(line)) continue;
+        const name = line.match(/([\w./-]+\.fuzz\.test\.ts)/)?.[1];
         if (name !== undefined && !name.startsWith('/') && !name.includes('..')) names.add(name);
     }
     return [...names].sort();
 }
 
 export function failureReport(seed, log) {
+    if (selectedNothing(log)) throw new Error('no property tests selected');
     const inputs = counterexamples(log);
     const files = failingFiles(log);
     const body = [
@@ -89,6 +107,8 @@ function main(argv) {
     const [mode, ...rest] = argv;
     if (mode === 'seed') {
         process.stdout.write(`${chooseSeed(rest[0])}\n`);
+    } else if (mode === 'runs') {
+        process.stdout.write(`${chooseRuns(rest[0])}\n`);
     } else if (mode === 'report') {
         const [seed, logFile, outDir] = rest;
         if (seed === undefined || logFile === undefined || outDir === undefined)
@@ -98,7 +118,7 @@ function main(argv) {
         writeFileSync(path.join(outDir, 'title'), report.title);
         writeFileSync(path.join(outDir, 'body'), report.body);
     } else {
-        throw new Error('usage: fuzz-night.mjs seed [<override>] | report <seed> <log> <out dir>');
+        throw new Error('usage: fuzz-night.mjs seed [<override>] | runs [<override>] | report <seed> <log> <out dir>');
     }
 }
 

@@ -52,7 +52,8 @@ jobs:
           corepack enable
           yarn install --immutable
 
-      # inputs reach the shell through env, never the command line
+      # inputs reach the shell through env, never the command line; vitest's file filter is plain
+      # text (a path that includes it), not a pattern (FUZZ-01)
       - name: Run the property tests
         id: run
         env:
@@ -60,10 +61,10 @@ jobs:
           RUNS_INPUT: ${{ inputs.runs }}
         run: |
           seed="$(node tools/fuzz-night.mjs seed "$SEED_INPUT")"
-          runs="${RUNS_INPUT:-5000}"
+          runs="$(node tools/fuzz-night.mjs runs "$RUNS_INPUT")"
           { echo "## Property tests"; echo; echo "Seed: $seed"; echo "Runs per property: $runs"; } >> "$GITHUB_STEP_SUMMARY"
           mkdir -p "$RUNNER_TEMP/fuzz-report"
-          if GAMESLATE_FUZZ_SEED="$seed" GAMESLATE_FUZZ_RUNS="$runs" yarn vitest run --reporter=verbose '\.fuzz\.test\.ts$' > "$RUNNER_TEMP/fuzz.log" 2>&1; then
+          if GAMESLATE_FUZZ_SEED="$seed" GAMESLATE_FUZZ_RUNS="$runs" yarn vitest run --reporter=verbose .fuzz.test.ts > "$RUNNER_TEMP/fuzz.log" 2>&1; then
             echo "failed=false" >> "$GITHUB_OUTPUT"
           else
             tail -n 200 "$RUNNER_TEMP/fuzz.log"
