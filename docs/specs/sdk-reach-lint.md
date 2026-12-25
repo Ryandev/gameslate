@@ -1,0 +1,19 @@
+# Lint for what a plugin's bundle can reach
+
+A plugin's bundle carries every sdk file its entry reaches, and the sandbox it runs in has no
+`debug` and refuses a call of more than 65535 arguments. Until now both failed only in CI
+(`tests/node-free.test.ts`, DEMO-20; `packages/sdk/src/host/spread-limit.test.ts`), which cost two
+PRs a red run: #487 (a `debug` import in the sdk's actor cells) and #564 (`problems.push(...a, ...b)`
+in the catalogue). The same two rules now fail at lint time, in the files they hold for. The scope
+is in `tools/sdk-reach-scope.mjs`; a test keeps it in step with what the entries reach.
+
+- **SDKREACH-01** A `debug` import in an sdk file a plugin entry can reach is a lint error
+  (`no-restricted-imports`), whatever its form: default, named, `import type` or side-effect.
+- **SDKREACH-02** A call, `new`, `.apply` or `Reflect` call in an sdk file a plugin ships that
+  passes an array's length of arguments is a lint error (`gameslate/no-spread-call`), by the build's
+  own check (`spreadProblems`), so a `/* spread-ok: <why> */` marker above the statement is
+  accepted exactly as the build accepts it, and a bad marker is reported.
+- **SDKREACH-03** The lint scope and the files the entries reach agree: every non-test file
+  reachable from `@gameslate/sdk`, `@gameslate/sdk/plugin` or `@gameslate/sdk/assets-core` is under
+  the `debug` rule, every non-host, non-`testing/` sdk file is under the spread rule, and nothing
+  reachable is outside both. A file the entries reach that the scope misses fails a test, not CI.
