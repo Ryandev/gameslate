@@ -7,7 +7,7 @@ import { foughtBossPins } from './bossPins.js';
 import { labelPriority } from './map-labels.js';
 import { glyphFor } from './map-glyphs.js';
 import { localPinArt, MapMarkers } from './MapMarkers.js';
-import { MapPinButton } from './MapPins.js';
+import { LiveActorPin, MapPinButton } from './MapPins.js';
 
 /* MAP-364 to MAP-366: a boss's pin reads as a boss, from its category alone. */
 
@@ -184,7 +184,58 @@ describe('MAP-366: a live boss and its pin say the name once', () => {
             />,
         );
         expect(container.querySelector('.map-landmark.is-boss-fought')).not.toBeNull();
-        expect(rule('.map-landmark.is-boss-fought .landmark-tag')).toMatch(/display:\s*none/);
+        expect(
+            rule('.map-stage.is-detail-zoom .map-landmark.is-boss-fought .landmark-tag'),
+        ).toMatch(/display:\s*none/);
         expect(rule('.map-landmark.is-boss-fought .landmark-token')).toMatch(/opacity/);
+    });
+
+    /* The pin gives its name up only where the live boss's own name is drawn: enemy names wait
+     * for the detail zoom (styles.css, `.map-stage:not(.is-detail-zoom) … kind-enemy`). */
+    describe.each([
+        ['at the opening zoom, where live names are not drawn', '', false],
+        ['at the detail zoom, where live names are drawn', 'is-detail-zoom', true],
+    ])('%s', (_where, zoomClass, liveNameDrawn) => {
+        it('names the boss once: the pin keeps its name unless the live name shows', () => {
+            const style = document.createElement('style');
+            style.textContent = css;
+            document.head.appendChild(style);
+            try {
+                const { container } = render(
+                    <div className={`map-stage ${zoomClass}`}>
+                        <LiveActorPin
+                            actor={live()}
+                            kind="enemy"
+                            view={view}
+                            tokenUrl={null}
+                            onOpen={() => undefined}
+                        />
+                        <MapPinButton
+                            lm={bossPin}
+                            label="Slogra and Gaibon"
+                            kind="poi"
+                            left="1%"
+                            top="1%"
+                            tokenUrl={null}
+                            isSpotlighted={false}
+                            done={{ done: false, auto: false, manual: false }}
+                            doneWord="Beaten"
+                            onOpen={() => undefined}
+                            glyph={{ glyph: 'enemy', role: 'boss' }}
+                            fought
+                        />
+                    </div>,
+                );
+                const shown = (sel: string) => {
+                    const tag = container.querySelector(sel);
+                    guardNotNull(tag, `${sel} is drawn`);
+                    return window.getComputedStyle(tag).display !== 'none';
+                };
+                expect(shown('.kind-enemy .landmark-tag')).toBe(liveNameDrawn);
+                expect(shown('.is-boss-fought .landmark-tag')).toBe(!liveNameDrawn);
+            } finally {
+                style.remove();
+            }
+        });
     });
 });

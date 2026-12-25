@@ -1734,8 +1734,9 @@ select {
     color: color-mix(in srgb, #c83e2b 55%, var(--ink));
 }
 
-/* the boss is live on the Map: its own marker names it, so the pin steps back */
-.map-landmark.is-boss-fought .landmark-tag {
+/* the boss is live on the Map: its own marker names it, so the pin steps back, but its name goes
+ * only where the live names are drawn (the detail zoom, as for .kind-enemy above) */
+.map-stage.is-detail-zoom .map-landmark.is-boss-fought .landmark-tag {
     display: none;
 }
 
