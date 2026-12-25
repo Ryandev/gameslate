@@ -37,6 +37,21 @@ describe('PADREF-23: when is a list of 1 to 3 words, none twice', () => {
     });
 });
 
+describe('PADREF-32: four more when words', () => {
+    const when = (w: string[]) => () => entry('x', [row('r', { buttons: ['A'], when: w })]);
+
+    it('takes at the right moment, on letting go, in a vehicle and flicked', () => {
+        for (const w of ['at the right moment', 'on letting go', 'in a vehicle', 'flicked'])
+            expect(when([w]), w).not.toThrow();
+        expect(when(['flicked', 'in a vehicle', 'on letting go'])).not.toThrow();
+    });
+
+    it('still refuses a word outside the list', () => {
+        for (const w of ['on the world map', 'in this form', 'just after another'])
+            expect(when([w]), w).toThrow();
+    });
+});
+
 describe('PADREF-24: buttons are pressed, with is held meanwhile', () => {
     const beak = entry('beak', [row('Beak Barge', { buttons: ['B'], with: ['Z'] })], {
         pad: 'n64',

@@ -309,3 +309,18 @@ describe('PADREF-11: the drawing is valid React SVG', () => {
         }
     });
 });
+
+describe('PADREF-32: the new when words show as written', () => {
+    it('opens a box saying each word of the row', () => {
+        const words = ['at the right moment', 'on letting go', 'in a vehicle', 'flicked'] as const;
+        const r = board([
+            entry(
+                'e',
+                words.map(w => row(`Go ${w}`, ['A'], { when: [w] })),
+            ),
+        ]);
+        tap(r, '[data-label="A"]');
+        const said = [...(box(r)?.querySelectorAll('.pad-use-when') ?? [])].map(x => x.textContent);
+        expect(said).toEqual(['At the right moment', 'On letting go', 'In a vehicle', 'Flicked']);
+    });
+});

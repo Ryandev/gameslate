@@ -100,3 +100,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-31** The drawn page is checked offline (`tools/ui-check-pad.mjs`): no two lines cross,
   no label lies over the drawing or a line, labels, rows and areas are 44 px, text 14 px, a faded
   label 4.5:1, at iPad landscape and 360 px, in both engines.
+- **PADREF-32** Four more words join PADREF-21's list, as real packs asked: at the right moment (a
+  blow, pressed as it lands), on letting go (the move acts when the button is released), in a
+  vehicle, flicked (a stick flicked, not held). A pack using one sets `minSdk` to the sdk that ships
+  it (SETTINGS-65). The box says each as written ("At the right moment").

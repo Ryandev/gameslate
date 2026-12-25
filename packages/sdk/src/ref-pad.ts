@@ -26,6 +26,10 @@ export const ROW_WHEN_WORDS = [
     'holding something',
     'at the right spot',
     'pressed in',
+    'at the right moment',
+    'on letting go',
+    'in a vehicle',
+    'flicked',
 ] as const;
 export const RowWhenSchema = z.enum(ROW_WHEN_WORDS);
 export type RowWhen = z.infer<typeof RowWhenSchema>;
