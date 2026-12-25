@@ -1,0 +1,210 @@
+/*
+ * Ref as a game manual (docs/specs/ref-manual.md, REFMAN-20 to 22). The one place the app draws
+ * pale paper (the maintainer, 2026-12-25; docs/game-skins.md): the page below the bar. The bar,
+ * the tab bar and every other tab stay dark. Our own drawing: a double rule and corner squares,
+ * made of gradients, no picture.
+ */
+
+.ref-manual {
+    --paper: #f2e9d3;
+    --paper-ink: #2a2316;
+    --paper-muted: #574c37;
+    --paper-rule: #7a6a47;
+}
+
+/* the page scrolls under the bar; the bar stays (REFMAN-20) */
+.ref-manual .p-body {
+    padding-top: 0;
+    gap: 0;
+}
+
+.ref-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: stretch;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    margin: 0 -16px 14px;
+    padding: 0 8px;
+}
+
+.ref-bar-strip {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+}
+
+.ref-bar-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.ref-bar-entry {
+    flex: none;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 14px;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    font: 600 14px var(--font-heading);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ref-bar-entry[aria-current='page'] {
+    color: var(--accent-text);
+    border-bottom-color: var(--accent);
+}
+
+.ref-logo {
+    flex: none;
+    position: relative;
+    width: 52px;
+    min-height: 44px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.ref-moon {
+    position: absolute;
+    inset: 2px 6px;
+    width: 40px;
+    height: 40px;
+}
+
+.ref-moon-disc {
+    fill: #d9cfae;
+}
+
+.ref-moon-bite {
+    fill: var(--panel-bg);
+}
+
+.ref-moon-crater {
+    fill: #b3a782;
+}
+
+.ref-logo-img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 28px;
+    height: 28px;
+    transform: translate(-50%, -50%);
+    object-fit: contain;
+}
+
+/* the page: pale paper in a frame, a heading face (REFMAN-22). Text 4.5:1 on the paper. */
+.ref-page {
+    position: relative;
+    background: var(--paper);
+    color: var(--paper-ink);
+    border: 2px solid var(--paper-rule);
+    box-shadow:
+        inset 0 0 0 6px var(--paper),
+        inset 0 0 0 7px var(--paper-rule);
+    padding: 22px 20px 26px;
+    font: 400 16px/1.55 var(--font-body);
+    /* the controls the page reuses are drawn for dark cards: give them the paper's own colours */
+    --ink: var(--paper-ink);
+    --ink-strong: #000;
+    --muted: var(--paper-muted);
+    --surface: #e8dec5;
+    --surface-subtle: #e8dec5;
+    --border: var(--paper-rule);
+    --border-subtle: #b5a77f;
+    --accent-text: #5c4310;
+}
+
+/* corner squares, drawn on the frame's rule */
+.ref-page::before,
+.ref-page::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 14px;
+    pointer-events: none;
+    background:
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 0 0 / 14px 14px no-repeat,
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 100% 0 / 14px 14px no-repeat;
+}
+
+.ref-page::before {
+    top: 0;
+}
+
+.ref-page::after {
+    bottom: 0;
+}
+
+.ref-page-heading {
+    margin: 0 0 12px;
+    font: 600 22px/1.2 var(--font-heading);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--paper-ink);
+}
+
+/* a drawn rule with a diamond under each heading */
+.ref-page-heading::after {
+    content: '';
+    display: block;
+    height: 10px;
+    margin-top: 8px;
+    background:
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 0 50% / calc(50% - 10px) 1px no-repeat,
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 100% 50% / calc(50% - 10px) 1px
+            no-repeat,
+        linear-gradient(45deg, transparent 38%, var(--paper-rule) 38% 62%, transparent 62%) 50%
+            50% / 10px 10px no-repeat,
+        linear-gradient(-45deg, transparent 38%, var(--paper-rule) 38% 62%, transparent 62%) 50%
+            50% / 10px 10px no-repeat;
+}
+
+.ref-page-body {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.ref-passage {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ref-lede {
+    margin: 0;
+    font-style: italic;
+    color: var(--paper-muted);
+}
+
+.ref-note p {
+    margin: 0 0 8px;
+}
+
+.ref-note-title {
+    margin: 0 0 4px;
+    font: 600 17px var(--font-heading);
+    letter-spacing: 0.04em;
+}
+
+.ref-page .unseen-row {
+    color: var(--paper-muted);
+}
+
+@media (min-width: 781px) {
+    .ref-page {
+        padding: 30px 40px 34px;
+    }
+}

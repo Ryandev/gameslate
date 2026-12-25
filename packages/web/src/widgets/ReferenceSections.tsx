@@ -134,13 +134,13 @@ function entryView(
     );
 }
 
-interface EntryView {
+export interface EntryView {
     entry: ReferenceEntry;
     locked: boolean;
     view: SpoilerView;
 }
 
-function sectionViews(
+export function sectionViews(
     scope: SpoilerScope,
     section: ReferenceSection,
     state: GameState | null,
@@ -155,7 +155,7 @@ function sectionViews(
 }
 
 /* a slot grid keeps every slot in its place, one left out blank (QUEST-06) */
-const listedViews = (section: ReferenceSection, views: EntryView[]) =>
+export const listedViews = (section: ReferenceSection, views: EntryView[]) =>
     section.slots ? views : views.filter(v => v.view !== 'withheld');
 
 /* with no state read, nothing is known to be locked: say nothing (fail-loud) */
