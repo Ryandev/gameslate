@@ -310,7 +310,13 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **When a hint correction disagrees with the game's code, the code wins.** A reviewer said MM's
   barn defence starts at 2 AM; the invasion actor runs from `CLOCK_TIME(2, 30)`. Check timings and
   rewards in the decomp (the Oceanside Spider House's wallet is chosen by the day it's paid out),
-  then name a walkthrough that agrees (2026-12-05).
+  then name a walkthrough that agrees (2026-12-05). A giver's hours are the door's as well as theirs:
+  read the door's own schedule too. Majora's Mask's Madame Aroma is in the Milk Bar until late, but
+  from 10 PM its door wants Romani's Mask (2026-12-25).
+- **Check a text that places something against the room it is in,** read from the game's files (its
+  chest, enemy or pin), never by searching your texts for floor words. Why: such a search passed
+  "in the deepest pit" for the Lens of Truth, whose chest is level with the well's way in
+  (2026-12-25).
 - **Write a Ref panel's rules from the game's code, and check the instructions in the ROM.** With
   the guides behind bot walls, Bomberman Hero's pickup panel came from its pickup routine instead:
   one `switch` on the touched object's type (a jump table of 25 cases) says what every pickup
