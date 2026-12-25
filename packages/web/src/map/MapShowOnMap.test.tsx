@@ -60,7 +60,13 @@ const manifest: GameManifest = {
     items: {},
 };
 const here = state({ locationId: 'save_room' });
-const api: { show: () => void; tab: (panel: 'map' | 'missions') => void } = {
+const api: {
+    show: () => void;
+    tab: (panel: 'map' | 'missions') => void;
+    /** the spotlight is not given to the Map, so only the floor asked for can choose the floor */
+    unlit: boolean;
+} = {
+    unlit: false,
     show: () => undefined,
     tab: () => undefined,
 };
@@ -102,7 +108,7 @@ function Harness() {
                 locationId: 'save_room',
                 mapConfig: manifest.locations['save_room']?.map ?? labMap(),
                 gameState: here,
-                spotlight: live.spotlight,
+                spotlight: api.unlit ? undefined : live.spotlight,
                 followMemo: memo,
                 ...viewedProps,
             })}
@@ -114,6 +120,7 @@ const settle = () => act(() => new Promise<void>(done => setTimeout(done, 40)));
 
 describe('Show on map through the real Map panel', () => {
     beforeEach(() => {
+        api.unlit = false;
         vi.stubGlobal('WebSocket', EchoSocket);
         vi.stubGlobal(
             'fetch',
@@ -176,5 +183,15 @@ describe('Show on map through the real Map panel', () => {
         r.click(r.container.querySelector<HTMLElement>('.map-viewing') ?? undefined);
         await settle();
         expect(following(r)).toBe(true);
+    });
+
+    it('ITEMS-76: with no player position the Whole map is the first floor; the Map opens on the Local one that holds the pin, with no spotlight to move it', async () => {
+        api.unlit = true;
+        const r = render(<Harness />);
+        act(() => api.tab('missions'));
+        act(() => api.show());
+        await settle();
+        expect(r.container.querySelector('.fl-btn.active')?.textContent).toBe('local');
+        expect(r.container.querySelector('.map-landmark')?.textContent).toContain('Lesser Demon');
     });
 });
