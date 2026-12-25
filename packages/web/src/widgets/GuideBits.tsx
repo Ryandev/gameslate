@@ -149,7 +149,7 @@ export function NeedsLine(props: NeedsProps) {
     );
 }
 
-/** Route to the pin when it's on this map; else name the area it's in. */
+/** Route to the pin when it's on this map; open its area's map when that may be opened; else name the area. */
 export function PinAction({
     guide,
     pinId,
@@ -170,6 +170,15 @@ export function PinAction({
     }
     /* here, but not on this map (not built, or not extracted): pointing at where they stand helps no one */
     if (!locationId || guide.isHere(locationId)) return null;
+    /* ITEMS-75: another area the player may open, with the pin on its map: the button opens it */
+    const open = guide.otherArea?.(pinId, locationId);
+    if (open) {
+        return (
+            <button type="button" className="guide-act" onClick={open}>
+                <IconRoute size={13} /> Show on map
+            </button>
+        );
+    }
     const where = guide.locationName(locationId);
     return where ? <span className="guide-where">On the map in {where}</span> : null;
 }

@@ -272,10 +272,20 @@
   readout place it there whether or not the walk graphs have loaded. A map the row opens shows
   that floor; a map already open (a second screen) keeps the player's floor and says where the
   route goes by its tags (MAP-13). _(#277)_
-- _ITEMS-52 (not built: the map draws only the place the player is in, so a row whose pin is in
-  another place can say where, ITEMS-50, but not open it) A row whose pin is in a place the
-  player isn't in opens the map on that place, with the pin selected, wherever the player is.
-  (#277, "wherever the player is")_
+- **ITEMS-75** A walkthrough or NEXT step, Ref entry or checklist row whose pin is on the map of
+  another place (a place the grey text "On the map in <place>", ITEMS-50, would name, whether or
+  not the player has been there) shows a "Show on map" button in its place. A place with no map,
+  or no pin of that id on its map, keeps the grey text and has no button. _(#565 item 4, #289:
+  ITEMS-52 built; the lead's decision, awaiting the maintainer's)_
+- **ITEMS-76** The button opens the Map on that place, on the floor that holds the pin (not the
+  map's first), with the pin centred and highlighted (the spotlight, MAP-13) and the highlight
+  staying lit, whatever place the player is in, as a tab for that place (MAP-310), and draws no route; no message that clears the
+  player's own route or spotlight is sent to other screens, since the daemon's echo of one would
+  put the highlight out. What the Map draws of that place follows the spoiler setting as always
+  (unexplored rooms grey, "?" pins). The same button on a pin of the player's own map is
+  unchanged (ITEMS-48). _(#565 item 4)_
+- **ITEMS-77** The place's map is read for the place it is: its pins, floors and objectives,
+  not the player's. _(#565 item 4)_
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out
   (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a

@@ -3,6 +3,7 @@ import { levelAbove, type MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { IconClose, IconCompass, IconLayers, IconLocate, IconPin, IconSliders } from '../icons.js';
 import { MAP_MODE_LABEL, nextMode, type MapMode } from './map-mode.js';
+import { MapViewedTabs } from './MapViewedTabs.js';
 import { MapFloorPicker } from './MapFloorPicker.js';
 import { PlaceCaption } from '../panels/PlaceCaption.js';
 import type { Place } from '../app-props.js';
@@ -156,6 +157,17 @@ export function CameraTools(props: CameraToolsProps) {
     );
 }
 
+/** Where the place's tab replaces the name plate under floor buttons, the plate's room stays, so
+ * nothing under the bar moves (MAP-310). */
+function PlateRoomKept({ viewed }: { viewed: Place['viewed'] }) {
+    if (!viewed || viewed.tabs.length < 2) return null;
+    return (
+        <div className="map-place-row" aria-hidden="true">
+            <span className="map-place-caption is-ghost">M</span>
+        </div>
+    );
+}
+
 /** Floor tabs, Note and Nudge; in single-panel mode also the panel options and settings. */
 export function MapTopBar(props: {
     floors: readonly MapLayer[];
@@ -171,17 +183,19 @@ export function MapTopBar(props: {
     /** the bars that go under the area name, in the bar's own column (MAP-130) */
     children?: ReactNode;
 }) {
-    const hasFloorButtons = props.floors.length > 1;
+    const hasFloorButtons = props.floors.length > 1 || props.place.viewed !== undefined;
     /* the level above the floor shown, where the pack gives levels and the buttons are there to sit
      * over it (MAP-37); else the place's own name, a lone floor's only name on the map */
     const shown = props.floors.find(f => f.id === props.activeFloorId);
     const captionTitle = (hasFloorButtons && shown && levelAbove(shown)) || props.place.title;
     const placeCaption = <PlaceCaption title={captionTitle} />;
+    const { viewed } = props.place;
     return (
         <div className={`map-bar-top ${hasFloorButtons ? '' : 'has-place-in-corner'}`}>
             <div className="map-floors-and-place">
                 {/* one floor switches nothing: its button only repeated the place (MAP-06) */}
-                {hasFloorButtons && (
+                {viewed && <MapViewedTabs title={props.place.title} viewed={viewed} />}
+                {hasFloorButtons && !viewed && (
                     <MapFloorPicker
                         floors={props.floors}
                         activeFloorId={props.activeFloorId}
@@ -225,7 +239,8 @@ export function MapTopBar(props: {
             </div>
             {/* under the floor buttons, its own row the whole width: beside the tools a phone had
              * no room for both */}
-            {hasFloorButtons && <div className="map-place-row">{placeCaption}</div>}
+            {hasFloorButtons && !viewed && <div className="map-place-row">{placeCaption}</div>}
+            <PlateRoomKept viewed={viewed} />
             {props.children}
         </div>
     );
