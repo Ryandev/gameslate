@@ -3,7 +3,8 @@ import type { CustomMapPin, MapLandmark, PinDoneWord, PlacedActor } from '@games
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
-import { hurtFill } from './enemyHealth.js';
+import { barFill } from './enemyHealth.js';
+import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
@@ -130,12 +131,12 @@ export function LiveActorPin(props: {
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
     const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
-    /* only an enemy's health is drawn: an NPC carries none (MAP-120) */
-    const fill = kind === 'enemy' ? hurtFill(actor.health) : null;
+    /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
+    const fill = kind === 'enemy' ? barFill(actor.health) : null;
     return (
         <button
             type="button"
-            className={`map-landmark ${look.className} has-token`}
+            className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}${actor.boss ? ' is-boss' : ''}`}
             style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
             title={`${actor.label} (${look.title})`}
             onClick={e =>
@@ -172,12 +173,11 @@ export function LiveActorPin(props: {
                     )}
                 </GlyphToken>
             )}
-            {fill !== null && (
-                <span className="enemy-health" aria-hidden="true" data-testid="enemy-health">
-                    <span className="enemy-health-fill" style={{ width: `${fill * 100}%` }} />
-                </span>
-            )}
-            <span className="landmark-tag">{actor.label}</span>
+            {fill !== null && <EnemyBar fill={fill} className="is-under-pin" />}
+            <span className="landmark-tag">
+                {actor.label}
+                {fill !== null && <EnemyBar fill={fill} />}
+            </span>
         </button>
     );
 }

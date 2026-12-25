@@ -4558,59 +4558,6 @@ select {
     background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 
-.boss-bars {
-    width: 100%;
-    max-width: 640px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-/* readable at arm's length: name 16 px or more, bar 12 px or more (MAP-121); one row a boss (MAP-130) */
-.boss-bar {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(48px, 1fr) auto;
-    align-items: center;
-    column-gap: 10px;
-    padding: 5px 12px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    border: 1px solid var(--border);
-    color: var(--ink);
-}
-
-.boss-bar-name {
-    min-width: 0;
-    font-size: 18px;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.boss-bar-amount {
-    font-size: 16px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    /* with no bar the amount takes the rest of the row, at its end */
-    grid-column: -2 / -1;
-    justify-self: end;
-}
-
-.boss-bar-track {
-    height: 12px;
-    border-radius: 6px;
-    background: var(--surface-subtle);
-    overflow: hidden;
-}
-
-.boss-bar-fill {
-    display: block;
-    height: 100%;
-    background: #c4495d;
-}
-
 /* The chips above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
 .actor-filters {
     display: flex;
@@ -4664,16 +4611,19 @@ select {
     outline-offset: 2px;
 }
 
-/* A hurt enemy's thin bar under its pin (MAP-120) */
+/* An enemy's small health bar (MAP-301): in its name label, and under its pin where the name is
+ * hidden. 8 px with its 1 px dark edge (6 px of bar), 28 px or more wide, readable over the map
+ * (MAP-302): the track is light and the edge dark, whatever the theme. */
 .enemy-health {
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 2px);
-    width: 28px;
-    height: 4px;
-    transform: translateX(-50%);
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--ink) 35%, var(--surface));
+    display: block;
+    box-sizing: border-box;
+    min-width: 28px;
+    width: 100%;
+    height: 8px;
+    margin-top: 2px;
+    border: 1px solid #1c1a17;
+    border-radius: 4px;
+    background: #f1ece4;
     overflow: hidden;
     pointer-events: none;
 }
@@ -4682,6 +4632,68 @@ select {
     display: block;
     height: 100%;
     background: #c4495d;
+}
+
+.enemy-health.is-under-pin {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 2px);
+    width: 28px;
+    margin-top: 0;
+    transform: translateX(-50%);
+}
+
+/* the name is hidden (no free side, or the overview zoom): the bar goes under the pin */
+.map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) .enemy-health.is-under-pin,
+.map-stage:not(.is-detail-zoom)
+    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .enemy-health.is-under-pin {
+    display: block;
+}
+
+/* over the other pins, the groups' numbers (4) and the player's arrow (5); a boss over them all */
+.map-landmark.has-health-bar {
+    z-index: 6;
+}
+
+.map-landmark.is-boss {
+    z-index: 7;
+}
+
+/* in the tapped enemy's card (MAP-303): the bar, the amounts as read, and what became of it */
+.spot-enemy-bar {
+    display: grid;
+    grid-template-columns: minmax(48px, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+    margin: 6px 0;
+}
+
+.spot-enemy-meter {
+    display: block;
+}
+
+.spot-enemy-meter .enemy-health.is-card {
+    height: 10px;
+    margin-top: 0;
+    border-radius: 5px;
+}
+
+.spot-enemy-amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.spot-enemy-status {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.spot-enemy-bar.is-gone .enemy-health {
+    opacity: 0.45;
 }
 
 /* The once-per-origin offer to move from an IP address to the .local name (hostSwitch.ts): at the

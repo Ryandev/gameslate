@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '@gameslate/sdk';
 import { levelProgressFor } from './levelProgress.js';
-import { hurtFill, bossesInFight, fillOf } from './map/enemyHealth.js';
+import { barFill, fillOf } from './map/enemyHealth.js';
 
 const state = (counters: Record<string, number>): GameState =>
     ({ counters }) as unknown as GameState;
@@ -88,32 +88,21 @@ describe('levelProgressFor (MAP-123)', () => {
     });
 });
 
-describe('enemy health (MAP-120, MAP-121)', () => {
-    it('MAP-120: a bar only for a hurt enemy with a known full amount', () => {
-        expect(hurtFill({ left: 25, full: 100 })).toBe(0.25);
-        expect(hurtFill({ left: 0, full: 100 })).toBe(0);
-        expect(hurtFill({ left: 100, full: 100 })).toBeNull();
-        expect(hurtFill({ left: 40 })).toBeNull();
-        expect(hurtFill(undefined)).toBeNull();
+describe('enemy health (MAP-301)', () => {
+    it('MAP-301: a bar for an enemy with a known full amount, full at full health', () => {
+        expect(barFill({ left: 25, full: 100 })).toBe(0.25);
+        expect(barFill({ left: 0, full: 100 })).toBe(0);
+        expect(barFill({ left: 100, full: 100 })).toBe(1);
+        expect(barFill({ left: 40 })).toBeNull();
+        expect(barFill(undefined)).toBeNull();
     });
 
-    it('MAP-120: a fill never passes either end, and none without a usable full amount', () => {
+    it('MAP-301: a fill never passes either end, and none without a usable full amount', () => {
         expect(fillOf(150, 100)).toBe(1);
         expect(fillOf(-5, 100)).toBe(0);
         expect(fillOf(50, 100)).toBe(0.5);
         expect(fillOf(5, 0)).toBeNull();
         expect(fillOf(5, -10)).toBeNull();
         expect(fillOf(5, undefined)).toBeNull();
-    });
-
-    it('MAP-121: a boss is in its fight once its health is read', () => {
-        const base = { label: 'x', x: 0, y: 0, z: 0 };
-        const list = [
-            { ...base, id: 'a', boss: true as const, health: { left: 1 } },
-            { ...base, id: 'b', boss: true as const },
-            { ...base, id: 'c', health: { left: 1, full: 2 } },
-        ];
-        expect(bossesInFight(list).map(e => e.id)).toEqual(['a']);
-        expect(bossesInFight(undefined)).toEqual([]);
     });
 });

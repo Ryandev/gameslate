@@ -19,6 +19,7 @@ import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
+import { cardEnemies } from './enemyHealth.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
 import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
@@ -231,6 +232,7 @@ export function MapPopoverLayer({
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
+                    enemies={cardEnemies(gameState, p.mapOptions)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
                     pinCategories={p.pinCategories}

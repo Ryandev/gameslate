@@ -7,6 +7,7 @@ import type { MapPanelProps, SpotHintPayload } from './map-types.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { RevealButton, UnseenMark } from '../widgets/Spoilers.js';
 import { ActorFactsCard } from '../widgets/ActorFactsCard.js';
+import { EnemyCardBar } from './EnemyCardBar.js';
 
 /*
  * The card that opens when a map pin (or the nudge highlight) is tapped: its hint, a second hint
@@ -35,6 +36,8 @@ export interface SpotPopoverProps extends Pick<
     setNoteDraft: Dispatch<SetStateAction<NoteDraft | null>>;
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
     gameState: GameState | null;
+    /** the live enemies the card's bar follows (MAP-303); absent with "Health bars" off */
+    enemies?: GameState['enemies'];
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     /** the pack's pin categories: one may name what the game's own tick is called (MAP-48) */
@@ -181,6 +184,7 @@ function SpotBody(props: SpotPopoverProps) {
     return (
         <div className="spot-body">
             {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
+            {!spotCard.aiReply && <EnemyCardBar spot={spotCard} enemies={props.enemies} />}
             {!spotCard.aiReply && props.heldContext && (
                 <div
                     className="unseen-row spot-held-context"
