@@ -137,7 +137,7 @@ own (native) memory, so a pack could place only what happens to note its positio
 - **MONO-23** Each object that stands somewhere says whether it is switched on with all its parents,
   whether it is enabled if it is a renderer, that it isn't one if it isn't, and a sprite's alpha.
 - **MONO-24** None of it is guessed. A core that says nothing of it, a read that fails, a byte that is
-  neither on nor off (the engine is working it out) and an alpha that is no number are `unknown` (`null`
+  neither on nor off (the engine has not worked it out) and an alpha that is no number are `unknown` (`null`
   for alpha), and cost neither the place nor another object's answer. An object destroyed while it was
   read is `unread`.
 - **MONO-25** It takes at most four reads an object and three crossings a call. Places come first:
@@ -284,7 +284,7 @@ programs).
 
   | What crosses | From, to | Who controls it |
   |---|---|---|
-  | The layout's numbers: 12 for places, 16 for what can be seen | core to plugin | the core: constants, the same for every player |
+  | The layout's numbers: 12 for places, 15 for what can be seen | core to plugin | the core: constants, the same for every player |
   | The reason for none | core to plugin | the core's words, a file name from the core's list, a build id |
 
   The plugin's log can gain one fixed line of the core's ("waiting for UnityPlayer.so to be readable"); nothing goes to a report or off the PC by it. The places are the game's own numbers,
@@ -323,6 +323,8 @@ programs).
   tables are taken for one. A renderer is looked for only at the address asked for: searching an
   object's other components, or its children, would cost reads for each and could pick the wrong picture.
 - **`seen` has not been watched in a running game yet**: it is held by the engine's own code (MONO-19).
+  The first run also counts the `unknown`s: where the engine's code was read, it works `active` out again
+  as soon as it resets it, but not every place that resets it was read.
 - **Not built:** a GameObject's own address (ask for one of its components), rotations, and what a UI element's place means on screen.
 - **Not built:** structs by name, Windows and Proton games (a PE library), IL2CPP
   games (no Mono), and Unity's newer Mono (`libmonobdwgc-2.0.so`), which is recognised and refused

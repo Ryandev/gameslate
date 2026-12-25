@@ -56,7 +56,7 @@ export type UnityNative = z.infer<typeof UnityNativeSchema>;
 
 /**
  * What the engine says of whether an object can be seen. `unknown` is neither: a read failed, the
- * engine was working it out, or the core says nothing of it. All of it is as the game set it:
+ * engine had not worked it out, or the core says nothing of it; it may last. All of it is as the game set it:
  * nothing here says that the object is on the screen, or in front of another.
  */
 export interface UnitySeen {
@@ -141,7 +141,7 @@ interface Ask {
 const isSame = (a: Bytes | null, b: Bytes): boolean =>
     a !== null && a.data.every((byte, i) => byte === b.data[i]);
 
-/* the engine writes 0 or 1; any other byte is no answer (0xff: it is working it out) */
+/* the engine writes 0 or 1; any other byte is no answer (0xff: not worked out) */
 function switchOf(byte: number): 'on' | 'off' | 'unknown' {
     if (byte === 1) return 'on';
     return byte === 0 ? 'off' : 'unknown';
