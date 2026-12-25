@@ -184,6 +184,10 @@
   greyed as an empty count. _(gameslate-ps1's
   Symphony of the Night, 2026-12-17: its Map % cell, moved to a percent of tenths, would have read
   "2006")_
+- **ITEMS-75** A `duration` of an hour or more reads in hours, "7h 29m 03s", on the Items card,
+  the counter row and in chip text (`{counter:id}`); the milliseconds are left off, since they
+  are noise at that length. Under an hour keeps 1'23"456 (ITEMS-38), and a time below zero keeps
+  its sign (ITEMS-40: -2h 00m 00s). _(#565, item 7: "449'03\"200" for about 7.5 hours)_
 - **ITEMS-39** The counter row's "Pack error" is drawn as the Items card draws it: in the error
   colour, readable on the game's own surface (4.5:1), smaller than a count, with the pack's fault
   (which counter, which value) on hover and on a line under it (ITEMS-46).
