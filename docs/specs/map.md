@@ -846,3 +846,28 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   does not come back when they leave it again), and leaving the Map for another panel (Follow as it was):
   coming back opens on the player's own place as usual, Local map. A new game clears it.
   _(#565 item 4)_
+- **MAP-312** A way to another floor is marked on the Map without a route. Wherever the shown
+  floor's walk data has a link to another floor (a door, stairs, a lift or a drop), a small tag sits
+  at its place: an arrow (↑ up, ↓ down, ⤓ for a drop, none when the two floors are level) and "To
+  <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the two
+  areas' heights. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
+  adds "· needs <what>" as MAP-13's tag does. A place whose walk data isn't loaded, or whose floors
+  have no such link, shows none. Nothing about it is written in a plugin. _(#596, the maintainer,
+  2026-12-25: "nothing on the map says go through this door to get to 2F")_
+- **MAP-313** A drop is marked on the floor the player falls from only: the floor they land on
+  doesn't offer it as a way up. Ways to the same floor, in the same direction, that need the same
+  thing and lie within `EXIT_MERGE_METRES` (4 m, times the game's units per metre) of one another,
+  one chaining to the next, are ONE tag, at their middle, so a row of holes doesn't crowd the pins;
+  4 m exactly merges, a hair more doesn't. A way the route's own tag (MAP-13) already marks, to the
+  same floor within that distance, gets no second tag. _(#596)_
+- **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
+  to a floor the level withholds from the list (the floors shown and the player's own are never
+  withheld). A link names no map cell, so a room not explored (MAP-99) leaves its tag as it is:
+  unknown is never "not explored". _(#596)_
+- **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
+  comes out, at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
+  on where the route arrives, or for "From <floor>" on the way's own place), and follows the player's
+  floor again once they reach it. _(#596; MAP-13 showed the floor but didn't centre)_
+- **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
+  off and saved on the device like the others, offered only where the place has more than one
+  floor. Off, no MAP-312 tag is drawn; a route's own tags (MAP-13) stay. _(#596)_

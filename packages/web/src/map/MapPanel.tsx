@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react';
+import { useFloorTags } from '../hooks/useFloorTags.js';
 import { routeDestination, waypointLayer } from './map-focus.js';
 import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
@@ -137,9 +138,8 @@ export function MapPanel(p: MapPanelProps) {
         }
     };
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el };
-    /* back to following the player's floor when it's theirs */
     const zoomKeys = useZoomKeysA11y();
-    const showFloor = (id: string) => layer.setManualLayerId(id === playerLayer.id ? null : id);
+    const floorTags = useFloorTags(p, { layer, routing, v });
 
     return (
         <div className="fm-map-panel">
@@ -153,11 +153,7 @@ export function MapPanel(p: MapPanelProps) {
                 {zoomKeys.hint}
                 <MapChromeLayer {...parts} {...layer} />
                 <MapPopoverLayer {...parts} nav={routing.nav} canPass={routing.canPass} />
-                <MapViewport
-                    {...parts}
-                    floorChanges={routing.floorChanges}
-                    onShowFloor={showFloor}
-                />
+                <MapViewport {...parts} floorTags={floorTags} />
                 <MapBottomBar
                     {...parts}
                     bannerLabel={bannerLabelFor(p)}

@@ -792,7 +792,8 @@ select {
 }
 
 /* where a route changes floor, at the stairs or door (MAP-13) */
-.map-floor-tag {
+.map-floor-tag,
+.map-floor-exit {
     position: absolute;
     transform: translate(-50%, -50%);
     z-index: 4;
@@ -801,8 +802,21 @@ select {
     cursor: pointer;
 }
 
+/* a way to another floor with no route (MAP-312): smaller and quieter than the route's tag */
+.map-floor-exit {
+    z-index: 3;
+    padding: 3px 8px;
+    gap: 5px;
+    font-size: 11.5px;
+}
+
+.map-floor-exit-arrow {
+    font-weight: 700;
+}
+
 /* a tap target of 44 px around the tag, however small it's drawn */
-.map-floor-tag::after {
+.map-floor-tag::after,
+.map-floor-exit::after {
     content: '';
     position: absolute;
     inset: -8px;

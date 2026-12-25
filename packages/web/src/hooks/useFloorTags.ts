@@ -1,0 +1,49 @@
+import { guardNotNull, type MapLayer } from '@gameslate/sdk';
+import { floorExitsToMark } from '../nav/floorExits.js';
+import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
+import type { MapPanelProps } from '../map/map-types.js';
+import type { useMapLayer } from './useMapLayer.js';
+import type { useMapRouting } from './useMapRouting.js';
+import type { useMapView } from './useMapView.js';
+
+/* Tapping a floor tag centres the map at least this zoomed in, as a tap on the route banner does. */
+export const FLOOR_TAG_FOCUS_ZOOM = 2.05;
+
+/**
+ * The tags that lead to another floor: the ways off the shown floor, as the level lets the player
+ * see them and the switch allows (MAP-312 to MAP-314, MAP-316), and what tapping any tag does:
+ * show its floor, centred on where it comes out (MAP-315).
+ */
+export function useFloorTags(
+    p: Pick<MapPanelProps, 'mapConfig' | 'mapOptions' | 'unitsPerMeter'>,
+    {
+        layer,
+        routing,
+        v,
+    }: {
+        layer: ReturnType<typeof useMapLayer>;
+        routing: ReturnType<typeof useMapRouting>;
+        v: ReturnType<typeof useMapView>;
+    },
+): FloorTags {
+    const { activeLayer, playerLayer } = layer;
+    const exits =
+        p.mapOptions.showFloorExits === false
+            ? []
+            : floorExitsToMark({
+                  nav: routing.nav,
+                  layerId: activeLayer.id,
+                  canPass: routing.canPass,
+                  drawn: layer.floors.map((f: MapLayer) => f.id),
+                  unitsPerMeter: p.unitsPerMeter,
+                  routeChanges: routing.floorChanges,
+              });
+    /* back to following the player's floor when it's theirs */
+    const onShowFloor = ({ floor, focus }: ShowFloor) => {
+        const target = p.mapConfig.layers.find(l => l.id === floor);
+        guardNotNull(target, `a floor tag names "${floor}", which the map doesn't have`);
+        layer.setManualLayerId(floor === playerLayer.id ? null : floor);
+        v.centerCameraOnWorld({ world: focus, layer: target }, FLOOR_TAG_FOCUS_ZOOM);
+    };
+    return { changes: routing.floorChanges, exits, onShowFloor };
+}
