@@ -25,6 +25,8 @@ const SavedMapOptionsSchema = z
         hideCompleted: optBool,
         showWalkedTrail: optBool,
         showPlaceNames: optBool,
+        showHealthBars: optBool,
+        showLevelBar: optBool,
         groupPinsBelowZoom: z
             .number()
             .min(GROUP_BELOW_ZOOM.min)
@@ -66,6 +68,8 @@ export function activePanelFromSaved(saved: string | null): PanelId {
     return PANEL_ORDER.find(p => p === saved) ?? 'map';
 }
 
+const onUnlessOff = (saved: boolean | undefined) => saved ?? true;
+
 export function mapOptionsFromSaved(raw: unknown): MapOptions {
     const saved = SavedMapOptionsSchema.parse(raw);
     return {
@@ -80,6 +84,8 @@ export function mapOptionsFromSaved(raw: unknown): MapOptions {
         hideCompleted: saved.hideCompleted ?? false,
         showWalkedTrail: saved.showWalkedTrail ?? true,
         showPlaceNames: saved.showPlaceNames ?? true,
+        showHealthBars: onUnlessOff(saved.showHealthBars),
+        showLevelBar: onUnlessOff(saved.showLevelBar),
         groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
         ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),
         ...(saved.cellsLeft ? { cellsLeft: saved.cellsLeft } : {}),

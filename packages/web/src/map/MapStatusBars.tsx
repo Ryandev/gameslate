@@ -4,7 +4,7 @@ import { levelProgressFor } from '../levelProgress.js';
 import { LevelBar } from '../widgets/LevelBar.js';
 import { BossBars } from './BossBar.js';
 import { bossesInFight } from './enemyHealth.js';
-import type { MapPanelProps } from './map-types.js';
+import type { MapOptions, MapPanelProps } from './map-types.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 
 /* Under the Map's top row: a boss's named bar while its fight is on (MAP-121) and the level bar
@@ -12,20 +12,23 @@ import { useSpoilers } from '../widgets/Spoilers.js';
 export function MapStatusBars({
     p,
 }: {
-    p: Pick<MapPanelProps, 'catalogue' | 'gameState' | 'actorNotes' | 'mapConfig'>;
+    p: Pick<MapPanelProps, 'catalogue' | 'gameState' | 'actorNotes' | 'mapConfig'> & {
+        mapOptions?: Pick<MapOptions, 'showHealthBars' | 'showLevelBar'>;
+    };
 }) {
-    const level = levelProgressFor(p.catalogue, p.gameState);
+    const level =
+        p.mapOptions?.showLevelBar === false ? null : levelProgressFor(p.catalogue, p.gameState);
     const { level: spoilerLevel } = useSpoilers().scope;
     const enemies = p.gameState?.enemies;
     logUnnamedCells(enemies, p.mapConfig.layers);
     const drawn = enemies
         ? actorsInDrawnCells(enemies, p.mapConfig.layers, p.gameState, spoilerLevel)
         : undefined;
-    const inFight = bossesInFight(drawn).length > 0;
+    const inFight = p.mapOptions?.showHealthBars !== false && bossesInFight(drawn).length > 0;
     if (!level && !inFight) return null;
     return (
         <div className="map-status-bars">
-            <BossBars enemies={drawn} />
+            {inFight && <BossBars enemies={drawn} />}
             {level && <LevelBar progress={level} className="map-level-bar" />}
         </div>
     );
