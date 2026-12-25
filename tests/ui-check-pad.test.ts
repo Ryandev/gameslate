@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { padPageProblems, padUnseen } from '../tools/ui-check-pad.mjs';
+import { PAD_DEMO_GAMES, padMissed, padPageProblems, padUnseen } from '../tools/ui-check-pad.mjs';
 
 const box = (x: number, y: number, w = 100, h = 60) => ({ x, y, w, h });
 const base = {
@@ -136,5 +136,18 @@ describe('PADREF-31: padPageProblems (the drawn page check)', () => {
     it('PADREF-02: names a faded label under 4.5:1', () => {
         const faded = { fg: 'rgb(60, 60, 55)', bg: 'rgb(31, 32, 28)' };
         expect(padPageProblems({ ...base, faded })[0]).toContain('faded text');
+    });
+});
+
+describe('PADREF-83: the demo fails when a pad-bearing pack draws no pad', () => {
+    it('lists both games of the pinned Ship of Harkinian pack, whose Ref names a pad', () => {
+        expect([...PAD_DEMO_GAMES].sort()).toEqual(['2ship2harkinian', 'ship-of-harkinian']);
+    });
+
+    it('fails a full run in which no pad was drawn, naming each game, and excuses a partial run', () => {
+        const missed = padMissed(undefined);
+        expect(missed).toHaveLength(2);
+        expect(missed.join('|')).toContain('ship-of-harkinian');
+        expect(padMissed('ship-of-harkinian')).toEqual([]);
     });
 });

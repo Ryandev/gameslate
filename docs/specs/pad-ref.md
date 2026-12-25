@@ -255,3 +255,7 @@ views), so a manual's Controls page embeds it as it is.
   presses the D-pad by itself, 0.39.0, PADREF-66 and 67) draws that direction as its arrow in
   place of the plain D-pad and is said "D-pad down"; the line under the use is kept then, since the
   arrow is not what it repeats. A D-pad with no direction is as it was. _(the lead's review of #605: Duck)_
+- **PADREF-83** The demo's pad check lists the games whose packs name a pad (both games of the
+  pinned Ship of Harkinian pack), and a full `yarn ui:demo` fails when one of them drew no pad,
+  naming it: the check cannot pass with no pad drawn at all. A run over some games is excused, and the
+  message says what was seen. _(the lead's review of #605)_
