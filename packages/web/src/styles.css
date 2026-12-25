@@ -5565,6 +5565,13 @@ select {
     font-size: 13px;
     color: var(--muted);
 }
+/* SPOILERS-47: a row that is also a card (.ref-acc, a chapter under "Still ahead") takes the
+ * page's gold gradient on a gold page, and "Not seen yet" and its "?" in the muted ink read about
+ * 1.3:1 on it: it keeps its dark plate, as every item on the gold does (THEME-02) */
+[data-frame='page'] .unseen-row {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+}
 .collect-group.is-unseen {
     display: flex;
     flex-direction: column;
