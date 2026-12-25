@@ -39,6 +39,7 @@ describe('iconUse', () => {
             counters: { hp: 'heart' },
             items: { sword: 'sword_icon' },
             referenceEntries: {},
+            manual: {},
             heldCells: {},
             pins: {},
         });
@@ -164,5 +165,38 @@ describe("QUEST-08: a Ref entry's icon", () => {
             },
         };
         expect(iconUse(pack).referenceEntries).toEqual({ 'sec/gs': 'gs_token' });
+    });
+});
+
+describe('REFMAN-18: the manual names pictures of the game', () => {
+    it('counts the logo, a picture and a callout icon, by where they are', () => {
+        const pack: PackData = {
+            ...bare,
+            catalogue: {
+                ...bare.catalogue,
+                manual: {
+                    logo: 'moon',
+                    sections: [
+                        {
+                            id: 'hud',
+                            title: 'On screen',
+                            kind: 'onScreen',
+                            picture: 'hud_pic',
+                            callouts: [
+                                { label: 'A', text: 'a', at: [0.1, 0.1], icon: 'heart' },
+                                { label: 'B', text: 'b', at: [0.6, 0.6] },
+                            ],
+                        },
+                    ],
+                },
+            },
+        };
+        expect(iconUse(pack).manual).toEqual({
+            logo: 'moon',
+            hud: 'hud_pic',
+            'hud/1': 'heart',
+        });
+        expect(showsGamePictures(pack)).toBe(true);
+        expect(iconUse(bare).manual).toEqual({});
     });
 });

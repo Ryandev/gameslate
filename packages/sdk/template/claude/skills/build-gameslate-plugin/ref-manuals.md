@@ -316,3 +316,12 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - Take buttons from the rows' text or the repo's record. Unknown: leave the row without, never guess.
   - A row for one form or one place needs a `when` that says so, or it reads as the button's main use.
   - Characters or forms with their own moves are an entry each with its own `pad`.
+  - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
+    row), `also` (what isn't an item: "a shield in that hand"), `revealWhen` (not shown until
+    learnt) and `sequence` (the motion before the press, written for facing right).
+- **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
+  0.37.0 entry): name only sections that have something to show, in the order a player needs them.
+- **Mark an optional chapter `optional: true` and give areas `reachedWhen`** (`minSdk` 0.37.0): Next
+  passes over an errand while the story has a step left, and an existing save on a new device
+  knows the areas it has been to. Take both from flags the save keeps, and check in the decomp what
+  *sets* each: Majora's "entered the moon" flag has a name and no code that sets it.

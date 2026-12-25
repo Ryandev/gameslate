@@ -9,7 +9,7 @@ import type { Condition, EvaluationContext } from './condition.js';
 import { PackConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
 import { PadIdSchema } from './pads/index.js';
-import { padProblems, ReferenceRowSchema } from './ref-pad.js';
+import { padProblems, ReferenceRowSchema, rowNeedRefs, rowRevealSites } from './ref-pad.js';
 import type { GameState } from './types.js';
 
 /*
@@ -49,6 +49,9 @@ export const ReferenceEntrySchema = z
         /** what it's for, one use a bullet, under the Where, Needs and Reward lines */
         uses: z.array(z.string().min(1)).min(1).optional(),
         rows: z.array(ReferenceRowSchema).optional(),
+        /** the area it lives in, a few words: all a nudge says of a held-back entry, beside its
+         * silhouette (REFMAN-13, REFMAN-15) */
+        area: z.string().min(1).max(40).optional(),
         /** the pad the rows' `buttons` are on: drawn first, a line to each use (PADREF-12) */
         pad: PadIdSchema.optional(),
         /** items needed first, shown on the Needs line with their icons and owned state */
@@ -155,6 +158,9 @@ export const WalkthroughChapterSchema = z
         id: Id,
         title: z.string().min(1),
         locationId: z.string().min(1).optional(),
+        /** an errand the player may leave: the next step is taken from another chapter while any
+         * has a step to do, and from this one only after (MISSIONS-36, sdk 0.37.0) */
+        optional: z.boolean().optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: PackConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
@@ -231,6 +237,8 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
  * anything earlier in it even when the save no longer shows it (a burnt shield, an item swapped
  * for its upgrade), and one early item from a later chapter doesn't make the chapter behind.
  * Chapters done out of order (one temple before another) leave the earlier one still to do.
+ * An `optional` chapter is passed over while any other chapter has a step to do, tracked or
+ * untracked (MISSIONS-36).
  * Untracked steps are passed over while a tracked one is open: nothing says the player still has
  * them to do. With none open, the first step with no done condition after the furthest one done
  * (the game's last fights, which it never saves), marked untracked. null: nothing left after that either.
@@ -240,18 +248,30 @@ export function findNextStep(
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    for (const chapter of walkthrough.chapters) {
-        if (chapterBehind(chapter, state, ctx)) continue;
-        const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
-        if (step) return { chapter, step, tracked: true };
-    }
-    return firstUntrackedAfterFurthestDone(walkthrough, state, ctx);
+    const tracked = (optional: boolean): NextStep | null => {
+        for (const chapter of walkthrough.chapters) {
+            if ((chapter.optional === true) !== optional) continue;
+            if (chapterBehind(chapter, state, ctx)) continue;
+            const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
+            if (step) return { chapter, step, tracked: true };
+        }
+        return null;
+    };
+    /* MISSIONS-36: a tracked step, then an untracked one, in a chapter that is not optional; then
+     * the same in the optional ones */
+    return (
+        tracked(false) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, false) ??
+        tracked(true) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, true)
+    );
 }
 
 function firstUntrackedAfterFurthestDone(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
+    optional: boolean,
 ): NextStep | null {
     const all = walkthrough.chapters.flatMap(chapter =>
         chapter.steps.map(step => ({ chapter, step })),
@@ -260,8 +280,10 @@ function firstUntrackedAfterFurthestDone(
     const furthest = status.lastIndexOf('done');
     if (furthest < 0) return null;
     /* only a step with nothing to read: one whose flag is just unread now may be done already */
-    const at = all.findIndex(({ step }, i) => i > furthest && step.done === undefined);
-    const found = all[at];
+    const found = all.find(
+        ({ chapter, step }, i) =>
+            i > furthest && step.done === undefined && (chapter.optional === true) === optional,
+    );
     return found ? { ...found, tracked: false } : null;
 }
 
@@ -315,6 +337,16 @@ function filterChoiceSites(sec: ReferenceSection): Site[] {
     );
 }
 
+/* the conditions an entry holds, rows included */
+function entrySites(where: string, e: ReferenceEntry): Site[] {
+    const own: Array<[string, Condition | undefined]> = [
+        [`${where}.when`, e.when],
+        [where, e.revealWhen],
+        [`${where}.done`, e.done],
+    ];
+    return [...own.flatMap(([w, c]): Site[] => (c ? [[w, c]] : [])), ...rowRevealSites(where, e)];
+}
+
 export function guideConditionSites(
     reference: ReferenceSection[],
     walkthrough: Walkthrough | undefined,
@@ -322,11 +354,8 @@ export function guideConditionSites(
     const sites: Site[] = [];
     for (const sec of reference) {
         if (sec.when) sites.push([`reference ${sec.id}.when`, sec.when]);
-        for (const e of sec.entries) {
-            if (e.when) sites.push([`reference ${sec.id}/${e.id}.when`, e.when]);
-            if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
-            if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
-        }
+        for (const e of sec.entries)
+            for (const site of entrySites(`reference ${sec.id}/${e.id}`, e)) sites.push(site);
         for (const site of filterChoiceSites(sec)) sites.push(site);
     }
     for (const ch of walkthrough?.chapters ?? []) {
@@ -351,6 +380,7 @@ export function guideItemReferences(
             const where = `reference ${sec.id}/${e.id}`;
             if (e.item) refs.push([`${where}.item`, e.item]);
             for (const n of e.needs ?? []) refs.push([`${where}.needs`, n]);
+            for (const ref of rowNeedRefs(where, e)) refs.push(ref);
         }
     }
     for (const ch of walkthrough?.chapters ?? []) {
