@@ -2,12 +2,12 @@ import { useState } from 'react';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { rebuildDismissedKey } from '../settings/appConfig.js';
 
-/** Whether the player dismissed the toast for this game at this plugin version, on this device. */
+/** Whether the player dismissed the strip for this game at this plugin version, on this device. */
 export function rebuildDismissed(gameId: string, version: string, store: Storage): boolean {
     try {
         return store.getItem(rebuildDismissedKey(gameId)) === version;
     } catch {
-        /* Recovered: storage is unreadable (private mode), so the toast shows until dismissed. */
+        /* Recovered: storage is unreadable (private mode), so the strip shows until dismissed. */
         return false;
     }
 }
@@ -22,17 +22,18 @@ function rememberDismissed(gameId: string, version: string, store: Storage) {
 
 /**
  * SHELL-53: the game shown has maps built by older asset code than its installed plugin's
- * (MAP-17, MAP-101), said in the notification area on every tab, in the core's own words: the
+ * (MAP-17, MAP-101), said in a strip in the page flow, among the shell's banners, on every tab, in the core's own words: the
  * game's title as the pack declares it, never a version or other plugin text. It never builds;
  * Rebuild opens the cog on the plugin's card, where the game's build button is (MAP-80).
  */
-export function RebuildToast({
+export function RebuildStrip({
     gameId,
     title,
     pluginId,
     version,
     mayChange,
     onOpen,
+    hidden = false,
     store = localStorage,
 }: {
     gameId: string;
@@ -45,28 +46,30 @@ export function RebuildToast({
     /** whether this page may change plugins (PAIRING-17) */
     mayChange: boolean;
     onOpen: (pluginId: string) => void;
+    /** Settings is open (SHELL-56): not shown, and not dismissed either */
+    hidden?: boolean;
     store?: Storage;
 }) {
     const [gone, setGone] = useState<string | null>(null);
     const key = `${gameId}\n${version}`;
-    if (gone === key || rebuildDismissed(gameId, version, store)) return null;
+    if (hidden || gone === key || rebuildDismissed(gameId, version, store)) return null;
     const dismiss = () => {
         rememberDismissed(gameId, version, store);
         setGone(key);
     };
     return (
-        <div className="maps-build-toast rebuild-toast" role="status">
+        <div className="unsupported-game rebuild-strip" role="status">
             <p>
                 {title ?? 'This game'} has an update.{' '}
                 {mayChange
                     ? "Rebuild its maps to see what's new."
                     : "Its maps need rebuilding to see what's new: the main device can do it."}
             </p>
-            <div className="rebuild-toast-actions">
+            <div className="rebuild-strip-actions">
                 {mayChange && (
                     <button
                         type="button"
-                        className="text-link-btn"
+                        className="text-link-btn rebuild-strip-btn"
                         onClick={() => onOpen(pluginId)}
                     >
                         Rebuild
@@ -74,7 +77,7 @@ export function RebuildToast({
                 )}
                 <button
                     type="button"
-                    className="host-switch-close"
+                    className="host-switch-close rebuild-strip-btn"
                     aria-label="Dismiss"
                     onClick={dismiss}
                 >
@@ -85,9 +88,9 @@ export function RebuildToast({
     );
 }
 
-/** The toast over the app's model: nothing when the maps are current, none were built or the
+/** The strip over the app's model: nothing when the maps are current, none were built or the
  * plugin has no code to rebuild with (`mapsOlderBy` is null). */
-export function RebuildToastSlot({
+export function RebuildStripSlot({
     m,
     mayChange,
 }: {
@@ -96,13 +99,14 @@ export function RebuildToastSlot({
 }) {
     if (!m.gameId || !m.mapsOlderBy || !m.mapsOlderVersion) return null;
     return (
-        <RebuildToast
+        <RebuildStrip
             gameId={m.gameId}
             title={m.pack?.title ?? null}
             pluginId={m.mapsOlderBy}
             version={m.mapsOlderVersion}
             mayChange={mayChange}
             onOpen={m.shell.openPlugin}
+            hidden={m.shell.showGlobalSettings}
         />
     );
 }

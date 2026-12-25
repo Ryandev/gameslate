@@ -8,7 +8,12 @@ import { ShellBanners } from './ShellBanners.js';
 const LAUNCH = "Launch Majora's Mask through GameSlate to read it: set its launch options";
 const OTHER = 'Launch Doom through GameSlate to read it: set its launch options';
 
-function shell(consent: ConsentState | null, unsupportedGame: string | null = null) {
+function shell(
+    consent: ConsentState | null,
+    unsupportedGame: string | null = null,
+    over: Record<string, unknown> = {},
+    stream: 'streaming' | 'not-streaming' = 'not-streaming',
+) {
     const openPlugin = vi.fn();
     const m = {
         live: {
@@ -24,10 +29,11 @@ function shell(consent: ConsentState | null, unsupportedGame: string | null = nu
         pairingLink: { refused: null, dismiss: vi.fn() },
         packLoad: { error: null, pack: null, loading: false },
         assetProblems: [],
+        ...over,
     } as unknown as AppModel;
     return {
         openPlugin,
-        r: render(<ShellBanners m={m} stream="not-streaming" lastPlayed={null} mayChange />),
+        r: render(<ShellBanners m={m} stream={stream} lastPlayed={null} mayChange />),
     };
 }
 
@@ -45,5 +51,33 @@ describe('the shell banners with the first-time read prompt', () => {
         const paused = consentState({ paused: [pausedEntry()] });
         expect(shell(paused, LAUNCH).r.text()).not.toContain('Launch');
         expect(shell(paused, OTHER).r.text()).toContain(OTHER);
+    });
+});
+
+describe('the shell banners with the rebuild strip', () => {
+    it('SHELL-53: the strip sits among the banners in the page flow, beside the others and not over them', () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+        );
+        const { r } = shell(
+            null,
+            null,
+            {
+                gameId: 'cv',
+                pack: { title: 'Castlevania', buildsAssets: true },
+                mapsOlderBy: 'plug',
+                mapsOlderVersion: '0.3.0',
+                pairingLink: { refused: 'Not paired.', dismiss: vi.fn() },
+            },
+            'streaming',
+        );
+        const strip = r.container.querySelector('.rebuild-strip');
+        expect(strip).not.toBeNull();
+        expect(strip?.parentElement).toBe(
+            r.container.querySelector('.pairing-refused')?.parentElement,
+        );
+        expect(strip?.closest('.maps-build-toast')).toBeNull();
+        vi.unstubAllGlobals();
     });
 });

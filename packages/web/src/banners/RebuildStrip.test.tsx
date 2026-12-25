@@ -1,10 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
-import { RebuildToast, RebuildToastSlot } from './RebuildToast.js';
+import { RebuildStrip, RebuildStripSlot } from './RebuildStrip.js';
 
-type SlotModel = Parameters<typeof RebuildToastSlot>[0]['m'];
+type SlotModel = Parameters<typeof RebuildStripSlot>[0]['m'];
 
 const model = (over: Record<string, unknown> = {}) => {
     const openPlugin = vi.fn();
@@ -13,7 +15,7 @@ const model = (over: Record<string, unknown> = {}) => {
         pack: { title: 'Castlevania', buildsAssets: true },
         mapsOlderBy: 'plug',
         mapsOlderVersion: '0.3.0',
-        shell: { openPlugin },
+        shell: { openPlugin, showGlobalSettings: false },
         ...over,
     } as unknown as SlotModel;
     return { m, openPlugin };
@@ -27,7 +29,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
         const fetchFn = vi.fn(() => Promise.resolve(new Response(null, { status: 404 })));
         vi.stubGlobal('fetch', fetchFn);
         const { m, openPlugin } = model();
-        const t = render(<RebuildToastSlot m={m} mayChange />);
+        const t = render(<RebuildStripSlot m={m} mayChange />);
         expect(t.text()).toContain(
             "Castlevania has an update. Rebuild its maps to see what's new.",
         );
@@ -44,14 +46,14 @@ describe('the toast that says a game needs its maps rebuilt', () => {
             { mapsOlderVersion: null },
             { gameId: null },
         ]) {
-            const t = render(<RebuildToastSlot m={model(over).m} mayChange />);
+            const t = render(<RebuildStripSlot m={model(over).m} mayChange />);
             expect(t.container.innerHTML).toBe('');
             t.unmount();
         }
     });
 
     it('SHELL-53: a page that may not change plugins is told the main device can, with no Rebuild', () => {
-        const t = render(<RebuildToastSlot m={model().m} mayChange={false} />);
+        const t = render(<RebuildStripSlot m={model().m} mayChange={false} />);
         expect(t.text()).toContain('Castlevania has an update.');
         expect(t.text()).toContain('the main device can do it');
         expect(t.container.textContent).not.toMatch(/Rebuild$/);
@@ -59,29 +61,82 @@ describe('the toast that says a game needs its maps rebuilt', () => {
     });
 
     it('SHELL-55: dismissed stays dismissed for that game and version, through a reload, and returns with a new version', () => {
-        const first = render(<RebuildToastSlot m={model().m} mayChange />);
+        const first = render(<RebuildStripSlot m={model().m} mayChange />);
         act(() =>
             first.container.querySelector<HTMLButtonElement>('[aria-label=Dismiss]')?.click(),
         );
         expect(first.container.innerHTML).toBe('');
         first.unmount();
         /* a reload: a new mount reads the device's store */
-        const reloaded = render(<RebuildToastSlot m={model().m} mayChange />);
+        const reloaded = render(<RebuildStripSlot m={model().m} mayChange />);
         expect(reloaded.container.innerHTML).toBe('');
         reloaded.unmount();
-        const other = render(<RebuildToastSlot m={model({ gameId: 'other' }).m} mayChange />);
+        const other = render(<RebuildStripSlot m={model({ gameId: 'other' }).m} mayChange />);
         expect(other.text()).toContain('has an update');
         other.unmount();
         const updated = render(
-            <RebuildToastSlot m={model({ mapsOlderVersion: '0.4.0' }).m} mayChange />,
+            <RebuildStripSlot m={model({ mapsOlderVersion: '0.4.0' }).m} mayChange />,
         );
         expect(updated.text()).toContain('has an update');
     });
 
-    it('SHELL-53: it is a notice, not drawn as the failed-build toast', () => {
-        const t = render(<RebuildToastSlot m={model().m} mayChange />);
-        expect(t.container.querySelector('.is-failed')).toBeNull();
-        expect(t.container.querySelector('.rebuild-toast')).not.toBeNull();
+    it('SHELL-56: hidden while Settings is open, back when it closes, on the other pages as before', () => {
+        const on = (open: boolean) => (
+            <RebuildStripSlot
+                m={model({ shell: { openPlugin: vi.fn(), showGlobalSettings: open } }).m}
+                mayChange
+            />
+        );
+        const t = render(on(false));
+        expect(t.text()).toContain('has an update');
+        t.rerender(on(true));
+        expect(t.container.innerHTML).toBe('');
+        t.rerender(on(false));
+        expect(t.text()).toContain('has an update');
+    });
+
+    it('SHELL-56: opening Settings is not a dismissal, and a dismissed toast stays dismissed after Settings', () => {
+        const on = (open: boolean) => (
+            <RebuildStripSlot
+                m={model({ shell: { openPlugin: vi.fn(), showGlobalSettings: open } }).m}
+                mayChange
+            />
+        );
+        const t = render(on(false));
+        t.rerender(on(true));
+        t.rerender(on(false));
+        expect(localStorage.length).toBe(0);
+        act(() => t.container.querySelector<HTMLButtonElement>('[aria-label=Dismiss]')?.click());
+        t.rerender(on(true));
+        t.rerender(on(false));
+        expect(t.container.innerHTML).toBe('');
+    });
+
+    it('SHELL-53: it is a polite status strip, not drawn as a toast', () => {
+        const t = render(<RebuildStripSlot m={model().m} mayChange />);
+        expect(t.container.querySelector('.is-failed, .maps-build-toast')).toBeNull();
+        const strip = t.container.querySelector('.rebuild-strip');
+        expect(strip?.getAttribute('role')).toBe('status');
+    });
+
+    it('SHELL-53: Rebuild and × are real buttons, reached in order by the keyboard', () => {
+        const t = render(<RebuildStripSlot m={model().m} mayChange />);
+        const buttons = [...t.container.querySelectorAll('button')];
+        expect(buttons.map(b => b.textContent)).toEqual(['Rebuild', '×']);
+        for (const b of buttons) expect(b.tabIndex).toBe(0);
+    });
+
+    it('SHELL-53: its style lies in the page flow and its buttons are 44px', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+        const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) =>
+            /rebuild-strip/.test(sel ?? ''),
+        );
+        expect(rules.length).toBeGreaterThan(0);
+        for (const [, sel, body] of rules)
+            expect(body, sel).not.toMatch(/position:\s*(fixed|absolute|sticky)/);
+        const buttons = rules.filter(([, sel]) => /btn|button/.test(sel ?? '')).map(r => r[2]);
+        expect(buttons.join('\n')).toMatch(/min-height:\s*44px/);
+        expect(buttons.join('\n')).toMatch(/min-width:\s*44px/);
     });
 
     it('SHELL-55: dismissing still hides it for the session when storage refuses to read or write', () => {
@@ -94,7 +149,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
             },
         } as unknown as Storage;
         const t = render(
-            <RebuildToast
+            <RebuildStrip
                 gameId="g"
                 title="G"
                 pluginId="p"
@@ -111,7 +166,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
 
     it('SHELL-53: without a pack title it says "This game"', () => {
         const t = render(
-            <RebuildToast
+            <RebuildStrip
                 gameId="g"
                 title={null}
                 pluginId="p"
