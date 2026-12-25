@@ -30,16 +30,49 @@ const BREAKAGE = `
 .map-floor-anchor[data-label-side] .map-floor-label { left: 100% !important; right: auto !important; top: 50% !important; }
 `;
 
+/** The page the harness is built from: written here, in a folder of its own that is removed after,
+ * so no .html is tracked (tests/tracked-documents.test.ts). */
+const PAGE = `<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="stylesheet" href="/fonts/fonts.css" />
+        <title>Floor tags harness</title>
+    </head>
+    <body>
+        <div id="app"></div>
+        <script type="module" src="${path.join(HARNESS, 'main.jsx')}"></script>
+    </body>
+</html>
+`;
+
 async function buildHarness(outDir, broken) {
+    /* inside the repo (its ignored .cache): the build refuses a page outside its root */
+    fs.mkdirSync(path.join(ROOT, '.cache'), { recursive: true });
+    const pageDir = fs.mkdtempSync(path.join(ROOT, '.cache', 'floor-tags-page-'));
+    fs.writeFileSync(path.join(pageDir, 'index.html'), PAGE);
+    try {
+        await buildPage(pageDir, outDir);
+    } finally {
+        fs.rmSync(pageDir, { recursive: true, force: true });
+    }
+    if (broken) breakCss(outDir);
+}
+
+async function buildPage(pageDir, outDir) {
     await build({
-        root: HARNESS,
+        root: pageDir,
         configFile: false,
         logLevel: 'error',
         publicDir: path.join(ROOT, 'packages/web/public'),
         esbuild: { jsx: 'automatic' },
         build: { outDir, emptyOutDir: true },
+        server: { fs: { allow: [ROOT] } },
     });
-    if (!broken) return;
+}
+
+function breakCss(outDir) {
     const assets = path.join(outDir, 'assets');
     fs.appendFileSync(
         path.join(
