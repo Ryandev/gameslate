@@ -163,7 +163,9 @@ function toastPage(opts: { appearsAfter: number | null; sticks?: boolean; clickE
                 log.push(`wait ${state}`);
                 if (state === 'visible') {
                     if (opts.appearsAfter !== null)
-                        return new Promise(resolve => setTimeout(resolve, opts.appearsAfter));
+                        return new Promise<void>(resolve => {
+                            setTimeout(resolve, opts.appearsAfter ?? 0);
+                        });
                     const e = new Error('Timeout 4000ms exceeded');
                     e.name = 'TimeoutError';
                     return Promise.reject(e);
