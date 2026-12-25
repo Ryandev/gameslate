@@ -9,6 +9,7 @@ import {
 } from './floorplan.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
 import type { BaseMapKind } from './base-map-kind.js';
+import { HybridLines, linesOverKind } from './MapHybridLines.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
 import { splitAtGround, type GroundShading } from './height-shade.js';
@@ -217,7 +218,25 @@ function ClipShape({ shape: s }: { shape: VectorShape }) {
     }
 }
 
-export function BaseMap(props: {
+/** The base map, and over a picture in Hybrid the Outline's lines (MAP-213). */
+export function BaseMap(props: BaseMapProps) {
+    const { kind, plan } = props;
+    return (
+        <>
+            <BaseMapPicture {...props} />
+            {props.hybridLines && plan && linesOverKind(kind) && (
+                <HybridLines
+                    plan={plan}
+                    cellView={props.cellView}
+                    vbW={props.view.vbW}
+                    vbH={props.view.vbH}
+                />
+            )}
+        </>
+    );
+}
+
+type BaseMapProps = {
     kind: BaseMapKind;
     view: MapView3D;
     gameId: string | null | undefined;
@@ -231,8 +250,12 @@ export function BaseMap(props: {
     cellView: CellView;
     /** the ground drawn by height relative to the player, when the plan has heights (MAP-65) */
     shading?: GroundShading | null;
+    /** Hybrid, flat: the Outline's lines go over the picture; off when tilted, where they could not follow the floor */
+    hybridLines?: boolean;
     onCenterYLoaded: (y: number) => void;
-}) {
+};
+
+function BaseMapPicture(props: BaseMapProps) {
     const { kind, view } = props;
     /* flat images rotate with the camera's yaw (the mesh projects itself) */
     const rotate = props.tilted ? `rotate(${(-view.angles.yawDeg).toFixed(1)}deg)` : undefined;

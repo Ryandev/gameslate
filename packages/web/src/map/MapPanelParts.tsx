@@ -272,11 +272,9 @@ export function MapViewport({
 }) {
     const { gameState, manualDoneForGame, pinRules, gameId } = p;
     const tilted = v.isTiltedOrRotated;
-    const { kind, cellView, shading } = useBaseMap(p, v, activeLayer, playerLayer);
-    /* After every render, so on each state frame (the panel takes the live state) and zoom
-     * change: labels clear the player as the animation loop had drawn it then. Between frames the
-     * arrow glides on without a re-check, and a label shown by hover or tap is meant to show
-     * over the others. */
+    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    /* After every render: labels clear the player as the animation loop had drawn it then; a label
+     * shown by hover or tap is meant to show over the others. */
     useLayoutEffect(() => {
         const viewport = el.viewport.current;
         guard(viewport, 'map viewport not mounted after its own render');
@@ -285,7 +283,7 @@ export function MapViewport({
     return (
         <div ref={el.viewport} className="map-viewport">
             <BaseMap
-                kind={kind}
+                {...baseMap}
                 view={v.view3d}
                 gameId={gameId}
                 assetRev={p.localAssetsRev ?? ''}
@@ -294,8 +292,6 @@ export function MapViewport({
                 renderedUrl={v.base.renderedMapUrl}
                 rawSvgUrl={v.base.rawSvgUrl}
                 plan={v.vectorFloorplan}
-                cellView={cellView}
-                shading={shading}
                 onCenterYLoaded={v.setMeshCenterY}
             />
             <ViewportCellMarks plan={v.vectorFloorplan} view={v.view3d} tilted={tilted} marks={p} />

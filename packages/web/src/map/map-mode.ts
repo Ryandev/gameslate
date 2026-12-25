@@ -24,6 +24,13 @@ export function modeShown(modes: readonly MapMode[], picked: MapMode | undefined
     return picked && modes.includes(picked) ? picked : 'render';
 }
 
+/**
+ * Whether Hybrid's lines are drawn: in Hybrid, and flat. Tilted or turned they can't follow the
+ * floor (the picture is then the mesh, standing up), so they are left out (MAP-213).
+ */
+export const hybridLinesOn = (mode: MapMode, tiltedOrTurned: boolean): boolean =>
+    mode === 'hybrid' && !tiltedOrTurned;
+
 /** The mode the bottom button goes to next, wrapping round the modes the level has. */
 export function nextMode(modes: readonly MapMode[], current: MapMode): MapMode {
     const i = modes.indexOf(current);

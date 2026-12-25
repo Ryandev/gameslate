@@ -960,6 +960,12 @@ select {
     user-select: none;
 }
 
+.map-hybrid-lines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
 /* the height-shaded ground (MAP-65): under the plan's SVG, which is positioned above it */
 .map-heights-canvas {
     position: absolute;

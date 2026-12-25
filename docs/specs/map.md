@@ -692,3 +692,14 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-212** The Map opens on Render. The player's pick is remembered on the device, and a
   pick saved before MAP-211 carries over: "Drawn" (a saved yes, or a saved name `drawn`, or
   nothing) is Render, a saved Outline stays Outline. _(#529)_
+- **MAP-213** Hybrid draws the Render with the Outline's lines over it: the plan's walls, doors,
+  steps and drops, as the app draws them from the plan it already has (never painted into a
+  picture, so a pack needs no change and no rebuild), as lines only: no fills and no height
+  shading. A line is the same width on screen at any zoom, light over a thin dark edge so it reads
+  on bright and on dark ground. _(#529: "hybrid draws the outlines over the maps")_
+- **MAP-214** Hybrid's lines follow the Outline's fog and hidden-room rules (MAP-19): a line of a
+  cell the Outline keeps back, as fog or not at all, is not drawn in Hybrid either, at every
+  spoiler level. _(#529)_
+- **MAP-215** A flat textured mesh (a game whose picture is its mesh, as Doom's) counts as a
+  picture: Hybrid draws the lines over it. Tilted or turned, where the lines cannot follow the
+  floor, they are left out and the picture stands alone. _(#529)_

@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import type { CellView, MapLayer } from '@gameslate/sdk';
+import { parseVectorFloorplan, type ParsedVectorFloorplan } from './floorplan.js';
+import { HYBRID_EDGE_PX, HYBRID_LINE_PX, hybridLines, linesOverKind } from './MapHybridLines.js';
+import { hybridLinesOn } from './map-mode.js';
+import { BaseMap } from './MapLayers.js';
+import { render } from '../testing/render.js';
+
+/* a plan as the sdk writes it: two rooms filled, each with a wall, a door and a step line; one line untagged */
+const SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+    '<g fill="#13263e" stroke="none"><path data-cell="open" d="M0 0L40 0L40 40L0 40Z"/>' +
+    '<path data-cell="secret" d="M50 0L90 0L90 40L50 40Z"/></g>' +
+    '<g data-walls="" fill="none" stroke="#38bdf8" stroke-width="1.5">' +
+    '<path data-cell="open" d="M0 0L40 0"/><path data-cell="secret" d="M50 0L90 0"/></g>' +
+    '<path data-cell="open" stroke="#7dd3fc" fill="none" d="M10 40L20 40"/>' +
+    '<path data-cell="secret" stroke="#7dd3fc" fill="none" d="M60 40L70 40"/>' +
+    '<path stroke="#64748b" fill="none" d="M0 90L100 90"/></svg>';
+
+const plan = (): ParsedVectorFloorplan => {
+    const p = parseVectorFloorplan(SVG);
+    if (!p) throw new Error('test drawing did not parse');
+    return p;
+};
+const view = { layer: { id: 'f', name: 'F' } as unknown as MapLayer, vbW: 100, vbH: 100 };
+const FLAT = { ...view, angles: { yawDeg: 0, pitchDeg: 90 } };
+
+function base(props: { kind: 'rendered' | 'vector'; hybrid?: boolean; cellView?: CellView }) {
+    return render(
+        <BaseMap
+            kind={props.kind}
+            view={FLAT}
+            gameId="game"
+            assetRev=""
+            imageExt="webp"
+            tilted={false}
+            renderedUrl="maps/f.webp"
+            rawSvgUrl="maps/f.svg"
+            plan={plan()}
+            cellView={props.cellView ?? (() => 'shown')}
+            hybridLines={props.hybrid}
+            onCenterYLoaded={() => {}}
+        />,
+    );
+}
+const hybridPaths = (c: HTMLElement) => [
+    ...c.querySelectorAll('.map-hybrid-line [stroke-width], .map-hybrid-line path'),
+];
+
+describe('MAP-213: Hybrid draws the Outline’s lines over the picture', () => {
+    it('MAP-213: the stroked shapes, as lines only: no fill of the plan is drawn', () => {
+        const lines = hybridLines(plan(), () => 'shown');
+        expect(lines.map(s => s.attrs.d)).toEqual([
+            'M0 0L40 0',
+            'M50 0L90 0',
+            'M10 40L20 40',
+            'M60 40L70 40',
+            'M0 90L100 90',
+        ]);
+        const { container } = base({ kind: 'rendered', hybrid: true });
+        expect(container.querySelector('img.map-rendered-3d')).not.toBeNull();
+        const drawn = [...container.querySelectorAll('.map-hybrid-lines path')] as SVGElement[];
+        expect(drawn).toHaveLength(10);
+        expect(drawn.every(p => p.style.fill === 'none')).toBe(true);
+    });
+
+    it('MAP-213: no line in Render or Outline', () => {
+        expect(base({ kind: 'rendered' }).container.querySelector('.map-hybrid-lines')).toBeNull();
+        expect(
+            base({ kind: 'vector', hybrid: true }).container.querySelector('.map-hybrid-lines'),
+        ).toBeNull();
+    });
+
+    it('MAP-213: a steady width on screen at any zoom, and a dark edge under each light line', () => {
+        const { container } = base({ kind: 'rendered', hybrid: true });
+        const widths = (g: string) =>
+            [...container.querySelectorAll(`.${g} path`)].map(p => ({
+                w: p.getAttribute('stroke-width'),
+                fixed: p.getAttribute('vector-effect'),
+            }));
+        expect(new Set(widths('map-hybrid-line').map(x => x.w))).toEqual(
+            new Set([String(HYBRID_LINE_PX)]),
+        );
+        expect(new Set(widths('map-hybrid-edge').map(x => x.w))).toEqual(
+            new Set([String(HYBRID_EDGE_PX)]),
+        );
+        expect(HYBRID_EDGE_PX).toBeGreaterThan(HYBRID_LINE_PX);
+        for (const x of [...widths('map-hybrid-line'), ...widths('map-hybrid-edge')])
+            expect(x.fixed).toBe('non-scaling-stroke');
+        /* the edge group comes first, so it lies under every line */
+        const groups = [...container.querySelectorAll('.map-hybrid-lines > g')].map(g =>
+            g.getAttribute('class'),
+        );
+        expect(groups).toEqual(['map-hybrid-edge', 'map-hybrid-line']);
+    });
+
+    it.each(['masked', 'withheld'] as const)(
+        'MAP-214: never a line of a cell the Outline keeps back (%s)',
+        keptBack => {
+            const cellView: CellView = cell => (cell === 'secret' ? keptBack : 'shown');
+            /* what the Outline draws of the plan: the shapes of the cells it shows whole */
+            const outline = plan()
+                .shapes.filter(s => cellView(s.cell) === 'shown' && s.paint.stroke !== undefined)
+                .map(s => s.attrs.d);
+            const hybrid = hybridLines(plan(), cellView).map(s => s.attrs.d);
+            expect(hybrid).toEqual(outline);
+            expect(hybrid).not.toContain('M50 0L90 0');
+            expect(hybrid).not.toContain('M60 40L70 40');
+            const { container } = base({ kind: 'rendered', hybrid: true, cellView });
+            expect(hybridPaths(container).length).toBeGreaterThan(0);
+            expect(
+                [...container.querySelectorAll('.map-hybrid-lines path')].map(p =>
+                    p.getAttribute('d'),
+                ),
+            ).not.toContain('M50 0L90 0');
+        },
+    );
+
+    it('MAP-215: over a render, a cut render or a flat mesh, never over the plain plan or raw drawing', () => {
+        expect(
+            ['rendered', 'rendered-cells', 'mesh', 'vector', 'raw', 'none'].filter(k =>
+                linesOverKind(k as never),
+            ),
+        ).toEqual(['rendered', 'rendered-cells', 'mesh']);
+    });
+
+    it('MAP-215: left out when tilted or turned, where the lines could not follow the floor', () => {
+        expect(hybridLinesOn('hybrid', false)).toBe(true);
+        expect(hybridLinesOn('hybrid', true)).toBe(false);
+        expect(hybridLinesOn('render', false)).toBe(false);
+        expect(hybridLinesOn('outline', false)).toBe(false);
+    });
+});
