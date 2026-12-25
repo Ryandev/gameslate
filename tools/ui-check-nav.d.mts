@@ -17,5 +17,5 @@ export function tabFailureMessage(label: string, state: TabState): string;
 export function openPanel(
     page: TabPage,
     label: string,
-    options?: { timeoutMs?: number },
+    options?: { timeoutMs?: number; retryMs?: number },
 ): Promise<void>;
