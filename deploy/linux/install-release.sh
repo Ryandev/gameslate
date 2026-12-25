@@ -51,6 +51,41 @@ PROGRAM_FILES="gameslate.mjs quickjs.wasm webp_enc.wasm webp_enc.LICENSE THIRD_P
 PROGRAM_FOLDERS="web plugins"
 # set while a started service still runs what it started with: removed only by a restart that worked
 RESTART_MARK="$DATA/.restart-needed"
+# the new files made ready beside the old (NEW), the old kept until the restart works (OLD), and
+# the command and the unit made ready beside their places: every one of them is removed on the way
+# out, whatever the way (a failure, or Ctrl-C before the swap)
+NEW="$DATA/.new-$$"
+OLD="$DATA/.old-$$"
+CMD_NEW="$BIN/.gameslate.new-$$"
+UNIT_NEW="$UNIT_DIR/.$SERVICE.new-$$"
+STATUS=''
+UNIT_CHECK=''
+KEEP_OLD=''
+# set from just before the service is stopped until the new install has answered: an end in between
+# (a closed terminal, a failed write) puts the old install back instead of leaving it half swapped
+SWAP_OPEN=''
+clear_stage() {
+  chmod -R u+rwX "$NEW" "$OLD" 2> /dev/null || true
+  rm -rf "$NEW" "$OLD"
+}
+leave() {
+  set +e
+  if [ -n "$SWAP_OPEN" ]; then
+    back_out
+    echo "GameSlate install: it ended before it was done. $BACK_NOTE" >&2
+  fi
+  rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK"
+  [ -z "$STATUS" ] || rm -f "$STATUS"
+  chmod -R u+rwX "$NEW" 2> /dev/null || true
+  rm -rf "$NEW"
+  # the old install's files are kept when they couldn't be put back: they are all that is left of it
+  if [ -z "$KEEP_OLD" ]; then
+    chmod -R u+rwX "$OLD" 2> /dev/null || true
+    rm -rf "$OLD"
+  fi
+}
+trap leave EXIT
+trap 'exit 1' INT TERM HUP
 
 DID=''
 did() {
@@ -97,14 +132,6 @@ is_older() {
   return 1
 }
 
-# put_file <source> <destination> [mode]: copied beside it and renamed over it, so a link at the
-# destination is replaced and never written through
-put_file() {
-  if [ -d "$2" ] && [ ! -L "$2" ]; then die "$2 is a folder: move it away and run this again."; fi
-  put_tmp="$(dirname "$2")/.$(basename "$2").new-$$"
-  { cp "$1" "$put_tmp" && { [ -z "${3:-}" ] || chmod "$3" "$put_tmp"; } && mv -f "$put_tmp" "$2"; } || { rm -f "$put_tmp"; die "couldn't write $2."; }
-}
-
 # The release's unit has the gaming PC's own lines between two markers: they keep the network
 # switch on, which a desktop's player turns on and off themselves (docs/specs/linux-install.md,
 # LINUXINSTALL-26). A desktop's unit is the same file without them.
@@ -128,6 +155,9 @@ if valid_version "$INSTALLED" && is_older "$VERSION" "$INSTALLED"; then
   [ -n "$ALLOW_DOWNGRADE" ] ||
     die "GameSlate $INSTALLED is installed, and this release, $VERSION, is older. Nothing was changed. To go back to it anyway, run this again with GAMESLATE_VERSION=$VERSION set."
   echo "Going back from GameSlate $INSTALLED to $VERSION, as you asked."
+fi
+if ! valid_version "$INSTALLED" && [ -e "$DATA/gameslate.mjs" ]; then
+  echo "GameSlate is already installed here with no version record (an install by hand): whether this release, $VERSION, is older can't be told, so it is not checked."
 fi
 
 umask 077
@@ -154,57 +184,160 @@ NEW_NODE=''
 program_ok || NEW_PROGRAM=yes
 node_ok || NEW_NODE=yes
 
+# what an install that was killed (a power cut, kill -9) left behind: its process no longer runs
+remove_stale() {
+  for stale in "$@"; do
+    [ -e "$stale" ] || continue
+    stale_pid="${stale##*-}"
+    case "$stale_pid" in
+      '' | *[!0-9]*) continue ;;
+    esac
+    if kill -0 "$stale_pid" 2> /dev/null; then continue; fi
+    # a link is removed, never followed
+    [ -L "$stale" ] || chmod -R u+rwX "$stale" 2> /dev/null || true
+    rm -rf "$stale"
+    echo "  removed $stale, left by an install that was interrupted"
+  done
+}
+# a stale .old-* is not among them: it can be all that is left of the old install, and goes only once
+# this run's new install has answered
+remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/gameslate.back-* "$UNIT_DIR"/.gameslate.service.new-* "$UNIT_DIR"/.gameslate.service.desktop-* "$UNIT_DIR"/gameslate.service.back-*
+
+# --- the command and the unit, made ready beside their places before anything is stopped -------------
+# ready_file <source> <destination> <the copy made beside it> [mode]
+ready_file() {
+  if [ -d "$2" ] && [ ! -L "$2" ]; then die "$2 is a folder: move it away and run this again. Nothing was changed."; fi
+  { cp "$1" "$3" && { [ -z "${4:-}" ] || chmod "$4" "$3"; }; } || die "couldn't write $2 (is the disk full, or the folder read-only?). Nothing was changed."
+}
+NEW_CMD=''
+if same_file "$HERE/bin/gameslate" "$BIN/gameslate"; then :; else
+  NEW_CMD=yes
+  ready_file "$HERE/bin/gameslate" "$BIN/gameslate" "$CMD_NEW" 755
+fi
+
+# the desktop's unit is made and checked in the data folder, and only a unit that differs is made ready
+# beside its place, so a run with nothing to change writes nothing in the unit's folder
+UNIT_CHECK="$DATA/.new-unit-$$"
+{ desktop_unit "$HERE/gameslate.service" > "$UNIT_CHECK"; } || die "couldn't write the $SERVICE (is the disk full?). Nothing was changed."
+# a unit cut short by a full disk is not the unit: the file is read back against what was made
+[ "$(desktop_unit "$HERE/gameslate.service")" = "$(cat "$UNIT_CHECK")" ] || die "couldn't write all of the $SERVICE (is the disk full?). Nothing was changed."
+# fail closed: a unit that still sets the switch, or lost its start line, is not the desktop's unit
+if grep -q 'GAMESLATE_NETWORK_ACCESS' "$UNIT_CHECK" || ! grep -q '^ExecStart=' "$UNIT_CHECK"; then
+  die "the release's $SERVICE isn't one a desktop can use (its gaming-PC lines are not between their markers)."
+fi
+NEW_UNIT=''
+if same_file "$UNIT_CHECK" "$UNIT_DIR/$SERVICE"; then :; else
+  NEW_UNIT=yes
+  ready_file "$UNIT_CHECK" "$UNIT_DIR/$SERVICE" "$UNIT_NEW"
+fi
+rm -f "$UNIT_CHECK"
+
 # --- the program and Node: copied beside the old, then swapped in, and the old put back if it fails ----
-if [ -n "$NEW_PROGRAM$NEW_NODE" ]; then
-  NEW="$DATA/.new-$$"
-  OLD="$DATA/.old-$$"
-  clear_stage() {
-    chmod -R u+rwX "$NEW" "$OLD" 2> /dev/null || true
-    rm -rf "$NEW" "$OLD"
-  }
+STOPPED=''
+WAS_ACTIVE=''
+MOVED=''
+RECORD_OUT=''
+CMD_SWAPPED=''
+UNIT_SWAPPED=''
+
+# restore_file <saved copy> <its place> [mode]: none saved means there was none before
+restore_file() {
+  if [ -e "$1" ]; then
+    { cp "$1" "$2.back-$$" && mv -f "$2.back-$$" "$2" && { [ -z "${3:-}" ] || chmod "$3" "$2"; }; } || { rm -f "$2.back-$$"; return 1; }
+  else
+    rm -f "$2"
+  fi
+}
+# put the old of everything this run swapped back; fails when something stayed in $OLD
+put_back() {
+  put_rc=0
+  for item in $MOVED; do
+    rm -rf "${DATA:?}/$item"
+    if [ -e "$OLD/$item" ]; then
+      mv "$OLD/$item" "$DATA/$item" || { echo "GameSlate install: couldn't put back $item: it is in $OLD." >&2; put_rc=1; }
+    fi
+  done
+  if [ -n "$RECORD_OUT" ]; then
+    rm -f "$DATA/.gameslate-version"
+    if [ -e "$OLD/.gameslate-version" ]; then mv "$OLD/.gameslate-version" "$DATA/.gameslate-version" || put_rc=1; fi
+  fi
+  if [ -n "$CMD_SWAPPED" ]; then restore_file "$OLD/command" "$BIN/gameslate" 755 || put_rc=1; fi
+  if [ -n "$UNIT_SWAPPED" ]; then restore_file "$OLD/unit" "$UNIT_DIR/$SERVICE" || put_rc=1; fi
+  return "$put_rc"
+}
+# back_out: the old install of what this run swapped put back, and the service started again if this
+# run took it down; BACK_NOTE says which of those happened (the last line is only as true as that)
+BACK_NOTE=''
+back_out() {
+  SWAP_OPEN=''
+  trap '' INT TERM HUP
+  if ! put_back; then
+    KEEP_OLD=yes
+    BACK_NOTE="The old install could NOT be fully put back: what is left of it is in $OLD.${STOPPED:+ GameSlate is STOPPED.}"
+    return 1
+  fi
+  [ -z "$UNIT_SWAPPED" ] || systemctl --user daemon-reload || true
+  back_tail=''
+  if [ -n "$STOPPED" ]; then
+    if systemctl --user restart "$SERVICE"; then
+      rm -f "$RESTART_MARK"
+      back_tail=" GameSlate is running again, as it was."
+    else
+      back_tail=" GameSlate is STOPPED: the old one wouldn't start either, see 'journalctl --user -u gameslate'."
+    fi
+  fi
+  BACK_NOTE="The old install is put back.$back_tail"
+}
+# back_to_old <what went wrong>: back_out, then the run ends
+back_to_old() {
+  echo "GameSlate install: $1. Putting the old install back." >&2
+  back_out || die "$1. $BACK_NOTE"
+  clear_stage
+  die "$1. $BACK_NOTE"
+}
+swap_failed() { back_to_old "couldn't $1"; }
+
+if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
   clear_stage
   mkdir "$NEW" "$OLD"
   ITEMS=''
   if [ -n "$NEW_PROGRAM" ]; then
     for item in $PROGRAM_FILES $PROGRAM_FOLDERS; do
-      cp -R "$HERE/$item" "$NEW/$item" || { clear_stage; die "couldn't copy $item into $DATA (is the disk full?). Nothing was changed."; }
+      cp -R "$HERE/$item" "$NEW/$item" || die "couldn't copy $item into $DATA (is the disk full?). Nothing was changed."
       ITEMS="$ITEMS $item"
     done
   fi
   if [ -n "$NEW_NODE" ]; then
     { cp -R "$NODE_DIR" "$NEW/node" && echo "$NODE_SHA" > "$NEW/node/.gameslate-node-sha256"; } ||
-      { clear_stage; die "couldn't copy Node into $DATA (is the disk full?). Nothing was changed."; }
+      die "couldn't copy Node into $DATA (is the disk full?). Nothing was changed."
     ITEMS="$ITEMS node"
   fi
   # the copy is the player's own to replace later, whatever modes the tarball held (a folder at
   # 0555 would stop the next update from removing it)
-  chmod -R u+rwX "$NEW" || { clear_stage; die "couldn't set the modes of the new files. Nothing was changed."; }
+  chmod -R u+rwX "$NEW" || die "couldn't set the modes of the new files. Nothing was changed."
+  # what the command and the unit were, kept until the restart works
+  if [ -n "$NEW_CMD" ] && [ -e "$BIN/gameslate" ]; then cp "$BIN/gameslate" "$OLD/command" || die "couldn't keep the old gameslate command (is the disk full?). Nothing was changed."; fi
+  if [ -n "$NEW_UNIT" ] && [ -e "$UNIT_DIR/$SERVICE" ]; then cp "$UNIT_DIR/$SERVICE" "$OLD/unit" || die "couldn't keep the old $SERVICE (is the disk full?). Nothing was changed."; fi
 
-  # the new files are all in place beside the old: only now does it stop the service
-  STOPPED=''
-  if service_active; then
-    systemctl --user stop "$SERVICE" || { clear_stage; die "couldn't stop GameSlate to replace it. Nothing was changed."; }
+  # everything is in place beside the old: only now does it stop the service. Not interrupted from
+  # here: not until the new install has answered, or the old one is back (the stop may be what a
+  # Ctrl-C would cut, leaving it stopped), and the end of the run puts the old one back.
+  trap '' INT TERM HUP
+  SWAP_OPEN=yes
+  if service_active; then WAS_ACTIVE=yes; fi
+  if [ -n "$NEW_PROGRAM$NEW_NODE" ] && [ -n "$WAS_ACTIVE" ]; then
     STOPPED=yes
+    systemctl --user stop "$SERVICE" || back_to_old "couldn't stop GameSlate to replace it"
     did "stopped GameSlate to replace it"
   fi
 
   # swap: the old of each item goes aside, the new goes in; the version record is out first and in
-  # last, so a swap that stopped half way is never taken for a finished install. Not interrupted.
-  trap '' INT TERM HUP
-  MOVED=''
-  swap_failed() {
-    echo "GameSlate install: couldn't $1. Putting the old install back." >&2
-    for item in $MOVED; do
-      rm -rf "${DATA:?}/$item"
-      if [ -e "$OLD/$item" ]; then mv "$OLD/$item" "$DATA/$item" || echo "GameSlate install: couldn't put back $item: it is in $OLD." >&2; fi
-    done
-    if [ -e "$OLD/.gameslate-version" ]; then mv "$OLD/.gameslate-version" "$DATA/.gameslate-version" || true; fi
-    if [ -n "$STOPPED" ]; then systemctl --user start "$SERVICE" || true; fi
-    if [ -z "$(ls -A "$OLD" 2> /dev/null || true)" ]; then clear_stage; fi
-    die "the update failed ($1), and the old install is put back."
-  }
-  if [ -n "$NEW_PROGRAM" ] && [ -e "$DATA/.gameslate-version" ]; then
-    mv "$DATA/.gameslate-version" "$OLD/.gameslate-version" || swap_failed "move the old version record"
+  # last, so a swap that stopped half way is never taken for a finished install
+  if [ -n "$NEW_PROGRAM" ]; then
+    RECORD_OUT=yes
+    if [ -e "$DATA/.gameslate-version" ]; then
+      mv "$DATA/.gameslate-version" "$OLD/.gameslate-version" || swap_failed "move the old version record"
+    fi
   fi
   for item in $ITEMS; do
     if [ -e "$DATA/$item" ] || [ -L "$DATA/$item" ]; then
@@ -216,44 +349,38 @@ if [ -n "$NEW_PROGRAM$NEW_NODE" ]; then
   if [ -n "$NEW_PROGRAM" ]; then
     echo "$VERSION" > "$DATA/.gameslate-version" || swap_failed "write the version record"
   fi
-  trap - INT TERM HUP
+  if [ -n "$NEW_CMD" ]; then
+    mv -f "$CMD_NEW" "$BIN/gameslate" || swap_failed "put the gameslate command in place"
+    CMD_SWAPPED=yes
+  fi
+  if [ -n "$NEW_UNIT" ]; then
+    mv -f "$UNIT_NEW" "$UNIT_DIR/$SERVICE" || swap_failed "put the $SERVICE user service in place"
+    UNIT_SWAPPED=yes
+  fi
+  # printf, not `: >`: dash ends the whole script (status 2) on a failed redirect of a special builtin, skipping the || below
+  if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT" ]; then printf '' > "$RESTART_MARK" || swap_failed "write the restart mark"; fi
+fi
+
+if [ -n "$NEW_PROGRAM" ]; then did "installed GameSlate $VERSION"; else unchanged "GameSlate $VERSION is installed"; fi
+if [ -n "$NEW_NODE" ]; then did "installed Node $("$DATA/node/bin/node" --version), which only GameSlate uses"; else unchanged "Node $("$DATA/node/bin/node" --version) is installed"; fi
+if [ -n "$NEW_CMD" ]; then did "put the gameslate command in $BIN"; else unchanged "the gameslate command is in $BIN"; fi
+if [ -n "$NEW_UNIT" ]; then did "wrote the $SERVICE user service"; else unchanged "the $SERVICE user service is set up"; fi
+
+# --- the service: the old install is kept until it has restarted, and put back if it hasn't -----------
+# post_fail <what failed> <what to do>: with the service stopped by this run, the old install goes back
+# and starts; otherwise the new files stay, and the next run finishes the job
+post_fail() {
+  if [ -n "$STOPPED" ]; then back_to_old "$1"; fi
+  SWAP_OPEN=''
   clear_stage
-  : > "$RESTART_MARK"
-  if [ -n "$NEW_PROGRAM" ]; then did "installed GameSlate $VERSION"; else unchanged "GameSlate $VERSION is installed"; fi
-  if [ -n "$NEW_NODE" ]; then did "installed Node $("$DATA/node/bin/node" --version), which only GameSlate uses"; else unchanged "Node $("$DATA/node/bin/node" --version) is installed"; fi
-else
-  unchanged "GameSlate $VERSION is installed"
-  unchanged "Node $("$DATA/node/bin/node" --version) is installed"
-fi
-
-# --- the command, and the service: each copied beside its place and renamed over it -------------------
-if same_file "$HERE/bin/gameslate" "$BIN/gameslate"; then
-  unchanged "the gameslate command is in $BIN"
-else
-  put_file "$HERE/bin/gameslate" "$BIN/gameslate" 755
-  did "put the gameslate command in $BIN"
-fi
-
-UNIT_NEW="$UNIT_DIR/.gameslate.service.desktop-$$"
-desktop_unit "$HERE/gameslate.service" > "$UNIT_NEW"
-# fail closed: a unit that still sets the switch, or lost its start line, is not the desktop's unit
-if grep -q 'GAMESLATE_NETWORK_ACCESS' "$UNIT_NEW" || ! grep -q '^ExecStart=' "$UNIT_NEW"; then
-  rm -f "$UNIT_NEW"
-  die "the release's $SERVICE isn't one a desktop can use (its gaming-PC lines are not between their markers)."
-fi
-if same_file "$UNIT_NEW" "$UNIT_DIR/$SERVICE"; then
-  rm -f "$UNIT_NEW"
-  unchanged "the $SERVICE user service is set up"
-else
-  put_file "$UNIT_NEW" "$UNIT_DIR/$SERVICE"
-  did "wrote the $SERVICE user service"
-  : > "$RESTART_MARK"
-fi
-
-systemctl --user daemon-reload || die "systemd's user manager refused 'daemon-reload'. The files are in place: run this again once it answers, and GameSlate is restarted then."
-systemctl --user enable "$SERVICE" > /dev/null 2>&1 || die "couldn't enable $SERVICE: see 'systemctl --user status $SERVICE'. Run this again once that is fixed."
+  die "$1. $2"
+}
+systemctl --user daemon-reload || post_fail "systemd's user manager refused 'daemon-reload'" "The files are in place: run this again once it answers, and GameSlate is restarted then."
+systemctl --user enable "$SERVICE" > /dev/null 2>&1 || post_fail "couldn't enable $SERVICE" "See 'systemctl --user status $SERVICE'. Run this again once that is fixed."
 if [ -e "$RESTART_MARK" ] || ! service_active; then
-  systemctl --user restart "$SERVICE" || die "couldn't start GameSlate: see 'journalctl --user -u gameslate'. Run this again once that is fixed: it will start it."
+  # a restart takes a running service down too: with the old one running, it is this run's to start again
+  if [ -n "$SWAP_OPEN" ] && [ -n "$WAS_ACTIVE" ]; then STOPPED=yes; fi
+  systemctl --user restart "$SERVICE" || post_fail "couldn't start GameSlate" "See 'journalctl --user -u gameslate'. Run this again once that is fixed: it will start it."
   rm -f "$RESTART_MARK"
   did "started GameSlate, and set it to start at every login"
 else
@@ -262,8 +389,6 @@ fi
 
 # --- wait for it, then say where to find it ------------------------------------------------------------
 STATUS="$(mktemp "${TMPDIR:-/tmp}/gameslate-status.XXXXXX")"
-trap 'rm -f "$STATUS"' EXIT
-trap 'exit 1' INT TERM HUP
 answered=''
 waited=0
 while [ "$waited" -lt "$WAIT_SECONDS" ]; do
@@ -271,6 +396,16 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
   sleep 1
   waited=$((waited + 1))
 done
+if [ -z "$answered" ] && [ -n "$SWAP_OPEN" ] && [ -n "$WAS_ACTIVE" ]; then
+  # a unit of Type=simple is "started" once its process is: a release that crashes at start passes
+  # the restart, and only this tells. A run that replaced a working install does not keep it.
+  STOPPED=yes
+  back_to_old "the new GameSlate started but didn't answer within $WAIT_SECONDS seconds"
+fi
+SWAP_OPEN=''
+clear_stage
+remove_stale "$DATA"/.old-*
+trap 'exit 1' INT TERM HUP
 if [ -z "$answered" ]; then
   echo "GameSlate was installed but didn't answer within $WAIT_SECONDS seconds: see 'journalctl --user -u gameslate'." >&2
   exit 1
