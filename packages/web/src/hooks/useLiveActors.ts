@@ -14,8 +14,8 @@ export function useLiveActors(
     const { level } = useSpoilers().scope;
     const allMapRooms = useMemo(() => new Set(layers.flatMap(l => l.rooms)), [layers]);
     const floorCount = layers.length;
-    /* MAP-151: an actor in a cell the level hides is not drawn. Its room still covers the static
-     * pins there (below): those go by their own cells. */
+    /* MAP-151: an actor in a cell the level hides is not drawn, and covers no static pin: that
+     * pin goes by its own cell, so it neither vanishes to tell the actor is there nor shows early. */
     const drawn = useCallback(
         (actors: readonly EnemyActor[]) => actorsInDrawnCells(actors, layers, gameState, level),
         [layers, gameState, level],
@@ -36,12 +36,12 @@ export function useLiveActors(
     );
     const playerRoomId = gameState?.position?.roomId;
     const npcCoveredRooms = useMemo(
-        () => roomsCoveredLive(gameState?.npcs, playerRoomId),
-        [gameState?.npcs, playerRoomId],
+        () => roomsCoveredLive(gameState?.npcs && drawn(gameState.npcs), playerRoomId),
+        [gameState?.npcs, drawn, playerRoomId],
     );
     const enemyCoveredRooms = useMemo(
-        () => roomsCoveredLive(gameState?.enemies, playerRoomId),
-        [gameState?.enemies, playerRoomId],
+        () => roomsCoveredLive(gameState?.enemies && drawn(gameState.enemies), playerRoomId),
+        [gameState?.enemies, drawn, playerRoomId],
     );
     return { enemies, npcs, npcCoveredRooms, enemyCoveredRooms };
 }

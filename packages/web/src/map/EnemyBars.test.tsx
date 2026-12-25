@@ -123,21 +123,34 @@ const catalogue = packData({
 describe('the level bar (MAP-123, ITEMS-55)', () => {
     it('MAP-123: on the Map, with the amount and the level to come', () => {
         const s = state({ counters: { next: 320, step: 400, lv: 13 } });
-        const r = render(<MapStatusBars p={{ catalogue, gameState: s, actorNotes: null }} />);
+        const r = render(
+            <MapStatusBars
+                p={{ catalogue, gameState: s, actorNotes: null, mapConfig: oneLayerMap([]) }}
+            />,
+        );
         expect(r.container.querySelector('.level-bar-text')?.textContent).toBe('320 to level 14');
         expect(r.container.querySelector<HTMLElement>('.level-bar-fill')?.style.width).toBe('20%');
     });
 
     it('MAP-123: at the cap, text and no bar; the Map draws nothing for a pack naming none', () => {
         const s = state({ counters: { next: 0, step: 400, lv: 99 } });
-        const r = render(<MapStatusBars p={{ catalogue, gameState: s, actorNotes: null }} />);
+        const r = render(
+            <MapStatusBars
+                p={{ catalogue, gameState: s, actorNotes: null, mapConfig: oneLayerMap([]) }}
+            />,
+        );
         expect(r.container.querySelector('.level-bar-track')).toBeNull();
         expect(r.container.querySelector('.level-bar-text')?.textContent).toBe(
             'Level 99, top level',
         );
         const none = render(
             <MapStatusBars
-                p={{ catalogue: packData().catalogue, gameState: s, actorNotes: null }}
+                p={{
+                    catalogue: packData().catalogue,
+                    gameState: s,
+                    actorNotes: null,
+                    mapConfig: oneLayerMap([]),
+                }}
             />,
         );
         expect(none.container.innerHTML).toBe('');
@@ -149,7 +162,12 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
             render(
                 underSpoilers(
                     <MapStatusBars
-                        p={{ catalogue: packData().catalogue, gameState: st, actorNotes: null }}
+                        p={{
+                            catalogue: packData().catalogue,
+                            gameState: st,
+                            actorNotes: null,
+                            mapConfig: oneLayerMap([]),
+                        }}
                     />,
                     scopeAt('all'),
                 ),
@@ -174,7 +192,14 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
                     optionsOpen={false}
                     onToggleOptions={() => undefined}
                 >
-                    <MapStatusBars p={{ catalogue, gameState: s, actorNotes: null }} />
+                    <MapStatusBars
+                        p={{
+                            catalogue,
+                            gameState: s,
+                            actorNotes: null,
+                            mapConfig: oneLayerMap([]),
+                        }}
+                    />
                 </MapTopBar>,
                 scopeAt('all'),
             ),

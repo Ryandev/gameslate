@@ -3,7 +3,8 @@ import type { EnemyActor, SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
-import { cellMap, state } from '../testing/fixtures.js';
+import { MapStatusBars } from './MapStatusBars.js';
+import { cellMap, packData, state } from '../testing/fixtures.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
 /* MAP-151: a live enemy or NPC the pack put in a cell the level leaves out is left out with it. */
@@ -65,10 +66,14 @@ describe('MAP-151: the Map draws a live actor by its cell', () => {
         const titles = drawnActors('found', enemies, npcs);
         expect(has(titles, 'ghoul in a')).toBe(true);
         expect(has(titles, 'ghoul loose')).toBe(true);
-        expect(has(titles, 'ghoul cellar')).toBe(true);
+        expect(has(titles, 'ghoul cellar')).toBe(false);
         expect(has(titles, 'baker in a')).toBe(true);
         expect(has(titles, 'ghoul in b')).toBe(false);
         expect(has(titles, 'baker in b')).toBe(false);
+    });
+
+    it('MAP-151: a cell no layer names (a typo) is left out at "Only what I\'ve found" only', () => {
+        expect(has(drawnActors('left', enemies), 'ghoul cellar')).toBe(true);
     });
 
     it('still draws an enemy the player has hurt', () => {
@@ -79,5 +84,49 @@ describe('MAP-151: the Map draws a live actor by its cell', () => {
         const titles = drawnActors(level, enemies, npcs);
         expect(has(titles, 'ghoul in b')).toBe(true);
         expect(has(titles, 'baker in b')).toBe(true);
+    });
+});
+
+describe('MAP-153: the boss bar follows MAP-151', () => {
+    const bossIn = (cell: string, health = { left: 900, full: 900 }) =>
+        actor('boss', { label: 'Dracula', boss: true, cell, health });
+    const bars = (level: SpoilerLevel, enemies: EnemyActor[]) => {
+        const gameState = {
+            ...state({ flags: { a: true, b: false }, enemies }),
+            counters: { next: 5, step: 9, lv: 2 },
+        };
+        const r = render(
+            underSpoilers(
+                <MapStatusBars
+                    p={{
+                        catalogue: packData({
+                            levelProgress: { toNext: 'next', step: 'step', level: 'lv' },
+                        }).catalogue,
+                        gameState,
+                        actorNotes: null,
+                        mapConfig: cellMap([], ['a', 'b']),
+                    }}
+                />,
+                scopeAt(level, { state: gameState }),
+            ),
+        );
+        return r.container;
+    };
+
+    it('gives a full-health boss in a cell not explored no bar, and the level bar stays', () => {
+        for (const cell of ['b', 'boss_room']) {
+            const c = bars('found', [bossIn(cell)]);
+            expect(c.querySelector('.boss-bar')).toBeNull();
+            expect(c.querySelector('.level-bar')).not.toBeNull();
+        }
+    });
+
+    it('gives one a bar when explored, hurt, or at the other two levels', () => {
+        expect(bars('found', [bossIn('a')]).querySelector('.boss-bar')).not.toBeNull();
+        expect(
+            bars('found', [bossIn('b', { left: 5, full: 900 })]).querySelector('.boss-bar'),
+        ).not.toBeNull();
+        for (const level of ['left', 'all'] as const)
+            expect(bars(level, [bossIn('b')]).querySelector('.boss-bar')).not.toBeNull();
     });
 });
