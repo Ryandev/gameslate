@@ -113,5 +113,6 @@ Read before you name anything the player may not have met: missions, checklist r
 - **A name the game's own menu shows from the first minute is no spoiler:** check the menu in a
   fresh save before gating it (gameslate-ps3 0.2.12, 2026-12-23).
 - **"Area reached" can't rest on the area's name card:** it shows in one room, or never, so a player who
-  came in by another door had the area's quests held back. Count standing in any way in as well, and
-  test it on every shared save (gameslate-ps1 SOTN-65, 2026-12-25).
+  came in by another door had the area's quests held back. Test it on every shared save, and look for
+  what the game keeps of every way in; places worked out from the disc follow `data-licensing.md`
+  (gameslate-ps1, 2026-12-25).
