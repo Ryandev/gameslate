@@ -22,7 +22,7 @@ import { splitOnNames } from './key-names.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
 import { keptBack, UnseenRow, useSpoilers } from './Spoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
-import { guideView, PassedOver } from './WalkthroughPassedOver.js';
+import { guideView, nextStepView, PassedOver } from './WalkthroughPassedOver.js';
 
 interface Shared {
     state: GameState;
@@ -123,9 +123,11 @@ function ChapterCard(
         /** MISSIONS-38: the next step is in a later chapter, or there is none */
         past: boolean;
         reach: WalkthroughReach;
+        /** SPOILERS-48: the next step is drawn by its own revealWhen, here as on the card */
+        nextId: string | undefined;
     },
 ) {
-    const { chapter, state, ctx, current, past, reach } = props;
+    const { chapter, state, ctx, current, past, reach, nextId } = props;
     const { scope } = useSpoilers();
     const [open, setOpen] = useState(current);
     const status = chapterShownStatus(chapter, state, ctx, past);
@@ -161,16 +163,19 @@ function ChapterCard(
             {open && (
                 <ol className="guide-steps">
                     {chapter.steps.map(step => {
-                        const view = guideView(
-                            scope,
-                            {
-                                key: spoilerKey.step(step.id),
-                                found: reach.step(step.id),
-                                revealWhen: step.revealWhen,
-                                title: step.title,
-                            },
-                            props,
-                        );
+                        const view =
+                            step.id === nextId
+                                ? nextStepView(scope, step, props)
+                                : guideView(
+                                      scope,
+                                      {
+                                          key: spoilerKey.step(step.id),
+                                          found: reach.step(step.id),
+                                          revealWhen: step.revealWhen,
+                                          title: step.title,
+                                      },
+                                      props,
+                                  );
                         if (view === 'withheld') return null;
                         return view === 'masked' ? (
                             <li key={step.id} className="guide-step">
@@ -189,12 +194,25 @@ function ChapterCard(
 /** What to do next: the step's title, its directions behind a Hint tap so a glance spoils little. */
 function NextCard(props: Shared & { walkthrough: WalkthroughData; reach: WalkthroughReach }) {
     const [shown, setShown] = useState(false);
+    const { scope } = useSpoilers();
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
     if (!next) {
         return (
             <div className="guide-next is-done">
                 <span className="guide-next-kicker">Walkthrough</span>
                 <p className="guide-next-title">Every step the game tracks is done.</p>
+            </div>
+        );
+    }
+    if (nextStepView(scope, next.step, props) !== 'shown') {
+        return (
+            <div className="guide-next">
+                <span className="guide-next-kicker">Next</span>
+                <UnseenRow
+                    revealKey={spoilerKey.step(next.step.id)}
+                    domKey={`next:${next.step.id}`}
+                />
+                <PassedOver {...props} steps={next.passedOver} />
             </div>
         );
     }
@@ -327,6 +345,7 @@ export function Walkthrough(
                     reach={reach}
                     chapter={chapter}
                     current={next?.chapter.id === chapter.id}
+                    nextId={next?.step.id}
                     past={pastNext(chapter)}
                 />
             ))}
@@ -351,6 +370,7 @@ export function Walkthrough(
                         reach={reach}
                         chapter={chapter}
                         current={false}
+                        nextId={next?.step.id}
                         past={pastNext(chapter)}
                     />
                 ),

@@ -337,3 +337,12 @@ device and never sent anywhere but as the filter above.
   their pins, the Whole map's names and an exit's label (a pin in or leading to the area). A `reachedWhen` that is unmet or unknown
   (an unread flag) adds nothing: unknown is not reached, and the name stays kept back. _(#565
   item 2)_
+- **SPOILERS-48** The Next card draws its step by the step's own `revealWhen`: being the next step
+  is not "reached", and its title is not matched against the names a level keeps back (the next
+  step names what the player has yet to find, so that would mask it in every pack). Below level 3,
+  a next step whose `revealWhen` doesn't hold (unknown included) is a "Not seen yet" row with its
+  Reveal, and the card has no Hint, text, needs or Ask until it is revealed. A next step with no
+  `revealWhen`, one whose holds, and level 3 are drawn as before, behind the Hint tap. _(#631)_
+- **SPOILERS-49** A step reaches the AI only through the Next card's Ask, so a masked next step
+  is never in the question it sends; a step's title is in no other prompt field (a plugin's fact
+  naming something unseen is already left out, SPOILERS-37). _(#631)_

@@ -27,6 +27,25 @@ export function guideView(
     );
 }
 
+/* SPOILERS-48: being next is not "reached", and the title is not matched against the names kept
+ * back (it names what the player has yet to find, so that would mask it in every pack): only the
+ * pack's own revealWhen holds the next step back */
+export function nextStepView(
+    scope: SpoilerScope,
+    step: Pick<WalkthroughStep, 'id' | 'revealWhen'>,
+    { state, ctx }: Seen,
+): SpoilerView {
+    return scope.view(
+        spoilerKey.step(step.id),
+        {
+            found: 'unknown',
+            safe: step.revealWhen ? evaluate(step.revealWhen, state, ctx) : undefined,
+            kind: 'title',
+        },
+        [],
+    );
+}
+
 /* MISSIONS-37: the steps NEXT went past, each as the chapter list draws it at this level */
 export function PassedOver(props: Seen & { steps: WalkthroughStep[]; reach: WalkthroughReach }) {
     const { scope } = useSpoilers();
