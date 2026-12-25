@@ -72,6 +72,7 @@ describe('MAP-218: a level with a picture and no outline data offers no Outline 
     it('MAP-218: the modes a level has', () => {
         expect(modesFor(true, 'lines')).toEqual(['render', 'outline', 'hybrid']);
         expect(modesFor(true, 'absent')).toEqual(['render']);
+        expect(modesFor(true, 'loading')).toEqual(['render', 'outline', 'hybrid']);
         expect(modesFor(true, 'fills')).toEqual(['render', 'outline']);
         expect(modesFor(false, 'lines')).toEqual([]);
         expect(modesFor(false, 'absent')).toEqual([]);

@@ -35,8 +35,8 @@ describe('MAP-240: what of a plan is a line for Hybrid', () => {
     it('MAP-241: a plan whose only strokes are ground, walls or fill ink offers no Hybrid', () => {
         const walls = '<g data-walls=""><path stroke="#38bdf8" fill="none" d="M1 1L9 1"/></g>';
         for (const inner of [GROUND, walls, GRID, GROUND + walls + GRID + FRAME])
-            expect(planKind(plan(inner))).toBe('fills');
-        expect(planKind(plan(walls + WALL))).toBe('lines');
+            expect(planKind(plan(inner), true)).toBe('fills');
+        expect(planKind(plan(walls + WALL), true)).toBe('lines');
     });
 
     it('MAP-240: a stroke in an ink meant for fills (a background grid) is not a line', () => {
@@ -53,8 +53,10 @@ describe('MAP-240: what of a plan is a line for Hybrid', () => {
     });
 
     it('MAP-240: the plan’s kind: absent, fills (none beyond its frame), or lines', () => {
-        const kind = (p: ParsedVectorFloorplan | null) => planKind(p);
+        const kind = (p: ParsedVectorFloorplan | null) => planKind(p, true);
         expect(kind(null)).toBe('absent');
+        /* its fetch not finished: neither there nor missing */
+        expect(planKind(null, false)).toBe('loading');
         expect(kind(plan('<path fill="#131c2e" d="M0 0L9 0L9 9Z"/>'))).toBe('fills');
         expect(kind(plan(FRAME))).toBe('fills');
         expect(kind(plan('<rect x="0" y="0" width="100" height="100" stroke="#38bdf8"/>'))).toBe(
@@ -71,7 +73,7 @@ describe('MAP-240: what of a plan is a line for Hybrid', () => {
     });
 
     it('MAP-240: a frame is one closed four-sided box matching the bounds of everything drawn', () => {
-        const kind = (inner: string) => planKind(plan(inner));
+        const kind = (inner: string) => planKind(plan(inner), true);
         const fill = '<path fill="#131c2e" d="M10 10L90 10L90 90L10 90Z"/>';
         const stroke = (d: string) => `<path stroke="#64748b" fill="none" d="${d}"/>`;
         /* Chrono Trigger: the frame spans 94.8% of the view, and it is the bounds of all: a frame */
@@ -94,7 +96,7 @@ describe('MAP-240: what of a plan is a line for Hybrid', () => {
     });
 
     it('MAP-240: a plan of fills and a frame offers Render and Outline; a saved Hybrid shows Render', () => {
-        const modes = modesFor(true, planKind(plan(FRAME)));
+        const modes = modesFor(true, planKind(plan(FRAME), true));
         expect(modes).toEqual(['render', 'outline']);
         expect(modeShown(modes, 'hybrid')).toBe('render');
         expect(modeShown(modes, 'outline')).toBe('outline');

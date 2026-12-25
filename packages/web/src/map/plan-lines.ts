@@ -9,8 +9,8 @@ import { drawnBox, isFrame } from './plan-geometry.js';
  * draw but not one that makes a plan worth a Hybrid.
  */
 
-/** what the Map has of a level's outline: no plan, a plan of fills (and at most a frame), or one with lines */
-export type PlanKind = 'absent' | 'fills' | 'lines';
+/** what the Map has of a level's outline: its plan still loading, none, a plan of fills (and at most a frame), or one with lines */
+export type PlanKind = 'loading' | 'absent' | 'fills' | 'lines';
 
 /**
  * A stroke Hybrid draws as a line: no role (a `ground` stroke is a floor tile's edge, and a
@@ -25,9 +25,12 @@ export function planLines(plan: ParsedVectorFloorplan, cellView: CellView): Vect
     return plan.shapes.filter(s => isLineShape(s) && cellView(s.cell) === 'shown');
 }
 
-/** What the plan is: absent while it isn't there, 'lines' with a line beyond its one outer frame. */
-export function planKind(plan: ParsedVectorFloorplan | null): PlanKind {
-    if (plan === null) return 'absent';
+/**
+ * What the plan is: 'loading' until its fetch has finished, 'absent' once it is known to be missing,
+ * 'lines' with a line beyond its one outer frame.
+ */
+export function planKind(plan: ParsedVectorFloorplan | null, settled: boolean): PlanKind {
+    if (plan === null) return settled ? 'absent' : 'loading';
     const drawn = drawnBox(plan.shapes);
     return plan.shapes.some(s => isLineShape(s) && !isFrame(s, drawn)) ? 'lines' : 'fills';
 }

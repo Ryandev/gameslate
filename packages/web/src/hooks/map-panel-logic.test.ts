@@ -64,6 +64,17 @@ describe('baseLayerFor', () => {
         expect(base).toMatchObject({ modes: ['render'], mode: 'render', showRendered3d: true });
     });
 
+    it('MAP-243: while the plan loads the player’s mode and the button stay; only a plan known missing falls back to Render', () => {
+        for (const mapMode of ['outline', 'hybrid'] as const) {
+            const o = opts({ localMapLayers: new Set(['f1']), mapOptions: { mapMode } as never });
+            expect(baseLayerFor(o, 'loading')).toMatchObject({
+                modes: ['render', 'outline', 'hybrid'],
+                mode: mapMode,
+            });
+            expect(baseLayerFor(o, 'absent')).toMatchObject({ modes: ['render'], mode: 'render' });
+        }
+    });
+
     it('MAP-211, MAP-212: a level with a picture has three modes and opens on Render; one without has none', () => {
         const both = baseLayerFor(opts({ localMapLayers: new Set(['f1']) }));
         expect(both).toMatchObject({ modes: ['render', 'outline', 'hybrid'], mode: 'render' });

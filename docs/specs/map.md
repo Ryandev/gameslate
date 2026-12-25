@@ -741,7 +741,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   a picture, so what the button says is what is drawn. _(#529, review)_
 - **MAP-218** A level with a picture and no outline data (no plan to draw) has Render alone: no
   Outline or Hybrid, no switch on the bottom button and no mode rows in Map Options, and a saved
-  Outline or Hybrid shows Render there. The modes appear once the plan has loaded. _(#529, the lead)_
+  Outline or Hybrid shows Render there. The modes are kept while the plan loads (MAP-243). _(#529, the lead)_
 - **MAP-219** Over a picture, in Render and Hybrid, the dots, the player's arrow, pins and the
   small health bars have a thin dark halo, in the colour of Hybrid's line edge, so they read on
   bright or busy pictures; the Outline has none. _(#529, trying it on Vagrant Story: a foe's red
@@ -778,3 +778,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   plan's `stroke-opacity` (the Map reads it, in the Outline too: 0.6 in some plans, 0.35 for steps),
   its dark edge faint with it. _(#529, the lead: the backing line came out the boldest white line,
   and small holes filled white)_
+- **MAP-243** While a level's plan is still loading, the Map keeps the player's mode (Outline or
+  Hybrid) and the mode button: the picture does not show in its place and the button does not go.
+  Only once the plan is known to be missing (its fetch finished and found none) does the level fall
+  back to Render alone (MAP-218). _(#529, the lead: seen at each new room with the plan slowed)_

@@ -22,6 +22,7 @@ export const MAP_MODE_LABEL: Readonly<Record<MapMode, string>> = {
  */
 export const modesFor = (hasPicture: boolean, plan: PlanKind): readonly MapMode[] => {
     if (!hasPicture) return [];
+    /* a plan still loading keeps the modes, so the player's pick and the button stay (MAP-243) */
     if (plan === 'absent') return ['render'];
     return plan === 'fills' ? ['render', 'outline'] : MAP_MODES;
 };
