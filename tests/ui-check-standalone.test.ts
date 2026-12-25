@@ -32,10 +32,10 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
 });
 
 describe('the Map bars check draws its page offline (#499)', () => {
-    it('DEMO-58: the components it renders get the props they need, a boss bar and a level bar drawn', async () => {
+    it('DEMO-58: the components it renders get the props they need, a level bar drawn and no pinned boss bar (MAP-300)', async () => {
         const { bars, strip } = await drawn();
         const page = bars({ floors: true, bosses: 2, level: true });
-        expect(page).toContain('boss-bar');
+        expect(page).not.toContain('boss-bar');
         expect(page).toContain('level-bar');
         expect(strip()).toContain('vitals-strip');
     }, 60_000);

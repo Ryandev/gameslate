@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Offline check of the Map's bars (docs/specs/map.md, MAP-130, MAP-131; MAP-121 sizes; ITEMS-55's
+ * Offline check of the Map's bars (docs/specs/map.md, MAP-130, MAP-131; MAP-300: no boss row; ITEMS-55's
  * wrapping strip), at a phone (390 px) and iPad landscape (1180 x 820), in the real built CSS.
  * The demo games have no boss and no level counters, so the page is made by hand: the real
  * MapTopBar, MapStatusBars and VitalsStrip drawn to markup with two bosses, a level counter pair
@@ -87,8 +87,8 @@ const inside = (inner, outer) =>
 
 function judge(label, m, { bosses: expectBosses, level: expectLevel }, fail) {
     fail(
-        m.bossRows.length === expectBosses,
-        `${label}: ${m.bossRows.length} boss rows, wanted ${expectBosses}`,
+        m.bossRows.length === 0,
+        `${label}: ${m.bossRows.length} boss rows with ${expectBosses} bosses in the fight, wanted none (MAP-300)`,
     );
     fail(Boolean(m.level) === expectLevel, `${label}: level bar ${m.level ? 'drawn' : 'missing'}`);
     const named = [
