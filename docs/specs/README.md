@@ -58,6 +58,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [windows-installer.md](windows-installer.md) | `INSTALLER-`, `DISC-`: the Windows installer, and the game disc found by itself |
 | [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling GameSlate from its own page in Settings |
+| [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
 | [readme-players.md](readme-players.md) | `README-`: the README for players, its generated games table, AI statement and credits (#313) |
