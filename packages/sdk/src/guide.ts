@@ -49,6 +49,9 @@ export const ReferenceEntrySchema = z
         /** what it's for, one use a bullet, under the Where, Needs and Reward lines */
         uses: z.array(z.string().min(1)).min(1).optional(),
         rows: z.array(ReferenceRowSchema).optional(),
+        /** the area it lives in, a few words: all a nudge says of a held-back entry, beside its
+         * silhouette (REFMAN-13, REFMAN-15) */
+        area: z.string().min(1).max(40).optional(),
         /** the pad the rows' `buttons` are on: drawn first, a line to each use (PADREF-12) */
         pad: PadIdSchema.optional(),
         /** items needed first, shown on the Needs line with their icons and owned state */
@@ -155,6 +158,9 @@ export const WalkthroughChapterSchema = z
         id: Id,
         title: z.string().min(1),
         locationId: z.string().min(1).optional(),
+        /** an errand the player may leave: the next step is taken from another chapter while any
+         * has a step to do, and from this one only after (MISSIONS-36, sdk 0.37.0) */
+        optional: z.boolean().optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: PackConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
@@ -231,6 +237,8 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
  * anything earlier in it even when the save no longer shows it (a burnt shield, an item swapped
  * for its upgrade), and one early item from a later chapter doesn't make the chapter behind.
  * Chapters done out of order (one temple before another) leave the earlier one still to do.
+ * An `optional` chapter is passed over while any other chapter has a step to do, tracked or
+ * untracked (MISSIONS-36).
  * Untracked steps are passed over while a tracked one is open: nothing says the player still has
  * them to do. With none open, the first step with no done condition after the furthest one done
  * (the game's last fights, which it never saves), marked untracked. null: nothing left after that either.
@@ -240,18 +248,30 @@ export function findNextStep(
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    for (const chapter of walkthrough.chapters) {
-        if (chapterBehind(chapter, state, ctx)) continue;
-        const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
-        if (step) return { chapter, step, tracked: true };
-    }
-    return firstUntrackedAfterFurthestDone(walkthrough, state, ctx);
+    const tracked = (optional: boolean): NextStep | null => {
+        for (const chapter of walkthrough.chapters) {
+            if ((chapter.optional === true) !== optional) continue;
+            if (chapterBehind(chapter, state, ctx)) continue;
+            const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
+            if (step) return { chapter, step, tracked: true };
+        }
+        return null;
+    };
+    /* MISSIONS-36: a tracked step, then an untracked one, in a chapter that is not optional; then
+     * the same in the optional ones */
+    return (
+        tracked(false) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, false) ??
+        tracked(true) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, true)
+    );
 }
 
 function firstUntrackedAfterFurthestDone(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
+    optional: boolean,
 ): NextStep | null {
     const all = walkthrough.chapters.flatMap(chapter =>
         chapter.steps.map(step => ({ chapter, step })),
@@ -260,8 +280,10 @@ function firstUntrackedAfterFurthestDone(
     const furthest = status.lastIndexOf('done');
     if (furthest < 0) return null;
     /* only a step with nothing to read: one whose flag is just unread now may be done already */
-    const at = all.findIndex(({ step }, i) => i > furthest && step.done === undefined);
-    const found = all[at];
+    const found = all.find(
+        ({ chapter, step }, i) =>
+            i > furthest && step.done === undefined && (chapter.optional === true) === optional,
+    );
     return found ? { ...found, tracked: false } : null;
 }
 
