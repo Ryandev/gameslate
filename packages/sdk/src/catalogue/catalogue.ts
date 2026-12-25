@@ -4,7 +4,15 @@ import { collectReferences, ConditionSchema } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
 import { checkMissions, MissionSchema, MissionSectionSchema } from './missions.js';
+import { PinCategorySchema } from './pin-categories.js';
 import { conditionSites } from './sites.js';
+import {
+    actorFilterDeclarationProblems,
+    actorFilterSites,
+    ActorFiltersSchema,
+} from './actor-filters.js';
+
+export * from './actor-filters.js';
 import { collectibleProblems } from './collectibles.js';
 import {
     guideFactProblems,
@@ -28,6 +36,7 @@ import { MapCellIdSchema } from '../registry.js';
 export { CatalogueIdSchema };
 export { catalogueFlagRefs } from './sites.js';
 export * from './missions.js';
+export * from './pin-categories.js';
 const Id = CatalogueIdSchema;
 
 export const ItemSchema = z
@@ -82,6 +91,21 @@ export const CounterSchema = z
     .strict();
 export type CatalogueCounter = z.infer<typeof CounterSchema>;
 export type CounterRole = NonNullable<CatalogueCounter['role']>;
+
+/**
+ * How far the player is from the next level, by counters the pack names (the core fixes no ids):
+ * `toNext` is what is left to the next level (0 at the cap), `step` the size of the current
+ * level's step (absent: the amount left is text only), `level` the level now ("320 to level 14").
+ * Shown as read, never clamped.
+ */
+export const LevelProgressSchema = z
+    .object({
+        toNext: Id,
+        step: Id.optional(),
+        level: Id.optional(),
+    })
+    .strict();
+export type LevelProgress = z.infer<typeof LevelProgressSchema>;
 
 /** A variant of the game the decoder can report (`state.variant`). */
 export const VariantSchema = z
@@ -322,57 +346,6 @@ export const PinRuleSchema = z
     );
 export type PinRule = z.infer<typeof PinRuleSchema>;
 
-/**
- * The map glyphs the web app draws (packages/web/src/map/map-glyphs.tsx draws exactly these, and its
- * test fails when the two drift). A pin category names one as its `icon`, so a pack asking for a
- * glyph nobody draws fails its schema instead of quietly drawing as an item.
- */
-export const PIN_GLYPHS = [
-    'key',
-    'weapon',
-    'health',
-    'armor',
-    'ammo',
-    'powerup',
-    'bonus',
-    'secret',
-    'enemy',
-    'npc',
-    'start',
-    'exit',
-    'door',
-    'switch',
-    'item',
-] as const;
-export const PinGlyphSchema = z.enum(PIN_GLYPHS);
-export type PinGlyph = z.infer<typeof PinGlyphSchema>;
-
-/** A kind of map pin the player can show or hide (e.g. Doom's ammo, health bonuses). */
-/** The words a pin can say the game marks it done with (the map's tick, a pin's card). */
-export const PIN_DONE_WORDS = ['Opened', 'Collected', 'Activated', 'Unlocked', 'Found'] as const;
-export type PinDoneWord = (typeof PIN_DONE_WORDS)[number];
-
-export const PinCategorySchema = z.object({
-    id: Id,
-    label: z.string(),
-    /** shown until the player says otherwise */
-    shownByDefault: z.boolean(),
-    /** the map glyph for its pins (absent: the generic item glyph) */
-    icon: PinGlyphSchema.optional(),
-    /**
-     * How many leading sentences of a pin's `context` its spot card shows, so a spoiler (how a
-     * secret opens) waits until the player asks the AI, which gets all of it. Absent: the whole
-     * context.
-     */
-    cardSentences: z.number().int().positive().optional(),
-    /**
-     * What it is called when the game itself marks one of this category's pins done ("Collected"
-     * for an emblem, "Activated" for a statue). Absent: "Opened".
-     */
-    doneWord: z.enum(PIN_DONE_WORDS).optional(),
-});
-export type PinCategory = z.infer<typeof PinCategorySchema>;
-
 export const CatalogueSchema = z
     .object({
         items: z.array(ItemSchema),
@@ -382,6 +355,9 @@ export const CatalogueSchema = z
         inventoryLayouts: z.array(LayoutSchema),
         /** the Inventory panel's top row of key and token counts, in order (sdk 0.3.36) */
         counterRow: z.array(CounterRowCellSchema).optional(),
+        /** the counters that say how far the next level is on the Map: "320 to level 14"
+         * (MAP-116, sdk 0.33.0) */
+        levelProgress: LevelProgressSchema.optional(),
         missions: z.array(MissionSchema),
         /** a note per mission section, shown once under the section's title (sdk 0.4.5), and the
          * section's reveal (SPOILERS-29, sdk 0.7.5) */
@@ -430,6 +406,9 @@ export const CatalogueSchema = z
                          * meeting them; what they hold (`where`) still waits (QUEST-14, sdk
                          * 0.22.0) */
                         namesSafe: z.boolean().optional(),
+                        /** chips above the list, a row a kind of filter after "All": each
+                         * entry's `filters` says which choices it is in (QUEST-20, sdk 0.33.0) */
+                        filters: ActorFiltersSchema.optional(),
                     })
                     .strict()
                     .optional(),
@@ -514,6 +493,10 @@ function counterReferences(cat: Catalogue): [string, string][] {
             `counter ${c.id}.max`,
             typeof c.max === 'string' ? c.max : undefined,
         ]),
+        ...(['toNext', 'step', 'level'] as const).map((k): [string, string | undefined] => [
+            `levelProgress.${k}`,
+            cat.levelProgress?.[k],
+        ]),
         ...(cat.counterRow ?? []).map((c): [string, string | undefined] => [
             'counter row',
             c.kind === 'count' ? c.counter : undefined,
@@ -575,9 +558,11 @@ export function checkCatalogue(input: unknown): string[] {
     };
     return [
         ...checkDuplicateIds(cat),
-        ...conditionSites(cat).flatMap(([where, cond]) =>
-            checkConditionReferences(where, cond, known),
-        ),
+        ...actorFilterDeclarationProblems(cat.actorNotes?.reference?.filters),
+        ...[
+            ...conditionSites(cat),
+            ...actorFilterSites(cat.actorNotes?.reference?.filters),
+        ].flatMap(([where, cond]) => checkConditionReferences(where, cond, known)),
         ...checkStructure(cat, known),
         ...checkMissions(cat),
     ];

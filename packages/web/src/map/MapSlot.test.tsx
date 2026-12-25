@@ -1,9 +1,12 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
-import { NoMap } from './MapSlot.js';
-import { state } from '../testing/fixtures.js';
+import { MapSlot, NoMap } from './MapSlot.js';
+import { oneLayerMap, packData, state } from '../testing/fixtures.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
+import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
+import { MayChange } from '../panels/PluginFiles.js';
 
 /* The Map with no map for the place, from the app model: what NoMap hands the placeholder. */
 function model(over: object = {}): Parameters<typeof NoMap>[0]['m'] {
@@ -15,10 +18,20 @@ function model(over: object = {}): Parameters<typeof NoMap>[0]['m'] {
         loc: { locationTitle: 'Menus', locMeta: undefined },
         nudge: { nudgeCard: null, runMapNudge: () => Promise.resolve() },
         registryStatus: 'ready',
+        mapsOlderBy: null,
+        shell: { openPlugin: () => undefined },
         ...over,
     } as unknown as Pick<
         AppModel,
-        'gameId' | 'gameState' | 'pack' | 'localAssets' | 'loc' | 'nudge' | 'registryStatus'
+        | 'gameId'
+        | 'gameState'
+        | 'pack'
+        | 'localAssets'
+        | 'loc'
+        | 'nudge'
+        | 'registryStatus'
+        | 'mapsOlderBy'
+        | 'shell'
     >;
 }
 
@@ -28,6 +41,27 @@ describe('NoMap', () => {
         expect(t.text()).toContain(
             "On the game's title screen: the map shows once you're playing.",
         );
+    });
+
+    it('MAP-101: where there is no map, older maps are said once, and the line opens the cog on the plugin', () => {
+        const opened: string[] = [];
+        const t = render(
+            <NoMap
+                m={model({
+                    mapsOlderBy: 'plugin-a',
+                    shell: { openPlugin: (id: string) => opened.push(id) },
+                })}
+            />,
+        );
+        expect(t.container.querySelectorAll('.plugin-job-note')).toHaveLength(1);
+        expect(t.text()).toContain('maps and pictures were built with an older version');
+        t.click(t.button(/Rebuild in the cog/));
+        expect(opened).toEqual(['plugin-a']);
+    });
+
+    it('MAP-100: where there is no map, current or never built maps add no line', () => {
+        const t = render(<NoMap m={model()} />);
+        expect(t.text()).not.toContain('older version');
     });
 
     const plugins = (job: object | null) => ({
@@ -127,5 +161,291 @@ describe('NoMap', () => {
         await settle();
         expect(fetchFn).not.toHaveBeenCalled();
         t.unmount();
+    });
+
+    /* MAP-82: the plugin's files not yet agreed to, so the PC builds nothing and the Map asks */
+    const grants = [{ folder: '~/Games/g', pattern: '*.z64' }];
+    const pluginOf = (
+        over: { accepted?: boolean; on?: boolean; blocked?: boolean; gameBlocked?: boolean } = {},
+    ) => ({
+        id: 'demo',
+        name: 'Demo',
+        version: '1.0.0',
+        untested: false,
+        updateNotices: [],
+        installed: null,
+        notices: false,
+        author: null,
+        credits: [],
+        features: {
+            live: { available: true, on: true },
+            assets: { available: true, on: over.on ?? true },
+        },
+        mayRead: [],
+        files: {
+            lines: [{ folder: '~/Games/g', files: 'every .z64 file' }],
+            grants,
+            accepted: over.accepted ?? false,
+            problem: null,
+        },
+        games: [
+            {
+                id: 'g',
+                title: 'Game',
+                sources: [
+                    { label: 'Mine', folder: '~/Games/g', blocked: over.blocked ?? false },
+                    { label: 'Other', folder: '~/Other', blocked: false },
+                ],
+                unoffered: [],
+                blocked: over.gameBlocked ?? false,
+                maps: { state: 'none' },
+            },
+        ],
+    });
+    const paired = (page: React.ReactElement) => (
+        <MayChange.Provider value>{page}</MayChange.Provider>
+    );
+    const asking = { pack: { buildsAssets: true }, localAssets: { extraction: 'not-built' } };
+    const stubPluginsOf = (view: object, job: object | null = null) =>
+        stubPlugins({ ...plugins(job), plugins: [view] });
+
+    it('MAP-82: files not yet agreed to are listed on the Map with Allow and build', async () => {
+        stubPluginsOf(pluginOf());
+        const t = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        expect(t.text()).toContain('~/Games/g: every .z64 file');
+        expect(t.button('Allow and build')).toBeDefined();
+        t.unmount();
+    });
+
+    it('MAP-82: Allow sends the grants shown, then starts the build from the first unblocked folder', async () => {
+        const fetchFn = stubPluginsOf(pluginOf({ blocked: true }));
+        const t = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        t.click(t.button('Allow and build'));
+        await settle();
+        await settle();
+        const posts = (fetchFn.mock.calls as unknown as Array<[string, { body?: string }?]>)
+            .filter(([, init]) => init?.body !== undefined)
+            .map((call): [string, unknown] => [
+                call[0],
+                JSON.parse(call[1]?.body ?? '{}') as unknown,
+            ]);
+        expect(posts).toEqual([
+            ['/api/plugins/files', { pluginId: 'demo', grants }],
+            ['/api/jobs/start', { gameId: 'g', folder: '~/Other' }],
+        ]);
+        t.unmount();
+    });
+
+    it('MAP-82: Cancel hides the ask and sends nothing', async () => {
+        const fetchFn = stubPluginsOf(pluginOf());
+        const t = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        t.click(t.button('Cancel'));
+        expect(t.button('Allow and build')).toBeUndefined();
+        const posted = (
+            fetchFn.mock.calls as unknown as Array<[string, { body?: string }?]>
+        ).filter(([, init]) => init?.body !== undefined);
+        expect(posted).toEqual([]);
+        t.unmount();
+    });
+
+    it('MAP-82: no ask once the files are agreed to, with map building off, or while a build runs', async () => {
+        for (const [view, job] of [
+            [pluginOf({ accepted: true }), null],
+            [pluginOf({ on: false }), null],
+            [pluginOf({ gameBlocked: true }), null],
+            [pluginOf(), running('g')],
+        ] as const) {
+            stubPluginsOf(view, job);
+            const t = render(paired(<NoMap m={model(asking)} />));
+            await settle();
+            expect(t.button('Allow and build')).toBeUndefined();
+            t.unmount();
+        }
+    });
+
+    it('MAP-80: a build the PC started at once says it is getting the files ready, before it has listed its parts', async () => {
+        stubPlugins(plugins({ ...running('g'), total: 0, done: 0, built: 0 }));
+        const t = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        expect(t.text()).toContain("Getting the game's files ready…");
+        t.unmount();
+    });
+
+    it('MAP-82: a page that may not change plugins is offered no ask, whatever the PC holds', async () => {
+        stubPluginsOf(pluginOf());
+        const t = render(<NoMap m={model(asking)} />);
+        await settle();
+        expect(t.button('Allow and build')).toBeUndefined();
+        expect(t.text()).not.toContain('~/Games/g: every .z64 file');
+        t.unmount();
+    });
+
+    it('MAP-89: a refused start after Allow and build is still said once the ask has gone', async () => {
+        let accepted = false;
+        const fetchFn = vi.fn((url: string, init?: { body?: string }) => {
+            if (url === '/api/plugins/files') accepted = true;
+            if (url === '/api/jobs/start')
+                return Promise.resolve(
+                    new Response(JSON.stringify({ error: 'a job is already running' }), {
+                        status: 400,
+                    }),
+                );
+            const body = { ...plugins(null), plugins: [pluginOf({ accepted })] };
+            return Promise.resolve(new Response(JSON.stringify(init?.body ? {} : body)));
+        });
+        vi.stubGlobal('fetch', fetchFn);
+        const t = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        t.click(t.button('Allow and build'));
+        await settle();
+        await settle();
+        await settle();
+        expect(t.button('Allow and build')).toBeUndefined();
+        expect(t.text()).toContain('a job is already running');
+        t.unmount();
+    });
+
+    it('MAP-89: a refusal ends when a build runs, and is not said under another game', async () => {
+        vi.useFakeTimers();
+        try {
+            let accepted = false;
+            let job: object | null = null;
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((url: string, init?: { body?: string }) => {
+                    if (url === '/api/plugins/files') accepted = true;
+                    if (url === '/api/jobs/start')
+                        return Promise.resolve(
+                            new Response(JSON.stringify({ error: 'a folder is blocked' }), {
+                                status: 400,
+                            }),
+                        );
+                    const body = { ...plugins(job), plugins: [pluginOf({ accepted })] };
+                    return Promise.resolve(new Response(JSON.stringify(init?.body ? {} : body)));
+                }),
+            );
+            const t = render(paired(<NoMap m={model(asking)} />));
+            const tick = (ms: number) =>
+                act(async () => {
+                    await vi.advanceTimersByTimeAsync(ms);
+                });
+            await tick(100);
+            t.click(t.button('Allow and build'));
+            await tick(100);
+            expect(t.text()).toContain('a folder is blocked');
+            t.rerender(paired(<NoMap m={model({ ...asking, gameId: 'h' })} />));
+            await tick(100);
+            expect(t.text()).not.toContain('a folder is blocked');
+            t.rerender(paired(<NoMap m={model(asking)} />));
+            await tick(100);
+            expect(t.text()).toContain('a folder is blocked');
+            job = running('g');
+            await tick(1100);
+            job = null;
+            await tick(1100);
+            expect(t.text()).not.toContain('a folder is blocked');
+            t.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('MAP-98: the Map looks at the PC every second at first, so a build it started at once is said soon', async () => {
+        vi.useFakeTimers();
+        try {
+            const fetchFn = stubPlugins(plugins(null));
+            const t = render(paired(<NoMap m={model(asking)} />));
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(3500);
+            });
+            expect(fetchFn.mock.calls.length).toBeGreaterThanOrEqual(4);
+            t.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
+/* SPOILERS-40: the Map is given the pack's catalogue by the slot, not only by its own props. */
+describe('MapSlot', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const floors = () => {
+        const map = oneLayerMap([]);
+        const [base] = map.layers;
+        if (!base) throw new Error('no layer');
+        return {
+            ...map,
+            layers: [
+                { ...base, id: 'main', name: 'Main stage' },
+                { ...base, id: 'bonus', name: 'Secret stage', revealWhen: { mission: 'rescue' } },
+                { ...base, id: 'last', name: 'Last stage' },
+            ],
+        };
+    };
+    const slot = (flags: Record<string, boolean>) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+        const p = mapPanelProps();
+        const gameState = state({ position: null, flags });
+        const pack = packData({
+            missions: [{ id: 'rescue', title: 'Rescue', group: 'main', done: { flag: 'rescued' } }],
+        });
+        const noop = () => undefined;
+        const m = {
+            prefs: { mapOptions: p.mapOptions, setMapOptions: noop },
+            live: { positionRef: { current: null }, trailRef: { current: [] } },
+            gameId: 'game',
+            gameState,
+            pack,
+            pinRules: [],
+            pinCategories: [],
+            nav: { openPanelOptions: null, setOpenPanelOptions: noop },
+            localAssets: {
+                maps: new Set(),
+                meshes: new Set(),
+                navs: new Set(),
+                rev: 0,
+                imageExt: 'webp',
+                actors: new Set(),
+                icons: new Set(),
+            },
+            loc: { activeObjectiveIds: new Set(), difficultyUnknown: false },
+            locMap: floors(),
+            pins: {
+                manualDoneForGame: new Set(),
+                customPinsForLocation: [],
+                upsertPin: noop,
+                deletePin: noop,
+                togglePinDone: noop,
+                resetManualPins: noop,
+            },
+            nudge: { dismissNudge: noop, runMapNudge: noop, continueNudgeInChat: noop },
+            way: { plotRouteToLandmark: noop, plotRouteThrough: noop, setWaypointFromAction: noop },
+            spot: { getSpotHint: () => null, askAiAboutSpot: () => Promise.resolve(null) },
+            mapsBuild: null,
+            actorNotes: undefined,
+            collectibleLoad: { status: 'idle', bySet: {} },
+            manifest: null,
+            shell: { cellFocus: null, leaveCellFocus: noop, markCellFocusApplied: noop },
+            spoilers: { scope: scopeAt('left', { state: gameState, catalogue: pack.catalogue }) },
+        } as unknown as AppModel;
+        const r = render(
+            underSpoilers(
+                <MapSlot m={m} place={{ title: 'Street' }} />,
+                scopeAt('left', { state: gameState, catalogue: pack.catalogue }),
+            ),
+        );
+        return [...r.container.querySelectorAll('button.fl-btn')].map(b => b.textContent);
+    };
+
+    it('SPOILERS-40: lists a floor gated on a mission once the mission is done, and not before', () => {
+        expect(slot({ rescued: true })).toEqual(['Main stage', 'Secret stage', 'Last stage']);
+        expect(slot({ rescued: false })).toEqual(['Main stage', 'Last stage']);
     });
 });

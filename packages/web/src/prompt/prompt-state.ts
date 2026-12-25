@@ -19,6 +19,7 @@ import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';
 import { promptFactsFor } from './prompt-spoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
+import { counterNamedByItems } from '../widgets/inventory-spoilers.js';
 
 /*
  * The LIVE_STATE block of the AI prompt (CHAT-08, security audit M4). Every chat request sends it
@@ -95,7 +96,14 @@ function withoutSpoilers(p: PromptStateInput): { input: PromptStateInput; keptBa
             stage: facts.stage,
             ...(facts.progressFacts ? { progressFacts: facts.progressFacts } : {}),
         },
-        keptBack: p.spoilers.level === 'left' ? { ...keptBack, spots: p.unseenPins } : keptBack,
+        keptBack:
+            p.spoilers.level === 'left'
+                ? {
+                      ...keptBack,
+                      spots: p.unseenPins,
+                      counters: counterKeptBack(p.state, p.pack, p.spoilers),
+                  }
+                : keptBack,
     };
 }
 
@@ -144,11 +152,31 @@ export function itemNames(manifest: GameManifest, catalogue: Catalogue | undefin
 
 /* Counters as the player reads them, labelled by the pack's catalogue ("Wallet": "200"), so the
  * model never sees a raw number without its meaning and shared code names no game's stats. */
-function readableCounters(state: GameState, pack: PackData | undefined): Array<[string, string]> {
+function readableCounters(
+    state: GameState,
+    pack: PackData | undefined,
+    spoilers: SpoilerScope,
+): Array<[string, string]> {
     return (pack?.catalogue.counters ?? []).flatMap((counter): Array<[string, string]> => {
+        /* SPOILERS-37: a counter Items draws as a "?" or leaves out isn't named to the model */
+        if (pack && !counterNamedByItems(spoilers, pack.catalogue, state, counter.id)) return [];
         const view = getCounterView(counter, state);
         return view ? [[counter.label, view.text]] : [];
     });
+}
+
+/* SPOILERS-41: how many counters with a value the level kept out of `readableCounters` */
+function counterKeptBack(
+    state: GameState,
+    pack: PackData | undefined,
+    spoilers: SpoilerScope,
+): number {
+    return (pack?.catalogue.counters ?? []).filter(
+        counter =>
+            getCounterView(counter, state) !== null &&
+            pack &&
+            !counterNamedByItems(spoilers, pack.catalogue, state, counter.id),
+    ).length;
 }
 
 interface Known {
@@ -320,7 +348,7 @@ function fillLists(p: PromptStateInput, named: Named, budget: { left: number }) 
     return {
         facts,
         stage: fill(p.stage, listCost, budget),
-        counters: fill(readableCounters(p.state, p.pack), recordCost, budget),
+        counters: fill(readableCounters(p.state, p.pack, p.spoilers), recordCost, budget),
         events: fill(named.events, listCost, budget),
         held: fill(named.inventory === undefined ? named.held : [], listCost, budget),
         notRead: fill(named.notRead, listCost, budget),

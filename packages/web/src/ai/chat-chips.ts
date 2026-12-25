@@ -15,7 +15,7 @@ import {
 import { getLandmarkDoneState, nextTier, shortenChipText } from './llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { findDifficultyLabel, promptAreaName } from '../prompt/prompt-names.js';
-import { pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { inLayer, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -259,12 +259,20 @@ function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapL
                 inShownCategory(lm, p.categoryShown) &&
                 !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done &&
                 /* SPOILERS-16: only a pin the map draws by name */
-                pinSpoilerView(lm, state.locationId, {
-                    scope: p.spoilers,
-                    state,
-                    pinRules,
-                    manualDoneForGame: p.manualDoneForGame,
-                }) === 'shown'
+                pinSpoilerView(
+                    lm,
+                    state.locationId,
+                    inLayer(
+                        {
+                            scope: p.spoilers,
+                            state,
+                            pinRules,
+                            manualDoneForGame: p.manualDoneForGame,
+                            pinCategories: p.pack?.catalogue.pinCategories,
+                        },
+                        l,
+                    ),
+                ) === 'shown'
             );
         }),
     );

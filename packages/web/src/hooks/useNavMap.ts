@@ -28,9 +28,12 @@ async function fetchGraph(url: string, layer: string): Promise<NavGraph> {
 /* Every floor's graph or none: a floor left out would cut the stairs that lead to it. */
 async function loadNavMap(gameId: string, layerIds: readonly string[], q: string): Promise<NavMap> {
     const graphs = await Promise.all(
-        layerIds.map(id => fetchGraph(`/local-assets/${gameId}/navs/${id}.json${q}`, id)),
+        layerIds.map(
+            async id =>
+                [id, await fetchGraph(`/local-assets/${gameId}/navs/${id}.json${q}`, id)] as const,
+        ),
     );
-    return new NavMap(Object.fromEntries(layerIds.map((id, i) => [id, graphs[i]])));
+    return new NavMap(Object.fromEntries(graphs));
 }
 
 /**

@@ -13,6 +13,10 @@ import {
     type FakeRoute,
     type ReleaseOptions,
 } from '../testing/plugin-release.js';
+import { ConsentDesk } from '../attach/consent-desk.js';
+import { forgetWithGrants } from '../plugins/found-folders.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
+import { ReadingConsents, type ConsentEntry } from '../attach/reading-consents.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectForInstall } from '../plugins/loader.js';
 import { STATE_FILE } from './install-state.js';
@@ -1256,5 +1260,131 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
         expect(saved.plugins.demo.kind).toBe('manifest');
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))?.index).toBeNull();
+    });
+});
+
+describe("PluginInstaller: the player's Allow to read a game goes with the plugin (#392)", () => {
+    const config = () => path.join(root, 'config');
+    const allow = (pluginId: string): ConsentEntry => ({
+        pluginId,
+        gameId: 'demo-game',
+        builds: ['aaaa'],
+        listed: ['aaaa'],
+        answer: 'allow',
+    });
+    const answered = (c: ReadingConsents) => c.now().entries.map(e => `${e.pluginId}:${e.answer}`);
+    /* the daemon's own wiring (forgetWithGrants), over the real answers file */
+    function world(s: ReturnType<typeof setup>) {
+        fs.mkdirSync(config(), { recursive: true });
+        const consents = new ReadingConsents(config(), () => {});
+        const desk = new ConsentDesk({
+            consents,
+            blocks: new ReadingBlocks(config(), () => {}),
+            plugins: () => [],
+            pc: () => null,
+            exePathOf: () => null,
+            log: () => {},
+            say: () => {},
+            readable: () => {},
+            unreadable: () => {},
+        });
+        const installer = new PluginInstaller({
+            ...s.options(),
+            fileGrants: new FileGrants(
+                config(),
+                () => {},
+                forgetWithGrants({ folders: undefined, consent: desk }),
+            ),
+        });
+        return { consents, installer };
+    }
+    const install = async (installer: PluginInstaller) =>
+        installer.install(LATEST, (await installer.preview(LATEST)).sha256);
+
+    it('SETTINGS-125: removing a plugin forgets its Allow, and no other plugin loses its own', async () => {
+        const s = setup();
+        s.latest();
+        const { consents, installer } = world(s);
+        await install(installer);
+        for (const id of ['demo', 'other']) consents.record(allow(id), false);
+        await installer.remove('demo');
+        expect(answered(consents)).toEqual(['other:allow']);
+    });
+
+    it('SETTINGS-125: a removed plugin forgets its Allow for every game, and a plugin whose id only begins with it keeps its own', async () => {
+        const s = setup();
+        s.latest();
+        const { consents, installer } = world(s);
+        await install(installer);
+        for (const pluginId of ['demo', 'demo-2']) {
+            for (const gameId of ['g1', 'g2'])
+                consents.record({ ...allow(pluginId), gameId }, false);
+        }
+        await installer.remove('demo');
+        expect(answered(consents)).toEqual(['demo-2:allow', 'demo-2:allow']);
+    });
+
+    it('SETTINGS-126: a plugin added under an id starts with no Allow, whatever the file holds for the id', async () => {
+        const s = setup();
+        s.latest();
+        const { consents, installer } = world(s);
+        consents.record(allow('demo'), false);
+        consents.record(allow('other'), false);
+        await install(installer);
+        expect(answered(consents)).toEqual(['other:allow']);
+    });
+
+    it('SETTINGS-127: an update of the installed plugin keeps its Allow', async () => {
+        const s = setup();
+        s.latest();
+        const { consents, installer } = world(s);
+        await install(installer);
+        consents.record(allow('demo'), false);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        expect(answered(consents)).toEqual(['demo:allow']);
+    });
+
+    it('SETTINGS-127: a plugin whose source changes, a known one now from a URL, counts as added', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        s.latest();
+        const { consents, installer } = world(s);
+        await installer.installKnown('demo', entry.sha256);
+        consents.record(allow('demo'), false);
+        await install(installer);
+        expect(answered(consents)).toEqual([]);
+    });
+
+    it("SETTINGS-128: an answers file that can't be written or read refuses the removal and the adding, and says why", async () => {
+        const s = setup();
+        s.latest();
+        const { consents, installer } = world(s);
+        await install(installer);
+        consents.record(allow('demo'), false);
+        fs.mkdirSync(path.join(config(), 'reading-consents.json.tmp'));
+        await expect(installer.remove('demo')).rejects.toThrow(/Can't save/);
+        expect(versionOn()).toBe('1.0.0');
+        expect(answered(consents)).toEqual(['demo:allow']);
+        fs.rmdirSync(path.join(config(), 'reading-consents.json.tmp'));
+        fs.writeFileSync(path.join(config(), 'reading-consents.json'), '{');
+        await expect(install(installer)).rejects.toThrow(/damaged/);
+        await expect(installer.remove('demo')).rejects.toThrow(/damaged/);
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('SETTINGS-129: a Never stays when the plugin goes, since keeping one can only refuse', async () => {
+        const s = setup();
+        s.latest();
+        const { consents, installer } = world(s);
+        await install(installer);
+        consents.record({ ...allow('demo'), answer: 'never' }, false);
+        await installer.remove('demo');
+        expect(answered(consents)).toEqual(['demo:never']);
+        await install(installer);
+        expect(answered(consents)).toEqual(['demo:never']);
     });
 });

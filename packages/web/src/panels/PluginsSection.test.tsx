@@ -17,6 +17,15 @@ import { consentState } from '../testing/consent.js';
 import { jobSummary, mapsStatus, PluginsSection } from './PluginsSection.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 
+const doomGame: PluginView['games'][number] = {
+    id: 'doom',
+    title: 'Doom',
+    sources: [{ label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease', blocked: false }],
+    unoffered: [],
+    blocked: false,
+    maps: { state: 'none' },
+};
+
 const plugin: PluginView = {
     id: 'idtech1',
     name: 'idTech 1',
@@ -35,18 +44,7 @@ const plugin: PluginView = {
         accepted: true,
         problem: null,
     },
-    games: [
-        {
-            id: 'doom',
-            title: 'Doom',
-            sources: [
-                { label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease', blocked: false },
-            ],
-            unoffered: [],
-            blocked: false,
-            maps: { state: 'none' },
-        },
-    ],
+    games: [doomGame],
 };
 
 const job = (over: Partial<JobStatus>): JobStatus => ({
@@ -94,6 +92,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         setHidden: vi.fn(async () => {}),
         setAutoUpdate: vi.fn(async () => {}),
         acceptFiles: vi.fn(async () => {}),
+        answerFolder: vi.fn(async () => {}),
         ...over,
     };
 }
@@ -259,7 +258,7 @@ describe('PluginsSection: which plugin is open', () => {
         ...plugin,
         id: 'n64',
         name: 'N64',
-        games: [{ ...plugin.games[0], id: 'mk64', title: 'Mario Kart 64' }],
+        games: [{ ...doomGame, id: 'mk64', title: 'Mario Kart 64' }],
     };
     const both = () =>
         api({
@@ -485,7 +484,10 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
  * it was taken; a failed tap's reason showed at the top of the section, out of view; and the Build
  * list named games by the manifest's "Your … ROM" label, in manifest order */
 describe('PluginsSection: building maps', () => {
-    const game = (over: Partial<PluginView['games'][number]>) => ({ ...plugin.games[0], ...over });
+    const game = (over: Partial<PluginView['games'][number]>): PluginView['games'][number] => ({
+        ...doomGame,
+        ...over,
+    });
     const withGames = (games: PluginView['games'], over: Partial<PluginsResponse> = {}) =>
         api({ data: data([{ ...plugin, games }], over) });
     const builtAt = '2026-12-06T14:02:00.000Z';
@@ -1038,6 +1040,102 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(a.setHidden).toHaveBeenCalledWith('n64', false);
     });
 
+    describe('the folder the game runs from', () => {
+        const found = { id: 'offer-1', folder: '~/Apps/doom-port' };
+        const withFound = (over: Partial<PluginView['games'][number]> = {}) =>
+            plugin.games.map(g => ({ ...g, found, ...over }));
+
+        it('GAMEDIR-07: shows the folder and the files read before anything is read, and posts nothing', () => {
+            const a = api({ data: data([{ ...plugin, games: withFound() }]) });
+            const r = render(<PluginsSection api={a} mayChange />);
+            expect(r.text()).toContain('Doom is running from ~/Apps/doom-port');
+            expect(r.text()).toContain('every .wad file');
+            expect(r.button('Use this folder')).toBeTruthy();
+            expect(a.answerFolder).not.toHaveBeenCalled();
+        });
+
+        it('GAMEDIR-08: "Use this folder" and "Not this one" send the offer shown, never a path', async () => {
+            const a = api({ data: data([{ ...plugin, games: withFound() }]) });
+            const r = render(<PluginsSection api={a} mayChange />);
+            await clickAsync(r.button('Use this folder'));
+            expect(a.answerFolder).toHaveBeenLastCalledWith('doom', 'offer-1', true);
+            await clickAsync(r.button('Not this one'));
+            expect(a.answerFolder).toHaveBeenLastCalledWith('doom', 'offer-1', false);
+        });
+
+        it('GAMEDIR-07: "No game files found" is not said above the offer, only without one', () => {
+            const none = { sources: [], unoffered: [] };
+            const offered = render(
+                <PluginsSection
+                    mayChange
+                    api={api({ data: data([{ ...plugin, games: withFound(none) }]) })}
+                />,
+            );
+            expect(offered.text()).toContain('Use this folder');
+            expect(offered.text()).not.toContain('No game files found');
+            const without = render(
+                <PluginsSection
+                    mayChange
+                    api={api({
+                        data: data([
+                            {
+                                ...plugin,
+                                games: withFound({
+                                    ...none,
+                                    found: null,
+                                    maps: { state: 'unknown', reason: 'EACCES', code: null },
+                                }),
+                            },
+                        ]),
+                    })}
+                />,
+            );
+            expect(without.text()).toContain('No game files found');
+            /* a viewer is shown no offer, so it is still told how to build */
+            const viewer = render(
+                <PluginsSection
+                    mayChange={false}
+                    api={api({ data: data([{ ...plugin, games: withFound(none) }]) })}
+                />,
+            );
+            expect(viewer.text()).toContain('No game files found');
+        });
+
+        it("GAMEDIR-08: the daemon's refusal is said, and a device that may not change anything isn't asked", async () => {
+            const a = api({
+                data: data([{ ...plugin, games: withFound() }]),
+                answerFolder: vi.fn(() =>
+                    Promise.reject(new Error('that folder is no longer the one offered')),
+                ),
+            });
+            const r = render(<PluginsSection api={a} mayChange />);
+            await clickAsync(r.button('Use this folder'));
+            expect(r.text()).toContain('that folder is no longer the one offered');
+            const viewer = render(<PluginsSection api={a} mayChange={false} />);
+            expect(viewer.text()).not.toContain('Use this folder');
+        });
+
+        it('GAMEDIR-07: an agreed folder is named as shown, not by the name that carries no path', () => {
+            const games = plugin.games.map(g => ({
+                ...g,
+                sources: [
+                    ...g.sources,
+                    {
+                        label: 'Port',
+                        folder: '@0123456789abcdef',
+                        shown: '~/Apps/doom-port',
+                        blocked: false,
+                    },
+                ],
+            }));
+            const r = render(
+                <PluginsSection api={api({ data: data([{ ...plugin, games }]) })} mayChange />,
+            );
+            expect(r.text()).toContain('~/Apps/doom-port');
+            expect(r.text()).not.toContain('@0123456789abcdef');
+        });
+    });
+
     /* Review fix: a plugin the daemon refused showed only in the journal */
     it('lists the plugins the daemon refused, with the reason', () => {
         const refused = [
@@ -1125,7 +1223,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-06, FILES-11: the card lists the lines under its map switch, the folder apart', () => {
         const r = render(<PluginsSection api={api()} mayChange />);
-        expect(r.text()).toContain('Read, to build maps, from the folder you pick:');
+        expect(r.text()).toContain('Read, to build maps, from these folders:');
         const folder = r.container.querySelector('.plugin-files-folder');
         expect(folder?.textContent).toBe('~/Steam/rerelease');
         expect(folder?.parentElement?.textContent).toBe('~/Steam/rerelease: every .wad file');

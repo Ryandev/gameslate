@@ -67,46 +67,69 @@ describe('the map build as the PC would report it (DEMO-37)', () => {
         expect(mapsOf(routes)).toEqual(['g:none', 'other:built']);
     });
 
-    it('DEMO-37: finished, the built files are the answers, the recorded "built" is back and the job is done with all built', () => {
+    it('DEMO-54: when nothing is waiting, the built files stay the answers, the recorded "built" is back and the job is done with what it counted', () => {
         const routes: Record<string, DemoRoute> = recorded();
         const job = startDemoBuildJob(routes, 'g');
-        job.progress(10, 10);
-        job.finish({ '/local-assets/g/icons/a.png': route('png') });
+        job.progress(3, 3);
+        job.part({ '/local-assets/g/icons/a.png': route('png') });
+        job.end();
         expect(routes['/local-assets/g/icons/a.png']?.status).toBe(200);
-        expect(job.notBuiltYet('/local-assets/g/icons/b.png')).toBe(false);
+        /* a place not built is a 404 still, as a PC's: it builds when it is asked for */
+        expect(job.notBuiltYet('/local-assets/g/icons/b.png')).toBe(true);
         expect(mapsOf(routes)).toEqual(['g:built', 'other:built']);
         expect(builtOf(routes)).toBe('built');
-        expect(plugins(routes).job).toMatchObject({ state: 'done', done: 10, built: 10 });
+        expect(plugins(routes).job).toMatchObject({ state: 'done', done: 3, built: 3 });
+    });
+
+    it('DEMO-54: the next place asked for runs the job again, from where the count was, with the maps still built', () => {
+        const routes: Record<string, DemoRoute> = recorded();
+        const job = startDemoBuildJob(routes, 'g');
+        job.progress(3, 3);
+        job.part({ '/local-assets/g/manifest.json': route('{}') });
+        job.end();
+        job.begin();
+        expect(plugins(routes).job).toMatchObject({ state: 'running', done: 3, total: 3 });
+        expect(mapsOf(routes)).toEqual(['g:built', 'other:built']);
+        job.progress(4, 4);
+        expect(plugins(routes).job).toMatchObject({ state: 'running', done: 4, total: 4 });
     });
 
     it('MAP-52, DEMO-37: a part stored while it builds is answered at once, the rest still 404, and the PC still reports the job running', () => {
         const routes: Record<string, DemoRoute> = recorded();
         const job = startDemoBuildJob(routes, 'g');
-        job.progress(1, 10);
+        job.progress(1, 2);
         job.part({ '/local-assets/g/manifest.json': route('{}') });
         expect(routes['/local-assets/g/manifest.json']?.status).toBe(200);
         expect(job.notBuiltYet('/local-assets/g/maps/b.svg')).toBe(true);
-        expect(plugins(routes).job).toMatchObject({ state: 'running', done: 1, total: 10 });
+        expect(plugins(routes).job).toMatchObject({ state: 'running', done: 1, total: 2 });
         expect(mapsOf(routes)).toEqual(['g:none', 'other:built']);
-        /* DEMO-21: a build that then fails takes them back: a map half built is never shown */
-        job.fail('the plugin stopped');
-        expect(routes['/local-assets/g/manifest.json']).toBeUndefined();
-        expect(job.notBuiltYet('/local-assets/g/manifest.json')).toBe(true);
     });
 
-    it('DEMO-21: failed partway, the job keeps its count and says why, and nothing built is answered', () => {
-        const routes = recorded();
+    it('DEMO-55: a place that failed is said with why and the count it had, what was built stands, and the next place asked for clears it', () => {
+        const routes: Record<string, DemoRoute> = recorded();
         const job = startDemoBuildJob(routes, 'g');
-        job.progress(4, 10);
-        job.fail('the plugin stopped');
+        job.progress(2, 3);
+        job.part({ '/local-assets/g/maps/a.svg': route('<svg/>') });
+        job.fail('e1m9: malformed');
         expect(plugins(routes).job).toMatchObject({
             state: 'failed',
-            done: 4,
-            total: 10,
-            error: 'the plugin stopped',
+            done: 2,
+            total: 3,
+            error: 'e1m9: malformed',
         });
-        expect(job.notBuiltYet('/local-assets/g/icons/a.png')).toBe(true);
+        expect(routes['/local-assets/g/maps/a.svg']?.status).toBe(200);
+        expect(mapsOf(routes)).toEqual(['g:built', 'other:built']);
+        job.begin();
+        expect(plugins(routes).job).toMatchObject({ state: 'running' });
+        expect(plugins(routes).job?.error).toBeUndefined();
+    });
+
+    it('DEMO-55: a failure with nothing built says the maps are none', () => {
+        const routes = recorded();
+        const job = startDemoBuildJob(routes, 'g');
+        job.fail('the builder stopped');
         expect(mapsOf(routes)).toEqual(['g:none', 'other:built']);
+        expect(job.notBuiltYet('/local-assets/g/icons/a.png')).toBe(true);
     });
 
     it("DEMO-37: a recording without the PC's plugin list or its built maps is a build fault, said", () => {

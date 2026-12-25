@@ -1,6 +1,6 @@
 import { effectiveLandmarkKind } from '@gameslate/sdk';
-import type { GameState, MapLandmark, PackData, PinRule } from '@gameslate/sdk';
-import { getLandmarkDoneState, isLandmarkHidden } from '../ai/llm.js';
+import type { GameState, MapLandmark, PackData, PinCategory, PinRule } from '@gameslate/sdk';
+import { getLandmarkDoneState, isDonePlace, isLandmarkHidden } from '../ai/llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
 /*
@@ -24,6 +24,8 @@ export interface PinVisibilityContext {
     isSpotlighted: (lm: MapLandmark) => boolean;
     /** whether the player shows this pin category (the pack's default until they choose) */
     categoryShown: CategoryShown;
+    /** the pack's pin categories: one may stay a place once done (MAP-64) */
+    pinCategories: readonly PinCategory[];
 }
 
 /** Whether the player shows pins of a category. */
@@ -94,6 +96,20 @@ function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): bool
     return ctx.activeObjectiveIds.has(lm.requiresObjective);
 }
 
+/* MAP-64: "Hide completed" takes a done pin, but not a done one that is still a place: it keeps
+ * its quieter look */
+function hiddenAsDone(
+    lm: MapLandmark,
+    done: { done: boolean; manual: boolean; auto: boolean },
+    ctx: PinVisibilityContext,
+): boolean {
+    return (
+        done.done &&
+        ctx.mapOptions.hideCompleted === true &&
+        !isDonePlace(lm, done, ctx.pinCategories)
+    );
+}
+
 export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     const kind = effectiveLandmarkKind(lm);
     if (kind === 'calibration') return false;
@@ -101,8 +117,8 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     /* MAP-05: the pack says it isn't there (a beaten enemy that won't come back, an NPC on another
      * day), whatever its kind. Until 2026-12-09 only NPC pins asked, so beaten enemies stayed. */
     if (isLandmarkHidden(lm, ctx.gameState, ctx.pinRules)) return false;
-    const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules).done;
-    if (done && ctx.mapOptions.hideCompleted) return false;
+    const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
+    if (hiddenAsDone(lm, done, ctx)) return false;
     if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);

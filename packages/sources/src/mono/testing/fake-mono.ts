@@ -13,6 +13,9 @@ const STATIC = 0x10;
 const CONSTANT = 0x40;
 /* so that a place counted from it isn't the place without it */
 const METHODS = 5;
+/* Mono's kinds of class that aren't a generic instance */
+const ORDINARY = 1;
+const GENERIC = 2;
 
 export interface FakeField {
     name: string;
@@ -29,10 +32,14 @@ export interface FakeClass {
     fields?: readonly FakeField[];
     parent?: number;
     nestedIn?: number;
+    /** the generic class this one is an instance of: Mono lists none of those */
+    madeFrom?: number;
     /** false for one Mono lists but hasn't laid out: a field count and no fields yet */
     finished?: boolean;
     /** false for one whose statics the game hasn't set up */
     setUp?: boolean;
+    /** true for one Mono has made but not listed yet: `list` lists it later */
+    unlisted?: boolean;
 }
 
 export class FakeMono implements MonoProcess {
@@ -162,15 +169,32 @@ export class FakeMono implements MonoProcess {
         this.write(at + cls.name, this.text(c.name), 8);
         this.write(at + cls.namespace, this.text(c.namespace ?? ''), 8);
         this.write(at + cls.fieldCount, c.fields?.length ?? 0, 4);
-        if (this.layout.statics.kind === 'after-methods')
-            this.write(at + this.layout.statics.methodCount, METHODS, 4);
+        if (cls.genericInstance !== null)
+            this.write(
+                at + cls.genericInstance.kindAt,
+                c.name.includes('`') ? GENERIC : ORDINARY,
+                1,
+            );
+        if (c.madeFrom !== undefined) this.makeInstance(at, c.madeFrom);
         if (c.finished !== false) this.finish(at, c.fields ?? []);
         if (c.setUp !== false && c.finished !== false) this.setUp(at);
-        this.list(image, at);
+        if (c.madeFrom === undefined && !c.unlisted) this.list(image, at);
         return at;
     }
 
-    private list(image: number, cls: number): void {
+    /* what a generic instance has where another class keeps its field count is some other object's */
+    private makeInstance(cls: number, definition: number): void {
+        const { fieldCount, genericInstance } = this.layout.cls;
+        if (genericInstance === null) return;
+        const description = this.alloc(16);
+        this.write(description + genericInstance.definition, definition, 8);
+        this.write(cls + genericInstance.madeFrom, description, 8);
+        this.write(cls + genericInstance.kindAt, genericInstance.kind, 1);
+        this.write(cls + fieldCount, 1, 4);
+    }
+
+    /** Lists a class made `unlisted`. */
+    list(image: number, cls: number): void {
         const row = this.rowAt(image, cls);
         this.write(cls + this.layout.cls.nextInRow, this.pointer(row), 8);
         this.write(row, cls, 8);
@@ -200,9 +224,19 @@ export class FakeMono implements MonoProcess {
         this.write(cls + at.finished.at, at.finished.bit, 1);
     }
 
+    /* a method table's methods, counted in the class only now; how far the table's statics are */
+    private makeMethods(cls: number, table: number): number {
+        const { statics } = this.layout;
+        if (statics.kind === 'slot') return statics.at;
+        this.write(cls + statics.methodCount, METHODS, 4);
+        for (let i = 0; i < METHODS; i++)
+            this.write(table + statics.methods + i * 8, this.alloc(16), 8);
+        return statics.methods + METHODS * 8;
+    }
+
     /** Gives a class its statics, in the first of `domains` domains (or in each of `inEach`). */
     setUp(cls: number, { domains = 2, inEach = false } = {}): void {
-        const { runtimeInfo, statics, cls: at } = this.layout;
+        const { runtimeInfo, cls: at } = this.layout;
         const info = this.alloc(runtimeInfo.tables + domains * 8);
         this.write(info + runtimeInfo.lastDomain, domains - 1, 2);
         const data = this.alloc(0x100);
@@ -210,11 +244,7 @@ export class FakeMono implements MonoProcess {
         for (const offset of this.perThread.get(cls) ?? []) this.write(offset, -1, 4);
         for (let d = 0; d < (inEach ? domains : 1); d++) {
             const table = this.alloc(0x200);
-            const slot =
-                statics.kind === 'slot'
-                    ? statics.at
-                    : statics.methods + (this.pointer(cls + statics.methodCount) % 2 ** 32) * 8;
-            this.write(table + slot, data, 8);
+            this.write(table + this.makeMethods(cls, table), data, 8);
             this.write(info + runtimeInfo.tables + d * 8, table, 8);
         }
         this.write(cls + at.runtimeInfo, info, 8);

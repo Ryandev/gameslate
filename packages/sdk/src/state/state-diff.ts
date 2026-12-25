@@ -66,6 +66,11 @@ function positionMoved(a: GameState['position'], b: GameState['position']): bool
 type Actors = GameState['enemies'];
 type ActorChange = 'none' | 'moved' | 'changed';
 
+type Actor = NonNullable<Actors>[number];
+
+const healthChanged = (a: Actor, b: Actor): boolean =>
+    a.health?.left !== b.health?.left || a.health?.full !== b.health?.full;
+
 /** 'changed' when actors appear, leave or swap rooms; 'moved' when they only walk about. */
 function actorChange(a: Actors, b: Actors): ActorChange {
     if (a === undefined || b === undefined) return a === b ? 'none' : 'changed';
@@ -73,8 +78,10 @@ function actorChange(a: Actors, b: Actors): ActorChange {
     let moved = false;
     for (const [i, x] of a.entries()) {
         const y = b[i];
-        if (!y || x.id !== y.id || x.roomId !== y.roomId) return 'changed';
+        if (!y || x.id !== y.id || x.roomId !== y.roomId || x.boss !== y.boss) return 'changed';
         if (Math.hypot(y.x - x.x, y.y - x.y, y.z - x.z) >= ACTOR_EPSILON) moved = true;
+        /* a hit that moves nobody still changes the bar (MAP-115) */
+        if (healthChanged(x, y)) moved = true;
     }
     return moved ? 'moved' : 'none';
 }

@@ -1,5 +1,6 @@
 import { type GameState, type MapLandmark } from '@gameslate/sdk';
-import type { PinRule } from '@gameslate/sdk';
+import type { PinCategory, PinRule } from '@gameslate/sdk';
+import { isStillAPlace } from '../map/pinDone.js';
 import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@gameslate/sdk';
 import { z } from 'zod';
 import { userTurnText } from '../prompt/prompt-data.js';
@@ -87,6 +88,16 @@ export function getLandmarkDoneState(
     return { done: auto || manual, manual, auto };
 }
 
+/** MAP-62: the game ticked a pin whose category is still a place (an opened door); the player's
+ * own tick ends it. */
+export function isDonePlace(
+    lm: MapLandmark,
+    done: { manual: boolean; auto: boolean },
+    pinCategories: readonly PinCategory[] | undefined,
+): boolean {
+    return done.auto && !done.manual && isStillAPlace(pinCategories, lm);
+}
+
 /* The meta tags the system prompt asks the model to end replies with (read in reply-actions.ts). */
 export const TRAIL_TAG_RE = /\[\[TRAIL:([^|\]]+)\|([^\]]+)\]\]/i;
 export const WAYPOINT_TAG_GLOBAL_RE = /\[\[WAYPOINT:([^|\]]+)\|([^\]]+)\]\]/gi;
@@ -131,7 +142,7 @@ export function sanitizeChatHistoryForLlm(history: ChatTurn[]): ChatTurn[] {
         content: t.role === 'user' ? userTurnText(t.content, t.asked ?? 'suggested') : t.content,
     }));
     const sliced = cleaned.slice(-8);
-    while (sliced.length > 0 && sliced[0].role !== 'user') {
+    while (sliced.length > 0 && sliced[0]?.role !== 'user') {
         sliced.shift();
     }
     return sliced;

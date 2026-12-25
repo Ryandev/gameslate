@@ -3,7 +3,7 @@ import { scopeAt } from '../testing/spoilers.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './chat-chips.js';
-import { oneLayerMap, pin, state as baseState } from '../testing/fixtures.js';
+import { cellMap, oneLayerMap, pin, state as baseState } from '../testing/fixtures.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
 
 /* A pack with a magic meter and small keys declared by role; ids are deliberately not Zelda's. */
@@ -332,6 +332,37 @@ describe('SPOILERS-16: chips at each level', () => {
             expect(ids).toEqual([]);
         },
     );
+
+    it('MAP-99: level 1 offers no chip for a pin in a cell not explored yet', () => {
+        const s = baseState({ flags: { b: false } });
+        const m: GameManifest = {
+            ...manifest('temple', 'Temple'),
+            locations: {
+                temple: {
+                    name: 'Temple',
+                    map: cellMap([pin('secret', { label: 'Hidden Chest', cell: 'b' })], ['b']),
+                },
+            },
+        };
+        const ids = (flags: Record<string, boolean>) => {
+            const st = { ...s, flags };
+            return buildContextualChatPrompts({
+                pack: withPack,
+                manifest: m,
+                state: st,
+                chatCount: 0,
+                currentTier: 1,
+                categoryShown: () => true,
+                spoilers: scopeAt('found', {
+                    catalogue: withPack.catalogue,
+                    state: st,
+                    manifest: m,
+                }),
+            }).map(c => c.id);
+        };
+        expect(ids({ b: false })).not.toContain('poi-secret');
+        expect(ids({ b: true })).toContain('poi-secret');
+    });
 
     /* gameslate-n64 d527f9b: a chip that may name what its revealWhen keeps back */
     it('SPOILERS-26: below level 3 a pack chip waits for its revealWhen', () => {

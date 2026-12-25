@@ -13,7 +13,7 @@ import type {
 import { filterHintGraph } from '@gameslate/sdk';
 import type { CheckNote, CheckNotes } from '../notes/checkNotes.js';
 import { checkNoteTitle, findCheckNote, formatNeeds } from '../notes/checkNotes.js';
-import { getLandmarkDoneState } from '../ai/llm.js';
+import { getLandmarkDoneState, isDonePlace } from '../ai/llm.js';
 import type { SpotHintPayload } from './map-types.js';
 import { autoDoneWord } from './pinDone.js';
 import { promptPinLabel } from '../prompt/prompt-names.js';
@@ -65,13 +65,20 @@ function ownText(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
 /** The fallback first-tier text for a pin no registry hint covers, by what kind of pin it is. */
 function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
     const where = ctx.locName ?? 'this area';
+    const own = ownText(ctx, lm, needsText);
+    /* the pack's own line about the pin wins over the stock one for its kind (MAP-103) */
     if (lm.kind === 'enemy') {
-        return `Enemy in ${where} — tap Ask AI for how to defeat ${lm.label} with your current gear, or Mark as done once cleared.`;
+        return (
+            own ??
+            `Enemy in ${where} — tap Ask AI for how to defeat ${lm.label} with your current gear, or Mark as done once cleared.`
+        );
     }
     if (lm.kind === 'npc') {
-        return `NPC in ${where} — tap Ask AI for ${lm.label}'s quest, schedule, or reward, or Mark route to highlight them.`;
+        return (
+            own ??
+            `NPC in ${where} — tap Ask AI for ${lm.label}'s quest, schedule, or reward, or Mark route to highlight them.`
+        );
     }
-    const own = ownText(ctx, lm, needsText);
     if (lm.requiresObjective) {
         /* the goal's line, then what the pin itself says (MAP-46) */
         const goal = objectiveLine(ctx, lm, lm.requiresObjective);
@@ -81,14 +88,28 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
     return `${lm.label} in ${where} — tap Mark as done once ${autoDoneWord(ctx.pinCategories, lm).toLowerCase()}, Mark route to highlight it, or Ask AI for how to reach it.`;
 }
 
+/* MAP-62: the game ticked it and it is still a place: its own text, else the state and the route */
+function placeLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
+    const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
+    return (
+        ownText(ctx, lm, needsText) ??
+        `${lm.label} is ${word} in your live game progress. Mark route to go back to it.`
+    );
+}
+
 function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | undefined): string {
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
-    if (done.auto) return `${lm.label} is already collected in your live game progress.`;
+    const place = done.auto && isDonePlace(lm, done, ctx.pinCategories);
+    if (done.auto && !place) {
+        const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
+        return `${lm.label} is already ${word} in your live game progress.`;
+    }
     if (done.manual) {
         return `You marked ${lm.label} as done. Tap "Mark uncollected" below if you still need it.`;
     }
     if (specific) return specific.availableTiers[1];
     const note = findCheckNote(ctx.checkNotes, ctx.gameState.locationId, lm);
+    if (place) return placeLine(ctx, lm, formatNeeds(note?.needs));
     return pinLine(ctx, lm, formatNeeds(note?.needs));
 }
 

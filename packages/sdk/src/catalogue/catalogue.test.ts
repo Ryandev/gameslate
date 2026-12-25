@@ -337,7 +337,14 @@ describe('checkCatalogue', () => {
         ['with a glyph the web draws', { icon: 'door' }, []],
         ['with a glyph no one draws', { icon: 'flag' }, ['pinCategories.0.icon']],
         ['with a done word', { doneWord: 'Collected' }, []],
+        ['MAP-62: with stillAPlace (a done pin stays a place)', { stillAPlace: true }, []],
+        [
+            'MAP-62: with a stillAPlace that is not a boolean',
+            { stillAPlace: 'yes' },
+            ['pinCategories.0.stillAPlace'],
+        ],
         ['with the done word Found (a place the player finds)', { doneWord: 'Found' }, []],
+        ['with the done word Beaten (MAP-103, a boss)', { doneWord: 'Beaten' }, []],
         [
             'with a done word the web has no word for',
             { doneWord: 'Smashed' },

@@ -8,6 +8,7 @@ import {
     HEIGHT_MID,
     SHADE_KNEE,
     WALL_NEAR_DIVISOR,
+    isShown,
     rgbOf,
 } from './height-shade.js';
 
@@ -38,6 +39,25 @@ void main() {
     gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
 `;
+
+/* The variants a file that names cells is drawn by (MAP-110): a byte a corner (a wall: an instance)
+ * says whether its triangle or wall is shown, and one not shown is discarded in the fragment
+ * shader, before it writes colour or depth, so it can't hide the floor under it. */
+const noCellHook = (what: string): never => {
+    throw new Error(`heights shader: no ${what} to give a cell`);
+};
+const withOn = (source: string, after: string): string => {
+    const out = source
+        .replace(after, `${after}\nin float a_on;\nflat out float v_on;`)
+        .replace('void main() {', 'void main() {\n    v_on = a_on;');
+    return out === source ? noCellHook(after) : out;
+};
+const discardOff = (source: string): string => {
+    const out = source
+        .replace('precision highp float;', 'precision highp float;\nflat in float v_on;')
+        .replace('void main() {', 'void main() {\n    if (v_on < 0.5) discard;');
+    return out === source ? noCellHook('main') : out;
+};
 
 /* the grey is a function of the interpolated height, per pixel, so a slope shades without steps;
  * the depth is groundDepth(): |d| / (|d| + reach), so the floor nearest the player wins */
@@ -97,6 +117,11 @@ void main() {
 }
 `;
 
+export const GROUND_VERTEX_CELLS = withOn(GROUND_VERTEX, 'in vec3 a_pos;');
+export const GROUND_FRAGMENT_CELLS = discardOff(GROUND_FRAGMENT);
+export const WALL_VERTEX_CELLS = withOn(WALL_VERTEX, 'in vec2 a_heights;');
+export const WALL_FRAGMENT_CELLS = discardOff(WALL_FRAGMENT);
+
 /** how wide a wall is, in CSS pixels, at every zoom: thinner than the player's arrow's edge */
 export const WALL_CSS_PX = 1.5;
 const WALL_CORNERS = 4;
@@ -109,6 +134,15 @@ export interface HeightsGl {
     wallBuffer: WebGLBuffer;
     groundVertices: number;
     walls: number;
+    /** the programs and masks of a file that names cells, made when one is uploaded */
+    cells: {
+        ground: WebGLProgram;
+        wall: WebGLProgram;
+        groundMask: WebGLBuffer;
+        wallMask: WebGLBuffer;
+    } | null;
+    /** whether the file uploaded names cells, so the cell programs draw it */
+    drawsCells: boolean;
 }
 
 export interface HeightsView {
@@ -160,7 +194,17 @@ export function createHeightsGl(canvas: HTMLCanvasElement): HeightsGl | null {
     const groundBuffer = gl.createBuffer();
     const wallBuffer = gl.createBuffer();
     if (!ground || !wall || !groundBuffer || !wallBuffer) return null;
-    return { gl, ground, wall, groundBuffer, wallBuffer, groundVertices: 0, walls: 0 };
+    return {
+        gl,
+        ground,
+        wall,
+        groundBuffer,
+        wallBuffer,
+        groundVertices: 0,
+        walls: 0,
+        cells: null,
+        drawsCells: false,
+    };
 }
 
 export function deleteHeightsGl(st: HeightsGl): void {
@@ -168,11 +212,33 @@ export function deleteHeightsGl(st: HeightsGl): void {
     st.gl.deleteBuffer(st.wallBuffer);
     st.gl.deleteProgram(st.ground);
     st.gl.deleteProgram(st.wall);
+    if (!st.cells) return;
+    st.gl.deleteBuffer(st.cells.groundMask);
+    st.gl.deleteBuffer(st.cells.wallMask);
+    st.gl.deleteProgram(st.cells.ground);
+    st.gl.deleteProgram(st.cells.wall);
 }
 
-/** Sends the geometry to the card, once per drawing. */
-export function uploadHeights(st: HeightsGl, data: HeightsData): void {
+/** The programs and masks for a file that names cells; false when the device can't make them. */
+function ensureCells(st: HeightsGl): boolean {
+    if (st.cells) return true;
+    const ground = program(st.gl, GROUND_VERTEX_CELLS, GROUND_FRAGMENT_CELLS);
+    const wall = program(st.gl, WALL_VERTEX_CELLS, WALL_FRAGMENT_CELLS);
+    const groundMask = st.gl.createBuffer();
+    const wallMask = st.gl.createBuffer();
+    if (!ground || !wall || !groundMask || !wallMask) return false;
+    st.cells = { ground, wall, groundMask, wallMask };
+    return true;
+}
+
+/**
+ * Sends the geometry to the card, once per drawing. False when the file names cells and the device
+ * can't draw that (MAP-72: the SVG is drawn, which hides them); then nothing is drawn from it.
+ */
+export function uploadHeights(st: HeightsGl, data: HeightsData): boolean {
     const { gl } = st;
+    st.drawsCells = data.cells !== null;
+    if (data.cells && !ensureCells(st)) return false;
     gl.bindBuffer(gl.ARRAY_BUFFER, st.groundBuffer);
     /* a triangle's 9 numbers are its 3 corners' x, y, height: the buffer as it is */
     gl.bufferData(gl.ARRAY_BUFFER, data.triangles, gl.STATIC_DRAW);
@@ -180,6 +246,30 @@ export function uploadHeights(st: HeightsGl, data: HeightsData): void {
     gl.bindBuffer(gl.ARRAY_BUFFER, st.wallBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, data.walls, gl.STATIC_DRAW);
     st.walls = data.walls.length / HEIGHTS_WALL_FLOATS;
+    return true;
+}
+
+/**
+ * Tells the card which cells are drawn (MAP-110): a byte a corner and a byte a wall, from the
+ * slots of the file and `shown` (height-shade.ts's shownCells). The geometry is not sent again
+ * (MAP-114); a file that names no cells has nothing to say.
+ */
+export function uploadShownCells(st: HeightsGl, data: HeightsData, shown: Uint8Array): void {
+    const { gl } = st;
+    const { cells } = data;
+    if (!cells || !st.cells) return;
+    const corners = new Uint8Array(cells.triangles.length * 3);
+    cells.triangles.forEach((slot, t) => {
+        corners.fill(isShown(slot, shown) ? 1 : 0, t * 3, t * 3 + 3);
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, st.cells.groundMask);
+    gl.bufferData(gl.ARRAY_BUFFER, corners, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, st.cells.wallMask);
+    gl.bufferData(
+        gl.ARRAY_BUFFER,
+        Uint8Array.from(cells.walls, slot => (isShown(slot, shown) ? 1 : 0)),
+        gl.DYNAMIC_DRAW,
+    );
 }
 
 function fitCanvas(canvas: HTMLCanvasElement, { pxW, pxH }: HeightsView): void {
@@ -207,6 +297,18 @@ const WALL_ATTRIBUTES: readonly Attribute[] = [
     { name: 'a_heights', size: 2, at: 4, row: HEIGHTS_WALL_FLOATS, perInstance: 1 },
 ];
 const FLOAT_BYTES = 4;
+
+/* the mask a cell program reads: a byte as a float, 0 or 1 */
+function bindMask(
+    { gl }: HeightsGl,
+    from: { program: WebGLProgram; buffer: WebGLBuffer; perInstance: 0 | 1 },
+): void {
+    gl.bindBuffer(gl.ARRAY_BUFFER, from.buffer);
+    const at = gl.getAttribLocation(from.program, 'a_on');
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 1, gl.UNSIGNED_BYTE, false, 0, 0);
+    gl.vertexAttribDivisor(at, from.perInstance);
+}
 
 function bindAttributes(
     { gl }: HeightsGl,
@@ -253,15 +355,20 @@ export function drawHeights(st: HeightsGl, canvas: HTMLCanvasElement, view: Heig
     gl.enable(gl.DEPTH_TEST);
     /* LEQUAL, not LESS: ground so far off that its depth rounds to 1 is still drawn */
     gl.depthFunc(gl.LEQUAL);
-    gl.useProgram(st.ground);
-    setUniforms(st, st.ground, view);
-    bindAttributes(st, { program: st.ground, buffer: st.groundBuffer }, GROUND_ATTRIBUTES);
+    const cells = st.drawsCells ? st.cells : null;
+    const ground = cells?.ground ?? st.ground;
+    const wall = cells?.wall ?? st.wall;
+    gl.useProgram(ground);
+    setUniforms(st, ground, view);
+    bindAttributes(st, { program: ground, buffer: st.groundBuffer }, GROUND_ATTRIBUTES);
+    if (cells) bindMask(st, { program: ground, buffer: cells.groundMask, perInstance: 0 });
     gl.drawArrays(gl.TRIANGLES, 0, st.groundVertices);
     gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(st.wall);
-    setUniforms(st, st.wall, view);
-    gl.uniform2f(gl.getUniformLocation(st.wall, 'u_canvas'), canvas.width, canvas.height);
-    gl.uniform1f(gl.getUniformLocation(st.wall, 'u_half'), (WALL_CSS_PX / 2) * view.pxPerCss);
-    bindAttributes(st, { program: st.wall, buffer: st.wallBuffer }, WALL_ATTRIBUTES);
+    gl.useProgram(wall);
+    setUniforms(st, wall, view);
+    gl.uniform2f(gl.getUniformLocation(wall, 'u_canvas'), canvas.width, canvas.height);
+    gl.uniform1f(gl.getUniformLocation(wall, 'u_half'), (WALL_CSS_PX / 2) * view.pxPerCss);
+    bindAttributes(st, { program: wall, buffer: st.wallBuffer }, WALL_ATTRIBUTES);
+    if (cells) bindMask(st, { program: wall, buffer: cells.wallMask, perInstance: 1 });
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, WALL_CORNERS, st.walls);
 }

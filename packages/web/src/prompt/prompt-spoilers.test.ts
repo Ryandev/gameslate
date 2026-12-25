@@ -1,7 +1,7 @@
 import type { GameManifest, GameState, SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
-import { hint, hintGraph, oneLayerMap, packData, pin } from '../testing/fixtures.js';
+import { cellMap, hint, hintGraph, oneLayerMap, packData, pin } from '../testing/fixtures.js';
 import { block, section, type LiveState } from '../testing/promptState.js';
 import { scopeAt } from '../testing/spoilers.js';
 
@@ -160,5 +160,52 @@ describe("SPOILERS-15: the area's objectives and unread items at each level", ()
             expect(block(p)).not.toMatch(/"inventory[^"]*":[^}]*Kokiri Sword/);
         }
         expect(live(prompt('left', [], unread)).notShown).toMatch(/1 item/);
+    });
+});
+
+describe('MAP-99: the chat names no pin in a cell the level leaves out', () => {
+    it('SPOILERS-15: a pin of an unexplored cell is no name for the model, at level 1', () => {
+        const withCells: GameManifest = {
+            ...manifest,
+            locations: {
+                ...manifest.locations,
+                temple: {
+                    name: 'Forest Temple',
+                    map: cellMap(
+                        [
+                            pin('vault', { label: 'Vault door', kind: 'entry', cell: 'b' }),
+                            pin('hall', { label: 'Hall door', kind: 'entry', cell: 'a' }),
+                        ],
+                        ['a', 'b'],
+                    ),
+                },
+            },
+        };
+        const state = { ...baseState, flags: { a: true, b: false } };
+        const names = (level: SpoilerLevel) =>
+            (
+                JSON.parse(
+                    section(
+                        buildSpoilerSafeSystemPrompt({
+                            manifest: withCells,
+                            pack,
+                            hintGraph: hintGraph(hint('h1', 'Look behind the falls')),
+                            state,
+                            recentEvents: [],
+                            maxTier: 2,
+                            categoryShown: () => true,
+                            progressFacts: [],
+                            spoilers: scopeAt(level, {
+                                catalogue: pack.catalogue,
+                                state,
+                                manifest: withCells,
+                            }),
+                        }),
+                        'MAP_LANDMARKS',
+                    ),
+                ) as { label: string }[]
+            ).map(l => l.label);
+        expect(names('found')).toEqual(['Hall door']);
+        expect(names('all')).toEqual(['Vault door', 'Hall door']);
     });
 });

@@ -30,8 +30,10 @@ export function isAssetBuilderWorker(data: unknown): data is BuilderData {
     return typeof data === 'object' && data !== null && Reflect.get(data, 'kind') === BUILDER_KIND;
 }
 
-/** How many builder threads a job gets: cores to spare, at most MAX_BUILDERS. */
-export function builderCount(): number {
+/** How many builder threads a job gets: cores to spare, at most MAX_BUILDERS; one while the
+ * game is being read (`gentle`). */
+export function builderCount(gentle = false): number {
+    if (gentle) return 1;
     return Math.max(1, Math.min(MAX_BUILDERS, os.availableParallelism() - 2));
 }
 

@@ -1,4 +1,4 @@
-import { UnsupportedVersionSchema, type PluginManifest } from '@gameslate/sdk';
+import { guardNotNull, UnsupportedVersionSchema, type PluginManifest } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { KNOWN_PLUGINS, type KnownEntry } from './install/known-plugins.js';
 import { unsupportedVersionNotice } from './unsupported-version.js';
@@ -9,6 +9,7 @@ function listing(
     over: { repo?: string; title?: string } = {},
 ): KnownEntry[] {
     const base = KNOWN_PLUGINS[0];
+    guardNotNull(base, 'there is no known plugin');
     const manifest: PluginManifest = {
         ...base.manifest,
         games: [

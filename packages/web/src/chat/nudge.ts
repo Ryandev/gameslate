@@ -3,18 +3,20 @@ import type {
     LocationMapConfig,
     GameState,
     MapLandmark,
+    MapLayer,
     MapTrail,
     PinRule,
     Position3D,
 } from '@gameslate/sdk';
 import type { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
 import { effectiveLandmarkKind, getObjectiveStatus } from '@gameslate/sdk';
+import type { PinCategory } from '@gameslate/sdk';
 import type { DisplayTurn } from '../settings/appConfig.js';
 import { pinMatchesEntry } from '../widgets/pins.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { NudgeCardState } from '../map/map-types.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { inLayer, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 
@@ -32,10 +34,10 @@ const MAX_NUDGE_ACTIONS = 6;
 
 export function findPinOnMap(
     map: LocationMap,
-    matches: (lm: MapLandmark) => boolean,
+    matches: (lm: MapLandmark, layer: MapLayer) => boolean,
 ): PinOnMap | null {
     for (const layer of map.layers) {
-        const lm = layer.landmarks.find(matches);
+        const lm = layer.landmarks.find(lm => matches(lm, layer));
         if (lm) return { lm, layerId: layer.id };
     }
     return null;
@@ -51,6 +53,7 @@ export interface PinProgress {
     shuffled: boolean;
     manualDone: Set<string>;
     pinRules: readonly PinRule[];
+    pinCategories?: readonly PinCategory[];
     /** whether pins of this category may be offered (`categoryOfferedFor`): never nudge to a hidden one */
     categoryShown: CategoryShown;
     /** the game's spoiler level: never nudge to a pin it keeps back (SPOILERS-16) */
@@ -60,31 +63,36 @@ export interface PinProgress {
 export function pickNudgeTarget(
     map: LocationMap,
     objectives: readonly ActiveObjective[],
-    { state, manualDone, pinRules, shuffled, categoryShown, spoilers }: PinProgress,
+    { state, manualDone, pinRules, pinCategories, shuffled, categoryShown, spoilers }: PinProgress,
 ): PinOnMap | null {
     /* an objective that may be done (items unread) is never pointed at: that would be a guess */
     const unknown = new Set(
         objectives.filter(o => getObjectiveStatus(o, state, shuffled) === 'unknown').map(o => o.id),
     );
-    const open = (lm: MapLandmark) =>
+    const open = (lm: MapLandmark, layer: MapLayer) =>
         !(lm.requiresObjective !== undefined && unknown.has(lm.requiresObjective)) &&
         effectiveLandmarkKind(lm) !== 'calibration' &&
         inShownCategory(lm, categoryShown) &&
         !getLandmarkDoneState(lm, state, manualDone, pinRules).done &&
-        pinSpoilerView(lm, state.locationId, {
-            scope: spoilers,
-            state,
-            pinRules,
-            manualDoneForGame: manualDone,
-        }) === 'shown';
+        pinSpoilerView(
+            lm,
+            state.locationId,
+            inLayer(
+                { scope: spoilers, state, pinRules, manualDoneForGame: manualDone, pinCategories },
+                layer,
+            ),
+        ) === 'shown';
     for (const obj of objectives) {
         if (getObjectiveStatus(obj, state, shuffled) === 'complete') continue;
-        const pin = findPinOnMap(map, lm => lm.requiresObjective === obj.id && open(lm));
+        const pin = findPinOnMap(
+            map,
+            (lm, layer) => lm.requiresObjective === obj.id && open(lm, layer),
+        );
         if (pin) return pin;
     }
     /* the stated kind: a pin that is an objective only by its requiresObjective was matched
      * above, or its objective is inactive (not for this difficulty) or already complete */
-    return findPinOnMap(map, lm => lm.kind === 'objective' && open(lm));
+    return findPinOnMap(map, (lm, layer) => lm.kind === 'objective' && open(lm, layer));
 }
 
 /** Wayfind target: the pin on the CURRENT map that stands for this collectible, if any. */

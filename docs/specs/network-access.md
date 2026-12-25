@@ -169,8 +169,8 @@ address.
   still connecting opens no second one. _(#233.)_
 - **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
   cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
-  is over it as it is sent, and drains); until then it is sent nothing, and once it is back under
-  the line it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
+  is over it as it is sent, and drains); until then it is sent nothing, and once its queue is down
+  to 64 KiB (NETWORK-26) it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
   queue is over the line. A trail from a screen has at most 200 waypoints, and the trail's and the
   spotlight's labels and ids are bounded as a state's are, so the budget of messages also bounds
   what the daemon queues. The bound is per screen: the daemon's most is that times the sockets it
@@ -179,11 +179,23 @@ address.
   read from the file: at most 100 games, 1,500 custom notes and 8,000 done marks, and no more than
   1.5 MiB (notes) and 1.25 MiB (marks) of JSON, which a count can't bound (a control character is
   six characters in JSON). A pin may name only a game a loaded pack provides, or one that already
-  holds pins. Unpaired devices may fill 60% of that, so the PC's and the paired devices' notes
+  holds pins. Unpaired devices may fill 60% of each of those limits (games, notes, marks and JSON length), so the PC's and the paired devices' notes
   always have room; a pin that isn't kept is answered to its screen with the pins that are. A file
   over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
   (`.over-cap`) and said in the log. A game no pack provides is not dropped first: the packs aren't
   loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
+- **NETWORK-26** A screen that was skipped while over the line is welcomed again only once its queue
+  is down to 64 KiB, not at once when it is under the line: a welcome that puts a slow screen back
+  over the line would start it again. Until then it is sent nothing: a `resync` and the pins a
+  refused note or mark is answered with are not sent either, as the welcome to come carries them
+  (the first-time read prompt's one small message stays). Its 5 s grace (NETWORK-24)
+  runs on from when it was first over, so a screen that never drains that far is still cut off.
+  _(#299: 0.9 MB of pins at 12 Mbit/s looped.)_
+- **NETWORK-27** A note written or replaced is its game's newest, as a mark is, so a file read over
+  the bounds cuts the oldest games and never the one just written in. _(#299.)_
+- **NETWORK-28** When a file is cut to the bounds (NETWORK-25) and a copy `.over-cap` is already
+  there, a different file is kept as `.over-cap.1`, `.2`, ... (at most 20 copies, then the log says
+  it was not kept), and one the same as a copy is not kept twice, so the log's "kept" is true. _(#299.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's

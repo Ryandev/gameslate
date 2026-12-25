@@ -175,6 +175,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/jobs/start': 'paired',
             'POST /api/jobs/cancel': 'paired',
             'POST /api/plugins/files': 'paired',
+            /* GAMEDIR-13: agreeing to the folder a game runs from changes what a plugin reads */
+            'POST /api/plugins/game-folder': 'paired',
             'GET /api/problems': 'anyone',
             'GET /api/problems/messages': 'pc',
             'POST /api/problems/page': 'anyone',

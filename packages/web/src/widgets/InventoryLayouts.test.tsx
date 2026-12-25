@@ -26,6 +26,7 @@ function renderLayouts(
         hideFound = false,
         icons = false,
         onAsk = noop,
+        flags = {},
     }: {
         guide?: ReturnType<typeof stubGuide>;
         level?: SpoilerLevel;
@@ -34,14 +35,15 @@ function renderLayouts(
         hideFound?: boolean;
         icons?: boolean;
         onAsk?: () => void;
+        flags?: Record<string, boolean>;
     } = {},
 ) {
-    const { inventory: _unread, ...unread } = state({ counters });
+    const { inventory: _unread, ...unread } = state({ counters, flags });
     return render(
         underSpoilers(
             <InventoryLayouts
                 catalogue={packData(catalogue).catalogue}
-                state={inventory === null ? unread : state({ counters, inventory })}
+                state={inventory === null ? unread : state({ counters, inventory, flags })}
                 iconUrl={id => (icons && id ? `/icons/${id}.webp` : null)}
                 onAsk={onAsk}
                 onOpenCounter={noop}
@@ -298,20 +300,17 @@ describe('InventoryLayouts', () => {
     });
 
     describe('a slot grid', () => {
+        const swordItem = { id: 'sword', label: 'Sword' };
+        const pouchGrid = {
+            kind: 'slotGrid' as const,
+            id: 'pouch',
+            title: 'Pouch',
+            columns: 3,
+            slots: ['potion', 'sword'],
+        };
         const pouch = {
-            items: [
-                { id: 'potion', label: 'Potion' },
-                { id: 'sword', label: 'Sword' },
-            ],
-            inventoryLayouts: [
-                {
-                    kind: 'slotGrid' as const,
-                    id: 'pouch',
-                    title: 'Pouch',
-                    columns: 3,
-                    slots: ['potion', 'sword'],
-                },
-            ],
+            items: [{ id: 'potion', label: 'Potion' }, swordItem],
+            inventoryLayouts: [pouchGrid],
         };
         const slotClasses = (container: HTMLElement) =>
             [...container.querySelectorAll('.mm-mask-slot')].map(e =>
@@ -348,7 +347,7 @@ describe('InventoryLayouts', () => {
             ['without one', undefined, 'How do I obtain Potion from my current progress?'],
         ])("CHAT-10: a missing item's Ask Guide asks about that item, %s", (_n, source, asked) => {
             const onAsk = vi.fn();
-            const items = [{ id: 'potion', label: 'Potion', source }, pouch.items[1]];
+            const items = [{ id: 'potion', label: 'Potion', source }, swordItem];
             const r = renderLayouts({ ...pouch, items }, {}, ['sword'], { onAsk });
             r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
             r.click(r.button('Ask Guide'));
@@ -358,7 +357,7 @@ describe('InventoryLayouts', () => {
         it('ITEMS-19: a pick-one grid has no count, draws the others plain, and marks the one chosen', () => {
             const tee = {
                 ...pouch,
-                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], pick: 'one' as const }],
+                inventoryLayouts: [{ ...pouchGrid, pick: 'one' as const }],
             };
             const r = renderLayouts(tee, {}, ['sword']);
             const slots = [...r.container.querySelectorAll('.mm-mask-slot')];
@@ -426,7 +425,7 @@ describe('InventoryLayouts', () => {
         it('SPOILERS-18: a grid whose pack reveal doesn\'t hold is one "?" row at level 2 and gone at level 1, until a slot is found', () => {
             const gated = (flags: Record<string, boolean>) => ({
                 ...pouch,
-                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], revealWhen: { flag: 'seen' } }],
+                inventoryLayouts: [{ ...pouchGrid, revealWhen: { flag: 'seen' } }],
                 flags: Object.keys(flags).map(id => ({ id, label: id })),
             });
             const at = (level: SpoilerLevel, inventory: string[]) =>
@@ -466,7 +465,7 @@ describe('InventoryLayouts', () => {
         it('ITEMS-22: a pick-one grid is choices, not a collection: hiding items found keeps every slot', () => {
             const tee = {
                 ...pouch,
-                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], pick: 'one' as const }],
+                inventoryLayouts: [{ ...pouchGrid, pick: 'one' as const }],
             };
             const r = renderLayouts(tee, {}, ['sword'], { hideFound: true });
             expect(r.container.querySelectorAll('.mm-mask-slot')).toHaveLength(2);
@@ -815,6 +814,86 @@ describe('InventoryLayouts', () => {
             expect(alien('comet').text()).not.toContain('Alien weapon');
             expect(alien('greece').text()).toContain('Alien weapon');
         });
+    });
+});
+
+describe('SPOILERS-43: an Items reveal on a mission resolves it', () => {
+    const missions = [
+        { id: 'rescue', title: 'Rescue', group: 'main' as const, done: { flag: 'rescued' } },
+    ];
+    const row = (mission: string) => ({
+        counters: [{ id: 'charts', label: 'Charts' }],
+        missions,
+        inventoryLayouts: [
+            {
+                kind: 'counters' as const,
+                id: 'sea',
+                title: 'Salvage',
+                counters: ['charts'],
+                revealWhen: { mission },
+            },
+        ],
+    });
+    const slot = (mission: string) => ({
+        items: [{ id: 'sword', label: 'Sword', revealWhen: { mission } }],
+        missions,
+        inventoryLayouts: [
+            {
+                kind: 'slotGrid' as const,
+                id: 'pouch',
+                title: 'Pouch',
+                columns: 3,
+                slots: ['sword'],
+            },
+        ],
+    });
+
+    it('a counters row is drawn once the mission is done, and stays a "?" until then', () => {
+        const at = (flags: Record<string, boolean>, mission = 'rescue') =>
+            renderLayouts(row(mission), { charts: 0 }, [], { level: 'left', flags });
+        expect(at({ rescued: true }).text()).toContain('Salvage');
+        expect(at({ rescued: false }).text()).not.toContain('Salvage');
+        expect(
+            at({ rescued: false }).container.querySelector('[data-unseen="layout:sea"]'),
+        ).not.toBeNull();
+        /* a mission the pack doesn't have is unknown, never met */
+        expect(at({ rescued: true }, 'nope').text()).not.toContain('Salvage');
+    });
+
+    it('an item slot is drawn once the mission is done, and stays a "?" until then', () => {
+        const at = (flags: Record<string, boolean>, mission = 'rescue') =>
+            renderLayouts(slot(mission), {}, [], { level: 'left', flags });
+        expect(at({ rescued: true }).text()).toContain('Sword');
+        expect(at({ rescued: false }).text()).not.toContain('Sword');
+        expect(
+            at({ rescued: false }).container.querySelector('.mm-mask-slot.is-unseen'),
+        ).not.toBeNull();
+        expect(at({ rescued: true }, 'nope').text()).not.toContain('Sword');
+    });
+
+    it('a slot grid\'s own reveal is drawn once the mission is done, and stays a "?" until then', () => {
+        const grid = (mission: string) => ({
+            items: [{ id: 'sword', label: 'Sword' }],
+            missions,
+            inventoryLayouts: [
+                {
+                    kind: 'slotGrid' as const,
+                    id: 'pouch',
+                    title: 'Pouch',
+                    columns: 3,
+                    slots: ['sword'],
+                    revealWhen: { mission },
+                },
+            ],
+        });
+        const at = (flags: Record<string, boolean>, mission = 'rescue') =>
+            renderLayouts(grid(mission), {}, [], { level: 'left', flags });
+        expect(at({ rescued: true }).text()).toContain('Pouch');
+        expect(at({ rescued: false }).text()).not.toContain('Pouch');
+        expect(
+            at({ rescued: false }).container.querySelector('[data-unseen="layout:pouch"]'),
+        ).not.toBeNull();
+        expect(at({ rescued: true }, 'nope').text()).not.toContain('Pouch');
     });
 });
 

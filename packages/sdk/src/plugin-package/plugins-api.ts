@@ -179,6 +179,9 @@ export const PluginViewSchema = z.object({
                 z.object({
                     label: z.string(),
                     folder: z.string(),
+                    /** how a screen names a folder the player agreed to (`~/…`, or its last
+                     * part): `folder` is then a name that carries no path (GAMEDIR-07) */
+                    shown: z.string().optional(),
                     /** the player blocked map builds from it (SETTINGS-76) */
                     blocked: z.boolean(),
                 }),
@@ -189,6 +192,9 @@ export const PluginViewSchema = z.object({
             /** folders found that aren't offered, since they lead outside the game folders (a
              * link to an SD card), and why (SETTINGS-43) */
             unoffered: z.array(z.object({ folder: z.string(), reason: z.string() })).default([]),
+            /** the folder the PC found this game running from, shown before anything is read
+             * from it (GAMEDIR-07): `id` is what an answer names, `folder` how a screen says it */
+            found: z.object({ id: z.string(), folder: z.string() }).nullable().optional(),
             maps: MapsBuiltSchema,
         }),
     ),

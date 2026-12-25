@@ -16,7 +16,9 @@ import { DemoIntro } from './DemoIntro.js';
 import { downloads, getSize } from './downloads.js';
 import { ENGINE_JS_PATH, ENGINE_WASM_PATH } from './engineGuard.js';
 import { EnginePane, type EngineFiles } from './EnginePane.js';
+import { createLevelQueue } from './levelQueue.js';
 import { loadSteps, type StepId } from './loadSteps.js';
+import type { MapBuilder } from './buildMap.js';
 import { staticTransport } from './staticTransport.js';
 import type { LiveTransportFactory } from '../session/liveSocket.js';
 import { guard } from '@gameslate/sdk';
@@ -31,10 +33,8 @@ export interface MapInputs {
     quickJs: ArrayBuffer;
 }
 
-/** What a build is told and what it tells the page as it goes. */
+/** What the map builder tells the page as it goes. */
 export interface BuildHooks {
-    /** the place the player is in: its part is built first */
-    firstLocation?: string;
     onProgress: (done: number, total: number) => void;
     onPart: (routes: Record<string, DemoRoute>) => void;
 }
@@ -44,14 +44,10 @@ export interface DemoDeps {
     realFetch: typeof fetch;
     /** where QuickJS's WebAssembly is, from the page (its size is in the page's data) */
     quickJsPath: string;
-    /** builds the game's map from its own files (DEMO-07), the part of the place the recording
-     * opens on first (MAP-51), saying each asset through (DEMO-36) and the files of each part as
-     * it lands (MAP-52) */
-    buildLocalMap(
-        data: DemoData,
-        files: MapInputs,
-        hooks: BuildHooks,
-    ): Promise<Record<string, DemoRoute>>;
+    /** opens the plugin's asset code over the game's own files (DEMO-07), to build the map of a
+     * place when it is asked for (DEMO-51), saying each asset through (DEMO-36) and the files of
+     * each part as it lands (MAP-52) */
+    openMapBuilder(data: DemoData, files: MapInputs, hooks: BuildHooks): Promise<MapBuilder>;
     /** the app's line: with the plugin's live code in the build it reads the running engine; when
      * this is absent or answers null the recording stays */
     liveTransport?(
@@ -103,6 +99,8 @@ function startDownloads(deps: DemoDeps, data: DemoData) {
     return { allInputs, quickJs, files, paths };
 }
 
+const NO_PLACE = 'The recording does not say which level the player is in, so no map was built';
+
 /** The place the recording opens on, where the live reading will start (MAP-51): its part is
  * built first. */
 export function firstLocationOf(messages: DemoData['messages']): string | undefined {
@@ -110,9 +108,11 @@ export function firstLocationOf(messages: DemoData['messages']): string | undefi
     return undefined;
 }
 
-/** The map, built behind the running app (DEMO-37): its count is the job the app's Map shows,
- * and its end is said on the app's line, so the map and the pictures load in place. */
-async function buildBehindTheApp(
+/** The maps, built behind the running app (DEMO-37) a place at a time (DEMO-51): the place the
+ * recording opens on now, and each place the live reading enters when it does (DEMO-52). The
+ * count is the job the app's Map shows, and each part is said on the app's line, so the map and
+ * the pictures load in place. */
+function buildBehindTheApp(
     deps: DemoDeps,
     data: DemoData,
     page: {
@@ -120,47 +120,66 @@ async function buildBehindTheApp(
         job: ReturnType<typeof startDemoBuildJob>;
         line: DemoLine;
     },
-): Promise<void> {
+): void {
     const { got, job, line } = page;
-    let early = false;
-    try {
-        const [inputs, quickJs] = await Promise.all([got.allInputs, got.quickJs]);
-        loadSteps.set('map', 'working');
-        /* the Worker takes copies: the engine's frame and the live reader keep the originals */
-        const built = await deps.buildLocalMap(
-            data,
-            {
-                inputs: inputs.map(i => ({ ...i, bytes: i.bytes.slice(0) })),
-                quickJs: quickJs.slice(0),
-            },
-            {
-                firstLocation: firstLocationOf(data.messages),
-                onProgress: (done, total) => {
-                    loadSteps.setMapProgress({ done, total });
-                    job.progress(done, total);
-                },
-                /* a part stored: its files are the page's answers and the app loads them in place */
-                onPart: routes => {
-                    early = true;
-                    job.part(routes);
-                    line.announce({ type: 'assets:updated', gameId: data.gameId });
-                },
-            },
-        );
-        job.finish(built);
-        loadSteps.set('map', 'done');
-    } catch (e) {
-        /* Recovered: the failure is logged, passed to the build job (job.fail) and shown as the map's failed load step; startDemo stops here. */
-        const message = errorText(e);
-        log('the map could not be built: %s', message);
-        job.fail(message);
+    const updated = () => line.announce({ type: 'assets:updated', gameId: data.gameId });
+    const queue = createLevelQueue({
+        job,
+        open: async () => {
+            try {
+                const [inputs, quickJs] = await Promise.all([got.allInputs, got.quickJs]);
+                loadSteps.set('map', 'working');
+                /* the Worker takes copies: the engine's frame and the live reader keep the originals */
+                const builder = await deps.openMapBuilder(
+                    data,
+                    {
+                        inputs: inputs.map(i => ({ ...i, bytes: i.bytes.slice(0) })),
+                        quickJs: quickJs.slice(0),
+                    },
+                    {
+                        onProgress: (done, total) => {
+                            loadSteps.setMapProgress({ done, total });
+                            job.progress(done, total);
+                        },
+                        /* a part stored: its files are the page's answers and the app loads them in place */
+                        onPart: routes => {
+                            job.part(routes);
+                            updated();
+                        },
+                    },
+                );
+                return builder;
+            } catch (e) {
+                /* Rethrown to the queue, which says it on the place asked for; the step fails here */
+                log('the map builder could not be opened: %s', errorText(e));
+                loadSteps.set('map', 'failed');
+                throw e;
+            }
+        },
+        settled: s => {
+            if (s.outcome === 'failed') log('%s could not be built: %s', s.place, s.message);
+            /* a place that failed on its own leaves the builder open and the step done; only a Worker that stopped fails it */
+            loadSteps.set('map', s.outcome === 'failed' && s.stopped ? 'failed' : 'done');
+            if (s.outcome !== 'built') return;
+            try {
+                updated();
+            } catch (e) {
+                /* Reported: a listener's fault is not a failed build; the map is built but the app was not told, so the step says it failed */
+                console.error('[gameslate] the map was built but the app was not told:', e);
+                loadSteps.set('map', 'failed');
+            }
+        },
+    });
+    /* the page lives as long as the tab: the line is never unsubscribed from */
+    void line.onEnter(place => queue.need(place));
+    const first = firstLocationOf(data.messages);
+    if (first !== undefined) queue.need(first);
+    else {
+        /* nothing says which level to build (DEMO-56): said, rather than left building nothing; the first place the live reading enters takes it away */
+        log('the recording opens on no place: no map is built until the reading enters one');
+        job.fail(NO_PLACE);
         loadSteps.set('map', 'failed');
-        /* the parts the app was told of are withdrawn: it loads again without them (DEMO-21) */
-        if (early) line.announce({ type: 'assets:updated', gameId: data.gameId });
-        return;
     }
-    /* outside the build's try: a listener's fault is not a failed build */
-    line.announce({ type: 'assets:updated', gameId: data.gameId });
 }
 
 /**
@@ -225,9 +244,5 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
             </DemoFrame>
         </StrictMode>,
     );
-    buildBehindTheApp(deps, data, { got, job, line }).catch((e: unknown) => {
-        /* the map was built but the app was not told, so it shows none: the step says it failed */
-        console.error('[gameslate] the map was built but the app was not told:', e);
-        loadSteps.set('map', 'failed');
-    });
+    buildBehindTheApp(deps, data, { got, job, line });
 }

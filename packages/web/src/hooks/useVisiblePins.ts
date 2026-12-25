@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { MapLandmark, MapLayer } from '@gameslate/sdk';
+import { cellViewFor, type CellView, type MapLandmark, type MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { isSpotlit } from '../map/map-focus.js';
+import { destinationLandmark, isSpotlit } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
@@ -24,8 +24,12 @@ import type { useMapView } from './useMapView.js';
  */
 function usePinsAsSeen(
     passed: readonly MapLandmark[],
-    p: Pick<MapPanelProps, 'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId'>,
+    p: Pick<
+        MapPanelProps,
+        'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId' | 'pinCategories'
+    >,
     isSpotlighted: (lm: MapLandmark) => boolean,
+    cellView: CellView,
 ) {
     const { scope } = useSpoilers();
     const [open, setOpen] = useState<string | null>(null);
@@ -34,6 +38,8 @@ function usePinsAsSeen(
         state: p.gameState,
         pinRules: p.pinRules,
         manualDoneForGame: p.manualDoneForGame,
+        cellView,
+        pinCategories: p.pinCategories,
     };
     const viewed = passed.map(lm => ({
         lm,
@@ -50,6 +56,8 @@ function usePinsAsSeen(
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
         /** a pin of this floor as a link may name it, or undefined while it's kept back */
         named: (lm: MapLandmark) => pinAsNamed(lm, p.locationId, sc, isSpotlighted(lm)),
+        /** a pin of this floor as its card may say it: a held-back context left out (MAP-103) */
+        asShown: (lm: MapLandmark) => pinAsShown(lm, p.locationId, sc),
         /** SPOILERS-24: a drawn pin whose context the level holds back, as it is with it */
         heldContext: (id: string): MapLandmark | undefined => {
             const lm = viewed.find(v => v.lm.id === id && v.view === 'shown')?.lm;
@@ -57,6 +65,38 @@ function usePinsAsSeen(
             return pinContextShown(lm, p.locationId, sc) ? undefined : lm;
         },
     };
+}
+
+/** What decides whether a pin shows: its category and the level's view of its cell (MAP-99). */
+function usePinFilters(
+    p: Parameters<typeof categoryShownFor>[0] & Pick<MapPanelProps, 'gameState'>,
+    layer: MapLayer,
+) {
+    const { scope } = useSpoilers();
+    return {
+        categoryShown: categoryShownFor(p),
+        cellView: cellViewFor(layer, p.gameState, scope.level),
+    };
+}
+
+/** The player's own notes on this floor: by the note settings, not by any cell; routed to, always. */
+function visibleNotes(
+    p: Pick<
+        MapPanelProps,
+        'gameState' | 'manualDoneForGame' | 'pinRules' | 'mapOptions' | 'customPinsForLocation'
+    >,
+    layer: MapLayer,
+    isSpotlighted: (lm: MapLandmark) => boolean,
+) {
+    const { gameState, manualDoneForGame, pinRules, mapOptions } = p;
+    return p.customPinsForLocation.filter(cp => {
+        if (cp.layerId !== layer.id) return false;
+        const synth = noteLandmark(cp);
+        if (isSpotlighted(synth)) return true;
+        if (mapOptions.showCustomNotes === false) return false;
+        const done = getLandmarkDoneState(synth, gameState, manualDoneForGame, pinRules);
+        return !(done.done && mapOptions.hideCompleted);
+    });
 }
 
 /**
@@ -98,7 +138,7 @@ export function useVisiblePins(
             ),
         [gameState?.partners, p.locationId, activeLayer, p.mapConfig.layers.length],
     );
-    const categoryShown = categoryShownFor(p);
+    const { categoryShown, cellView } = usePinFilters(p, activeLayer);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */
     const passed = activeLayer.landmarks.filter(lm =>
         isPinVisible(lm, {
@@ -112,18 +152,14 @@ export function useVisiblePins(
             difficultyUnknown: p.difficultyUnknown,
             isSpotlighted,
             categoryShown,
+            pinCategories: p.pinCategories,
         }),
     );
-    const { landmarks, unseen, named, heldContext } = usePinsAsSeen(passed, p, isSpotlighted);
+    /* A pin in a cell the level leaves out is held back by `usePinsAsSeen` (MAP-99), the one
+     * place that also keeps it from links and the chat; `isPinVisible` doesn't ask twice. */
+    const seen = usePinsAsSeen(passed, p, isSpotlighted, cellView);
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
-    const notes = p.customPinsForLocation.filter(cp => {
-        if (cp.layerId !== activeLayer.id) return false;
-        const synth = noteLandmark(cp);
-        if (isSpotlighted(synth)) return true;
-        if (mapOptions.showCustomNotes === false) return false;
-        const done = getLandmarkDoneState(synth, gameState, manualDoneForGame, pinRules);
-        return !(done.done && mapOptions.hideCompleted);
-    });
+    const notes = visibleNotes(p, activeLayer, isSpotlighted);
     /* A nudge highlights only a local target, never a room that is most of the map. */
     const { view3d, roomPolygons, isTiltedOrRotated: tilted } = v;
     const nudgeHighlight = useMemo(
@@ -132,10 +168,12 @@ export function useVisiblePins(
     );
     const waypoints = useMemo(() => routeWaypointsFor(trail, view3d), [trail, view3d]);
     return {
-        landmarks,
-        unseen,
-        named,
-        heldContext,
+        ...seen,
+        /* the pin a nudge points at, as its card may say it (MAP-103) */
+        destination: () => {
+            const lm = destinationLandmark(trail, activeLayer);
+            return lm ? seen.asShown(lm) : null;
+        },
         notes,
         actors,
         partners,

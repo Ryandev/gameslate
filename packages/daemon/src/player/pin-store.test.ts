@@ -1,4 +1,4 @@
-import type { CustomMapPin } from '@gameslate/sdk';
+import { guardNotNull, type CustomMapPin } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { MAX_BUFFERED_BYTES } from '../http/ws-limits.js';
 import {
@@ -47,9 +47,11 @@ describe('setPinDone', () => {
     it('keeps the most recent marks per game', () => {
         const many = Array.from({ length: MAX_COMPLETED_PINS_PER_GAME }, (_, i) => `k${i}`);
         const next = setPinDone({ g: many }, 'g', 'newest', true);
-        expect(next?.g).toHaveLength(MAX_COMPLETED_PINS_PER_GAME);
-        expect(next?.g.at(-1)).toBe('newest');
-        expect(next?.g[0]).toBe('k1');
+        const marks = next?.g;
+        guardNotNull(marks, 'the game has no marks');
+        expect(marks).toHaveLength(MAX_COMPLETED_PINS_PER_GAME);
+        expect(marks.at(-1)).toBe('newest');
+        expect(marks[0]).toBe('k1');
     });
     it('does not touch other games', () => {
         expect(setPinDone({ other: ['x'] }, 'g', 'k', true)).toEqual({ other: ['x'], g: ['k'] });
@@ -70,7 +72,9 @@ describe('upsertCustomPin', () => {
         const added = upsertCustomPin({}, 'g', note('n1', { label: ' Hookshot ', note: '  ' }));
         expect(added?.g).toEqual([{ ...note('n1'), label: 'Hookshot', note: undefined }]);
         const replaced = upsertCustomPin(added ?? {}, 'g', note('n1', { label: 'Bow' }));
-        expect(replaced?.g.map(p => p.label)).toEqual(['Bow']);
+        const pins = replaced?.g;
+        guardNotNull(pins, 'the game has no pins');
+        expect(pins.map(p => p.label)).toEqual(['Bow']);
     });
     it('rejects a blank label', () => {
         expect(upsertCustomPin({}, 'g', note('n1', { label: ' ' }))).toBeNull();
@@ -253,6 +257,33 @@ describe('what unpaired devices may use, and the worst character', () => {
         const list = boundCompletedPins(marks).g ?? [];
         expect(list).toHaveLength(MAX_COMPLETED_PINS_TOTAL);
         expect(list.at(-1)).toBe(`k${MAX_COMPLETED_PINS_TOTAL + 4}`);
+    });
+
+    it("NETWORK-27: a note written is its game's newest, so a file over the games limit cuts the oldest game and not it", () => {
+        const held: Record<string, CustomMapPin[]> = Object.fromEntries(
+            Array.from({ length: MAX_GAMES_WITH_PINS }, (_, i) => [`game-${i}`, [note('a')]]),
+        );
+        const written = upsertCustomPin(held, 'game-0', note('b'));
+        expect(Object.keys(written ?? {}).at(-1)).toBe('game-0');
+        const grown = { ...written, extra: [note('c')] };
+        const kept = boundCustomPins(grown);
+        expect(Object.keys(kept)).toHaveLength(MAX_GAMES_WITH_PINS);
+        expect(kept['game-0']).toHaveLength(2);
+        expect(kept['game-1']).toBeUndefined();
+    });
+
+    it('NETWORK-27: with a game at its notes limit, editing the oldest note and adding one drops an older note, not the edited one', () => {
+        const full = {
+            g: Array.from({ length: MAX_CUSTOM_PINS_PER_GAME }, (_, i) => note(`n${i}`)),
+        };
+        const edited = upsertCustomPin(full, 'g', note('n0', { label: 'edited' }));
+        const grown = upsertCustomPin(edited ?? {}, 'g', note('fresh'));
+        const ids = grown?.g?.map(p => p.id) ?? [];
+        expect(ids).toHaveLength(MAX_CUSTOM_PINS_PER_GAME);
+        expect(ids).toContain('n0');
+        expect(ids).not.toContain('n1');
+        expect(grown?.g?.find(p => p.id === 'n0')?.label).toBe('edited');
+        expect(ids.at(-1)).toBe('fresh');
     });
 
     it('NETWORK-25: with the unpaired share full, a note and a mark from the PC or a paired device are kept', () => {

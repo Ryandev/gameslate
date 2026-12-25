@@ -21,7 +21,7 @@ class FakeTrustedHtml {
 function recordingParser(strict: boolean): unknown[] {
     const parsed: unknown[] = [];
     class Recording extends DOMParser {
-        parseFromString(input: unknown, type: DOMParserSupportedType): Document {
+        override parseFromString(input: unknown, type: DOMParserSupportedType): Document {
             parsed.push(input);
             if (strict && !(input instanceof FakeTrustedHtml))
                 throw new TypeError("This document requires 'TrustedHTML' assignment");

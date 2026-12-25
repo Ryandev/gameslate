@@ -21,6 +21,7 @@ import {
     type SpoilerView,
 } from '@gameslate/sdk';
 import type { AskGuide } from './common.js';
+import type { MissionsOptions } from '../settings/appConfig.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { keptBack, KeptBackNote, UnseenRow, useSpoilers } from './Spoilers.js';
 
@@ -247,6 +248,8 @@ export function MissionList(props: MissionListProps) {
 
 const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> = {
     done: 'is-done-pill',
+    /* can be replayed any time, so the open style, not missed's muted one (MISSIONS-31) */
+    partial: 'is-soon-pill',
     now: 'is-live-pill',
     soon: 'is-soon-pill',
     later: 'is-muted-pill',
@@ -254,6 +257,11 @@ const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> =
 };
 
 type TimelineEntry = TimelineView['entries'][number];
+
+/* the words the pill shows where the status isn't one itself */
+const TIMELINE_PILL_TEXT: Partial<Record<TimelineEntry['status'], string>> = {
+    partial: 'More to get',
+};
 
 /*
  * MISSIONS-22: an entry with facts gives them, then its detail, across the row's whole width under
@@ -271,7 +279,9 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
                 {!hasFacts && detail}
             </div>
             <div className="goal-item-right">
-                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>{e.status}</span>
+                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
+                    {TIMELINE_PILL_TEXT[e.status] ?? e.status}
+                </span>
                 {e.ask && e.status !== 'done' && (
                     <button
                         type="button"
@@ -292,8 +302,22 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
     );
 }
 
-/** A pack-computed schedule (e.g. Bombers' Notebook), rendered generically. */
-export function TimelineList({ timeline, onAsk }: { timeline: TimelineView; onAsk: AskGuide }) {
+/**
+ * A pack-computed schedule (e.g. Bombers' Notebook), rendered generically. `hideDone` leaves out
+ * its done entries, and the whole list once none is left (MISSIONS-34); an entry with more to get
+ * is not done.
+ */
+export function TimelineList({
+    timeline,
+    onAsk,
+    hideDone = false,
+}: {
+    timeline: TimelineView;
+    onAsk: AskGuide;
+    hideDone?: boolean;
+}) {
+    const entries = hideDone ? timeline.entries.filter(e => e.status !== 'done') : timeline.entries;
+    if (hideDone && entries.length === 0) return null;
     return (
         <div className="goal-section">
             <div className="sec-kicker">
@@ -301,12 +325,31 @@ export function TimelineList({ timeline, onAsk }: { timeline: TimelineView; onAs
                 {timeline.subtitle && <span>{timeline.subtitle}</span>}
             </div>
             <div className="goal-list timeline-list">
-                {timeline.entries.map(e => (
+                {entries.map(e => (
                     <TimelineEntryRow key={e.id} e={e} onAsk={onAsk} />
                 ))}
             </div>
         </div>
     );
+}
+
+/* a timeline names its tab; without one it is a side quest's (MISSIONS-33) */
+export const isSideTimeline = (t: TimelineView) => (t.group ?? 'side') === 'side';
+
+/** The timelines drawn in one tab, their done entries hidden by that tab's option (MISSIONS-33,
+ * MISSIONS-34). */
+export function TabTimelines(props: {
+    timelines: readonly TimelineView[];
+    tab: 'main' | 'side';
+    options: MissionsOptions;
+    onAsk: AskGuide;
+}) {
+    const { tab, options } = props;
+    const hideDone =
+        tab === 'side' ? options.hideCompletedSideQuests : options.hideFinishedChapters;
+    return props.timelines
+        .filter(t => isSideTimeline(t) === (tab === 'side'))
+        .map(t => <TimelineList key={t.id} timeline={t} onAsk={props.onAsk} hideDone={hideDone} />);
 }
 
 /**

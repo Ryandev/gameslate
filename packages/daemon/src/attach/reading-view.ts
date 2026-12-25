@@ -1,6 +1,6 @@
 import type { PluginsResponse } from '@gameslate/sdk';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices } from '../game-folders/input-folders.js';
+import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import type { BlocksNow } from './reading-blocks.js';
 import { shownProgramName, type ReadingRecord } from './reading-now.js';
@@ -63,7 +63,12 @@ export function blocksSummary(
     const folders = new Set(
         loaded.plugins.flatMap(p =>
             p.manifest.games.flatMap(g =>
-                loaded.assets.has(g.id) ? gameFolderChoices(g, pc).sources.map(s => s.folder) : [],
+                loaded.assets.has(g.id)
+                    ? gameFolderChoices(g, pc, {
+                          pluginId: p.manifest.id,
+                          paired: false,
+                      }).sources.map(s => s.folder)
+                    : [],
             ),
         ),
     );

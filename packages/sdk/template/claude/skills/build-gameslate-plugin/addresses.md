@@ -137,7 +137,9 @@ README, in one change. gameslate-ps1 is the worked example.
   only its own values appear and `inventory` stays out; one checks the README has a row for each
   group still off. A group turned on needs its reads in `plugin/live.test.ts`'s fake memory too.
   A planned proof that fails leaves the group off: count the cases that disagree
-  and write that down (gameslate-ps3, gameslate-ps1, 2026-12-23).
+  and write that down (gameslate-ps3, gameslate-ps1, 2026-12-23). Don't put a run off as a
+  formality: five reads kept off as unproved in Chrono Cross and Final Fantasy Tactics were wrong
+  (2026-12-24).
 - **The README says so**: a `### Untracked` table, one `| \`group\` |` row per group still off with
   why and what run lifts it, and a `**Not tracked:**` bullet in `## Limitations`.
 - **Ship untested with a caveat** (decided by the maintainer, 2026-12-16; `memory-offsets.md`):

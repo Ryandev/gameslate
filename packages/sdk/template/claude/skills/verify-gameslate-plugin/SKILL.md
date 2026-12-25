@@ -512,6 +512,14 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Adventure from an empty save with `wait 20s, Start, wait 5s, Start`, then A every 3 s; its first
   mini-game's rules screen leaves only on Start, and Start on a board opens a pause menu that later A
   presses walk into: time the way out of such a menu from dense frames (2026-12-08).
+  Scout headless with a shot after each press, then record one run. Allow a press to close each
+  message box (Final Fantasy Tactics, 2026-12-24).
+- **Poke the way there, never the record under test** (Chrono Cross, Xenogears, 2026-12-24):
+  - reach a far room by changing where the loaded room's door leads;
+  - stand the player beside the thing (position, facing, walkmesh triangle and layer), again after
+    each room load, and let the game open it;
+  - a title menu's own entry can be the short way to a screen: Final Fantasy Tactics' World Map came
+    from the Tutorial and one poke.
 - **Find where the game puts something with no pointer to it.** When the screen shows a moment at a
   place (Toad showing where the star stands), count the x, z float pairs in RAM within about 100
   units of each candidate place, frame by frame: the real place's count jumps while the others stay
@@ -722,6 +730,10 @@ A probe of your own on the app must answer the first-visit spoiler question (see
 `tools/demo-spoilers.mjs` does), or its taps land on the pop-up and the page looks stuck; take a
 screenshot before believing a "stuck" page. When a browser check fails on a loaded machine, time
 the same step on the old release and the new before blaming either (2026-12-23).
+
+To measure what a background job costs a game when no frame counter attaches (RPCS3, Xenia
+headless), compare the waiting time in `/proc/<pid>/task/<tid>/schedstat` of the game's busiest
+threads with the job on and off. It isn't the frame rate: say so (Demon's Souls, 2026-12-24).
 
 At the moment, `verify` also screenshots the web app's tabs when the spec has `ui`: the page's
 URL (`"ui": "http://localhost:4310/"` opens Map, Inventory, Missions and Ref in turn; `localhost`

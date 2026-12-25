@@ -4,7 +4,6 @@
  * demo build): demo-data.json and the notices recorded from the real daemon (tools/demo-snapshot.mjs).
  * Needs `yarn build` first. docs/specs/demo-page.md.
  */
-import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import zlib from 'node:zlib';
@@ -14,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { DEMO_INPUTS, DEMO_PLUGIN } from './demo-snapshot.mjs';
 import { assertPluginBuilt, demoPluginDir } from './build-demo-preflight.mjs';
 import { copyEngine, copyPluginSource } from './demo-engine-copy.mjs';
+import { FREEDOOM_FOLDER, FREEDOOM_URL, checkedFreedomZip } from './freedoom-wad.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'packages/web/dist-demo/demo');
@@ -36,19 +36,13 @@ if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
 /* Freedoom 0.13.0 (BSD, notice below), pinned by the sha256 of its release archive, the same pin
  * the plugin's repo uses. Never committed; `GAMESLATE_FREEDOOM_ZIP` names a copy already
  * downloaded (still checked). */
-const FREEDOOM_URL =
-    'https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip';
-const FREEDOOM_SHA256 = '3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59';
 const zipFile = process.env.GAMESLATE_FREEDOOM_ZIP;
-const zip = zipFile
-    ? fs.readFileSync(zipFile)
-    : Buffer.from(await (await fetch(FREEDOOM_URL)).arrayBuffer());
-const zipSha = createHash('sha256').update(zip).digest('hex');
-if (zipSha !== FREEDOOM_SHA256) {
-    throw new Error(`the Freedoom archive's sha256 is ${zipSha}, expected ${FREEDOOM_SHA256}`);
-}
+const zip = checkedFreedomZip(
+    zipFile
+        ? fs.readFileSync(zipFile)
+        : Buffer.from(await (await fetch(FREEDOOM_URL)).arrayBuffer()),
+);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-freedoom-'));
-const FREEDOOM_FOLDER = 'freedoom-0.13.0';
 /* a file of the archive, by its path in it */
 const fromZip = name =>
     execFileSync(

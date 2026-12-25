@@ -106,6 +106,15 @@ Read when you write a walkthrough, a Ref manual or hint text.
     while the arcs share one gate. The people the game's own manual
     introduces are safe to name from the start, at the manual's depth: their twists go in the
     gated parts, and a test of always-shown text against a twist-word list keeps them there.
+  - **Say the gate with the sdk's helpers, not by hand (sdk 0.27.0, SPOILERS-32 to 35).** A
+    part only the player's Reveal opens takes `revealOnly('why')`, not a flag left out of the
+    state (that opens by itself once a run reads it). A flag no run has seen set takes
+    `openAfter(flag, { atLeast: provenCondition })`, and the pack test asserts
+    `unpairedUnprovenGates(catalogue, unprovenFlags)` is empty so the next manual can't forget
+    the pairing. The pack's `spoilerProblems` call passes `{ entryNames: true, allowedNames }`:
+    it then scans always-drawn text for each gated Ref entry's name (the title before the
+    comma) as well as its title, and `allowedNames` is the pinned list of names the pack draws
+    anyway (labels, counters, mission titles), as a literal.
   - **A door's or key's flag no run has seen set goes with what the door asks.** Where a part
     opens on a save bit read from the decomp's constants but never seen set, take it with a
     proven value the bit can't be set without (Super Mario 64: each star door's bit with the

@@ -267,20 +267,27 @@
   or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
   A pin already collected or marked done keeps the collected line alone. _(#99 item 5)_
 - **MAP-48** What a pin is called once the game itself marks it done comes from its pack, not the
-  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated`, `Unlocked` or `Found`, the last for a place the
+  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated`, `Unlocked`, `Beaten` or `Found`, the last for a place the
   player finds, as a Doom secret sector),
   and the marker's tooltip ("<label> (Collected)"), the card's status pill and the fallback card
   line ("Mark as done once collected") use it; absent, `Opened`, as before. `collectedBy` only says
   the game tracks a pin (a chest, a statue, an emblem), so it changes no word, and "Mark as done"
   is offered as before. A pin the player marked done by hand still reads "Done". _(#144: Sonic
   Adventure's emblems read "Opened")_
+- **MAP-103** A tapped pin's card (#406): when the game has marked the pin done, its sentence
+  says the pin's category's done word ("Crisanta is already beaten in your live game progress."),
+  `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
+  enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
+  and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. That text is the
+  pin as the level draws it (SPOILERS-19): a card a nudge opens (its banner, or a tap on its
+  highlight) says no context the level holds back. _(#406, seen in Blasphemous)_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
   `hiddenWhen` is shown or hidden by that condition (hidden only when it holds), not left off
   because its objective is gated by a difficulty not yet read (MISSIONS-24); a pin with no
   `hiddenWhen` follows its objective as before. _(#99 item 6: a Doom thing absent on the current
   skill states so itself)_
 - **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
-- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo's Worker does the same for the place its recording opens on. A plugin that names no places, a place no part names, and a game that isn't being read keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in builds as before.)_
+- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A plugin that names no places, a place no part names, and a game that isn't being read keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in builds as before.)_
 - **MAP-52** A place's map is listed as its part lands, not when the whole build ends: the writer writes the locations index (`manifest.json`) and the asset index (`assets-manifest.json`) after each part it stores, merged into what an earlier run left, and the run's end is still the final, complete write (it drops what no current part built). The PC says `assets:updated` for each part that wrote a place, while the job still runs, so the Map draws the player's place while the rest build, and a place whose part isn't stored yet keeps MAP-45's words for that place only. The browser demo does the same: the Worker tells the page each part's files as it stores it (`extractToStore`'s `onStored`) and the page answers them and says `assets:updated`; a build that then fails takes them back (DEMO-21). _(#133, 4: both places; each part's announcement is not coalesced, so a Freedoom 1 build of 38 parts makes a screen reload its map data up to 38 times)_
 - **MAP-53** While the PC (or the demo page) builds the maps of the game on screen, the app's notification area shows a small bar with "Building maps: N of M" (`role=progressbar`, N of M) on every tab and in Settings, from the same job as MAP-45; nothing before the run has listed its parts. It goes when the build ends. A build that failed with nothing built, or with a reason, says "The maps could not be built:" and why, with a Dismiss ×, until it is dismissed. The Map's own words never carry the count: there is one count on the app's page (the demo's loading list's own row is #132's). _(#133, 3)_
 - **MAP-49** The route line (the dashed red line to where the Map sends the player) has a dark
@@ -329,7 +336,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   after is over it.
 - **MAP-72** A plan without heights, a device without WebGL2, a heights file that doesn't load
   or doesn't pass the app's own check, and a plan whose ground or walls shapes are tagged with
-  map cells (which the shaded drawing could not hide or fog, MAP-19), draw the SVG as today,
+  map cells (MAP-19) where the heights name no cells (MAP-111), draw the SVG as today,
   including its `ground` and `walls` layers. So does a plan whose graphics context is lost
   while it is open.
 - **MAP-73** A heights file that is damaged is refused when the map is built, with the reason, and
@@ -349,7 +356,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-77** The app checks a heights file again before it draws it, since the file is the plugin's:
   its magic, version, counts against the limits, exact length, and every number finite; a file
   that fails is not drawn (MAP-72). A file longer than the largest a heights file can be
-  (6,000,016 bytes) is not read, by its announced length or by what arrives; and the heights of a
+  (6,000,016 bytes; a version 2 file's own largest, MAP-109) is not read, by its announced length or by what arrives; and the heights of a
   drawing stay while its next revision loads, so a rebuild doesn't flip the map to the SVG.
 - **MAP-90** The shading glides to a new height as the player's marker glides to a new place, a
   share of the way each frame, so ten samples a second don't show as jumps; another drawing starts
@@ -358,12 +365,105 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   of the map the stage shows, with some room round it, is drawn, and a pan within that room draws
   nothing. A wall is the same width on the screen at every zoom. _(#291, 2026-12-23: at 5x the
   whole map in one 2,048-pixel canvas was a blur, and a wall half a CSS pixel wide)_
+- **MAP-102** The shaded ground is redrawn when the screen's pixel density changes (the browser
+  moved to another screen, or the page zoomed), at the new density, once a frame and sending no
+  geometry; until then it would stay as soft or as heavy as the screen it was drawn for. _(#345,
+  found by reading the code)_
+- **MAP-109** A heights file may name the cell of each triangle and each wall: version 2 (a 20-byte
+  header, then the same triangles and walls, then a slot a triangle and a wall, 0 for no cell, then
+  the names), checked by the writer and by the app's reader (MAP-73, MAP-77): a slot past the
+  names, a name that is no cell id, a cut-off or long block are refused. A file that names no cell
+  stays version 1. A core that knows only version 1 refuses a version 2 file and draws the SVG
+  (MAP-72), so a plugin may write version 2 before every core can read it. _(#367)_
+- **MAP-110** The ground and walls of a cell the layer does not show (masked, or withheld) are not
+  drawn at any spoiler level, and stay out of the depth test, so they can't hide the floor under
+  them. A triangle or wall with no cell, or a cell the layer names no condition for, is drawn
+  (MAP-19). The shader's pixels are covered by string and mask-byte tests, and the live check of a hidden
+  room is a runsheet item. _(#367)_
+- **MAP-111** A plan whose ground or walls shapes name cells is shaded when the heights name cells
+  too; where they don't, it is drawn as the SVG, as before (MAP-72). _(#367)_
+- **MAP-112** At "What's left, not what it is" the fog covers a masked cell's ground and walls
+  shapes like any other shape of that cell, over the shaded ground. _(#367)_
+- **MAP-113** A picked floor's middle height (MAP-70) comes only from the ground of cells shown. _(#367)_
+- **MAP-114** Entering a room (a cell shown that was not) sends the card the mask of the cells shown,
+  a byte a corner and a wall, and no geometry (MAP-67); a poll that opens none sends nothing. _(#367)_
 - _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._
 - **MAP-79** The player's marker reads against every grey of the shaded ground, the mid grey
   included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
   at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
+- **MAP-80** When the PC first gets a game's state (the game has started, or GameSlate has just
+  found it running), and its plugin builds that game's maps, map building is on for the plugin,
+  none of the game's maps are built, every file grant of the plugin is accepted (FILES-09), the
+  game and the folder are not blocked, reading is not paused for it (SETTINGS-113) and no job is
+  running, the PC starts the build itself (MAP-88 says from which folder), as the cog's "Build
+  maps" would (`startJob`, so every refusal of a started build holds). The job exists before the
+  worker has started, so the Map says "Getting the game's files ready…" (MAP-45) from the moment
+  the game is seen, and the count (MAP-53) follows once the build has listed its parts. A game
+  whose maps are built, or whose build record can't be read, is not rebuilt. Like the cog's
+  button, a build fetches the downloads its plugin's manifest declares (the registry's hash-pinned
+  files), so a launch fetches them with no press of the player's; the files the plugin reads on
+  the PC are the ones the player allowed (MAP-82).
+  _(#309; Decided here: only "none built" starts by itself, so an older build is never replaced
+  without the player; the cog's "Rebuild maps" stays theirs.)_
+- **MAP-81** The last way a build of a game's maps ended (done, cancelled or failed), with the
+  plugin's asset code that ran it, is kept with the maps (`.last-build.json`), whoever started
+  it: the cog's button or the PC. The PC does not start a game by itself when its last run, of
+  the asset code installed now, was cancelled or failed, and not again after GameSlate is run
+  again; only the player's own press of the build button, or a new asset code of the plugin, builds
+  again. A build that could not start (a refusal) is tried again the next time the game is seen,
+  its reason written to the log once and not for each sample. A refusal other than the player's
+  own settings (map building off, files not yet allowed) is written to the log.
+  _(#309: "a failed build isn't retried in a loop")_
+- **MAP-82** While any file grant of the plugin is not accepted, the PC builds nothing by itself and
+  reads no file (FILES-09); the Map, where its maps would be, shows the plugin's file lines
+  (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
+  "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
+  first offered folder that is not blocked; "Cancel" hides the ask until the Map is opened again.
+  A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
+  whether its page may, and an unpaired page is shown no ask. The ask is shown
+  only for a game whose plugin has map building on, and not while a build runs. _(#309: "when
+  they haven't agreed, the Map asks there and then"; 2026-12-23: the earlier text had the ask shown to every page
+  and refused by the PC, which PAIRING-17 forbids.)_
+- **MAP-83** Turning map building off, blocking the game or its folder, or pausing reading for it
+  stops a build from starting by itself, as it stops one from the cog (SETTINGS-73, 76, 113),
+  also when it is done while the PC looks up the game's folders: that is checked again after the
+  lookup, and by every start of a build, the cog's too. A build already running is stopped by the
+  cog's Cancel as before.
+- **MAP-84** Who may cause it, decided here for the maintainer to confirm (#309): the PC's own sight
+  of the game, never a request. No route starts a build by itself, so no device, paired or not,
+  can make the PC build by asking; the player's agreement to the files (FILES-09) and the plugin's
+  map-building switch are what allow it, and a paired device's press of "Build maps" is unchanged.
+- **MAP-85** A build that was cut short (the PC switched off, or GameSlate updated, while it ran)
+  is found unfinished: the PC writes that a run has begun before the first part is built, and the
+  record of its end replaces that. A game found so, whose maps are not all built, is built again
+  by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
+  installed asset code was cancelled or failed (MAP-81).
+- **MAP-86** A build the PC starts by itself, or one the player starts while the game is being
+  read, uses one builder thread and rests after each part as long as the part took, so that the
+  game's frame rate is the last thing it takes; Node gives no priority to one thread. This is
+  decided once, when the build starts, and held to its end: a build pressed before the game
+  launches keeps every thread while the game is played, and a build begun at launch stays gentle
+  after the game quits. _(#351, narrowed from "any build while the game is being read" on
+  2026-12-24: deciding per part would need the worker told each time whether a game is live; the
+  slow end is the safe one and the full-speed start is the player's own press.)_ _(Unmeasured: the effect
+  on the game's frame rate is not yet measured on the gaming PC; #309 asks for it before the
+  build is on by default.)_
+- **MAP-87** While a build runs, or the PC is starting one, a second game seen is kept (one game
+  only, the first) and started when the job ends; the rest, and the same game seen again, are
+  dropped without a look at its folders or a line in the log, however many samples arrive.
+- **MAP-88** The PC builds by itself only from a source that builds all of the game's maps (not one
+  its plugin marks `partial`, such as a ROM kept "for icons") and that holds the plugin's files
+  now; the first such folder that is not blocked is used. A game with none is not built, and the
+  log says so once.
+- **MAP-89** When "Allow and build" is refused (the PC's reason: a build already running, a folder
+  blocked, the page not paired), the Map keeps and shows the reason after the ask has gone, until
+  the player allows again or a build runs; it is then gone for good (it does not return when the
+  build ends), and is never shown under another game than the one it was said of.
+- **MAP-98** While the Map has none to show, it looks at the PC's plugins every second for its
+  first ten seconds, so that a build the PC started at once is said ("Getting the game's files
+  ready…") and never "press Build maps" for the length of an idle look.
 - **MAP-92** A device whose WebGL2 is too slow to follow the player (no graphics card: the
   processor draws) goes back to the plan's own SVG after 12 draws over 50 ms with none faster. It
   stays so while the page is open, floor after floor. One fast draw clears it for that size, since a good card is slow too while a page starts.
@@ -416,3 +516,89 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
   before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
   cells, too. _(#329)_
+- **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
+  Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
+  nor counted in a group of pins, whatever its kind, unless the player has it done, routed to it
+  or spotlit it (the spotlight on the pin or its objective, or a route that goes through it; a
+  nudge-only trail spotlights no pin, so it brings none back); their own notes are drawn by the notes' own
+  settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
+  either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
+  follow-ups under a reply leave it out, as they leave out any pin the level keeps back
+  (SPOILERS-15, 16, 25). At "What's left, not what it is" and
+  "Everything" nothing changes, and a pin naming no cell, or a cell the layer names no condition
+  for or whose condition isn't read, is drawn (unknown is never "not explored"). A pin gets its
+  cell from the pack only: the core does not work it out from its position, as rooms overlap on
+  some floors. Pins looked up by id from pack data (the guide's `pinHere`, the collectible
+  rows) are out of scope of the cell rule. _(#368: a Forest Temple floor with three rooms entered showed the enemy markers
+  and pin groups of the rooms the map hides)_
+- **MAP-100** The line (MAP-101) is drawn once for the page, not for each picture or section, and
+  only when the PC says other code built the maps ("older"). It is not drawn when the maps are
+  current, when none were ever built (the Map's own message for that stands), when the installed
+  plugin has no code to rebuild them with, or while the PC has not said (MAP-17 says those in the
+  Map). A build the PC starts when none are built (MAP-80) never replaces an older build, so no
+  line says one is under way. _(#383)_
+- **MAP-101** When the game shown has maps built by older asset code than its installed plugin's
+  (MAP-17), Inventory, Ref and the Map's message for a place without a map each say so in one quiet
+  line above their content, in the muted note style, about the pictures as well as the maps: "This
+  game's maps and pictures were built with an older version." with a link, "Rebuild in the cog
+  (⚙)", that opens the cog on the installed plugin's card, where the game's build button is. The
+  Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
+  maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
+  graphics/icons", and nothing there said a rebuild would bring them)_
+- **MAP-62** A pin category may set `stillAPlace` (sdk contract, a boolean beside `doneWord`): its
+  pins, once the game marks them done, are shown as done with the category's word (an opened
+  door "Opened") and stay a place to go: the card keeps "Mark route" (and drops "Mark as done",
+  as for any done pin) and its own text (its needs or context) instead of "already collected". A pin the player marked done by hand is "Done" and no longer offers
+  the route. A category without it is unchanged: a done pin is gone from the route. Such a pin is no
+  find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
+  until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
+  doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
+- **MAP-63** Such a pin stays in the AI's list of the map's pins once the game marks it done, with
+  its state said (its category's word, "Opened"), so "which door needs the Blue Keycard?" still
+  finds it, and a reply naming it gets its waypoint button; a pin marked done by hand leaves the list as before. _(#271)_
+- **MAP-64** "Hide completed markers" keeps drawing such a pin, in the done pin's quieter look;
+  the word and the quieter look carry its state. A pin marked done by hand goes with the toggle
+  as before. _(#271; the builder's pick)_
+- **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
+  long the last part took, and the last part is not followed by a rest at all: nothing follows it.
+  _(#351)_
+- **MAP-105** A cancelled or failed end of a build that could not be written down (a maps folder
+  that is read-only) is kept in memory until GameSlate next runs, so the PC does not start that
+  game again each time it is seen (MAP-81); the log says once that it could not be kept. _(#351)_
+- **MAP-106** A build the PC would start by itself because its last run began and never ended
+  (MAP-85) is not started while the process that began it is still alive and is not the PC's own
+  (modulo a reused pid: the PC checks the number, not the program, so a run that died and left a
+  number another program now holds holds the build back until that program ends, and the log
+  says so). `extract-assets` run in a terminal is a run in progress, not one cut short, and two
+  builds would write one folder. A record without that process (from before it was kept) reads as
+  cut short, as before. When the system will not say whether that process is there (any answer
+  but "no such process" or "not allowed"), nothing is started, and the log says so once for that
+  game and that message, however often the game's state arrives; a try that ends without the
+  failure lets the next one be logged. A begun record from before this boot (`os.uptime()`, with
+  10 seconds' slack for a suspend) is a run cut short whatever its pid answers: the number may be
+  another program's now, and the PC does not ask. _(#351, #418)_
+- **MAP-107** A pin group's badge counts only the pins the Map draws: where the level leaves a
+  cell out (MAP-99), the pins of that cell are not in the group's count. So take six pins within
+  one grouping radius, none of them a priority pin (spotlit, entry, exit, objective, secret or
+  one with a key glyph), three in a cell not explored: at "Only what I've found" the group says
+  3 (the remaining three are at the minimum group size, 3), and at "Everything" it says 6. A
+  pin drawn as a "?" (masked) is still drawn, so it stays in the count.
+  _(#382, a gap in #379's tests; #424, the blind pass's wording)_
+- **MAP-108** A pin that needs an objective (`requiresObjective`) which is active on the game's
+  difficulty is drawn, its tag and its title, with that objective's own label, the one Missions
+  and the pin's card show: for one pin, "2. Locate secret hangar" on a difficulty where the
+  objective is second and "3. Locate secret hangar" where it is third. A pin whose objective isn't
+  active keeps its own label, so nothing only a harder difficulty has shows. _(#388, the
+  maintainer, 2026-12-24)_
+- **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
+  and, where the pack knows it, the full amount; and a flag saying it is a boss. A pack that
+  gives neither reads as before, and a change in what is left reaches the phone though the enemy
+  stood still. (The bar under the pin and the named boss bar along the top of the Map are not
+  built: the web half of #458.) _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+- **MAP-116** A pack may name, by its own ids, the counters of its level progress: what is
+  left to the next level (0 at the cap), and optionally the size of the current level's step and
+  the level now. With a step, the Map draws a slim bar filled by (step - left) / step and the
+  amount left ("320 to level 14"); without a step, or at the cap, the amount left as text only. A
+  counter it names that the pack doesn't declare is a problem the pack check reports. A pack
+  that names none reads as before. (The bar is not built: the web half of #458.) _(#458, the maintainer, 2026-12-24: "no exp bar, cannot see when I will level up
+  next")_

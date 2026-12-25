@@ -40,10 +40,29 @@ describe('buildSpotHint', () => {
         );
     });
 
+    it('MAP-62: an opened pin of a still-a-place category keeps its own text, not the collected line', () => {
+        const door = pin('door', {
+            category: 'doors',
+            collectedBy: { flag: 'opened' },
+            context: 'Needs the Blue Keycard.',
+        });
+        const doors = [{ id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true }];
+        const opened = ctx({ gameState: state({ flags: { opened: true } }), pinCategories: doors });
+        expect(buildSpotHint(opened, door).tier1).toBe('Needs the Blue Keycard.');
+        const bare = buildSpotHint(opened, pin('door', { ...door, context: undefined }));
+        expect(bare.tier1).toBe(
+            'door is opened in your live game progress. Mark route to go back to it.',
+        );
+        /* a category that is no place keeps the done line, in its category's word (#144) */
+        expect(buildSpotHint(ctx({ gameState: opened.gameState }), door).tier1).toBe(
+            'door is already opened in your live game progress.',
+        );
+    });
+
     it('says a collected or hand-marked pin is done before anything else', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' } });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);
-        expect(got.tier1).toBe('chest is already collected in your live game progress.');
+        expect(got.tier1).toBe('chest is already opened in your live game progress.');
         const marked = buildSpotHint(
             ctx({ manualDoneForGame: new Set(['temple:chest']) }),
             pin('chest'),
@@ -93,6 +112,39 @@ describe('buildSpotHint', () => {
             /Mark as done once collected,/,
         );
         expect(buildSpotHint(ctx(), emblem).tier1).toMatch(/Mark as done once opened,/);
+    });
+
+    it("MAP-103: the done sentence uses the pin's category's word", () => {
+        const boss = pin('boss', { category: 'bosses', collectedBy: { has: 'bow' } });
+        const categories = [
+            { id: 'bosses', label: 'Bosses', shownByDefault: true, doneWord: 'Beaten' as const },
+        ];
+        const got = buildSpotHint(
+            ctx({ gameState: state({ inventory: ['bow'] }), pinCategories: categories }),
+            boss,
+        );
+        expect(got.tier1).toBe('boss is already beaten in your live game progress.');
+    });
+
+    it("MAP-103: a person's or enemy's own text wins over the stock line, which stays without one", () => {
+        for (const kind of ['npc', 'enemy'] as const) {
+            expect(buildSpotHint(ctx(), pin('x', { kind, context: 'Sells maps.' })).tier1).toBe(
+                'Sells maps.',
+            );
+        }
+        const checkNotes = { temple: { sage: { name: 'Sage', needs: [['Bow']] } } };
+        expect(buildSpotHint(ctx({ checkNotes }), pin('sage', { kind: 'npc' })).tier1).toMatch(
+            /^Needs: Bow/,
+        );
+    });
+
+    it("MAP-103: an enemy's needs win over its own context and the stock line", () => {
+        const checkNotes = { temple: { wolfos: { name: 'Wolfos', needs: [['Bow']] } } };
+        const foe = pin('wolfos', { kind: 'enemy', context: 'Weak to fire.' });
+        expect(buildSpotHint(ctx({ checkNotes }), foe).tier1).toMatch(/^Needs: Bow/);
+        expect(buildSpotHint(ctx({ checkNotes }), pin('wolfos', { kind: 'enemy' })).tier1).toMatch(
+            /^Needs: Bow/,
+        );
     });
 
     it('MAP-46: a goal pin says its goal and then its own text, never the goal in place of it', () => {

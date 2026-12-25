@@ -15,7 +15,8 @@ import {
     type BuiltAsset,
     type WasmFile,
 } from '@gameslate/sdk/host';
-import { recordRun, type AssetCode } from './build-record.js';
+import { monotonicMs } from '@gameslate/sources';
+import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
 import {
     currentLocationFirst,
     heldFailure,
@@ -66,6 +67,9 @@ export interface AssetJob {
     pinCategories: DeclaredPinCategories;
     /** the place the player is in now: the part that builds it is built first (MAP-51) */
     firstLocation?: string | null;
+    /** a build run while the game is being read: one builder thread at low priority, so the
+     * game's own frame rate is the last thing it takes (MAP-86) */
+    gentle?: boolean;
 }
 
 export type JobEvent =
@@ -97,6 +101,14 @@ export interface JobResult {
      * rebuild replaces */
     undeclaredPinCategories: Array<{ from: 'current' | 'earlier build'; line: string }>;
 }
+
+const nothingBuilt = (): JobResult => ({
+    built: 0,
+    upToDate: 0,
+    failed: 0,
+    cancelled: false,
+    undeclaredPinCategories: [],
+});
 
 /** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed.
  * Undeclared pin categories don't: they set only `extract-assets`' exit code (exitCodeOf). */
@@ -166,6 +178,7 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
             return;
         }
         run.hooks.onEvent({ kind: 'started', id: asset.id, label: asset.label });
+        const began = monotonicMs();
         try {
             const built = await builder.build(asset.id);
             if (store(run, asset, built)) storeHeld(run);
@@ -175,6 +188,29 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
             fail(run, asset, errorText(e));
         }
         if (!builder.isAlive()) return;
+        /* a build beside a running game takes half the thread's time: Node sets no priority for
+         * one thread, so it rests as long as each part took */
+        await rest(restMs(run.job.gentle === true, queue.length, monotonicMs() - began), () =>
+            run.hooks.isCancelled(),
+        );
+    }
+}
+
+/** How long a builder rests after a part (MAP-86): as long as the part took, when gentle, and
+ * not after the last one, which nothing follows (MAP-104). */
+export function restMs(gentle: boolean, partsLeft: number, tookMs: number): number {
+    return gentle && partsLeft > 0 ? tookMs : 0;
+}
+
+const REST_SLICE_MS = 100;
+
+/** Rests for `ms`, ending early when the run is cancelled: a cancel waits one slice at most. */
+export async function rest(ms: number, isCancelled: () => boolean): Promise<void> {
+    const until = monotonicMs() + ms;
+    while (!isCancelled()) {
+        const left = until - monotonicMs();
+        if (left <= 0) return;
+        await new Promise(r => setTimeout(r, Math.min(left, REST_SLICE_MS)));
     }
 }
 
@@ -357,28 +393,19 @@ export async function runAssetJob(
         /* nothing recognised in the inputs (a wrong or empty folder) says nothing about what an
          * earlier run built: finishing as a complete run would delete all of it */
         if (assets.length === 0) {
-            return {
-                built: 0,
-                upToDate: 0,
-                failed: 0,
-                cancelled: false,
-                undeclaredPinCategories: [],
-            };
+            recordEnded(job.outDir, 'failed', job.assetCode);
+            return nothingBuilt();
         }
         /* checked before the writer writes them: a build into an empty folder holds only its own */
         const hadMaps = hasMaps(job.outDir);
+        /* before the first part is written: a run cut short from here on is found unfinished */
+        recordStarted(job.outDir, job.assetCode, new Date());
         const run: Run = {
             job,
             hooks,
             writer: new AssetWriter(job.outDir, job.gameId, webp),
             stamps: new AssetStamps(job.outDir, runKey(job)),
-            result: {
-                built: 0,
-                upToDate: 0,
-                failed: 0,
-                cancelled: false,
-                undeclaredPinCategories: [],
-            },
+            result: nothingBuilt(),
             total: assets.length,
             held: [],
             failedIds: [],

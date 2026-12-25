@@ -2,7 +2,7 @@
     "id": "timesplitters-2",
     "name": "TimeSplitters 2",
     "author": "Ryandev",
-    "version": "0.4.9",
+    "version": "0.4.11",
     "sdkApi": 5,
     "games": [
         {
@@ -54,10 +54,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "69e853bca60159c0c7195c46d2fd015b2f422ceb2e0d74c8a8243ab6167911bc"
+        "sha256": "54dd8346172e474d599462af0a940f266b5de6bf64694cf60280cfec97cc64f0"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "be58cb73b49fd675d12e1fe96861dc87c08235ab96bf445be6b30f8e0baa713c"
+        "sha256": "60d429c0b2886b215c9c86f64a11d16d61a1424ee60291136bf0c14c0d7ccc58"
     }
 }

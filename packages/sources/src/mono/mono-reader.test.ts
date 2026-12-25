@@ -1,7 +1,7 @@
 import { guard, guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import type { LoadedBuild } from '../elf.js';
-import { MONO_LAYOUTS, type MonoLayout } from './mono-layouts.js';
+import { MONO_LAYOUTS, UNITY_6000_0_STRUCTS, type MonoLayout } from './mono-layouts.js';
 import { MonoReader, MS_A_CALL, READS_A_CALL } from './mono-reader.js';
 import { FakeMono } from './testing/fake-mono.js';
 
@@ -9,15 +9,19 @@ const [first] = MONO_LAYOUTS;
 guardNotNull(first, 'no layout to test with');
 const old: MonoLayout = first;
 
-/* the newer Mono's shape: named by UnityPlayer.so, statics after the methods. Its numbers are made
- * up; it shows that such a library is one more entry (docs/specs/unity-mono.md). */
+/* Unity 6's, with a made-up build id and place of the list: only the game's own library has those */
 const newer: MonoLayout = {
-    ...old,
+    ...UNITY_6000_0_STRUCTS,
+    unity: '6000.0',
     library: 'libmonobdwgc-2.0.so',
     identity: { file: 'UnityPlayer.so', buildId: 'aa'.repeat(20) },
-    classTable: { size: 0x4d8, rows: 0x4e0 },
-    statics: { kind: 'after-methods', methods: 0x48, methodCount: 0x9c },
+    assemblyList: 0x5000,
 };
+
+const BOTH: Array<[string, MonoLayout]> = [
+    ['the older', old],
+    ['the newer', newer],
+];
 
 /* one clock reading for ever, so only the reads count */
 const still = () => 0;
@@ -37,6 +41,11 @@ const QUERY: MonoQuery = {
 /* two assemblies; Play.Hero has a parent holding `cachedPtr`, and its own `health` hides another */
 function game(layout: MonoLayout = old) {
     const mono = new FakeMono(layout);
+    if (layout.identity.file !== layout.library)
+        mono.modules.set(layout.identity.file, {
+            base: 1n,
+            build: { kind: 'id', id: layout.identity.buildId },
+        });
     const corlib = mono.assembly('corlib');
     const image = mono.assembly('Game', 3);
     mono.assembly('Other');
@@ -74,6 +83,29 @@ function withHero(layout?: MonoLayout) {
     return { ...g, hero, want: right(g.mono, hero) };
 }
 
+/* a class whose parent is a `Holder<…>`, made from the `Holder<T>` Mono lists */
+function withInstance(layout: MonoLayout) {
+    const { mono, image, object, thing } = game(layout);
+    const holder = {
+        name: 'Holder`1',
+        fields: [
+            { name: 'first', offset: 16 },
+            { name: 'second', offset: 24 },
+        ],
+    };
+    const madeFrom = mono.cls(image, { ...holder, parent: object });
+    const parent = mono.cls(image, { ...holder, parent: thing, madeFrom });
+    mono.cls(image, { name: 'Bag', parent, fields: [{ name: 'own', offset: 32 }] });
+    return mono;
+}
+const BAG: MonoQuery = {
+    bag: { assembly: 'Game', name: 'Bag', fields: ['own', 'first', 'second'] },
+};
+const BAG_FOUND = {
+    kind: 'found',
+    classes: { bag: { fields: { own: 32, first: 16, second: 24 } } },
+};
+
 const right = (mono: FakeMono, hero: number): MonoAnswer => ({
     kind: 'found',
     classes: {
@@ -98,12 +130,23 @@ describe('MonoReader finds classes and fields', () => {
 
     it('MONO-05: in a library with no build id of its own, named by UnityPlayer.so', () => {
         const g = withHero(newer);
-        g.mono.modules.set('UnityPlayer.so', {
-            base: 1n,
-            build: { kind: 'id', id: newer.identity.buildId },
-        });
         expect(readerOf(g.mono).find(QUERY)).toEqual(g.want);
     });
+
+    const elsewhere: MonoLayout = {
+        ...newer,
+        cls: {
+            ...newer.cls,
+            genericInstance: { kindAt: 0x1b, kind: 3, madeFrom: 0xe8, definition: 8 },
+        },
+    };
+    it.each([...BOTH, ['a', elsewhere]] satisfies typeof BOTH)(
+        "MONO-07: in %s Mono, a parent's fields when it is a generic instance",
+        (_, layout) => {
+            const mono = withInstance(layout);
+            expect(readerOf(mono).find(BAG)).toMatchObject(BAG_FOUND);
+        },
+    );
 
     it('MONO-07: a nested class is never taken for a top-level one of its name', () => {
         const g = game();
@@ -119,6 +162,147 @@ describe('MonoReader finds classes and fields', () => {
         g.mono.cls(g.image, { name: 'Hero', fields: [{ name: 'health', offset: 40 }] });
         g.mono.cls(g.image, nested);
         expect(reader.find(query)).toMatchObject({ classes: { hero: { fields: { health: 40 } } } });
+    });
+
+    /* a `Snap` at the top, in each of two classes, and one deeper */
+    function nested(layout: MonoLayout) {
+        const { mono, image } = game(layout);
+        const snap = (offset: number, nestedIn?: number) => {
+            const fields = [
+                { name: 'things', offset },
+                { name: 'last', offset, static: true },
+            ];
+            return mono.cls(image, { name: 'Snap', fields, ...(nestedIn ? { nestedIn } : {}) });
+        };
+        const outer = (name: string, namespace: string, nestedIn?: number) =>
+            mono.cls(image, { name, namespace, ...(nestedIn ? { nestedIn } : {}) });
+        const [keeper, other] = [outer('Keeper', 'Play'), outer('Other', 'Play')];
+        /* each Snap's own address, by its offset */
+        const at = new Map<number, number>();
+        at.set(24, snap(24, other));
+        const wanted = snap(32, keeper);
+        at.set(32, wanted);
+        at.set(40, snap(40, outer('Keeper', 'Menu')));
+        at.set(48, snap(48, wanted));
+        at.set(56, snap(56));
+        return { mono, image, keeper, snap, outer, at };
+    }
+    const snapOf = (name: string, namespace?: string): MonoQuery => ({
+        snap: {
+            assembly: 'Game',
+            name,
+            ...(namespace ? { namespace } : {}),
+            fields: ['things'],
+            statics: ['last'],
+        },
+    });
+
+    it.each(
+        BOTH.flatMap(([which, layout]) =>
+            (
+                [
+                    ['Keeper/Snap', 'Play', 32],
+                    ['Other/Snap', 'Play', 24],
+                    ['Keeper/Snap', 'Menu', 40],
+                    ['Keeper/Snap/Snap', 'Play', 48],
+                    ['Snap', undefined, 56],
+                ] as const
+            ).map(([name, space, offset]) => ({ which, name, space, offset, layout })),
+        ),
+    )(
+        'MONO-17: in $which Mono, $name of $space is itself and no other of its name',
+        ({ name, space, offset, layout }) => {
+            const { mono, at } = nested(layout);
+            const answer = readerOf(mono).find(snapOf(name, space));
+            expect(answer).toMatchObject({ classes: { snap: { fields: { things: offset } } } });
+            guard(answer.kind === 'found', 'the class is found');
+            const base = Number(answer.classes.snap?.statics.last) - offset;
+            expect(base).toBe(mono.staticsAt.get(at.get(offset) ?? 0));
+        },
+    );
+
+    it.each([
+        ['Third/Snap', 'Play'],
+        ['Keeper/Snap', undefined],
+        ['Snap/Snap', undefined],
+        ['Keeper/Snap/Snap/Snap', 'Play'],
+        ['Snap', 'Play'],
+        ['Keeper/Keeper/Snap', 'Play'],
+    ])('MONO-17: %s of %s, which there is none of, is waited for', (name, space) => {
+        const { mono } = nested(old);
+        const full = space ? `${space}.${name}` : name;
+        expect(readerOf(mono).find(snapOf(name, space))).toEqual({
+            kind: 'waiting',
+            for: [`${full} to be used`],
+        });
+    });
+
+    it('MONO-17: it is waited for and refused as a top-level one is', () => {
+        const { mono, image, outer } = nested(old);
+        const query = snapOf('Late/Snap', 'Play');
+        const reader = readerOf(mono);
+        const fields = [
+            { name: 'things', offset: 16 },
+            { name: 'last', offset: 8, static: true },
+        ];
+        const late = { name: 'Snap', fields, nestedIn: outer('Late', 'Play'), finished: false };
+        const waits = (what: string) =>
+            expect(reader.find(query)).toEqual({
+                kind: 'waiting',
+                for: [`Play.Late/Snap ${what}`],
+            });
+        waits('to be used');
+        const at = mono.cls(image, late);
+        waits('to be finished');
+        mono.finish(at, fields);
+        waits('to be set up');
+        mono.setUp(at);
+        expect(reader.find(query).kind).toBe('found');
+        const wrong = { snap: { assembly: 'Game', name: 'Other/Snap', namespace: 'Play' } };
+        expect(reader.find({ snap: { ...wrong.snap, fields: ['gone'] } })).toEqual({
+            kind: 'refused',
+            reason: 'Play.Other/Snap has no field gone',
+        });
+    });
+
+    it.each(BOTH)('MONO-17, MONO-12: in %s Mono, whichever read fails', (_, layout) => {
+        const query = snapOf('Keeper/Snap/Snap', 'Play');
+        const whole = nested(layout).mono;
+        const want = readerOf(whole).find(query);
+        expect(want.kind).toBe('found');
+        for (let bad = 0; bad < whole.reads.length; bad++) {
+            const { mono } = nested(layout);
+            const reader = readerOf(mono);
+            mono.beforeRead = n => n === bad;
+            expect(reader.find(query).kind, `read ${bad} failing`).toBe('waiting');
+            expect(reader.find(query), `after read ${bad} failed`).toEqual(want);
+        }
+    });
+
+    it('MONO-17, MONO-12: classes nested in each other end the walk', () => {
+        const { mono, keeper, snap } = nested(old);
+        const loop = snap(64, keeper);
+        mono.write(loop + old.cls.nestedIn, loop, 8);
+        const name = Array(20).fill('Snap').join('/');
+        expect(readerOf(mono).find(snapOf(name)).kind).toBe('waiting');
+    });
+
+    it('MONO-17: a class whose outer one is not listed yet is waited for', () => {
+        const { mono, image, snap } = nested(old);
+        const hidden = mono.cls(image, { name: 'Hidden', unlisted: true });
+        snap(64, hidden);
+        const reader = readerOf(mono);
+        expect(reader.find(snapOf('Hidden/Snap'))).toEqual({
+            kind: 'waiting',
+            for: ['Hidden/Snap to be used'],
+        });
+        expect(reader.find(snapOf('Keeper/Snap', 'Play')).kind).toBe('found');
+        /* Mono lists it at its first use: the same reader must not have kept "not there" */
+        mono.list(image, hidden);
+        expect(reader.find(snapOf('Hidden/Snap'))).toMatchObject({
+            kind: 'found',
+            classes: { snap: { fields: { things: 64 } } },
+        });
     });
 
     it('MONO-07: a class of the same name in another namespace or assembly is another class', () => {
@@ -142,38 +326,45 @@ describe('MonoReader finds classes and fields', () => {
 });
 
 describe('MONO-08: MonoReader waits', () => {
-    it('for the library, then an assembly, then a class, then its making, then its statics', () => {
-        const g = game();
-        const library = g.mono.findModule(old.library);
-        guardNotNull(library, 'the fake has its library');
-        g.mono.modules.clear();
-        const reader = readerOf(g.mono);
-        const waits = (what: string) =>
-            expect(reader.find(heroQuery({ statics: ['current'], assembly: 'Late' }))).toEqual({
-                kind: 'waiting',
-                for: [what],
+    it.each(BOTH)(
+        'in %s Mono, for the library, an assembly, a class, its making, its statics',
+        (_, layout) => {
+            const g = game(layout);
+            const loaded = g.mono.modules;
+            g.mono.modules = new Map();
+            const reader = readerOf(g.mono);
+            const waits = (what: string) =>
+                expect(reader.find(heroQuery({ statics: ['current'], assembly: 'Late' }))).toEqual({
+                    kind: 'waiting',
+                    for: [what],
+                });
+            waits("the game to load Unity's Mono");
+            g.mono.modules = loaded;
+            waits('Late to load');
+            const late = g.mono.assembly('Late');
+            waits('Play.Hero to be used');
+            const hero = g.mono.cls(late, {
+                name: 'Hero',
+                namespace: 'Play',
+                fields: g.heroFields,
+                finished: false,
             });
-        waits("the game to load Unity's Mono");
-        g.mono.modules.set(old.library, library);
-        waits('Late to load');
-        const late = g.mono.assembly('Late');
-        waits('Play.Hero to be used');
-        const hero = g.mono.cls(late, {
-            name: 'Hero',
-            namespace: 'Play',
-            fields: g.heroFields,
-            finished: false,
-        });
-        waits('Play.Hero to be finished');
-        g.mono.finish(hero, g.heroFields);
-        waits('Play.Hero to be set up');
-        g.mono.setUp(hero);
-        expect(reader.find(heroQuery({ statics: ['current'], assembly: 'Late' })).kind).toBe(
-            'found',
-        );
-        /* memory mapped since the last look is seen: once a look, but not for the last answer */
-        expect(g.mono.refreshes).toBe(6);
-    });
+            waits('Play.Hero to be finished');
+            g.mono.finish(hero, g.heroFields);
+            waits('Play.Hero to be set up');
+            g.mono.setUp(hero);
+            /* the static itself: a method's address would be found too */
+            const statics = { current: BigInt((g.mono.staticsAt.get(hero) ?? 0) + 8) };
+            expect(
+                reader.find(heroQuery({ statics: ['current'], assembly: 'Late' })),
+            ).toMatchObject({
+                kind: 'found',
+                classes: { hero: { statics } },
+            });
+            /* memory mapped since the last look is seen: once a look, but not for the last answer */
+            expect(g.mono.refreshes).toBe(6);
+        },
+    );
 
     it('for a parent that is not finished, naming the class asked for', () => {
         const g = game();
@@ -232,6 +423,15 @@ describe('MonoReader refuses', () => {
         );
     });
 
+    it('MONO-05: Unity 6 with any build of its player, since its structs alone are no layout', () => {
+        const { mono } = withHero(newer);
+        expect(new MonoReader(mono).find(QUERY)).toEqual({
+            kind: 'refused',
+            reason: `GameSlate can't read this version of Unity's Mono (libmonobdwgc-2.0.so: UnityPlayer.so build ${newer.identity.buildId})`,
+        });
+        expect(MONO_LAYOUTS.map(l => l.library)).toEqual(['libmono.so']);
+    });
+
     it.each([
         [{ fields: ['mana'] }, 'Play.Hero has no field mana'],
         [{ statics: ['mana'] }, 'Play.Hero has no static mana of its own'],
@@ -250,23 +450,29 @@ describe('MonoReader refuses', () => {
         expect(reader.find(QUERY).kind).toBe('found');
     });
 
-    it('MONO-09: a per-thread static looked at before Mono had marked it', () => {
-        const g = game();
-        const hero = g.mono.cls(g.image, {
-            name: 'Hero',
-            namespace: 'Play',
-            fields: g.heroFields,
-            setUp: false,
-        });
-        const reader = readerOf(g.mono);
-        const query = heroQuery({ statics: ['perThread'] });
-        expect(reader.find(query)).toEqual({ kind: 'waiting', for: ['Play.Hero to be set up'] });
-        g.mono.setUp(hero);
-        expect(reader.find(query)).toHaveProperty(
-            'reason',
-            "Play.Hero's perThread is kept once per thread",
-        );
-    });
+    it.each(BOTH)(
+        'MONO-09: in %s Mono, a per-thread static looked at before it was marked',
+        (_, layout) => {
+            const g = game(layout);
+            const hero = g.mono.cls(g.image, {
+                name: 'Hero',
+                namespace: 'Play',
+                fields: g.heroFields,
+                setUp: false,
+            });
+            const reader = readerOf(g.mono);
+            const query = heroQuery({ statics: ['perThread'] });
+            expect(reader.find(query)).toEqual({
+                kind: 'waiting',
+                for: ['Play.Hero to be set up'],
+            });
+            g.mono.setUp(hero);
+            expect(reader.find(query)).toHaveProperty(
+                'reason',
+                "Play.Hero's perThread is kept once per thread",
+            );
+        },
+    );
 
     it('MONO-09: a struct', () => {
         const g = game();
@@ -331,6 +537,39 @@ describe('MONO-11: one call does so much', () => {
         );
     });
 
+    it('MONO-11: a class not finished is looked at once a call, however many queries name it', () => {
+        const fields = [{ name: 'x', offset: 16 }];
+        const callOf = (queries: number) => {
+            const { mono, image } = game();
+            const same = Array.from({ length: 12 }, () =>
+                mono.cls(image, { name: '<>c', fields, finished: false }),
+            );
+            const reader = readerOf(mono);
+            const query: MonoQuery = Object.fromEntries(
+                Array.from({ length: queries }, (_, i) => [
+                    `q${i}`,
+                    { assembly: 'Game', name: '<>c', fields: ['x'] },
+                ]),
+            );
+            const before = mono.reads.length;
+            const answer = reader.find(query);
+            return { mono, reader, same, query, answer, reads: mono.reads.length - before };
+        };
+        const one = callOf(1);
+        const many = callOf(9);
+        expect(many.answer).toEqual({
+            kind: 'waiting',
+            for: Array(9).fill('<>c to be finished'),
+        });
+        expect(many.reads).toBe(one.reads);
+        /* the memo is the call's: a class finished since is seen by the next call (MONO-08) */
+        const [last] = many.same.slice(-1);
+        guardNotNull(last, 'a class was made');
+        many.mono.finish(last, fields);
+        many.mono.setUp(last);
+        expect(many.reader.find(many.query).kind).toBe('found');
+    });
+
     it('stops at its time, by the clock it is given', () => {
         const { mono, want } = big();
         let ms = 0;
@@ -386,6 +625,19 @@ describe('MONO-12: MonoReader is never wrong', () => {
         }
     });
 
+    it("whichever read of a generic instance's fields fails", () => {
+        const whole = withInstance(newer);
+        readerOf(whole).find(BAG);
+        for (let bad = 0; bad < whole.reads.length; bad++) {
+            const mono = withInstance(newer);
+            const reader = readerOf(mono);
+            mono.beforeRead = n => n === bad;
+            expect(reader.find(BAG).kind, `read ${bad} failing`).toBe('waiting');
+            expect(reader.find(BAG), `after read ${bad} failed`).toMatchObject(BAG_FOUND);
+        }
+        expect(whole.reads.length).toBeGreaterThan(20);
+    });
+
     it('whichever read the class table is rebuilt under', () => {
         const all = readsOfAll();
         for (let at = 0; at < all; at++) {
@@ -400,6 +652,32 @@ describe('MONO-12: MonoReader is never wrong', () => {
             expect(first, `rebuilt at read ${at}`).toEqual(allowed);
             expect(settle(reader), `after a rebuild at read ${at}`).toEqual(want);
         }
+    });
+
+    it.each(BOTH)('in %s Mono, whichever read a class is set up under', (_, layout) => {
+        const answers = new Set<string>();
+        for (let at = 0; at < 60; at++) {
+            const g = game(layout);
+            const hero = g.mono.cls(g.image, {
+                name: 'Hero',
+                namespace: 'Play',
+                parent: g.thing,
+                fields: g.heroFields,
+                setUp: false,
+            });
+            g.mono.beforeRead = n => {
+                if (n === at) g.mono.setUp(hero);
+                return false;
+            };
+            const reader = readerOf(g.mono);
+            const first = reader.find(QUERY);
+            answers.add(first.kind);
+            const allowed = first.kind === 'waiting' ? first : right(g.mono, hero);
+            expect(first, `set up at read ${at}`).toEqual(allowed);
+            if (!g.mono.staticsAt.has(hero)) g.mono.setUp(hero);
+            expect(settle(reader), `after setting up at read ${at}`).toEqual(right(g.mono, hero));
+        }
+        expect([...answers].sort()).toEqual(['found', 'waiting']);
     });
 
     it('whichever read a class is finished under', () => {
@@ -506,33 +784,36 @@ it('MONO-15: no answer holds a path, or a name the plugin did not give', () => {
 });
 
 describe('MONO-12: what a change under a read could make of it', () => {
-    it('a per-thread static is never given an address, whichever read its class is set up under', () => {
-        const query = heroQuery({ fields: ['health'], statics: ['perThread'] });
-        const refused = {
-            kind: 'refused',
-            reason: "Play.Hero's perThread is kept once per thread",
-        };
-        let refusals = 0;
-        for (let at = 0; at < 60; at++) {
-            const g = game();
-            const hero = g.mono.cls(g.image, {
-                name: 'Hero',
-                namespace: 'Play',
-                parent: g.thing,
-                fields: g.heroFields,
-                setUp: false,
-            });
-            g.mono.beforeRead = n => {
-                if (n === at) g.mono.setUp(hero);
-                return false;
+    it.each(BOTH)(
+        'in %s Mono, a per-thread static never has an address, whichever read sets it up',
+        (_, layout) => {
+            const query = heroQuery({ fields: ['health'], statics: ['perThread'] });
+            const refused = {
+                kind: 'refused',
+                reason: "Play.Hero's perThread is kept once per thread",
             };
-            const first = readerOf(g.mono).find(query);
-            const waiting = { kind: 'waiting', for: ['Play.Hero to be set up'] };
-            expect([refused, waiting], `set up at read ${at}`).toContainEqual(first);
-            if (first.kind === 'refused') refusals++;
-        }
-        expect(refusals).toBeGreaterThan(20);
-    });
+            let refusals = 0;
+            for (let at = 0; at < 60; at++) {
+                const g = game(layout);
+                const hero = g.mono.cls(g.image, {
+                    name: 'Hero',
+                    namespace: 'Play',
+                    parent: g.thing,
+                    fields: g.heroFields,
+                    setUp: false,
+                });
+                g.mono.beforeRead = n => {
+                    if (n === at) g.mono.setUp(hero);
+                    return false;
+                };
+                const first = readerOf(g.mono).find(query);
+                const waiting = { kind: 'waiting', for: ['Play.Hero to be set up'] };
+                expect([refused, waiting], `set up at read ${at}`).toContainEqual(first);
+                if (first.kind === 'refused') refusals++;
+            }
+            expect(refusals).toBeGreaterThan(20);
+        },
+    );
 
     it('a table rebuilt while its rows are read is looked at again, though the old one stands', () => {
         const { mono, image, want } = withHero();
@@ -569,11 +850,6 @@ describe('MONO-12: what is misread once is not kept', () => {
         file => {
             const layout = file === old.library ? old : newer;
             const { mono, want } = withHero(layout);
-            if (layout === newer)
-                mono.modules.set(file, {
-                    base: 1n,
-                    build: { kind: 'id', id: newer.identity.buildId },
-                });
             mono.unreadBuilds.add(file);
             const reader = readerOf(mono);
             expect(reader.find(QUERY)).toEqual({

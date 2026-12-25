@@ -51,6 +51,9 @@ export interface PluginsApi {
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
     /** the player's yes to the files shown (FILES-08); throws the daemon's reason */
     acceptFiles: (pluginId: string, grants: readonly FileGrant[]) => Promise<void>;
+    /** the player's yes or no to the folder the PC found a game running from (GAMEDIR-08);
+     * throws the daemon's reason */
+    answerFolder: (gameId: string, id: string, use: boolean) => Promise<void>;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -105,7 +108,7 @@ function useRequest(refresh: () => Promise<void>, setPollError: (error: string |
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
-export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
+export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL_MS): PluginsApi {
     const [data, setData] = useState<PluginsResponse | null>(null);
     /* a failed poll clears with the next good one; a failed action stays until the next action */
     const [pollError, setPollError] = useState<string | null>(null);
@@ -127,12 +130,12 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
                 (e: unknown) => !stopped && setPollError(errorText(e)),
             );
         void tick();
-        const timer = window.setInterval(() => void tick(), running ? JOB_POLL_MS : IDLE_POLL_MS);
+        const timer = window.setInterval(() => void tick(), running ? JOB_POLL_MS : idleMs);
         return () => {
             stopped = true;
             window.clearInterval(timer);
         };
-    }, [open, running, refresh]);
+    }, [open, running, idleMs, refresh]);
 
     const request = useRequest(refresh, setPollError);
     /* a switch or button: its problem is shown as the section's error */
@@ -162,6 +165,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
         startJob: (gameId, folder) => send('/api/jobs/start', { gameId, folder }),
+        answerFolder: (gameId, id, use) => send('/api/plugins/game-folder', { gameId, id, use }),
         cancelJob: () => post('/api/jobs/cancel', {}),
         ...switches(post),
         preview: async url =>

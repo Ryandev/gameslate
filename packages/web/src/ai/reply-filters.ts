@@ -4,8 +4,10 @@ import {
     type GameManifest,
     type GameState,
     type MapLandmark,
+    type MapLayer,
 } from '@gameslate/sdk';
-import { pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { getLandmarkDoneState, isDonePlace } from './llm.js';
+import { inLayer, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { ReplyContext } from './reply-actions.js';
 
 /* What the buttons under an AI reply may name: what the player lacks, and (SPOILERS-25) nothing
@@ -13,15 +15,28 @@ import type { ReplyContext } from './reply-actions.js';
 
 type SpoilerContext = Pick<ReplyContext, 'spoilers' | 'pack' | 'manifest' | 'manualDoneForGame'>;
 
-/** Whether the map draws this pin by name at the level: a pin kept back is never a button. */
+/** Whether the map draws this pin of the layer by name at the level: a pin kept back (or in a cell
+ * the level leaves out, MAP-99) is never a button. */
 export function pinShownForReply(ctx: SpoilerContext, state: GameState) {
     const seen = {
         scope: ctx.spoilers,
         state,
         pinRules: ctx.pack?.catalogue.pinRules ?? [],
         manualDoneForGame: ctx.manualDoneForGame,
+        pinCategories: ctx.pack?.catalogue.pinCategories,
     };
-    return (lm: MapLandmark) => pinSpoilerView(lm, state.locationId, seen) === 'shown';
+    return (lm: MapLandmark, layer: MapLayer) =>
+        pinSpoilerView(lm, state.locationId, inLayer(seen, layer)) === 'shown';
+}
+
+/** Whether a pin is done and no place to go back to (MAP-63): a reply names no button for it. */
+export function isSpent(ctx: SpoilerContext, state: GameState) {
+    const rules = ctx.pack?.catalogue.pinRules ?? [];
+    const categories = ctx.pack?.catalogue.pinCategories;
+    return (lm: MapLandmark) => {
+        const done = getLandmarkDoneState(lm, state, ctx.manualDoneForGame, rules);
+        return done.done && !isDonePlace(lm, done, categories);
+    };
 }
 
 /** Whether a follow-up's text names something unseen, or a pin this map keeps back. */
@@ -31,7 +46,7 @@ export function replyNamesKept(ctx: SpoilerContext, state: GameState): (text: st
         ctx.spoilers.level === 'all'
             ? []
             : (ctx.manifest?.locations[state.locationId]?.map?.layers ?? []).flatMap(layer =>
-                  layer.landmarks.filter(lm => !shown(lm)).map(lm => lm.label),
+                  layer.landmarks.filter(lm => !shown(lm, layer)).map(lm => lm.label),
               );
     const keptPins = namesMatcher(kept);
     return text => ctx.spoilers.namesUnseen(text) || keptPins(text);

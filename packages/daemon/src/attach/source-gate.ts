@@ -1,5 +1,5 @@
 import type { PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices } from '../game-folders/input-folders.js';
+import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import type { ReadingGate } from './launch-wrapper.js';
@@ -59,7 +59,10 @@ export class SourceGate {
             p.manifest.games.some(
                 g =>
                     this.loaded.assets.has(g.id) &&
-                    gameFolderChoices(g, pc).sources.some(s => s.folder === folder),
+                    gameFolderChoices(g, pc, {
+                        pluginId: p.manifest.id,
+                        paired: false,
+                    }).sources.some(s => s.folder === folder),
             ),
         );
     }

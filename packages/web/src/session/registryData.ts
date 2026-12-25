@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gameslate/sdk';
-import { MAPS_BUILDER_UNLOADED, olderMapsProblem } from '../map/mapsCode.js';
+import { MAPS_BUILDER_UNLOADED, olderMapsPlugin, olderMapsProblem } from '../map/mapsCode.js';
 import {
     GameManifestSchema,
     HintGraphSchema,
@@ -81,8 +81,9 @@ export interface RegistrySink {
     /** what's wrong with the extracted maps, for the player (null: nothing) */
     setMapsProblem: (problem: string | null) => void;
     /** that other asset code than the installed plugin's built them, or that the PC can't say
-     * which did, for the Map (MAP-17; null: they're current, or none are built) */
-    setMapsBuild: (notice: string | null) => void;
+     * which did, for the Map (MAP-17; null: they're current, or none are built). `olderBy`: the
+     * plugin whose asset code is newer than what built the game's maps (MAP-101) */
+    setMapsBuild: (notice: string | null, olderBy: string | null) => void;
 }
 
 const NO_CACHE: RequestInit = { cache: 'no-cache' };
@@ -147,13 +148,16 @@ export function mapsProblemOf(
 /* Which asset code built the maps, as the Map says it: any failure to tell is said too, never
  * read as current. A 404 is the PC's answer that no loaded plugin provides the game: no plugin,
  * so no maps it could rebuild. */
-async function readMapsBuild(resp: Response | null): Promise<string | null> {
-    if (resp?.status === HTTP_NOT_FOUND) return null;
-    if (!resp?.ok) return MAPS_BUILDER_UNLOADED;
+async function readMapsBuild(
+    resp: Response | null,
+): Promise<{ notice: string | null; olderBy: string | null }> {
+    if (resp?.status === HTTP_NOT_FOUND) return { notice: null, olderBy: null };
+    if (!resp?.ok) return { notice: MAPS_BUILDER_UNLOADED, olderBy: null };
     const parsed = MapsBuiltResponseSchema.safeParse(await resp.json().catch(() => undefined));
-    if (parsed.success) return olderMapsProblem(parsed.data);
+    if (parsed.success)
+        return { notice: olderMapsProblem(parsed.data), olderBy: olderMapsPlugin(parsed.data) };
     console.error('/api/maps-built answer is invalid', parsed.error);
-    return MAPS_BUILDER_UNLOADED;
+    return { notice: MAPS_BUILDER_UNLOADED, olderBy: null };
 }
 
 /** 404: nothing extracted yet, which is normal. No answer or another failure: unknown. */
@@ -186,7 +190,7 @@ export async function loadRegistryData(registryUrl: string, gameId: string, sink
         fetch(`/api/maps-built/${encodeURIComponent(gameId)}`, NO_STORE).catch(() => null),
     ]);
     const build = await readMapsBuild(bResp);
-    if (!sink.isCancelled()) sink.setMapsBuild(build);
+    if (!sink.isCancelled()) sink.setMapsBuild(build.notice, build.olderBy);
     if (mResp.ok) await applyManifest(mResp, lResp, localBase, sink);
     if (hResp.ok) {
         const parsedH = HintGraphSchema.safeParse(await hResp.json());

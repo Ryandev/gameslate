@@ -9,7 +9,12 @@ import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { PlayerStore } from '../player/player-store.js';
 import { broadcastTo, handleWsConnection, sendWelcome, type WsHost } from './ws-session.js';
-import { MAX_BUFFERED_BYTES, OVER_THE_LINE_GRACE_MS, SocketCounts } from './ws-limits.js';
+import {
+    CAUGHT_UP_BYTES,
+    MAX_BUFFERED_BYTES,
+    OVER_THE_LINE_GRACE_MS,
+    SocketCounts,
+} from './ws-limits.js';
 
 /* the parts of a screen's socket that broadcastTo reads */
 function screen(bufferedAmount: number) {
@@ -75,6 +80,46 @@ describe('broadcastTo', () => {
         broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
         expect(catchUp).toHaveBeenCalledOnce();
         expect(lagging.ws.send).toHaveBeenCalledOnce();
+    });
+
+    it('NETWORK-26: a skipped screen just under the line is not welcomed yet, and its grace runs on from when it was first over', () => {
+        let nowMs = 1_000;
+        const slow = screen(MAX_BUFFERED_BYTES + 1);
+        const clients = new Set([slow.socket]);
+        const catchUp = vi.fn();
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        /* just under the line: a welcome would put it back over, so it waits */
+        slow.ws.bufferedAmount = MAX_BUFFERED_BYTES - 1;
+        nowMs += OVER_THE_LINE_GRACE_MS - 1;
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(catchUp).not.toHaveBeenCalled();
+        expect(slow.ws.send).not.toHaveBeenCalled();
+        expect(slow.ws.terminate).not.toHaveBeenCalled();
+        /* still not drained a grace after it was first over: cut off, not welcomed in a loop */
+        nowMs += 1;
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(slow.ws.terminate).toHaveBeenCalledOnce();
+        expect(catchUp).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-26: a skipped screen is welcomed once its queue is down to CAUGHT_UP_BYTES', () => {
+        let nowMs = 1_000;
+        const slow = screen(MAX_BUFFERED_BYTES + 1);
+        const clients = new Set([slow.socket]);
+        const catchUp = vi.fn();
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        slow.ws.bufferedAmount = CAUGHT_UP_BYTES + 1;
+        nowMs += 1_000;
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(catchUp).not.toHaveBeenCalled();
+        slow.ws.bufferedAmount = CAUGHT_UP_BYTES;
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(catchUp).toHaveBeenCalledExactlyOnceWith(slow.socket);
+        /* the welcome put it over the line again: a new grace, and no second welcome meanwhile */
+        slow.ws.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+        nowMs += OVER_THE_LINE_GRACE_MS;
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(slow.ws.terminate).not.toHaveBeenCalled();
     });
 
     it('NETWORK-24: a screen exactly at the line is still sent to', () => {

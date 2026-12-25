@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
-import { oneLayerMap, pos, state } from '../testing/fixtures.js';
+import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
 import { stubFloorWidths } from '../testing/floorWidths.js';
 
 /* The map panel mounted in jsdom: what it does on arrival, before any interaction. */
@@ -282,5 +282,58 @@ describe('MapPanel on arrival', () => {
         const r = render(<MapPanel {...props()} />);
         await act(async () => {});
         expect(r.container.querySelector('.map-stage')?.className).not.toMatch(/\bis-zoomed\b/);
+    });
+});
+
+describe("MAP-108: an objective's pin is called by the objective's numbered label", () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    const hangar = pin('hangar', {
+        label: 'Locate secret hangar',
+        kind: 'objective',
+        requiresObjective: 'hangar_obj',
+        world: [50, 0, 50],
+    });
+    const tags = (r: { container: HTMLElement }) =>
+        [...r.container.querySelectorAll('.landmark-tag')].map(el => el.textContent);
+
+    it.each([
+        ['second on one difficulty', '2. Locate secret hangar'],
+        ['third on another', '3. Locate secret hangar'],
+    ])('draws the pin as %s: its tag and its title', (_name, label) => {
+        const r = render(
+            <MapPanel
+                {...props({
+                    mapConfig: oneLayerMap([hangar]),
+                    activeObjectiveIds: new Set(['hangar_obj']),
+                    activeObjectives: [{ id: 'hangar_obj', label }],
+                })}
+            />,
+        );
+        expect(tags(r)).toContain(label);
+        expect(r.container.querySelector<HTMLElement>('.map-landmark')?.title).toBe(
+            `Tap for options: ${label}`,
+        );
+    });
+
+    it('keeps the pin its own label when its objective is not active', () => {
+        const r = render(
+            <MapPanel
+                {...props({
+                    mapConfig: oneLayerMap([{ ...hangar, requiresObjective: undefined }]),
+                    activeObjectives: [{ id: 'hangar_obj', label: '3. Locate secret hangar' }],
+                })}
+            />,
+        );
+        expect(tags(r)).toContain('Locate secret hangar');
     });
 });

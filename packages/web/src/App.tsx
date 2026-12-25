@@ -18,11 +18,13 @@ import {
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
+import { MayChange } from './panels/PluginFiles.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
 import { PAGES_WITH_OPTIONS, PageTitleStrip, type PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
+import { rebuildNoticeFor } from './panels/RebuildNotice.js';
 import { TAB_LABEL, TopBar, pageTitle, type Page } from './panels/ShellChrome.js';
 import { GuideAddSlot, GuideInFront } from './guides/GuideSlots.js';
 import { useGuideTabs, type GuideTabs } from './guides/useGuideTabs.js';
@@ -62,6 +64,7 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
     return (
         <InventoryPanel
             {...chrome}
+            rebuildNotice={rebuildNoticeFor(m)}
             pack={pack}
             packLoading={m.packLoad.loading}
             gameId={gameId}
@@ -117,6 +120,7 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
     return (
         <ReferencePanel
             {...chrome}
+            rebuildNotice={rebuildNoticeFor(m)}
             pack={pack}
             packLoading={m.packLoad.loading}
             gameState={gameState}
@@ -282,34 +286,37 @@ function PageBody(props: {
     const unsupportedVersion = versionToSay(m.live);
     return (
         <SpoilersProvider value={m.spoilers}>
-            {page === null ? (
-                /* SHELL-32, 33: a known game in an unchecked version is said here, in place of
-                 * the empty Map; otherwise, SHELL-23: no game live: the banners above say it,
-                 * and nothing of the game is below */
-                unsupportedVersion ? (
-                    <UnsupportedVersionScreen
-                        version={unsupportedVersion}
-                        onOpenSettings={m.openSettings}
-                    />
-                ) : (
+            {/* PAIRING-17, MAP-82: a page that may not change plugins is offered no button the PC would refuse */}
+            <MayChange.Provider value={mayChangeOf(pairing.view) === true}>
+                {page === null ? (
+                    /* SHELL-32, 33: a known game in an unchecked version is said here, in place of
+                     * the empty Map; otherwise, SHELL-23: no game live: the banners above say it,
+                     * and nothing of the game is below */
+                    unsupportedVersion ? (
+                        <UnsupportedVersionScreen
+                            version={unsupportedVersion}
+                            onOpenSettings={m.openSettings}
+                        />
+                    ) : (
+                        <main className="fm-main" />
+                    )
+                ) : page === 'settings' ? (
+                    <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
+                ) : isGuidePage(page) ? (
+                    <GuideInFront guides={guides} />
+                ) : askSpoilersFor ? (
                     <main className="fm-main" />
-                )
-            ) : page === 'settings' ? (
-                <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
-            ) : isGuidePage(page) ? (
-                <GuideInFront guides={guides} />
-            ) : askSpoilersFor ? (
-                <main className="fm-main" />
-            ) : (
-                <CurrentPanel
-                    m={m}
-                    currentPanel={props.currentPanel}
-                    chrome={chrome}
-                    place={props.place}
-                />
-            )}
-            {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
-            {live && <CollectibleSheetSlot m={m} />}
+                ) : (
+                    <CurrentPanel
+                        m={m}
+                        currentPanel={props.currentPanel}
+                        chrome={chrome}
+                        place={props.place}
+                    />
+                )}
+                {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
+                {live && <CollectibleSheetSlot m={m} />}
+            </MayChange.Provider>
         </SpoilersProvider>
     );
 }

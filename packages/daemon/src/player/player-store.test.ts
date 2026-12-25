@@ -80,6 +80,24 @@ describe('PlayerStore', () => {
         expect(fs.existsSync(path.join(dir, 'completed-pins.json.over-cap'))).toBe(false);
     });
 
+    it('NETWORK-28: a second cut of a different file is kept too, the same one is not kept twice', () => {
+        fresh();
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const over = (tag: string) =>
+            JSON.stringify(
+                Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`${tag}${i}`, ['k']])),
+            );
+        const file = path.join(dir, 'completed-pins.json');
+        fs.writeFileSync(file, over('a'));
+        new PlayerStore(dir);
+        new PlayerStore(dir);
+        expect(fs.existsSync(`${file}.over-cap.1`)).toBe(false);
+        fs.writeFileSync(file, over('b'));
+        new PlayerStore(dir);
+        expect(fs.readFileSync(`${file}.over-cap`, 'utf8')).toBe(over('a'));
+        expect(fs.readFileSync(`${file}.over-cap.1`, 'utf8')).toBe(over('b'));
+    });
+
     it('writes owner-only files', () => {
         fresh().setCustomPins({});
         expect(fs.statSync(path.join(dir, 'custom-pins.json')).mode & 0o777).toBe(0o600);

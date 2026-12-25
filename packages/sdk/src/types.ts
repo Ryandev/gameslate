@@ -73,6 +73,18 @@ export const EnemyActorSchema = z.object({
     z: z.number().finite(),
     headingDeg: z.number().finite().optional(),
     roomId: z.number().int().optional(),
+    /**
+     * Hit points as the game holds them (MAP-115, sdk 0.33.0): what is left and, where the pack
+     * knows it, the full amount. Shown as read, never clamped. Without `full` no bar is drawn.
+     */
+    health: z
+        .object({
+            left: z.number().int().nonnegative(),
+            full: z.number().int().positive().optional(),
+        })
+        .optional(),
+    /** the pack says this one is a boss: while it is live its fight is named on the Map */
+    boss: z.literal(true).optional(),
 });
 export type EnemyActor = z.infer<typeof EnemyActorSchema>;
 

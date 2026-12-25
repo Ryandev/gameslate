@@ -1,4 +1,5 @@
 import {
+    cellViewFor,
     effectiveLandmarkKind,
     evaluate,
     findPinArea,
@@ -7,12 +8,16 @@ import {
     isPinFindable,
     spoilerKey,
     spoilerView,
+    type CellView,
     type GameState,
     type MapLandmark,
+    type MapLayer,
+    type PinCategory,
     type PinRule,
     type SpoilerView,
 } from '@gameslate/sdk';
-import { getLandmarkDoneState } from '../ai/llm.js';
+import { getLandmarkDoneState, isDonePlace } from '../ai/llm.js';
+import { isStillAPlace } from '../map/pinDone.js';
 import type { SpoilerScope } from './spoiler-scope.js';
 
 /*
@@ -26,6 +31,15 @@ export interface PinSpoilerContext {
     state: GameState | null;
     pinRules: readonly PinRule[];
     manualDoneForGame: Set<string> | undefined;
+    /** the pack's pin categories: one may be a place, not a find (SPOILERS-39) */
+    pinCategories: readonly PinCategory[] | undefined;
+    /** what the level draws of the pin's layer's cells (MAP-99): see `inLayer`; none, every cell */
+    cellView?: CellView;
+}
+
+/** The context for the pins of one layer: its cells as the level draws them (MAP-99). */
+export function inLayer(c: PinSpoilerContext, layer: MapLayer): PinSpoilerContext {
+    return { ...c, cellView: cellViewFor(layer, c.state, c.scope.level) };
 }
 
 const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameState | null) =>
@@ -36,10 +50,20 @@ const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameStat
 function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
     if (getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules).done) return 'met';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
-    const findable =
-        lm.requiresObjective !== undefined ||
-        (c.state !== null && isPinFindable(ref, c.pinRules, c.state));
+    /* SPOILERS-39: the pack says its tracked pins are places (a door), so nobody finds them; one
+     * waiting on an objective still is a find */
+    const tracked =
+        !isStillAPlace(c.pinCategories, lm) &&
+        c.state !== null &&
+        isPinFindable(ref, c.pinRules, c.state);
+    const findable = lm.requiresObjective !== undefined || tracked;
     return findable ? 'unmet' : 'none';
+}
+
+/* Whether the pin is found as far as its cell goes: found, and not just a place the game ticked. */
+function foundForCell(lm: MapLandmark, c: PinSpoilerContext): boolean {
+    const done = getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules);
+    return pinFound(lm, c) === 'met' && !isDonePlace(lm, done, c.pinCategories);
 }
 
 /** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
@@ -49,6 +73,11 @@ export function pinSpoilerView(
     c: PinSpoilerContext,
 ): SpoilerView {
     const { scope, state } = c;
+    /* MAP-99: a pin in a cell the level leaves out goes with it, unless it is found: no name,
+     * no "?", for the map, the cards, the chips, the buttons and the model alike. An opened door
+     * (MAP-62) is no find, so it goes with its room until the room is entered. */
+    if (lm.cell !== undefined && c.cellView?.(lm.cell) === 'withheld' && !foundForCell(lm, c))
+        return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
     const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);

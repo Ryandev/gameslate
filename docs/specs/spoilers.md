@@ -104,6 +104,9 @@ the app would otherwise draw.
   daemon's "entered" events), kept per game; past 2,000 the oldest are forgotten. A pin the
   player routed to is theirs, and drawn. A drawn pin's links never name a pin the level keeps
   back, and "Route all" never goes through a "?" pin.
+- **SPOILERS-39** A pin whose category is `stillAPlace` (MAP-62) is not something to find, though
+  its game tracks it with a `collectedBy`: at level 1 a shut door is drawn when it names nothing
+  unseen, as SPOILERS-12 says of a door, and opening it makes no find; a pin that waits on an objective is still a find, and a done door reads as any done pin does. _(#271)_
 - **SPOILERS-30** A place seen only before play (SHELL-28: the title and its attract demos
   playing a level, boot screens, an intro movie, the file select) is not an area visited
   (SPOILERS-12), neither kept on the device nor counted as the player's own place while it shows:
@@ -222,6 +225,69 @@ the app would otherwise draw.
   holds it, because no demo game draws an all-withheld Ref section. A future check needs a demo
   game with such a section and a way to tell the revealed-of-all badge from a done count (both
   read "0/N").
+- **SPOILERS-32** A pack can gate a Ref entry on `revealOnly(why)`: nothing a game state holds
+  opens it, so below level 3 it stays a "?" (or left out) until the player presses Reveal, and
+  lifting an evidence group never opens it by itself. _(#206: Legend of Mana's arcs, LOM-02, took
+  an absent flag for this, which opened them once a run read it.)_
+- **SPOILERS-33** `openAfter(flag, { atLeast })` gates on a flag no run has proved together with
+  a proved condition: the part opens only when both hold, so a misread flag can only hold a part
+  back (Banjo-Kazooie's quiz, Super Mario 64's star doors). A flag read false or a proved half
+  unmet holds it back; either unread leaves it unknown. _(#206)_
+- **SPOILERS-34** `unpairedUnprovenGates(catalogue, unprovenFlags)` lists each Ref entry whose
+  `revealWhen` reads an unproven flag with no proven condition that must also hold (the flag
+  alone, in an `any`, or under a `not`); a plugin's pack test asserts it is empty. A `revealOnly`
+  gate is not listed. A proven condition counts at any depth: an `all` is paired when any part
+  must have a proven condition hold (an `all` part, an `any` whose every part does, a `not`
+  swapping the two), so `{ all: [u, { all: [v, P] }] }` is not listed. Pairing is per
+  condition, not a tautology check: a gate repeating one proven condition in opposite senses
+  (`{ all: [u, { all: [P, { not: P }] }] }`) passes as paired, and a gate reading the unproven
+  flag twice in contradictory ways (`{ all: [u, { not: u }] }`) may still be listed. _(#206, #300)_
+- **SPOILERS-35** `spoilerProblems(catalogue, { entryNames: true, allowedNames })` also checks
+  each gated Ref entry's name, its title before the comma, so a bare "Snacker" in always-drawn
+  text names "Snacker, the shark of the bay"; `allowedNames` lists names the pack draws anyway
+  (any case), which are never reported. Off by default, so a pack's existing test is unchanged.
+  _(#206: Banjo-Kazooie's first manual tested full titles and a bare name slipped through.)_
+
+## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.31.0)
+
+- **SPOILERS-36** A map floor can carry a `revealWhen` (`MapLayer.revealWhen`). At levels 1 and 2,
+  while it doesn't hold (unmet or not read), the Map's floor buttons and dropdown leave the floor
+  out, so nothing hints at it; level 3 draws every floor. The route's floor tags and the wayfinding
+  readout still name a floor by its own name (not done: #244). The floor shown is listed whatever
+  its reveal says: the player has seen it, and so is the floor they stand on, whichever floor they
+  look at. With no position known the Map opens on the first floor not left out. The chat's prompt
+  names no left-out floor either: its pins are counted as "?" pins, and an NPC or a note on it has
+  no floor. `isFloorWithheld` in `@gameslate/sdk` is the rule, for a
+  plugin's test. _(#244, 2026-12-23: Super Smash Bros.' bonus stages listed a secret fighter's stage before
+  the fighter was unlocked)_
+- **SPOILERS-37** The chat's prompt gives the model a counter (`counters` in LIVE_STATE) only as
+  Items draws it (SPOILERS-18): a counter whose `revealWhen` (or its set's) doesn't hold, at nought,
+  is left out at levels 1 and 2, as a "?" card is not named, and so is one whose every counters row
+  Items masks or leaves out; a counter drawn by name is given as before. _(#244, 2026-12-23: the model was given the secret fighters' record counters)_
+- **SPOILERS-38** `spoilerProblems` also reads the text a pack draws that it didn't: a mission's
+  `detail`, `where`, `location` and `needsText` (under the quest's and its section's reveals), a
+  counter's label (under the counter's own reveal, its set's, or that of every counters row that
+  lists it; a counter drawn under none is flagged) and a Ref section's `intro` (always drawn), so a plugin's pack
+  test catches a gated name there. _(#244, 2026-12-23: the pack swept them with its own test)_
+
+- **SPOILERS-40** A floor's `revealWhen` and a counter's (or its set's) are evaluated with the
+  pack's catalogue as context, as a Ref entry's and a row's are (`createEvaluationContext`), so a
+  `{ mission }` condition resolves rather than staying unknown and keeping the floor or counter
+  back for good. The Map takes the catalogue as a prop (`MapPanelProps.catalogue`); with none, a
+  `{ mission }` condition is unknown. The chat's prompt still reads a floor's reveal without it
+  (more is kept back, never less). _(#330, from the review of #293)_
+- **SPOILERS-41** At level 2 the chat's "not shown" line counts the counters SPOILERS-37 leaves
+  out ("kept back by the player's spoiler setting"), in the `counters` kind, apart from those over
+  the prompt's size limit; level 1 says nothing. A counter whose value the state doesn't carry is
+  not counted: there was nothing to name. _(#330)_
+- **SPOILERS-42** When every floor of a map is left out (SPOILERS-36) and no position is known, the
+  Map still opens on its first floor, but lists no floor button or option and gives the floor no
+  name (not in its list, not in the picture's alt text). A floor the player then picks is the
+  shown one and is listed (SPOILERS-36), alone. _(#330: the first floor was shown and named)_
+- **SPOILERS-43** An Items counters row's `revealWhen` and an item slot's (and a slot grid's) are
+  evaluated with the pack's catalogue as context, as a counter's is (SPOILERS-40), so a
+  `{ mission }` condition resolves once the mission is done and stays withheld until then. The row's
+  reveal also decides whether the chat's prompt names the counters it lists (SPOILERS-37). _(#396)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

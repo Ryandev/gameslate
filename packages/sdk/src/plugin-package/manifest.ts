@@ -54,6 +54,64 @@ export const PluginIdSchema = z
     .string()
     .regex(/^[a-z0-9][a-z0-9-]*$/, 'plugin and game ids are lower-case words and dashes');
 const Id = PluginIdSchema;
+
+/* Variables a plugin may not name for a game's data folder (GAMEDIR-14): the process's own
+ * places (`HOME`, `PWD`, `PATH`, the XDG and temp folders, the loader's) and anything whose name
+ * says it holds a secret. Matched on the whole name or a part between underscores, so
+ * `SHIP_HOME` passes and `HOME`, `MY_TOKEN` and `XDG_DATA_HOME` don't. */
+const OWN_PLACES = new Set([
+    'HOME',
+    'USER',
+    'USERNAME',
+    'LOGNAME',
+    'PATH',
+    'PWD',
+    'OLDPWD',
+    'SHELL',
+    'USERPROFILE',
+    'HOMEPATH',
+    'HOMEDRIVE',
+    'ALLUSERSPROFILE',
+    'GNUPGHOME',
+    'APPDATA',
+    'LOCALAPPDATA',
+    'PROGRAMDATA',
+    'APPIMAGE',
+    'APPDIR',
+    'DISPLAY',
+]);
+const OWN_FIRST_PARTS = ['XDG', 'LD', 'DYLD'];
+const OWN_PREFIXES = ['TMP', 'TEMP'];
+const SECRET_WORDS = [
+    'TOKEN',
+    'KEY',
+    'SECRET',
+    'PASS',
+    'CRED',
+    'AUTH',
+    'COOKIE',
+    'SESSION',
+    'PRIVATE',
+    'SSH',
+    'GPG',
+    'LOGIN',
+    'ACCOUNT',
+    'TICKET',
+];
+
+/** Why a game may not name this variable for its data folder (GAMEDIR-14), or null. */
+export function dataFolderEnvProblem(name: string): string | null {
+    const parts = name.split('_');
+    if (
+        OWN_PLACES.has(name) ||
+        OWN_FIRST_PARTS.includes(parts[0] ?? '') ||
+        OWN_PREFIXES.some(p => name.startsWith(p))
+    )
+        return "a variable holding one of the process's own places, not a game's folder";
+    if (SECRET_WORDS.some(w => name.includes(w)))
+        return 'a variable whose name says it holds a secret';
+    return null;
+}
 /* a file next to the manifest, never a path out of the plugin's folder */
 const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
 
@@ -318,6 +376,17 @@ export const PluginManifestSchema = z
                         title: plainText(GAME_TITLE_MAX),
                         /** short names a player may type for it (`gameslate extract-assets oot`) */
                         aliases: z.array(Id).max(5).optional(),
+                        /** the name of an environment variable the running game's own process
+                         * may hold the folder of its data in (GAMEDIR-01): a name only, never a
+                         * path; the PC reads the value from the process and judges it */
+                        dataFolderEnv: z
+                            .string()
+                            .regex(/^[A-Z][A-Z0-9_]{0,63}$/, 'an upper-case variable name')
+                            .superRefine((name, ctx) => {
+                                const problem = dataFolderEnvProblem(name);
+                                if (problem) ctx.addIssue({ code: 'custom', message: problem });
+                            })
+                            .optional(),
                         /** where the player's own files for asset extraction usually are */
                         inputs: z.array(InputLocation).default([]),
                         /** files from the web its asset code reads (fetched only when a job runs) */
@@ -401,7 +470,7 @@ export const FILES_SDK = '0.15.0';
 
 /** The sdk whose core first reads a build's `version`, the label shown as a version that works
  * (SHELL-34): a core without it refuses the whole manifest. */
-export const BUILD_VERSION_SDK = '0.30.0';
+export const BUILD_VERSION_SDK = '0.31.0';
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 

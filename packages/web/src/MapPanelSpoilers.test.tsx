@@ -5,13 +5,13 @@ import type { MapPanelProps } from './map/map-types.js';
 import { MapPanel } from './map/MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
-import { oneLayerMap, pin, state } from './testing/fixtures.js';
+import { cellMap, oneLayerMap, pin, state } from './testing/fixtures.js';
 import { scopeAt, underSpoilers } from './testing/spoilers.js';
 
 /* SPOILERS-12, SPOILERS-13: the map at a spoiler level, mounted: a "?" pin draws nothing that
  * names it, its tap offers only its Reveal, and a drawn pin's links never name a kept-back one. */
 
-const here = state({ position: null, locationId: 'temple', flags: { seen: false } });
+const here = state({ position: null, locationId: 'temple', flags: { seen: false, b: false } });
 const boss = pin('boss_door', {
     world: [40, 0, 40],
     revealWhen: { flag: 'seen' },
@@ -137,6 +137,22 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         expect(all.container.querySelector('.pin-links')?.textContent).toContain('boss door');
     });
 
+    it("MAP-99: a drawn pin's links never name a pin in a cell the level leaves out", () => {
+        const vault = pin('vault', { kind: 'entry', world: [40, 0, 40], cell: 'b' });
+        const gate = pin('gate', {
+            kind: 'entry',
+            world: [60, 0, 60],
+            links: [{ label: 'Opens', to: 'vault' }],
+        });
+        const opens = (level: SpoilerLevel) => {
+            const m = mapAt(level, { panel: { mapConfig: cellMap([vault, gate], ['b']) } });
+            tap(m.pinNamed('gate'));
+            return m.container.querySelector('.pin-links')?.textContent ?? '';
+        };
+        expect(opens('found')).toBe('');
+        expect(opens('all')).toContain('vault');
+    });
+
     it('a pin the player routed to is drawn by name, at every level', () => {
         const m = mapAt('found', { spotlit: boss });
         expect(m.pinNamed('boss door')).toBeDefined();
@@ -179,4 +195,54 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         tap(all.pinNamed('chest'));
         expect(all.container.querySelector('.spot-held-context')).toBeNull();
     });
+
+    /* a nudge points at a pin by its raw landmark: the card it opens must hold back the context too */
+    it.each([
+        ['banner', 'trail-tag-label'],
+        ['highlight', 'map-stage'],
+    ])(
+        'MAP-103: the nudge %s opens an enemy or person whose context is held back without it',
+        (way, cls) => {
+            /* the highlight tap reads the stage's rect to place the click: give it the 100 x 100 viewBox */
+            if (way === 'highlight') {
+                vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+                    new DOMRect(0, 0, 100, 100),
+                );
+            }
+            for (const kind of ['enemy', 'npc'] as const) {
+                const foe = pin('foe', {
+                    kind,
+                    world: [20, 0, 20],
+                    context: 'Weak to fire',
+                    contextRevealWhen: { flag: 'seen' },
+                });
+                const getSpotHint = vi.fn((lm: MapLandmark | null) =>
+                    lm
+                        ? { title: lm.label, tier1: lm.context ?? 'No context', landmark: lm }
+                        : null,
+                );
+                const m = mapAt('left', {
+                    panel: {
+                        mapConfig: oneLayerMap([foe]),
+                        getSpotHint,
+                        activeTrail: {
+                            seq: 1,
+                            trail: {
+                                label: 'Nudge',
+                                nudgeOnly: true,
+                                waypoints: [{ landmarkId: 'foe', world: [20, 0, 20] }],
+                            },
+                        },
+                        spotlight: { target: { landmarkId: 'foe', label: 'Foe' }, seq: 1 },
+                    },
+                });
+                tap(m.container.querySelector<HTMLElement>(`.${cls}`) ?? undefined);
+                expect(getSpotHint).toHaveBeenCalled();
+                for (const [lm] of getSpotHint.mock.calls) expect(lm?.context).toBeUndefined();
+                expect(m.container.querySelector('.spot-popover')?.textContent).not.toContain(
+                    'fire',
+                );
+            }
+        },
+    );
 });

@@ -1,4 +1,4 @@
-import { Bytes } from '@gameslate/sdk';
+import { Bytes, guard } from '@gameslate/sdk';
 import type { N64RamAnchor } from '@gameslate/sdk/plugin';
 import { SIGNATURE_BYTES } from '../common/console-memory.js';
 import { crc32 } from '../common/crc32.js';
@@ -23,6 +23,9 @@ export const PSX_EXE_MAGIC_BYTES = [
 export const PSX_EXE_HEADER_BYTES = 0x800;
 export const LATER_EXE_OFFSET = 0x1800;
 const MAX_PSX_EXE_BYTES = 4 * 1024 * 1024;
+/* a folder of a few hundred entries is a few KB; more is not a folder. A folder's size is the
+ * image's own word, so it is never the length of a read unchecked */
+const MAX_DIRECTORY_BYTES = 256 * 1024;
 export const KSEG_MASK = 0x1fffffff;
 
 export interface PsxDisc {
@@ -54,7 +57,12 @@ export function bootPathToSerial(bootPath: string): string {
     const base = clean.split(/[\\/]/).pop() ?? clean;
     const m = /^([A-Za-z]{4})[_-]?(\d{3})\.?(\d{2})$/.exec(base);
     if (m?.[1] && m[2] && m[3]) return `${m[1].toUpperCase()}-${m[2]}${m[3]}`;
-    return base.replace(/[^A-Za-z0-9._-]/g, '-');
+    const serial = base.replace(/[^A-Za-z0-9._-]/g, '-');
+    guard(
+        serial !== '',
+        () => `a SYSTEM.CNF BOOT path with no file name (${JSON.stringify(bootPath)})`,
+    );
+    return serial;
 }
 
 /** Parses the `BOOT = cdrom:\...` path out of `SYSTEM.CNF` text; null when absent. */
@@ -157,6 +165,7 @@ function findIsoFile(
     let dirLba = rootLba;
     let dirSize = rootSize;
     for (let i = 0; i < parts.length; i++) {
+        if (dirSize > MAX_DIRECTORY_BYTES) return null;
         const dirBytes = readIso(dirLba, dirSize);
         if (!dirBytes) return null;
         const want = (parts[i] ?? '').toUpperCase();
@@ -178,7 +187,7 @@ function readPvdRoot(
     const pvdView = new DataView(pvd.buffer, pvd.byteOffset, pvd.byteLength);
     const rootLba = pvdView.getUint32(156 + 2, true);
     const rootSize = pvdView.getUint32(156 + 10, true);
-    if (rootLba === 0 || rootSize === 0 || rootSize > 256 * 1024) return null;
+    if (rootLba === 0 || rootSize === 0 || rootSize > MAX_DIRECTORY_BYTES) return null;
     return { volumeId: new Bytes(pvd).toString('ascii', 40, 72).trim(), rootLba, rootSize };
 }
 

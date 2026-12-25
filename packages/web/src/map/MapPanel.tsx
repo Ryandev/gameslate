@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react';
-import { destinationLandmark, routeDestination, waypointLayer } from './map-focus.js';
+import { routeDestination, waypointLayer } from './map-focus.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
@@ -82,7 +82,7 @@ function useZoomKeysA11y() {
 export function MapPanel(p: MapPanelProps) {
     const { mapConfig } = p;
     const el = useMapElements();
-    const layer = useMapLayer(mapConfig, p.positionRef, p.roomId, p.yCoord);
+    const layer = useMapLayer(p);
     const { activeLayer, playerLayer } = layer;
     const localAssetsRev = p.localAssetsRev ?? '';
     const v = useMapView({
@@ -118,8 +118,7 @@ export function MapPanel(p: MapPanelProps) {
         viewportElRef: el.viewport,
         stageCenterPoint: camera.stageCenterPoint,
         nudgeHighlight: pins.nudgeHighlight,
-        trail,
-        activeLayer,
+        destination: pins.destination,
     });
     useStageGestures(v, pop, el);
 
@@ -130,7 +129,7 @@ export function MapPanel(p: MapPanelProps) {
             const at = waypointLayer(routeDest, mapConfig.layers, activeLayer, routing.nav);
             v.centerCameraOnWorld({ world: routeDest.world, layer: at }, BANNER_FOCUS_ZOOM);
         } else if (trail?.nudgeOnly) {
-            pop.showSpotHint(p.getSpotHint(destinationLandmark(trail, activeLayer)));
+            pop.showSpotHint(p.getSpotHint(pins.destination()));
         }
     };
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el };
