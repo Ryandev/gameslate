@@ -1514,8 +1514,9 @@ describe('the network switch', () => {
         expect(unit).not.toContain('always');
     });
 
-    it('LINUXINSTALL-37: the README never sends a desktop to the unit as it is, with the switch on', () => {
-        const readme = fs.readFileSync(path.join(REPO, 'README.md'), 'utf8');
+    it('LINUXINSTALL-37: the by-hand install steps never send a desktop to the unit as it is, with the switch on', () => {
+        /* the by-hand steps moved from the README to docs/install-linux-manual.md (#313) */
+        const readme = fs.readFileSync(path.join(REPO, 'docs/install-linux-manual.md'), 'utf8');
         const step = readme.slice(readme.indexOf('To start it at login'));
         const copy = step.slice(0, step.indexOf('5. Launch games'));
         expect(copy).toContain('# gaming-pc-only: begin');
