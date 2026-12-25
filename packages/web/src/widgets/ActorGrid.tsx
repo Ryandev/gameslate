@@ -44,13 +44,16 @@ function Details({ tile, state, tip }: { tile: GridTile; state: GameState | null
                     <RevealButton revealKey={spoilerKey.actor(tile.key)} />
                 </p>
             ) : (
-                <ActorFactsCard
-                    actor={tile.key}
-                    facts={tile.facts}
-                    picture={tile.picture}
-                    mark={tile.mark}
-                    state={state}
-                />
+                <>
+                    <h3 className="actor-details-name">{tile.name}</h3>
+                    <ActorFactsCard
+                        actor={tile.key}
+                        facts={tile.facts}
+                        picture={tile.picture}
+                        mark={tile.mark}
+                        state={state}
+                    />
+                </>
             )}
         </RowDetails>
     );
@@ -95,11 +98,13 @@ function Tile({
                     <span className="actor-tile-blank" aria-hidden="true" />
                 )}
                 {!t.unseen && (
-                    <span className="actor-tile-name" title={t.name}>
-                        {t.name}
+                    <span className="actor-tile-label">
+                        <span className="actor-tile-name" title={t.name}>
+                            {t.name}
+                        </span>
+                        {showMark && <StatusMark status={t.mark} kind="actor" />}
                     </span>
                 )}
-                {showMark && !t.unseen && <StatusMark status={t.mark} kind="actor" />}
             </button>
         </div>
     );

@@ -172,12 +172,12 @@ function KeptCount({
 /* The whole list's counts, as it is without any chip: never counted from the chips, and drawn only
  * while none is held and no search is typed, since the whole list's number under a filtered one
  * reads as a mistake (QUEST-23). */
-function KeptCounts({ rows }: { rows: readonly ActorRow[] }) {
+function KeptCounts({ rows, unmet }: { rows: readonly ActorRow[]; unmet: boolean }) {
     const masked = rows.filter(r => r.view === 'masked');
     const notMet = masked.filter(r => r.met === 'unmet').length;
     return (
         <>
-            <KeptCount label="Not met yet" count={notMet} />
+            {unmet && <KeptCount label="Not met yet" count={notMet} />}
             <KeptCount label="Not tracked" count={masked.length - notMet} unknown />
         </>
     );
@@ -191,7 +191,10 @@ function ActorRows({
     openKey,
     onOpen,
     showMark,
+    kept,
 }: {
+    /** the whole list, for its counts of what is kept back; none while a chip or word narrows it */
+    kept: readonly ActorRow[] | null;
     /** the rows to draw: those shown, and in the grid the held-back ones among them (QUEST-87) */
     rows: readonly ActorRow[];
     pictureSrc: ActorPictureSrc;
@@ -201,29 +204,39 @@ function ActorRows({
     showMark: boolean;
 }) {
     const tiles = gridTiles(rows, pictureSrc);
+    /* QUEST-94: where "?" tiles show what is kept back, the count of the unmet only repeats them */
+    const counts = kept && <KeptCounts rows={kept} unmet={!tiles} />;
     if (tiles)
         return (
-            <ActorGrid
-                tiles={tiles}
-                state={state}
-                openKey={openKey}
-                onOpen={onOpen}
-                showMark={showMark}
-            />
+            <>
+                <ActorGrid
+                    tiles={tiles}
+                    state={state}
+                    openKey={openKey}
+                    onOpen={onOpen}
+                    showMark={showMark}
+                />
+                {counts}
+            </>
         );
-    return rows
-        .filter(r => r.view === 'shown')
-        .map(r => (
-            <ActorEntry
-                key={r.key}
-                row={r}
-                pictureSrc={pictureSrc}
-                state={state}
-                open={openKey === r.key}
-                onToggle={() => onOpen(openKey === r.key ? null : r.key)}
-                showMark={showMark}
-            />
-        ));
+    return (
+        <>
+            {rows
+                .filter(r => r.view === 'shown')
+                .map(r => (
+                    <ActorEntry
+                        key={r.key}
+                        row={r}
+                        pictureSrc={pictureSrc}
+                        state={state}
+                        open={openKey === r.key}
+                        onToggle={() => onOpen(openKey === r.key ? null : r.key)}
+                        showMark={showMark}
+                    />
+                ))}
+            {counts}
+        </>
+    );
 }
 
 export function ActorSection({
@@ -300,8 +313,9 @@ export function ActorSection({
                         openKey={openKey}
                         onOpen={setOpenKey}
                         showMark={!noRecords}
+                        kept={filtered ? null : rows}
                     />
-                    {!filtered && <KeptCounts rows={rows} />}
+
                     {withheld && <p className="empty-note">More not met yet</p>}
                 </div>
             )}

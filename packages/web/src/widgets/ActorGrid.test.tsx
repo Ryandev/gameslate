@@ -261,6 +261,15 @@ describe('QUEST-87: a held-back enemy is a "?" tile', () => {
         expect(shown.container.textContent).toContain('Giant Bee');
     });
 
+    it('QUEST-94: the "?" tiles say what is kept back, so the unmet count is not repeated', () => {
+        const r = held('left');
+        const kept = [...r.container.querySelectorAll('.actor-kept')].map(e => e.textContent);
+        expect(kept).toEqual([]);
+        expect(r.text()).not.toContain('Not met yet');
+        r.click(r.container.querySelectorAll<HTMLElement>('.actor-tile-btn')[1]);
+        expect(r.container.querySelector('.actor-details-name')).toBeNull();
+    });
+
     it('at level 1 draws only the met, as before', () => {
         const r = held('found');
         expect(r.container.querySelectorAll('.actor-tile')).toHaveLength(1);
@@ -288,5 +297,34 @@ describe('QUEST-86: keys at the edges', () => {
         r.click(cat);
         cat.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         expect(heard).toEqual([true]);
+    });
+});
+
+describe('QUEST-90 to QUEST-94: what the lead found on real pictures', () => {
+    it('QUEST-91: the opened card names the enemy at its top, and a "?" tile’s card names nobody', () => {
+        const r = grid();
+        r.click(btn(r, /^Cat/));
+        const name = r.container.querySelector('.actor-details-name');
+        expect(name?.textContent).toBe('Cat');
+        expect(r.container.querySelector('.actor-details')?.firstElementChild).toBe(name);
+    });
+
+    it('QUEST-93: the tick sits with the name, not over the picture’s corner', () => {
+        threeColumns();
+        const r = render(
+            underSpoilers(
+                <ActorSection
+                    section={{ id: 'e', title: 'Enemies' }}
+                    notes={{ ant: { name: 'Ant', picture: 'Ant-art', seenWhen: { flag: 'ant' } } }}
+                    state={state({ flags: { ant: true } })}
+                    open
+                    onToggle={() => undefined}
+                    pictureSrc={makeActorPictureSrc('g', BUILT, 'webp', undefined)}
+                />,
+                scopeAt('all'),
+            ),
+        );
+        expect(r.container.querySelector('.actor-tile-btn > .guide-mark')).toBeNull();
+        expect(r.container.querySelector('.actor-tile-label .guide-mark')).not.toBeNull();
     });
 });

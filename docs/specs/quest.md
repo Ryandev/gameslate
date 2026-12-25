@@ -183,3 +183,14 @@
   attribute, id or class, closed or open; they are named by their place in the grid. A slot
   grid's details follow the columns the browser drew, as the enemy grid's do (QUEST-88). A name
   of up to three lines is drawn whole under its picture, with an ellipsis after that.
+- **QUEST-90** A tile's name breaks at the tile's edge when one word is wider than the tile, as a
+  slot's name does, and ends in an ellipsis past three lines: never clipped with no sign.
+- **QUEST-91** The opened card names the enemy at its top, so a name cut on a small tile can be
+  read by touch; a "?" tile's card names nobody (QUEST-89).
+- **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
+  draws its enemies; a phone stays about four across. The details follow the columns drawn.
+- **QUEST-93** The tick or ring sits with the name, never over the picture's corner; the open tile
+  is outlined strongly, over its whole height.
+- **QUEST-94** Where "?" tiles show what is kept back, "Not met yet: N" is not said again; "Not
+  tracked: N" stays, as the tiles do not tell the two apart. The one-column list keeps both.
+  With a chip held the "?" tiles stay out (QUEST-63), so an unmet enemy is not marked as in "Bosses".
