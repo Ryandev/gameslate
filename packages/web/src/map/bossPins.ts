@@ -2,7 +2,7 @@ import type { MapLandmark, PlacedActor } from '@gameslate/sdk';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
- * A boss's pin (MAP-364 to MAP-363). The plugins file a boss's pin under the category `bosses`, so
+ * A boss's pin (MAP-364 to MAP-366). The plugins file a boss's pin under the category `bosses`, so
  * the core reads it from that and no pack needs to say anything more.
  */
 
@@ -11,11 +11,26 @@ export const BOSS_CATEGORY = 'bosses';
 export const isBossPin = (lm: Pick<MapLandmark, 'category'>): boolean =>
     lm.category === BOSS_CATEGORY;
 
-/* How near a live boss is to its pin, in map units, for the two to be one fight: a pin's own
- * token is about a third of this. A boss with the pin's own name is the fight wherever it is. */
+/* Only the fallback, for a live boss whose name isn't in the pin's: how near it is, in the
+ * Map's viewport units, for the two to be one fight. It is a fixed number, so it is a different
+ * length on every map (the viewBox is the pack's); nothing the map knows gives the pin's drawn
+ * size, so the names decide first. Replace it once a pin's size in viewport units is known. */
 export const FIGHT_NEAR_UNITS = 30;
 
-const nameKey = (label: string): string => label.trim().toLowerCase();
+/* A name's words: letters and digits of any script, lower case, so "Slogra, Gaibon" has two. */
+const nameWords = (label: string): string[] =>
+    label
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(w => w !== '');
+
+/* The live boss's name is the pin's, or all of its words are among the pin's ("Slogra" in
+ * "Slogra and Gaibon"), never part of a word ("Death" in "Deathstroke"). */
+export function nameIsInPin(liveName: string, pinLabel: string): boolean {
+    const words = nameWords(liveName);
+    const pinWords = new Set(nameWords(pinLabel));
+    return words.length > 0 && words.every(w => pinWords.has(w));
+}
 
 /** The boss pins whose boss is live on the Map now: the pin steps back so the name shows once. */
 export function foughtBossPins(
@@ -32,7 +47,7 @@ export function foughtBossPins(
         if (!isBossPin(lm)) continue;
         const pin = at(lm.world);
         const here = live.some(e => {
-            if (nameKey(e.label) === nameKey(lm.label)) return true;
+            if (nameIsInPin(e.label, lm.label)) return true;
             const p = at([e.x, e.y, e.z]);
             return Math.hypot(p.u - pin.u, p.v - pin.v) <= FIGHT_NEAR_UNITS;
         });

@@ -142,6 +142,30 @@ describe('MAP-366: a live boss and its pin say the name once', () => {
         expect(at({ x: px, y: py, z: pz, ...over }).has('slogra')).toBe(fought);
     });
 
+    it('steps back for each of a pair’s two live bosses, 40 units away (Slogra and Gaibon)', () => {
+        const [x, y, z] = bossPin.world;
+        const one = (label: string) =>
+            foughtBossPins([bossPin], [live({ label, x: x + 40, y, z })], view);
+        expect(one('Slogra').has('slogra')).toBe(true);
+        expect(one('GAIBON').has('slogra')).toBe(true);
+        expect(one('Medusa').has('slogra')).toBe(false);
+    });
+
+    it.each([
+        ['Death', 'Deathstroke', false],
+        ['Gai', 'Slogra and Gaibon', false],
+        ['Slogra Prime', 'Slogra and Gaibon', false],
+        ['Slogra', 'Slogra and Gaibon', true],
+        ['Slogra', 'Slogra, Gaibon', true],
+        ['Gaibon and Slogra', 'Slogra and Gaibon', true],
+        ['Éclair', 'Le Éclair-Noir', true],
+        ['Eclair', 'Éclair', false],
+    ])('a live “%s” on a pin “%s” (a far-off boss): %s', (liveName, pinName, fought) => {
+        const lm = pin('far', { category: 'bosses', label: pinName, world: [0, 0, 0] });
+        const e = live({ label: liveName, x: 900, y: 0, z: 900 });
+        expect(foughtBossPins([lm], [e], view).has('far')).toBe(fought);
+    });
+
     it('draws the pin faint and nameless while fought', () => {
         const { container } = render(
             <MapPinButton

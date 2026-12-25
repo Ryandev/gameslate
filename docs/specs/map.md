@@ -578,8 +578,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   waits for a closer one, and when the labels can't all fit, a boss's is placed ahead of the other
   pins' (only a spotlit pin's is before it). A boss ticked done has the ordinary done pin's
   quieter look and label (MAP-180's rules), and loses that place. _(#600)_
-- **MAP-366** While a live boss on the Map has the pin's name, or stands within 30 map units of
-  it, the pin steps back: its name isn't drawn and its token is faint, so the name shows
+- **MAP-366** While a live boss on the Map has the pin's name (every word of its name is among
+  the pin's words, whole words only: "Slogra" and "Gaibon" on the pin "Slogra and Gaibon", not
+  "Death" on "Deathstroke"), or, with another name, stands within 30 map units of it, the pin
+  steps back: its name isn't drawn and its token is faint, so the name shows
   once, on the live boss. It comes back when the boss is gone. _(#600)_
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
