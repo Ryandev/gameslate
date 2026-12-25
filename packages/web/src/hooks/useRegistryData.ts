@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GameManifest, HintGraph } from '@gameslate/sdk';
-import type { LocalAssets } from '../session/registryData.js';
+import type { LocalAssets, RegistrySink } from '../session/registryData.js';
 import { emptyLocalAssets, loadRegistryData } from '../session/registryData.js';
 
 /** Where the current game's map data is: none (no game), loading, loaded, or failed to load. */
@@ -20,6 +20,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
         gameId: string;
         value: string | null;
         olderBy: string | null;
+        olderVersion: string | null;
     } | null>(null);
     /* which game's manifest has loaded (a re-sync of the same game keeps it shown, no flicker) */
     const [loaded, setLoaded] = useState<{ gameId: string; ok: boolean } | null>(null);
@@ -37,7 +38,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
         let cancelled = false;
         let gotManifest = false;
         /* a load that finishes after a switch belongs to the game before: drop what it brings */
-        const sink = {
+        const sink: RegistrySink = {
             isCancelled: () => cancelled,
             setManifest: (m: GameManifest) => {
                 if (cancelled) return;
@@ -54,8 +55,8 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
             setMapsProblem: (p: string | null) => {
                 if (!cancelled) setMapsProblem({ gameId, value: p });
             },
-            setMapsBuild: (notice: string | null, olderBy: string | null) => {
-                if (!cancelled) setMapsBuild({ gameId, value: notice, olderBy });
+            setMapsBuild: (value, olderBy, olderVersion) => {
+                if (!cancelled) setMapsBuild({ gameId, value, olderBy, olderVersion });
             },
         };
         const settle = () => {
@@ -88,13 +89,14 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
         mapsProblem: mapsProblem?.gameId === gameId ? mapsProblem.value : null,
         /* MAP-17: which asset code built this game's maps, said on the Map */
         mapsBuild: build.value,
-        /* MAP-101: the plugin whose newer code would redraw the pictures too */
+        /* MAP-101: the plugin whose newer code would redraw the pictures too (SHELL-55: its version) */
         mapsOlderBy: build.olderBy,
+        mapsOlderVersion: build.olderVersion,
         status,
     };
 }
 
-const NO_BUILD = { value: null, olderBy: null };
+const NO_BUILD = { value: null, olderBy: null, olderVersion: null };
 
 /* while this game's are loading */
 const NO_LOCAL_ASSETS = emptyLocalAssets('unknown');

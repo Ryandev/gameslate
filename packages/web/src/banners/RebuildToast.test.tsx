@@ -1,0 +1,167 @@
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from '../testing/render.js';
+import { MapsBuildToastSlot } from './MapsBuildToast.js';
+import { RebuildToast, RebuildToastSlot } from './RebuildToast.js';
+
+type SlotModel = Parameters<typeof RebuildToastSlot>[0]['m'];
+
+const model = (over: Record<string, unknown> = {}) => {
+    const openPlugin = vi.fn();
+    const m = {
+        gameId: 'cv',
+        pack: { title: 'Castlevania', buildsAssets: true },
+        mapsOlderBy: 'plug',
+        mapsOlderVersion: '0.3.0',
+        shell: { openPlugin },
+        ...over,
+    } as unknown as SlotModel;
+    return { m, openPlugin };
+};
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the toast that says a game needs its maps rebuilt', () => {
+    it('SHELL-53: names the game, says to rebuild, and Rebuild opens the plugin card without building', () => {
+        const fetchFn = vi.fn(() => Promise.resolve(new Response(null, { status: 404 })));
+        vi.stubGlobal('fetch', fetchFn);
+        const { m, openPlugin } = model();
+        const t = render(<RebuildToastSlot m={m} mayChange />);
+        expect(t.text()).toContain(
+            "Castlevania has an update. Rebuild its maps to see what's new.",
+        );
+        expect(t.text()).not.toMatch(/\d\.\d/);
+        t.click(t.button('Rebuild'));
+        expect(openPlugin).toHaveBeenCalledWith('plug');
+        expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    it('SHELL-53: nothing when the maps are current, none were built or the plugin cannot rebuild', () => {
+        for (const over of [
+            { mapsOlderBy: null, mapsOlderVersion: null },
+            { mapsOlderBy: null },
+            { mapsOlderVersion: null },
+            { gameId: null },
+        ]) {
+            const t = render(<RebuildToastSlot m={model(over).m} mayChange />);
+            expect(t.container.innerHTML).toBe('');
+            t.unmount();
+        }
+    });
+
+    it('SHELL-53: a page that may not change plugins is told the main device can, with no Rebuild', () => {
+        const t = render(<RebuildToastSlot m={model().m} mayChange={false} />);
+        expect(t.text()).toContain('Castlevania has an update.');
+        expect(t.text()).toContain('the main device can do it');
+        expect(t.container.textContent).not.toMatch(/Rebuild$/);
+        expect([...t.container.querySelectorAll('button')].map(b => b.textContent)).toEqual(['×']);
+    });
+
+    it('SHELL-55: dismissed stays dismissed for that game and version, through a reload, and returns with a new version', () => {
+        const first = render(<RebuildToastSlot m={model().m} mayChange />);
+        act(() =>
+            first.container.querySelector<HTMLButtonElement>('[aria-label=Dismiss]')?.click(),
+        );
+        expect(first.container.innerHTML).toBe('');
+        first.unmount();
+        /* a reload: a new mount reads the device's store */
+        const reloaded = render(<RebuildToastSlot m={model().m} mayChange />);
+        expect(reloaded.container.innerHTML).toBe('');
+        reloaded.unmount();
+        const other = render(<RebuildToastSlot m={model({ gameId: 'other' }).m} mayChange />);
+        expect(other.text()).toContain('has an update');
+        other.unmount();
+        const updated = render(
+            <RebuildToastSlot m={model({ mapsOlderVersion: '0.4.0' }).m} mayChange />,
+        );
+        expect(updated.text()).toContain('has an update');
+    });
+
+    it('SHELL-53: it is a notice, not drawn as the failed-build toast', () => {
+        const t = render(<RebuildToastSlot m={model().m} mayChange />);
+        expect(t.container.querySelector('.is-failed')).toBeNull();
+        expect(t.container.querySelector('.rebuild-toast')).not.toBeNull();
+    });
+
+    it('SHELL-55: dismissing still hides it for the session when storage refuses to read or write', () => {
+        const refusing = {
+            getItem: () => {
+                throw new Error('denied');
+            },
+            setItem: () => {
+                throw new Error('full');
+            },
+        } as unknown as Storage;
+        const t = render(
+            <RebuildToast
+                gameId="g"
+                title="G"
+                pluginId="p"
+                version="1"
+                mayChange
+                onOpen={() => undefined}
+                store={refusing}
+            />,
+        );
+        expect(t.text()).toContain('G has an update.');
+        act(() => t.container.querySelector<HTMLButtonElement>('[aria-label=Dismiss]')?.click());
+        expect(t.container.innerHTML).toBe('');
+    });
+
+    it('SHELL-53: without a pack title it says "This game"', () => {
+        const t = render(
+            <RebuildToast
+                gameId="g"
+                title={null}
+                pluginId="p"
+                version="1"
+                mayChange
+                onOpen={() => undefined}
+            />,
+        );
+        expect(t.text()).toContain('This game has an update.');
+    });
+
+    it('SHELL-54: a build under way takes its place', async () => {
+        const running = {
+            id: 1,
+            gameId: 'cv',
+            folder: 'f',
+            state: 'running',
+            total: 4,
+            done: 1,
+            built: 1,
+            upToDate: 0,
+            failed: 0,
+            notes: [],
+            failures: [],
+        };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            plugins: [],
+                            job: running,
+                            hidden: [],
+                            known: [],
+                            refused: [],
+                            installError: null,
+                            foldersError: null,
+                            blocks: { problem: null, games: [], folders: [] },
+                            reading: [],
+                        }),
+                    ),
+                ),
+            ),
+        );
+        const t = render(<MapsBuildToastSlot m={model().m} mayChange />);
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(t.text()).toContain('Building maps: 1 of 4');
+        expect(t.text()).not.toContain('has an update');
+    });
+});
