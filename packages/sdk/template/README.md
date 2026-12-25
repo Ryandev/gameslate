@@ -63,3 +63,15 @@ workflow runs the whole check, then uploads `{{id}}-X.Y.Z.zip`, its `.sha256` an
 Players add the plugin in GameSlate's settings (the cog, "Add plugin") with
 `https://github.com/<owner>/gameslate-{{id}}/releases/latest/download/manifest.json`, and GameSlate
 checks that URL for updates.
+
+## Disclaimer
+
+GameSlate is an unofficial, free, open source project. It is not made, endorsed or sponsored by, or
+affiliated with, any game's publisher or developer, or any console maker. Game and console names
+are trademarks of their owners and are used only to say what GameSlate works with. This repository
+contains no games, ROMs, or artwork or audio copied from them: maps and pictures are built on your
+own PC from your own copy of the game.
+
+If you hold rights in something you think this repository contains, please
+[open an issue](https://github.com/Ryandev/gameslate-{{id}}/issues/new) saying what and where, and
+it will be looked at promptly.

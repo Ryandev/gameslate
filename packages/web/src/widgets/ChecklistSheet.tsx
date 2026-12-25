@@ -328,6 +328,7 @@ function useRows(props: ChecklistSheetProps): Row[] {
     return checklistRows({
         scope,
         setId: props.set.id,
+        namesSafe: props.set.namesSafe,
         entries: props.entries,
         state: props.state,
         placeName: props.locationName,

@@ -1,6 +1,86 @@
-import type { CollectibleStatus, SpoilerLevel, SpoilerView } from '@gameslate/sdk';
+import type {
+    CollectibleEntry,
+    GameManifest,
+    CollectibleStatus,
+    SpoilerLevel,
+    SpoilerView,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { checklistRowsShown } from './checklist-rows.js';
+import { state } from '../testing/fixtures.js';
+import { scopeAt } from '../testing/spoilers.js';
+import { checklistRows, checklistRowsShown } from './checklist-rows.js';
+
+/* ITEMS-64 (#256): a set whose names are safe names every row at the default level */
+describe('checklistRows namesSafe (ITEMS-64)', () => {
+    const entries: CollectibleEntry[] = [
+        { id: 'a', name: 'Mushroom Cup', collectedBy: { flag: 'a' } },
+        { id: 'b', name: 'Flower Cup', collectedBy: { flag: 'b' } },
+    ];
+    const views = (namesSafe: boolean | undefined) =>
+        checklistRows({
+            scope: scopeAt('left'),
+            setId: 'cups',
+            namesSafe,
+            entries,
+            state: state({ flags: { a: true, b: false } }),
+            placeName: e => e.name,
+        }).map(r => r.view);
+    it('draws a row not found by name, where it is a "?" without it', () => {
+        expect(views(undefined)).toEqual(['shown', 'masked']);
+        expect(views(true)).toEqual(['shown', 'shown']);
+    });
+});
+
+/* ITEMS-74 (#256): what a namesSafe set's rows hold to, at every level */
+describe('checklistRows namesSafe: the row, the place and the level (ITEMS-64, ITEMS-74)', () => {
+    const manifest = {
+        locations: { corneria: { name: 'Corneria' }, venom: { name: 'Venom' } },
+    } as unknown as GameManifest;
+    const entries: CollectibleEntry[] = [
+        { id: 'a', name: 'Corneria', collectedBy: { flag: 'a' } },
+        { id: 'b', name: 'Meteo', locationName: 'Venom', collectedBy: { flag: 'b' } },
+        { id: 'c', name: 'Titania', collectedBy: { flag: 'c' }, revealWhen: { flag: 'never' } },
+    ];
+    const rows = (level: SpoilerLevel, namesSafe: boolean | undefined, flags = {}) =>
+        checklistRows({
+            scope: scopeAt(level, { manifest, visited: [] }),
+            setId: 'planets',
+            namesSafe,
+            entries,
+            state: state({ flags: { a: false, b: false, c: false, never: false, ...flags } }),
+            placeName: e => e.locationName ?? e.name,
+        });
+    const views = (...a: Parameters<typeof rows>) => rows(...a).map(r => r.view);
+
+    it('shows a row named for a place not visited, which it masks without namesSafe', () => {
+        expect(views('left', undefined)).toEqual(['masked', 'masked', 'masked']);
+        expect(views('left', true)).toEqual(['shown', 'masked', 'shown']);
+    });
+    it('keeps a row back under a different unvisited place heading its group', () => {
+        expect(views('found', true)).toEqual(['shown', 'withheld', 'shown']);
+    });
+    it.each<SpoilerLevel>(['left', 'found'])(
+        'ignores a row’s own revealWhen, at level %s',
+        level => {
+            expect(rows(level, true)[2]?.view).toBe('shown');
+            expect(rows(level, undefined)[2]?.view).not.toBe('shown');
+        },
+    );
+    it('names the rows found and not, one found among several', () => {
+        expect(views('left', true, { b: true })).toEqual(['shown', 'shown', 'shown']);
+    });
+    it('leaves each row’s status, so the progress count, as it is without namesSafe', () => {
+        const flags = { a: true };
+        expect(rows('left', true, flags).map(r => r.status)).toEqual(
+            rows('left', undefined, flags).map(r => r.status),
+        );
+        expect(rows('left', true, flags).map(r => r.status)).toEqual([
+            'collected',
+            'missing',
+            'missing',
+        ]);
+    });
+});
 
 /* each row's view as the level would draw it: a found row is always drawn; a row not found is
  * drawn at level 3, a "?" at level 2 and kept back at level 1; one not read is drawn */

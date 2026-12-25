@@ -1,4 +1,4 @@
-import { autoDoneWord } from './pinDone.js';
+import { autoDoneWord, doneStatusWord } from './pinDone.js';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { ActorFacts, GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
@@ -361,8 +361,11 @@ export function SpotPopover(props: SpotPopoverProps) {
                     <span>{spotCard.payload.title}</span>
                     {spotDone?.done && (
                         <span className="spot-status-pill">
-                            {spotDone.auto && spotLm
-                                ? autoDoneWord(props.pinCategories, spotLm)
+                            {spotLm
+                                ? doneStatusWord(
+                                      spotDone,
+                                      autoDoneWord(props.pinCategories, spotLm),
+                                  )
                                 : 'Done'}
                         </span>
                     )}

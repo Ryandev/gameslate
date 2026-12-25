@@ -4,6 +4,7 @@ import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
 import { hurtFill } from './enemyHealth.js';
+import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
@@ -45,6 +46,16 @@ export const pinLabel = (
     activeObjectives: ReadonlyArray<{ id: string; label: string }>,
 ): string => activeObjectives.find(o => o.id === lm.requiresObjective)?.label ?? lm.label;
 
+/* `is-place`: the game ticked a pin the pack keeps a place (MAP-180); a hand tick is not that, and
+ * the player's tick wins over the game's (MAP-190), so a pin ticked both ways keeps the line. */
+function doneClasses(
+    done: { done: boolean; auto: boolean; manual: boolean },
+    stillAPlace: boolean | undefined,
+) {
+    if (!done.done) return '';
+    return done.auto && !done.manual && stillAPlace ? 'is-done is-place' : 'is-done';
+}
+
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
 export function MapPinButton(props: {
     lm: MapLandmark;
@@ -55,9 +66,11 @@ export function MapPinButton(props: {
     top: string;
     tokenUrl: string | null | undefined;
     isSpotlighted: boolean;
-    done: { done: boolean; auto: boolean };
+    done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
+    /** the pack says this pin stays a place once the game ticks it (MAP-62): no line through it */
+    stillAPlace?: boolean;
     onOpen: (lm: MapLandmark) => void;
     /** the glyph and ring when there's no token image */
     glyph?: { glyph: GlyphId; role: PinRole } | null;
@@ -67,11 +80,11 @@ export function MapPinButton(props: {
     return (
         <button
             type="button"
-            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${done.done ? 'is-done' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
-                    ? `${props.label} (${done.auto ? props.doneWord : 'Done'})`
+                    ? `${props.label} (${doneStatusWord(done, props.doneWord)})`
                     : `Tap for options: ${props.label}`
             }
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}

@@ -19,6 +19,7 @@ import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.
 import type { ConnStatus, LiveSink } from '../session/liveMessages.js';
 import {
     appendEvent,
+    dropNote,
     mergeRecentEvents,
     patchState,
     pushTrailPoint,
@@ -94,6 +95,7 @@ interface SessionSetters {
     setActiveTrail: Dispatch<SetStateAction<TrailState>>;
     setCompletedPins: (pins: CompletedPins) => void;
     setCustomPins: (pins: CustomPins) => void;
+    updateCustomPins: (fn: (prev: CustomPins) => CustomPins) => void;
 }
 
 /** Whether a state is the player's (SHELL-28), and remembers its game as this device's last
@@ -172,6 +174,8 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         showTrail: trail => s.setActiveTrail(bumpTrail(trail)),
         setCompletedPins: s.setCompletedPins,
         setCustomPins: s.setCustomPins,
+        dropCustomPin: (gameId, pinId, savedAt) =>
+            s.updateCustomPins(prev => dropNote(prev, gameId, pinId, savedAt)),
         applyPatch: (patch, removed) => {
             /* a run is closed only by a stop or a reconnect, and a full state comes next */
             const run = refs.runRef.current;
@@ -385,6 +389,7 @@ export function useLiveSession() {
     const { setGameId, setGameState, setPlayed, setPackViews, setEvents, runRef } = session;
     const { gameIdRef, positionRef, trailRef } = session;
     const { setSpotlight, setActiveTrail, setCompletedPins, setCustomPins } = shared;
+    const { updateCustomPins } = shared;
 
     useCleanMapPerLocation(session, shared);
     /* the stop counts as the screen counts it (SHELL-26): a restart's blip doesn't swap the game */
@@ -404,6 +409,7 @@ export function useLiveSession() {
                 setActiveTrail,
                 setCompletedPins,
                 setCustomPins,
+                updateCustomPins,
             },
             { gameIdRef, runRef, positionRef, trailRef },
         );
@@ -428,6 +434,7 @@ export function useLiveSession() {
         setActiveTrail,
         setCompletedPins,
         setCustomPins,
+        updateCustomPins,
         gameIdRef,
         runRef,
         positionRef,

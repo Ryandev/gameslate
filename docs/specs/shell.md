@@ -200,3 +200,8 @@
   (`Inventory tab didn't open (current tab: map; tabs shown: map, inventory; pack loaded: yes)`),
   with the wait's error as its cause, so a check never measures the Map where Inventory should be.
   _(#169; held by `tests/ui-check-nav.test.ts`)_
+- **SHELL-43** A plugin's `reason` for an executable it can't read is cleaned by the core before
+  anything holds it: white space made one space, control, bidirectional and zero-width characters
+  removed, at most 300 characters. A reason with nothing left shows the core's own sentence. It
+  stays the developer's line only: it is never a problem record's code, a report, a link or an AI
+  prompt. _(#348; `security-design.md`)_

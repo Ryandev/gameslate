@@ -1,8 +1,12 @@
-import type { GameManifest, GameState, PackData, SpoilerLevel } from '@gameslate/sdk';
+import type { GameManifest, GameState, MapLandmark, PackData, SpoilerLevel } from '@gameslate/sdk';
 import { scopeAt } from '../testing/spoilers.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './chat-chips.js';
+import { isPinVisible } from '../map/pinVisibility.js';
+import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
+import { mapOptionsFromSaved } from '../settings/prefs.js';
+import { pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import { cellMap, oneLayerMap, pin, state as baseState } from '../testing/fixtures.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
 
@@ -399,5 +403,97 @@ describe('SPOILERS-16: chips at each level', () => {
             'bow-tips',
             'aim',
         ]);
+    });
+});
+
+describe('SPOILERS-44: a chip gives the prompt a pin as the Map shows it', () => {
+    const shut = pin('chest', {
+        kind: 'objective',
+        label: 'Truce Chest',
+        context: 'Holds Tonic.',
+        contextRevealWhen: { flag: 'opened' },
+    });
+    const gone = pin('gone_chest', {
+        kind: 'objective',
+        label: 'Gone Chest',
+        hiddenWhen: { flag: 'gone' },
+    });
+    const plain = pin('plain_chest', { kind: 'objective', label: 'Plain Chest', context: 'Near.' });
+
+    const chipsFor = (flags: Record<string, boolean>, pins = [shut, gone, plain]) => {
+        const s = baseState({ flags });
+        return buildContextualChatPrompts({
+            pack,
+            manifest: {
+                ...manifest('temple', 'Temple'),
+                locations: { temple: { name: 'Temple', map: oneLayerMap(pins) } },
+            },
+            state: s,
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: s }),
+        });
+    };
+    const landmarkOf = (flags: Record<string, boolean>, id: string) =>
+        chipsFor(flags).find(c => c.id === `chest-${id}`)?.landmark;
+
+    it('(a) hands the prompt no context while its reveal is unmet, and the context once met', () => {
+        const held = landmarkOf({}, 'chest');
+        expect(held).toBeDefined();
+        expect(held).not.toHaveProperty('context');
+        const prompt = (lm: MapLandmark | undefined) =>
+            buildSpoilerSafeSystemPrompt({
+                manifest: manifest('temple', 'Temple'),
+                hintGraph: null,
+                state: baseState(),
+                recentEvents: [],
+                maxTier: 2,
+                categoryShown: () => true,
+                spoilers: EVERYTHING_SCOPE,
+                focusedLandmark: lm,
+            });
+        expect(prompt(held)).not.toContain('Holds Tonic.');
+        const open = landmarkOf({ opened: true }, 'chest');
+        expect(open?.context).toBe('Holds Tonic.');
+        expect(prompt(open)).toContain('Holds Tonic.');
+    });
+
+    it('(b) offers no chip for a pin its pack hides with hiddenWhen', () => {
+        const ids = (flags: Record<string, boolean>) => chipsFor(flags).map(c => c.id);
+        expect(ids({})).toContain('chest-gone_chest');
+        expect(ids({ gone: true })).not.toContain('chest-gone_chest');
+    });
+
+    it('lists the same pins the Map lists, as the Map shows them, for a mixed set', () => {
+        const s = baseState({ flags: { gone: true } });
+        const sc = {
+            scope: scopeAt('left', { state: s }),
+            state: s,
+            pinRules: [],
+            manualDoneForGame: undefined,
+            pinCategories: [],
+        };
+        const mapList = [shut, gone, plain]
+            .filter(
+                lm =>
+                    isPinVisible(lm, {
+                        gameState: s,
+                        manualDoneForGame: undefined,
+                        pinRules: [],
+                        mapOptions: mapOptionsFromSaved({}),
+                        liveNpcCoveredRooms: new Set(),
+                        liveCoveredRooms: new Set(),
+                        activeObjectiveIds: new Set(),
+                        difficultyUnknown: false,
+                        isSpotlighted: () => false,
+                        categoryShown: () => true,
+                        pinCategories: [],
+                    }) && pinSpoilerView(lm, 'temple', sc) === 'shown',
+            )
+            .map(lm => pinAsShown(lm, 'temple', sc));
+        const chipList = chipsFor({ gone: true }).flatMap(c => (c.landmark ? [c.landmark] : []));
+        expect(chipList).toEqual(mapList);
+        expect(mapList.map(lm => lm.id)).toEqual(['chest', 'plain_chest']);
     });
 });

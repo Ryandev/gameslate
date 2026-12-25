@@ -219,6 +219,7 @@ export function ActorSection({
                             search={search}
                             onPick={(id, choice) => setPicks({ ...picks, [id]: choice })}
                             onSearch={setSearch}
+                            searchLabel="Search enemies"
                         />
                     )}
                     {nothingLeft && (

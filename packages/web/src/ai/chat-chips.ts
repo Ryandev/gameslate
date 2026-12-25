@@ -12,10 +12,10 @@ import {
     type MapLandmark,
     variantShuffling,
 } from '@gameslate/sdk';
-import { getLandmarkDoneState, nextTier, shortenChipText } from './llm.js';
+import { getLandmarkDoneState, isLandmarkHidden, nextTier, shortenChipText } from './llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { findDifficultyLabel, promptAreaName } from '../prompt/prompt-names.js';
-import { inLayer, pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -250,32 +250,36 @@ function generalChips(list: ChipList, { state, locName }: Scene, hasMap: boolean
 function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapLandmark[] {
     const { state, manifest } = scene;
     const pinRules = p.pack?.catalogue.pinRules ?? [];
-    return (manifest.locations[state.locationId]?.map?.layers ?? []).flatMap(l =>
-        l.landmarks.filter(lm => {
-            const kind = effectiveLandmarkKind(lm);
-            return (
-                kind !== 'calibration' &&
-                kind !== 'enemy' &&
-                inShownCategory(lm, p.categoryShown) &&
-                !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done &&
-                /* SPOILERS-16: only a pin the map draws by name */
-                pinSpoilerView(
-                    lm,
-                    state.locationId,
-                    inLayer(
-                        {
-                            scope: p.spoilers,
-                            state,
-                            pinRules,
-                            manualDoneForGame: p.manualDoneForGame,
-                            pinCategories: p.pack?.catalogue.pinCategories,
-                        },
-                        l,
-                    ),
-                ) === 'shown'
-            );
-        }),
-    );
+    return (manifest.locations[state.locationId]?.map?.layers ?? []).flatMap(l => {
+        const sc = inLayer(
+            {
+                scope: p.spoilers,
+                state,
+                pinRules,
+                manualDoneForGame: p.manualDoneForGame,
+                pinCategories: p.pack?.catalogue.pinCategories,
+            },
+            l,
+        );
+        return (
+            l.landmarks
+                .filter(lm => {
+                    const kind = effectiveLandmarkKind(lm);
+                    return (
+                        kind !== 'calibration' &&
+                        kind !== 'enemy' &&
+                        /* SPOILERS-44: not a pin the pack says isn't there, as the Map leaves it out */
+                        !isLandmarkHidden(lm, state, pinRules) &&
+                        inShownCategory(lm, p.categoryShown) &&
+                        !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done &&
+                        /* SPOILERS-16: only a pin the map draws by name */
+                        pinSpoilerView(lm, state.locationId, sc) === 'shown'
+                    );
+                })
+                /* SPOILERS-44: its context as the map draws it, as the prompt takes this pin whole */
+                .map(lm => pinAsShown(lm, state.locationId, sc))
+        );
+    });
 }
 
 export function buildContextualChatPrompts(p: ChipParams): ContextualPromptChip[] {

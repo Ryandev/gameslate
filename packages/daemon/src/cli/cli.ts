@@ -12,7 +12,7 @@ import { readInstallState } from '../install/install-state.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
-import { runDrive } from '@gameslate/drive';
+import { runDriveCommand } from './drive-command.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -389,7 +389,7 @@ export async function main(given: Os | undefined) {
         console.error(sub.message);
         process.exit(sub.exit);
     }
-    if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
+    if (sub === 'drive') process.exit(await runDriveCommand(import.meta.url, args.slice(1)));
     const asked = await runLoopbackCommand(sub, args.slice(1), paths.port, terminalFor(paths));
     if (asked !== null) process.exit(asked);
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the

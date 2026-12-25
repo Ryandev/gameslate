@@ -155,6 +155,41 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
+  `filters`, by the same schema and limits as the enemy list's, and each of its entries which
+  choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
+  above it. A slot section takes none. And a catalogue may name its `conditions` once and refer
+  to them ("Named conditions" below, #242). **A plugin that uses either sets `minSdk` to
+  `0.35.0`**: an older core refuses it.
+- **0.35.0** (MAP-191, #517): a live enemy or person that stands still reaches the app when its
+  `cell`, its `label` or its facing changes; before, a new `cell` alone did not.
+- **0.34.0** (MAP-150 to MAP-153, #484): a live enemy or NPC takes `cell` (a cell id of a layer's
+  `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
+  not drawn on the Map or named to the chat (an enemy the player has hurt still is).
+  `actorsInDrawnCells` and `stateWithDrawnActors` are the one rule. **A plugin that sets it requires
+  `@gameslate/sdk` ^0.34.0**: an older core drops `cell` and draws the actor.
+- **0.34.0** (ITEMS-64, ITEMS-74, #256): a checklist set (`collectibles`) may set
+  `namesSafe: true` when its names are no spoiler (a cup or planet list whose names Missions already
+  shows): its rows are named at every spoiler level, found or not, on the sheet and the map, and
+  `spoilerProblems` no longer counts them as gating a title that names one. A row's own `revealWhen`
+  is then ignored; a row still waits for an unvisited place heading its group. **A plugin that sets
+  `namesSafe` sets `minSdk` to `0.34.0`**: the catalogue schema is strict, so an older core refuses
+  the catalogue.
+- **0.34.0** (QUEST-40 to 46, #243): a Ref section or entry may carry a `when`
+  (a condition): drawn only while it holds, never changed by the spoiler setting (it says which
+  variant of a game an entry belongs to, not how safe it is). Unmet, it and its count are left out,
+  and a section left with no entry goes too; with no live state, or unknown, it is drawn.
+  `referenceNow(sections, state, ctx)` gives the sections as drawn. **A plugin that sets a Ref
+  `when` sets `minSdk` to `0.34.0`**: the schema is strict, so an older core refuses it.
+- **0.34.0** (MONO-23 to MONO-25, #502): `readUnityPlaces` says of each object that stands somewhere
+  whether it can be seen, as `seen`: `active` (its GameObject and every parent switched on), `renderer`
+  (`on`, `off`, or `none` for an object that isn't a renderer: ask for the renderer's address) and a
+  sprite's `alpha`. What can't be told is `unknown`, and all of it is on a core older than this
+  (no `minSdk` is needed for that).
+- **0.34.0** (MONO-18 to MONO-22, #502): where a Unity object stands, from Unity's own memory:
+  `readUnityPlaces(memory, found.native, objects)` takes components' managed addresses and says of
+  each `at` (x, y, z in the scene), `destroyed` or `unread`; for a Unity the core has no layout for, or
+  on a core older than this, it is `refused` (no `minSdk` is needed for that).
 - **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
   wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
   the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is
@@ -167,7 +202,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   enemies (`actorNotes.reference.filters`), and each entry of the notes file says which choices
   it is in (`filters`). **A plugin whose catalogue or notes file uses `levelProgress` or
   `filters` sets `minSdk` to `0.33.0`**: those schemas are strict, so an older core refuses
-  them. An older core drops `health` and `boss`. The app draws none of it yet (the web half of #458).
+  them. An older core drops `health` and `boss`.
 - **0.32.0** (OVERLAP-11, #423): `gameslate-plugin overlap` finds a verbatim copy of any length; a
   very long one used to overflow the stack.
 - **0.32.0** (MAP-62 to MAP-64, SPOILERS-39, #271): a pin category may set `stillAPlace: true`,
@@ -822,5 +857,19 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   - `gameslate-plugin verify`, and the two agent skills in the template;
   - a plugin's sandbox refuses a build none of its sources verified, instead of using the first
     source.
+
+## Named conditions
+
+A catalogue may carry a `conditions` table, and any condition in the catalogue may be
+`{ ref: '<name>' }`, so a gate repeated across a pack is written once (NAMEDCOND-01). The table and
+the `{ ref }` need sdk 0.35.0 (`minSdk`): an older core
+refuses every pack that has either, since it does not know the shape. A pack that uses neither parses
+and runs unchanged. The names are resolved once where a catalogue is loaded; a plugin's own test that
+runs `evaluate`, `collectReferences` or `unpairedUnprovenGates` over its catalogue passes it through
+`resolveNamedConditions` first. A `{ ref }` is refused in a map, navigation or actor-notes file.
+
+A table is also refused if a chain of names is deeper than 16, whatever order the names are used in,
+or if a name, or all the uses of names in the catalogue, write out to more than 1,000,000 nodes (each
+use counted; the NAMEDCOND-06 cap, well above the biggest pack known). It is a normal load failure.
 
 MIT licensed.

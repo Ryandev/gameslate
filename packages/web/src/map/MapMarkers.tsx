@@ -11,7 +11,7 @@ import {
     type PinRule,
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
-import { autoDoneWord } from './pinDone.js';
+import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
@@ -81,7 +81,7 @@ function LandmarkPin(props: {
     art: LocalPinArt;
     categories: readonly PinCategory[];
     isSpotlighted: boolean;
-    done: { done: boolean; auto: boolean };
+    done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
@@ -105,6 +105,7 @@ function LandmarkPin(props: {
             isSpotlighted={props.isSpotlighted}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
+            stillAPlace={isStillAPlace(props.categories, lm)}
             onOpen={props.onOpen}
             glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
         />
@@ -260,7 +261,7 @@ export function MapMarkers(props: {
     /** the pack's pin categories (their glyphs) */
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
-    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean };
+    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark, note?: CustomMapPin) => void;
     playerPinRef: RefObject<HTMLDivElement | null>;
     /** null: every pin drawn on its own (zoomed in) */
