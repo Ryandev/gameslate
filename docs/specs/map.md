@@ -800,6 +800,16 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
 - **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
   (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
+- **MAP-344** With "Health bars" on, in a game whose live enemies carry health (some enemy in
+  the state has `health`), the card of an enemy's pin that is not live (no live enemy has its id
+  and name) says "Its health shows once you're near it" where the bar goes. _(#599, the
+  maintainer, 2026-12-25: "no enemy health bar on tap still")_
+- **MAP-345** The line is not said with "Health bars" off, in a game whose live enemies carry no
+  health, for a pin that is no enemy, for an enemy the level holds back (MAP-303), or for a live
+  enemy whose health the game doesn't give (that card says nothing, as before). _(#599)_
+- **MAP-346** When the enemy of an open card that was not live becomes live (the same id and
+  name), the bar and amounts take the line's place (MAP-303). An enemy that was live and left
+  keeps its last reading and says "Defeated or out of sight", not the line. _(#599)_
 
 ### Secret cells (#412)
 

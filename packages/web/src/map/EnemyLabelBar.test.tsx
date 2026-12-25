@@ -343,3 +343,46 @@ describe("the bar in a tapped enemy's card (MAP-303)", () => {
         expect(meter?.getAttribute('aria-valuetext')).toBe('25 / 18');
     });
 });
+
+const LINE = "Its health shows once you're near it";
+const elsewhere = (): EnemyActor[] => [
+    enemy({ id: 'other', label: 'Zombie', health: { left: 5, full: 5 } }),
+];
+
+describe("the card of an enemy that isn't live says why (MAP-344, MAP-345, MAP-346)", () => {
+    it('MAP-344: a pin with no live enemy, in a game that gives health, says the line', () => {
+        const { ui } = card(elsewhere());
+        expect(ui.text()).toContain(LINE);
+        expect(ui.container.querySelector('[role="meter"]')).toBeNull();
+    });
+
+    it('MAP-345: nothing is said when no live enemy carries health, or none is live at all', () => {
+        expect(card([enemy({ id: 'other', label: 'Zombie' })]).ui.text()).not.toContain(LINE);
+        expect(card([]).ui.text()).not.toContain(LINE);
+        expect(card(undefined).ui.text()).not.toContain(LINE);
+    });
+
+    it('MAP-345: a live enemy whose health the game does not give says nothing', () => {
+        const live = [enemy({}), ...elsewhere()];
+        expect(card(live).ui.text()).not.toContain(LINE);
+    });
+
+    it('MAP-345: an enemy the level holds back says nothing', () => {
+        const held = [enemy({ cell: 'b', health: { left: 5, full: 5 } })];
+        expect(card(held, { level: 'found' }).ui.text()).not.toContain(LINE);
+    });
+
+    it('MAP-346: when the enemy becomes live the bar takes the line place', () => {
+        const { ui, again } = card(elsewhere());
+        again([...elsewhere(), enemy({ health: { left: 10, full: 18 } })]);
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('.spot-enemy-amount')?.textContent).toBe('10 / 18');
+    });
+
+    it('MAP-346: an enemy that was live and left says it was out of sight, not the line', () => {
+        const { ui, again } = card(at({ left: 10, full: 18 }));
+        again(elsewhere());
+        expect(ui.text()).toContain('Defeated or out of sight');
+        expect(ui.text()).not.toContain(LINE);
+    });
+});

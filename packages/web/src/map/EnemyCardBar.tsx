@@ -8,6 +8,8 @@ import type { SpotCardState } from './SpotPopover.js';
 /* MAP-303: the bar and amounts in a tapped enemy's card, kept as the game reports them while the
  * card is open. The card is the one place the numbers show; the bar itself says none. */
 
+const AWAY_LINE = "Its health shows once you're near it";
+
 interface Amounts {
     left: number;
     full: number;
@@ -27,25 +29,38 @@ const same = (a: Amounts | null, b: Amounts | null) => a?.left === b?.left && a?
  */
 function useReading(enemies: readonly EnemyActor[], id: string, label: string) {
     const live = enemies.find(e => e.id === id && e.label === label);
+    const [seen, setSeen] = useState(live !== undefined);
+    if (!seen && live !== undefined) setSeen(true);
     const [ended, setEnded] = useState(false);
-    if (!ended && live === undefined) setEnded(true);
+    /* an enemy never seen live has not ended: it may yet come near (MAP-346) */
+    if (seen && !ended && live === undefined) setEnded(true);
     const sample = ended ? null : amountsOf(live);
     const [last, setLast] = useState<Amounts | null>(sample);
     if (sample && !same(sample, last)) setLast(sample);
-    return { shown: sample ?? last, ended };
+    return { shown: sample ?? last, ended, seen };
 }
 
 function Held({
     id,
     label,
     enemies,
+    givesHealth,
 }: {
     id: string;
     label: string;
     enemies: readonly EnemyActor[];
+    givesHealth: boolean;
 }) {
-    const { shown, ended } = useReading(enemies, id, label);
-    if (!shown) return null;
+    const { shown, ended, seen } = useReading(enemies, id, label);
+    /* MAP-344: not live, in a game that gives health: say why there is no bar. A live enemy
+     * without health says nothing (MAP-345). */
+    if (!shown) {
+        return !seen && givesHealth ? (
+            <div className="spot-enemy-bar is-away">
+                <span className="spot-enemy-status">{AWAY_LINE}</span>
+            </div>
+        ) : null;
+    }
     const defeated = shown.left <= 0;
     const gone = ended && !defeated;
     /* a name held back as "?" shows its bar and no numbers (MAP-303) */
@@ -93,5 +108,13 @@ export function EnemyCardBar({
     const all = gameState?.enemies ?? [];
     const drawn = actorsInDrawnCells(all, bars.layers, gameState, level);
     if (all.some(e => e.id === lm.id) && !drawn.some(e => e.id === lm.id)) return null;
-    return <Held key={lm.id} id={lm.id} label={lm.label} enemies={drawn} />;
+    return (
+        <Held
+            key={lm.id}
+            id={lm.id}
+            label={lm.label}
+            enemies={drawn}
+            givesHealth={all.some(e => e.health)}
+        />
+    );
 }
