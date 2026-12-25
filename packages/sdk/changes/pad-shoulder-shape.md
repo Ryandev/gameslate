@@ -1,0 +1,1 @@
+- **NEXT** (PADREF-75): the PS pad's L2 and R2 and the Xbox pad's LT and RT run their sides down under L1 and R1 (LB and RB), which cover them, so the picture shows their side curves and top with no loose corner. Their outline paths changed; a pack's `buttons` ids did not.
