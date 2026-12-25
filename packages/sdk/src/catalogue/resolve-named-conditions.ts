@@ -91,7 +91,10 @@ export function resolveNamedConditionsOf(input: Catalogue): NamedConditionResolu
         const known = done.get(name);
         if (known) return known;
         const inner = walk(table[name], [...path, name], `condition ${name}`);
-        const resolved: Resolved = { ...inner, chain: [name, ...inner.chain] };
+        // Only as much of the chain as the cap needs, so a long chain used from its tail, name by
+        // name, doesn't keep a whole chain for each finished name.
+        const chainOf = [name, ...inner.chain].slice(0, MAX_NAMED_DEPTH + 1);
+        const resolved: Resolved = { ...inner, chain: chainOf };
         if (resolved.chain.length > MAX_NAMED_DEPTH) refuseDepth(resolved.chain);
         if (resolved.size > MAX_NAMED_SIZE && !tooBig) {
             tooBig = true;

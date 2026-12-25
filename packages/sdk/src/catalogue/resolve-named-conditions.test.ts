@@ -244,6 +244,19 @@ describe('named conditions', () => {
         expect(() => resolveNamedConditions(chain(5000))).toThrow(/deeper than 16/);
     });
 
+    it('NAMEDCOND-06: a chain of 30,000 names used from its tail is refused, quickly, in little memory', () => {
+        const names = chain(30_000).conditions!;
+        const tailFirst = Array.from({ length: 30_000 }, (_, i) =>
+            i === 29_999 ? 'reached' : `n${29_999 - i}`,
+        );
+        const started = Date.now();
+        const problems = refusals(usingNames(names, tailFirst));
+        expect(Date.now() - started).toBeLessThan(5000);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch(/^condition chain deeper than 16: n\d+ -> /);
+        expect(refusals(chain(2000))).toEqual([`condition chain deeper than 16: ${route(0, 16)}`]);
+    });
+
     const wide = (n: number): Catalogue =>
         withConditions(
             Object.fromEntries(
