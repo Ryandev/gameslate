@@ -45,9 +45,13 @@ export function measureBox() {
                 name: u.querySelector('.pad-use-text')?.textContent ?? '',
                 gap: right.left - left.right,
                 spills: cell.scrollWidth > cell.clientWidth + 1,
-                over: [...cell.querySelectorAll('.oca-note, .pad-glyph')].some(
-                    el => el.getBoundingClientRect().right > right.left + 0.5,
-                ),
+                over: [...cell.querySelectorAll('.oca-note, .pad-glyph')].some(el => {
+                    const r = el.getBoundingClientRect();
+                    /* stacked above the words, the cell may take the whole width */
+                    return (
+                        r.right > right.left + 0.5 && r.top < right.bottom && r.bottom > right.top
+                    );
+                }),
             };
         }),
         /* the left column: pictures and a caption, never a button's name (PADREF-56) */
@@ -74,6 +78,37 @@ export function measureBox() {
         scrolls: document.documentElement.scrollWidth > window.innerWidth + 1,
         html: document.body.innerHTML,
     };
+}
+
+/** Runs in the page: where the icons of each use fall, line by line. */
+export function measureLines() {
+    return [...document.querySelectorAll('.pad-box .pad-use-pictures')].map(p => {
+        const icons = [...p.querySelectorAll('.oca-note, .pad-glyph, .pad-plus')];
+        const rows = new Map();
+        for (const el of icons) {
+            const r = el.getBoundingClientRect();
+            const top = Math.round((r.top + r.bottom) / 2 / 10);
+            rows.set(top, [...(rows.get(top) ?? []), el]);
+        }
+        const lines = [...rows.values()];
+        return {
+            name: p.closest('.pad-use').querySelector('.pad-use-text')?.textContent ?? '',
+            long: p.closest('.pad-use').classList.contains('has-motion'),
+            alone: lines.filter(l => l.length === 1).length,
+            count: icons.length,
+            plusFirst: lines.some(l => l[0].classList.contains('pad-plus')),
+        };
+    });
+}
+
+/** A long motion with an icon alone on a line, or a line that starts with "+" (PADREF-68/69). */
+export function linesProblems(lines) {
+    return lines
+        .filter(l => (l.long && l.alone > 0 && l.count > 1) || l.plusFirst)
+        .map(
+            l =>
+                `"${l.name}": ${l.plusFirst ? 'a line starts with "+"' : 'an icon is alone on its line'}`,
+        );
 }
 
 /** What is wrong with the box: chips and words under 14 px or 4.5:1, off the screen, a leak. */

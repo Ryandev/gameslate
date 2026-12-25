@@ -422,6 +422,15 @@
     max-width: 100%;
     gap: 3px;
 }
+.pad-lead {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+/* a long motion has the box's width, above the move's words: two lines, none with one icon */
+.pad-use.has-motion {
+    grid-template-columns: 1fr;
+}
 .pad-with {
     display: inline-flex;
     align-items: center;

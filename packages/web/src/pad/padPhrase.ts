@@ -66,7 +66,7 @@ export function captionOf(use: PadUse): string | null {
     const rest = when.filter(w => w !== 'held' && w !== 'pressed again' && w !== 'tapped twice');
     const words = [
         ...(double ? ['double tap'] : []),
-        ...(held ? ['hold'] : []),
+        ...(held ? [use.sequence === undefined ? 'hold' : 'hold, then let go'] : []),
         ...(plain ? ['single tap'] : []),
         ...rest,
     ];
@@ -85,8 +85,17 @@ export function spokenOf(pad: PadId, use: PadUse): string {
             ? `${n} ${sayDirection(use.withDirection)}`
             : n,
     );
-    const lead = motion.length > 0 ? `${motion.join(', ')}, then ${press}` : press;
-    const caption = (captionOf(use) ?? '').split(', ').filter(w => w !== '' && w !== 'double tap');
+    const lead =
+        motion.length === 0
+            ? press
+            : heldThrough(use)
+              ? `${press}, hold, then ${motion.join(', ')}, then let go`
+              : `${motion.join(', ')}, then ${press}`;
+    /* "hold, then let go" is in the lead already, and "double tap" is "twice" */
+    const caption = (captionOf(use) ?? '')
+        .replace('hold, then let go', heldThrough(use) ? '' : 'hold, then let go')
+        .split(', ')
+        .filter(w => w !== '' && w !== 'double tap');
     const text = [held.length > 0 ? `${lead} plus ${held.join(' and ')}` : lead, ...caption].join(
         ', ',
     );
@@ -96,3 +105,17 @@ export function spokenOf(pad: PadId, use: PadUse): string {
 /** Whether the press is made twice (a second press, a double tap). */
 export const pressedTwice = (use: PadUse): boolean =>
     (use.when ?? []).some(w => w === 'pressed again' || w === 'tapped twice');
+
+/** A motion made while the button is held, ending in letting go: the held press leads (PADREF-68). */
+export const heldThrough = (use: PadUse): boolean =>
+    use.sequence !== undefined && (use.when ?? []).includes('held');
+
+/** Whether the use's own line only says what its picture does ("Cross"): then it is left out. */
+export function repeatsPicture(pad: PadId, use: PadUse): boolean {
+    const text = use.detail.trim().toLowerCase();
+    const names = [...use.buttons, ...use.with].flatMap(id => [
+        nameOf(pad, id).toLowerCase(),
+        id.toLowerCase(),
+    ]);
+    return text === '' || names.includes(text);
+}

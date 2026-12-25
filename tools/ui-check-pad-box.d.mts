@@ -33,3 +33,12 @@ export interface Shoulder {
     fillStroke?: string;
 }
 export function shoulderProblems(shoulders: Shoulder[]): string[];
+
+export function measureLines(): {
+    name: string;
+    long: boolean;
+    alone: number;
+    count: number;
+    plusFirst: boolean;
+}[];
+export function linesProblems(lines: ReturnType<typeof measureLines>): string[];

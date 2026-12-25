@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     boxProblems,
+    linesProblems,
     glyphProblems,
     shoulderProblems,
     type BoxMeasure,
@@ -50,6 +51,13 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         const col = { name: 'Wing Smash', gap: -40, spills: false, over: true };
         expect(boxProblems({ ...clean, columns: [col] }).join('|')).toContain('runs under');
         expect(boxProblems({ ...clean, columns: [{ ...col, over: false, gap: 8 }] })).toEqual([]);
+    });
+
+    it('PADREF-68: names an icon alone on a line in a long motion, and a line that starts with "+"', () => {
+        const l = { name: 'Wing Smash', long: true, alone: 1, count: 9, plusFirst: false };
+        expect(linesProblems([l]).join('|')).toContain('alone on its line');
+        expect(linesProblems([{ ...l, plusFirst: true }]).join('|')).toContain('starts with "+"');
+        expect(linesProblems([{ ...l, alone: 0 }])).toEqual([]);
     });
 
     it('PADREF-65: names a letter that sticks out of its outline', () => {

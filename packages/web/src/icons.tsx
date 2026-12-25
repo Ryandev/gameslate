@@ -222,9 +222,14 @@ export function IconBook({ size = 15 }: { size?: number }) {
     );
 }
 
-/** The motions a move names relative to the way the player faces (PADREF-37), as the angle the
- * right-pointing arrow turns and the words a screen reader gets. */
-const FACING = {
+/** Every direction a move names, as the angle the right-pointing arrow turns and the words a screen
+ * reader gets (PADREF-37, PADREF-71): one arrow for all of them. The last six are relative to the
+ * way the player faces. */
+const DIRECTIONS = {
+    up: { turn: -90, name: 'Up' },
+    down: { turn: 90, name: 'Down' },
+    left: { turn: 180, name: 'Left' },
+    right: { turn: 0, name: 'Right' },
     forward: { turn: 0, name: 'Forward' },
     back: { turn: 180, name: 'Back' },
     'up-forward': { turn: -45, name: 'Up and forward' },
@@ -233,44 +238,9 @@ const FACING = {
     'down-back': { turn: 135, name: 'Down and back' },
 } satisfies Record<string, { turn: number; name: string }>;
 
-export type IconNote = 'A' | 'up' | 'down' | 'left' | 'right' | keyof typeof FACING;
-
-function isFacing(note: IconNote): note is keyof typeof FACING {
-    return note in FACING;
-}
+export type IconNote = 'A' | keyof typeof DIRECTIONS;
 
 export function IconNoteBadge({ note, size = 18 }: { note: IconNote; size?: number }) {
-    const facing = isFacing(note) ? FACING[note] : undefined;
-    if (facing) {
-        return (
-            <span
-                className="oca-note is-c"
-                role="img"
-                aria-label={facing.name}
-                title={facing.name}
-                style={{ width: `${size}px`, height: `${size}px` }}
-            >
-                <svg
-                    width={Math.round(size * 0.62)}
-                    height={Math.round(size * 0.62)}
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    aria-hidden="true"
-                    style={{ transform: `rotate(${facing.turn}deg)` }}
-                >
-                    {/* an arrow with a shaft: a diagonal shows which corner it means */}
-                    <path
-                        d="M4 12h14M12 5.5l6.5 6.5-6.5 6.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    />
-                </svg>
-            </span>
-        );
-    }
     if (note === 'A') {
         return (
             <span
@@ -282,32 +252,31 @@ export function IconNoteBadge({ note, size = 18 }: { note: IconNote; size?: numb
             </span>
         );
     }
-    const pts =
-        note === 'up'
-            ? '12,6 18,16 6,16'
-            : note === 'down'
-              ? '6,8 18,8 12,18'
-              : note === 'left'
-                ? '16,6 16,18 6,12'
-                : '8,6 18,12 8,18';
-    /* a direction is a direction (the arrows serve a pad's too), named for a screen reader */
-    const label = note.charAt(0).toUpperCase() + note.slice(1);
+    const dir = DIRECTIONS[note];
     return (
         <span
             className="oca-note is-c"
             role="img"
-            aria-label={label}
-            title={label}
+            aria-label={dir.name}
+            title={dir.name}
             style={{ width: `${size}px`, height: `${size}px` }}
         >
             <svg
                 width={Math.round(size * 0.62)}
                 height={Math.round(size * 0.62)}
                 viewBox="0 0 24 24"
-                fill="currentColor"
                 aria-hidden="true"
+                style={{ transform: `rotate(${dir.turn}deg)` }}
             >
-                <polygon points={pts} />
+                {/* an arrow with a shaft: a diagonal shows which corner it means */}
+                <path
+                    d="M4 12h14M12 5.5l6.5 6.5-6.5 6.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                />
             </svg>
         </span>
     );

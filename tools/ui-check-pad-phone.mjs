@@ -15,7 +15,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { boxProblems, glyphProblems, measureBox, measureGlyphs } from './ui-check-pad-box.mjs';
+import {
+    boxProblems,
+    glyphProblems,
+    linesProblems,
+    measureBox,
+    measureGlyphs,
+    measureLines,
+} from './ui-check-pad-box.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
 import { measureWholePad, padPageProblems } from './ui-check-pad.mjs';
 import { bundle } from './ui-check-pad-phone-entry.mjs';
@@ -52,6 +59,7 @@ async function tapSet(page, where, failures) {
                   ...padPageProblems(await measureWholePad(page, 0)),
                   ...boxProblems(box),
                   ...glyphProblems(await page.evaluate(measureGlyphs)),
+                  ...linesProblems(await page.evaluate(measureLines)),
               ]
             : ['no box'];
         for (const p of problems) failures.push(`${where} tap ${t + 1}: ${p}`);

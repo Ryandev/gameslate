@@ -1,7 +1,11 @@
 import { PADS, buttonSummary, type PadId, type PadUse } from '@gameslate/sdk';
 import { forwardRef } from 'react';
 import { PadGlyph } from './PadShapes.js';
+import { repeatsPicture } from './padPhrase.js';
 import { PadUseWhen } from './PadUseWhen.js';
+
+/** a motion of more steps than this has the box's whole width, above the move's words */
+const MOTION_LONG = 3;
 
 /* The box under the pad: everything a tapped button does, in one place on an iPad and a phone
  * alike (PADREF-02). A group's tap (the N64's four C) lists each of its buttons with its own
@@ -81,11 +85,16 @@ export const PadUseBox = forwardRef<HTMLElement, BoxProps>(function PadUseBox(
                         </h4>
                         <ul className="pad-uses">
                             {uses.map((u, i) => (
-                                <li key={`${u.entryId}-${u.label}-${i}`} className="pad-use">
+                                <li
+                                    key={`${u.entryId}-${u.label}-${i}`}
+                                    className={`pad-use${(u.sequence?.length ?? 0) > MOTION_LONG ? ' has-motion' : ''}`}
+                                >
                                     <PadUseWhen pad={pad} use={u} />
                                     <span className="pad-use-what">
                                         <span className="pad-use-text">{u.text}</span>
-                                        <span className="pad-use-detail">{u.detail}</span>
+                                        {!repeatsPicture(pad, u) && (
+                                            <span className="pad-use-detail">{u.detail}</span>
+                                        )}
                                         <UseNeeds use={u} needName={needName} />
                                     </span>
                                 </li>

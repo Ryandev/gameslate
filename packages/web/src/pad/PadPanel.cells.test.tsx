@@ -20,6 +20,7 @@ const MOVES: ReferenceEntry = ReferenceEntrySchema.parse({
     rows: [
         row('Jump', ['Cross']),
         row('Jump higher', ['Cross'], { when: ['held'] }),
+        { ...row('Plain', ['Cross'], { when: ['tapped fast'] }), detail: 'Cross' },
         row('Jump again', ['Cross'], { when: ['pressed again', 'in the air'] }),
         row('Drop', ['Cross'], { with: ['dpad'], withDirection: 'down' }),
         row('Kick', ['Cross'], { with: ['dpad'], withDirection: 'Down', when: ['in the air'] }),
@@ -201,7 +202,9 @@ describe('PADREF-62: the cell is spoken in full, motions and directions too', ()
     });
 
     it('names a diagonal as its two ways', () => {
-        expect(spoken('Wing smash')).toContain('up and forward, down and back, then Cross');
+        expect(spoken('Wing smash')).toMatch(
+            /^Cross, hold, then up, right.*up and forward, down and back, then let go$/,
+        );
     });
 });
 
@@ -210,5 +213,50 @@ describe('PADREF-63: a long motion wraps inside its cell', () => {
         const c = cell(open(), 'Wing smash');
         expect(c.querySelectorAll('.oca-note').length).toBe(8);
         expect(c.className).toContain('pad-use-when');
+        /* a long motion has the whole width, above the move's words */
+        expect(c.closest('.pad-use')?.className).toContain('has-motion');
+    });
+});
+
+describe('PADREF-68: a held button leads its motion, which ends with letting go', () => {
+    it('draws the held press first, then the arrows, and says hold, then let go', () => {
+        const c = cell(open(), 'Wing smash');
+        const glyph = c.querySelector('.pad-glyph');
+        const first = c.querySelector('.oca-note');
+        expect(Boolean((glyph?.compareDocumentPosition(first ?? glyph) ?? 0) & 4)).toBe(true);
+        expect(caption(c)).toBe('hold, then let go');
+    });
+
+    it('keeps a pressed-at-the-end motion as it was: arrows, then the press, no hold', () => {
+        const c = cell(open(), 'Super jump');
+        const glyph = c.querySelector('.pad-glyph');
+        const first = c.querySelector('.oca-note');
+        expect(Boolean((first?.compareDocumentPosition(glyph ?? first) ?? 0) & 4)).toBe(true);
+        expect(caption(c)).toBeNull();
+    });
+});
+
+describe('PADREF-69: the plus stays with the press before it', () => {
+    it('puts the "+" in one unit with the press, so a wrap never starts a line with it', () => {
+        const c = cell(open(), 'Drop');
+        const lead = c.querySelector('.pad-lead');
+        expect(lead?.querySelector('.pad-glyph')).not.toBeNull();
+        expect(lead?.querySelector('.pad-plus')).not.toBeNull();
+        expect(c.querySelector('.pad-with .pad-plus')).toBeNull();
+    });
+});
+
+describe('PADREF-70: a line under a use that only repeats its picture is left out', () => {
+    it("hides a detail that is only the button's name, and keeps one that says more", () => {
+        const r = open();
+        const named = [...r.container.querySelectorAll('.pad-use')].find(u =>
+            u.querySelector('.pad-use-text')?.textContent?.startsWith('Plain'),
+        );
+        expect(named).toBeDefined();
+        expect(named?.querySelector('.pad-use-detail')).toBeNull();
+        const full = [...r.container.querySelectorAll('.pad-use')].find(u =>
+            u.querySelector('.pad-use-text')?.textContent?.startsWith('Jump higher'),
+        );
+        expect(full?.querySelector('.pad-use-detail')?.textContent).toBe('Jump higher in full');
     });
 });

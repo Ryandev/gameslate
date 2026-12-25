@@ -31,3 +31,19 @@ describe('PADREF-44: the motion words are arrows', () => {
         expect(r.container.textContent).toBe('charge');
     });
 });
+
+describe('PADREF-71: one set of arrows', () => {
+    it('draws up, down, left and right as the same tailed arrow as the other six', () => {
+        for (const word of ['up', 'down', 'left', 'right', 'forward', 'up-back']) {
+            const r = render(<Sequence steps={[word]} />);
+            expect(r.container.querySelector('svg path'), word).not.toBeNull();
+            expect(r.container.querySelector('svg polygon'), word).toBeNull();
+        }
+    });
+
+    it('turns up and down opposite ways, and left and right too', () => {
+        const turn = (w: string) =>
+            render(<Sequence steps={[w]} />).container.querySelector('svg')?.style.transform;
+        expect(new Set(['up', 'down', 'left', 'right'].map(turn)).size).toBe(4);
+    });
+});

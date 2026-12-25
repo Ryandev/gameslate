@@ -224,3 +224,10 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-65** The letter on a small button picture (L1, R1) sits inside its outline: a picture's
   letter grows at most one and a half times to reach a legible size. A diagonal arrow has a shaft, so
   its corner is plain. The words beside the pad sit on a panel their own size, not their box's.
+- **PADREF-68** A row with a motion made while a button is held draws the held press first, then
+  the arrows, and says "hold, then let go"; a long motion has the box's width above the move's words,
+  so no icon sits alone on a line. A motion ended by the press (down, up, then Cross) is unchanged.
+  _(the lead, #540, Wing Smash)_
+- **PADREF-69** The "+" stays with the press before it, so a wrapped line never starts with it.
+- **PADREF-70** A use whose second line only repeats its picture ("Jump" over "Cross") leaves the line out.
+- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six.
