@@ -7,6 +7,7 @@ import {
     pinAsNamed,
     pinAsShown,
     pinContextShown,
+    pinHoldsShown,
     pinSpoilerView,
     inLayer,
     pinsToRoute,
@@ -134,6 +135,38 @@ describe("SPOILERS-19: a pin's context", () => {
     it('SPOILERS-13: revealing the pin reveals its context', () => {
         const held = { ...chest, contextRevealWhen: { flag: 'seen' } };
         expect(pinContextShown(held, 'temple', sc('left', { reveals: ['pin:temple/chest'] }))).toBe(
+            true,
+        );
+    });
+});
+
+describe("SPOILERS-45: a pin's holds line", () => {
+    const sealed = pin('chest', {
+        collectedBy: { flag: 'shut' },
+        context: 'Read 600 / 1000 A.D. as the two eras.',
+        holds: 'Holds Tonic.',
+    });
+    it('is held back at every level below 3 until the pin is found, the context stays', () => {
+        expect(pinHoldsShown(sealed, 'temple', sc('left'))).toBe(false);
+        expect(pinHoldsShown(sealed, 'temple', sc('found'))).toBe(false);
+        expect(pinHoldsShown(sealed, 'temple', sc('all'))).toBe(true);
+        const shown = pinAsShown(sealed, 'temple', sc('left'));
+        expect(shown).not.toHaveProperty('holds');
+        expect(shown.context).toBe('Read 600 / 1000 A.D. as the two eras.');
+        const got = { ...sealed, collectedBy: { flag: 'opened' } };
+        expect(pinAsShown(got, 'temple', sc('found')).holds).toBe('Holds Tonic.');
+    });
+
+    it("its own reveal, a pin rule's reveal, or the player's Reveal shows it", () => {
+        const own = { ...sealed, holdsRevealWhen: { flag: 'opened' } };
+        expect(pinHoldsShown(own, 'temple', sc('left'))).toBe(true);
+        const unmet = { ...sealed, holdsRevealWhen: { flag: 'seen' } };
+        expect(pinHoldsShown(unmet, 'temple', sc('left'))).toBe(false);
+        const rules: PinRule[] = [
+            { id: 'r', match: { ids: ['chest'] }, holdsRevealWhen: { flag: 'opened' } },
+        ];
+        expect(pinHoldsShown(sealed, 'temple', sc('left', { rules }))).toBe(true);
+        expect(pinHoldsShown(sealed, 'temple', sc('left', { reveals: ['pin:temple/chest'] }))).toBe(
             true,
         );
     });

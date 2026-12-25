@@ -72,6 +72,22 @@ describe('buildSpotHint', () => {
         expect(held.tier1).toBe('chest is already opened in your live game progress.');
     });
 
+    it("SPOILERS-45: the card says a pin's context and then its holds line", () => {
+        const sealed = pin('chest', {
+            context: 'Read 600 / 1000 A.D. as the two eras.',
+            holds: 'Holds Tonic.',
+        });
+        expect(buildSpotHint(ctx(), sealed).tier1).toBe(
+            'Read 600 / 1000 A.D. as the two eras. Holds Tonic.',
+        );
+        const found = pin('chest', { ...sealed, collectedBy: { has: 'bow' } });
+        expect(buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), found).tier1).toBe(
+            'chest is already opened in your live game progress. Read 600 / 1000 A.D. as the two eras. Holds Tonic.',
+        );
+        const onlyHolds = pin('chest', { holds: 'Holds Tonic.' });
+        expect(buildSpotHint(ctx(), onlyHolds).tier1).toBe('Holds Tonic.');
+    });
+
     it('says a collected or hand-marked pin is done before anything else', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' } });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);

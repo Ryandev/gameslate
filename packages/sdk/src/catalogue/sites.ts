@@ -32,6 +32,7 @@ function pinRuleSites(cat: Catalogue): Site[] {
         ...siteIf(`pin rule ${r.id}.hiddenWhen`, r.hiddenWhen),
         ...siteIf(`pin rule ${r.id}.revealWhen`, r.revealWhen),
         ...siteIf(`pin rule ${r.id}.contextRevealWhen`, r.contextRevealWhen),
+        ...siteIf(`pin rule ${r.id}.holdsRevealWhen`, r.holdsRevealWhen),
     ]);
 }
 

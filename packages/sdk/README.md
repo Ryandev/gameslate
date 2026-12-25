@@ -155,6 +155,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.36.0** (SPOILERS-45, #520): a map pin (`Landmark`) takes `holds`, a line held back apart
+  from its `context` (what a sealed chest holds, while the context says how a pair like "600 /
+  1000 A.D." works), and `holdsRevealWhen`; a pin rule takes `holdsRevealWhen` too. The line is
+  drawn on the card and given to the AI once the pin is found, its reveal holds or the player
+  reveals it. `findPinHoldsRevealWhen` reads the pin's own field, else the first matching rule's,
+  and `spoilerKey.pinHolds` is the key of its Reveal. **A plugin that sets any of them requires
+  the sdk that ships it**: the pin rule's schema is strict, so an older core refuses the pack.
+  A pin that is ticked done now says what it held: its card shows its context after "already
+  opened" (MAP-192).
 - **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
   `filters`, by the same schema and limits as the enemy list's, and each of its entries which
   choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
