@@ -4,7 +4,20 @@ import { rebuildDismissedKey } from '../settings/appConfig.js';
 
 /** Whether the player dismissed the toast for this game at this plugin version, on this device. */
 export function rebuildDismissed(gameId: string, version: string, store: Storage): boolean {
-    return store.getItem(rebuildDismissedKey(gameId)) === version;
+    try {
+        return store.getItem(rebuildDismissedKey(gameId)) === version;
+    } catch {
+        /* Recovered: storage is unreadable (private mode), so the toast shows until dismissed. */
+        return false;
+    }
+}
+
+function rememberDismissed(gameId: string, version: string, store: Storage) {
+    try {
+        store.setItem(rebuildDismissedKey(gameId), version);
+    } catch {
+        /* Recovered: storage is full or refused, so it is dismissed for this session through state. */
+    }
 }
 
 /**
@@ -38,11 +51,11 @@ export function RebuildToast({
     const key = `${gameId}\n${version}`;
     if (gone === key || rebuildDismissed(gameId, version, store)) return null;
     const dismiss = () => {
-        store.setItem(rebuildDismissedKey(gameId), version);
+        rememberDismissed(gameId, version, store);
         setGone(key);
     };
     return (
-        <div className="maps-build-toast is-failed rebuild-toast" role="status">
+        <div className="maps-build-toast rebuild-toast" role="status">
             <p>
                 {title ?? 'This game'} has an update.{' '}
                 {mayChange

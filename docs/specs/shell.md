@@ -212,7 +212,7 @@
   number and no other plugin text. Its **Rebuild** opens the cog on the installed plugin's card,
   where the game's build button is, and builds nothing itself (MAP-80); its **×** dismisses it. A
   page that may not change plugins (PAIRING-17) is shown it without Rebuild, saying the main
-  device can do it. Nothing when the maps are current, none were ever built, or the plugin has no
+  device can do it. It shows only while the stream is up, as the build's progress does (MAP-53). Nothing when the maps are current, none were ever built, or the plugin has no
   code to rebuild them with (the same fact as MAP-101, not a second one). _(#535, the maintainer,
   2026-12-25: "a dismissable toast/notification, telling the user that they need to rebuild the
   maps")_

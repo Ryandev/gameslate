@@ -4014,7 +4014,8 @@ select {
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
-.maps-build-toast.is-failed {
+.maps-build-toast.is-failed,
+.maps-build-toast.rebuild-toast {
     grid-template-columns: 1fr auto;
     align-items: center;
     padding-right: 4px;

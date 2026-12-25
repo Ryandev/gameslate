@@ -78,6 +78,37 @@ describe('the toast that says a game needs its maps rebuilt', () => {
         expect(updated.text()).toContain('has an update');
     });
 
+    it('SHELL-53: it is a notice, not drawn as the failed-build toast', () => {
+        const t = render(<RebuildToastSlot m={model().m} mayChange />);
+        expect(t.container.querySelector('.is-failed')).toBeNull();
+        expect(t.container.querySelector('.rebuild-toast')).not.toBeNull();
+    });
+
+    it('SHELL-55: dismissing still hides it for the session when storage refuses to read or write', () => {
+        const refusing = {
+            getItem: () => {
+                throw new Error('denied');
+            },
+            setItem: () => {
+                throw new Error('full');
+            },
+        } as unknown as Storage;
+        const t = render(
+            <RebuildToast
+                gameId="g"
+                title="G"
+                pluginId="p"
+                version="1"
+                mayChange
+                onOpen={() => undefined}
+                store={refusing}
+            />,
+        );
+        expect(t.text()).toContain('G has an update.');
+        act(() => t.container.querySelector<HTMLButtonElement>('[aria-label=Dismiss]')?.click());
+        expect(t.container.innerHTML).toBe('');
+    });
+
     it('SHELL-53: without a pack title it says "This game"', () => {
         const t = render(
             <RebuildToast
