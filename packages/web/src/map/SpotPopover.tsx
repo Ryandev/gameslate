@@ -44,7 +44,7 @@ export interface SpotPopoverProps extends Pick<
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
     gameState: GameState | null;
     /** the live enemies the card's bar follows (MAP-303); absent with "Health bars" off */
-    enemyBars?: { layers: readonly MapLayer[] };
+    enemyBars?: { layers: readonly MapLayer[]; gameId?: string | null | undefined };
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     /** the pack's pin categories: one may name what the game's own tick is called (MAP-48) */
@@ -185,6 +185,12 @@ function PinLinks(props: SpotPopoverProps) {
     );
 }
 
+/** Whether the card's pin is done, by the game's tick or the player's own (MAP-62). */
+const doneNow = (p: SpotPopoverProps) => {
+    const lm = p.spotCard.payload.landmark;
+    return lm ? getLandmarkDoneState(lm, p.gameState, p.manualDoneForGame, p.pinRules).done : false;
+};
+
 /** Hint text (and the guided step), or the AI reply once asked. */
 function SpotBody(props: SpotPopoverProps) {
     const { spotCard } = props;
@@ -192,7 +198,12 @@ function SpotBody(props: SpotPopoverProps) {
         <div className="spot-body">
             {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
             {!spotCard.aiReply && (
-                <EnemyCardBar spot={spotCard} gameState={props.gameState} bars={props.enemyBars} />
+                <EnemyCardBar
+                    spot={spotCard}
+                    gameState={props.gameState}
+                    bars={props.enemyBars}
+                    done={doneNow(props)}
+                />
             )}
             {!spotCard.aiReply && props.heldContext && (
                 <div

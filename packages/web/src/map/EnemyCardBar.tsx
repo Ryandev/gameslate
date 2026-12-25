@@ -8,6 +8,16 @@ import type { SpotCardState } from './SpotPopover.js';
 /* MAP-303: the bar and amounts in a tapped enemy's card, kept as the game reports them while the
  * card is open. The card is the one place the numbers show; the bar itself says none. */
 
+/* MAP-344: the games that have given an enemy's health this session. Once one has, a room with no
+ * live enemy still says why a card has no bar; kept per game, so another game starts afresh. */
+const gaveHealth = new Set<string>();
+
+function gameGivesHealth(gameId: string | null | undefined, now: boolean): boolean {
+    if (gameId == null) return now;
+    if (now) gaveHealth.add(gameId);
+    return gaveHealth.has(gameId);
+}
+
 const AWAY_LINE = "Its health shows once you're near it";
 
 interface Amounts {
@@ -45,18 +55,21 @@ function Held({
     label,
     enemies,
     givesHealth,
+    done,
 }: {
     id: string;
     label: string;
     enemies: readonly EnemyActor[];
     givesHealth: boolean;
+    done: boolean;
 }) {
     const { shown, ended } = useReading(enemies, id, label);
     /* MAP-344: not live, in a game that gives health: say why there is no bar. A live enemy
      * without health says nothing, nor does one with this id under another name (a slot reused,
-     * or a name held back): it is near, so "once you're near it" would be false (MAP-345). */
+     * or a name held back): it is near, so "once you're near it" would be false (MAP-345). Nor does
+     * a pin that is done: it will never have a bar (MAP-345). */
     if (!shown) {
-        return !ended && givesHealth && !enemies.some(e => e.id === id) ? (
+        return !ended && !done && givesHealth && !enemies.some(e => e.id === id) ? (
             <div className="spot-enemy-bar is-away">
                 <span className="spot-enemy-status">{AWAY_LINE}</span>
             </div>
@@ -98,10 +111,12 @@ export function EnemyCardBar({
     spot,
     gameState,
     bars,
+    done,
 }: {
     spot: SpotCardState;
     gameState: GameState | null;
-    bars: { layers: readonly MapLayer[] } | undefined;
+    bars: { layers: readonly MapLayer[]; gameId?: string | null | undefined } | undefined;
+    done: boolean;
 }) {
     const { level } = useSpoilers().scope;
     const lm = spot.payload.landmark;
@@ -115,7 +130,11 @@ export function EnemyCardBar({
             id={lm.id}
             label={lm.label}
             enemies={drawn}
-            givesHealth={all.some(e => e.health)}
+            givesHealth={gameGivesHealth(
+                bars.gameId,
+                all.some(e => e.health),
+            )}
+            done={done}
         />
     );
 }
