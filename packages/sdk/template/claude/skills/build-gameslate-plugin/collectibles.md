@@ -446,3 +446,5 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   go in an Unidentified category, so a key among them doesn't drop out of the Keys filter.
 - **Pin ids are unique across a game's maps.** A waypoint matches by id alone, so a shared id let
   an old waypoint show an unbeaten demon's stone (gameslate-ps3 0.2.12, 2026-12-23).
+- **A set whose names are no spoiler says `namesSafe: true`** (`minSdk` 0.34.0): cups or planets that
+  Missions already names. Every row is then named, found or not, and a row's `revealWhen` is ignored.
