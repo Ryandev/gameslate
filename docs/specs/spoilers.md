@@ -160,6 +160,17 @@ the app would otherwise draw.
   with `contextRevealWhen` on the pin or a pin rule. Below level 3 the context is drawn, and given
   to the chat, only when the pin is found, its context reveal holds, or the pin is revealed, and
   never when it names something unseen; the pin itself is drawn by its own rules (SPOILERS-12).
+- **SPOILERS-45** A pin can carry a line of its own beside its `context`, `holds` (what a sealed
+  chest holds), held back apart from both the pin and the context: a sealed chest's card always
+  says its `context` (how a pair like "600 / 1000 A.D." works) and keeps back what it holds. The
+  line is drawn on the card, and given to the chat, only when the pin is found, its
+  `holdsRevealWhen` (on the pin or a pin rule) holds, the player revealed the pin, or the level is
+  3, and never when it names something unseen; a pin with `holds` and no reveal keeps it until the
+  pin is found. Like the context, it reaches the prompt through `pinAsShown` / `pinAsShownOnMap`
+  (SPOILERS-44), the pin list and the tapped pin alike; a pin drawn by name whose line is held back
+  has the card's "?" row with a Reveal for that line (SPOILERS-24), under its own key. A pack's
+  `holdsRevealWhen` on a pin rule is checked for the ids it names like any condition. _(#520: the
+  plugin drew a second pin in an opened chest's place)_
 - **SPOILERS-20** A pin can carry a `storyLayer` (a pack's name for a stretch of the story, such
   as who stands where before and after an event), and a pin rule can match it
   (`match.storyLayer`), so a pack hides another layer's pins with `hiddenWhen` on its live read of

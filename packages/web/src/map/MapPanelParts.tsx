@@ -159,8 +159,11 @@ function heldContextFor(
     const held = pins.heldContext(shown.id);
     return held
         ? {
-              revealKey: spoilerKey.pinContext(locationId, held.id),
-              onRevealed: () => pop.openSpotCardForLandmark(held),
+              revealKey: (held.field === 'holds' ? spoilerKey.pinHolds : spoilerKey.pinContext)(
+                  locationId,
+                  held.lm.id,
+              ),
+              onRevealed: () => pop.openSpotCardForLandmark(held.lm),
           }
         : null;
 }

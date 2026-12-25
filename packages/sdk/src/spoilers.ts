@@ -70,6 +70,8 @@ export const spoilerKey = {
     pin: (locationId: string, id: string) => `pin:${locationId}/${id}`,
     /** a pin's `context` apart from the pin (SPOILERS-19) */
     pinContext: (locationId: string, id: string) => `pin-context:${locationId}/${id}`,
+    /** a pin's `holds` line apart from the pin and its context (SPOILERS-45) */
+    pinHolds: (locationId: string, id: string) => `pin-holds:${locationId}/${id}`,
     layout: (id: string) => `layout:${id}`,
     set: (id: string) => `set:${id}`,
     counter: (id: string) => `counter:${id}`,

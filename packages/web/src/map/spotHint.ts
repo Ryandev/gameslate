@@ -59,7 +59,7 @@ function ownText(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
     if (needsText) {
         return `Needs: ${needsText}. Ask AI for how to reach it, or Mark route to highlight it.`;
     }
-    return cardContext(ctx.pinCategories, lm);
+    return cardText(ctx.pinCategories, lm);
 }
 
 /** The fallback first-tier text for a pin no registry hint covers, by what kind of pin it is. */
@@ -102,7 +102,10 @@ function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | un
     const place = done.auto && isDonePlace(lm, done, ctx.pinCategories);
     if (done.auto && !place) {
         const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
-        return `${lm.label} is already ${word} in your live game progress.`;
+        const done = `${lm.label} is already ${word} in your live game progress.`;
+        /* MAP-192: found, so what it held (its context, as the level gives it) follows */
+        const held = cardText(ctx.pinCategories, lm);
+        return held ? `${done} ${held}` : done;
     }
     if (done.manual) {
         return `You marked ${lm.label} as done. Tap "Mark uncollected" below if you still need it.`;
@@ -200,7 +203,9 @@ export function spotQuestion(q: SpotQuestion): string {
     if (lm.kind === 'npc') {
         return `What is ${promptPinLabel(lm)}'s quest, schedule, or role here in ${locationTitle} given my current progress?`;
     }
-    if (lm.context) return contextQuestion(lm, lm.context, locationTitle, q);
+    /* SPOILERS-45: the pin as the level gives it, so a `holds` line here is one it may say */
+    const facts = [lm.context, lm.holds].filter(t => t !== undefined && t !== '').join(' ');
+    if (facts) return contextQuestion(lm, facts, locationTitle, q);
     if (!note) return `How do I reach ${lm.label} from where I am right now?`;
     const needs = formatNeeds(note.needs);
     const needsHint = needs
@@ -234,6 +239,17 @@ function cardContext(
     if (!categories) return undefined;
     const sentences = categories.find(c => c.id === lm.category)?.cardSentences;
     return sentences === undefined ? lm.context : firstSentences(lm.context, sentences);
+}
+
+/* SPOILERS-45: the pin's context, then its `holds` line when the level gives it (the pin reaches
+ * the card as the level draws it). Like the context, a categorised pin's line waits for its pack. */
+function cardText(
+    categories: readonly PinCategory[] | undefined,
+    lm: MapLandmark,
+): string | undefined {
+    const holds = lm.category !== undefined && !categories ? undefined : lm.holds;
+    const text = [cardContext(categories, lm), holds].filter(t => t !== undefined && t !== '');
+    return text.length > 0 ? text.join(' ') : undefined;
 }
 
 /* A sentence ends at `.`, `?` or `!` before a space or the end, so "5.5 m" stays whole. */

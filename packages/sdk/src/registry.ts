@@ -77,6 +77,12 @@ export const LandmarkSchema = z.object({
     /** What the pack knows about this spot, for the AI and the spot card: which one it is among
      * similar pins, where it is relative to other pins, how it's reached (plain sentences). */
     context: z.string().optional(),
+    /** a line of the pin apart from its `context`, held back (what a sealed chest holds): shown, and
+     * given to the AI, once the pin is found, its `holdsRevealWhen` holds, or the player reveals
+     * it (SPOILERS-45, sdk 0.36.0) */
+    holds: z.string().optional(),
+    /** `holds` is safe to show before the pin is found once this holds (SPOILERS-45, sdk 0.36.0) */
+    holdsRevealWhen: ConditionSchema.optional(),
     chestFlag: retiredPinField('chestFlag'),
     gsFlag: retiredPinField('gsFlag'),
 });
