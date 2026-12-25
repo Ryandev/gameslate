@@ -17,7 +17,7 @@ import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
 import { hasMaps } from '../assets/job-format.js';
-import { applyJobEvent } from './job-status.js';
+import { applyJobEvent, endRunningFields } from './job-status.js';
 import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
@@ -293,6 +293,7 @@ export class PluginControl {
         status.earlierMaps = hasMaps(spec.outDir);
         /* beside a running game, the build takes one thread's half (MAP-86) */
         if (how === 'launch' || this.liveLocation(gameId) !== null) spec.gentle = true;
+        status.gentle = spec.gentle;
         void this.runJob(job, game.downloads, spec)
             .catch((e: unknown) => {
                 /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
@@ -327,8 +328,7 @@ export class PluginControl {
             { onEvent: e => this.onEvent(status, e), log: this.opts.log },
         );
         const result = await job.running.done;
-        delete status.current;
-        delete status.building;
+        endRunningFields(status);
         /* a run that built nothing may still rewrite the locations (a dropped asset's leave), or
          * record the code that built the maps (all up to date, after an older record) */
         if (result.built > 0 || mapsShown(spec.outDir) !== shownBefore)

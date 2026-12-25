@@ -22,7 +22,7 @@ import {
     waitsForParts,
     type Held,
 } from '@gameslate/sdk/assets-core';
-import { rest, restMs } from './job-rest.js';
+import { rest, restMs, restPacer } from './job-rest.js';
 import { failureLine, hasMaps, partsToRedo } from './job-format.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
@@ -80,6 +80,8 @@ export type JobEvent =
     | { kind: 'listed'; total: number; notes: string[] }
     /* a builder took it: several run at once across builder threads */
     | { kind: 'started'; id: string; label: string }
+    /* a gentle builder is resting between parts (MAP-321); the next `started` ends it */
+    | { kind: 'resting' }
     /* `locations`: the places whose maps this part has just written into the index (MAP-52) */
     | {
           kind: 'built';
@@ -180,6 +182,7 @@ function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string)
 
 /* builds stale assets off a shared queue until it's empty or the run is cancelled */
 async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder): Promise<void> {
+    const nextRest = restPacer(run.job.gentle === true);
     for (let asset = queue.shift(); asset; asset = queue.shift()) {
         if (run.hooks.isCancelled()) {
             run.result.cancelled = true;
@@ -197,10 +200,10 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
         }
         if (!builder.isAlive()) return;
         /* a build beside a running game takes half the thread's time: Node sets no priority for
-         * one thread, so it rests as long as each part took */
-        await rest(restMs(run.job.gentle === true, queue.length, monotonicMs() - began), () =>
-            run.hooks.isCancelled(),
-        );
+         * one thread, so it rests as long as each part took, in rests of a few seconds (MAP-322) */
+        const restFor = nextRest(queue.length, monotonicMs() - began);
+        if (restFor > 0) run.hooks.onEvent({ kind: 'resting' });
+        await rest(restFor, () => run.hooks.isCancelled());
     }
 }
 
@@ -217,6 +220,9 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         }
         written = run.writer.write(built.outputs, built.binaries);
         run.stamps.built(asset.id, written);
+        /* with the part, not at the run's end: a killed process keeps the parts it stored (MAP-323) */
+        /* with the part, not at the run's end: a killed process keeps the parts it stored (MAP-323) */
+        run.stamps.save();
         for (const id of written.index.locations) run.current.add(id);
     } catch (e) {
         /* Recovered: a failed write is recorded against the asset (fail) and the caller is told
