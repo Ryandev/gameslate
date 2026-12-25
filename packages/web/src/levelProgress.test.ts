@@ -34,12 +34,45 @@ describe('levelProgressFor (MAP-123)', () => {
         expect(levelProgressFor(noLevel, state({ next: 9 }))?.text).toBe('9 to the next level');
     });
 
-    it('at the cap, text only', () => {
-        expect(levelProgressFor(names, state({ next: 0, step: 400, lv: 99 }))).toEqual({
-            toNext: 0,
-            text: 'Level 99, top level',
-            fill: null,
-        });
+    it.each([
+        [
+            'step present: next level ready, full bar',
+            names,
+            { next: 0, step: 400, lv: 13 },
+            { text: 'Ready for level 14', fill: 1 },
+        ],
+        [
+            'step value 0 still counts as present',
+            names,
+            { next: 0, step: 0, lv: 13 },
+            { text: 'Ready for level 14', fill: 1 },
+        ],
+        [
+            'no level counter',
+            { levelProgress: { toNext: 'next', step: 'step' } },
+            { next: 0, step: 400 },
+            { text: 'Ready for the next level', fill: 1 },
+        ],
+        [
+            'step unread: the cap',
+            names,
+            { next: 0, lv: 99 },
+            { text: 'Level 99, top level', fill: null },
+        ],
+        [
+            'step not named: the cap',
+            { levelProgress: { toNext: 'next', level: 'lv' } },
+            { next: 0, step: 400, lv: 99 },
+            { text: 'Level 99, top level', fill: null },
+        ],
+        [
+            'cap with no level counter',
+            { levelProgress: { toNext: 'next', step: 'step' } },
+            { next: 0 },
+            { text: 'Top level', fill: null },
+        ],
+    ])('MAP-123: toNext 0, %s', (_why, cat, counters, view) => {
+        expect(levelProgressFor(cat, state(counters))).toEqual({ toNext: 0, ...view });
     });
 
     it('shows an amount past the step as read, the bar held at its ends', () => {
