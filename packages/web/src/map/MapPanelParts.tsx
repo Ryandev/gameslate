@@ -1,8 +1,7 @@
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
 import { useBaseMap } from './useBaseMap.js';
-import { actorLabelToSlug, guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
-import { findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
+import { guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
 import { IconClose } from '../icons.js';
 import { RevealButton } from '../widgets/Spoilers.js';
 import type { FloorChange, NavMap } from '../nav/navMap.js';
@@ -19,6 +18,7 @@ import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
+import { actorFor, enemyBarsFor } from './cardActor.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
 import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
@@ -163,21 +163,6 @@ function heldContextFor(
         : null;
 }
 
-/* MAP-20: an enemy's or actor's facts, for the card of its live dot or its pin; QUEST-11 its picture */
-function actorFor(spotCard: NonNullable<MapPopovers['spotCard']>, p: MapPartProps['p']) {
-    const lm = spotCard.payload.landmark;
-    const facts = findActorFacts(p.actorNotes ?? null, lm);
-    const pictureSrc = makeActorPictureSrc(
-        p.gameId,
-        p.localActors,
-        p.localImageExt,
-        p.localAssetsRev,
-    );
-    return lm && facts
-        ? { key: actorLabelToSlug(lm.label), facts, picture: pictureSrc(facts.picture) }
-        : null;
-}
-
 /** The nudge card, the note editor, or a pin's spot card: at most one shows. */
 export function MapPopoverLayer({
     p,
@@ -226,11 +211,12 @@ export function MapPopoverLayer({
                 <SpotPopover
                     spotCard={spotCard}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
-                    actor={actorFor(spotCard, p)}
+                    actor={actorFor(spotCard.payload.landmark, p)}
                     setSpotCard={pop.setSpotCard}
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
+                    enemyBars={enemyBarsFor(p)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
                     pinCategories={p.pinCategories}

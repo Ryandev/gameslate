@@ -602,7 +602,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
   and, where the pack knows it, the full amount; and a flag saying it is a boss. A pack that
   gives neither reads as before, and a change in what is left reaches the phone though the enemy
-  stood still. The Map draws the bar under the pin (MAP-120) and the boss bar (MAP-121). _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+  stood still. The Map draws the bar under the enemy's name (MAP-301). _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
 - **MAP-191** A live enemy or NPC that stands still still reaches the phone when its map cell, its
   name or which way it faces changes, or when it gains or loses one: a pack that sends a `cell`
   without a `roomId` has the Map show or hide it by the new cell (MAP-150), and a renamed one is
@@ -645,7 +645,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-152** An actor MAP-151 keeps off the Map is named nowhere else either: not in what the
   chat is told (its enemy list and the NPCs among its pins), and not as a button a reply offers.
   (Live actors have no spot card or chip of their own.) _(#484)_
-- **MAP-153** The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
+- **MAP-153** _(the boss bar is gone, MAP-300; the rest holds)_ The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
   the Map gets no named bar, as it gets no marker, and the level bar (MAP-123) stays where it is
   out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
   by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
@@ -655,23 +655,23 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
   state that breaks this is refused where it is read. A boss that gains or loses its position
   counts as a change. _(#501)_
-- **MAP-231** A boss with no position that is in its fight (MAP-121) gets its named bar as any
+- **MAP-231** _(replaced by MAP-300: no named bar for any boss)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
   boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
   as any boss does, so a boss in a cell the level hides has no bar and is not named. _(#501)_
-- **MAP-232** An enemy with no position has no marker, no hurt bar (MAP-120) under one, is on no
+- **MAP-232** An enemy with no position has no marker, no bar (MAP-301) under one, is on no
   floor, and covers no room (so a static pin of its room is not hidden by it). The chat is
   still told its name as any live enemy's (MAP-152 aside), and no position. _(#501)_
-- **MAP-120** A live enemy that has been hurt, one whose full amount the pack gives and whose
+- **MAP-120** _(replaced by MAP-301: the bar is drawn at full health too)_ A live enemy that has been hurt, one whose full amount the pack gives and whose
   amount left is below it, has a thin bar under its pin, filled by left / full (never past
   either end). An enemy at full health, or with no full amount, or no health at all, has none.
   _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
-- **MAP-121** While a live boss has its health (the pack's `boss`), the Map shows a bar along
+- **MAP-121** _(replaced by MAP-300: no bar along the top)_ While a live boss has its health (the pack's `boss`), the Map shows a bar along
   its top with the boss's name, its amount left and the full amount where known, large enough to
   read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
   high), a boss on one row (name, bar, amount), the amounts with a thousands separator
   ("8,450 / 12,000"). With no full amount the amount left is text with no fill. A boss with no health, or an
   enemy that is not a boss, has none. _(#458)_
-- **MAP-122** The boss bar names the boss as the pack labels it (the pin's label), at every
+- **MAP-122** _(replaced by MAP-300)_ The boss bar names the boss as the pack labels it (the pin's label), at every
   spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
   2026-12-24)_
 - **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
@@ -690,8 +690,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
   cell. A pin naming no cell is never one. The loader still accepts it. _(#382, a gap in #379)_
 - **MAP-194** Map Options has a "Health bars" switch, under "Map view" (MAP-33), on until turned
-  off and saved on the device like the others. Off, the small bar under a hurt enemy (MAP-120)
-  and the boss bars along the top (MAP-121) are not drawn; nothing else changes: the enemies stay
+  off and saved on the device like the others. Off, the small bar under an enemy's name (MAP-120, MAP-301)
+  the boss bars along the top (MAP-121, gone with MAP-300) and the bar in a tapped enemy's card (MAP-303) are not drawn; nothing else changes: the enemies stay
   on the Map (MAP-33's "Enemies" turns them) and the chat's facts are as before. The row is
   offered only while a live enemy carries `health`. _(#522, the maintainer, 2026-12-25: "the
   health bars I assume is a toggle under the map settings?")_
@@ -699,7 +699,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
   ITEMS-55, is as before). The row is offered only where the pack names `levelProgress`
   (MAP-116). _(#522)_
-- **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
+- **MAP-130** The Map's bars (the level bar, MAP-123; a boss's, MAP-121, is gone with MAP-300) sit in the top bar's own column, under the area
   name and the floor and tool buttons, never over them: the area name first, then each boss on a
   row of its own with a small gap between two, then the level bar. No bar lies over the area name
   or another bar, and what a bar says is not cut off, on a phone (390 px) and a tablet (1180 x
@@ -707,6 +707,40 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+
+### Enemy health on the label, not pinned (#553)
+
+- **MAP-300** The Map draws no bar along its top for an enemy or a boss: a boss in its fight has
+  no named row (MAP-121, MAP-122, MAP-231 draw none), whatever its health. The player's own level
+  bar (MAP-123) stays where it is. _(#553, the maintainer, 2026-12-25: "I dont know if i want the
+  health bars pinned")_
+- **MAP-301** A live enemy whose health left and full amount are both known (the full amount above
+  0) has a small bar right under its name, in the same label, whenever it is on the Map, not only
+  after a hit: a full bar for an enemy at full health, filled by left / full (never past either
+  end). With no full amount, no health, or an NPC, none. Where the Map hides the name for room
+  (MAP-31's label pass, or the overview zoom), the bar is drawn under the pin instead. The bar says
+  no name: it is hidden from assistive technology, and an enemy the level holds back (MAP-151) or
+  whose name the pack gives as "?" shows the bar under that "?", leaking nothing. _(#553)_
+- **MAP-302** The bar is at least 6 px high, 28 px or more wide, with a dark edge, and the bar under
+  a pin (where the name is hidden) is drawn over the other pins, the pin groups' numbers and the
+  player's arrow, as an element of its own after the pin: the pin itself stays at its old level,
+  under the arrow, so a hurt enemy beside the player never hides the arrow. A boss's bar is over
+  the rest by the order they are drawn in: no class or value in the markup names a boss, since a
+  "?" would show it. The empty part is dark, never bright; the filled part is bright while the enemy
+  is hurt and quieter, still visible (3:1 against the empty part), at a full bar; a light line
+  outside the dark edge sets the bar off any ground. _(#553; settles #491)_
+- **MAP-303** Tapping a live enemy that has health and a full amount, the card shows its bar with
+  the numbers ("10 / 18"), kept as the game reports them while the card is open: each new state
+  moves it (the host's samples come about every 200 ms). The card follows the enemy by its id and
+  its name: once the enemy has left the state, or the id comes back under another name (a game
+  reuses its slots), the card keeps its last reading and follows nothing more. A reading of 0
+  empties the bar and says "Defeated"; an enemy gone with no reading of 0 says "Defeated or out of
+  sight", for the core cannot tell a kill from leaving the room (a game may drop an enemy at 0
+  without ever reporting it). The card stays open. It follows the enemies the Map draws (MAP-151):
+  one the level holds back has no bar there. A name held back as "?" has its bar and no numbers or
+  amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
+- **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
+  (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
 
 ### Secret cells (#412)
 

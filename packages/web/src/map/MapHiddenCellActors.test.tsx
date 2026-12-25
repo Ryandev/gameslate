@@ -83,7 +83,7 @@ describe('MAP-151: the Map draws a live actor by its cell', () => {
     });
 });
 
-describe('MAP-153: the boss bar follows MAP-151', () => {
+describe('MAP-153, MAP-300: no boss bar along the top, whatever its cell; the level bar stays', () => {
     const bossIn = (cell: string, health = { left: 900, full: 900 }) =>
         actor('boss', { label: 'Dracula', boss: true, cell, health });
     const bars = (level: SpoilerLevel, enemies: EnemyActor[]) => {
@@ -99,8 +99,6 @@ describe('MAP-153: the boss bar follows MAP-151', () => {
                             levelProgress: { toNext: 'next', step: 'step', level: 'lv' },
                         }).catalogue,
                         gameState,
-                        actorNotes: null,
-                        mapConfig: cellMap([], ['a', 'b']),
                     }}
                 />,
                 scopeAt(level, { state: gameState }),
@@ -109,43 +107,14 @@ describe('MAP-153: the boss bar follows MAP-151', () => {
         return r.container;
     };
 
-    it('gives a full-health boss in a cell not explored no bar, and the level bar stays', () => {
-        const c = bars('found', [bossIn('b')]);
-        expect(c.querySelector('.boss-bar')).toBeNull();
-        expect(c.querySelector('.level-bar')).not.toBeNull();
-    });
-
-    it('gives one a bar when explored, hurt, or at the other two levels', () => {
-        expect(bars('found', [bossIn('a')]).querySelector('.boss-bar')).not.toBeNull();
-        expect(
-            bars('found', [bossIn('b', { left: 5, full: 900 })]).querySelector('.boss-bar'),
-        ).not.toBeNull();
-        for (const level of ['left', 'all'] as const)
-            expect(bars(level, [bossIn('b')]).querySelector('.boss-bar')).not.toBeNull();
-    });
-
-    /* MAP-231: a boss that has no position follows its cell like any boss */
-    const floating = (cell: string, health = { left: 900, full: 900 }): EnemyActor => ({
-        id: 'boss',
-        label: 'Dracula',
-        boss: true,
-        cell,
-        health,
-    });
-
-    it('MAP-231: a boss with no position in a hidden cell has no bar, and is not named', () => {
-        const c = bars('found', [floating('b')]);
-        expect(c.querySelector('.boss-bar')).toBeNull();
-        expect(c.textContent).not.toContain('Dracula');
-    });
-
-    it('MAP-231: a boss with no position gets its named bar when explored or hurt', () => {
-        expect(bars('found', [floating('a')]).querySelector('.boss-bar-name')?.textContent).toBe(
-            'Dracula',
-        );
-        expect(
-            bars('found', [floating('b', { left: 5, full: 900 })]).querySelector('.boss-bar'),
-        ).not.toBeNull();
+    it('draws no named row for a boss in an explored, hidden or hurt state, nor names it', () => {
+        for (const level of ['found', 'left', 'all'] as const)
+            for (const cell of ['a', 'b']) {
+                const c = bars(level, [bossIn(cell), bossIn(cell, { left: 5, full: 900 })]);
+                expect(c.querySelector('.boss-bar, .boss-bars')).toBeNull();
+                expect(c.textContent).not.toContain('Dracula');
+                expect(c.querySelector('.level-bar')).not.toBeNull();
+            }
     });
 });
 
