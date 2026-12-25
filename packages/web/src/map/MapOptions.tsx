@@ -11,12 +11,7 @@ type MapOptionKey = {
     [K in keyof MapOptions]-?: MapOptions[K] extends boolean | undefined ? K : never;
 }[keyof MapOptions];
 /* On unless switched off: these default to on for devices that never saved them. */
-const DEFAULT_ON = new Set<MapOptionKey>([
-    'enable3dGestures',
-    'showPlaceNames',
-    'showHealthBars',
-    'showLevelBar',
-]);
+const DEFAULT_ON = new Set<MapOptionKey>(['enable3dGestures', 'showPlaceNames', 'showHealthBars']);
 type OptionRow = readonly [MapOptionKey, string];
 /* MAP-33: the switches for how the map is drawn, apart from which pins show */
 const AREA_NAMES_ROW: OptionRow = ['showPlaceNames', 'Area names'];
@@ -107,7 +102,13 @@ function OptionRows(props: {
                 key={key}
                 label={label}
                 on={checked}
-                onToggle={() => props.onChange({ ...options, [key]: !checked })}
+                onToggle={() =>
+                    props.onChange({
+                        ...options,
+                        [key]: !checked,
+                        ...(key === 'showLevelBar' ? { levelBarChosen: true } : {}),
+                    })
+                }
             />
         );
     });

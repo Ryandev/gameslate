@@ -29,7 +29,7 @@ const floors = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), levelAbo
 
 export function bars(variant) {
     const state = gameState(variant.bosses === 0 ? [] : variant.bosses === 1 ? bosses.slice(0, 1) : bosses);
-    const p = { catalogue: variant.level ? catalogue : { }, gameState: state, actorNotes: null, mapConfig: oneLayerMap([]) };
+    const p = { catalogue: variant.level ? catalogue : { }, gameState: state, actorNotes: null, mapConfig: oneLayerMap([]), mapOptions: { showLevelBar: true } };
     return renderToStaticMarkup(
         <div className="fm-map-panel"><div className="map-stage">
             <MapTopBar floors={variant.floors ? floors : []} activeFloorId="a" onSelectFloor={noop}

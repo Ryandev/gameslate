@@ -182,6 +182,7 @@ describe('no pinned bar (MAP-300)', () => {
                         p={{
                             catalogue,
                             gameState: state({ counters, enemies: [boss] }),
+                            mapOptions: { showLevelBar: true },
                         }}
                     />,
                     scopeAt('all'),
