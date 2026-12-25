@@ -65,7 +65,7 @@ export function PadRow({ label, state, onTap }: Props) {
             onClick={onTap}
         >
             <span className="pad-row-glyph">
-                <PadGlyph button={label.anchor} />
+                {label.buttons[0] && <PadGlyph button={label.buttons[0]} />}
             </span>
             <span className="pad-row-words">
                 <Words label={label} />

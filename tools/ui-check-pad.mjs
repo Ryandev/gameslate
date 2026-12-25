@@ -19,7 +19,22 @@ const SIZES = [
 ];
 
 const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
-const segCross = (a, b, c, d) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+const within = (p, a, b) =>
+    Math.min(a[0], b[0]) <= p[0] &&
+    p[0] <= Math.max(a[0], b[0]) &&
+    Math.min(a[1], b[1]) <= p[1] &&
+    p[1] <= Math.max(a[1], b[1]);
+/* whether two segments meet: crossing, touching, or lying along each other */
+function segCross(a, b, c, d) {
+    const [o1, o2, o3, o4] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)];
+    if (o1 !== o2 && o3 !== o4) return true;
+    return (
+        (o1 === 0 && within(c, a, b)) ||
+        (o2 === 0 && within(d, a, b)) ||
+        (o3 === 0 && within(a, c, d)) ||
+        (o4 === 0 && within(b, c, d))
+    );
+}
 const polyCross = (a, b) =>
     a.slice(1).some((q, i) => b.slice(1).some((u, j) => segCross(a[i], q, b[j], u)));
 const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -51,21 +66,30 @@ function lineInBox(line, b) {
         );
 }
 
-/**
- * What is wrong with one measured pad: `{ drawing, labels, rows, taps, lines: {key, points}[],
- * labelBoxes: {key, box}[], text: number[] (px), faded: {fg, bg} | null }`, boxes as {x, y, w, h}.
- */
-export function padPageProblems(m) {
+/** What is wrong with the lines: two along each other, one over a label or through a button. */
+function lineProblems(m) {
     const problems = [];
     m.lines.forEach((a, i) => {
         for (const b of m.lines.slice(i + 1))
             if (polyCross(a.points, b.points)) problems.push(`lines ${a.key} and ${b.key} cross`);
-        for (const l of m.labelBoxes) {
-            if (over(l.box, m.drawing)) problems.push(`label ${l.key} lies over the drawing`);
+        for (const l of m.labelBoxes)
             if (l.key !== a.key && lineInBox(a.points, l.box))
                 problems.push(`line ${a.key} lies over label ${l.key}`);
+        const [x, y] = a.points[0];
+        for (const b of m.buttons ?? []) {
+            /* the line's own button holds its start */
+            const own =
+                x >= b.box.x && x <= b.box.x + b.box.w && y >= b.box.y && y <= b.box.y + b.box.h;
+            if (!own && lineInBox(a.points, b.box))
+                problems.push(`line ${a.key} crosses button ${b.key}`);
         }
     });
+    return problems;
+}
+
+/** What is wrong with the sizes and inks: taps under 44 px, text under 14 px, labels under 4.5:1. */
+function sizeProblems(m) {
+    const problems = [];
     for (const [what, boxes] of [
         ['label', m.labels],
         ['row', m.rows],
@@ -78,16 +102,35 @@ export function padPageProblems(m) {
                 );
     for (const t of m.text)
         if (t < TEXT_MIN - 0.01) problems.push(`text of ${t.toFixed(1)} px (under ${TEXT_MIN})`);
-    if (m.faded && contrast(m.faded.fg, m.faded.bg) < TEXT_CONTRAST)
-        problems.push(
-            `a faded label is ${contrast(m.faded.fg, m.faded.bg).toFixed(2)}:1 (under ${TEXT_CONTRAST})`,
-        );
+    for (const [what, pair] of [
+        ['faded', m.faded],
+        ['lit', m.lit],
+    ])
+        if (pair && contrast(pair.fg, pair.bg) < TEXT_CONTRAST)
+            problems.push(
+                `a ${what} label is ${contrast(pair.fg, pair.bg).toFixed(2)}:1 (under ${TEXT_CONTRAST})`,
+            );
     return problems;
 }
 
+/**
+ * What is wrong with one measured pad: `{ drawing, labels, rows, taps, lines: {key, points}[],
+ * labelBoxes: {key, box}[], buttons: {key, box}[], text: number[] (px), faded, lit: {fg, bg} | null }`,
+ * boxes as {x, y, w, h}.
+ */
+export function padPageProblems(m) {
+    return [
+        ...m.labelBoxes
+            .filter(l => over(l.box, m.drawing))
+            .map(l => `label ${l.key} lies over the drawing`),
+        ...lineProblems(m),
+        ...sizeProblems(m),
+    ];
+}
+
 /** Measured in the page: the first pad, as padPageProblems takes it; null where none is drawn. */
-function measurePad() {
-    const board = document.querySelector('.pad-board');
+function measurePad(index) {
+    const board = document.querySelectorAll('.pad-board')[index];
     if (!board) return null;
     const box = el => {
         const r = el.getBoundingClientRect();
@@ -100,6 +143,9 @@ function measurePad() {
         ...board.querySelectorAll('.pad-label, .pad-label *, .pad-row, .pad-row *, .pad-box *'),
     ];
     const faded = board.querySelector('.pad-label.is-faded, .pad-row.is-faded');
+    const lit = board.querySelector(
+        '.pad-label.is-lit .pad-label-name, .pad-row.is-lit .pad-label-name',
+    );
     const backdrop = el => {
         for (let n = el; n; n = n.parentElement) {
             const c = window.getComputedStyle(n).backgroundColor;
@@ -129,10 +175,64 @@ function measurePad() {
                 t => Number(t.getAttribute('font-size')) * t.getScreenCTM().a,
             ),
         ],
+        buttons: [...svg.querySelectorAll('[data-button]')].map(b => ({
+            key: b.dataset.button,
+            box: box(b),
+        })),
         faded: faded ? { fg: window.getComputedStyle(faded).color, bg: backdrop(faded) } : null,
+        /* the lit label's own tint is under 16% of the accent: measured on the card behind it */
+        lit: lit
+            ? { fg: window.getComputedStyle(lit).color, bg: backdrop(lit.parentElement) }
+            : null,
     };
 }
 
+/* the games whose pages drew a pad at least once this run */
+const seenIn = new Set();
+
+/**
+ * The run's failures for a game whose pack names a pad and never drew one (a run over some games
+ * is excused): checkPad does nothing where no pad is drawn, so this is what makes it count.
+ */
+export function padUnseen(onlyGames, seen, wanted) {
+    if (onlyGames) return [];
+    return wanted
+        .filter(game => !seen.has(game))
+        .map(game => `ui-check-pad never saw a pad in ${game}, whose pack names one`);
+}
+
+/* The demo games whose packs name a pad. None yet: the packs are pinned (tools/demo-plugin) and the
+ * plugin repos add `pad` after #537 ships, so nothing measures a pad until one is listed here. */
+export const PAD_DEMO_GAMES = [];
+
+/** The run's failures for the games in PAD_DEMO_GAMES that never showed a pad. */
+export function padMissed(onlyGames) {
+    if (PAD_DEMO_GAMES.length === 0)
+        console.log(
+            'ui-check-pad: no demo pack names a pad yet, so no drawn pad was measured (Thinkpad TODO, #537)',
+        );
+    return padUnseen(onlyGames, seenIn, PAD_DEMO_GAMES);
+}
+
+/** One pad: each label or row tapped in turn, the page measured with its box open. */
+async function checkBoard(page, i, { game, engine, size, expect }) {
+    const board = page.locator('.pad-board').nth(i);
+    const taps = board.locator('.pad-label, .pad-row');
+    const n = await taps.count();
+    expect(game, n > 0, `${engine} ${size}: pad ${i + 1} has no label to tap`);
+    for (let t = 0; t < n; t++) {
+        /* one tapped: the box is open and the others are faded (PADREF-02) */
+        await taps.nth(t).click();
+        const open = await board.locator('.pad-box').count();
+        expect(game, open === 1, `${engine} ${size}: pad ${i + 1} tap ${t + 1}: no box`);
+        /* at 360 px no line is drawn: crossing is not measured there, only text and taps */
+        const m = await page.evaluate(measurePad, i);
+        for (const p of padPageProblems(m))
+            expect(game, false, `${engine} ${size} pad ${i + 1}: ${p}`);
+    }
+}
+
+/** Every pad on the Ref page, at each size. */
 export async function checkPad({ browser, engine, game, url, ready, expect }) {
     for (const [size, viewport] of SIZES) {
         const ctx = await browser.newContext({ viewport });
@@ -143,17 +243,10 @@ export async function checkPad({ browser, engine, game, url, ready, expect }) {
             await openPanel(page, 'Ref');
             const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
             while ((await heads.count()) > 0) await heads.first().click();
-            if ((await page.locator('.pad-board').count()) === 0) continue;
-            /* one tapped: the box is open and the others are faded (PADREF-02) */
-            const first = page.locator('.pad-label, .pad-row').first();
-            await first.click();
-            expect(
-                game,
-                (await page.locator('.pad-box').count()) === 1,
-                `${engine} ${size}: no box`,
-            );
-            const m = await page.evaluate(measurePad);
-            for (const p of padPageProblems(m)) expect(game, false, `${engine} ${size} pad: ${p}`);
+            const boards = await page.locator('.pad-board').count();
+            if (boards > 0) seenIn.add(game);
+            for (let i = 0; i < boards; i++)
+                await checkBoard(page, i, { game, engine, size, expect });
         } finally {
             await ctx.close();
         }

@@ -151,6 +151,9 @@ describe('PADREF-07: a use the spoiler level withholds is neither shown nor coun
         const view = (e: ReferenceEntry) => (e.id === 'secret' ? ('masked' as const) : 'shown');
         const r = board([...MOVES, hidden], { view });
         expect(label(r, 'B')?.textContent).toContain('+2 more');
+        /* what a screen reader is told leaves the hidden use out too */
+        expect(label(r, 'B')?.getAttribute('aria-label')).toBe('B: Attack, 3 uses');
+        expect(r.container.innerHTML).not.toContain('Spin');
         expect(label(r, 'start')).toBeNull();
         tap(r, '[data-label="B"]');
         expect(box(r)?.textContent).not.toContain('Spin');
@@ -161,8 +164,31 @@ describe('PADREF-07: a use the spoiler level withholds is neither shown nor coun
         const hidden = entry('secret', [row('Dash', ['start'])]);
         const r = board([hidden], { view: () => 'shown' });
         expect(label(r, 'start')?.textContent).toContain('Dash');
-        const r2 = board([hidden], { view: () => 'withheld' });
-        expect(label(r2, 'Start')).toBeNull();
+        /* hidden among shown rows (the board stays): the button is off the pad */
+        const r2 = board([MOVES[0] as ReferenceEntry, hidden], {
+            view: e => (e.id === 'secret' ? 'withheld' : 'shown'),
+        });
+        expect(label(r2, 'B')).not.toBeNull();
+        expect(label(r2, 'start')).toBeNull();
+        expect(r2.container.querySelector('[data-tap="start"]')).toBeNull();
+        expect(r2.container.innerHTML).not.toContain('Dash');
+    });
+
+    it('PADREF-08: a set the level withholds has no switch button, no title and no faint pad', () => {
+        const day = entry('day', [row('Boost', ['Circle'])], { pad: 'ps' });
+        const night = entry('night', [row('Claw', ['Cross'])], { pad: 'ps' });
+        const gated = (e: ReferenceEntry) => (e.id === 'night' ? ('masked' as const) : 'shown');
+        const r = board([day, night], { pad: undefined, view: gated });
+        expect(r.container.querySelector('.pad-switch')).toBeNull();
+        expect(r.container.innerHTML).not.toContain('Title night');
+        expect(r.container.innerHTML).not.toContain('Claw');
+        expect(label(r, 'Circle')?.textContent).toContain('Boost');
+        /* all withheld: no pad at all, not one with every button faint */
+        const none = board([day, night], { pad: undefined, view: () => 'withheld' });
+        expect(none.container.innerHTML).toBe('');
+        /* a set shown again brings its switch back */
+        const both = board([day, night], { pad: undefined });
+        expect(both.container.querySelector('.pad-switch')).not.toBeNull();
     });
 });
 
@@ -266,5 +292,20 @@ describe('PADREF-28: buttons pressed together read "L1 + R1", not "L1 while hold
         expect(conditionOf('ps', use({ when: ['held'] }))).toBe('Holding R1');
         expect(conditionOf('ps', use({ with: [], buttons: ['L1', 'R1'] }))).toBe('L1 or R1');
         expect(conditionOf('ps', use({ with: [] }))).toBe('By itself');
+    });
+});
+
+describe('PADREF-11: the drawing is valid React SVG', () => {
+    it('renders every pad without a React warning (no hyphenated attributes)', () => {
+        const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            for (const pad of ['n64', 'ps', 'xbox', 'gamecube', 'dreamcast']) {
+                board([entry('e', [row('Go', ['A'])])], { pad });
+                board([entry('e', [row('Go', ['A'])])], { pad, width: PHONE });
+            }
+            expect(warn.mock.calls).toEqual([]);
+        } finally {
+            warn.mockRestore();
+        }
     });
 });

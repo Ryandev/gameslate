@@ -12,7 +12,7 @@ import { PadDrawing } from './PadDrawing.js';
 import { PadLabelButton, PadRow } from './PadLabelButtons.js';
 import { PadUseBox } from './PadUseBox.js';
 import { padLabels } from './padLabels.js';
-import { WIDE_MIN, padLayout } from './padLayout.js';
+import { figureWidth, padLayout } from './padLayout.js';
 import { useMeasuredWidth } from './useMeasuredWidth.js';
 
 /* A Ref section's pad (docs/specs/pad-ref.md, #537): the drawing, the box of what a tapped button
@@ -95,7 +95,13 @@ function SetView({ set, view, width }: { set: PadSet; view: BoardProps['view']; 
 
 /** The pad of a section, or nothing where it names none (PADREF-18, PADREF-25). */
 export function PadBoard({ section, view, width }: BoardProps) {
-    const sets = padSets(section);
+    /* a set the level withholds (its own entry, or all its rows) is no set: no switch for it,
+     * no title, and no pad drawn with every button faint (PADREF-07, PADREF-08) */
+    const sets = padSets(section).filter(
+        s =>
+            padUses(s.pad, s.entries, view).uses.length > 0 &&
+            section.entries.every(e => e.id !== s.id || view(e) === 'shown'),
+    );
     const [setId, setSetId] = useState<string | null>(null);
     const [measureRef, measured] = useMeasuredWidth<HTMLDivElement>();
     const set = sets.find(s => s.id === setId) ?? sets[0];
@@ -119,12 +125,7 @@ export function PadBoard({ section, view, width }: BoardProps) {
                     ))}
                 </div>
             )}
-            <SetView
-                key={set.id}
-                set={set}
-                view={view}
-                width={width ?? (w >= WIDE_MIN ? w : w + 2 * BLEED)}
-            />
+            <SetView key={set.id} set={set} view={view} width={width ?? figureWidth(w, BLEED)} />
         </div>
     );
 }

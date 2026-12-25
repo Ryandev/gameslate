@@ -21,6 +21,8 @@ export const TAP_MIN = 44;
 /** the least a label's text is, px (PADREF-05) */
 export const TEXT_MIN = 14;
 export const SIDE_W = 190;
+/** the width every pad's units are drawn in (its viewBox is 400 wide) */
+export const PAD_UNITS = 400;
 /** the gap between a label column and its line's end */
 const COL_GAP = 28;
 const LABEL_H = 88;
@@ -219,7 +221,7 @@ function placeSide(f: Frame, side: 'left' | 'right', col: readonly PadLabel[]) {
  */
 export function padLayout(pad: PadId, labels: readonly PadLabel[], width: number): PadLayout {
     const p = PADS[pad];
-    const [, vy = 0, vw = 400, vh = 0] = p.viewBox.split(' ').map(Number);
+    const [, vy = 0, vw = PAD_UNITS, vh = 0] = p.viewBox.split(' ').map(Number);
     const wide = width >= WIDE_MIN;
     const drawW = Math.min(wide ? width - SIDE_W * 2 : width, vw);
     const scale = drawW / vw;
@@ -260,4 +262,13 @@ export function padLayout(pad: PadId, labels: readonly PadLabel[], width: number
         ],
         taps,
     };
+}
+
+/**
+ * The drawing's width for a card `card` px wide: the card's own width where it is wide enough for
+ * the labelled drawing, else a little more (a phone's pad crosses the card's padding) but never
+ * enough to turn a narrow card wide.
+ */
+export function figureWidth(card: number, bleed: number): number {
+    return card >= WIDE_MIN ? card : Math.min(card + 2 * bleed, WIDE_MIN - 1);
 }
