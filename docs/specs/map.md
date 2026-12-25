@@ -833,13 +833,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   after the tabs of the player's own place: its floors (Local map, Whole map), or with a single
   floor, one tab named for the player's place. The place's own floors are not offered: it opens on
   the floor that holds the pin. The tab's name is the place's name once: the name plate under the
-  tabs is not drawn. Each tab is a 44 px target. As with floors (MAP-16), where the tabs, the
+  tabs is not drawn, but its room is kept. The top bar keeps its height when the place's tab is
+  added (nothing under it moves): the tabs are a floor button's height, each a 44 px touch target. As with floors (MAP-16), where the tabs, the
   place's among them, don't fit one line the whole set is one dropdown, showing the place and
   listing every name in full: never a wrapped row. There is no Back button. It draws no player
   marker, no walked trail and no route or waypoint. Showing another place replaces the tab,
   never two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
 - **MAP-311** Picking a tab of the player's own place ends the visit: the tab goes, the Map is the
   player's own place on the floor picked, and Follow as it was before "Show on map" (on if it was
-  on, off if it was off). So does Follow (the control), and leaving the Map for another panel:
+  on, off if it was off). Tapping Follow (the control) ends it too, and turns Follow on, as a tap
+  does at any other time. So does leaving the Map for another panel (Follow as it was):
   coming back opens on the player's own place as usual, Local map. A new game clears it.
   _(#565 item 4)_

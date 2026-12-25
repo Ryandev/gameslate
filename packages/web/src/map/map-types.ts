@@ -135,7 +135,7 @@ export interface MapPanelProps {
     /** the place shown, named in the map's corner */
     place: Place;
     /** MAP-310: set while the map shows a place the player isn't in: where they are, and the way back */
-    viewing?: { hereName: string; onBack: () => void; layerId?: string };
+    viewing?: { hereName: string; onFollow: () => void; layerId?: string };
     /** MAP-311: `now` is kept as whether Follow is on (while the player's own place shows); `resume`, when set on arrival, turns it on once */
     followMemo?: {
         now: { current: boolean };

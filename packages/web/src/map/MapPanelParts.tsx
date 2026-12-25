@@ -394,7 +394,7 @@ export function MapBottomBar({
                 mode={base.mode}
                 onChangeMode={mapMode => p.onChangeMapOptions(withMapMode(p.mapOptions, mapMode))}
                 follow={hudState.follow}
-                onToggleFollow={p.viewing ? p.viewing.onBack : camera.toggleFollow}
+                onToggleFollow={p.viewing ? p.viewing.onFollow : camera.toggleFollow}
                 zoomPct={hudState.zoomPct}
                 onResetView={camera.resetView}
             />

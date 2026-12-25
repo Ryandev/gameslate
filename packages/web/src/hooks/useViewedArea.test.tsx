@@ -91,11 +91,21 @@ describe('useViewedArea', () => {
     it('MAP-311: the way back forgets the area, clears the highlight and hands back the Follow it found', () => {
         const { d, setViewedArea, showSpotlight } = deps();
         const { result } = renderHook(() => useViewedArea(d));
-        result.current?.viewing?.onBack();
+        result.current?.place?.viewed?.onPick('');
         expect(setViewedArea).toHaveBeenCalledWith(null);
         expect(showSpotlight).toHaveBeenCalledWith(null);
         expect(d.resumeFollow.current).toBe(true);
         expect(d.resumeLayer.current).toBeNull();
+    });
+
+    it('MAP-311: Follow ends the visit with Follow on, though it was off before', () => {
+        const { d, setViewedArea } = deps({
+            viewedArea: { gameId: 'g', locationId: 'lab', wasFollowing: false },
+        });
+        const { result } = renderHook(() => useViewedArea(d));
+        result.current?.viewing?.onFollow();
+        expect(setViewedArea).toHaveBeenCalledWith(null);
+        expect(d.resumeFollow.current).toBe(true);
     });
 });
 

@@ -69,8 +69,8 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             floors.length > 1
                 ? floors.map((f, i) => ({ id: f.id, label: labels[i] ?? f.name }))
                 : [{ id: '', label: d.hereName }];
-        const leave = (floorId: string) => {
-            resumeFollow.current = wasFollowing;
+        const leave = (floorId: string, follow = wasFollowing) => {
+            resumeFollow.current = follow;
             resumeLayer.current = floorId || null;
             setViewedArea(null);
             showSpotlight(null);
@@ -97,7 +97,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             customPinsForLocation: [],
             activeObjectives: objectives,
             activeObjectiveIds: new Set(objectives.map(o => o.id)),
-            viewing: { hereName: d.hereName, onBack: () => leave(''), layerId },
+            viewing: { hereName: d.hereName, onFollow: () => leave('', true), layerId },
         };
     }, [
         id,

@@ -59,6 +59,7 @@ function measure() {
         statusBars: one('.map-status-bars'),
         bossRows,
         level: one('.level-bar'),
+        barH: one('.map-bar-top')?.h ?? null,
         select: one('.map-floors .fl-select'),
         options: [...document.querySelectorAll('.map-floors .fl-select option')].map(
             o => o.textContent,
@@ -69,8 +70,14 @@ function measure() {
         tabs: [...document.querySelectorAll('.seg-viewed [role=tab]')].map(el => ({
             ...box(el),
             selected: el.getAttribute('aria-selected') === 'true',
+            /* a touch up to 44 px from the tab's middle, above and below, lands on the tab */
+            hit: [-1, 1].map(side => {
+                const r = el.getBoundingClientRect();
+                const at = r.top + r.height / 2 + side * 21;
+                return document.elementFromPoint(r.left + r.width / 2, at) === el;
+            }),
         })),
-        plate: one('.map-place-caption'),
+        plate: one('.map-place-caption:not(.is-ghost)'),
         backButton: one('.map-viewing'),
         levelText: one('.level-bar-text'),
     };
@@ -91,7 +98,12 @@ const inside = (inner, outer) =>
  * when they fit, else one dropdown on the place listing them all in full (no wrapped row, no cut
  * name in the list); never over the tools or out of the Map; no name plate repeats the name and
  * no Back button is drawn */
-function judgeViewed(label, m, name, fail) {
+function judgeViewed(label, m, { name, plainBarH }, fail) {
+    /* the bar keeps its height: nothing under it moves when the place's tab is added */
+    fail(
+        Math.abs(m.barH - plainBarH) <= SLACK,
+        `${label}: the top bar is ${m.barH} px high, ${plainBarH} before the place's tab`,
+    );
     fail(m.plate === null, `${label}: the area name is said twice (a plate under the tab)`);
     fail(m.backButton === null, `${label}: a Back button is drawn`);
     if (m.select) {
@@ -117,8 +129,8 @@ function judgeViewed(label, m, name, fail) {
     for (const [i, tab] of m.tabs.entries()) {
         fail(Math.abs(tab.top - top) <= SLACK, `${label}: tab ${i + 1} wraps to another row`);
         fail(
-            tab.h >= 44 - SLACK && tab.w >= 44 - SLACK,
-            `${label}: tab ${i + 1} is ${Math.round(tab.w)}x${Math.round(tab.h)} px, under 44`,
+            tab.w >= 44 - SLACK && tab.hit.every(Boolean),
+            `${label}: tab ${i + 1} is no 44 px target (${Math.round(tab.w)}x${Math.round(tab.h)} px, touch past it ${tab.hit.join('/')})`,
         );
         fail(inside(tab, m.stage), `${label}: tab ${i + 1} leaves the Map`);
         if (m.tools) fail(!overlaps(tab, m.tools), `${label}: tab ${i + 1} is under the tools`);
@@ -127,8 +139,8 @@ function judgeViewed(label, m, name, fail) {
     }
 }
 
-function judge(label, m, { bosses: expectBosses, level: expectLevel, viewed }, fail) {
-    if (viewed) judgeViewed(label, m, viewed, fail);
+function judge(label, m, { bosses: expectBosses, level: expectLevel, viewed, plainBarH }, fail) {
+    if (viewed) judgeViewed(label, m, { name: viewed, plainBarH }, fail);
     fail(
         m.bossRows === 0,
         `${label}: ${m.bossRows} boss rows with ${expectBosses} bosses in the fight, wanted none (MAP-300)`,
@@ -236,7 +248,10 @@ async function main() {
             ];
             for (const v of variants) {
                 const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.viewed ? ' + another place' : ''}`;
+                let plainBarH = null;
                 if (v.viewed) {
+                    await page.setContent(html(bars({ ...v, viewed: undefined })));
+                    plainBarH = (await page.evaluate(measure)).barH;
                     await page.setContent(html(''));
                     await page.addScriptTag({ content: live });
                     await page.evaluate(variant => window.mountBars(variant), v);
@@ -244,7 +259,7 @@ async function main() {
                 } else await page.setContent(html(bars(v)));
                 const m = await page.evaluate(measure);
                 measured++;
-                judge(label, m, v, (ok, msg) => ok || failures.push(msg));
+                judge(label, m, { ...v, plainBarH }, (ok, msg) => ok || failures.push(msg));
             }
             /* the strip in its page column: the viewport less the page's side padding */
             const width = win.name === 'phone' ? win.width - 32 : 520;

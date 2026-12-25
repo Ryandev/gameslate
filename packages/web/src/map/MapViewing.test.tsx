@@ -17,7 +17,7 @@ describe('MapPanel viewing another place', () => {
         vi.restoreAllMocks();
     });
 
-    const viewing = (back: () => void) => ({ hereName: 'Save Room', onBack: back });
+    const viewing = (back: () => void) => ({ hereName: 'Save Room', onFollow: back });
     const place = (pick: (id: string) => void) => ({
         title: 'Alchemy Laboratory',
         viewed: { tabs: [{ id: 'f1', label: 'Save Room' }], onPick: pick },

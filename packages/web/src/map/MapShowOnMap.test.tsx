@@ -261,7 +261,7 @@ describe('Show on map through the real Map panel', () => {
         const r = render(<Harness />);
         act(() => api.show());
         await settle();
-        expect(r.container.querySelector('.map-place-caption')).toBeNull();
+        expect(r.container.querySelector('.map-place-caption:not(.is-ghost)')).toBeNull();
         expect(r.container.querySelector('.map-viewing')).toBeNull();
     });
 
@@ -359,5 +359,25 @@ describe('Show on map through the real Map panel', () => {
         expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Save Room');
         expect(r.container.querySelector<HTMLSelectElement>('select')?.value).toBe('home_local');
         expect(r.container.querySelector('.map-landmark.is-spotlight')).toBeNull();
+    });
+
+    it('MAP-311: tapping Follow on the area ends the visit and turns Follow on, whatever it was', async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        r.click(r.button('Follow'));
+        await settle();
+        expect(tabs(r).map(b => b.textContent)).toEqual(['home_whole', 'home_local']);
+        expect(following(r)).toBe(true);
+    });
+
+    it('MAP-311: tapping Follow when it was on before and is on again after', async () => {
+        const r = render(<Harness />);
+        r.click(r.button('Follow'));
+        act(() => api.show());
+        await settle();
+        r.click(r.button('Follow'));
+        await settle();
+        expect(following(r)).toBe(true);
     });
 });

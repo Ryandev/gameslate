@@ -157,6 +157,17 @@ export function CameraTools(props: CameraToolsProps) {
     );
 }
 
+/** Where the place's tab replaces the name plate under floor buttons, the plate's room stays, so
+ * nothing under the bar moves (MAP-310). */
+function PlateRoomKept({ viewed }: { viewed: Place['viewed'] }) {
+    if (!viewed || viewed.tabs.length < 2) return null;
+    return (
+        <div className="map-place-row" aria-hidden="true">
+            <span className="map-place-caption is-ghost">M</span>
+        </div>
+    );
+}
+
 /** Floor tabs, Note and Nudge; in single-panel mode also the panel options and settings. */
 export function MapTopBar(props: {
     floors: readonly MapLayer[];
@@ -229,6 +240,7 @@ export function MapTopBar(props: {
             {/* under the floor buttons, its own row the whole width: beside the tools a phone had
              * no room for both */}
             {hasFloorButtons && !viewed && <div className="map-place-row">{placeCaption}</div>}
+            <PlateRoomKept viewed={viewed} />
             {props.children}
         </div>
     );
