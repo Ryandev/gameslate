@@ -526,7 +526,8 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
     for (const e of (cat.itemGuide ?? []).filter(x => !x.item))
         problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
     for (const p of counterProblems(cat)) problems.push(p);
-    problems.push(...collectibleProblems(cat, known.items), ...manualProblems(cat));
+    for (const p of [...collectibleProblems(cat, known.items), ...manualProblems(cat)])
+        problems.push(p);
     for (const p of guideFactProblems(guideSections(cat.reference, cat.itemGuide)))
         problems.push(p);
     for (const layout of cat.inventoryLayouts) {
