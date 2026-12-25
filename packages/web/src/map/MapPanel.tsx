@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { routeDestination, waypointLayer } from './map-focus.js';
+import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
@@ -102,10 +103,13 @@ export function MapPanel(p: MapPanelProps) {
      * order, and a reset after the focus would undo a spotlight the panel opened with. (The
      * reset only runs after render, when `pop` below exists.) */
     useOnPlaceChange(`${p.gameId ?? ''}:${p.locationId}`, () => {
-        layer.setManualLayerId(null);
+        /* ITEMS-76: another place's map opens on the floor that holds the pin */
+        layer.setManualLayerId(p.viewing?.layerId ?? takeReturnLayer(p.followMemo));
         pop.closeAll();
         v.resetForNewPlace();
+        restoreFollow(p.followMemo, camera);
     });
+    useMirrorFollow(p, v.hudState.follow, camera);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
     useMapCellFocus(p, layer, v);

@@ -34,7 +34,7 @@ export function bars(variant) {
         <div className="fm-map-panel"><div className="map-stage">
             <MapTopBar floors={variant.floors ? floors : []} activeFloorId="a" onSelectFloor={noop}
                 noteActive={false} onNote={noop} nudgeActive={false} onNudge={noop}
-                place={{ title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
+                place={variant.viewed ? { title: variant.viewed, viewed: { tabs: variant.floors ? [{ id: 'w', label: 'Whole map' }, { id: 'l', label: 'Local map' }] : [{ id: '', label: 'Save Room' }], onPick: noop } } : { title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
                 <MapStatusBars p={p} />
             </MapTopBar>
         </div></div>,
@@ -49,6 +49,40 @@ export function strip() {
     );
 }
 `;
+
+/* the same bar mounted for real in a browser, where the floors' fit is measured (MAP-16, MAP-310) */
+export const LIVE = `
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { MapTopBar } from './packages/web/src/map/MapChrome.tsx';
+const noop = () => undefined;
+window.mountBars = (variant) => {
+    const tabs = variant.floors ? [{ id: 'w', label: 'Whole map' }, { id: 'l', label: 'Local map' }] : [{ id: '', label: 'Save Room' }];
+    flushSync(() => createRoot(document.body).render(
+        <div className="fm-map-panel"><div className="map-stage">
+            <MapTopBar floors={[]} activeFloorId="a" onSelectFloor={noop} noteActive={false} onNote={noop}
+                nudgeActive={false} onNudge={noop} optionsOpen={false} onToggleOptions={noop}
+                place={{ title: variant.viewed, viewed: { tabs, onPick: noop } }} />
+        </div></div>,
+    ));
+};
+`;
+
+/** The live bar's script, for a page's own <script>. */
+export async function liveScript() {
+    const out = await build({
+        stdin: { contents: LIVE, resolveDir: ROOT, loader: 'tsx', sourcefile: 'map-bars-live.tsx' },
+        bundle: true,
+        write: false,
+        format: 'iife',
+        platform: 'browser',
+        jsx: 'automatic',
+        define: { 'process.env.NODE_ENV': '"production"' },
+        loader: { '.svg': 'dataurl', '.png': 'dataurl' },
+        logLevel: 'silent',
+    });
+    return out.outputFiles[0].text;
+}
 
 export async function drawn() {
     const out = await build({

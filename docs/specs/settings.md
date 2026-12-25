@@ -396,6 +396,13 @@
   _(review of 6387e83, 2026-12-16: with 64 GiB inputs only the 600 s per asset bounded the reads;
   measured per builder, Ocarina of Time's build reads at most 0.24 of oot.o2r and 0.07 of its
   3.8 GiB HD pack, The Wind Waker's 0.12 of its disc)_
+- **OUTLIM-01** A map build whose output goes past the output limit (256 MB for one asset) fails
+  with the limit's own words: the asset (the part), how many bytes it had written and the limit,
+  and that the part should be split or its pictures made smaller. The error is the one the build
+  reports, not a schema error from what came back.
+- **OUTLIM-02** The sandbox is switched off once it breaks the output limit, even if the asset's
+  code caught the refusal, as for the read budget (SETTINGS-64): a build made from refused output
+  isn't the plugin's whole build.
 - **SETTINGS-65** A plugin manifest may carry `minSdk` (major.minor.patch): the oldest core sdk
   whose features the plugin uses. A malformed one, or one below 0.14.0 (the first sdk that reads it), fails the manifest schema; the builder never
   stamps it, so a plugin that uses nothing new still loads on an older core. _(#19, raised from

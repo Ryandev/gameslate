@@ -1,1 +1,0 @@
-- **NEXT** (TEMPLATE-13): the plugin template's `lint:caps` also lints new files git doesn't ignore.
