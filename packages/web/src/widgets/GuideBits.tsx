@@ -154,10 +154,13 @@ export function PinAction({
     guide,
     pinId,
     locationId,
+    onOtherArea,
 }: {
     guide: GuideContext;
     pinId: string | undefined;
     locationId: string | undefined;
+    /** ITEMS-79: a sheet shuts itself as the other area's map opens, as it does for a pin here */
+    onOtherArea?: () => void;
 }) {
     if (!pinId) return null;
     const lm = guide.pinHere(pinId, locationId);
@@ -174,7 +177,7 @@ export function PinAction({
     const open = guide.otherArea?.(pinId, locationId);
     if (open) {
         return (
-            <button type="button" className="guide-act" onClick={open}>
+            <button type="button" className="guide-act" onClick={() => (onOtherArea?.(), open())}>
                 <IconRoute size={13} /> Show on map
             </button>
         );

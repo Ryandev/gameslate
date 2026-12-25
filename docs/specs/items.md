@@ -286,6 +286,8 @@
   unchanged (ITEMS-48). _(#565 item 4)_
 - **ITEMS-77** The place's map is read for the place it is: its pins, floors and objectives,
   not the player's. _(#565 item 4)_
+- **ITEMS-79** A checklist row's "Show on map" shuts the list over the Map whichever place its pin
+  is in: the player's own (ITEMS-48) or another's (ITEMS-75), whose map is then in view. _(#614)_
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out
   (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a
