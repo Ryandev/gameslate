@@ -1,12 +1,11 @@
 import { spoilerKey, type ActorFacts, type GameState } from '@gameslate/sdk';
-import { Fragment, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { Fragment, useRef, type KeyboardEvent } from 'react';
 import { useGridColumns } from '../hooks/useGridColumns.js';
-import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { ActorFactsCard, type ActorMark } from './ActorFactsCard.js';
 import { arrowTarget, detailsAfter, tipPercent } from './actorGridLayout.js';
 import { StatusMark } from './GuideBits.js';
 import { RevealButton, UnseenMark } from './Spoilers.js';
-import { keepInPlace } from './keepInPlace.js';
+import { RowDetails, useKeepInPlace } from './RowDetails.js';
 
 /*
  * QUEST-80 to QUEST-86: Ref's enemies as a grid of pictures with the name beneath, as many columns
@@ -27,19 +26,12 @@ export interface GridTile {
 }
 
 function Details({ tile, state, tip }: { tile: GridTile; state: GameState | null; tip: number }) {
-    /* what opens comes into view (design rule 11 of the UI checklist) */
-    const ref = useScrolledIntoView<HTMLDivElement>(tile.key, true);
-    /* the pointer mark's place across the width (a custom property is not a typed style) */
-    useLayoutEffect(() => {
-        ref.current?.style.setProperty('--actor-tip', `${tip}%`);
-    }, [ref, tip]);
     return (
-        <div
-            ref={ref}
+        <RowDetails
+            scrollKey={tile.key}
+            tip={tip}
             id={`actor-details-${tile.key}`}
-            className="actor-details"
-            role="region"
-            aria-label={tile.unseen ? 'Not seen yet' : `${tile.name}, details`}
+            label={tile.unseen ? 'Not seen yet' : `${tile.name}, details`}
         >
             {tile.unseen ? (
                 <p className="actor-unseen">
@@ -55,7 +47,7 @@ function Details({ tile, state, tip }: { tile: GridTile; state: GameState | null
                     state={state}
                 />
             )}
-        </div>
+        </RowDetails>
     );
 }
 
@@ -120,29 +112,16 @@ export function ActorGrid({
 }) {
     const grid = useRef<HTMLDivElement>(null);
     const columns = useGridColumns(grid);
-    const before = useRef<{ key: string; top: number } | null>(null);
+    const remember = useKeepInPlace(grid, openKey);
     const openIndex = tiles.findIndex(t => t.key === openKey);
     const open = openIndex >= 0 ? tiles[openIndex] : undefined;
     const after = open ? detailsAfter(openIndex, columns, tiles.length) : -1;
-
-    /* the tap closed or moved details above the tapped picture: scroll by how far it moved */
-    useLayoutEffect(() => {
-        const was = before.current;
-        before.current = null;
-        if (!was) return;
-        const tilesNow = grid.current?.querySelectorAll('[data-tile]') ?? [];
-        const el = [...tilesNow].find(n => n.getAttribute('data-tile') === was.key);
-        if (el) keepInPlace(el, was.top);
-    }, [openKey]);
 
     const buttons = () => [
         ...(grid.current?.querySelectorAll<HTMLElement>('.actor-tile-btn') ?? []),
     ];
     const tap = (tile: GridTile, el: HTMLElement) => {
-        before.current = {
-            key: tile.key,
-            top: (el.closest('[data-tile]') ?? el).getBoundingClientRect().top,
-        };
+        remember(tile.key, el);
         onOpen(openKey === tile.key ? null : tile.key);
     };
     const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

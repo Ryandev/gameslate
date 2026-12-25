@@ -5738,6 +5738,9 @@ select {
     align-items: center;
     justify-content: center;
 }
+.slot-details-row {
+    grid-column: 1 / -1;
+}
 .actor-unseen {
     display: flex;
     align-items: center;

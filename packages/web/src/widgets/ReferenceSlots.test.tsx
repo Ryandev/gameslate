@@ -88,7 +88,7 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(slots(r)[1]?.textContent).toBe('Ruby');
     });
 
-    it('QUEST-05, QUEST-07: opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
+    it('QUEST-05, QUEST-07: opens a tapped slot under its row with where, uses and its sequence; a second tap closes it', () => {
         const r = renderStones(['emerald']);
         r.click(slots(r)[0]);
         expect(slots(r)[0]?.className).toContain('is-selected');
@@ -193,5 +193,52 @@ describe("QUEST-08: a slot's picture from the entry's own icon", () => {
             '/icons/gs_token.webp',
             '/icons/emerald.webp',
         ]);
+    });
+});
+
+describe('QUEST-88: a slot opens its details under its row', () => {
+    const five: ReferenceSection = {
+        id: 'five',
+        title: 'Five',
+        slots: { columns: 2 },
+        entries: ['a', 'b', 'c', 'd', 'e'].map(id => ({
+            id,
+            title: id.toUpperCase(),
+            item: id,
+            where: `Place ${id}`,
+        })),
+    };
+    const draw = () =>
+        render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[five]}
+                    state={state({ inventory: ['a', 'b', 'c', 'd', 'e'] })}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt('all'),
+            ),
+        );
+    const order = (r: { container: HTMLElement }) =>
+        [...(r.container.querySelector('.mm-mask-grid')?.children ?? [])].map(c =>
+            c.classList.contains('slot-details-row')
+                ? 'details'
+                : (c.getAttribute('data-tile') ?? ''),
+        );
+
+    it.each([
+        [0, ['a', 'b', 'details', 'c', 'd', 'e'], '25%'],
+        [3, ['a', 'b', 'c', 'd', 'details', 'e'], '75%'],
+        [4, ['a', 'b', 'c', 'd', 'e', 'details'], '25%'],
+    ])('a tap on slot %i puts the details after its row, pointing at it', (tap, want, tip) => {
+        const r = draw();
+        r.click(slots(r)[tap]);
+        expect(order(r)).toEqual(want);
+        const details = r.container.querySelector<HTMLElement>('.mm-mask-detail');
+        expect(details?.style.getPropertyValue('--actor-tip')).toBe(tip);
+        expect(details?.textContent).toContain('Place');
     });
 });

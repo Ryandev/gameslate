@@ -174,3 +174,7 @@
   QUEST-81 says, the "?" and its Reveal, and once revealed it is drawn as any other. It is left
   out while a chip or word narrows the list (QUEST-63), and at level 1 the list is as QUEST-10
   says: the met, and "More not met yet". The counts of QUEST-10 stay.
+- **QUEST-88** A slot section opens the details of a tapped slot as the enemy grid does (QUEST-81,
+  QUEST-83): a full-width row of the grid right under the tapped slot's row, a mark pointing at
+  the slot, the slot staying where it was; the "?" slot's Reveal opens there too. Both grids draw
+  the row with one component. (Its detail was below the whole grid until #533.)
