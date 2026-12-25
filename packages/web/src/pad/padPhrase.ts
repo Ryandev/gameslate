@@ -42,6 +42,14 @@ export function conditionOf(pad: PadId, use: PadUse): string {
     return parts.length === 0 ? 'By itself' : sentence(parts);
 }
 
+/** The press's names: a D-pad the row gives a direction is said with it ("D-pad down", PADREF-82). */
+const pressNames = (pad: PadId, use: PadUse): string[] =>
+    namesOf(pad, use.buttons).map(n =>
+        n === 'D-pad' && use.withDirection !== undefined && use.with.length === 0
+            ? `${n} ${sayDirection(use.withDirection)}`
+            : n,
+    );
+
 /** The button(s) of the press itself, which a motion leads up to (PADREF-44). */
 export const pressOf = (pad: PadId, use: PadUse): string => namesOf(pad, use.buttons).join(' or ');
 
@@ -88,7 +96,7 @@ const sayDirection = (d: string) => d.replace(/-/g, ' and ');
  * the caption's words ("Down, up, then Cross", "Cross twice, in the air", PADREF-62). */
 export function spokenOf(pad: PadId, use: PadUse): string {
     const motion = (use.sequence ?? []).map(sayDirection);
-    const press = `${namesOf(pad, use.buttons).join(' or ')}${pressedTwice(use) ? ' twice' : ''}`;
+    const press = `${pressNames(pad, use).join(' or ')}${pressedTwice(use) ? ' twice' : ''}`;
     const held = namesOf(pad, use.with).map(n =>
         n === 'D-pad' && use.withDirection !== undefined
             ? `${n} ${sayDirection(use.withDirection)}`
@@ -121,6 +129,8 @@ export const heldThrough = (use: PadUse): boolean =>
 
 /** Whether the use's own line only says what its picture does ("Cross"): then it is left out. */
 export function repeatsPicture(pad: PadId, use: PadUse): boolean {
+    /* a direction was drawn as an arrow, so the line says what the arrow does not */
+    if (use.withDirection !== undefined && use.buttons.includes('dpad')) return false;
     const text = use.detail.trim().toLowerCase();
     const names = [...use.buttons, ...use.with].flatMap(id => [
         nameOf(pad, id).toLowerCase(),
