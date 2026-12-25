@@ -6,34 +6,40 @@ of the controller and lines coming off telling you what each button was for"; on
 would be nice to be able to tap on each button for all the details … shoulder button labels are
 drawn above, not to the side, 'd-pad' not directional pad, and the n64 controller is 'a little
 off' for the shape of it"). Criteria 01 to 11 are the ticket's, in its order. The sdk holds the
-data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones).
+data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 and 28 to 31).
 
-- _PADREF-01 (not built: the drawing) A row with buttons is joined to them on the pad; a button
-  with no row has no line and is faint. (The join is PADREF-12, the faint button PADREF-14.)_
-- _PADREF-02 (not built: the drawing) Every button that does something can be tapped, on the pad
-  and on its label or row, and shows all its uses in one box right under the pad, on an iPad and a
-  phone alike; the tapped button lights up. (Which buttons can be tapped is PADREF-14.)_
-- _PADREF-03 (not built: the drawing) Shoulder buttons are labelled above the pad, not at the
-  side. The label is "D-pad". (The sdk's pads say both: PADREF-16.)_
-- _PADREF-04 (not built: the drawing) No line crosses another line or another button, and no text
-  lies over the drawing, checked offline on the drawn page._
-- _PADREF-05 (not built: the drawing) The picture's text is at least 14 px, tap areas at least
-  44 px._
-- _PADREF-06 (not built: the drawing) A button with several uses shows its plain use and a count.
-  (The count and the plain use are PADREF-13.)_
+- **PADREF-01** A row with buttons is joined to them on the pad; a button with no row has no line
+  and is faint. (The join is PADREF-12, the faint button PADREF-14; buttons sharing a line share a
+  label: PADREF-30.)
+- **PADREF-02** Every button that does something can be tapped, on the pad and on its label or
+  row, and shows all its uses in one box right under the pad, on an iPad and a phone alike; the
+  tapped button lights up, the other labels step back in the muted ink (4.5:1), and a tap on a
+  row far down the list brings the box into view. A second tap closes it. (Which buttons can be
+  tapped is PADREF-14.)
+- **PADREF-03** Shoulder buttons are labelled above the pad, not at the side. The label is
+  "D-pad". (The sdk's pads say both: PADREF-16.)
+- **PADREF-04** No line crosses another line or another button, and no text lies over the
+  drawing, from the pads' data (a unit test on the drawn geometry) and on the drawn page
+  (`tools/ui-check-pad.mjs`, PADREF-31).
+- **PADREF-05** The picture's text is at least 14 px, tap areas at least 44 px: the labels, rows
+  and areas are padded to 44, a letter drawn on the pad is sized up so it is 14 px once the pad is
+  scaled, and on a phone the pad takes the card's whole width (PADREF-29).
+- **PADREF-06** A button with several uses shows its plain use and a count ("+2 more"). (The
+  count and the plain use are PADREF-13.)
 - **PADREF-07** Uses follow the spoiler level and `revealWhen` as their entries do: a move not
   learnt is neither shown nor counted, whichever level.
-- _PADREF-08 (not built: the drawing) An entry with several sets of moves (Sonic Unleashed by day
-  and by night) gets a switch above the pad. Which entries are one set is PADREF-25: entries under
-  a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its own, plus the
-  shared ones, and two such sets are switched between, never merged._
-- _PADREF-09 (not built: the drawing) A button underneath (the N64's Z) is dashed and says
-  "underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)_
-- _PADREF-10 (not built: the drawing) A screen reader gets the same list of buttons and uses, and
-  the keyboard reaches each button._
-- _PADREF-11 (not built: the drawing) The drawings are ours: nothing traced, no logo, no maker's
-  name or colours. The four PlayStation shapes only label buttons, never decorate._
-
+- **PADREF-08** An entry with several sets of moves (Sonic Unleashed by day and by night) gets a
+  switch above the pad, its buttons wrapping on a phone. Which entries are one set is PADREF-25:
+  entries under a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its
+  own, plus the shared ones, and two such sets are switched between, never merged.
+- **PADREF-09** A button underneath (the N64's Z) is dashed, its line too, and says
+  "underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)
+- **PADREF-10** A screen reader gets the same list of buttons and uses, and the keyboard reaches
+  each button: each label (or, on a phone, row) is a button named by its button, plain use and
+  count, the drawing is hidden from it, and the box is a polite live region.
+- **PADREF-11** The drawings are ours: nothing traced, no logo, no maker's name or colours (the
+  drawing's colours are the app's tokens, none of its own; its text is only button letters). The
+  four PlayStation shapes only label buttons, never decorate.
 ## The contract (an sdk minor)
 
 - **PADREF-12** A Ref entry's rows take optional `buttons` (ids on the pad, or a group's id such
@@ -82,3 +88,15 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
   refuses a row whose label is only its button's name and that has no `short`.
 - **PADREF-27** A group's id in `buttons` or `with` (the N64's `C`) is all the group's buttons,
   and the pack check accepts it where the pad has that group.
+- **PADREF-28** Buttons pressed together read "L1 + R1", not "L1 while holding R1", unless the
+  row's `when` says `held` ("Holding R1"); any of several buttons reads "L1 or R1"; a whole group
+  reads as its name ("C buttons").
+- **PADREF-29** The pad is drawn wide (labels in two columns, shoulder labels above, lines between)
+  from 696 px; narrower it is drawn alone at the card's whole width (the card's padding is
+  crossed, so 360 px keeps 316 px of pad) above a list of rows, each led by the button's own
+  letter or shape, with the box between pad and list.
+- **PADREF-30** Buttons whose lines end at the same place share one label and one line ("Left and
+  right C"); a tap on it opens its group, each button with its own words.
+- **PADREF-31** The drawn page is checked offline (`tools/ui-check-pad.mjs`): no two lines cross,
+  no label lies over the drawing or a line, labels, rows and areas are 44 px, text 14 px, a faded
+  label 4.5:1, at iPad landscape and 360 px, in both engines.
