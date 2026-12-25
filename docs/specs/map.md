@@ -571,6 +571,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
+- **MAP-305** The card of a pin the game has ticked done says so plainly, "Your game's progress
+  already shows <pin> as done (<word>)", with the category's `doneWord` (Opened, Collected,
+  Activated, Unlocked, Found) after it as the game's name for the tick, never as a verb of the
+  pin: a potion is not "opened". A `stillAPlace` pin (MAP-62) says "shows <pin> as done (<word>)"
+  and its route hint. _(#565, item 7: "Attack potion is already opened")_
 - **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_

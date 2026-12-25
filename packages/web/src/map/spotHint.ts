@@ -90,10 +90,10 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
 
 /* MAP-62: the game ticked it and it is still a place: its own text, else the state and the route */
 function placeLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
-    const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
+    const word = autoDoneWord(ctx.pinCategories, lm);
     return (
         ownText(ctx, lm, needsText) ??
-        `${lm.label} is ${word} in your live game progress. Mark route to go back to it.`
+        `Your game's progress shows ${lm.label} as done (${word}). Mark route to go back to it.`
     );
 }
 
@@ -101,8 +101,8 @@ function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | un
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
     const place = done.auto && isDonePlace(lm, done, ctx.pinCategories);
     if (done.auto && !place) {
-        const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
-        const done = `${lm.label} is already ${word} in your live game progress.`;
+        const word = autoDoneWord(ctx.pinCategories, lm);
+        const done = `Your game's progress already shows ${lm.label} as done (${word}).`;
         /* MAP-192: found, so what it held (its context, as the level gives it) follows */
         const held = cardText(ctx.pinCategories, lm);
         return held ? `${done} ${held}` : done;
