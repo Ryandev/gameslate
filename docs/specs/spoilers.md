@@ -315,3 +315,9 @@ The chat sends the prompt to the player's AI provider. This change only removes 
 
 The receiver is the player's AI provider, as before. The reveals and level are stored on the
 device and never sent anywhere but as the filter above.
+- **SPOILERS-46** A location can carry `reachedWhen`, a condition saying the save has reached it. An
+  area counts as visited (SPOILERS-12) when this device has seen the player there or its
+  `reachedWhen` is met, so a save opened on a new device names the areas it has already been to:
+  their pins, the Whole map's names and an exit's label. A `reachedWhen` that is unmet or unknown
+  (an unread flag) adds nothing: unknown is not reached, and the name stays kept back. _(#565
+  item 2)_

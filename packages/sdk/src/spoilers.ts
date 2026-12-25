@@ -5,7 +5,7 @@ import type { Condition, ConditionResult, EvaluationContext } from './condition.
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
 import { findNextStep, getReferenceEntryStatus, getStepStatus } from './guide.js';
-import type { MapLayer } from './registry.js';
+import type { LocationMeta, MapLayer } from './registry.js';
 import { getMissionReach } from './status.js';
 import type { GameState } from './types.js';
 
@@ -469,4 +469,22 @@ export function spoilerProblems(cat: Catalogue, options: SpoilerProblemsOptions 
             .filter(g => namesMatcher([g.name])(d.text))
             .map(g => `${d.key}: "${d.text}" names ${g.key} ("${g.name}"), which revealWhen gates`),
     );
+}
+
+/**
+ * The locations whose `reachedWhen` the save meets: areas the player has been to though this
+ * device never watched them (SPOILERS-46). Only `met` counts: an unmet or unknown condition
+ * reaches nothing, so an unread flag keeps an area's name back.
+ */
+export function reachedAreas(
+    locations: Readonly<Record<string, Pick<LocationMeta, 'reachedWhen'>>>,
+    state: GameState,
+    ctx: EvaluationContext,
+): string[] {
+    return Object.entries(locations)
+        .filter(
+            ([, loc]) =>
+                loc.reachedWhen !== undefined && evaluate(loc.reachedWhen, state, ctx) === 'met',
+        )
+        .map(([id]) => id);
 }
