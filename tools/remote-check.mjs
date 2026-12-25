@@ -146,10 +146,7 @@ export function remoteCheck(deps) {
             guard.done();
         }
         if (ran.status !== 0 && endedByLease(deps))
-            return fail(
-                'the PC heard nothing from this laptop for 90 s (asleep or offline?) and stopped ' +
-                    'the check: run it again: nothing committed',
-            );
+            return fail(`${LEASE_ENDED_REASON}: nothing committed`);
         if (ran.status === SSH_FAILED)
             return fail(
                 'the connection to the PC failed during the check (ssh exited 255): nothing committed',
@@ -161,7 +158,10 @@ export function remoteCheck(deps) {
 }
 
 /* whether the PC's record says it stopped the run for want of this laptop's beats (REMOTE-27) */
-function endedByLease(deps) {
+export const LEASE_ENDED_REASON =
+    'the PC heard nothing from this laptop for 90 s (asleep or offline?) and stopped the run: run it again';
+
+export function endedByLease(deps) {
     const result = deps.ssh(['result', deps.runId], { stream: false });
     if (result.status !== 0) return false;
     try {

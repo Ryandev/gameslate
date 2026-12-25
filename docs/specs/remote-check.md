@@ -87,7 +87,8 @@ Why: the laptop runs one full check at a time, which held the team to about four
   counts as abandoned like a closed connection: the check's process group is stopped and the
   slot is given back. A step of the PC's wall clock never ends a run, since the file time is
   only compared with itself. The runner reads the lease on the same poll as its other
-  abandonment checks, with no clock but the one it is given.
+  abandonment checks, with no clock but the one it is given. This holds for a check and for
+  `ui:demo --remote` alike: the demo starts the same watchdog before its run.
 - **REMOTE-25** A run whose lease was never touched is never ended for that: a watchdog that
   failed to start, or a beat that hasn't arrived yet, leaves the run as REMOTE-17 had it. `beat`
   does nothing for a run that has a result, takes a run id only, and never signals a process.
