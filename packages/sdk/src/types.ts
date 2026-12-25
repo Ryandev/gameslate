@@ -74,7 +74,7 @@ export const EnemyActorSchema = z.object({
     headingDeg: z.number().finite().optional(),
     roomId: z.number().int().optional(),
     /**
-     * Hit points as the game holds them (MAP-115, sdk 0.32.0): what is left and, where the pack
+     * Hit points as the game holds them (MAP-115, sdk 0.33.0): what is left and, where the pack
      * knows it, the full amount. Shown as read, never clamped. Without `full` no bar is drawn.
      */
     health: z

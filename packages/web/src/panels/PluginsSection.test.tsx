@@ -719,6 +719,64 @@ describe('PluginsSection: building maps', () => {
         expect(container.querySelector('[role="alert"]')).toBeNull();
     });
 
+    it('MAP-119: a failed build says in the cog that it failed, why, and that the maps shown are the earlier ones', () => {
+        const failed = job({
+            gameId: 'alpha',
+            folder: '~/a',
+            state: 'failed',
+            total: 34,
+            done: 34,
+            built: 0,
+            failed: 34,
+            earlierMaps: true,
+            failures: [{ label: 'The Holy Line: picture', error: 'd01z01: a webp image' }],
+        });
+        const r = render(<PluginsSection mayChange api={withGames([alpha], { job: failed })} />);
+        expect(r.text()).toContain(
+            'The last build failed: The Holy Line: picture: d01z01: a webp image (and 33 more). ' +
+                'The maps shown are from the earlier build.',
+        );
+    });
+
+    it('MAP-119: says the maps shown are the earlier ones only where earlier maps are what is shown', () => {
+        const failed: Partial<JobStatus> = {
+            gameId: 'alpha',
+            folder: '~/a',
+            state: 'failed',
+            total: 34,
+            done: 34,
+            built: 0,
+            failed: 34,
+            failures: [{ label: 'Picture', error: 'a webp image' }],
+        };
+        const text = (over: Partial<JobStatus>) =>
+            render(
+                <PluginsSection
+                    mayChange
+                    api={withGames([alpha], { job: job({ ...failed, ...over }) })}
+                />,
+            ).text();
+        /* a first build: no earlier maps exist */
+        expect(text({ earlierMaps: false })).toContain('The last build failed: Picture: a webp');
+        expect(text({ earlierMaps: false })).not.toContain('earlier build');
+        /* a daemon that does not say */
+        expect(text({})).not.toContain('earlier build');
+        /* some parts built: what is shown is partly this build's */
+        expect(text({ earlierMaps: true, built: 3, failed: 31 })).not.toContain('earlier build');
+        expect(text({ earlierMaps: true })).toContain('The maps shown are from the earlier build.');
+    });
+
+    it('MAP-119: a failed build with a reason of its own shows that reason once', () => {
+        const failed = job({
+            gameId: 'alpha',
+            folder: '~/a',
+            state: 'failed',
+            error: 'no builder thread started',
+        });
+        const r = render(<PluginsSection mayChange api={withGames([alpha], { job: failed })} />);
+        expect(r.text().split('no builder thread started')).toHaveLength(2);
+    });
+
     it('PAIRING-17: offers the PC and a paired device the build, with no word of pairing', () => {
         const r = render(<PluginsSection mayChange api={withGames([alpha])} />);
         const build = r.container.querySelector<HTMLButtonElement>('.plugin-source-row button');

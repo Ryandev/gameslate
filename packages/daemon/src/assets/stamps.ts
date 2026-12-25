@@ -4,6 +4,7 @@ import path from 'node:path';
 import { LocalManifestSchema, guard, usesRetiredPinFields } from '@gameslate/sdk';
 import { inputName, type WasmFile } from '@gameslate/sdk/host';
 import { z } from 'zod';
+import { filesFormat } from './job-format.js';
 import { AssetIndexSchema, type AssetIndex } from './writer.js';
 
 /*
@@ -158,6 +159,11 @@ export class AssetStamps {
         const stamp = this.assets[assetId];
         guard(stamp, `${assetId} has no stamp`);
         return stamp.files;
+    }
+
+    /** The format an earlier run's files for an asset are in (none if it built no picture). */
+    formatOf(assetId: string): 'png' | 'webp' | null {
+        return filesFormat(this.assets[assetId]?.files ?? []);
     }
 
     built(assetId: string, written: { files: string[]; index: AssetIndex }): void {

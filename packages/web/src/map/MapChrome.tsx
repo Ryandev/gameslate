@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { levelAbove, type MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { IconClose, IconCompass, IconLayers, IconLocate, IconPin, IconSliders } from '../icons.js';
@@ -166,6 +166,8 @@ export function MapTopBar(props: {
     place: Place;
     optionsOpen: boolean;
     onToggleOptions: () => void;
+    /** the bars that go under the area name, in the bar's own column (MAP-130) */
+    children?: ReactNode;
 }) {
     const hasFloorButtons = props.floors.length > 1;
     /* the level above the floor shown, where the pack gives levels and the buttons are there to sit
@@ -222,6 +224,7 @@ export function MapTopBar(props: {
             {/* under the floor buttons, its own row the whole width: beside the tools a phone had
              * no room for both */}
             {hasFloorButtons && <div className="map-place-row">{placeCaption}</div>}
+            {props.children}
         </div>
     );
 }

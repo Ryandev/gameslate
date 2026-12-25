@@ -593,12 +593,55 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
   and, where the pack knows it, the full amount; and a flag saying it is a boss. A pack that
   gives neither reads as before, and a change in what is left reaches the phone though the enemy
-  stood still. (The bar under the pin and the named boss bar along the top of the Map are not
-  built: the web half of #458.) _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+  stood still. The Map draws the bar under the pin (MAP-120) and the boss bar (MAP-121). _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
 - **MAP-116** A pack may name, by its own ids, the counters of its level progress: what is
   left to the next level (0 at the cap), and optionally the size of the current level's step and
   the level now. With a step, the Map draws a slim bar filled by (step - left) / step and the
   amount left ("320 to level 14"); without a step, or at the cap, the amount left as text only. A
   counter it names that the pack doesn't declare is a problem the pack check reports. A pack
-  that names none reads as before. (The bar is not built: the web half of #458.) _(#458, the maintainer, 2026-12-24: "no exp bar, cannot see when I will level up
+  that names none reads as before. The Map draws it (MAP-123). _(#458, the maintainer, 2026-12-24: "no exp bar, cannot see when I will level up
   next")_
+- **MAP-117** A build takes its pictures' format (PNG or WebP) from the plugin's code as it is
+  now, never from the folder an earlier build left: a game last built with PNG pictures, whose
+  plugin now makes WebP, builds every part again as WebP and ends `done`, where it ended `failed`
+  on every picture ("a webp image, but this game's images are png"). The index then says WebP and
+  lists no PNG. One run still never mixes formats: a part that makes a second format fails with
+  that reason. _(#461, the maintainer, 2026-12-24)_
+- **MAP-118** A part kept as up to date whose pictures are in the other format than this run
+  builds in is built again with the rest, instead of failing the parts that follow or leaving
+  the index pointing at files that are not there: a plugin that changed format for some parts
+  (the others' stamps still match) ends with every picture in the new format. _(#461)_
+- **MAP-119** A build that ended failed is said so where the player looks, and logged. The cog's
+  line for the game names that the last build failed, why in one line (the first part's reason,
+  and how many others), and that the maps shown are the earlier ones only where that holds (an
+  earlier build left maps and this one built none: not on a first build, nor after a build some of
+  whose parts built); the notification over every tab, the Map's included, says the same. The daemon logs the same facts under
+  `gameslate:assets`. _(#461)_
+- **MAP-120** A live enemy that has been hurt, one whose full amount the pack gives and whose
+  amount left is below it, has a thin bar under its pin, filled by left / full (never past
+  either end). An enemy at full health, or with no full amount, or no health at all, has none.
+  _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+- **MAP-121** While a live boss has its health (the pack's `boss`), the Map shows a bar along
+  its top with the boss's name, its amount left and the full amount where known, large enough to
+  read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
+  high), a boss on one row (name, bar, amount), the amounts with a thousands separator
+  ("8,450 / 12,000"). With no full amount the amount left is text with no fill. A boss with no health, or an
+  enemy that is not a boss, has none. _(#458)_
+- **MAP-122** The boss bar names the boss as the pack labels it (the pin's label), at every
+  spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
+  2026-12-24)_
+- **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
+  after the area name (MAP-130): with a step counter read, filled by (step - left) / step (never past either end)
+  and, beside it, "320 to level 14" (the level counter plus one; "320 to the next level" with no
+  level counter); without a step, only that text; with nothing left to go (0, the cap), "Top
+  level" (with the level counter: "Level 14, top level") and no bar. A counter the state doesn't
+  report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
+  _(#458)_
+- **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
+  name and the floor and tool buttons, never over them: the area name first, then each boss on a
+  row of its own with a small gap between two, then the level bar. No bar lies over the area name
+  or another bar, and what a bar says is not cut off, on a phone (390 px) and a tablet (1180 x
+  820). _(#458, review: the area name lay over "Doppleganger10" and the start of the level bar)_
+- **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
+  level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
+  bar covered about 220 of 1640 px on an iPad)_
