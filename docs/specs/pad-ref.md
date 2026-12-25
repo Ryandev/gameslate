@@ -245,3 +245,6 @@ views), so a manual's Controls page embeds it as it is.
   details are (ITEMS-05), also when the tap is on another label of the box that is already open; a
   box taller than the screen is left with its top where it is. No smooth scroll for a player who
   asks for reduced motion. _(the lead, #540: iPad on its side)_
+- **PADREF-80** Buttons a use needs held together (`with`) are drawn with "+" between them, after
+  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. _(the
+  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`)_
