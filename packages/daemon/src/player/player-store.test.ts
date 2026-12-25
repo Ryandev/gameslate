@@ -37,6 +37,18 @@ describe('PlayerStore', () => {
         expect(new PlayerStore(dir).completedPins).toEqual({ g: ['town:chest'] });
     });
 
+    it("NETWORK-41: a game's list over the per-game limit is cut with a copy of the file kept beside it", () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        fresh();
+        const text = JSON.stringify({ g: Array.from({ length: 2600 }, (_, i) => `k${i}`) });
+        fs.writeFileSync(path.join(dir, 'completed-pins.json'), text);
+        const reread = new PlayerStore(dir);
+        expect(reread.completedPins.g).toHaveLength(2500);
+        expect(reread.completedPins.g?.[0]).toBe('k100');
+        expect(fs.readFileSync(path.join(dir, 'completed-pins.json.over-cap'), 'utf8')).toBe(text);
+        expect(warn.mock.calls.flat().join('\n')).toContain('over-cap');
+    });
+
     it('NETWORK-25: pins already saved past the bounds are cut when read, newest kept, the original kept beside the file and said', () => {
         const store = fresh();
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
