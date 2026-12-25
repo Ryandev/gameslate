@@ -26,7 +26,7 @@ export const ManualKindSchema = z.enum(MANUAL_KINDS);
 export type ManualKind = z.infer<typeof ManualKindSchema>;
 
 /** The most sections (the bar must fit a phone's swipe), the longest bar label, the most
- * callouts on one picture (REFMAN-02, REFMAN-14). */
+ * callouts on one picture (REFMAN-02, REFMAN-10, REFMAN-14). */
 export const MANUAL_SECTIONS_MAX = 12;
 export const MANUAL_TITLE_MAX = 24;
 export const MANUAL_CALLOUTS_MAX = 12;
@@ -36,11 +36,19 @@ export const ManualTotalsSchema = z.enum(['found', 'ofAll']);
 
 const IconId = z.string().min(1).max(64);
 
-/** One numbered note on the game's display; its number is its place in the list (REFMAN-14). */
+/** The nearest two callouts may be, as a share of the picture's width and height (REFMAN-10). */
+export const CALLOUT_MIN_GAP = 0.05;
+
+const Unit = z.number().min(0).max(1);
+
+/** One note on the game's display. Its number is its place in the list and the core draws it at
+ * `at` (REFMAN-10): the pack paints no number into the picture. */
 export const ManualCalloutSchema = z
     .object({
         label: z.string().min(1).max(40),
         text: z.string().min(1),
+        /** where on the picture: [x, y], 0 to 1 from the top left */
+        at: z.tuple([Unit, Unit]),
         icon: IconId.optional(),
     })
     .strict();
@@ -57,7 +65,7 @@ const base = {
      * Absent: `found` (REFMAN-17) */
     totals: ManualTotalsSchema.optional(),
 };
-/** the Reference section the page's entries come from (REFMAN-08) */
+/** the Reference section the page's entries come from (REFMAN-06) */
 const Ref = Id;
 
 const ManualSectionBase = z.discriminatedUnion('kind', [
@@ -67,7 +75,7 @@ const ManualSectionBase = z.discriminatedUnion('kind', [
             kind: z.literal('story'),
             ref: Ref,
             /** a second Reference section: "The story so far", its entries gated by `when` so it
-             * grows as the save does (REFMAN-10) */
+             * grows as the save does (REFMAN-07) */
             soFar: Ref.optional(),
         })
         .strict(),
@@ -87,7 +95,22 @@ const ManualSectionBase = z.discriminatedUnion('kind', [
             kind: z.literal('onScreen'),
             /** the pack's own drawing of the game's display, by asset id (never game art) */
             picture: IconId,
-            callouts: z.array(ManualCalloutSchema).min(1).max(MANUAL_CALLOUTS_MAX),
+            callouts: z
+                .array(ManualCalloutSchema)
+                .min(1)
+                .max(MANUAL_CALLOUTS_MAX)
+                .refine(
+                    cs =>
+                        cs.every((a, i) =>
+                            cs.every(
+                                (b, j) =>
+                                    i >= j ||
+                                    Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) >=
+                                        CALLOUT_MIN_GAP,
+                            ),
+                        ),
+                    'two callouts on one spot',
+                ),
         })
         .strict(),
     z.object({ ...base, kind: z.literal('items'), ref: Ref }).strict(),
@@ -116,17 +139,14 @@ export interface ManualRefs {
     actorNotes?: { reference?: { id: string } | undefined } | undefined;
 }
 
-const hasIcon = (e: ReferenceEntry) => e.item !== undefined || e.icon !== undefined;
-
-/** What each kind needs of an entry, as a reason when it lacks it (REFMAN-09). */
+/** What each kind needs of an entry, as a reason when it lacks it (REFMAN-09). A person or an
+ * item with no picture is drawn without one. */
 function entryNeed(
     kind: ManualKind,
     section: ReferenceSection,
     e: ReferenceEntry,
     pad: string | undefined,
 ): string | undefined {
-    if (kind === 'people' && !hasIcon(e)) return 'needs an icon: the portrait';
-    if (kind === 'items' && !hasIcon(e)) return 'needs an item or an icon';
     if (kind === 'moves' && !(e.sequence && e.sequence.length > 0)) return 'needs a sequence';
     if (kind === 'obstacles' && !(e.needs && e.needs.length > 0) && e.needsText === undefined)
         return 'needs `needs` or `needsText`: what it takes';
@@ -160,11 +180,10 @@ export function manualProblems(refs: ManualRefs): string[] {
     const { manual } = refs;
     if (!manual) return [];
     const ids = manual.sections.map(s => s.id);
+    const twice = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
     const stories = manual.sections.filter(s => s.kind === 'story').length;
     return [
-        ...ids
-            .filter((id, i) => ids.indexOf(id) !== i)
-            .map(id => `manual section ${id}: id used twice`),
+        ...twice.map(id => `manual section ${id}: id used twice`),
         ...manual.sections.flatMap(s => sectionProblems(s, refs)),
         ...(stories > 1 ? ['manual: more than one story section'] : []),
         ...(manual.logo !== undefined && stories === 0

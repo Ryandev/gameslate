@@ -29,23 +29,35 @@ the schemas are strict, so an older core refuses the whole pack.
   section in a manual.
 - **REFMAN-08** `controls` needs a pad: every entry of its Reference section has one (its own, its
   section's) or the manual section's `pad` names one. The rows' own checks are PADREF's.
-- **REFMAN-09** Each kind needs of its entries: `people` an `icon` or `item` (the portrait);
-  `items` an `item` or an `icon`; `moves` a `sequence` (the arrows); `obstacles` `needs` (item
-  ids) or `needsText`. A problem names the section and the entry.
+- **REFMAN-09** Each kind needs of its entries: `moves` a `sequence` (the arrows); `obstacles`
+  `needs` (item ids) or `needsText`; `controls` a pad (REFMAN-08). A problem names the section and
+  the entry. `people` and `items` need no picture: an entry with none (the Ferryman has no portrait
+  in the game) is accepted and drawn without one.
 - **REFMAN-10** `onScreen` takes `picture` (the pack's own drawing, by asset id) and `callouts`
-  (1 to 12): each `label` (1 to 40 characters), `text` and optionally `icon`. A callout's number is
-  its place in the list, never written; a section with none, or 13, is refused. It takes no `ref`.
+  (1 to 12): each `label` (1 to 40 characters), `text`, `at` (`[x, y]`, each 0 to 1 from the
+  picture's top left) and optionally `icon`. A callout's number is its place in the list, never
+  written and never painted into the picture: the core draws it at `at`. An `at` outside the
+  picture, or two callouts less than 0.05 apart (one spot), is refused; a section with none, or 13,
+  is refused. It takes no `ref`.
 - _REFMAN-11 (not built, web) Obstacles: an entry is "Open to you" when its `done` holds, else
-  when every item in its `needs` is owned (as a row's done state is today). No new field._
+  when every item in its `needs` is owned. `needs` means all of them, so an obstacle with another
+  way past (mist, or a bat) uses `done`; one with only `needsText` never says "Open to you" by
+  itself. A needed item not found yet is named only as far as the spoiler setting allows ("?" when
+  hidden), as anywhere else. No new field._
 - **REFMAN-12** `logo` is an icon id and optional. With it, the manual has a `story` section for it
   to open; without one it is a problem.
 - **REFMAN-13** A Reference entry takes `area` (1 to 40 characters): the area it lives in, a few
   words. It is all a nudge says of a held-back entry besides its silhouette (REFMAN-15). Blank or
   longer is refused.
-- **REFMAN-14** An `onScreen`'s callouts and a bar label are short by the schema (above), so the
-  bar fits a phone and a callout fits a line beside its number.
+- **REFMAN-14** A bar label is 24 characters at most, so the bar fits a phone (a callout's label is
+  40: REFMAN-10).
 - _REFMAN-15 (not built, web) Spoilers follow the app's setting and the entry's `revealWhen`, as everywhere (SPOILERS-06): hidden is "?" and the entry's number; a nudge is the silhouette of its picture and its `area`; everything is the entry. The sdk adds only `area`._
 - _REFMAN-16 (not built, web) Search never finds an entry that is held back, and the bestiary has no search box._
+- **REFMAN-18** The manual's pictures (`logo`, an `onScreen` `picture`, a callout's `icon`) are counted
+  in `iconUse(pack).manual` (keys `logo`, `<section id>`, `<section id>/<n>`), so a pack that shows
+  them says its icons come from the player's files, as for an entry's `icon`. The sdk checks no
+  more of an id than it does of an entry's `icon`: whether the asset builds it is the plugin's
+  test (`builtAssetProblems`).
 - **REFMAN-17** `totals: 'found'` (the default) says "13 found" while things are held back and never
   how many there are; `'ofAll'` says "13 of 28". `totalsOfAll` is the sdk's answer. The line itself
   is the web's.
@@ -62,7 +74,7 @@ the schemas are strict, so an older core refuses the whole pack.
   `docs/game-skins.md` and its checks get the exception._
 - _REFMAN-23 (not built) `story`: the backstory, then "The story so far". `people`: portrait and a
   few lines, a late one held back. `controls`: the pad of #537. `onScreen`: the picture with the
-  numbered callouts. `items`: icon, name, what it does, on finding it. `moves`: arrows, name, once
+  callouts' numbers drawn at their `at`. `items`: icon, name, what it does, on finding it. `moves`: arrows, name, once
   cast. `bestiary`: the grid of #533. `obstacles`: what each needs, "Open to you" when held._
 - _REFMAN-24 (not built) Checked on a phone and an iPad, with a new save and a nearly finished
   one._

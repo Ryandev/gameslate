@@ -95,7 +95,7 @@ describe('REFMAN-04: a section with nothing shown is not listed', () => {
             title: 'O',
             kind: 'onScreen',
             picture: 'p',
-            callouts: [{ label: 'L', text: 't' }],
+            callouts: [{ label: 'L', text: 't', at: [0.5, 0.5] }],
         },
     );
     const ids = (now: Parameters<typeof listedManualSections>[2]) =>
@@ -124,10 +124,27 @@ describe('REFMAN-04: a section with nothing shown is not listed', () => {
     });
 });
 
+describe('REFMAN-04: an entry-less soFar, a bestiary with a when', () => {
+    it('a story is listed by its soFar alone, and not when both are empty', () => {
+        const m = manual({ ...story, soFar: 'so_far' });
+        const only = (id: string) => ({ ...shownAll, shown: (x: { id: string }) => x.id === id });
+        expect(listedManualSections(m, reference, only('b')).length).toBe(1);
+        expect(listedManualSections(m, reference, only('a')).length).toBe(1);
+        expect(listedManualSections(m, reference, only('none')).length).toBe(0);
+    });
+    it('a bestiary with a when is left out while it is unmet', () => {
+        const m = manual({ id: 'b', title: 'B', kind: 'bestiary', ref: 'en', when: { has: 'q' } });
+        const hold = (w: Condition | undefined) => w === undefined;
+        expect(listedManualSections(m, reference, shownAll).length).toBe(1);
+        expect(listedManualSections(m, reference, { ...shownAll, whenHolds: hold })).toEqual([]);
+    });
+});
+
 describe('REFMAN-05: a section id is used once', () => {
     it('names the repeat', () => {
         const i = { id: 'i', title: 'I', kind: 'items', ref: 'relics' };
         expect(problems(i, i)).toEqual(['manual section i: id used twice']);
+        expect(problems(i, i, i)).toEqual(['manual section i: id used twice']);
     });
 });
 
@@ -176,9 +193,10 @@ describe('REFMAN-08: controls needs a pad', () => {
 
 describe('REFMAN-09: each kind needs of its entries', () => {
     const k = (kind: string, ref: string) => ({ id: kind, title: kind, kind, ref });
-    it('people, items, moves, obstacles', () => {
-        expect(problems(k('people', 'lore'))[0]).toContain('entry a needs an icon');
-        expect(problems(k('items', 'lore'))[0]).toContain('entry a needs an item or an icon');
+    it('a person or an item with no picture is drawn without: accepted', () => {
+        expect(problems(k('people', 'lore'), k('items', 'lore'))).toEqual([]);
+    });
+    it('moves and obstacles', () => {
         expect(problems(k('moves', 'lore'))[0]).toContain('entry a needs a sequence');
         expect(problems(k('obstacles', 'lore'))[0]).toContain('entry a needs `needs`');
         expect(
@@ -198,7 +216,7 @@ describe('REFMAN-09: each kind needs of its entries', () => {
     });
 });
 
-describe('REFMAN-10: onScreen: a picture and numbered callouts', () => {
+describe('REFMAN-10: onScreen: a picture and callouts placed on it', () => {
     const os = (callouts: object[], extra: object = {}) => ({
         id: 'o',
         title: 'O',
@@ -207,16 +225,37 @@ describe('REFMAN-10: onScreen: a picture and numbered callouts', () => {
         callouts,
         ...extra,
     });
-    const callout = (label = 'Life') => ({ label, text: 'your health' });
+    const callout = (extra: object = {}) => ({
+        label: 'Life',
+        text: 'your health',
+        at: [0.5, 0.5],
+        ...extra,
+    });
     it('1 to 12 callouts, label 1 to 40, no ref', () => {
         expect(parses({ sections: [os([callout()])] })).toBe(true);
-        expect(parses({ sections: [os([callout({} as never)])] })).toBe(false);
         expect(parses({ sections: [os([])] })).toBe(false);
         expect(parses({ sections: [os(Array.from({ length: 13 }, () => callout()))] })).toBe(false);
-        expect(parses({ sections: [os([callout('x'.repeat(41))])] })).toBe(false);
+        expect(parses({ sections: [os([callout({ label: 'x'.repeat(41) })])] })).toBe(false);
         expect(parses({ sections: [os([callout()], { ref: 'lore' })] })).toBe(false);
-        expect(parses({ sections: [os([{ ...callout(), n: 3 }])] })).toBe(false);
+        expect(parses({ sections: [os([callout({ n: 3 })])] })).toBe(false);
         expect(problems(os([callout()]))).toEqual([]);
+    });
+    it('a callout has its place on the picture, inside it', () => {
+        const at = (v: unknown) => parses({ sections: [os([callout({ at: v })])] });
+        expect(at([0, 1])).toBe(true);
+        expect(at(undefined)).toBe(false);
+        expect(at([0.5])).toBe(false);
+        expect(at([0.5, 0.5, 0.5])).toBe(false);
+        expect(at([-0.01, 0.5])).toBe(false);
+        expect(at([0.5, 1.01])).toBe(false);
+        expect(at(['a', 'b'])).toBe(false);
+    });
+    it('no two callouts on one spot', () => {
+        const two = (a: number[], b: number[]) =>
+            parses({ sections: [os([callout({ at: a }), callout({ at: b })])] });
+        expect(two([0.1, 0.1], [0.1, 0.1])).toBe(false);
+        expect(two([0.1, 0.1], [0.11, 0.1])).toBe(false);
+        expect(two([0.1, 0.1], [0.5, 0.1])).toBe(true);
     });
 });
 
@@ -248,8 +287,8 @@ describe('REFMAN-13: an entry takes area', () => {
     });
 });
 
-describe('REFMAN-14: the bar and callouts are short by the schema', () => {
-    it('refuses a 25-character label and a 41-character callout label', () => {
+describe('REFMAN-14: the bar label is short by the schema', () => {
+    it('takes 24 characters and refuses 25', () => {
         expect(parses({ sections: [{ ...story, title: 'x'.repeat(24) }] })).toBe(true);
         expect(parses({ sections: [{ ...story, title: 'x'.repeat(25) }] })).toBe(false);
     });
