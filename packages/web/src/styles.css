@@ -4019,6 +4019,33 @@ select {
     align-items: center;
     padding-right: 4px;
 }
+/* SHELL-53: the rebuild notice is a strip in the banners' flow: it pushes the page down and
+ * covers nothing, so it is never fixed, absolute or sticky */
+.rebuild-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+.rebuild-strip p {
+    flex: 1;
+    margin: 8px 0;
+}
+.rebuild-strip-actions {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 4px;
+}
+.rebuild-strip-actions .rebuild-strip-btn {
+    min-width: 44px;
+    min-height: 44px;
+}
+.rebuild-strip-actions .text-link-btn {
+    padding: 0 8px;
+    font-size: 13px;
+}
 .map-build-bar {
     height: 6px;
     border-radius: 3px;
