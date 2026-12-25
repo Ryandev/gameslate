@@ -209,11 +209,18 @@
   card or a counter row cell) with a maximum, that isn't a vital (`role`), a time
   (`duration`) or a quantity held (`amount: true`: hearts, ammo, money, a level, or where the
   player stands now, as a race's place and lap), and opens no checklist, is a warning in the
-  plugin's `validate` (`progressCountProblems`), never a refusal;
+  plugin's `validate` (`progressCountProblems`), a refusal from ITEMS-80 on;
   a new plugin's pack test asserts there are none. An `amount` naming `opens` fails the pack
   contract. _(the maintainer, 2026-12-17, as ITEMS-41; existing packs flagged, not broken, as
   ITEMS-26: on 2026-12-17, 37 packs of the pinned plugins had some, Symphony of the Night's
   seven among them before its own change)_
+- **ITEMS-80** ITEMS-42 covers a counter with `role: 'keys'` (Small Keys): only the vitals
+  (`health`, `magic`, `armor`) are passed over for their `role`. `gameslate-plugin validate`
+  refuses a count that opens nothing (a problem, exit 1) once `PROGRESS_COUNTS_REFUSED` is
+  switched on, which waits until every pinned plugin passes; until then it is the warning it was,
+  which names each counter. The template's pack test asserts none, with no list of allowed ones.
+  _(the maintainer, 2026-12-25, #610: Small Keys opened nothing, and a plugin's test kept four
+  allowed exceptions for months)_
 - **ITEMS-43** A checklist row may belong to its list only while a condition holds (`when`): unmet,
   it is left out of the list and every count; unknown, it is drawn not tracked and counted aside
   (ITEMS-21). Symphony of the Night's second castle's rooms join the rooms list once it opens, so
