@@ -11,11 +11,21 @@ import { captionOf, heldThrough, pressedTwice, spokenOf } from './padPhrase.js';
 
 const GLYPH_PX = 26;
 
-function Pictures({ pad, ids }: { pad: PadId; ids: readonly string[] }) {
+/** Pictures of `ids`: "/" between them when any one does it (`buttons`), "+" when all are held
+ * together (`with`, PADREF-80). */
+function Pictures({
+    pad,
+    ids,
+    all = false,
+}: {
+    pad: PadId;
+    ids: readonly string[];
+    all?: boolean;
+}) {
     const buttons = PADS[pad].buttons.filter(b => ids.includes(b.id));
     return buttons.map((b, i) => (
         <Fragment key={b.id}>
-            {i > 0 && <span className="pad-or">/</span>}
+            {i > 0 && <span className={all ? 'pad-plus' : 'pad-or'}>{all ? '+' : '/'}</span>}
             <PadGlyph button={b} px={GLYPH_PX} />
         </Fragment>
     ));
@@ -29,7 +39,7 @@ function Held({ pad, use }: { pad: PadId; use: PadUse }) {
             {use.withDirection !== undefined && use.with.includes('dpad') && (
                 <Sequence steps={[use.withDirection]} label="held direction" />
             )}
-            <Pictures pad={pad} ids={others} />
+            <Pictures pad={pad} ids={others} all />
         </>
     );
 }
