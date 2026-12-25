@@ -649,6 +649,5 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-210** The place name's plate in the map's corner shows whole lines only: a name too long
 for two lines ends the second in an ellipsis, with nothing of a third line showing under it, at
 phone size in both browser engines. _(#492, seen 2026-12-25: "Dragon Roost Cavern Gohma Boss
-Room" at 390 x 844 showed the top of a third line)_
-- **MAP-211** The plate's full name stays reachable when it is clipped: the plate carries it as
-its title. _(#492)_
+Room" at 390 x 844 showed the top of a third line)_ The full name of a clamped place stays
+unreachable here: reading it needs a tap-to-expand design call (not built).
