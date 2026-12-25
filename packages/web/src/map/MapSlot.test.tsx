@@ -388,7 +388,11 @@ describe('MapSlot', () => {
     };
     const slot = (
         flags: Record<string, boolean>,
-        followMemo = { now: { current: false }, resume: { current: false } },
+        followMemo = {
+            now: { current: false },
+            resume: { current: false },
+            layer: { current: null },
+        },
     ) => {
         vi.stubGlobal(
             'fetch',
@@ -418,7 +422,7 @@ describe('MapSlot', () => {
                 actors: new Set(),
                 icons: new Set(),
             },
-            loc: { activeObjectiveIds: new Set(), difficultyUnknown: false },
+            loc: { activeObjectiveIds: new Set(), difficultyUnknown: false, placeTitle: 'Street' },
             locMap: floors(),
             pins: {
                 manualDoneForGame: new Set(),
@@ -458,7 +462,11 @@ describe('MapSlot', () => {
     });
 
     it('MAP-311: the Map slot hands the panel the Follow memory: one on arrival comes on', () => {
-        const memo = { now: { current: false }, resume: { current: true } };
+        const memo = {
+            now: { current: false },
+            resume: { current: true },
+            layer: { current: null },
+        };
         const names = slot({ rescued: true }, memo);
         expect(names.length).toBeGreaterThan(0);
         expect(memo.resume.current).toBe(false);

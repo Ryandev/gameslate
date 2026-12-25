@@ -275,7 +275,7 @@
   ITEMS-52 built; the lead's decision, awaiting the maintainer's)_
 - **ITEMS-76** The button opens the Map on that place, on the floor that holds the pin (not the
   map's first), with the pin centred and highlighted (the spotlight, MAP-13) and the highlight
-  staying lit, whatever place the player is in, and draws no route; no message that clears the
+  staying lit, whatever place the player is in, as a tab for that place (MAP-310), and draws no route; no message that clears the
   player's own route or spotlight is sent to other screens, since the daemon's echo of one would
   put the highlight out. What the Map draws of that place follows the spoiler setting as always
   (unexplored rooms grey, "?" pins). The same button on a pin of the player's own map is

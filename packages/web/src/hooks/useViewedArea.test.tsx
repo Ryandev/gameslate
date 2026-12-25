@@ -35,6 +35,8 @@ function deps(over: Partial<ViewedAreaDeps> = {}) {
         setViewedArea,
         showSpotlight,
         resumeFollow: { current: false },
+        resumeLayer: { current: null },
+        homeMap: undefined,
         ...over,
     };
     return { d, setViewedArea, showSpotlight };
@@ -71,7 +73,7 @@ describe('useViewedArea', () => {
         expect(v?.locationId).toBe('lab');
         expect(v?.mapConfig).toBe(manifest.locations['lab']?.map);
         expect(v?.place?.title).toBe('Alchemy Laboratory');
-        expect(v?.place?.back?.label).toBe('Back to Save Room');
+        expect(v?.place?.viewed?.tabs).toEqual([{ id: '', label: 'Save Room' }]);
         expect(v?.viewing?.layerId).toBe('f1');
         expect(v?.viewing?.hereName).toBe('Save Room');
     });
@@ -93,6 +95,7 @@ describe('useViewedArea', () => {
         expect(setViewedArea).toHaveBeenCalledWith(null);
         expect(showSpotlight).toHaveBeenCalledWith(null);
         expect(d.resumeFollow.current).toBe(true);
+        expect(d.resumeLayer.current).toBeNull();
     });
 });
 

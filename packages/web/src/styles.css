@@ -4603,26 +4603,21 @@ select {
     pointer-events: none;
 }
 
-/* MAP-310: the area's name and the way back from another place's map on one line, centred on each
- * other; the button is a .tool-btn (Follow's and Render's height) at the name's own type size,
- * and takes taps over the dimmed row */
-.map-place-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
+/* MAP-310: another place's map: the player's floors and the place's own tab in one row of 44 px
+ * targets; it wraps rather than cover anything, and a long name shortens to the row's width */
+.map-floors .seg-floors.seg-viewed {
+    flex-wrap: wrap;
     max-width: 100%;
+    box-sizing: border-box;
 }
-.map-place-line > .map-place-caption {
-    min-width: 0;
+.seg-viewed .fl-btn {
+    min-height: 44px;
+    min-width: 44px;
 }
-.map-place-caption,
-.map-viewing {
-    font-size: 12px;
-}
-.map-viewing {
-    pointer-events: auto;
-    flex: 0 0 auto;
+.seg-viewed .fl-btn.active {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .map-level-bar {

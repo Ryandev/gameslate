@@ -137,7 +137,11 @@ export interface MapPanelProps {
     /** MAP-310: set while the map shows a place the player isn't in: where they are, and the way back */
     viewing?: { hereName: string; onBack: () => void; layerId?: string };
     /** MAP-311: `now` is kept as whether Follow is on (while the player's own place shows); `resume`, when set on arrival, turns it on once */
-    followMemo?: { now: { current: boolean }; resume: { current: boolean } };
+    followMemo?: {
+        now: { current: boolean };
+        resume: { current: boolean };
+        layer: { current: string | null };
+    };
     spotlight?: { target: SpotlightTarget | null; seq: number } | null;
     activeTrail?: { trail: MapTrail | null; seq: number } | null;
     nudgeCard?: NudgeCardState | null;

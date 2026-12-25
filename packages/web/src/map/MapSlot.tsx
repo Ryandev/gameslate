@@ -3,7 +3,7 @@ import type { Place } from '../app-props.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
-import { useViewedAreaOf } from '../hooks/useViewedArea.js';
+import { useLeaveViewedAreaOf, useViewedAreaOf } from '../hooks/useViewedArea.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
@@ -20,6 +20,12 @@ function localAssetProps(a: AppModel['localAssets']) {
         localActors: a.actors,
         localIcons: a.icons,
     };
+}
+
+/** The Map where it is shown; it also ends a visit to another place (MAP-310) once the Map is left. */
+export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown: boolean }) {
+    useLeaveViewedAreaOf(shown, m);
+    return shown ? <MapSlot m={m} place={place} /> : null;
 }
 
 export function MapSlot({ m, place }: { m: AppModel; place: Place }) {

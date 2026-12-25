@@ -1,7 +1,12 @@
 import type { GameManifest, LocationMapConfig } from '@gameslate/sdk';
 import { act, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showAreaPin, useViewedArea, type ViewedArea } from '../hooks/useViewedArea.js';
+import {
+    showAreaPin,
+    useLeaveViewedArea,
+    useViewedArea,
+    type ViewedArea,
+} from '../hooks/useViewedArea.js';
 import { useLiveSession } from '../hooks/useLiveSession.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
@@ -47,6 +52,15 @@ function labMap(): LocationMapConfig {
     if (!w || !l) throw new Error('no layers');
     return { ...whole, layers: [w, { ...l, priority: 5 }] };
 }
+/* the player's own place: a Whole map and a Local map, as a game with that switch has */
+function homeMap(): LocationMapConfig {
+    const whole = oneLayerMap([], 'home_whole');
+    const local = oneLayerMap([], 'home_local');
+    const [w] = whole.layers;
+    const [l] = local.layers;
+    if (!w || !l) throw new Error('no layers');
+    return { ...whole, layers: [w, { ...l, priority: 5 }] };
+}
 const manifest: GameManifest = {
     schemaVersion: 1,
     gameId: 'g',
@@ -54,7 +68,11 @@ const manifest: GameManifest = {
     title: 'G',
     capabilities: ['location'],
     locations: {
-        save_room: { name: 'Save Room', map: oneLayerMap([], 'room') },
+        save_room: { name: 'Save Room', map: homeMap() },
+        crypt: {
+            name: 'Crypt of the Forgotten Kings and Their Long Names',
+            map: oneLayerMap([pin('crypt_pin')], 'crypt1'),
+        },
         lab: { name: 'Alchemy Laboratory', map: labMap() },
     },
     items: {},
@@ -65,8 +83,13 @@ const api: {
     tab: (panel: 'map' | 'missions') => void;
     /** the spotlight is not given to the Map, so only the floor asked for can choose the floor */
     unlit: boolean;
+    /** the player's own place has a single floor: no Local/Whole switch */
+    single: boolean;
+    where: { id: string; pin: typeof lab; layer: string };
 } = {
     unlit: false,
+    single: false,
+    where: { id: 'lab', pin: lab, layer: 'local' },
     show: () => undefined,
     tab: () => undefined,
 };
@@ -77,7 +100,11 @@ function Harness() {
     api.tab = setPanel;
     const setActivePanel = (id: string) => setPanel(id === 'map' ? 'map' : 'missions');
     const [viewed, setViewed] = useState<ViewedArea | null>(null);
-    const memo = useRef({ now: { current: false }, resume: { current: false } }).current;
+    const memo = useRef({
+        now: { current: false },
+        resume: { current: false },
+        layer: { current: null as string | null },
+    }).current;
     const viewedProps = useViewedArea({
         gameId: 'g',
         gameState: here,
@@ -87,8 +114,17 @@ function Harness() {
         setViewedArea: setViewed,
         showSpotlight: live.showSpotlight,
         resumeFollow: memo.resume,
+        resumeLayer: memo.layer,
+        homeMap: api.single ? oneLayerMap([], 'only') : homeMap(),
     });
-    api.show = () =>
+    useLeaveViewedArea(panel === 'map', {
+        viewedArea: viewed,
+        setViewedArea: setViewed,
+        showSpotlight: live.showSpotlight,
+        resumeFollow: memo.resume,
+    });
+    api.show = () => {
+        const where = api.where;
         showAreaPin(
             {
                 gameId: 'g',
@@ -97,16 +133,18 @@ function Harness() {
                 setActivePanel,
                 followNow: memo.now,
             },
-            'lab',
-            lab,
-            'local',
+            where.id,
+            where.pin,
+            where.layer,
         );
+    };
     if (panel !== 'map') return <p>Missions</p>;
     return (
         <MapPanel
             {...mapPanelProps({
                 locationId: 'save_room',
-                mapConfig: manifest.locations['save_room']?.map ?? labMap(),
+                place: { title: 'Save Room' },
+                mapConfig: api.single ? oneLayerMap([], 'only') : homeMap(),
                 gameState: here,
                 spotlight: api.unlit ? undefined : live.spotlight,
                 followMemo: memo,
@@ -116,11 +154,22 @@ function Harness() {
     );
 }
 
+const tabs = (r: ReturnType<typeof render>) => [...r.container.querySelectorAll('[role=tab]')];
+/* the player's own floor tabs carry no id in the DOM: found by their label */
+const tab = (r: ReturnType<typeof render>, id: string) =>
+    tabs(r).find(b => b.textContent === id) as HTMLElement | undefined;
+const selected = (r: ReturnType<typeof render>) =>
+    tabs(r)
+        .filter(b => b.getAttribute('aria-selected') === 'true')
+        .map(b => b.textContent);
+
 const settle = () => act(() => new Promise<void>(done => setTimeout(done, 40)));
 
 describe('Show on map through the real Map panel', () => {
     beforeEach(() => {
         api.unlit = false;
+        api.single = false;
+        api.where = { id: 'lab', pin: lab, layer: 'local' };
         vi.stubGlobal('WebSocket', EchoSocket);
         vi.stubGlobal(
             'fetch',
@@ -136,7 +185,7 @@ describe('Show on map through the real Map panel', () => {
         const r = render(<Harness />);
         act(() => api.show());
         await settle();
-        expect(r.container.querySelector('.fl-btn.active')?.textContent).toBe('local');
+        expect(r.container.querySelector('.map-landmark')?.textContent).toContain('Lesser Demon');
     });
 
     it("ITEMS-76: the pin stays lit once the daemon's echoes have come back", async () => {
@@ -157,7 +206,7 @@ describe('Show on map through the real Map panel', () => {
         expect(following(r)).toBe(true);
         act(() => api.show());
         await settle();
-        r.click(r.container.querySelector<HTMLElement>('.map-viewing') ?? undefined);
+        r.click(tab(r, 'home_local'));
         await settle();
         expect(following(r)).toBe(true);
     });
@@ -166,7 +215,7 @@ describe('Show on map through the real Map panel', () => {
         const r = render(<Harness />);
         act(() => api.show());
         await settle();
-        r.click(r.container.querySelector<HTMLElement>('.map-viewing') ?? undefined);
+        r.click(tab(r, 'home_local'));
         await settle();
         expect(following(r)).toBe(false);
     });
@@ -178,9 +227,9 @@ describe('Show on map through the real Map panel', () => {
         act(() => api.tab('missions'));
         act(() => api.show());
         await settle();
-        expect(r.container.querySelector('.fl-btn.active')?.textContent).toBe('local');
+        expect(r.container.querySelector('.map-landmark')?.textContent).toContain('Lesser Demon');
         expect(r.container.querySelector('.map-landmark.is-spotlight')).not.toBeNull();
-        r.click(r.container.querySelector<HTMLElement>('.map-viewing') ?? undefined);
+        r.click(tab(r, 'home_local'));
         await settle();
         expect(following(r)).toBe(true);
     });
@@ -191,7 +240,79 @@ describe('Show on map through the real Map panel', () => {
         act(() => api.tab('missions'));
         act(() => api.show());
         await settle();
-        expect(r.container.querySelector('.fl-btn.active')?.textContent).toBe('local');
         expect(r.container.querySelector('.map-landmark')?.textContent).toContain('Lesser Demon');
+        expect(r.container.querySelector('.map-landmark')?.textContent).toContain('Lesser Demon');
+    });
+
+    it("ITEMS-76, MAP-310: the area is a third tab, selected, named for the area, beside the floors of the player's own place", async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        expect(tabs(r).map(b => b.textContent)).toEqual([
+            'home_whole',
+            'home_local',
+            'Alchemy Laboratory',
+        ]);
+        expect(selected(r)).toEqual(['Alchemy Laboratory']);
+    });
+
+    it('MAP-310: the area name plate and the Back button are gone: the tab says the name once', async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        expect(r.container.querySelector('.map-place-caption')).toBeNull();
+        expect(r.container.querySelector('.map-viewing')).toBeNull();
+    });
+
+    it("MAP-310: a game with no Local/Whole switch gets the tab beside a tab for the player's own place", async () => {
+        api.single = true;
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        expect(tabs(r).map(b => b.textContent)).toEqual(['Save Room', 'Alchemy Laboratory']);
+        expect(selected(r)).toEqual(['Alchemy Laboratory']);
+        r.click(tabs(r)[0] as HTMLElement);
+        await settle();
+        expect(tabs(r)).toHaveLength(0);
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Save Room');
+    });
+
+    it("MAP-310, MAP-311: a floor of the player's own place ends it: that floor, no third tab, Follow as it was", async () => {
+        const r = render(<Harness />);
+        r.click(r.button('Follow'));
+        act(() => api.show());
+        await settle();
+        r.click(tab(r, 'home_local'));
+        await settle();
+        expect(selected(r)).toEqual(['home_local']);
+        expect(tabs(r)).toHaveLength(2);
+        expect(r.container.querySelector('.map-landmark.is-spotlight')).toBeNull();
+        expect(following(r)).toBe(true);
+    });
+
+    it("MAP-310: switching to another panel ends it: the Map comes back on the player's own place", async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        act(() => api.tab('missions'));
+        act(() => api.tab('map'));
+        await settle();
+        expect(tabs(r).map(b => b.textContent)).toEqual(['home_whole', 'home_local']);
+    });
+
+    it('MAP-310: showing another place replaces the tab, never two', async () => {
+        const r = render(<Harness />);
+        act(() => api.show());
+        await settle();
+        api.where = { id: 'crypt', pin: pin('crypt_pin'), layer: 'crypt1' };
+        act(() => api.tab('map'));
+        act(() => api.show());
+        await settle();
+        const names = tabs(r).map(b => b.textContent);
+        expect(names).toEqual([
+            'home_whole',
+            'home_local',
+            'Crypt of the Forgotten Kings and Their Long Names',
+        ]);
     });
 });

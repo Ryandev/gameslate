@@ -37,7 +37,10 @@ vi.mock('./hooks/useHostSwitch.js', () => ({
         dismiss: () => undefined,
     }),
 }));
-vi.mock('./map/MapSlot.js', () => ({ MapSlot: () => <div data-testid="map-page">the map</div> }));
+vi.mock('./map/MapSlot.js', () => ({
+    MapHost: ({ shown }: { shown: boolean }) =>
+        shown ? <div data-testid="map-page">the map</div> : null,
+}));
 vi.mock('./spoilers/SpoilerSlots.js', () => ({
     SpoilerQuestionSlot: () => <div data-testid="spoiler-question" />,
     spoilerQuestionFor: () => null,
@@ -155,6 +158,13 @@ function modelFor(link: Link): AppModel {
             setOpenPanelOptions: () => undefined,
         },
         shell: {
+            viewedArea: null,
+            setViewedArea: vi.fn(),
+            followMemo: {
+                now: { current: false },
+                resume: { current: false },
+                layer: { current: null },
+            },
             showGlobalSettings: link.settingsOpen ?? false,
             setShowGlobalSettings: vi.fn(),
             problemFocus: null,

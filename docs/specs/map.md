@@ -823,13 +823,16 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
   the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
   such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
-- **MAP-310** A Map opened on a place the player isn't in (ITEMS-76) names that place in its
-  corner as always, and in the same row as the name has one control, a button "Back" (its name for
-  screen readers is "Back to <the player's place>"), so it covers no pin or area name. The button
-  is a tool button (Follow's and Render's height, from the same class) at the area name's own
-  type size, and the two are centred on each other. It draws no
-  player marker, no walked trail and no route or waypoint. _(#565 item 4)_
-- **MAP-311** On such a Map, Follow brings the player's own place back (as the button back does),
-  clears the highlight, and the Map is the player's again, with Follow as it was before "Show on
-  map": on if it was on, off if it was off. The place shown is otherwise kept until then, through
-  a change of tab. A new game clears it. _(#565 item 4)_
+- **MAP-310** A Map opened on a place the player isn't in (ITEMS-76) has that place as a tab,
+  selected (`role="tab"`, `aria-selected`), named for the place, in the row of the floor buttons,
+  after the tabs of the player's own place: its floors (Local map, Whole map), or with a single
+  floor, one tab named for the player's place. The tab's name is the place's name once: the name
+  plate under the tabs is not drawn. Each tab is a 44 px target; the row wraps, and a long name
+  shortens (an ellipsis), so nothing is covered. There is no Back button. It draws no player
+  marker, no walked trail and no route or waypoint. Showing another place replaces the tab, never
+  two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
+- **MAP-311** Picking a tab of the player's own place ends the visit: the tab goes, the Map is the
+  player's own place on the floor picked, and Follow as it was before "Show on map" (on if it was
+  on, off if it was off). So does Follow (the control), and leaving the Map for another panel:
+  coming back opens on the player's own place as usual, Local map. A new game clears it.
+  _(#565 item 4)_

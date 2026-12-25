@@ -76,8 +76,12 @@ export function tabTitlesOf(m: AppModel, live: boolean): Partial<Record<PanelId,
 }
 
 /** The place shown, as the map's corner names it. */
-/** `back`: set while the map shows another place than the player's: the way back (MAP-310) */
-export type Place = { title: string; back?: { label: string; onClick: () => void } };
+/** `viewed`: set while the map shows another place than the player's (MAP-310): the tabs of the
+ * player's own place, beside the one for this place, and what picking one does */
+export type Place = {
+    title: string;
+    viewed?: { tabs: { id: string; label: string }[]; onPick: (id: string) => void };
+};
 
 /**
  * The age, form or act to show with the meters, or '' when the pack's status strip, shown above

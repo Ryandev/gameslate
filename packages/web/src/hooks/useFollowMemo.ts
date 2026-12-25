@@ -22,3 +22,10 @@ export function restoreFollow(
     memo.resume.current = false;
     if (!camera.camRef.current.follow) camera.toggleFollow();
 }
+
+/** The floor of the player's own place picked on the way back from another's, once. */
+export function takeReturnLayer(memo: Memo | undefined): string | null {
+    const id = memo?.layer.current ?? null;
+    if (memo) memo.layer.current = null;
+    return id;
+}

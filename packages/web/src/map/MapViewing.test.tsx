@@ -18,26 +18,27 @@ describe('MapPanel viewing another place', () => {
     });
 
     const viewing = (back: () => void) => ({ hereName: 'Save Room', onBack: back });
-    const place = (back: () => void) => ({
+    const place = (pick: (id: string) => void) => ({
         title: 'Alchemy Laboratory',
-        back: { label: 'Back to Save Room', onClick: back },
+        viewed: { tabs: [{ id: 'f1', label: 'Save Room' }], onPick: pick },
     });
 
-    it("MAP-310: offers one way back, named for the player's place, beside the place's own name", () => {
-        const back = vi.fn();
-        const r = render(<MapPanel {...props({ place: place(back), viewing: viewing(back) })} />);
-        expect(r.text()).toContain('Alchemy Laboratory');
-        expect(r.text()).not.toContain("You're in");
-        expect(r.container.querySelectorAll('.map-viewing')).toHaveLength(1);
-        const button = r.container.querySelector<HTMLButtonElement>('.map-viewing');
-        expect(button?.getAttribute('aria-label')).toBe('Back to Save Room');
-        r.click(button ?? undefined);
-        expect(back).toHaveBeenCalledTimes(1);
+    it("MAP-310: the place's own tab is selected beside the player's, and picking the player's tab ends the visit", () => {
+        const pick = vi.fn();
+        const r = render(<MapPanel {...props({ place: place(pick) })} />);
+        const tabs = [...r.container.querySelectorAll('[role=tab]')];
+        expect(tabs.map(b => [b.textContent, b.getAttribute('aria-selected')])).toEqual([
+            ['Save Room', 'false'],
+            ['Alchemy Laboratory', 'true'],
+        ]);
+        r.click(tabs[0] as HTMLElement);
+        expect(pick).toHaveBeenCalledWith('f1');
+        expect(r.container.querySelector('.map-place-caption')).toBeNull();
     });
 
-    it("MAP-310: a map of the player's own place has no such button", () => {
+    it("MAP-310: a map of the player's own place has no such tabs", () => {
         const r = render(<MapPanel {...props()} />);
-        expect(r.container.querySelector('.map-viewing')).toBeNull();
+        expect(r.container.querySelector('.seg-viewed')).toBeNull();
     });
 
     it("MAP-311: Follow brings the player's own place back", () => {
@@ -56,7 +57,11 @@ describe('MapPanel viewing another place', () => {
     it("MAP-311: remembers whether Follow is on, while the player's own place is shown", () => {
         const now = { current: false };
         const r = render(
-            <MapPanel {...props({ followMemo: { now, resume: { current: false } } })} />,
+            <MapPanel
+                {...props({
+                    followMemo: { now, resume: { current: false }, layer: { current: null } },
+                })}
+            />,
         );
         r.click(r.button('Follow'));
         expect(now.current).toBe(true);
@@ -65,7 +70,11 @@ describe('MapPanel viewing another place', () => {
     it('MAP-311: coming back with Follow on before turns it on again, and once only', () => {
         const resume = { current: true };
         const r = render(
-            <MapPanel {...props({ followMemo: { now: { current: false }, resume } })} />,
+            <MapPanel
+                {...props({
+                    followMemo: { now: { current: false }, resume, layer: { current: null } },
+                })}
+            />,
         );
         expect(r.container.querySelector('.tool-btn.active')).not.toBeNull();
         expect(resume.current).toBe(false);
@@ -74,7 +83,13 @@ describe('MapPanel viewing another place', () => {
     it('MAP-311: coming back with Follow off before leaves it off', () => {
         const r = render(
             <MapPanel
-                {...props({ followMemo: { now: { current: false }, resume: { current: false } } })}
+                {...props({
+                    followMemo: {
+                        now: { current: false },
+                        resume: { current: false },
+                        layer: { current: null },
+                    },
+                })}
             />,
         );
         expect(r.container.querySelector('.tool-btn.active')).toBeNull();

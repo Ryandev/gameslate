@@ -1,6 +1,13 @@
-import { useMemo } from 'react';
-import type { GameManifest, GameState, MapLandmark, SpotlightTarget } from '@gameslate/sdk';
+import { useEffect, useMemo } from 'react';
+import type {
+    GameManifest,
+    GameState,
+    LocationMapConfig,
+    MapLandmark,
+    SpotlightTarget,
+} from '@gameslate/sdk';
 import { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
+import { floorButtonLabels } from '../map/floor-names.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { AppModel } from './useAppModel.js';
 import type { PanelId } from '../settings/appConfig.js';
@@ -29,6 +36,10 @@ export interface ViewedAreaDeps {
     showSpotlight: (target: SpotlightTarget | null) => void;
     /** told, on the way back, whether to follow the player again */
     resumeFollow: { current: boolean };
+    /** told, on the way back, which of the player's own floors to show */
+    resumeLayer: { current: string | null };
+    /** the player's own place's map: its floors are the tabs beside the area's */
+    homeMap: LocationMapConfig | undefined;
 }
 
 const NO_PLAYER = { current: null };
@@ -37,7 +48,7 @@ const NO_TRAIL: { current: never[] } = { current: [] };
 /** The Map's props for the asked-for area (over the player's own), or null when it shows the player's. */
 export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null {
     const { gameId, gameState, manifest, viewedArea, setViewedArea, showSpotlight } = d;
-    const { resumeFollow } = d;
+    const { resumeFollow, resumeLayer, homeMap } = d;
     const wasFollowing = viewedArea?.wasFollowing ?? false;
     const layerId = viewedArea?.layerId;
     const id = viewedArea?.gameId === gameId ? viewedArea?.locationId : undefined;
@@ -51,19 +62,24 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
         [manifest, id, area, difficulty],
     );
     return useMemo(() => {
-        const back = {
-            label: `Back to ${d.hereName}`,
-            onClick: () => {
-                resumeFollow.current = wasFollowing;
-                setViewedArea(null);
-                showSpotlight(null);
-            },
+        /* the player's own floors, or with a single floor the place itself: a tab back to it */
+        const floors = homeMap?.layers ?? [];
+        const labels = floorButtonLabels(floors, d.hereName);
+        const tabs =
+            floors.length > 1
+                ? floors.map((f, i) => ({ id: f.id, label: labels[i] ?? f.name }))
+                : [{ id: '', label: d.hereName }];
+        const leave = (floorId: string) => {
+            resumeFollow.current = wasFollowing;
+            resumeLayer.current = floorId || null;
+            setViewedArea(null);
+            showSpotlight(null);
         };
         if (id === undefined || !area?.map) return null;
         return {
             locationId: id,
             mapConfig: area.map,
-            place: { title: area.name, back },
+            place: { title: area.name, viewed: { tabs, onPick: leave } },
             /* nothing of the player's own place: not their marker, trail, route or what's around them */
             gameState: gameState && {
                 ...gameState,
@@ -81,7 +97,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             customPinsForLocation: [],
             activeObjectives: objectives,
             activeObjectiveIds: new Set(objectives.map(o => o.id)),
-            viewing: { hereName: d.hereName, onBack: back.onClick, layerId },
+            viewing: { hereName: d.hereName, onBack: () => leave(''), layerId },
         };
     }, [
         id,
@@ -92,9 +108,26 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
         setViewedArea,
         showSpotlight,
         resumeFollow,
+        resumeLayer,
+        homeMap,
         wasFollowing,
         layerId,
     ]);
+}
+
+/** MAP-310: the area's tab is left with the Map: on another panel, the Map comes back on the
+ * player's own place, Follow as it was. */
+export function useLeaveViewedArea(
+    onMap: boolean,
+    d: Pick<ViewedAreaDeps, 'viewedArea' | 'setViewedArea' | 'showSpotlight' | 'resumeFollow'>,
+) {
+    const { viewedArea, setViewedArea, showSpotlight, resumeFollow } = d;
+    useEffect(() => {
+        if (onMap || !viewedArea) return;
+        resumeFollow.current = viewedArea.wasFollowing;
+        setViewedArea(null);
+        showSpotlight(null);
+    }, [onMap, viewedArea, setViewedArea, showSpotlight, resumeFollow]);
 }
 
 /** "Show on map" for a pin of another area: asks for the area, highlights the pin there (no route
@@ -123,13 +156,25 @@ export function showAreaPin(
 
 /** The app model's pieces `useViewedArea` reads. */
 export function useViewedAreaOf(
-    m: Pick<AppModel, 'gameId' | 'gameState' | 'manifest' | 'loc' | 'shell' | 'live'>,
+    m: Pick<AppModel, 'gameId' | 'gameState' | 'manifest' | 'loc' | 'shell' | 'live' | 'locMap'>,
 ) {
     return useViewedArea({
         gameId: m.gameId,
         gameState: m.gameState,
         manifest: m.manifest,
         hereName: m.loc.placeTitle,
+        viewedArea: m.shell.viewedArea,
+        setViewedArea: m.shell.setViewedArea,
+        showSpotlight: m.live.showSpotlight,
+        resumeFollow: m.shell.followMemo.resume,
+        resumeLayer: m.shell.followMemo.layer,
+        homeMap: m.locMap,
+    });
+}
+
+/** `useLeaveViewedArea` over the app model. */
+export function useLeaveViewedAreaOf(onMap: boolean, m: Pick<AppModel, 'shell' | 'live'>) {
+    useLeaveViewedArea(onMap, {
         viewedArea: m.shell.viewedArea,
         setViewedArea: m.shell.setViewedArea,
         showSpotlight: m.live.showSpotlight,

@@ -28,6 +28,8 @@ const WINDOWS = [
 ];
 /* what a bar says may not be cut off, and a rounding of a sub-pixel is not an overlap */
 const SLACK = 0.5;
+/* the longest area name among the demo games' maps, and then some: it must shorten, not cover */
+const LONG_NAME = 'Castle Keep: Underground Waterway of the Forgotten Kings, Lower Cistern';
 
 /* runs in the page: every rectangle the assertions compare, by name */
 function measure() {
@@ -46,10 +48,6 @@ function measure() {
         const el = document.querySelector(sel);
         return el ? box(el) : null;
     };
-    const pxOf = (sel, prop) => {
-        const el = document.querySelector(sel);
-        return el ? parseFloat(window.getComputedStyle(el)[prop]) : null;
-    };
     const bossRows = document.querySelectorAll('.boss-bar, .boss-bars').length;
     return {
         stage: one('.map-stage'),
@@ -59,10 +57,12 @@ function measure() {
         statusBars: one('.map-status-bars'),
         bossRows,
         level: one('.level-bar'),
-        back: one('.map-viewing'),
-        backFont: pxOf('.map-viewing', 'fontSize'),
-        nameFont: pxOf('.map-place-caption', 'fontSize'),
-        toolHeight: one('.tool-btn')?.h ?? null,
+        tabs: [...document.querySelectorAll('.seg-viewed [role=tab]')].map(el => ({
+            ...box(el),
+            selected: el.getAttribute('aria-selected') === 'true',
+        })),
+        plate: one('.map-place-caption'),
+        backButton: one('.map-viewing'),
         levelText: one('.level-bar-text'),
     };
 }
@@ -78,30 +78,32 @@ const inside = (inner, outer) =>
     inner.top >= outer.top - SLACK &&
     inner.bottom <= outer.bottom + SLACK;
 
-/* MAP-310: the way back is the area name's own type size and a tool button's height, and the two sit
- * on one centre line, beside each other */
-function judgeBack(label, m, fail) {
-    fail(Boolean(m.back), `${label}: no way back drawn`);
-    if (!m.back) return;
+/* MAP-310: another place's map: its tabs are the player's floors and the place's own, selected; each
+ * a 44 px target, none over another, the tools or the edge of the Map, wherever the name is long;
+ * no name plate repeats the name and no Back button is drawn */
+function judgeViewed(label, m, fail) {
     fail(
-        m.backFont === m.nameFont,
-        `${label}: Back is ${m.backFont}px, the area name ${m.nameFont}px`,
+        m.tabs.length >= 2,
+        `${label}: ${m.tabs.length} tabs, wanted the player's and the place's`,
     );
-    fail(
-        Math.abs(m.back.h - m.toolHeight) <= SLACK,
-        `${label}: Back is ${m.back.h}px high, a tool button ${m.toolHeight}px`,
-    );
-    const centre = r => (r.top + r.bottom) / 2;
-    fail(
-        Math.abs(centre(m.back) - centre(m.caption)) <= 1,
-        `${label}: Back and the area name are not centred on each other`,
-    );
-    fail(m.back.left >= m.caption.right - SLACK, `${label}: Back is not beside the name`);
-    fail(inside(m.back, m.stage), `${label}: Back leaves the Map`);
+    fail(m.tabs.filter(t => t.selected).length === 1, `${label}: not exactly one tab selected`);
+    fail(m.tabs.at(-1)?.selected === true, `${label}: the place's own tab is not the selected one`);
+    fail(m.plate === null, `${label}: the area name is said twice (a plate under the tab)`);
+    fail(m.backButton === null, `${label}: a Back button is drawn`);
+    for (const [i, tab] of m.tabs.entries()) {
+        fail(
+            tab.h >= 44 - SLACK && tab.w >= 44 - SLACK,
+            `${label}: tab ${i + 1} is ${Math.round(tab.w)}x${Math.round(tab.h)} px, under 44`,
+        );
+        fail(inside(tab, m.stage), `${label}: tab ${i + 1} leaves the Map`);
+        if (m.tools) fail(!overlaps(tab, m.tools), `${label}: tab ${i + 1} is under the tools`);
+        for (const other of m.tabs.slice(i + 1))
+            fail(!overlaps(tab, other), `${label}: two tabs overlap`);
+    }
 }
 
-function judge(label, m, { bosses: expectBosses, level: expectLevel, back }, fail) {
-    if (back) judgeBack(label, m, fail);
+function judge(label, m, { bosses: expectBosses, level: expectLevel, viewed }, fail) {
+    if (viewed) judgeViewed(label, m, fail);
     fail(
         m.bossRows === 0,
         `${label}: ${m.bossRows} boss rows with ${expectBosses} bosses in the fight, wanted none (MAP-300)`,
@@ -203,11 +205,11 @@ async function main() {
                 { floors: true, bosses: 2, level: true },
                 { floors: false, bosses: 0, level: true },
                 { floors: true, bosses: 1, level: false },
-                { floors: false, bosses: 0, level: false, back: true },
-                { floors: true, bosses: 0, level: true, back: true },
+                { floors: false, bosses: 0, level: false, viewed: 'Alchemy Laboratory' },
+                { floors: true, bosses: 0, level: true, viewed: LONG_NAME },
             ];
             for (const v of variants) {
-                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.back ? ' + way back' : ''}`;
+                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.viewed ? ' + another place' : ''}`;
                 await page.setContent(html(bars(v)));
                 const m = await page.evaluate(measure);
                 measured++;
