@@ -95,6 +95,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
+A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
+
 `0.5.x` to `0.32.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
