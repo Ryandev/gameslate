@@ -7,6 +7,7 @@ import type {
     MapLandmark,
     ObjectiveMeta,
     PinCategory,
+    PinDoneWord,
     PinRule,
     Position3D,
 } from '@gameslate/sdk';
@@ -90,19 +91,18 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
 
 /* MAP-62: the game ticked it and it is still a place: its own text, else the state and the route */
 function placeLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
-    const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
-    return (
-        ownText(ctx, lm, needsText) ??
-        `${lm.label} is ${word} in your live game progress. Mark route to go back to it.`
-    );
+    const word = autoDoneWord(ctx.pinCategories, lm);
+    return ownText(ctx, lm, needsText) ?? `${doneOpening(word)} Mark route to go back to it.`;
 }
+
+/* MAP-305: the card's heading names the pin, so its line is only the tick ("Opened.") */
+const doneOpening = (word: PinDoneWord): string => `${word}.`;
 
 function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | undefined): string {
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
     const place = done.auto && isDonePlace(lm, done, ctx.pinCategories);
     if (done.auto && !place) {
-        const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
-        const done = `${lm.label} is already ${word} in your live game progress.`;
+        const done = doneOpening(autoDoneWord(ctx.pinCategories, lm));
         /* MAP-192: found, so what it held (its context, as the level gives it) follows */
         const held = cardText(ctx.pinCategories, lm);
         return held ? `${done} ${held}` : done;

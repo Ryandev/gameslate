@@ -373,7 +373,12 @@ describe('durations', () => {
         /* ITEMS-40: a hacked clock below zero, as the game holds it */
         [-1000, `-0'01"000`],
         [-83_456, `-1'23"456`],
-    ])('shows %i ms as %s', (ms, text) => {
+        /* ITEMS-78: an hour or more reads in hours */
+        [3_599_999, `59'59"999`],
+        [3_600_000, '1h 00m 00s'],
+        [26_943_200, '7h 29m 03s'],
+        [-7_200_000, '-2h 00m 00s'],
+    ])('ITEMS-78: shows %i ms as %s', (ms, text) => {
         expect(formatDuration(ms)).toBe(text);
     });
 

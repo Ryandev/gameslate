@@ -49,6 +49,12 @@ describe('fillChipText with durations', () => {
         { id: 'laps', label: 'Laps' },
     ];
     const raced = { ...state, counters: { record: 83_456, laps: 3 } };
+    it('ITEMS-78: a long time reads in hours in chip text', () => {
+        const long = { ...state, counters: { record: 26_943_200, laps: 3 } };
+        expect(fillChipText('Played {counter:record}', { location: 'X' }, long, counters)).toBe(
+            'Played 7h 29m 03s',
+        );
+    });
     it('fills a duration counter as a time and other counters as numbers', () => {
         expect(
             fillChipText(
