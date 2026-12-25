@@ -151,6 +151,48 @@ export function boxInView() {
     return r.bottom <= window.innerHeight + 0.5 || (r.height > window.innerHeight && r.top >= -0.5);
 }
 
+/**
+ * Runs in the page: where Start and Select sit against the controller's middle band. The band is
+ * the body's fill at the button's own x, from its first filled point down to the end of that run,
+ * found with isPointInFill (not a number written down), in screen pixels (PADREF-76).
+ */
+export function measureCentres() {
+    const svg = document.querySelector('.pad-board .pad-svg');
+    const body = svg?.querySelector('.pad-body');
+    if (!svg || !body) return [];
+    const scale = svg.getScreenCTM()?.a ?? 1;
+    const at = (x, y) => {
+        const pt = svg.createSVGPoint();
+        pt.x = x;
+        pt.y = y;
+        return body.isPointInFill(pt);
+    };
+    const box = body.getBBox();
+    /* a pad with one such button (an N64's Start) has no pair to line up */
+    if (!svg.querySelector('[data-button="select"]')) return [];
+    return ['select', 'start'].flatMap(id => {
+        const el = svg.querySelector(`[data-button="${id}"] .pad-k-outline`);
+        if (!el) return [];
+        const b = el.getBBox();
+        const x = b.x + b.width / 2;
+        let top = box.y;
+        while (top < box.y + box.height && !at(x, top)) top += 0.25;
+        let end = top;
+        while (end < box.y + box.height && at(x, end)) end += 0.25;
+        return [{ id, off: ((top + end) / 2 - (b.y + b.height / 2)) * scale }];
+    });
+}
+
+/** Start or Select more than a pixel off the middle of the band between the sides. */
+export function centreProblems(centres) {
+    return centres
+        .filter(c => Math.abs(c.off) > 1)
+        .map(
+            c =>
+                `${c.id} is ${Math.abs(c.off).toFixed(1)} px ${c.off > 0 ? 'above' : 'below'} the middle of the controller's centre`,
+        );
+}
+
 /** What is wrong with the box: chips and words under 14 px or 4.5:1, off the screen, a leak. */
 export function boxProblems(m) {
     const problems = [];

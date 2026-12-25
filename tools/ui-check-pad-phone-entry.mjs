@@ -11,6 +11,10 @@ import { build } from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/** the console a pad is drawn for: a set about a pad is titled with it, never with another's */
+export const CONSOLE = { ps: 'PlayStation', n64: 'N64' };
+export const onConsole = pad => `On the ${CONSOLE[pad]}`;
+
 export const ENTRY = `
 import { createRoot } from 'react-dom/client';
 import { ReferenceEntrySchema } from '@gameslate/sdk';
@@ -40,7 +44,7 @@ const entries = [
     ]),
     ReferenceEntrySchema.parse({
         id: 'sixty-four',
-        title: 'On the N64',
+        title: ${JSON.stringify(onConsole('n64'))},
         pad: 'n64',
         rows: [
             row('Swing', ['B']),

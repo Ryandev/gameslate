@@ -53,3 +53,6 @@ export function measureLabels(): {
 export function labelProblems(labels: ReturnType<typeof measureLabels>): string[];
 
 export function boxInView(): boolean;
+
+export function measureCentres(): { id: string; off: number }[];
+export function centreProblems(centres: ReturnType<typeof measureCentres>): string[];

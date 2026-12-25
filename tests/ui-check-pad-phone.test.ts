@@ -3,13 +3,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     boxProblems,
+    centreProblems,
     labelProblems,
     linesProblems,
     glyphProblems,
     shoulderProblems,
     type BoxMeasure,
 } from '../tools/ui-check-pad-box.mjs';
-import { bundle } from '../tools/ui-check-pad-phone-entry.mjs';
+import { CONSOLE, ENTRY, bundle, onConsole } from '../tools/ui-check-pad-phone-entry.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
 
@@ -70,6 +71,28 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
             labelProblems([{ ...ok, lit: true, outerFrame: true, innerFrame: true }]).join('|'),
         ).toContain('whole box');
         expect(labelProblems([{ ...ok, lit: true }]).join('|')).toContain('no frame');
+    });
+
+    it('PADREF-76: names Start or Select more than a pixel off the middle of the band', () => {
+        expect(
+            centreProblems([
+                { id: 'select', off: 0.6 },
+                { id: 'start', off: -1 },
+            ]),
+        ).toEqual([]);
+        expect(centreProblems([{ id: 'start', off: 57 }]).join('|')).toContain(
+            'start is 57.0 px above',
+        );
+        expect(centreProblems([{ id: 'select', off: -2 }]).join('|')).toContain('below');
+    });
+
+    it("PADREF-79: a set titled for a console draws that console's pad", () => {
+        expect(onConsole('ps')).toBe('On the PlayStation');
+        const sets = [...ENTRY.matchAll(/title: "(On the [^"]+)",\s*pad: '(\w+)'/g)];
+        expect(sets.length).toBeGreaterThan(0);
+        for (const [, title, pad] of sets)
+            expect(title, `the ${pad} set`).toBe(onConsole(pad ?? ''));
+        expect(Object.keys(CONSOLE).sort()).toEqual(['n64', 'ps']);
     });
 
     it('PADREF-65: names a letter that sticks out of its outline', () => {

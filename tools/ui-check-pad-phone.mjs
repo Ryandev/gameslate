@@ -18,10 +18,12 @@ import { chromium } from 'playwright';
 import {
     boxProblems,
     boxInView,
+    centreProblems,
     glyphProblems,
     labelProblems,
     linesProblems,
     measureBox,
+    measureCentres,
     measureGlyphs,
     measureLabels,
     measureLines,
@@ -70,6 +72,7 @@ async function tapSet(page, where, failures) {
                   ...glyphProblems(await page.evaluate(measureGlyphs)),
                   ...linesProblems(await page.evaluate(measureLines)),
                   ...labelProblems(await page.evaluate(measureLabels)),
+                  ...centreProblems(await page.evaluate(measureCentres)),
               ]
             : ['no box'];
         for (const p of problems) failures.push(`${where} tap ${t + 1}: ${p}`);
