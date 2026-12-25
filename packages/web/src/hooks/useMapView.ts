@@ -124,7 +124,7 @@ export function useMapView(o: MapViewOptions) {
     } = useVectorFloorplan(urls.rawSvgUrl);
 
     /* the modes wait for the plan: Outline and Hybrid draw it (MAP-218) */
-    const base = baseLayerFor(o, planKind(vectorFloorplan, vbW, vbH));
+    const base = baseLayerFor(o, planKind(vectorFloorplan));
 
     const view3d = useMemo(
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),

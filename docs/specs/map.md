@@ -749,7 +749,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-240** A line, for Hybrid, is a stroke that is not a floor tile's edge (a `ground` layer,
   which the Outline's height shading replaces, MAP-71) and not in an ink meant for fills (a
   background grid drawn in the fill ink): neither is drawn in Hybrid. A plan with no line beyond
-  its one outer frame offers Render and Outline only, no Hybrid; a saved Hybrid then shows Render.
+  its one outer frame (one closed four-sided box whose corners are the corners of the bounds of everything the plan draws: a path with more corners or a second subpath is never one, however far it spans) offers Render and Outline only, no Hybrid; a saved Hybrid then shows Render.
   _(#529, the lead, trying Doom, Chrono Trigger, Legend of Mana, Castlevania and Blasphemous)_
 - **MAP-241** Hybrid shows the Outline's lines at the strength the Outline shows them: a stroke with
   no role keeps its own opacity and its width relative to the plan's usual (only the ink is
