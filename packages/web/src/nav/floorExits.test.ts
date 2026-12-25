@@ -188,13 +188,13 @@ describe('directionByButtons', () => {
         ['f1', 'f3', 'up'],
         ['f3', 'f2', 'down'],
         ['f2', 'f3', 'up'],
-    ] as const)('MAP-345: %s to %s is %s by the order of the buttons', (from, to, direction) => {
+    ] as const)('MAP-351: %s to %s is %s by the order of the buttons', (from, to, direction) => {
         const heights = direction === 'up' ? 'down' : 'up';
         expect(directionByButtons({ from, to, direction: heights }, order).direction).toBe(
             direction,
         );
     });
-    it('MAP-345: a drop stays a drop, a level way stays without an arrow', () => {
+    it('MAP-351: a drop stays a drop, a level way stays without an arrow', () => {
         expect(
             directionByButtons({ from: 'f2', to: 'f1', direction: 'drop' }, order).direction,
         ).toBe('drop');
@@ -202,7 +202,7 @@ describe('directionByButtons', () => {
             directionByButtons({ from: 'f1', to: 'f2', direction: 'level' }, order).direction,
         ).toBe('level');
     });
-    it('MAP-345: a floor the buttons do not list keeps what the heights said', () => {
+    it('MAP-351: a floor the buttons do not list keeps what the heights said', () => {
         expect(directionByButtons({ from: 'f1', to: 'x', direction: 'up' }, order).direction).toBe(
             'up',
         );

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * The Map's floor tags on a crowded floor, in a real browser (docs/specs/map.md, MAP-313, MAP-346,
- * MAP-347; the lesson of #603's review): readable, not under a pin, and a tap on one is the tag's.
+ * The Map's floor tags on a crowded floor, in a real browser (docs/specs/map.md, MAP-313, MAP-352,
+ * MAP-353; the lesson of #603's review): readable, not under a pin, and a tap on one is the tag's.
  * The demo's packs have no place like it, so this draws the real Map panel from the built
  * stylesheet over a made-up one (tools/floor-tags-harness/): a door down and a locked stair up with
  * a pin on each, and a row of five holes with pins among them. Phone and iPad. Offline; no
@@ -125,13 +125,13 @@ async function checkSize(ctx, name, size) {
     );
     ok(drops.length === 1, `MAP-313: the row of holes is ${drops.length} tags, not one`);
     for (const t of m.tags) {
-        ok(t.tapped, `MAP-347: a tap on "${t.text}" does not reach the tag (something is over it)`);
+        ok(t.tapped, `MAP-353: a tap on "${t.text}" does not reach the tag (something is over it)`);
         ok(
             t.box.left >= 0 && t.box.right <= m.vw && t.box.top >= 0 && t.box.bottom <= m.vh,
-            `MAP-346: "${t.text}" runs off the screen (${Math.round(t.box.left)}..${Math.round(t.box.right)})`,
+            `MAP-352: "${t.text}" runs off the screen (${Math.round(t.box.left)}..${Math.round(t.box.right)})`,
         );
-        ok(t.box.w <= 140, `MAP-346: "${t.text}" is ${Math.round(t.box.w)} px wide`);
-        ok(!m.pins.some(p => overlaps(t.box, p)), `MAP-347: "${t.text}" is covered by a pin`);
+        ok(t.box.w <= 140, `MAP-352: "${t.text}" is ${Math.round(t.box.w)} px wide`);
+        ok(!m.pins.some(p => overlaps(t.box, p)), `MAP-353: "${t.text}" is covered by a pin`);
     }
     /* the locked stair says its need on the first tap, within the screen */
     const lock = page.locator('.map-floor-label', { has: page.locator('.map-floor-exit-lock') });
@@ -145,12 +145,12 @@ async function checkSize(ctx, name, size) {
             const r = el?.closest('.map-floor-label')?.getBoundingClientRect();
             return r ? { right: r.right, left: r.left, w: r.width } : null;
         });
-        ok(said !== null, 'MAP-346: the first tap on a locked tag says nothing');
+        ok(said !== null, 'MAP-352: the first tap on a locked tag says nothing');
         ok(
             !said || (said.left >= 0 && said.right <= size.width),
-            'MAP-346: the need runs off the screen',
+            'MAP-352: the need runs off the screen',
         );
-    } else ok(false, 'MAP-346: no locked tag to tap');
+    } else ok(false, 'MAP-352: no locked tag to tap');
     if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i596-tags-${name}.png`) });
     await page.close();
 }

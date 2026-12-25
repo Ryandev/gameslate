@@ -220,7 +220,7 @@ function arrangePlaceNames(
     return placed.flatMap(p => (p.box ? [p.box] : []));
 }
 
-/* Floor tags (MAP-347): each hangs its label off its dot like a pin's name, first among the pin
+/* Floor tags (MAP-353): each hangs its label off its dot like a pin's name, first among the pin
  * labels so they make room for it. With no side free it takes the first that stays on the map, on top of what
  * is there: a way is never left unmarked. Returns the boxes the dots and labels took. */
 function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {

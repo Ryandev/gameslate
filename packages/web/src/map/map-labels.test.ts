@@ -309,7 +309,7 @@ describe('arrangeMapLabels', () => {
         expect(pin.dataset.labelSide).toBe('above');
     });
 
-    /* a floor tag (MAP-347): its dot at the way's place, its label hung off the dot like a pin's */
+    /* a floor tag (MAP-353): its dot at the way's place, its label hung off the dot like a pin's */
     const tagEl = (dot: Box) => {
         const anchor = document.createElement('button');
         anchor.className = 'map-floor-anchor map-floor-exit';
@@ -326,7 +326,7 @@ describe('arrangeMapLabels', () => {
         placeAt(pin.firstElementChild as Element, b);
         return pin;
     };
-    it('MAP-347: a tag whose right side is under a pin takes a free side, clear of every pin', () => {
+    it('MAP-353: a tag whose right side is under a pin takes a free side, clear of every pin', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, MAP);
         /* the pin covers the way's place and the tag's right side */
@@ -344,7 +344,7 @@ describe('arrangeMapLabels', () => {
         ).toBe(false);
     });
 
-    it('MAP-347: a pin names its side clear of a tag, which chooses first', () => {
+    it('MAP-353: a pin names its side clear of a tag, which chooses first', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, MAP);
         const tag = tagEl(box(200, 200, 8, 8));
@@ -356,7 +356,7 @@ describe('arrangeMapLabels', () => {
         expect(pin.dataset.labelSide).not.toBe('right');
     });
 
-    it('MAP-347: with no side free a tag still shows, on the first side that stays on the map, over what is there', () => {
+    it('MAP-353: with no side free a tag still shows, on the first side that stays on the map, over what is there', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, box(0, 0, 100, 40));
         const tag = tagEl(box(46, 16, 8, 8));
@@ -365,7 +365,7 @@ describe('arrangeMapLabels', () => {
         expect(tag.dataset.labelSide).toBe('right');
     });
 
-    it('MAP-347: with every side taken, a tag never runs off the map when a side stays on it', () => {
+    it('MAP-353: with every side taken, a tag never runs off the map when a side stays on it', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, box(0, 0, 120, 60));
         /* the right and the ends of above and below are off the map; a pin takes the left */

@@ -317,7 +317,7 @@ export function MapViewport({
                 placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
             />
-            {/* after the pins, so a tag is over them and takes its own tap (MAP-347) */}
+            {/* after the pins, so a tag is over them and takes its own tap (MAP-353) */}
             <FloorChangeTags
                 {...floorTags}
                 layer={activeLayer}

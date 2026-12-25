@@ -33,7 +33,7 @@ export function useFloorTags(
     const { scope } = useSpoilers();
     const [said, onSay] = useState<string | null>(null);
     const order = p.mapConfig.layers.map(l => l.id);
-    /* MAP-344: a link names no map cell yet, so at "Only what I've found" its tag could hang in a
+    /* MAP-350: a link names no map cell yet, so at "Only what I've found" its tag could hang in a
      * room that is not drawn: where the shown floor holds rooms back, none is marked */
     const unknownCell = scope.level === 'found' && layerHidesCells(activeLayer, scope.level);
     /* where a way is on the screen at this zoom: tags that would overlap there are one (MAP-313);

@@ -792,7 +792,7 @@ select {
 }
 
 /*
- * A floor tag (MAP-13, MAP-312, MAP-347): a dot at the stairs or door and a label hung off it. The
+ * A floor tag (MAP-13, MAP-312, MAP-353): a dot at the stairs or door and a label hung off it. The
  * label pass (map-labels.ts) picks its side, clear of the pins, their names and the arrow, and
  * only the label takes taps: the dot lets them through. Above the pins (z-index 4) so a tap on it
  * is the tag's.
@@ -868,7 +868,7 @@ select {
     font-weight: 700;
 }
 
-/* the need, once the tag is tapped: wraps rather than running off a phone (MAP-346) */
+/* the need, once the tag is tapped: wraps rather than running off a phone (MAP-352) */
 .map-floor-exit-need {
     white-space: normal;
     max-width: min(200px, 55vw);

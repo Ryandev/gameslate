@@ -21,7 +21,7 @@ export interface FloorTags {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
     onShowFloor: (to: ShowFloor) => void;
-    /** the locked way that has said what it needs (MAP-346), kept by the panel so laying the labels
+    /** the locked way that has said what it needs (MAP-352), kept by the panel so laying the labels
      * out again follows it */
     said: string | null;
     onSay: (key: string) => void;
@@ -86,7 +86,7 @@ export function FloorExitTags({
     said: string | null;
     onSay: (key: string) => void;
 }) {
-    /* MAP-346: a locked way says what it needs on the first tap and goes on the second */
+    /* MAP-352: a locked way says what it needs on the first tap and goes on the second */
     return (
         <>
             {exits.map((e, i) => {

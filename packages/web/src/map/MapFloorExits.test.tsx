@@ -175,7 +175,7 @@ describe('FloorExitTags', () => {
     const layers = twoFloors().layers;
     const [first] = layers;
 
-    it('MAP-312, MAP-346: says where it goes with a lock, says what it needs when tapped, then taps through to where it comes out', () => {
+    it('MAP-312, MAP-352: says where it goes with a lock, says what it needs when tapped, then taps through to where it comes out', () => {
         if (!first) throw new Error('no layer');
         const shown = vi.fn();
         const r = render(
@@ -352,7 +352,7 @@ describe('MapPanel tags centre the floor they show (MAP-315)', () => {
     });
 });
 
-describe('MapPanel holds back a way into a room not drawn (MAP-344)', () => {
+describe('MapPanel holds back a way into a room not drawn (MAP-350)', () => {
     afterEach(() => vi.unstubAllGlobals());
     /* Floor 1 has a room the level draws only once explored; its stairs name no cell */
     const withRooms = (rooms: boolean): LocationMapConfig => {
@@ -379,18 +379,18 @@ describe('MapPanel holds back a way into a room not drawn (MAP-344)', () => {
         return exitTags(r);
     };
 
-    it("MAP-344: at 'Only what I've found', a place with rooms held back marks no way whose cell is unknown", async () => {
+    it("MAP-350: at 'Only what I've found', a place with rooms held back marks no way whose cell is unknown", async () => {
         expect(await open('found', true)).toEqual([]);
     });
 
-    it('MAP-344: at the other levels, or with no room held back, the way is marked as before', async () => {
+    it('MAP-350: at the other levels, or with no room held back, the way is marked as before', async () => {
         expect(await open('left', true)).toEqual(['Up to Floor 2']);
         expect(await open('all', true)).toEqual(['Up to Floor 2']);
         expect(await open('found', false)).toEqual(['Up to Floor 2']);
     });
 });
 
-describe('the arrow follows the floor buttons, not the walk data heights (MAP-345)', () => {
+describe('the arrow follows the floor buttons, not the walk data heights (MAP-351)', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         centred.mockClear();
@@ -401,13 +401,13 @@ describe('the arrow follows the floor buttons, not the walk data heights (MAP-34
         f2: graph(-10, [link(70, 'f1')]),
     };
 
-    it('MAP-345: a way to the next button up says up, whatever the heights', async () => {
+    it('MAP-351: a way to the next button up says up, whatever the heights', async () => {
         serve(INVERTED);
         const r = await openOn(0);
         expect(exitTags(r)).toEqual(['Up to Floor 2']);
     });
 
-    it('MAP-345: a way to the button below says down', async () => {
+    it('MAP-351: a way to the button below says down', async () => {
         serve(INVERTED);
         const r = await openOn(0);
         act(() => r.container.querySelector<HTMLElement>('.map-floor-exit')?.click());
@@ -416,7 +416,7 @@ describe('the arrow follows the floor buttons, not the walk data heights (MAP-34
         expect(exitTags(r)).toEqual(['Down to Floor 1']);
     });
 
-    it("MAP-345: a route's own tag says it too", async () => {
+    it("MAP-351: a route's own tag says it too", async () => {
         serve(INVERTED);
         const goal = {
             label: 'Goal',
@@ -457,8 +457,8 @@ describe('a row of holes is one tag by what overlaps on the screen (MAP-313)', (
     });
 });
 
-describe('a way that needs nothing taps straight through (MAP-346)', () => {
-    it('MAP-346: no lock, no need said, one tap goes', () => {
+describe('a way that needs nothing taps straight through (MAP-352)', () => {
+    it('MAP-352: no lock, no need said, one tap goes', () => {
         const shown = vi.fn();
         const layers = twoFloors().layers;
         const [first] = layers;
@@ -492,7 +492,7 @@ describe('a way that needs nothing taps straight through (MAP-346)', () => {
     });
 });
 
-describe('a tag is over a pin on its door and takes its own tap (MAP-347)', () => {
+describe('a tag is over a pin on its door and takes its own tap (MAP-353)', () => {
     afterEach(() => vi.unstubAllGlobals());
     const withPinOnDoor = (): LocationMapConfig => {
         const base = twoFloors();
@@ -502,7 +502,7 @@ describe('a tag is over a pin on its door and takes its own tap (MAP-347)', () =
         return { ...base, layers: [{ ...first, landmarks: [...first.landmarks, door] }, second] };
     };
 
-    it('MAP-347: the tag is drawn after the pins, so over them, and its label is what takes the tap', async () => {
+    it('MAP-353: the tag is drawn after the pins, so over them, and its label is what takes the tap', async () => {
         serve(GRAPHS);
         const r = await openOn(0, { mapConfig: withPinOnDoor() });
         const marker = r.container.querySelector('.map-landmark');

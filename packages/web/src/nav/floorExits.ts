@@ -82,7 +82,7 @@ export function unmarkedByRoute(
 }
 
 /**
- * Which way a way goes by the order of the floor buttons (MAP-345), the same order the names are
+ * Which way a way goes by the order of the floor buttons (MAP-351), the same order the names are
  * read in, so an arrow can't contradict them. A drop, a way between floors the buttons don't
  * list and one the walk data calls level keep what they were.
  */
@@ -102,7 +102,7 @@ export function floorExitsToMark(p: {
     canPass: (l: NavLink) => boolean;
     /** the floors the level lists (SPOILERS-36): a way to another is not marked */
     drawn: readonly string[];
-    /** every floor's id in the order of the floor buttons, lowest first (MAP-345) */
+    /** every floor's id in the order of the floor buttons, lowest first (MAP-351) */
     order: readonly string[];
     /** where a point is on the screen at this zoom (MAP-313) */
     toScreen: ToScreen;
@@ -119,7 +119,7 @@ export function floorExitsToMark(p: {
 const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
 const SPOKEN = { up: 'Up to', down: 'Down to', drop: 'Drop to', level: 'To' } as const;
 
-/** A tag's words: its arrow, its short text ("To 1F", the need kept out so it stays short: MAP-346),
+/** A tag's words: its arrow, its short text ("To 1F", the need kept out so it stays short: MAP-352),
  * what it needs and all of it read out in full ("Up to 1F · needs a small key"). */
 export function floorExitLabel(e: FloorExit, toName: string) {
     const needs = e.needs ? ` · needs ${e.needs}` : '';
