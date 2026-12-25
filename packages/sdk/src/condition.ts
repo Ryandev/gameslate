@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guard } from './guard.js';
 import type { GameState } from './types.js';
 
 /**
@@ -18,6 +19,8 @@ export type Condition =
     /* state.difficulty: a difficulty, or a phase of a game's clock (MM `day_1`) */
     | { difficulty: string }
     | { variant: string }
+    /* a condition the pack's `conditions` table names, so a long chain is written once */
+    | { ref: string }
     | { all: Condition[] }
     | { any: Condition[] }
     | { not: Condition };
@@ -64,6 +67,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(
             z.object({ at: z.string().min(1) }).strict(),
             z.object({ difficulty: z.string().min(1) }).strict(),
             z.object({ variant: z.string().min(1) }).strict(),
+            z.object({ ref: z.string().min(1) }).strict(),
             z.object({ all: z.array(ConditionSchema).min(1) }).strict(),
             z.object({ any: z.array(ConditionSchema).min(1) }).strict(),
             z.object({ not: ConditionSchema }).strict(),
@@ -80,6 +84,15 @@ export type ConditionResult = 'met' | 'unmet' | 'unknown';
 export interface EvaluationContext {
     /** Resolves `{ mission }` conditions. Missing → those conditions are `unknown`. */
     missionStatus?: (missionId: string) => ConditionResult;
+    /** The pack's named conditions, which `{ ref }` conditions resolve against. A `{ ref }`
+     * with no table, or naming nothing in it, throws: the pack contract check refuses the
+     * second, and a context made by `createEvaluationContext` carries the table. */
+    named?: Record<string, Condition>;
+    /** Results of the named conditions, one per name: a context is made for one state
+     * (`createEvaluationContext`), so a chain shared by many gates is read once. */
+    namedResults?: Map<string, ConditionResult>;
+    /** names being evaluated now, to refuse a cycle instead of overflowing the stack */
+    namedInProgress?: Set<string>;
 }
 
 function fromBoolean(value: boolean): ConditionResult {
@@ -160,6 +173,26 @@ function evaluateLeaf(
     return null;
 }
 
+/** A `{ ref }`: the named condition's result, evaluated once per context (one state). */
+function evaluateRef(name: string, state: GameState, ctx: EvaluationContext): ConditionResult {
+    const target = ctx.named?.[name];
+    guard(target !== undefined, () => `condition ref "${name}" names no pack condition`);
+    const cached = ctx.namedResults?.get(name);
+    if (cached !== undefined) return cached;
+    /* a cycle is refused by the pack contract check, so meeting one here is a bug, never an
+     * answer */
+    const inProgress = ctx.namedInProgress ?? new Set<string>();
+    guard(!inProgress.has(name), () => `condition ref "${name}" refers to itself`);
+    inProgress.add(name);
+    try {
+        const result = evaluate(target, state, { ...ctx, namedInProgress: inProgress });
+        ctx.namedResults?.set(name, result);
+        return result;
+    } finally {
+        inProgress.delete(name);
+    }
+}
+
 function negate(result: ConditionResult): ConditionResult {
     if (result === 'unknown') return 'unknown';
     return result === 'met' ? 'unmet' : 'met';
@@ -172,6 +205,7 @@ export function evaluate(
 ): ConditionResult {
     const leaf = evaluateLeaf(cond, state, ctx);
     if (leaf !== null) return leaf;
+    if ('ref' in cond) return evaluateRef(cond.ref, state, ctx);
     if ('all' in cond) return evaluateAll(cond.all, state, ctx);
     if ('any' in cond) return evaluateAny(cond.any, state, ctx);
     if ('not' in cond) return negate(evaluate(cond.not, state, ctx));
@@ -187,6 +221,8 @@ export interface ConditionReferences {
     variants: string[];
     /** `{ flag }` keys (sdk 0.5.4: the AI prompt keeps only flags the pack reads) */
     flags: string[];
+    /** `{ ref }` names: the pack's named conditions */
+    refs: string[];
 }
 
 export function collectReferences(cond: Condition): ConditionReferences {
@@ -197,6 +233,7 @@ export function collectReferences(cond: Condition): ConditionReferences {
         flagSets: [],
         variants: [],
         flags: [],
+        refs: [],
     };
     const walk = (c: Condition): void => {
         if ('has' in c) out.items.push(c.has);
@@ -206,6 +243,7 @@ export function collectReferences(cond: Condition): ConditionReferences {
         else if ('byte' in c) out.flagSets.push(c.byte.set);
         else if ('variant' in c) out.variants.push(c.variant);
         else if ('flag' in c) out.flags.push(c.flag);
+        else if ('ref' in c) out.refs.push(c.ref);
         else if ('all' in c) c.all.forEach(walk);
         else if ('any' in c) c.any.forEach(walk);
         else if ('not' in c) walk(c.not);

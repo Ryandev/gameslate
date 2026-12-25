@@ -6,6 +6,7 @@ import { CatalogueIdSchema } from './id.js';
 import { checkMissions, MissionSchema, MissionSectionSchema } from './missions.js';
 import { PinCategorySchema } from './pin-categories.js';
 import { conditionSites } from './sites.js';
+import { namedConditionProblems } from './named-conditions.js';
 import {
     actorFilterDeclarationProblems,
     actorFilterSites,
@@ -352,6 +353,9 @@ export const CatalogueSchema = z
         counters: z.array(CounterSchema),
         /** flag sets the pack's decoder streams (bit and byte conditions may only reference these) */
         flagSets: z.array(Id),
+        /** named conditions: a chain written once, used by `{ ref: '<name>' }` anywhere a
+         * condition goes, evaluated once per state (sdk 0.x, NAMEDCOND-01) */
+        conditions: z.record(Id, ConditionSchema).optional(),
         inventoryLayouts: z.array(LayoutSchema),
         /** the Inventory panel's top row of key and token counts, in order (sdk 0.3.36) */
         counterRow: z.array(CounterRowCellSchema).optional(),
@@ -565,5 +569,6 @@ export function checkCatalogue(input: unknown): string[] {
         ].flatMap(([where, cond]) => checkConditionReferences(where, cond, known)),
         ...checkStructure(cat, known),
         ...checkMissions(cat),
+        ...namedConditionProblems(cat),
     ];
 }

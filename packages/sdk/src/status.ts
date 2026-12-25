@@ -28,6 +28,9 @@ export function createEvaluationContext(catalogue: Catalogue, state: GameState):
     const cache = new Map<string, ConditionResult>();
     const inProgress = new Set<string>();
     const ctx: EvaluationContext = {
+        ...(catalogue.conditions
+            ? { named: catalogue.conditions, namedResults: new Map<string, ConditionResult>() }
+            : {}),
         missionStatus: (id: string): ConditionResult => {
             const cached = cache.get(id);
             if (cached) return cached;
