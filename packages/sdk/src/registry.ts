@@ -130,6 +130,9 @@ export const MapLayerSchema = z.object({
      * below spoiler level 3 a cell not explored is a fog (level 2) or not drawn (level 1); a
      * cell it doesn't name, or whose condition isn't read, is drawn (MAP-19, sdk 0.7.0) */
     exploredWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
+    /** cells that are nothing at all, at every level but Everything, until their condition holds:
+     * no fog, no outline, no pin (MAP-170, sdk change #412); a condition not read keeps it out */
+    secretWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
     /** the names of the places it draws, as text over each (MAP-31, sdk 0.12.0) */
     placeNames: z.array(PlaceNameSchema).optional(),
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",

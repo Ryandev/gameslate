@@ -29,6 +29,10 @@ export interface MapOptions {
     showEntryExits: boolean;
     hideCompleted?: boolean;
     showWalkedTrail: boolean;
+    /** the bars under a hurt enemy and the boss bars (MAP-194; absent: on) */
+    showHealthBars?: boolean;
+    /** the Map's level bar (MAP-195; absent: on) */
+    showLevelBar?: boolean;
     /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
     showPlaceNames?: boolean;
     /** Pins group into count bubbles below this zoom (1: never). */

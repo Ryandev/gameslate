@@ -226,6 +226,7 @@ describe('loadRegistryData: which asset code built the maps', () => {
             }),
         );
     let olderBy: string | null | undefined;
+    let olderVersion: string | null | undefined;
     const notice = async (built: () => Promise<Response>, cancelled = false) => {
         const asked: string[] = [];
         vi.stubGlobal('fetch', (url: string) => {
@@ -236,15 +237,17 @@ describe('loadRegistryData: which asset code built the maps', () => {
         });
         let said: string | null | undefined;
         olderBy = undefined;
+        olderVersion = undefined;
         await loadRegistryData('/registry', 'g', {
             isCancelled: () => cancelled,
             setManifest: () => {},
             setHintGraph: () => {},
             setLocalAssets: () => {},
             setMapsProblem: () => {},
-            setMapsBuild: (n, p) => {
+            setMapsBuild: (n, p, v) => {
                 said = n;
                 olderBy = p;
+                olderVersion = v;
             },
         });
         expect(asked).toContain('/api/maps-built/g');
@@ -282,10 +285,13 @@ describe('loadRegistryData: which asset code built the maps', () => {
     it('MAP-101: older maps hand the plugin to rebuild with to the model; every other answer hands none', async () => {
         await notice(() => Promise.resolve(answer({ state: 'older', builtWith: null })));
         expect(olderBy).toBe('plugin-a');
+        expect(olderVersion).toBe('0.7.0');
         await notice(() => Promise.resolve(answer({ state: 'current' })));
         expect(olderBy).toBeNull();
+        expect(olderVersion).toBeNull();
         await notice(() => Promise.resolve(new Response(null, { status: 500 })));
         expect(olderBy).toBeNull();
+        expect(olderVersion).toBeNull();
     });
 
     it('MAP-17: a load the player has left says nothing', async () => {

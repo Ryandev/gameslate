@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { actorsInDrawnCells, stateWithDrawnActors, unnamedActorCells } from './actor-cells.js';
-import { EnemyActorSchema, type EnemyActor, type GameState } from '../types.js';
+import { EnemyActorSchema, type EnemyActor, type PlacedActor, type GameState } from '../types.js';
 
 const base: GameState = {
     phase: 'in_stage',
@@ -21,7 +21,7 @@ const layer = {
     },
 };
 
-const actor = (id: string, extra: Partial<EnemyActor> = {}): EnemyActor => ({
+const actor = (id: string, extra: Partial<PlacedActor> = {}): PlacedActor => ({
     id,
     label: id,
     x: 0,
@@ -131,5 +131,39 @@ describe('MAP-153: a cell no layer names is told to the caller, and drawn', () =
 
     it('has nothing to say when no layer hides cells, since there is no cell to name', () => {
         expect(unnamedActorCells([actor('y', { cell: 'quiet-1' })], [{}])).toEqual([]);
+    });
+});
+
+describe('MAP-220: an actor in a shut secret cell is left out too', () => {
+    const secret = { secretWhen: { nook: { flag: 'wallBroken' } } };
+    const shut = { ...base, flags: {} };
+    const open = { ...base, flags: { wallBroken: true } };
+    const actors = [actor('nook-guard', { cell: 'nook' }), actor('free', {})];
+
+    it.each(['found', 'left'] as const)('leaves it out while shut, at level %s', level => {
+        expect(ids(actorsInDrawnCells(actors, [secret], shut, level))).toEqual(['free']);
+        expect(ids(actorsInDrawnCells(actors, [secret], null, level))).toEqual(['free']);
+    });
+
+    it('draws it once the cell is open, and at Everything', () => {
+        expect(ids(actorsInDrawnCells(actors, [secret], open, 'found'))).toEqual([
+            'nook-guard',
+            'free',
+        ]);
+        expect(ids(actorsInDrawnCells(actors, [secret], shut, 'all'))).toEqual([
+            'nook-guard',
+            'free',
+        ]);
+    });
+
+    it('still draws a hurt enemy there (MAP-151)', () => {
+        const hurt = actor('hurt', { cell: 'nook', health: { left: 1, full: 5 } });
+        expect(ids(actorsInDrawnCells([hurt], [secret], shut, 'left'))).toEqual(['hurt']);
+    });
+
+    it('names no secret cell as unnamed, and takes it out of what the chat is told', () => {
+        expect(unnamedActorCells(actors, [secret])).toEqual([]);
+        const seen = stateWithDrawnActors({ ...shut, enemies: actors }, [secret], 'found');
+        expect(ids(seen.enemies ?? [])).toEqual(['free']);
     });
 });

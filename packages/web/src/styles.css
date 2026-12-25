@@ -4019,6 +4019,33 @@ select {
     align-items: center;
     padding-right: 4px;
 }
+/* SHELL-53: the rebuild notice is a strip in the banners' flow: it pushes the page down and
+ * covers nothing, so it is never fixed, absolute or sticky */
+.rebuild-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+.rebuild-strip p {
+    flex: 1;
+    margin: 8px 0;
+}
+.rebuild-strip-actions {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 4px;
+}
+.rebuild-strip-actions .rebuild-strip-btn {
+    min-width: 44px;
+    min-height: 44px;
+}
+.rebuild-strip-actions .text-link-btn {
+    padding: 0 8px;
+    font-size: 13px;
+}
 .map-build-bar {
     height: 6px;
     border-radius: 3px;
@@ -4558,60 +4585,7 @@ select {
     background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 
-.boss-bars {
-    width: 100%;
-    max-width: 640px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-/* readable at arm's length: name 16 px or more, bar 12 px or more (MAP-121); one row a boss (MAP-130) */
-.boss-bar {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(48px, 1fr) auto;
-    align-items: center;
-    column-gap: 10px;
-    padding: 5px 12px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    border: 1px solid var(--border);
-    color: var(--ink);
-}
-
-.boss-bar-name {
-    min-width: 0;
-    font-size: 18px;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.boss-bar-amount {
-    font-size: 16px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    /* with no bar the amount takes the rest of the row, at its end */
-    grid-column: -2 / -1;
-    justify-self: end;
-}
-
-.boss-bar-track {
-    height: 12px;
-    border-radius: 6px;
-    background: var(--surface-subtle);
-    overflow: hidden;
-}
-
-.boss-bar-fill {
-    display: block;
-    height: 100%;
-    background: #c4495d;
-}
-
-/* The chips and search above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
+/* The chips above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
 .actor-filters {
     display: flex;
     flex-direction: column;
@@ -4623,12 +4597,30 @@ select {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    position: relative;
+}
+
+/* on a phone a filter with many choices is one line that scrolls sideways (QUEST-64) */
+@media (max-width: 600px) {
+    .actor-filter-row {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        /* the scroll box clips: room for a chip's focus ring, taken back so nothing moves */
+        padding: 4px;
+        margin: -4px;
+    }
+    .actor-chip {
+        flex: none;
+    }
 }
 
 .actor-chip {
-    min-height: 36px;
+    /* a whole touch-sized button, not a pseudo-element: the phone's scrolling row clips one (THEME-05) */
+    min-height: 44px;
+    min-width: 44px;
     padding: 0 14px;
-    border-radius: 18px;
+    border-radius: 22px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--ink);
@@ -4638,38 +4630,37 @@ select {
 }
 
 .actor-chip[aria-pressed='true'] {
-    background: var(--ink);
-    color: var(--surface);
-    border-color: var(--ink);
+    /* the selection colours, as the Map's floor buttons (THEME-04, MAP-03) */
+    background: var(--active-bg);
+    color: var(--active-ink);
+    border-color: var(--active-bg);
 }
 
-.actor-chip:focus-visible,
-.actor-search:focus-visible {
+.actor-chip:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
 
-.actor-search {
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-size: 14px;
-}
-
-/* A hurt enemy's thin bar under its pin (MAP-120) */
+/* An enemy's small health bar (MAP-301): in its name label, and under its pin where the name is
+ * hidden. 8 px with its 1 px dark edge (6 px of bar), 28 px or more wide, readable over the map
+ * (MAP-302): the track is light and the edge dark, whatever the theme. */
 .enemy-health {
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 2px);
-    width: 28px;
-    height: 4px;
-    transform: translateX(-50%);
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--ink) 35%, var(--surface));
+    /* the empty part dark, the filled part bright when hurt and quieter when full (still 3:1 on the
+     * empty part), a light halo outside the dark edge so the bar stands off any map ground */
+    --bar-empty: #14120f;
+    --bar-hurt: #ff6b81;
+    --bar-full: #b8586a;
+    --bar-halo: #f4f1ea;
+    display: block;
+    box-sizing: border-box;
+    min-width: 28px;
+    width: 100%;
+    height: 8px;
+    margin-top: 2px;
+    border: 1px solid var(--bar-empty);
+    border-radius: 4px;
+    background: var(--bar-empty);
+    box-shadow: 0 0 0 1px var(--bar-halo);
     overflow: hidden;
     pointer-events: none;
 }
@@ -4677,7 +4668,69 @@ select {
 .enemy-health-fill {
     display: block;
     height: 100%;
-    background: #c4495d;
+    background: var(--bar-hurt);
+}
+
+.enemy-health.is-full .enemy-health-fill {
+    background: var(--bar-full);
+}
+
+/* the bar under the pin where the name is hidden: its own element after the pin, over the player's
+ * arrow (5) and the groups' numbers (4), while the pin itself stays at its own level (MAP-302) */
+.enemy-bar-layer {
+    position: absolute;
+    display: none;
+    width: 28px;
+    height: 8px;
+    transform: translate(-50%, 12px);
+    z-index: 6;
+    pointer-events: none;
+}
+
+.enemy-bar-layer .enemy-health {
+    margin-top: 0;
+}
+
+.map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) + .enemy-bar-layer,
+.map-stage:not(.is-detail-zoom)
+    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    + .enemy-bar-layer {
+    display: block;
+}
+
+/* in the tapped enemy's card (MAP-303): the bar, the amounts as read, and what became of it */
+.spot-enemy-bar {
+    display: grid;
+    grid-template-columns: minmax(48px, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+    margin: 6px 0;
+}
+
+.spot-enemy-meter {
+    display: block;
+}
+
+.spot-enemy-meter .enemy-health.is-card {
+    height: 10px;
+    margin-top: 0;
+    border-radius: 5px;
+}
+
+.spot-enemy-amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.spot-enemy-status {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.spot-enemy-bar.is-gone .enemy-health {
+    opacity: 0.45;
 }
 
 /* The once-per-origin offer to move from an IP address to the .local name (hostSwitch.ts): at the
@@ -5671,6 +5724,142 @@ select {
     height: 160px;
     margin: 8px auto 0;
     padding: 8px;
+}
+/* QUEST-80 to QUEST-84: Ref's enemies as a grid of pictures, the name beneath; about four across on
+ * a phone. The details are a full-width row of the grid right after the tapped picture's row. */
+.actor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+}
+/* QUEST-92: on an iPad the pictures are as large as Blasphemous draws them, six or seven across */
+@media (min-width: 700px) {
+    .actor-grid {
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    }
+}
+.actor-tile {
+    display: flex;
+    min-width: 0;
+}
+.actor-tile-btn {
+    position: relative;
+    width: 100%;
+    /* the tile's whole height, so the open one's outline doesn't stop short beside a long name */
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 4px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+.actor-tile.is-open .actor-tile-btn {
+    border-color: var(--accent, var(--ink));
+    box-shadow: 0 0 0 1px var(--accent, var(--ink));
+    background: var(--surface);
+}
+.actor-tile .actor-tile-pic {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+}
+/* no picture built: the name alone, in a frame of the same size */
+.actor-tile-blank {
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+}
+.actor-tile-name {
+    max-width: 100%;
+    font-size: 11.5px;
+    line-height: 1.2;
+    text-align: center;
+    /* up to three lines with an ellipsis after that; a word wider than the tile breaks at the
+     * edge, as .slot-name's does, rather than being clipped with no sign */
+    overflow-wrap: anywhere;
+    word-break: normal;
+    hyphens: manual;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+/* QUEST-93: the tick sits with the name, never over the picture's corner */
+.actor-tile-label {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    max-width: 100%;
+}
+.actor-tile-label .guide-mark,
+.actor-tile-label .unknown-mark {
+    flex: none;
+}
+/* QUEST-95: on a phone the label is about 65px, so a tick beside the name would break ordinary
+ * names mid-word: it is small, on the picture's corner, out of the name's line */
+@media (max-width: 699px) {
+    .actor-tile-label {
+        display: block;
+    }
+    .actor-tile-label .guide-mark,
+    .actor-tile-label .unknown-mark {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        transform: scale(0.7);
+        transform-origin: top right;
+    }
+}
+.actor-details-name {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+.actor-tile-blank.is-unseen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.slot-details-row {
+    grid-column: 1 / -1;
+}
+.actor-unseen {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+.actor-details {
+    grid-column: 1 / -1;
+    position: relative;
+    margin-top: 6px;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+/* the pointer mark: a notch on the top edge over the picture the details belong to */
+.actor-details::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: var(--actor-tip, 50%);
+    width: 12px;
+    height: 12px;
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    border-left: 1px solid var(--border-strong);
+    transform: translateX(-50%) rotate(45deg);
 }
 /* the map card is short on a phone held sideways: the facts come into view under it */
 .spot-popover .actor-picture {

@@ -1,25 +1,26 @@
 #!/usr/bin/env node
 /*
- * Offline check of the Map's bars (docs/specs/map.md, MAP-130, MAP-131; MAP-121 sizes; ITEMS-55's
- * wrapping strip), at a phone (390 px) and iPad landscape (1180 x 820), in the real built CSS.
- * The demo games have no boss and no level counters, so the page is made by hand: the real
- * MapTopBar, MapStatusBars and VitalsStrip drawn to markup with two bosses, a level counter pair
- * and a long area name, put in the built stylesheet's .map-stage and .vitals-strip. It asserts with
- * getBoundingClientRect that the area name, each boss row and the level bar do not overlap, that
- * a boss is one row with its name, bar and amount inside it and its name not cut, that the
- * sizes hold (name 16 px, bar 12 px, level bar no wider than 420 px, the bars' share of the Map),
- * and that nothing leaves the strip. No screenshot is taken, so no baseline is touched.
+ * Offline check of the Map's bars (docs/specs/map.md, MAP-130, MAP-131; MAP-300: no boss row;
+ * ITEMS-55's wrapping strip), at a phone (390 px) and iPad landscape (1180 x 820), in the real
+ * built CSS. The demo games have no boss and no level counters, so the page is made by hand: the
+ * real MapTopBar, MapStatusBars and VitalsStrip drawn to markup with bosses in the fight, a level
+ * counter pair and a long area name, put in the built stylesheet's .map-stage and .vitals-strip.
+ * It asserts with getBoundingClientRect that no boss row is drawn (MAP-300), that the area name,
+ * tools and level bar do not overlap, that the level bar is no wider than 420 px and the bars a
+ * small share of the Map, and that nothing leaves the strip. No screenshot is taken, so no
+ * baseline is touched.
  * Run `yarn build:web` first, then `node tools/ui-check-map-bars.mjs`.
  */
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { drawn } from './ui-check-map-bars-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
+
+const SRC_CSS = path.join(ROOT, 'packages/web/src/styles.css');
 
 const WINDOWS = [
     { name: 'phone', width: 390, height: 844 },
@@ -27,66 +28,6 @@ const WINDOWS = [
 ];
 /* what a bar says may not be cut off, and a rounding of a sub-pixel is not an overlap */
 const SLACK = 0.5;
-
-/* the real components, drawn to markup: two bosses with amounts over 1,000, a level counter pair */
-const ENTRY = `
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MapTopBar } from './packages/web/src/map/MapChrome.tsx';
-import { MapStatusBars } from './packages/web/src/map/MapStatusBars.tsx';
-import { VitalsStrip } from './packages/web/src/widgets/VitalsStrip.tsx';
-import { levelProgressFor } from './packages/web/src/levelProgress.ts';
-
-const catalogue = { levelProgress: { toNext: 'next', step: 'step', level: 'lv' } };
-const boss = (id, label, left, full) => ({ id, label, x: 0, y: 0, z: 0, boss: true, health: { left, full } });
-const bosses = [boss('a', 'Doppleganger10', 8450, 12000), boss('b', 'Slogra', 300, 1200)];
-const gameState = (enemies) => ({ counters: { next: 174, step: 400, lv: 11 }, enemies });
-const noop = () => undefined;
-const floors = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), levelAbove: undefined }));
-
-export function bars(variant) {
-    const state = gameState(variant.bosses === 0 ? [] : variant.bosses === 1 ? bosses.slice(0, 1) : bosses);
-    const p = { catalogue: variant.level ? catalogue : { }, gameState: state, actorNotes: null };
-    return renderToStaticMarkup(
-        <div className="fm-map-panel"><div className="map-stage">
-            <MapTopBar floors={variant.floors ? floors : []} activeFloorId="a" onSelectFloor={noop}
-                noteActive={false} onNote={noop} nudgeActive={false} onNudge={noop}
-                place={{ title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
-                <MapStatusBars p={p} />
-            </MapTopBar>
-        </div></div>,
-    );
-}
-
-export function strip() {
-    const level = levelProgressFor(catalogue, gameState([]));
-    return renderToStaticMarkup(
-        <VitalsStrip vitals={[{ role: 'health', label: 'Health', pct: 85 }, { role: 'magic', label: 'Magic', pct: 100 }]}
-            context="Adult" levelProgress={level} />,
-    );
-}
-`;
-
-async function drawn() {
-    const out = await build({
-        stdin: {
-            contents: ENTRY,
-            resolveDir: ROOT,
-            loader: 'tsx',
-            sourcefile: 'map-bars-entry.tsx',
-        },
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node',
-        jsx: 'automatic',
-        loader: { '.svg': 'dataurl', '.png': 'dataurl' },
-        logLevel: 'silent',
-    });
-    const file = path.join(ROOT, '.harness', 'map-bars-entry.cjs');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, out.outputFiles[0].text);
-    return createRequire(import.meta.url)(file);
-}
 
 /* runs in the page: every rectangle the assertions compare, by name */
 function measure() {
@@ -105,22 +46,7 @@ function measure() {
         const el = document.querySelector(sel);
         return el ? box(el) : null;
     };
-    const bossRows = [...document.querySelectorAll('.boss-bar')].map(row => {
-        const name = row.querySelector('.boss-bar-name');
-        const track = row.querySelector('.boss-bar-track');
-        const amount = row.querySelector('.boss-bar-amount');
-        return {
-            text: name.textContent,
-            amountText: amount.textContent,
-            row: box(row),
-            name: box(name),
-            track: track ? box(track) : null,
-            amount: box(amount),
-            nameCut: name.scrollWidth > name.clientWidth + 1,
-            nameSize: parseFloat(window.getComputedStyle(name).fontSize),
-            amountSize: parseFloat(window.getComputedStyle(amount).fontSize),
-        };
-    });
+    const bossRows = document.querySelectorAll('.boss-bar, .boss-bars').length;
     return {
         stage: one('.map-stage'),
         caption: one('.map-place-caption'),
@@ -146,14 +72,13 @@ const inside = (inner, outer) =>
 
 function judge(label, m, { bosses: expectBosses, level: expectLevel }, fail) {
     fail(
-        m.bossRows.length === expectBosses,
-        `${label}: ${m.bossRows.length} boss rows, wanted ${expectBosses}`,
+        m.bossRows === 0,
+        `${label}: ${m.bossRows} boss rows with ${expectBosses} bosses in the fight, wanted none (MAP-300)`,
     );
     fail(Boolean(m.level) === expectLevel, `${label}: level bar ${m.level ? 'drawn' : 'missing'}`);
     const named = [
         ['area name', m.caption],
         ['tools', m.tools],
-        ...m.bossRows.map((b, i) => [`boss ${i + 1} row`, b.row]),
         ['level bar', m.level],
     ].filter(([, r]) => r);
     for (let i = 0; i < named.length; i++)
@@ -169,34 +94,6 @@ function judge(label, m, { bosses: expectBosses, level: expectLevel }, fail) {
             m.statusBars.top >= m.caption.bottom - SLACK,
             `${label}: the bars start above the end of the area name`,
         );
-    m.bossRows.forEach((b, i) => {
-        const at = `${label}: boss ${i + 1} (${b.text})`;
-        /* MAP-130: one row, name then bar then amount, in order and inside the row */
-        fail(
-            b.name.right <= (b.track ?? b.amount).left + SLACK &&
-                (!b.track || b.track.right <= b.amount.left + SLACK),
-            `${at}: name, bar and amount are not in a row left to right`,
-        );
-        fail(
-            [b.name, b.track, b.amount].filter(Boolean).every(r => inside(r, b.row)),
-            `${at}: a part leaves its row`,
-        );
-        fail(!b.nameCut, `${at}: the name is cut off`);
-        /* MAP-121: name 16 px or more, bar 12 px or more */
-        fail(b.nameSize >= 16 && b.amountSize >= 16, `${at}: text under 16 px`);
-        fail(!b.track || b.track.h >= 12 - SLACK, `${at}: bar under 12 px high`);
-        fail(b.track !== null, `${at}: no bar drawn for a boss with a full amount`);
-        /* MAP-121: a thousands separator */
-        fail(
-            /^[\d,]+( \/ [\d,]+)?$/.test(b.amountText) && b.amountText.includes(','),
-            `${at}: amount "${b.amountText}" has no thousands separator`,
-        );
-    });
-    /* MAP-130: a small gap between two bosses, not touching and not far apart */
-    if (m.bossRows.length === 2) {
-        const gap = m.bossRows[1].row.top - m.bossRows[0].row.bottom;
-        fail(gap >= 2 - SLACK && gap <= 12, `${label}: ${gap}px between the bosses`);
-    }
     /* MAP-131: slim: the level bar no wider than 420 px, the bars a small share of the Map */
     if (m.level) fail(m.level.w <= 420 + SLACK, `${label}: level bar ${m.level.w}px wide`);
     if (m.statusBars && m.statusBars.h > 0)
@@ -254,6 +151,10 @@ function measureStrip() {
 async function main() {
     const css = fs.readdirSync(ASSETS).find(f => f.endsWith('.css'));
     if (!css) throw new Error('no built stylesheet: run `yarn build:web` first');
+    if (fs.statSync(path.join(ASSETS, css)).mtimeMs < fs.statSync(SRC_CSS).mtimeMs)
+        throw new Error(
+            'the built stylesheet is older than styles.css: run `yarn build:web` first',
+        );
     const sheet = fs.readFileSync(path.join(ASSETS, css), 'utf8');
     const { bars, strip } = await drawn();
     const failures = [];

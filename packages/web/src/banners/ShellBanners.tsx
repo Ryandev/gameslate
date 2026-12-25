@@ -18,10 +18,13 @@ export function ShellBanners({
     m,
     stream,
     lastPlayed,
+    mayChange,
 }: {
     m: AppModel;
     stream: StreamStatus;
     lastPlayed: string | null;
+    /** whether this page may change plugins (PAIRING-17) */
+    mayChange: boolean;
 }) {
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
@@ -59,8 +62,8 @@ export function ShellBanners({
             {stream === 'streaming' && (
                 <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
             )}
-            {/* the PC's map build, in the notification area on every page (MAP-53) */}
-            {stream === 'streaming' && <MapsBuildToastSlot m={m} />}
+            {/* the PC's map build toast (MAP-53), or in its place the rebuild strip in the flow (SHELL-53) */}
+            {stream === 'streaming' && <MapsBuildToastSlot m={m} mayChange={mayChange} />}
         </>
     );
 }

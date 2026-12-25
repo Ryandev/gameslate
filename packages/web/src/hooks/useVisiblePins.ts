@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { cellViewFor, type CellView, type MapLandmark, type MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { destinationLandmark, isSpotlit } from '../map/map-focus.js';
+import { destinationLandmark, isSpotlit, noteLayer } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
@@ -95,14 +95,19 @@ function usePinFilters(
 function visibleNotes(
     p: Pick<
         MapPanelProps,
-        'gameState' | 'manualDoneForGame' | 'pinRules' | 'mapOptions' | 'customPinsForLocation'
+        | 'gameState'
+        | 'manualDoneForGame'
+        | 'pinRules'
+        | 'mapOptions'
+        | 'customPinsForLocation'
+        | 'mapConfig'
     >,
     layer: MapLayer,
     isSpotlighted: (lm: MapLandmark) => boolean,
 ) {
     const { gameState, manualDoneForGame, pinRules, mapOptions } = p;
     return p.customPinsForLocation.filter(cp => {
-        if (cp.layerId !== layer.id) return false;
+        if (noteLayer(cp, p.mapConfig.layers).id !== layer.id) return false;
         const synth = noteLandmark(cp);
         if (isSpotlighted(synth)) return true;
         if (mapOptions.showCustomNotes === false) return false;

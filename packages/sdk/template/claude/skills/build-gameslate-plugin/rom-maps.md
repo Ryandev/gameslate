@@ -34,7 +34,8 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
    player back on the unmirrored map. No emulator to drive here? Take it from an attract run's or
    a shared save's RAM dumps: in consecutive snapshots where the player ran, the direction moved
    lies between the yaw before and after (Sonic Adventure: (cos θ, sin θ) in (x, z)). Check the
-   frame the same way: positions from every run should sit on a floor of the act's land under
+   frame and its scale the same way: positions from every run should sit on a floor
+   of the act's land under
    them, bar jumps. The README names the runs, never the positions or counts traced
    (`data-licensing.md`). Check the heading against movement in all four directions: a swapped or
    mirrored axis agrees in some of them (gameslate-ps1, 2026-12-23).
@@ -341,8 +342,6 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
 - **Rebuild a scene graph's nesting as the engine does.** An opened node's children hang under the
   last node made at that depth (a stack per depth, like SM64's `gCurGraphNodeList`), not under the
   last command read, and an unbalanced close throws.
-- **Find a packed segment's data member by its one gzip magic, then prove the split** with the
-  members' ISIZE sum against the segment's size (DK64's global data).
 - **A ROM table's length comes from its declared size,** not the gap to the next symbol; check the
   gap is rows × stride exactly. And give hubs one meaning everywhere: DK64's lobbies are DK Isles
   for the save grid, so the chips must say so too.

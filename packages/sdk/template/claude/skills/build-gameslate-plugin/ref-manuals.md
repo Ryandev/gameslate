@@ -309,3 +309,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
   "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
   on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
+- **Name each How to Play row's buttons for the pad picture** (`minSdk` 0.36.0; the fields are in the
+  sdk README's 0.36.0 entry).
+  - `pad` is the pad the game's own text talks about; keyboard and mouse text gets none.
+  - One row a use, its gate kept, so a button never tells of a move the player hasn't got.
+  - Take buttons from the rows' text or the repo's record. Unknown: leave the row without, never guess.
+  - A row for one form or one place needs a `when` that says so, or it reads as the button's main use.
+  - Characters or forms with their own moves are an entry each with its own `pad`.

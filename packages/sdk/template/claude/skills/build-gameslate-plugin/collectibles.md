@@ -444,7 +444,17 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   the run at any earlier branch's target inside it (gameslate-n64, 2026-12-07).
 - **An unknown kind gets its own category, never a known one's.** Items whose kind no run named
   go in an Unidentified category, so a key among them doesn't drop out of the Keys filter.
-- **Pin ids are unique across a game's maps.** A waypoint matches by id alone, so a shared id let
+- **A pin's id comes from the entity (its flag, its record), never its place in a list,** which moves
+  when the reader finds one more (2026-12-25). **Ids are unique across a game's maps:** a waypoint
+  matches by id alone, so a shared id let
   an old waypoint show an unbeaten demon's stone (gameslate-ps3 0.2.12, 2026-12-23).
 - **A set whose names are no spoiler says `namesSafe: true`** (`minSdk` 0.34.0): cups or planets that
   Missions already names. Every row is then named, found or not, and a row's `revealWhen` is ignored.
+- **A table worked out from the game's scripts has a test listing the script bodies no entry claims,**
+  or a missed giver is silent. A script that gives several things isn't named after its last one
+  (2026-12-25).
+- **Test a README's "not shown because …" before believing it,** and when you can't tell when a thing
+  appears, show its pin: a pin too early costs a look, a missing one hides the thing (2026-12-25).
+- **Filters must earn their height on a phone:** compare the chips' height with the list's (under about
+  7 rows a filter loses). Gate each choice on something that guarantees one named row, or it opens an
+  empty list (2026-12-25).

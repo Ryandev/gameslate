@@ -4,7 +4,7 @@ import {
     effectiveLandmarkKind,
     findPinIcon,
     type CustomMapPin,
-    type EnemyActor,
+    type PlacedActor,
     type GameState,
     type MapLandmark,
     type PinCategory,
@@ -12,6 +12,7 @@ import {
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
+import { drawOrder } from './enemyHealth.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
@@ -215,8 +216,8 @@ function PlayerPin({ pinRef }: { pinRef: RefObject<HTMLDivElement | null> }) {
 
 /** Live actors streamed from the game's memory. */
 function LiveActors(props: {
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     view: MapView3D;
     token: (id: string, kind: string, label: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
@@ -234,7 +235,7 @@ function LiveActors(props: {
                     onOpen={onOpen}
                 />
             ))}
-            {props.enemies.map(en => (
+            {drawOrder(props.enemies).map(en => (
                 <LiveActorPin
                     key={en.id}
                     actor={en}
@@ -250,12 +251,13 @@ function LiveActors(props: {
 
 export function MapMarkers(props: {
     view: MapView3D;
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     /** co-op partners on this floor (COOP-05) */
     partners: readonly PartnerOnMap[];
     landmarks: readonly MapLandmark[];
     notes: readonly CustomMapPin[];
+    /** the note being written, when it is on this floor (`draftOnFloor`) */
     noteDraft: NoteDraft | null;
     art: LocalPinArt;
     /** the pack's pin categories (their glyphs) */
@@ -324,7 +326,7 @@ export function MapMarkers(props: {
             })}
 
             {/* Where the note being written will go */}
-            {noteDraft && noteDraft.layerId === view.layer.id && (
+            {noteDraft && (
                 <div
                     className="custom-pin-preview"
                     style={{ left: pct(noteDraft.u, view.vbW), top: pct(noteDraft.v, view.vbH) }}

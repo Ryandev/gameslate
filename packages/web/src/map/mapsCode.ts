@@ -35,6 +35,12 @@ export function olderMapsPlugin({ plugin, maps }: MapsBuiltResponse): string | n
     return mapsAreOlder(maps) ? plugin.pluginId : null;
 }
 
+/** The installed plugin's version, when its code is newer than what built the maps (the same
+ * test as `olderMapsPlugin`); what a dismissed rebuild toast is remembered against (SHELL-55). */
+export function olderMapsVersion({ plugin, maps }: MapsBuiltResponse): string | null {
+    return mapsAreOlder(maps) ? plugin.version : null;
+}
+
 /** The line under a game in the cog when other asset code built its maps, or null. Maps the
  * installed plugin can't rebuild get none: its games without asset code have no row there. */
 export function olderMapsNote(maps: MapsBuilt, installed: MapsBuilder): string | null {

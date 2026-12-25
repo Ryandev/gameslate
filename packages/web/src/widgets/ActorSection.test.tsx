@@ -49,7 +49,9 @@ function section(
 const BUILT = new Set(['bat-art', 'ghost-art']);
 
 const names = (r: ReturnType<typeof section>) =>
-    [...r.container.querySelectorAll('.guide-entry-title')].map(e => e.textContent);
+    [...r.container.querySelectorAll('.guide-entry-title, .actor-tile-name')].map(
+        e => e.textContent,
+    );
 const met = { zombie: true, bat: false };
 
 describe('ActorSection (QUEST-09, QUEST-10)', () => {
@@ -139,8 +141,8 @@ describe("QUEST-11: an actor's picture", () => {
         r.click(r.button(/^Bat/));
         const card = r.container.querySelector('.actor-picture');
         expect(card?.getAttribute('src')).toBe('/local-assets/g/actors/bat-art.webp');
-        /* the row's small copy steps aside while the card shows it large */
-        expect(thumbs(r)).toEqual([]);
+        /* the grid's tile keeps its picture while the card shows it large (QUEST-80) */
+        expect(thumbs(r)).toEqual(['/local-assets/g/actors/bat-art.webp']);
         r.click(r.button(/^Bat/));
         r.click(r.button(/^Zombie/));
         expect(r.container.querySelector('.actor-picture')).toBeNull();
@@ -284,7 +286,7 @@ describe('QUEST-15: not tracked is said once, with its mark', () => {
         expect(
             r.container.querySelectorAll('.ref-acc-head [aria-label="Not tracked"]'),
         ).toHaveLength(0);
-        expect(r.container.querySelectorAll('.guide-entry-head [aria-label]').length).toBe(4);
+        expect(r.container.querySelectorAll('.actor-tile-btn [aria-label]').length).toBe(4);
     });
 });
 

@@ -55,6 +55,37 @@ export function heldChoices(
     return held;
 }
 
+/**
+ * The picks after the player taps `choiceId` of `filterId`. A choice (not "All") lets go of a
+ * place held only because its filter `startsOnHere` and was never tapped: that place was the
+ * player's, not a choice they made, and with another filter on it would often empty the list.
+ */
+export function pickChoice(
+    now: {
+        filters: readonly ActorFilter[];
+        picks: FilterPicks;
+        held: Readonly<Record<string, string>>;
+    },
+    filterId: string,
+    choiceId: string | null,
+): FilterPicks {
+    const letGo: Record<string, null> = {};
+    if (choiceId !== null)
+        for (const f of now.filters)
+            if (f.id !== filterId && f.startsOnHere && !Object.hasOwn(now.picks, f.id))
+                if (now.held[f.id] !== undefined) letGo[f.id] = null;
+    return { ...now.picks, ...letGo, [filterId]: choiceId };
+}
+
+/** Where a chip row scrolls to so the chip sits in the middle of it (never before the start). */
+export function centredScroll(at: {
+    rowWidth: number;
+    chipLeft: number;
+    chipWidth: number;
+}): number {
+    return Math.max(0, at.chipLeft - (at.rowWidth - at.chipWidth) / 2);
+}
+
 /** Whether an enemy is in every choice held (kinds combine: all must hold). */
 export function passesFilters(
     facts: Pick<ActorFacts, 'filters'>,
@@ -65,21 +96,13 @@ export function passesFilters(
     );
 }
 
-/** Whether a name holds the search words, as typed (case and edge spaces aside). */
-export function nameMatches(name: string, search: string): boolean {
-    const words = search.trim().toLowerCase();
-    return words === '' || name.toLowerCase().includes(words);
-}
-
-/** What is on, for the line that says why nothing is left: `Boss`, `Area: Cave`, `"bat"`. */
+/** What is on, for the line that says why nothing is left: `Kind: Boss`, `Area: Cave`. */
 export function activeFilterWords(
     filters: readonly ActorFilter[],
     held: Readonly<Record<string, string>>,
-    search: string,
 ): string[] {
-    const choices = filters.flatMap(f => {
+    return filters.flatMap(f => {
         const label = f.choices.find(c => c.id === held[f.id])?.label;
         return label === undefined ? [] : [`${f.label}: ${label}`];
     });
-    return search.trim() === '' ? choices : [...choices, `"${search.trim()}"`];
 }

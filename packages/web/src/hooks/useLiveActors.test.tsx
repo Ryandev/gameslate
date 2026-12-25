@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardNotNull, type EnemyActor, type SpoilerLevel } from '@gameslate/sdk';
+import { guardNotNull, type EnemyActor, type PlacedActor, type SpoilerLevel } from '@gameslate/sdk';
 import { cellMap, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -7,7 +7,7 @@ import { useLiveActors } from './useLiveActors.js';
 
 /* MAP-151: an actor the level keeps off the Map covers no static pin of its room. */
 
-const actor = (id: string, over: Partial<EnemyActor> = {}): EnemyActor => ({
+const actor = (id: string, over: Partial<PlacedActor> = {}): PlacedActor => ({
     id,
     label: id,
     x: 0,
@@ -25,7 +25,7 @@ function covered(level: SpoilerLevel, enemy: EnemyActor) {
         position: null,
         flags: { a: true, b: false },
         enemies: [enemy],
-        npcs: [{ ...enemy, id: 'npc' }],
+        npcs: [actor('npc', { cell: enemy.cell })],
     });
     let seen: ReturnType<typeof useLiveActors> | undefined;
     const Probe = () => {
@@ -47,5 +47,13 @@ describe('MAP-151: a hidden live actor covers no static pin', () => {
     it('covers it when the actor is drawn: explored cell, or another level', () => {
         expect([...covered('found', actor('g', { cell: 'a' })).enemyCoveredRooms]).toEqual([7]);
         expect([...covered('all', actor('g', { cell: 'b' })).npcCoveredRooms]).toEqual([7]);
+    });
+
+    it('MAP-232: an enemy with no position covers no room, is on no floor, and the NPC still does', () => {
+        const boss: EnemyActor = { id: 'b', label: 'Dracula', boss: true, roomId: 7 };
+        const r = covered('all', boss);
+        expect([...r.enemyCoveredRooms]).toEqual([]);
+        expect(r.enemies).toEqual([]);
+        expect([...r.npcCoveredRooms]).toEqual([7]);
     });
 });

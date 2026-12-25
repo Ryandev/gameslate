@@ -224,6 +224,29 @@ describe('SPOILERS-12: what other places may name of a pin', () => {
     });
 });
 
+describe('MAP-172: a pin in a shut secret cell is kept back at every level but Everything', () => {
+    const inB = pin('in_b', { kind: 'entry', cell: 'b' });
+    const base = cellMap([inB], []).layers[0];
+    if (!base) throw new Error('no layer');
+    const layer = { ...base, secretWhen: { b: { flag: 'wallBroken' } } };
+    const at = (level: SpoilerLevel, flags: Record<string, boolean> = {}) =>
+        pinSpoilerView(
+            inB,
+            'temple',
+            inLayer({ ...sc(level), state: state({ locationId: 'temple', flags }) }, layer),
+        );
+
+    it('is withheld at levels 1 and 2 while the wall stands, shown at Everything', () => {
+        expect(at('found')).toBe('withheld');
+        expect(at('left')).toBe('withheld');
+        expect(at('all')).toBe('shown');
+    });
+
+    it('shows once the wall is broken', () => {
+        expect(at('left', { wallBroken: true })).toBe('shown');
+    });
+});
+
 describe('MAP-99: a pin in a cell the level leaves out is kept back with it', () => {
     const inB = pin('in_b', { kind: 'entry', cell: 'b' });
     const layer = cellMap([inB], ['b']).layers[0];

@@ -17,7 +17,8 @@ export function holdActorGap(prev: GameState, next: GameState, held: Set<ActorFi
     const state = { ...next };
     for (const k of ACTOR_FIELDS) {
         if (next[k] === undefined && prev[k] !== undefined && !held.has(k)) {
-            state[k] = prev[k];
+            if (k === 'enemies') state.enemies = prev.enemies;
+            else state.npcs = prev.npcs;
             held.add(k);
         } else {
             held.delete(k);
