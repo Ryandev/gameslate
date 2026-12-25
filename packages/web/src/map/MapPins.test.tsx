@@ -101,16 +101,30 @@ describe('a map pin', () => {
     });
 
     it.each([
-        ['ticked by the game, in a stillAPlace category', true, true, true],
-        ['ticked by the player by hand', false, true, false],
-        ['ticked by the game, in another category', true, false, false],
-    ] as const)('MAP-180: %s: is-place is %s', (_name, auto, stillAPlace, place) => {
-        const { button } = pinButton({ done: { done: true, auto }, stillAPlace });
+        [
+            'ticked by the game, in a stillAPlace category',
+            { auto: true, manual: false },
+            true,
+            true,
+        ],
+        ['ticked by the player by hand', { auto: false, manual: true }, true, false],
+        [
+            'ticked by the game and by hand (MAP-190: the hand wins)',
+            { auto: true, manual: true },
+            true,
+            false,
+        ],
+        ['ticked by the game, in another category', { auto: true, manual: false }, false, false],
+    ] as const)('MAP-180: %s: is-place is %s', (_name, ticks, stillAPlace, place) => {
+        const { button } = pinButton({ done: { done: true, ...ticks }, stillAPlace });
         expect(button.classList.contains('is-place')).toBe(place);
     });
 
     it('MAP-180: a pin that is not done never carries is-place', () => {
-        const { button } = pinButton({ done: { done: false, auto: true }, stillAPlace: true });
+        const { button } = pinButton({
+            done: { done: false, auto: true, manual: false },
+            stillAPlace: true,
+        });
         expect(button.classList.contains('is-place')).toBe(false);
     });
 

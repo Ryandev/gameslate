@@ -46,10 +46,14 @@ export const pinLabel = (
     activeObjectives: ReadonlyArray<{ id: string; label: string }>,
 ): string => activeObjectives.find(o => o.id === lm.requiresObjective)?.label ?? lm.label;
 
-/* `is-place`: the game ticked a pin the pack keeps a place (MAP-180); a hand tick is not that. */
-function doneClasses(done: { done: boolean; auto: boolean }, stillAPlace: boolean | undefined) {
+/* `is-place`: the game ticked a pin the pack keeps a place (MAP-180); a hand tick is not that, and
+ * the player's tick wins over the game's (MAP-190), so a pin ticked both ways keeps the line. */
+function doneClasses(
+    done: { done: boolean; auto: boolean; manual: boolean },
+    stillAPlace: boolean | undefined,
+) {
     if (!done.done) return '';
-    return done.auto && stillAPlace ? 'is-done is-place' : 'is-done';
+    return done.auto && !done.manual && stillAPlace ? 'is-done is-place' : 'is-done';
 }
 
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
