@@ -1,5 +1,5 @@
 /*
- * The lease that ends a run whose laptop vanished (REMOTE-24 to 24; docs/remote-check.md): the
+ * The lease that ends a run whose laptop vanished (REMOTE-24 to 26; `docs/remote-check.md` (in the core repo)): the
  * laptop's watchdog sends `gs-check beat <run>` every BEAT_EVERY_MS, which touches the run's
  * lease file; a run whose lease went untouched for LEASE_TTL_MS counts as abandoned. A lease
  * never touched means no watchdog, and the run stays as it was.
@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 
 export const BEAT_EVERY_MS = 15_000;
-/* four beats missed: the same patience as the ssh keepalive (SSH_OPTIONS) */
+/* six beats missed: a little more patience than the ssh keepalive's 60 s (SSH_OPTIONS) */
 export const LEASE_TTL_MS = 90_000;
 
 /** Touches the run's lease; `finished` (a run with a result keeps none) or `beat`. */
