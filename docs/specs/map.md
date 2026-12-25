@@ -645,3 +645,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+
+- **MAP-210** The place name's plate in the map's corner shows whole lines only: a name too long
+for two lines ends the second in an ellipsis, with nothing of a third line showing under it, at
+phone size in both browser engines. _(#492, seen 2026-12-25: "Dragon Roost Cavern Gohma Boss
+Room" at 390 x 844 showed the top of a third line)_
+- **MAP-211** The plate's full name stays reachable when it is clipped: the plate carries it as
+its title. _(#492)_

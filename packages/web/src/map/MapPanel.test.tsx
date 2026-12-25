@@ -207,6 +207,12 @@ describe('MapPanel on arrival', () => {
         expect(r.container.querySelector('.map-place-row')).toBeNull();
     });
 
+    it('MAP-211: the place plate carries the full name as its title, for when it is clipped', () => {
+        const long = 'Dragon Roost Cavern Gohma Boss Room';
+        const r = render(<MapPanel {...props({ place: { title: long } })} />);
+        expect(r.container.querySelector('.map-place-caption')?.getAttribute('title')).toBe(long);
+    });
+
     it('MAP-06: shows floor buttons only when there is more than one floor', () => {
         const one = render(<MapPanel {...props()} />);
         expect(one.container.querySelectorAll('button.fl-btn')).toHaveLength(0);
