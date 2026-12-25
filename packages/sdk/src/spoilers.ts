@@ -151,17 +151,11 @@ export function walkthroughReach(
     const next = findNextStep(walkthrough, state, ctx);
     const nextAt = next ? flat.findIndex(s => s.step.id === next.step.id) : -1;
     const nextChapter = next ? walkthrough.chapters.findIndex(c => c.id === next.chapter.id) : -1;
-    /* an optional chapter NEXT passed over is not reached until a step of its own is done
-     * (MISSIONS-36) */
-    const skipped = (ci: number) =>
-        walkthrough.chapters[ci]?.optional === true &&
-        ci !== nextChapter &&
-        !flat.some(s => s.ci === ci && s.status === 'done');
     const step = (id: string): ConditionResult => {
         const at = flat.findIndex(s => s.step.id === id);
         const s = flat[at];
         if (!s) return 'unknown';
-        if (s.status === 'done' || (next && at <= nextAt && !skipped(s.ci))) return 'met';
+        if (s.status === 'done' || (next && at <= nextAt)) return 'met';
         if (!next) return anyDone ? 'met' : 'unknown';
         return s.status === 'untracked' ? 'unknown' : 'unmet';
     };
@@ -169,11 +163,7 @@ export function walkthroughReach(
         const ci = walkthrough.chapters.findIndex(c => c.id === id);
         if (ci < 0) return 'unknown';
         if (!next) return anyDone ? 'met' : 'unknown';
-        if (
-            (ci <= nextChapter && !skipped(ci)) ||
-            flat.some(s => s.ci === ci && s.status === 'done')
-        )
-            return 'met';
+        if (ci <= nextChapter || flat.some(s => s.ci === ci && s.status === 'done')) return 'met';
         return 'unmet';
     };
     return { chapter, step };

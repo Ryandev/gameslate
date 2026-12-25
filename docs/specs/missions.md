@@ -194,7 +194,6 @@
   chapter that is not optional (the ending a game never saves); (c) the same as (a) in the optional
   chapters; (d) the same as (b) in the optional chapters. So NEXT does not stay in a half-done
   optional chapter: while (a) or (b) has a step it goes there, even after a step of the optional one
-  is done. An optional chapter is drawn where it sits, never moved to the end, and one NEXT has
-  passed over counts as not reached (SPOILERS-10) until a step of its own is done. A walkthrough
+  is done. An optional chapter is drawn where it sits, never moved to the end. A walkthrough
   with no optional chapter reads as before. _(#565
   item 1)_
