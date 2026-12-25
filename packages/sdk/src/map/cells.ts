@@ -20,14 +20,20 @@ export type CellView = (cell: string | undefined) => SpoilerView;
 const DRAWN: CellView = () => 'shown';
 
 export function cellViewFor(
-    layer: Pick<MapLayer, 'exploredWhen'>,
+    layer: Pick<MapLayer, 'exploredWhen' | 'secretWhen'>,
     state: GameState | null,
     level: SpoilerLevel,
 ): CellView {
     const when = layer.exploredWhen;
-    if (!when || level === 'all') return DRAWN;
+    const secret = layer.secretWhen;
+    if ((!when && !secret) || level === 'all') return DRAWN;
     return cell => {
-        const explored = cell !== undefined && Object.hasOwn(when, cell) ? when[cell] : undefined;
+        /* MAP-170: a shut secret cell is nothing, never a fog, and an unread one stays shut */
+        const shut =
+            cell !== undefined && secret && Object.hasOwn(secret, cell) ? secret[cell] : undefined;
+        if (shut && (!state || evaluate(shut, state) !== 'met')) return 'withheld';
+        const explored =
+            cell !== undefined && when && Object.hasOwn(when, cell) ? when[cell] : undefined;
         if (!explored) return 'shown';
         return spoilerView(level, {
             found: state ? evaluate(explored, state) : 'unknown',
@@ -37,8 +43,11 @@ export function cellViewFor(
 }
 
 /** Whether the layer hides cells now: then only the vector drawing, which can, may draw it. */
-export function layerHidesCells(layer: Pick<MapLayer, 'exploredWhen'>, level: SpoilerLevel) {
-    return layer.exploredWhen !== undefined && level !== 'all';
+export function layerHidesCells(
+    layer: Pick<MapLayer, 'exploredWhen' | 'secretWhen'>,
+    level: SpoilerLevel,
+) {
+    return (layer.exploredWhen !== undefined || layer.secretWhen !== undefined) && level !== 'all';
 }
 
 /** A row of a list whose rows are map cells, as its checklist reads it. */
