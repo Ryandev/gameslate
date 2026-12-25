@@ -71,14 +71,30 @@ type Actor = NonNullable<Actors>[number];
 const healthChanged = (a: Actor, b: Actor): boolean =>
     a.health?.left !== b.health?.left || a.health?.full !== b.health?.full;
 
-/** 'changed' when actors appear, leave or swap rooms; 'moved' when they only walk about. */
+/** What, not where: who it is, which room and cell the Map shows it in (MAP-150), its name and boss mark. */
+const actorIdentityChanged = (x: Actor, y: Actor): boolean =>
+    x.id !== y.id ||
+    x.roomId !== y.roomId ||
+    x.boss !== y.boss ||
+    x.cell !== y.cell ||
+    x.label !== y.label;
+
+/** The facing an enemy is drawn with; gaining or losing it counts as a turn. */
+function headingTurned(a: number | undefined, b: number | undefined): boolean {
+    if (a === undefined || b === undefined) return a !== b;
+    const raw = Math.abs(b - a) % 360;
+    return (raw > 180 ? 360 - raw : raw) >= HEADING_EPSILON_DEG;
+}
+
+/** 'changed' when actors appear, leave or swap rooms or cells; 'moved' when they only walk about. */
 function actorChange(a: Actors, b: Actors): ActorChange {
     if (a === undefined || b === undefined) return a === b ? 'none' : 'changed';
     if (a.length !== b.length) return 'changed';
     let moved = false;
     for (const [i, x] of a.entries()) {
         const y = b[i];
-        if (!y || x.id !== y.id || x.roomId !== y.roomId || x.boss !== y.boss) return 'changed';
+        if (!y || actorIdentityChanged(x, y)) return 'changed';
+        if (headingTurned(x.headingDeg, y.headingDeg)) moved = true;
         if (Math.hypot(y.x - x.x, y.y - x.y, y.z - x.z) >= ACTOR_EPSILON) moved = true;
         /* a hit that moves nobody still changes the bar (MAP-115) */
         if (healthChanged(x, y)) moved = true;

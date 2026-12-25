@@ -46,6 +46,9 @@ Anything with a place to move through, a track or a board still gets one.
   zone's map): a list's `mapCell` then finds it wherever the player is.
   A pin in such a cell names it with `cell` (the same id), or its marker still shows at "Only what
   I've found" where the room doesn't: the core never works a pin's cell out from its position.
+  Where the game keeps no record of rooms, cut the ground at the doors, fogs and fights it does
+  record, and test first for ground hidden wrongly: a fall, a ladder or a treasure taken is a way in
+  too, and a flag that can't be read hides nothing (Demon's Souls DES-49, 2026-12-25).
   Test it at levels 1 to 3 with the core's own rule, `cellViewFor(layer, state, level)(cell)`
   (sdk 0.7.3; never a copy of it), on hand-made map bytes, the bought map's bit alone and an
   unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).
@@ -229,10 +232,11 @@ Anything with a place to move through, a track or a board still gets one.
 - **One background can serve several stages, under another stage's code.** Mr. Blonde's Revenge
   uses Defection's `ame` pads under setup code `wax`: name pads by number from the file the stage
   loads, not by the setup's `PAD_WAX_…` names (the old text builder lost its spawn) (2026-12-05).
-- **Collision has no rooms.** Sort a floor into a room by where the room's own meshes are: the
-  smallest room whose drawn extent holds the floor's centre, else the nearest. A floor under a
-  water box isn't water when the box is a puddle a unit deep; count it as submerged only below
-  wading depth (Zelda, 2026-12-05).
+- **Collision has no rooms: file a floor by the rooms that draw its corners,** not by room boxes
+  (Zelda 0.8.19, 2026-12-23), and check on the real archive that a room's own actors stand on its
+  floor. When floor filing changes, keep the old floor split, so floor names and ids don't move. A
+  floor under a water box isn't water when the box is a puddle a unit deep; count it as submerged only
+  below wading depth (Zelda, 2026-12-05).
 - **Frame each pin on a layer that shows it.** Grottos are separate layers, each framed on its own
   room; an exit placed by height alone landed on another grotto's frame, thousands of pixels off
   screen. Pick among the layers whose frame holds the pin, then by height (Zelda, 2026-12-05).
@@ -299,11 +303,6 @@ Anything with a place to move through, a track or a board still gets one.
   it. A routes test picks the floor the way the app does (the first floor listing the pin),
   through the core's own planner: Perfect Dark 0.5.9's test used its own floor pick and passed
   while 183 of 726 pins had no route, or one to the wrong floor (2026-12-23).
-- **File a floor by the rooms that draw its corners, not by room boxes** (Zelda 0.8.19,
-  2026-12-23; better than the room-box rule above). Check on the real archive that a room's own
-  actors stand on its floor. When floor filing changes, keep the old floor split, so floor names
-  and ids don't move.
-- **Hand over heights and the app shades the ground by the player's own:** `height-shading.md`.
 - **Test a walk graph by following it:** ask for the route again each metre, for every pin. Static
   checks missed every back-and-forth fault. Count the planner's search steps on the real levels:
   milliseconds depend on the laptop's load. A straight line between a link's ends is wrong on stairs.
@@ -321,3 +320,6 @@ Anything with a place to move through, a track or a board still gets one.
 - **A pin's text must still be true once the thing is found** (Final Fantasy Tactics, 2026-12-24).
 - **A map file can hold several rooms.** Take which one a scene is from the doors that lead to it:
   Legend of Mana drew 191 scenes with another room's plan (2026-12-24).
+- **A list of rooms left holds only rooms the player can enter.** Fill the open tiles from behind each
+  shut way: three rooms of Symphony of the Night lie under a trap door that never opens (gameslate-ps1
+  SOTN-77, 2026-12-25).

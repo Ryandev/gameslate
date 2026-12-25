@@ -426,3 +426,6 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     and the mechanism dropped, passed. One archive.org copy of the booklet had its OCR in
     Cyrillic look-alike letters: search for a second scan before transliterating.
 - **A section's intro line can give away what its entries hide** (Sonic Unleashed, 2026-12-23).
+- **Text for one version of the game takes `when`, not a gate** (`minSdk` 0.34.0): a Ref section, entry
+  or item guide with a `when` is drawn only while it holds, at every spoiler setting ("Pistol" in Doom,
+  "Handgun" in Freedoom). It says which game the text belongs to; `revealWhen` says how safe it is.

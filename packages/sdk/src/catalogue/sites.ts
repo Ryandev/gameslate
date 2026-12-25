@@ -80,6 +80,10 @@ export function conditionSites(cat: Catalogue): Site[] {
         ),
         ...revealSites(cat),
         ...slotSites(cat),
+        ...Object.entries(cat.conditions ?? {}).map(([name, cond]): Site => [
+            `condition ${name}`,
+            cond,
+        ]),
     ];
 }
 

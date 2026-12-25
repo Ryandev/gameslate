@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PackData, GameState } from '@gameslate/sdk';
-import { createEvaluationContext } from '@gameslate/sdk';
+import { createEvaluationContext, referenceNow } from '@gameslate/sdk';
 import { packHasReference } from '../widgets/common.js';
 import { ReferenceSections } from '../widgets/ReferenceSections.js';
 import type { GuideContext } from '../prompt/guide-context.js';
@@ -38,7 +38,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
                 </div>
             </section>
         );
-    if (!pack || !packHasReference(pack, props.actorNotes !== null)) return null;
+    if (!pack || !packHasReference(pack, props.actorNotes !== null, gameState)) return null;
     const ctx = gameState ? createEvaluationContext(pack.catalogue, gameState) : {};
     const actorRef = pack.catalogue.actorNotes?.reference;
     return (
@@ -47,7 +47,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
                 {props.titleStrip}
                 {props.rebuildNotice}
                 <ReferenceSections
-                    sections={pack.catalogue.reference}
+                    sections={referenceNow(pack.catalogue.reference, gameState, ctx)}
                     state={gameState}
                     ctx={ctx}
                     isOpen={sec => refOpen[`${pack.id}:${sec.id}`] ?? Boolean(sec.defaultOpen)}

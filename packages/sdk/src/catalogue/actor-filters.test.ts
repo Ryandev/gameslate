@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { actorFilterEntryProblems } from './actor-filters.js';
-import { CatalogueSchema, checkCatalogue } from './catalogue.js';
+import { CatalogueSchema, catalogueFlagRefs, checkCatalogue } from './catalogue.js';
 import type { Catalogue } from './catalogue.js';
 import { ActorNotesFileSchema } from '../map/actor-notes.js';
 import { EnemyActorSchema } from '../types.js';
@@ -189,5 +189,32 @@ describe('QUEST-22: a choice may be held back by a condition', () => {
         };
         const problems = checkCatalogue(withFilters([hidden]));
         expect(problems).toEqual(['actor filter area/tower.revealWhen: unknown item "nope"']);
+    });
+});
+
+describe('QUEST-60: a Ref section filter choice is held to the same check', () => {
+    const section = (revealWhen: { has: string } | { flag: string }): Catalogue => ({
+        ...base,
+        reference: [
+            {
+                id: 'enemies',
+                title: 'Enemies',
+                filters: [
+                    {
+                        id: 'kind',
+                        label: 'Kind',
+                        choices: [{ id: 'late', label: 'Late', revealWhen }],
+                    },
+                ],
+                entries: [{ id: 'a', title: 'A', summary: 'x', filters: { kind: ['late'] } }],
+            },
+        ],
+    });
+
+    it('refuses a bad id in a section filter and reads its flags', () => {
+        expect(checkCatalogue(section({ has: 'nope' }))).toEqual([
+            'reference enemies filter kind/late.revealWhen: unknown item "nope"',
+        ]);
+        expect([...catalogueFlagRefs(section({ flag: 'seen' }))]).toEqual(['seen']);
     });
 });

@@ -180,8 +180,8 @@ address.
   1.5 MiB (notes) and 1.25 MiB (marks) of JSON, which a count can't bound (a control character is
   six characters in JSON). A pin may name only a game a loaded pack provides, or one that already
   holds pins. Unpaired devices may fill 60% of each of those limits (games, notes, marks and JSON length), so the PC's and the paired devices' notes
-  always have room; a pin that isn't kept is answered to its screen with the pins that are. A file
-  over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
+  always have room; a mark that isn't kept is answered to its screen with the marks that are, a note
+  as NETWORK-31 says. A file over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
   (`.over-cap`) and said in the log. A game no pack provides is not dropped first: the packs aren't
   loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
 - **NETWORK-26** A screen that was skipped while over the line is welcomed again only once its queue
@@ -204,6 +204,16 @@ address.
   next save would have lost every note.)_
 - **NETWORK-30** A done mark that isn't kept is answered with the marks that are, as a refused note
   is answered with the notes, except to a skipped screen (NETWORK-26). _(#464.)_
+- **NETWORK-31** A new note the daemon doesn't keep (NETWORK-25) is answered to its screen with a
+  small `ui:pinRefused { gameId, pinId, savedAt }`, and the page drops only that note from what it
+  shows, not with the whole note list (about 1 MB at the bounds). `savedAt` is the stamp the page
+  put on that save of the note (it is a field of the note, later on every save); the page drops the note only if it is still the note's latest
+  save, so a note saved again before the answer arrives (and perhaps kept) is not dropped. A page
+  that sends no stamp (one from before this) is answered with the list, as it rejects an unknown
+  message type. A refused edit of a note the daemon already holds is answered with the list, as the
+  screen shows the edit and must get the kept note back; a refused done mark is too. The page
+  drops nothing for a note it doesn't hold, and a skipped screen is answered nothing (NETWORK-26).
+  _(#377: 36 ms and 0.94 MB per refusal.)_
 - **NETWORK-40** A pins file the write bound (NETWORK-25) accepted, even at its JSON limit, is read
   back whole at the next start: the cut when reading counts the JSON length exactly as it is
   written (braces, commas and all), not a few characters more. _(#464: a file at the limit lost its

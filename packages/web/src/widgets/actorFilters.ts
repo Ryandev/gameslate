@@ -12,7 +12,7 @@ export type FilterPicks = Readonly<Record<string, string | null>>;
  */
 export function drawnFilters(
     filters: readonly ActorFilter[],
-    entries: readonly ActorFacts[],
+    entries: readonly Pick<ActorFacts, 'filters'>[],
 ): ActorFilter[] {
     return filters.filter(f => entries.some(e => (e.filters?.[f.id]?.length ?? 0) > 0));
 }
@@ -56,7 +56,10 @@ export function heldChoices(
 }
 
 /** Whether an enemy is in every choice held (kinds combine: all must hold). */
-export function passesFilters(facts: ActorFacts, held: Readonly<Record<string, string>>): boolean {
+export function passesFilters(
+    facts: Pick<ActorFacts, 'filters'>,
+    held: Readonly<Record<string, string>>,
+): boolean {
     return Object.entries(held).every(
         ([filterId, choice]) => facts.filters?.[filterId]?.includes(choice) === true,
     );

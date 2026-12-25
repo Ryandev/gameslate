@@ -346,8 +346,14 @@ describe('the tree sent is the tree committed', () => {
         for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
     });
     /* a pre-commit hook sets GIT_DIR and friends to the outer repo: drop them all */
-    const outsideGit = (env: NodeJS.ProcessEnv) =>
-        Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('GIT_')));
+    const outsideGit = (env: NodeJS.ProcessEnv, keep: string[] = []) =>
+        Object.fromEntries(
+            Object.entries(env).filter(([k]) => !k.startsWith('GIT_') || keep.includes(k)),
+        );
+    /* the tools under test pass our own environment on (hook's GIT_* too): only the throwaway
+       index they set themselves (readCommitTree) is theirs to keep */
+    const ownIndex = (env: NodeJS.ProcessEnv = {}) =>
+        env.GIT_INDEX_FILE !== process.env.GIT_INDEX_FILE ? ['GIT_INDEX_FILE'] : [];
     const tmp = (name: string) => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), `gs-remote-${name}-`));
         dirs.push(dir);
@@ -374,7 +380,14 @@ describe('the tree sent is the tree committed', () => {
             };
         };
         const spawn = (cmd: string, args: readonly string[], options: SpawnSyncOptions) =>
-            spawnSync(cmd, args, { ...options, cwd: dir, env: { ...env, ...(options.env ?? {}) } });
+            spawnSync(cmd, args, {
+                ...options,
+                cwd: dir,
+                env: {
+                    ...env,
+                    ...outsideGit(options.env ?? {}, ownIndex(options.env ?? {})),
+                },
+            });
         git(['init', '-q', '-b', 'main']);
         git(['init', '-q', '--bare'], pc);
         const write = (file: string, text: string) => fs.writeFileSync(path.join(dir, file), text);
