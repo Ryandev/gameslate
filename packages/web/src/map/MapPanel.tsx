@@ -109,7 +109,7 @@ export function MapPanel(p: MapPanelProps) {
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
     useMapCellFocus(p, layer, v);
-    const pins = useVisiblePins(p, activeLayer, v);
+    const pins = useVisiblePins(p, activeLayer, v, routing.nav);
     const pop = useMapPopovers({
         ...p,
         view: v.view3d,

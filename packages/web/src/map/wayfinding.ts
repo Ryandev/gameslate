@@ -3,6 +3,7 @@ import type { MutableRefObject } from 'react';
 import type { PanelId, WaypointAction } from '../settings/appConfig.js';
 import type { LocationMap } from '../chat/nudge.js';
 import { routeWaypoints } from '../chat/nudge.js';
+import { noteLayer } from './map-focus.js';
 import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
 
 export interface WayfindingDeps {
@@ -57,8 +58,9 @@ export function wayfinding(deps: WayfindingDeps) {
         const map = deps.locMap;
         if (!map) return;
         const custom = deps.customPinsForLocation.find(cp => cp.id === lm.id);
+        /* this screen has no walk graphs, so a note whose floor is gone goes by the first one */
         const layer = custom
-            ? map.layers.find(l => l.id === custom.layerId)
+            ? noteLayer(custom, map.layers, null)
             : map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
         const target = { landmarkId: lm.id, world: lm.world, label: lm.label, layerId: layer?.id };
         deps.broadcastTrail({

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { cellViewFor, type CellView, type MapLandmark, type MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { destinationLandmark, isSpotlit } from '../map/map-focus.js';
+import { destinationLandmark, isSpotlit, noteLayer } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
+import type { NavMap } from '../nav/navMap.js';
 import { noteLandmark } from '../map/MapPins.js';
 import { categoryShownFor, isPinVisible } from '../map/pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
@@ -83,14 +84,20 @@ function usePinFilters(
 function visibleNotes(
     p: Pick<
         MapPanelProps,
-        'gameState' | 'manualDoneForGame' | 'pinRules' | 'mapOptions' | 'customPinsForLocation'
+        | 'gameState'
+        | 'manualDoneForGame'
+        | 'pinRules'
+        | 'mapOptions'
+        | 'customPinsForLocation'
+        | 'mapConfig'
     >,
     layer: MapLayer,
     isSpotlighted: (lm: MapLandmark) => boolean,
+    nav: NavMap | null,
 ) {
     const { gameState, manualDoneForGame, pinRules, mapOptions } = p;
     return p.customPinsForLocation.filter(cp => {
-        if (cp.layerId !== layer.id) return false;
+        if (noteLayer(cp, p.mapConfig.layers, nav).id !== layer.id) return false;
         const synth = noteLandmark(cp);
         if (isSpotlighted(synth)) return true;
         if (mapOptions.showCustomNotes === false) return false;
@@ -122,6 +129,8 @@ export function useVisiblePins(
     >,
     activeLayer: MapLayer,
     v: Pick<ReturnType<typeof useMapView>, 'view3d' | 'roomPolygons' | 'isTiltedOrRotated'>,
+    /** the walk graphs, which place a note whose floor is gone (MAP-250) */
+    nav: NavMap | null,
 ) {
     const { gameState, manualDoneForGame, pinRules, mapOptions } = p;
     const trail = p.activeTrail?.trail ?? null;
@@ -159,7 +168,7 @@ export function useVisiblePins(
      * place that also keeps it from links and the chat; `isPinVisible` doesn't ask twice. */
     const seen = usePinsAsSeen(passed, p, isSpotlighted, cellView);
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
-    const notes = visibleNotes(p, activeLayer, isSpotlighted);
+    const notes = visibleNotes(p, activeLayer, isSpotlighted, nav);
     /* A nudge highlights only a local target, never a room that is most of the map. */
     const { view3d, roomPolygons, isTiltedOrRotated: tilted } = v;
     const nudgeHighlight = useMemo(
