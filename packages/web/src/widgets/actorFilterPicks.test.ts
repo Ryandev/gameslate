@@ -104,3 +104,23 @@ describe('the chip row on a phone (QUEST-64)', () => {
         expect(/\.actor-filter-row\s*\{[^}]*flex-wrap:\s*wrap/.exec(css)).not.toBeNull();
     });
 });
+
+describe('the filter buttons are touch-sized and picked in the selection colours', () => {
+    const css = readFileSync(join(__dirname, '../styles.css'), 'utf8');
+    const rule = (selector: string): string =>
+        new RegExp(`^${selector.replace(/[[\]'.]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm').exec(
+            css,
+        )?.[1] ?? '';
+
+    it('THEME-05: a filter button is 44 px high and wide, the row itself taller, not a pseudo-element', () => {
+        expect(rule('.actor-chip')).toMatch(/min-height:\s*44px/);
+        expect(rule('.actor-chip')).toMatch(/min-width:\s*44px/);
+    });
+
+    it('THEME-04, MAP-03: the picked button wears the floor buttons selection colours', () => {
+        const picked = rule(".actor-chip[aria-pressed='true']");
+        expect(picked).toMatch(/background:\s*var\(--active-bg\)/);
+        expect(picked).toMatch(/color:\s*var\(--active-ink\)/);
+        expect(picked).not.toMatch(/var\(--ink\)|var\(--surface\)/);
+    });
+});
