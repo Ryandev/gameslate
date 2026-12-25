@@ -30,6 +30,19 @@ const UnityNativeOffsetsSchema = z.object({
     transforms: Offset,
     /** one place: its size, and where in it the rotation and the scale are, after the position */
     place: z.object({ bytes: Offset, rotation: Offset, scale: Offset }),
+    /** what tells whether it can be seen; a core before sdk 0.34.0 says nothing of it */
+    seen: z
+        .object({
+            /** in a GameObject: a byte, 1 while it and every parent are switched on */
+            active: Offset,
+            /** in a renderer: a byte, 1 while it is enabled */
+            enabled: Offset,
+            /** what the first word of a component is when it is a renderer, one for each kind */
+            renderers: z.array(Offset),
+            /** of a sprite's renderer: its first word, and the alpha of its colour */
+            sprite: z.object({ kind: Offset, alpha: Offset }),
+        })
+        .optional(),
 });
 /** Where one build of Unity keeps what a place is made of. */
 export type UnityNativeOffsets = z.infer<typeof UnityNativeOffsetsSchema>;
@@ -41,9 +54,28 @@ export const UnityNativeSchema = z.discriminatedUnion('kind', [
 /** Whether the core knows this build of Unity's own memory, or why it doesn't. */
 export type UnityNative = z.infer<typeof UnityNativeSchema>;
 
+/**
+ * What the engine says of whether an object can be seen. `unknown` is neither: a read failed, the
+ * engine had not worked it out, or the core says nothing of it; it may last. All of it is as the game set it:
+ * nothing here says that the object is on the screen, or in front of another.
+ */
+export interface UnitySeen {
+    /** its GameObject and every parent are switched on (`activeInHierarchy`) */
+    readonly active: 'on' | 'off' | 'unknown';
+    /** its `enabled`, if the object asked for is itself a renderer (a script's isn't: ask for the
+     * renderer it draws with); `none` if it isn't one */
+    readonly renderer: 'on' | 'off' | 'none' | 'unknown';
+    /** a sprite renderer's colour alpha, 0 for clear; null for any other object, or when not known */
+    readonly alpha: number | null;
+}
+
 /** Where one object stands in its scene: x, y and z in Unity's units. */
 export type UnityPlace =
-    | { readonly kind: 'at'; readonly at: readonly [number, number, number] }
+    | {
+          readonly kind: 'at';
+          readonly at: readonly [number, number, number];
+          readonly seen: UnitySeen;
+      }
     /** the game has destroyed it (or never gave it an engine half) */
     | { readonly kind: 'destroyed' }
     /** not now. Call `refreshMappings()`: the game may have mapped more memory; the next poll may tell */
@@ -55,7 +87,7 @@ export type UnityPlaces =
     /** final: this Unity's own memory isn't known */
     | { readonly kind: 'refused'; readonly reason: string };
 
-/** The most addresses one call reads: about 180 objects three parents deep. */
+/** The most addresses one call reads: about 160 objects three parents deep. */
 export const MOST_PLACE_READS = 4096;
 /** Past any object's depth: a chain this long is a misread. */
 export const MOST_PLACE_PARENTS = 32;
@@ -69,6 +101,12 @@ const NO_NUMBER = 'a place that is no number';
 
 const POINTER_BYTES = 8;
 const NUMBER_BYTES = 4;
+/** the most reads that tell whether one object can be seen */
+const SEEN_READS = 4;
+/** the reads that check the way to one object again, beside one for each number in its path */
+const CHECK_READS = 3;
+
+const NOT_KNOWN: UnitySeen = { active: 'unknown', renderer: 'unknown', alpha: null };
 
 type Triple = readonly [number, number, number];
 type ReadMany = (addresses: readonly bigint[], byteLength: number) => Array<Bytes | null>;
@@ -89,16 +127,25 @@ interface Look {
     readonly path: number[];
     /** the place each of them has in its parent */
     readonly places: Bytes[];
+    seen: UnitySeen;
 }
 
 /** One read, and what to do with it. */
 interface Ask {
     readonly address: bigint;
     readonly take: (read: Bytes) => void;
+    /** the place doesn't need it: when it fails, `take` isn't called and the look goes on */
+    readonly isOptional?: boolean;
 }
 
 const isSame = (a: Bytes | null, b: Bytes): boolean =>
     a !== null && a.data.every((byte, i) => byte === b.data[i]);
+
+/* the engine writes 0 or 1; any other byte is no answer (0xff: not worked out) */
+function switchOf(byte: number): 'on' | 'off' | 'unknown' {
+    if (byte === 1) return 'on';
+    return byte === 0 ? 'off' : 'unknown';
+}
 
 /** The part of an object that holds several fields, read in one. */
 interface Piece {
@@ -165,6 +212,7 @@ class PlaceReader {
             lists: null,
             path: [],
             places: [],
+            seen: NOT_KNOWN,
         }));
         this.findTransforms(looks);
         this.findTrees(looks);
@@ -176,6 +224,7 @@ class PlaceReader {
                 take: place => look.places.push(place),
             })),
         );
+        this.findSeen(looks);
         this.checkUnchanged(looks);
         return looks.map(look => look.answer ?? this.placeOf(look));
     }
@@ -185,6 +234,7 @@ class PlaceReader {
     private ask(looks: readonly Look[], bytes: number, asksOf: (look: Look) => Ask[]): void {
         const open = looks.filter(look => look.answer === null);
         const asks = open.flatMap(look => asksOf(look).map(ask => ({ look, ...ask })));
+        if (asks.length === 0) return;
         if (asks.length > this.readsLeft) {
             for (const look of open) this.end(look, TOO_MANY);
             return;
@@ -194,10 +244,10 @@ class PlaceReader {
             asks.map(({ address }) => address),
             bytes,
         );
-        asks.forEach(({ look, take }, i) => {
+        asks.forEach(({ look, take, isOptional }, i) => {
             const piece = read[i];
             if (piece) take(piece);
-            else this.end(look, NO_MEMORY);
+            else if (!isOptional) this.end(look, NO_MEMORY);
         });
     }
 
@@ -319,6 +369,48 @@ class PlaceReader {
         }
     }
 
+    /* Before the way there is checked, so an object destroyed meanwhile isn't believed. No place is
+     * given up for it: a read that fails, or that the call has none left for, leaves `unknown`. */
+    private findSeen(looks: readonly Look[]): void {
+        const { seen } = this.offsets;
+        const open = looks.filter(look => look.answer === null);
+        const toCheck = open.reduce((sum, { path }) => sum + path.length + CHECK_READS, 0);
+        if (!seen || open.length * SEEN_READS + toCheck > this.readsLeft) return;
+        const kinds = new Map<Look, bigint>();
+        const optional = (address: bigint, take: Ask['take']): Ask => ({
+            address,
+            take,
+            isOptional: true,
+        });
+        this.ask(open, POINTER_BYTES, look => [
+            optional(look.engineHalf, read => {
+                const kind = read.readBigUInt64LE();
+                kinds.set(look, kind);
+                if (!seen.renderers.some(r => BigInt(r) === kind))
+                    look.seen = { ...look.seen, renderer: 'none' };
+            }),
+        ]);
+        this.ask(open, 1, look => [
+            optional(look.gameObject + BigInt(seen.active), read => {
+                look.seen = { ...look.seen, active: switchOf(read.readUInt8()) };
+            }),
+            ...(kinds.has(look) && look.seen.renderer !== 'none'
+                ? [
+                      optional(look.engineHalf + BigInt(seen.enabled), read => {
+                          look.seen = { ...look.seen, renderer: switchOf(read.readUInt8()) };
+                      }),
+                  ]
+                : []),
+        ]);
+        const sprites = open.filter(look => kinds.get(look) === BigInt(seen.sprite.kind));
+        this.ask(sprites, NUMBER_BYTES, look => [
+            optional(look.engineHalf + BigInt(seen.sprite.alpha), read => {
+                const alpha = read.readFloatLE();
+                if (Number.isFinite(alpha)) look.seen = { ...look.seen, alpha };
+            }),
+        ]);
+    }
+
     /* the way there once more: what the places were read by still holds */
     private checkUnchanged(looks: readonly Look[]): void {
         const { cachedPointer } = this.offsets;
@@ -344,7 +436,7 @@ class PlaceReader {
         );
     }
 
-    private placeOf({ path, places }: Look): UnityPlace {
+    private placeOf({ path, places, seen }: Look): UnityPlace {
         const [own, ...parents] = places;
         guard(own && places.length === path.length, 'every place on the way was read');
         const point = parents.reduce<Triple>(
@@ -352,17 +444,18 @@ class PlaceReader {
             [own.readFloatLE(0), own.readFloatLE(4), own.readFloatLE(8)],
         );
         return point.every(Number.isFinite)
-            ? { kind: 'at', at: point }
+            ? { kind: 'at', at: point, seen }
             : { kind: 'unread', why: NO_NUMBER };
     }
 }
 
 /**
- * Where each object stands, by its managed address: a component (a script, an enemy, a controller),
- * not a GameObject. `native` is `MonoFound.native`. One object that can't be told now is `unread`,
- * and says nothing of the others; call `memory.refreshMappings()` then, as for any pointer you
- * follow. Past `MOST_PLACE_READS` every object left is `unread`, not only the last ones. Ask for all of a poll's objects in one call: it is about
- * `13 + parents` crossings of the sandbox however many there are.
+ * Where each object stands and whether it can be seen, by its managed address: a component (a
+ * script, an enemy, a renderer), not a GameObject. `native` is `MonoFound.native`. One object that
+ * can't be told now is `unread`, and says nothing of the others; call `memory.refreshMappings()`
+ * then, as for any pointer you follow. Past `MOST_PLACE_READS` every object left is `unread`, not
+ * only the last ones. Ask for all of a poll's objects in one call: it is about `16 + parents`
+ * crossings of the sandbox however many there are.
  */
 export function readUnityPlaces(
     memory: { readonly readMany?: ReadMany | undefined },

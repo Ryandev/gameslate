@@ -12,6 +12,7 @@ import {
     type UnityNative,
     type UnityNativeOffsets,
     type UnityPlace,
+    type UnitySeen,
 } from './index.js';
 
 /* made-up offsets, each its own, so one taken for another is seen */
@@ -28,6 +29,14 @@ const offsets: UnityNativeOffsets = {
     place: { bytes: 0x40, rotation: 0x14, scale: 0x2c },
 };
 const native: UnityNative = { kind: 'known', offsets };
+const [MESH, SPRITE] = [0x24_5000, 0x24_6000];
+const seen = {
+    active: 0x51,
+    enabled: 0x52,
+    renderers: [MESH, SPRITE],
+    sprite: { kind: SPRITE, alpha: 0x54 },
+};
+const seeing: UnityNative = { kind: 'known', offsets: { ...offsets, seen } };
 
 interface Own {
     at: [number, number, number];
@@ -69,6 +78,7 @@ class FakeUnity {
     }
     pointer = (at: bigint, to: bigint) => this.put(at, v => v.setBigUint64(0, to, true), 8);
     number = (at: bigint, n: number) => this.put(at, v => v.setInt32(0, n, true), 4);
+    byte = (at: bigint, n: number) => this.put(at, v => v.setUint8(0, n), 1);
     float = (at: bigint, n: number) => this.put(at, v => v.setFloat32(0, n, true), 4);
 
     /** A tree of `room` places; `parents[n]` is the parent of number `n`, below 0 for none. */
@@ -109,8 +119,12 @@ class FakeUnity {
     }
 }
 
-function placesOf(unity: FakeUnity, objects: readonly bigint[]): readonly UnityPlace[] {
-    const answer = readUnityPlaces(unity, native, objects);
+function placesOf(
+    unity: FakeUnity,
+    objects: readonly bigint[],
+    engine = native,
+): readonly UnityPlace[] {
+    const answer = readUnityPlaces(unity, engine, objects);
     guard(answer.kind === 'read', 'a known engine is read');
     return answer.places;
 }
@@ -399,6 +413,167 @@ describe('MONO-22: a call ends', () => {
     });
 });
 
+/* a sprite, a mesh and a script, all of one tree: the first word of each says which it is */
+function setUpSeen() {
+    const unity = new FakeUnity();
+    const { objects } = unity.tree(FAMILY, PARENTS);
+    const [sprite, mesh, script] = objects;
+    guard(sprite && mesh && script, 'the family is there');
+    const kinds = [
+        [sprite, SPRITE],
+        [mesh, MESH],
+        [script, 0x99_9999],
+    ] as const;
+    for (const [{ half, thing }, kind] of kinds) {
+        unity.pointer(half, BigInt(kind));
+        unity.byte(thing + BigInt(seen.active), 1);
+        unity.byte(half + BigInt(seen.enabled), 1);
+        unity.float(half + BigInt(seen.sprite.alpha), 0.25);
+    }
+    return { unity, sprite, mesh, script, asked: [sprite, mesh, script].map(o => o.object) };
+}
+const seenOf = (places: readonly UnityPlace[]) =>
+    places.map(place => (place.kind === 'at' ? place.seen : place));
+const NOT_KNOWN: UnitySeen = { active: 'unknown', renderer: 'unknown', alpha: null };
+const ALL_ON: UnitySeen[] = [
+    { active: 'on', renderer: 'on', alpha: 0.25 },
+    { active: 'on', renderer: 'on', alpha: null },
+    { active: 'on', renderer: 'none', alpha: null },
+];
+
+describe('MONO-23: whether an object can be seen', () => {
+    it('says whether it is switched on, whether a renderer is enabled, and how clear a sprite is', () => {
+        const { unity, sprite, mesh, script, asked } = setUpSeen();
+        const places = placesOf(unity, asked, seeing);
+        expect(seenOf(places)).toEqual(ALL_ON);
+        expect(places.map(rounded)).toEqual(RIGHT.slice(0, 3));
+        unity.byte(sprite.thing + BigInt(seen.active), 0);
+        unity.float(sprite.half + BigInt(seen.sprite.alpha), 0);
+        unity.byte(mesh.half + BigInt(seen.enabled), 0);
+        unity.byte(script.thing + BigInt(seen.active), 0);
+        expect(seenOf(placesOf(unity, asked, seeing))).toEqual([
+            { active: 'off', renderer: 'on', alpha: 0 },
+            { active: 'on', renderer: 'off', alpha: null },
+            { active: 'off', renderer: 'none', alpha: null },
+        ]);
+    });
+});
+
+describe('MONO-24: seen or not is never guessed', () => {
+    it('is unknown on a core that says nothing of it, and the place is told', () => {
+        const { unity, asked } = setUpSeen();
+        const places = placesOf(unity, asked);
+        expect(seenOf(places)).toEqual([NOT_KNOWN, NOT_KNOWN, NOT_KNOWN]);
+        expect(places.map(rounded)).toEqual(RIGHT.slice(0, 3));
+    });
+
+    it.each([0xff, 2, 0x80])('a byte of %d is no answer', byte => {
+        const { unity, sprite, asked } = setUpSeen();
+        unity.byte(sprite.thing + BigInt(seen.active), byte);
+        unity.byte(sprite.half + BigInt(seen.enabled), byte);
+        expect(seenOf(placesOf(unity, asked, seeing))).toEqual([
+            { ...NOT_KNOWN, alpha: 0.25 },
+            ...ALL_ON.slice(1),
+        ]);
+    });
+
+    it.each([NaN, Infinity])('an alpha of %d is no answer', alpha => {
+        const { unity, sprite, asked } = setUpSeen();
+        unity.float(sprite.half + BigInt(seen.sprite.alpha), alpha);
+        expect(seenOf(placesOf(unity, asked, seeing))[0]).toEqual({ ...ALL_ON[0], alpha: null });
+    });
+
+    it('whichever read fails, what it told is unknown or the object unread, and the rest is right', () => {
+        const { unity, sprite, script } = setUpSeen();
+        const asked = [sprite.object, script.object];
+        const right = [ALL_ON[0], ALL_ON[2]];
+        placesOf(unity, asked, seeing);
+        const all = unity.reads;
+        const said = new Set<string>();
+        for (let n = 0; n < all; n++) {
+            unity.reads = 0;
+            unity.beforeRead = read => read === n;
+            const places = placesOf(unity, asked, seeing);
+            const wrong = seenOf(places).flatMap((s, i) =>
+                JSON.stringify(s) === JSON.stringify(right[i]) ? [] : [`${i} ${JSON.stringify(s)}`],
+            );
+            expect(wrong, `read ${n}`).toHaveLength(1);
+            said.add(wrong[0] ?? '');
+            const stands = places.map((p, i) => (p.kind === 'at' ? rounded(p) : RIGHT[i * 2]));
+            expect(stands).toEqual([RIGHT[0], RIGHT[2]]);
+        }
+        const unread = { kind: 'unread', why: "memory that can't be read now" };
+        const lost: Array<[number, unknown]> = [
+            [0, unread],
+            [0, { ...ALL_ON[0], active: 'unknown' }],
+            [0, { ...ALL_ON[0], renderer: 'unknown' }],
+            [0, { ...ALL_ON[0], alpha: null }],
+            [0, { ...ALL_ON[0], renderer: 'unknown', alpha: null }],
+            [1, unread],
+            [1, { ...ALL_ON[2], active: 'unknown' }],
+            [1, { ...ALL_ON[2], renderer: 'unknown' }],
+        ];
+        expect([...said].sort()).toEqual(lost.map(([i, s]) => `${i} ${JSON.stringify(s)}`).sort());
+    });
+
+    it('is not told of an object destroyed while it was read', () => {
+        const { unity, sprite, asked } = setUpSeen();
+        let isGone = false;
+        const { readMany } = unity;
+        unity.readMany = (addresses, length) => {
+            if (length === 1 && !isGone) {
+                isGone = true;
+                unity.pointer(sprite.object + BigInt(offsets.cachedPointer), 0n);
+                unity.byte(sprite.half + BigInt(seen.enabled), 0);
+            }
+            return readMany(addresses, length);
+        };
+        const places = placesOf(unity, asked, seeing);
+        expect(isGone).toBe(true);
+        expect(places[0]?.kind).toBe('unread');
+        expect(seenOf(places).slice(1)).toEqual(ALL_ON.slice(1));
+    });
+});
+
+describe('MONO-25: what telling it costs', () => {
+    it('is at most four reads an object and three crossings a call', () => {
+        const { unity, sprite, script } = setUpSeen();
+        const cost = (object: bigint, engine: UnityNative) => {
+            [unity.reads, unity.calls] = [0, 0];
+            placesOf(
+                unity,
+                Array.from({ length: 40 }, () => object),
+                engine,
+            );
+            return [unity.reads, unity.calls] as const;
+        };
+        for (const [object, reads, calls] of [
+            [sprite.object, 4, 3],
+            [script.object, 2, 2],
+        ] as const) {
+            const [before, after] = [cost(object, native), cost(object, seeing)];
+            expect([after[0] - before[0], after[1] - before[1]]).toEqual([reads * 40, calls]);
+        }
+    });
+
+    it('costs no place: past the reads what is seen is unknown', () => {
+        const { unity, sprite } = setUpSeen();
+        /* number 0 has two parents: 19 reads for its place, 4 for the rest */
+        const most = Math.floor(MOST_PLACE_READS / 19);
+        const ask = (count: number) =>
+            placesOf(
+                unity,
+                Array.from({ length: count }, () => sprite.object),
+                seeing,
+            );
+        const all = ask(most);
+        expect(new Set(all.map(p => JSON.stringify(rounded(p)))).size).toBe(1);
+        expect(rounded(all[0])).toEqual(RIGHT[0]);
+        expect(seenOf(all)[0]).toEqual(NOT_KNOWN);
+        expect(seenOf(ask(Math.floor(MOST_PLACE_READS / 23)))[0]).toEqual(ALL_ON[0]);
+    });
+});
+
 describe('MONO-18: an engine the core has no layout for', () => {
     const { readMany } = new FakeUnity();
 
@@ -422,7 +597,12 @@ describe('MONO-18: an engine the core has no layout for', () => {
 
     it('reaches the plugin whole, known or refused', () => {
         const objects = { stringLength: 16, stringChars: 20, arrayLength: 24, arrayItems: 32 };
-        for (const said of [native, { kind: 'refused', reason: 'no' } as const, undefined]) {
+        for (const said of [
+            native,
+            seeing,
+            { kind: 'refused', reason: 'no' } as const,
+            undefined,
+        ]) {
             const found: MonoFound = { kind: 'found', classes: {}, objects, native: said };
             expect(MonoAnswerSchema.parse(JSON.parse(monoAnswerJson(found)))).toEqual(found);
         }

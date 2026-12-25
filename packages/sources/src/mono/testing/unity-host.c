@@ -1,10 +1,14 @@
 /* Runs a few of a Unity engine's own functions on objects of ours, with none of the game: prints
- * where the engine says each object stands, then waits to be read (unity-library.test.ts, MONO-19).
- *   unity-host <engine> <link> <get_transform> <get_position> <the layout's 12 offsets>
+ * where the engine says each object stands and whether it is switched on and drawn, then waits to be read (unity-library.test.ts, MONO-19).
+ *   unity-host <engine> <link> <get_transform> <get_position> <get_active> <get_enabled>
+ *              <set_enabled> <get_color> <transform type> <the layout's 12 offsets>
+ *              <the sprite renderer's kind> <every renderer's kind...>
  * The engine is a program linked to fixed addresses: its pages are mapped where it wants them, and
- * nothing of it is started. The three functions touch only what they are given. */
+ * nothing of it is started. The functions touch only what they are given
+ * and the engine's own data, of which this has a copy. */
 #include <elf.h>
 #include <fcntl.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,9 +26,27 @@
 #define MANAGED 0x28
 #define DIRECT 2
 #define NEXT 0x80
+/* whether an object is switched on is worked out from its own switch and its parent's transform; a
+ * list says how many components it has and each one's type, and which types are transforms is
+ * numbered as the engine starts */
+#define SELF 0x5e
+#define ACTIVE 0x5f
+#define NOT_YET 0xff
+#define COUNT 0x40
+#define PARENT 0x90
+#define TRANSFORM_TYPE 7
+/* a renderer that is in no scene has no number there */
+#define NODE 0x168
+#define HALF 0x200
 
 static int cached, game_object, components, first, tree_at, index_at, places, parents, transforms;
 static int place_bytes, rotation, scale;
+
+static unsigned long sprite;
+static char *(*get_transform)(char *);
+static void (*get_position)(char *, float *);
+static unsigned char (*get_active)(char *), (*get_enabled)(char *);
+static void (*get_colour)(char *, float *);
 
 static void put(char *at, int offset, void *value) { memcpy(at + offset, &value, sizeof value); }
 
@@ -37,9 +59,10 @@ static void map_engine(const char *file) {
     if (whole == MAP_FAILED || head->e_type != ET_EXEC) exit(3);
     Elf64_Phdr *part = (Elf64_Phdr *)(whole + head->e_phoff);
     for (int i = 0; i < head->e_phnum; i++, part++) {
-        if (part->p_type != PT_LOAD || (part->p_flags & PF_W)) continue;
+        if (part->p_type != PT_LOAD) continue;
         unsigned long skip = part->p_vaddr % PAGE;
-        int flags = PROT_READ | (part->p_flags & PF_X ? PROT_EXEC : 0);
+        int flags = PROT_READ | (part->p_flags & PF_X ? PROT_EXEC : 0) |
+                    (part->p_flags & PF_W ? PROT_WRITE : 0);
         if (mmap((void *)(part->p_vaddr - skip), part->p_filesz + skip, flags,
                  MAP_PRIVATE | MAP_FIXED_NOREPLACE, fd, part->p_offset - skip) == MAP_FAILED)
             exit(4);
@@ -50,7 +73,7 @@ static float number(float most) { return (rand() / (float)RAND_MAX * 2 - 1) * mo
 
 /* an object with an engine half, as the engine finds one from the other */
 static char *engine_half(char *managed) {
-    char *half = calloc(1, 0x100);
+    char *half = calloc(1, HALF);
     put(managed, cached, half);
     put(half, MANAGED, managed);
     int kind = DIRECT;
@@ -58,18 +81,41 @@ static char *engine_half(char *managed) {
     return half;
 }
 
+/* what the engine says of one object; `kind` is 0 for one that is no renderer */
+static void say(char *managed, char *thing, unsigned long kind) {
+    float at[3], colour[4] = {0};
+    char *managed_thing = calloc(1, 0x40);
+    put(managed_thing, cached, thing);
+    /* from the component to its transform to its place, as a script's `transform.position` */
+    get_position(get_transform(managed), at);
+    if (kind && kind == sprite) get_colour(managed, colour);
+    printf("at\t%lu\t%.9g\t%.9g\t%.9g\t%d\t%d\t%.9g\n", (unsigned long)managed, at[0], at[1], at[2],
+           get_active(managed_thing), kind ? get_enabled(managed) : -1,
+           kind && kind == sprite ? colour[3] : NAN);
+}
+
 int main(int argc, char **argv) {
-    if (argc != 17) return 1;
+    if (argc < 24) return 1;
     int *offsets[] = {&cached,  &game_object, &components, &first,       &tree_at,  &index_at,
                       &places,  &parents,     &transforms, &place_bytes, &rotation, &scale};
-    for (int i = 0; i < 12; i++) *offsets[i] = atoi(argv[5 + i]);
+    for (int i = 0; i < 12; i++) *offsets[i] = atoi(argv[10 + i]);
     map_engine(argv[1]);
     void (*link)(char *, char **, int *, int) = (void *)strtoul(argv[2], 0, 0);
-    char *(*get_transform)(char *) = (void *)strtoul(argv[3], 0, 0);
-    void (*get_position)(char *, float *) = (void *)strtoul(argv[4], 0, 0);
+    get_transform = (void *)strtoul(argv[3], 0, 0);
+    get_position = (void *)strtoul(argv[4], 0, 0);
+    get_active = (void *)strtoul(argv[5], 0, 0);
+    get_enabled = (void *)strtoul(argv[6], 0, 0);
+    void (*set_enabled)(char *, char) = (void *)strtoul(argv[7], 0, 0);
+    get_colour = (void *)strtoul(argv[8], 0, 0);
+    int *transform_types = (void *)strtoul(argv[9], 0, 0);
+    transform_types[0] = TRANSFORM_TYPE;
+    transform_types[1] = 1;
+    sprite = strtoul(argv[22], 0, 0);
+    char **kinds = argv + 23;
+    int kind_count = argc - 23;
     srand(502);
     for (int t = 0; t < TREES; t++) {
-        char *tree = calloc(1, 0x100), *managed[MOST], *was[MOST];
+        char *tree = calloc(1, 0x100), *managed[MOST], *was[MOST], *things[MOST];
         char **all = calloc(MOST, sizeof *all);
         char *own = aligned_alloc(16, MOST * place_bytes);
         int *parent = calloc(MOST, sizeof *parent), *next = calloc(MOST, sizeof *next);
@@ -95,8 +141,13 @@ int main(int argc, char **argv) {
             /* a rotation needn't be of length 1, and a scale may mirror */
             for (int f = 0; f < 4; f++) at[rotation / 4 + f] = number(1);
             for (int f = 0; f < 3; f++) at[scale / 4 + f] = number(1.5);
-            char *thing = calloc(1, 0x100), *list = calloc(4, 16);
+            char *thing = things[n] = calloc(1, 0x100), *list = calloc(4, 16);
             put(thing, components, list);
+            put(thing, COUNT, (void *)1);
+            memcpy(list, transform_types, sizeof(int));
+            /* the first tree is all on; one in eight of the others is switched off */
+            thing[SELF] = t == 0 || rand() % 8 != 0;
+            thing[ACTIVE] = (char)NOT_YET;
             all[n] = engine_half(calloc(1, 0x40));
             put(all[n], game_object, thing);
             put(list, first, all[n]);
@@ -112,10 +163,24 @@ int main(int argc, char **argv) {
             memcpy(&held, all[n] + tree_at, sizeof held);
             memcpy(&index, all[n] + index_at, sizeof index);
             if (held != tree || index != n) return 5;
-            float at[3];
-            /* from the component to its transform to its place, as a script's `transform.position` */
-            get_position(get_transform(managed[n]), at);
-            printf("at\t%lu\t%.9g\t%.9g\t%.9g\n", (unsigned long)managed[n], at[0], at[1], at[2]);
+            if (parent[n] >= 0) put(all[n], PARENT, all[parent[n]]);
+        }
+        for (int n = 0; n < MOST; n++) {
+            say(managed[n], things[n], 0);
+            /* a renderer on the same object, of each kind in turn, switched by the engine */
+            unsigned long kind = strtoul(kinds[(t * MOST + n) % kind_count], 0, 0);
+            char *renderer = calloc(1, 0x40), *half = engine_half(renderer);
+            int none = -1;
+            for (int at = 0x180; at < HALF; at += 4) {
+                float any = number(1);
+                memcpy(half + at, &any, sizeof any);
+            }
+            put(half, 0, (void *)kind);
+            put(half, game_object, things[n]);
+            memcpy(half + NODE, &none, sizeof none);
+            set_enabled(renderer, 1);
+            if (rand() % 2) set_enabled(renderer, 0);
+            say(renderer, things[n], kind);
         }
     }
     puts("ready");

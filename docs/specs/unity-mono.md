@@ -43,6 +43,11 @@ own (native) memory, so a pack could place only what happens to note its positio
   the transform), the tree of transforms it is in and its number there. A tree keeps three lists by
   that number: each one's place in its parent, its parent's number, and the transform itself. The
   place in the scene is the object's own, scaled, turned and moved by each parent in turn.
+- **Whether it can be seen** (`seen`, sdk 0.34.0) comes with each place, three facts of the
+  engine's: `active`, its GameObject and every parent are switched on; `renderer`, whether it is
+  enabled, when the object asked for is itself a renderer (`none` when it isn't); and `alpha`, how clear a
+  sprite's colour is. A script and its picture are often on different objects, so a pack asks for
+  the renderer the script keeps (Blasphemous' `Entity` has a `SpriteRenderer`), in the same call.
 - **It is a function of the sdk over `readMany`**, run in the plugin, not a new call into the core.
   The core adds only where this build of Unity keeps those things (`native` in a `found` answer).
 - **The layout is the engine's** (`unity-layouts.ts`), by the build id of the file that holds it:
@@ -120,7 +125,7 @@ own (native) memory, so a pack could place only what happens to note its positio
   naming the file and the build id; no nearby layout is tried, and the classes are answered as ever. While that file can't be read yet the whole answer is `waiting`, as for the other files a lookup needs. On a
   core that says nothing of it, asking for places is `refused` too.
 - **MONO-19** Each layout, and the sum itself, agree with that engine's own code: its functions, run on
-  objects of ours, say the same places. _Held by a test run by hand with the engine
+  objects of ours, say the same places, and the same of what can be seen (MONO-23). _Held by a test run by hand with the engine
   (`UNITY_ENGINE`), since it can't be committed._
 - **MONO-20** An object's place is its own through each parent out to the last, whatever order their
   numbers are in, and each object asked for gets its answer in its place in the list.
@@ -129,6 +134,14 @@ own (native) memory, so a pack could place only what happens to note its positio
   while it was read, or whose place is no finite number. The others in the call are still told.
 - **MONO-22** A call ends: at most 4,096 reads, 32 parents, and parents that go round are left at the
   first repeat. Past the reads, every object not answered yet is `unread`, and says to ask for fewer: about 186 objects three parents deep fit.
+- **MONO-23** Each object that stands somewhere says whether it is switched on with all its parents,
+  whether it is enabled if it is a renderer, that it isn't one if it isn't, and a sprite's alpha.
+- **MONO-24** None of it is guessed. A core that says nothing of it, a read that fails, a byte that is
+  neither on nor off (the engine has not worked it out) and an alpha that is no number are `unknown` (`null`
+  for alpha), and cost neither the place nor another object's answer. An object destroyed while it was
+  read is `unread`.
+- **MONO-25** It takes at most four reads an object and three crossings a call. Places come first:
+  when the call has too few reads left for both, what can be seen is `unknown`.
 
 ### What is said
 
@@ -149,7 +162,8 @@ own (native) memory, so a pack could place only what happens to note its positio
 - **4,096 addresses a `readMany`**: four times Blasphemous's map, and about 40 ms of host reads.
 
 - **4,096 reads a `readUnityPlaces`.** An object takes 10 reads and 3 for each step to the outermost
-  parent, itself included: 40 enemies with three parents each take 880 reads in 16 crossings. The
+  parent, itself included: 40 enemies with three parents each take 880 reads in 16 crossings, and
+  up to 160 more in 3 for whether they can be seen (not timed). The first 880
   reads are about 1 ms on the gaming PC (530 took 0.5 ms in the running game, 2026-12-25), and the rest
   about 7 ms in the sandbox on the dev laptop, of the 250 ms a call may take.
 
@@ -204,9 +218,15 @@ that table names the table of functions beside it.
    `places` and `parents` and shows a place's size and parts, and the end of the parents.
 3. **The function that links a tree** (it writes `tree` and `index` into each transform of a list):
    where it takes the list from is `transforms`.
-4. **Prove it:** give the three functions' addresses to `unity-library.test.ts` and run it with
+4. **Whether it can be seen.** `GameObject.get_activeInHierarchy` loads `active`. `Renderer.get_enabled`
+   calls through the component's first word, the table of its class: the function it reaches
+   loads `enabled`, and every table in the engine that holds that function there is one of `renderers`.
+   The sprite's is the one whose loader names `m_FlipX` and whose constructor sets the colour that
+   `SpriteRenderer.get_color` loads, with `alpha` last. In a `UnityPlayer.so` the tables move with the
+   file, so the core would have to add where it is loaded before it hands them over.
+5. **Prove it:** give the functions' addresses to `unity-library.test.ts` and run it with
    `UNITY_ENGINE`. It maps the engine into a program of ours (`testing/unity-host.c`), has the engine link
-   40 trees and place 960 objects, and compares. That host maps a program linked to fixed
+   40 trees, place 1,920 objects and switch them on and off, and compares. That host maps a program linked to fixed
    addresses; a `UnityPlayer.so` is loaded with `dlopen` instead, which has to be added first. A newer engine
    that reaches a place another way needs its own steps in the sdk, not only numbers.
 
@@ -264,7 +284,7 @@ programs).
 
   | What crosses | From, to | Who controls it |
   |---|---|---|
-  | The layout's 12 numbers | core to plugin | the core: constants, the same for every player |
+  | The layout's numbers: 12 for places, 15 for what can be seen | core to plugin | the core: constants, the same for every player |
   | The reason for none | core to plugin | the core's words, a file name from the core's list, a build id |
 
   The plugin's log can gain one fixed line of the core's ("waiting for UnityPlayer.so to be readable"); nothing goes to a report or off the PC by it. The places are the game's own numbers,
@@ -296,8 +316,16 @@ programs).
   in six samples, both standing still, and agreed again after: most likely the game stands the
   player on the door's mark without the controller. No enemy with such a field was met, so an
   enemy's place has no second witness yet.
-- **Not built:** a GameObject's own address (ask for one of its components), whether an object is switched
-  on, rotations, and what a UI element's place means on screen.
+- **`seen` is what the game set, not what the screen shows.** An object behind another, off the camera,
+  or drawn with a clear picture or material still says `on`. The engine also keeps whether a camera
+  drew it (`isVisible`): left out, since it only says whether the object is in the camera's view.
+- **A renderer is known by its class's table**, a word the engine reads itself on every call, and only 11
+  tables are taken for one. A renderer is looked for only at the address asked for: searching an
+  object's other components, or its children, would cost reads for each and could pick the wrong picture.
+- **`seen` has not been watched in a running game yet**: it is held by the engine's own code (MONO-19).
+  The first run also counts the `unknown`s: where the engine's code was read, it works `active` out again
+  as soon as it resets it, but not every place that resets it was read.
+- **Not built:** a GameObject's own address (ask for one of its components), rotations, and what a UI element's place means on screen.
 - **Not built:** structs by name, Windows and Proton games (a PE library), IL2CPP
   games (no Mono), and Unity's newer Mono (`libmonobdwgc-2.0.so`), which is recognised and refused
   until its layout is measured: Unity 6's structs are known from source only (MONO-16).

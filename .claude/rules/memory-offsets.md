@@ -385,6 +385,12 @@ pinned to an address: `memory.mono.find()` (sdk 0.29.0) finds classes and fields
   a `destroyed` one. For an `unread` one call `memory.refreshMappings()` (a new room may be in memory
   mapped since) and keep its last place no longer than a poll or two. It says
   `refused` for a Unity version the core has no layout for: say so in the README.
+- **Whether it can be seen** comes with each place, as `seen` (sdk 0.34.0): `active` (its GameObject and
+  every parent switched on), `renderer` (`enabled`, only for a renderer: ask for the address of the
+  `SpriteRenderer` an enemy's class keeps, since the enemy itself says `none`) and a sprite's `alpha`.
+  `unknown` is neither seen nor hidden, and may last: keep what you showed for a poll or two at most,
+  then leave the object out or fall back on what the game's own classes say. `on` isn't "on
+  screen": an object behind another, off the camera or drawn with a clear picture says `on` too.
 - **A static of a per-thread kind, a constant and a struct are refused**, and a class still being set
   up is waited for: Mono writes a static's final offset only then.
 - Lists of objects read as `` List`1 `` in `mscorlib` (`_items`, `_size`); read their items with

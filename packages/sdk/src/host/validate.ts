@@ -4,7 +4,7 @@ import { repeatedCountWarnings } from '../count-repeats.js';
 import { progressCountProblems } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
-import { registryPinCategoryProblems } from './plugin-registry.js';
+import { registryPinCategoryProblems, registryPinCellProblems } from './plugin-registry.js';
 
 /*
  * `gameslate-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
@@ -40,6 +40,7 @@ export async function validatePlugin(
             ...registryPinCategoryProblems(builtDir, registryGames, live.packs).map(
                 p => `pin category: ${p}`,
             ),
+            ...registryPinCellProblems(builtDir, registryGames).map(p => `pin cell: ${p}`),
             ...unreadBuildProblems(manifest, live.sources).map(p => `build: ${p}`),
         ];
         const sources = live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`);
