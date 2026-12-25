@@ -553,6 +553,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
   until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
   doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
+- **MAP-190** One rule for a pin both the player and the game have ticked: the player's tick wins
+  everywhere. Its card and its title on the map say "Done" (not the category's word, "Opened"),
+  and the card offers no "Mark route" and still offers "Mark uncollected", as for a pin ticked by
+  hand alone (MAP-62). _(#302, left over from #295)_
 - **MAP-63** Such a pin stays in the AI's list of the map's pins once the game marks it done, with
   its state said (its category's word, "Opened"), so "which door needs the Blue Keycard?" still
   finds it, and a reply naming it gets its waypoint button; a pin marked done by hand leaves the list as before. _(#271)_
