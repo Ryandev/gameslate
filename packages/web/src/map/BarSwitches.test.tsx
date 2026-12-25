@@ -33,7 +33,7 @@ function popover(over: Partial<Parameters<typeof MapOptionsPopover>[0]> = {}) {
         <MapOptionsPopover
             options={mapOptionsFromSaved({})}
             onChange={next => changes.push(next)}
-            hasLocalMaps={false}
+            modes={[]}
             hasPlaceNames={false}
             hasHealthBars
             hasLevelBar
