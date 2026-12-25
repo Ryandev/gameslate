@@ -39,7 +39,7 @@ import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkGameQuits } from './ui-check-no-game.mjs';
-import { checkScreens } from './ui-check-screens.mjs';
+import { checkScreens, padMissed } from './ui-check-screens.mjs';
 import { runStandaloneChecks } from './ui-check-standalone.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
@@ -64,7 +64,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const PORT = await demoPort();
-
 const failures = [];
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
@@ -470,7 +469,7 @@ try {
 
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
-failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only));
+failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...padMissed(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);

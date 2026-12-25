@@ -1,3 +1,4 @@
+import { PAD_UNITS } from './padLayout.js';
 import { PADS, guardNotNull, type PadButton, type PadId, type PadUse } from '@gameslate/sdk';
 
 /* The labels of a pad (PADREF-01, PADREF-02): one per button that does something, buttons whose
@@ -39,7 +40,7 @@ function edgeGap(b: PadButton): number {
         case 'left':
             return b.x;
         case 'right':
-            return 400 - b.x;
+            return PAD_UNITS - b.x;
         case 'top':
             return b.y;
         case 'bottom':
@@ -47,30 +48,35 @@ function edgeGap(b: PadButton): number {
     }
 }
 
-/** The labels of `pad` whose buttons have shown uses, in the pad's order. */
+/** The labels of `pad` whose buttons have shown uses, in the pad's order. Buttons whose lines
+ * end together share a line, and it starts at the one nearest the edge even if that one does
+ * nothing: a line from the other would run through it (PADREF-04). */
 export function padLabels(
     pad: PadId,
     byButton: ReadonlyMap<string, readonly PadUse[]>,
 ): PadLabel[] {
     const groups = new Map<string, PadButton[]>();
     for (const b of PADS[pad].buttons) {
-        if ((byButton.get(b.id)?.length ?? 0) === 0) continue;
         const [ex, ey] = lineEnd(b);
         const key = `${b.side}:${ex}:${ey}`;
         groups.set(key, [...(groups.get(key) ?? []), b]);
     }
-    return [...groups.values()].map(buttons => {
-        const anchor = [...buttons].sort((a, b) => edgeGap(a) - edgeGap(b))[0] ?? buttons[0];
+    return [...groups.values()].flatMap(members => {
+        const buttons = members.filter(b => (byButton.get(b.id)?.length ?? 0) > 0);
+        const anchor = [...members].sort((a, b) => edgeGap(a) - edgeGap(b))[0];
         guardNotNull(anchor, 'a label with no button');
-        const uses = [...new Set(buttons.flatMap(b => byButton.get(b.id) ?? []))];
-        return {
-            key: buttons[0]?.id ?? anchor.id,
-            buttons,
-            name: joinedName(buttons.map(b => b.name)),
-            target: anchor.group ?? anchor.id,
-            anchor,
-            uses,
-        };
+        const first = buttons[0];
+        if (first === undefined) return [];
+        return [
+            {
+                key: first.id,
+                buttons,
+                name: joinedName(buttons.map(b => b.name)),
+                target: first.group ?? first.id,
+                anchor,
+                uses: [...new Set(buttons.flatMap(b => byButton.get(b.id) ?? []))],
+            },
+        ];
     });
 }
 

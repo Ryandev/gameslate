@@ -13,6 +13,8 @@ import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
 import { checkRefRows } from './ui-check-ref-rows.mjs';
 import { checkPad } from './ui-check-pad.mjs';
+
+export { padMissed } from './ui-check-pad.mjs';
 import { checkFloorList } from './ui-check-floors.mjs';
 import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';

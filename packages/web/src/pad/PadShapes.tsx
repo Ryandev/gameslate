@@ -5,9 +5,19 @@ import { TEXT_MIN } from './padLayout.js';
  * kind of shape takes its look from pad.css: ours alone, no maker's mark or colour (PADREF-11). */
 
 /** One shape. A letter is never drawn under TEXT_MIN px: `scale` is px per unit (PADREF-05). */
+/** A shape's attributes as React props: `font-size` is `fontSize` there. */
+function reactAttrs(attrs: PadShape['attrs']): Record<string, string | number> {
+    return Object.fromEntries(
+        Object.entries(attrs).map(([k, v]) => [
+            k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()),
+            v,
+        ]),
+    );
+}
+
 export function PadShapeEl({ shape, scale }: { shape: PadShape; scale: number }) {
     const cls = `pad-k-${shape.kind}`;
-    const { attrs } = shape;
+    const attrs = reactAttrs(shape.attrs);
     switch (shape.tag) {
         case 'path':
             return <path className={cls} {...attrs} />;
@@ -16,9 +26,9 @@ export function PadShapeEl({ shape, scale }: { shape: PadShape; scale: number })
         case 'rect':
             return <rect className={cls} {...attrs} />;
         case 'text': {
-            const size = Number(attrs['font-size'] ?? TEXT_MIN);
+            const size = Number(attrs.fontSize ?? TEXT_MIN);
             return (
-                <text className={cls} {...attrs} font-size={Math.max(size, TEXT_MIN / scale)}>
+                <text className={cls} {...attrs} fontSize={Math.max(size, TEXT_MIN / scale)}>
                     {shape.text}
                 </text>
             );

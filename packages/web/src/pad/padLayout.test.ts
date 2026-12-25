@@ -3,7 +3,7 @@ import path from 'node:path';
 import { PADS, PAD_IDS, padTapTargets, type PadHit, type PadId, type PadUse } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { labelName, padLabels } from './padLabels.js';
-import { WIDE_MIN, padLayout, type Box, type Pt } from './padLayout.js';
+import { WIDE_MIN, figureWidth, padLayout, type Box, type Pt } from './padLayout.js';
 
 /* The drawn pad held to its criteria on the pads' own data, with every button doing something
  * (the most lines and labels there can be). */
@@ -17,16 +17,51 @@ const use = (id: string): PadUse => ({
     buttons: [id],
     with: [],
 });
-const everyButton = (pad: PadId) =>
-    new Map(PADS[pad].buttons.map(b => [b.id, [use(b.id)]] as const));
+const everyButton = (pad: PadId, only?: readonly string[]) =>
+    new Map(
+        PADS[pad].buttons
+            .filter(b => only === undefined || only.includes(b.id))
+            .map(b => [b.id, [use(b.id)]] as const),
+    );
 const WIDTHS = { ipad: 700, ipadWide: 820, desktop: 1024, phone390: 390, phone360: 360 };
-const layoutOf = (pad: PadId, width: number) =>
-    padLayout(pad, padLabels(pad, everyButton(pad)), width);
+const layoutOf = (pad: PadId, width: number, only?: readonly string[]) =>
+    padLayout(pad, padLabels(pad, everyButton(pad, only)), width);
+
+/** Several subsets of a pad's buttons: every one, the shoulders, each side, every other, each alone. */
+function subsets(pad: PadId): [string, string[] | undefined][] {
+    const bs = PADS[pad].buttons;
+    const ids = (f: (b: (typeof bs)[number], i: number) => boolean) => bs.filter(f).map(b => b.id);
+    return [
+        ['all', undefined],
+        ['shoulders', ids(b => b.side === 'top')],
+        ['left', ids(b => b.side === 'left')],
+        ['right', ids(b => b.side === 'right')],
+        ['bottom', ids(b => b.side === 'bottom')],
+        ['group', ids(b => b.group !== undefined)],
+        ['even', ids((_, i) => i % 2 === 0)],
+        ['odd', ids((_, i) => i % 2 === 1)],
+        ...bs.map((b): [string, string[]] => [`only ${b.id}`, [b.id]]),
+    ];
+}
 
 const side = (p: Pt, q: Pt, r: Pt) =>
     Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
-const segCross = (a: Pt, b: Pt, c: Pt, d: Pt) =>
-    side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+const within = (p: Pt, a: Pt, b: Pt) =>
+    Math.min(a[0], b[0]) <= p[0] &&
+    p[0] <= Math.max(a[0], b[0]) &&
+    Math.min(a[1], b[1]) <= p[1] &&
+    p[1] <= Math.max(a[1], b[1]);
+/** whether two segments meet: crossing, touching, or lying along each other (collinear) */
+function segCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+    const [o1, o2, o3, o4] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)];
+    if (o1 !== o2 && o3 !== o4) return true;
+    return (
+        (o1 === 0 && within(c, a, b)) ||
+        (o2 === 0 && within(d, a, b)) ||
+        (o3 === 0 && within(a, c, d)) ||
+        (o4 === 0 && within(b, c, d))
+    );
+}
 const polyCross = (a: readonly Pt[], b: readonly Pt[]) =>
     a.slice(1).some((q, i) => b.slice(1).some((u, j) => segCross(a[i] ?? q, q, b[j] ?? u, u)));
 
@@ -69,60 +104,79 @@ const distToSeg = (p: Pt, a: Pt, b: Pt) => {
     return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
 };
 
+/** What is wrong with a layout's lines and label boxes, every pair both ways. */
+function clearProblems(l: ReturnType<typeof layoutOf>, at: string): string[] {
+    const bad: string[] = [];
+    l.labels.forEach((a, i) => {
+        if (boxesOver(a.box, l.drawing)) bad.push(`${at}: ${a.key} text over the drawing`);
+        if (lineInBox(a.line, a.box)) bad.push(`${at}: line ${a.key} over its words`);
+        l.labels.forEach((b, j) => {
+            if (i === j) return;
+            if (j > i && polyCross(a.line, b.line)) bad.push(`${at}: ${a.key}/${b.key} cross`);
+            if (j > i && boxesOver(a.box, b.box)) bad.push(`${at}: ${a.key}/${b.key} overlap`);
+            if (lineInBox(a.line, b.box)) bad.push(`${at}: line ${a.key} over label ${b.key}`);
+        });
+    });
+    return bad;
+}
+
+/** The room a button takes on the pad: a rectangle hit as itself, a round one as its drawn circle
+ * (the biggest circle shape; a button drawn as a path has its hit's 0.6 radius). The tap area
+ * around it may hold a neighbour's line: it is the drawn button no line may cross. */
+function bodyOf(b: (typeof PADS)['n64']['buttons'][number]): PadHit {
+    const h = b.hit;
+    if (!('r' in h)) return h;
+    const circles = b.shapes.filter(s => s.tag === 'circle').map(s => Number(s.attrs.r));
+    return { ...h, r: circles.length > 0 ? Math.max(...circles) : h.r * 0.6 };
+}
+
+function lineHitsArea(line: readonly Pt[], h: PadHit, to: (x: number, y: number) => Pt, s: number) {
+    if ('r' in h) {
+        const c = to(h.cx, h.cy);
+        return line.slice(1).some((q, i) => distToSeg(c, line[i] ?? q, q) < h.r * s);
+    }
+    const [x, y] = to(h.x, h.y);
+    return lineInBox(line, { x, y, w: h.w * s, h: h.h * s });
+}
+
 describe('PADREF-04: no line crosses another line or a button, no text lies over the drawing', () => {
+    it('catches lines along each other, not only crossing', () => {
+        expect(segCross([0, 0], [10, 0], [5, 0], [15, 0])).toBe(true);
+        expect(segCross([0, 0], [10, 0], [11, 0], [15, 0])).toBe(false);
+        expect(segCross([0, 0], [10, 10], [0, 10], [10, 0])).toBe(true);
+    });
+
     for (const pad of PAD_IDS) {
-        it(`${pad}: at each width`, () => {
-            for (const [name, width] of Object.entries(WIDTHS).filter(([, w]) => w >= WIDE_MIN)) {
-                const l = layoutOf(pad, width);
-                const at = `${pad} ${name}`;
-                expect(l.mode, at).toBe('wide');
-                l.labels.forEach((a, i) => {
-                    for (const b of l.labels.slice(i + 1)) {
-                        expect(polyCross(a.line, b.line), `${at}: ${a.key}/${b.key} cross`).toBe(
-                            false,
-                        );
-                        expect(
-                            boxesOver(a.box, b.box),
-                            `${at}: ${a.key}/${b.key} labels overlap`,
-                        ).toBe(false);
-                        expect(
-                            lineInBox(a.line, b.box),
-                            `${at}: line ${a.key} over label ${b.key}`,
-                        ).toBe(false);
-                    }
-                    /* the words are outside the drawing's box */
-                    expect(
-                        boxesOver(a.box, l.drawing),
-                        `${at}: ${a.key} text over the drawing`,
-                    ).toBe(false);
-                    /* the line is not over its own words either: it ends at the box's edge */
-                    expect(lineInBox(a.line, a.box), `${at}: line ${a.key} over its words`).toBe(
-                        false,
-                    );
-                });
-            }
+        it(`${pad}: at each wide width, whole and in subsets`, () => {
+            for (const [name, width] of Object.entries(WIDTHS).filter(([, w]) => w >= WIDE_MIN))
+                for (const [sub, only] of subsets(pad)) {
+                    const l = layoutOf(pad, width, only);
+                    expect(l.mode).toBe('wide');
+                    expect(clearProblems(l, `${pad} ${name} ${sub}`)).toEqual([]);
+                }
         });
 
-        it(`${pad}: a line passes no other button`, () => {
-            const l = layoutOf(pad, WIDTHS.ipad);
+        it(`${pad}: a line passes no other button's tap area, whole and in subsets`, () => {
             const [, vy = 0] = PADS[pad].viewBox.split(' ').map(Number);
-            const to = (x: number, y: number): Pt => [
-                l.origin[0] + x * l.scale,
-                l.origin[1] + (y - vy) * l.scale,
-            ];
-            const labels = padLabels(pad, everyButton(pad));
-            for (const place of l.labels) {
-                const own = labels.find(x => x.key === place.key);
-                for (const b of PADS[pad].buttons) {
-                    if (own?.buttons.some(m => m.id === b.id)) continue;
-                    /* a button's body: its tap area less a margin for the drawn shape's own room */
-                    const h = b.hit;
-                    const c = 'r' in h ? to(h.cx, h.cy) : to(h.x + h.w / 2, h.y + h.h / 2);
-                    const r = ('r' in h ? h.r : Math.min(h.w, h.h) / 2) * l.scale * 0.5;
-                    const hit = place.line
-                        .slice(1)
-                        .some((q, i) => distToSeg(c, place.line[i] ?? q, q) < r);
-                    expect(hit, `${pad}: line ${place.key} passes ${b.id}`).toBe(false);
+            for (const [sub, only] of subsets(pad)) {
+                const l = layoutOf(pad, WIDTHS.ipad, only);
+                const to = (x: number, y: number): Pt => [
+                    l.origin[0] + x * l.scale,
+                    l.origin[1] + (y - vy) * l.scale,
+                ];
+                const labels = padLabels(pad, everyButton(pad, only));
+                for (const place of l.labels) {
+                    const own = labels.find(x => x.key === place.key);
+                    for (const b of PADS[pad].buttons) {
+                        /* the label's own buttons, and any whose line ends where its does */
+                        const end = (x: typeof b) =>
+                            `${x.side}${JSON.stringify(x.route[x.route.length - 1])}`;
+                        if (own && end(own.anchor) === end(b)) continue;
+                        expect(
+                            lineHitsArea(place.line, bodyOf(b), to, l.scale),
+                            `${pad} ${sub}: line ${place.key} passes ${b.id}`,
+                        ).toBe(false);
+                    }
                 }
             }
         });
@@ -176,26 +230,63 @@ describe('PADREF-05: tap areas are at least 44 px and the picture text at least 
         expect(sizes.filter(s => s < 14)).toEqual([]);
     });
 
-    it('the tap areas of two targets do not overlap on a 360 px phone', () => {
-        for (const pad of PAD_IDS) {
-            const l = layoutOf(pad, 360);
-            const ctr = (h: PadHit): Pt =>
-                'r' in h ? [h.cx, h.cy] : [h.x + h.w / 2, h.y + h.h / 2];
-            l.taps.forEach((a, i) => {
-                for (const b of l.taps.slice(i + 1)) {
-                    if (!('r' in a.area && 'r' in b.area)) continue;
-                    const d = Math.hypot(
-                        ...(([0, 1] as const).map(k => ctr(a.area)[k] - ctr(b.area)[k]) as [
-                            number,
-                            number,
-                        ]),
-                    );
-                    expect(d, `${pad} ${a.id}/${b.id}`).toBeGreaterThanOrEqual(
-                        a.area.r + b.area.r - 4,
-                    );
-                }
-            });
-        }
+    it('the tap areas of two targets, round or square, do not overlap on a 360 px phone or an iPad', () => {
+        const rectOf = (h: PadHit): Box =>
+            'r' in h ? { x: h.cx - h.r, y: h.cy - h.r, w: 2 * h.r, h: 2 * h.r } : h;
+        /* how far two areas lie over each other: positive is an overlap */
+        const overlap = (a: PadHit, b: PadHit): number => {
+            if ('r' in a && 'r' in b) return a.r + b.r - Math.hypot(a.cx - b.cx, a.cy - b.cy);
+            if ('r' in a || 'r' in b) {
+                const [c, q] = 'r' in a ? [a, rectOf(b)] : [b, rectOf(a)];
+                if (!('r' in c)) return 0;
+                const x = Math.max(q.x, Math.min(c.cx, q.x + q.w));
+                const y = Math.max(q.y, Math.min(c.cy, q.y + q.h));
+                return c.r - Math.hypot(c.cx - x, c.cy - y);
+            }
+            return Math.min(
+                Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x),
+                Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y),
+            );
+        };
+        for (const pad of PAD_IDS)
+            for (const width of [360, WIDTHS.ipad]) {
+                const l = layoutOf(pad, width);
+                l.taps.forEach((a, i) => {
+                    for (const b of l.taps.slice(i + 1))
+                        expect(
+                            overlap(a.area, b.area),
+                            `${pad} ${width} ${a.id}/${b.id}`,
+                        ).toBeLessThanOrEqual(4);
+                });
+            }
+    });
+
+    it('PADREF-02: the faded and lit label inks keep 4.5:1 on the card (the default tokens)', () => {
+        const css = fs.readFileSync(path.resolve(import.meta.dirname, '../styles.css'), 'utf8');
+        const token = (n: string) =>
+            new RegExp(`--${n}:\\s*(#[0-9a-f]{6})`, 'i').exec(css)?.[1] ?? '';
+        const mix = (hex: string) =>
+            '#' +
+            [1, 3, 5]
+                .map(i => Math.round(0.7 * parseInt(hex.slice(i, i + 2), 16) + 0.3 * 255))
+                .map(v => v.toString(16).padStart(2, '0'))
+                .join('');
+        const ratio = (fg: string, bg: string) => {
+            const lum = (h: string) => {
+                const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => {
+                    const v = parseInt(h.slice(i, i + 2), 16) / 255;
+                    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const [hi, lo] = [Math.max(lum(fg), lum(bg)), Math.min(lum(fg), lum(bg))];
+            return (hi + 0.05) / (lo + 0.05);
+        };
+        const surface = token('surface');
+        expect(surface).not.toBe('');
+        expect(ratio(token('muted'), surface)).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(mix(token('accent')), surface)).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(token('ink'), surface)).toBeGreaterThanOrEqual(4.5);
     });
 });
 
@@ -253,5 +344,22 @@ describe('PADREF-11: the drawings are ours', () => {
         expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(
             /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i,
         );
+    });
+});
+
+describe('PADREF-29: the drawing never turns wide inside a narrow card', () => {
+    it('a card of 672 to 695 px stays narrow and crosses the padding by 24 px at most', () => {
+        for (let card = 672; card < WIDE_MIN; card++) {
+            const w = figureWidth(card, 12);
+            expect(w, `${card}`).toBeLessThanOrEqual(card + 24);
+            for (const pad of PAD_IDS)
+                expect(layoutOf(pad, w).mode, `${pad} ${card}`).toBe('narrow');
+        }
+    });
+
+    it('a wide card gets its own width, a phone one 24 px more', () => {
+        expect(figureWidth(WIDE_MIN, 12)).toBe(WIDE_MIN);
+        expect(figureWidth(900, 12)).toBe(900);
+        expect(figureWidth(336, 12)).toBe(360);
     });
 });

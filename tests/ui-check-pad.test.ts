@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { padPageProblems } from '../tools/ui-check-pad.mjs';
+import { padPageProblems, padUnseen } from '../tools/ui-check-pad.mjs';
 
 const box = (x: number, y: number, w = 100, h = 60) => ({ x, y, w, h });
 const base = {
@@ -22,7 +22,40 @@ const base = {
     faded: { fg: 'rgb(167, 164, 152)', bg: 'rgb(31, 32, 28)' },
 };
 
+describe('PADREF-31: padUnseen (a pad-bearing pack that drew none fails the run)', () => {
+    it('names a wanted game never seen, and excuses a run over some games', () => {
+        expect(padUnseen(undefined, new Set(['a']), ['a', 'b'])).toEqual([
+            'ui-check-pad never saw a pad in b, whose pack names one',
+        ]);
+        expect(padUnseen('a', new Set(), ['a'])).toEqual([]);
+        expect(padUnseen(undefined, new Set(), [])).toEqual([]);
+    });
+});
+
 describe('PADREF-31: padPageProblems (the drawn page check)', () => {
+    it('names a line through a button and a lit label under 4.5:1, and lines along each other', () => {
+        const through = { ...base, buttons: [{ key: 'B', box: box(240, 190, 20, 20) }] };
+        expect(padPageProblems(through).join('|')).toContain('line A crosses button B');
+        const own = { ...base, buttons: [{ key: 'A', box: box(290, 190, 20, 20) }] };
+        expect(padPageProblems(own)).toEqual([]);
+        const lit = { fg: 'rgb(60, 60, 55)', bg: 'rgb(31, 32, 28)' };
+        expect(padPageProblems({ ...base, lit }).join('|')).toContain('lit label');
+        const along = {
+            ...base,
+            lines: [
+                ...base.lines,
+                {
+                    key: 'C',
+                    points: [
+                        [250, 200],
+                        [320, 200],
+                    ],
+                },
+            ],
+        };
+        expect(padPageProblems(along).join('|')).toContain('lines A and C cross');
+    });
+
     it('PADREF-04: a clean pad has no problem', () => {
         expect(padPageProblems(base)).toEqual([]);
     });
