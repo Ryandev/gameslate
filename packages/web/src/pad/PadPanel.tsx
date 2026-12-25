@@ -48,7 +48,10 @@ function SetView({
     needName,
     width,
 }: SetProps & { set: PadSet; width: number }) {
-    const [picked, setPicked] = useState<string | null>(null);
+    /* the target open, and the place it was tapped from: a second tap on the same place closes it,
+     * a tap on another label of the same group (the N64's C buttons) moves on and keeps it open */
+    const [pick, setPick] = useState<{ id: string; from: string } | null>(null);
+    const picked = pick?.id ?? null;
     const box = useRef<HTMLElement>(null);
     const { byButton } = padUses(set.pad, set.entries, view, rowView);
     const targets = padTapTargets(set.pad, byButton);
@@ -59,7 +62,8 @@ function SetView({
     const doing = new Set([...byButton].filter(([, u]) => u.length > 0).map(([id]) => id));
     const stateOf = (target: string) =>
         open === undefined ? 'rest' : open.id === target ? 'lit' : 'faded';
-    const tap = (id: string) => setPicked(id === picked ? null : id);
+    const tap = (id: string, from: string) =>
+        setPick(pick?.id === id && pick.from === from ? null : { id, from });
     const openId = open?.id;
     useEffect(() => {
         const el = box.current;
@@ -80,7 +84,7 @@ function SetView({
                     lit={new Set(open?.buttons)}
                     litLabels={new Set(labels.filter(l => l.target === open?.id).map(l => l.key))}
                     tappable={new Set(targets.filter(t => t.tappable).map(t => t.id))}
-                    onTap={tap}
+                    onTap={id => tap(id, `area:${id}`)}
                 />
                 {layout.labels.map(place => {
                     const label = labels.find(l => l.key === place.key);
@@ -90,7 +94,7 @@ function SetView({
                             label={label}
                             place={place}
                             state={stateOf(label.target)}
-                            onTap={() => tap(label.target)}
+                            onTap={() => tap(label.target, label.key)}
                         />
                     ) : null;
                 })}
@@ -111,7 +115,7 @@ function SetView({
                             key={label.key}
                             label={label}
                             state={stateOf(label.target)}
-                            onTap={() => tap(label.target)}
+                            onTap={() => tap(label.target, label.key)}
                         />
                     ))}
                 </div>

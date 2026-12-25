@@ -300,6 +300,22 @@ describe('PADREF-05: the drawn letters are at least 14 px at any width', () => {
     });
 });
 
+describe('PADREF-60: a tap on another label of the open group moves on, it does not close', () => {
+    it('keeps the C buttons box open when the next C label is tapped, and closes on its own second tap', () => {
+        const r = board();
+        const keys = [...r.container.querySelectorAll('.pad-label')]
+            .map(l => l.getAttribute('data-label') ?? '')
+            .filter(k => k.startsWith('c'));
+        expect(keys.length).toBeGreaterThan(1);
+        tap(r, `[data-label="${keys[0]}"]`);
+        expect(box(r)).not.toBeNull();
+        tap(r, `[data-label="${keys[1]}"]`);
+        expect(box(r)).not.toBeNull();
+        tap(r, `[data-label="${keys[1]}"]`);
+        expect(box(r)).toBeNull();
+    });
+});
+
 describe('PADREF-18: no pad, nothing drawn', () => {
     it('a section naming no pad draws nothing', () => {
         const r = board(MOVES, { pad: undefined });

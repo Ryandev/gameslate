@@ -44,6 +44,9 @@ const entries = [
             row('Lock on', ['Z']),
             row('Walk or run', ['stick']),
             row('Look', ['cup']),
+            row('Crouch camera', ['cdown']),
+            row('Use an item', ['cleft', 'cright']),
+            row('Open the menu', ['start']),
         ],
     }),
     entry('bat', 'As a bat', [

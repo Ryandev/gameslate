@@ -202,3 +202,8 @@ views), so a manual's Controls page embeds it as it is.
   before L1 and R1, every one opaque (a faint button is dimmer in colour, not see-through), and the
   back one's bottom edge unstroked, so only its sides and top show above the front one. Checked on
   the built page on every skin (`tools/ui-check-pad-phone.mjs`).
+
+- **PADREF-60** Several labels may open one box (the N64's C buttons: "Top C", "Left and right C"
+  all open the group). A tap on a label closes the box only when that same label (or pad area) was
+  the last tapped; a tap on another label of the open group keeps it open and moves on. The demo
+  check taps every label in turn and expects a box after each.
