@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     checkAndCommit,
     parseArgs,
@@ -405,7 +405,7 @@ describe('the tree sent is the tree committed', () => {
         return { dir, pc, git, spawn };
     }
 
-    it('REMOTE-01: sends HEAD plus the named paths: not an untracked file, nor a staged one left unnamed', () => {
+    function sendsHeadPlusNamedPaths() {
         const { pc, git, spawn } = setup();
         const sent: string[] = [];
         const deps: RemoteDeps = {
@@ -463,5 +463,22 @@ describe('the tree sent is the tree committed', () => {
         /* the staged-but-unnamed file went as HEAD had it, not as staged */
         expect(git(['show', `${runRef(RUN)}:staged-unnamed.txt`], pc).stdout).toBe('old\n');
         expect(git(['show', `${runRef(RUN)}:named.txt`], pc).stdout).toBe('new\n');
+        return result;
+    }
+
+    it('REMOTE-01: sends HEAD plus the named paths: not an untracked file, nor a staged one left unnamed', () => {
+        expect(sendsHeadPlusNamedPaths()).toEqual({ committed: true });
+    });
+
+    it("REMOTE-01: the same when the hook's GIT_DIR, GIT_INDEX_FILE and GIT_WORK_TREE name another repo (a merge commit in a linked worktree)", () => {
+        const bogus = path.join(os.tmpdir(), 'gs-remote-no-such-repo');
+        vi.stubEnv('GIT_DIR', path.join(bogus, '.git'));
+        vi.stubEnv('GIT_INDEX_FILE', path.join(bogus, 'index'));
+        vi.stubEnv('GIT_WORK_TREE', bogus);
+        try {
+            expect(sendsHeadPlusNamedPaths()).toEqual({ committed: true });
+        } finally {
+            vi.unstubAllEnvs();
+        }
     });
 });
