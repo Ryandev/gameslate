@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NavGraph, NavLink } from '@gameslate/sdk';
+import type { CellView, NavGraph, NavLink } from '@gameslate/sdk';
 import {
     TAG_BOX,
     type ToScreen,
@@ -162,6 +162,68 @@ describe('floorExitsToMark', () => {
     });
     it('MAP-312: no walk data, no tags', () => {
         expect(ask({ nav: null })).toEqual([]);
+    });
+});
+
+describe('a link naming a cell (MAP-370)', () => {
+    /* f2's door to f1 is in the tower, its hole in the hall, and one hole names no cell */
+    const cells = new NavMap({
+        f1: graph(0, []),
+        f2: graph(10, [
+            via(10, { toLayer: 'f1', cell: 'tower' }),
+            via(60, { toLayer: 'f1', kind: 'drop', cell: 'hall' }),
+            via(80, { toLayer: 'f1', kind: 'drop' }),
+        ]),
+    });
+    const held =
+        (...held: string[]): CellView =>
+        cell =>
+            cell !== undefined && held.includes(cell) ? 'withheld' : 'shown';
+    const marked = (over: Partial<Parameters<typeof floorExitsToMark>[0]> = {}) =>
+        floorExitsToMark({
+            nav: cells,
+            layerId: 'f2',
+            canPass: open,
+            drawn: ['f1', 'f2'],
+            layers: [
+                { id: 'f1', yRange: [0, 5] as [number, number] },
+                { id: 'f2', yRange: [5, 15] as [number, number] },
+            ],
+            toScreen: ([x, , z]) => [x * 10, z * 10],
+            routeChanges: [],
+            ...over,
+        }).map(e => `${e.direction}@${e.at[0]}`);
+
+    it('MAP-370: leaves out the way in a cell the level holds back, and draws it once explored', () => {
+        expect(marked({ cellView: held('tower') })).toEqual(['drop@60', 'drop@80']);
+        expect(marked({ cellView: held() })).toEqual(['down@10', 'drop@60', 'drop@80']);
+    });
+
+    it("MAP-370: the link's own cell is the rule, whatever the layer holds back", () => {
+        expect(marked({ cellView: held(), cellsHeld: true })).toEqual(['down@10', 'drop@60']);
+    });
+
+    it('MAP-370: a link that names no cell follows the floor as a whole (MAP-350)', () => {
+        expect(marked({ cellView: held('tower'), cellsHeld: true })).toEqual(['drop@60']);
+        expect(marked({ cellView: held('tower'), cellsHeld: false })).toEqual([
+            'drop@60',
+            'drop@80',
+        ]);
+    });
+
+    it('MAP-370: with no view of the cells, every way is drawn', () => {
+        expect(marked()).toEqual(['down@10', 'drop@60', 'drop@80']);
+    });
+
+    it('MAP-370: merges only the ways that are drawn', () => {
+        const near = new NavMap({
+            f1: graph(0, []),
+            f2: graph(10, [
+                via(60, { toLayer: 'f1', kind: 'drop', cell: 'hall' }),
+                via(62, { toLayer: 'f1', kind: 'drop', cell: 'yard' }),
+            ]),
+        });
+        expect(marked({ nav: near, cellView: held('hall') })).toEqual(['drop@62']);
     });
 });
 
