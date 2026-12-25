@@ -1,1 +1,0 @@
-- **NEXT** (TEMPLATE-14): the plugin template ships a `vitest.config.ts` with 30 s test and hook timeouts.
