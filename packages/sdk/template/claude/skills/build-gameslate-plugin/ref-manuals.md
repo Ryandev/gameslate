@@ -24,6 +24,14 @@ Read when you write a walkthrough, a Ref manual or hint text.
     2026-12-21). A booklet's short captions (a character's line beside their picture) are where
     the OCR misreads most ("fo" for "to"), so a copied run there passes `overlap`: read them
     against your text by eye (Paper Mario's Twink line, 2026-12-21).
+  - **Read the game's own booklet first, the US one where there are several.** It gives the page
+    order, the topics a new player needs and what needn't be held back; the code then settles each
+    fact. Symphony of the Night's Ref was written from guides, and the booklet, read last, still
+    added what each sub-weapon does and what ends poison, a curse and stone (gameslate-ps1
+    SOTN-103 to SOTN-105, 2026-12-25).
+  - **Two playable characters: check each item fact in both characters' code**, and say whose it is
+    on any card both can see. Alucard's Holy Water card described Richter's flames, and a cost was
+    given for one where the other's differs (gameslate-ps1, 2026-12-25).
   - **Read which release a guide walks before counting it.** A guide site files a guide under
     every platform the game came out on; the guide's own header says which it covers ("Platform:
     Wii"). Sonic Unleashed's three GameFAQs walkthroughs, filed under PlayStation 3, all cover the
