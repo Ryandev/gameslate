@@ -67,6 +67,11 @@ export const ROW_ALSO_MAX = 4;
 export const ROW_ALSO_LENGTH = 40;
 const isSequenceWord = (w: string) => SEQUENCE_WORDS.some(x => x === w.toLowerCase());
 const SequenceWordSchema = z.string().refine(isSequenceWord, 'a word the pad draws');
+/** The way a held D-pad is held: a sequence's words but `a`, which is no direction (PADREF-53). */
+const isDirectionWord = (w: string) => w.toLowerCase() !== 'a' && isSequenceWord(w);
+const DirectionWordSchema = z.string().refine(isDirectionWord, 'a direction the pad draws');
+/** The id of the D-pad on every pad (`pads/*.ts`): the only held button a direction may go on. */
+const DPAD_ID = 'dpad';
 
 /** A Ref entry's row: a label and its detail, and optionally the pad's buttons it is for. */
 export const ReferenceRowSchema = z
@@ -78,6 +83,9 @@ export const ReferenceRowSchema = z
         buttons: ButtonIdsSchema.optional(),
         /** the buttons held meanwhile, never one that is also in `buttons` (PADREF-24) */
         with: ButtonIdsSchema.optional(),
+        /** the way the held D-pad in `with` is held: `down` on foot, `up` as the wolf. A held
+         * D-pad without it stays valid (PADREF-53, PADREF-54) */
+        withDirection: DirectionWordSchema.optional(),
         /** what the move needs: 1 to 3 words, none twice (PADREF-21, PADREF-23) */
         when: z
             .array(RowWhenSchema)
@@ -151,13 +159,18 @@ function rowProblems(where: string, pad: PadId | undefined, row: ReferenceRow): 
         row.sequence !== undefined && pressed.length === 0
             ? [`${where}: sequence needs buttons, the press`]
             : [];
-    if (pressed.length + held.length === 0) return seq;
-    if (pad === undefined) return [...seq, `${where}: names buttons but no pad is named`];
+    const dir =
+        row.withDirection !== undefined && !held.includes(DPAD_ID)
+            ? [`${where}: \`withDirection\` needs the D-pad in \`with\``]
+            : [];
+    if (pressed.length + held.length === 0) return [...seq, ...dir];
+    if (pad === undefined) return [...seq, ...dir, `${where}: names buttons but no pad is named`];
     if (pressed.length === 0)
-        return [...seq, `${where}: \`with\` needs \`buttons\`, what is pressed`];
+        return [...seq, ...dir, `${where}: \`with\` needs \`buttons\`, what is pressed`];
     const both = new Set(expandIds(pad, pressed));
     return [
         ...seq,
+        ...dir,
         ...idProblems(where, pad, 'buttons', pressed),
         ...idProblems(where, pad, 'with', held),
         ...expandIds(pad, held)
@@ -196,6 +209,8 @@ export interface PadUse {
     buttons: readonly string[];
     /** what is held meanwhile; the use is listed under these too (PADREF-24) */
     with: readonly string[];
+    /** the way the held D-pad is held, lowercased, when the row says (PADREF-55) */
+    withDirection?: string;
     /** the items it takes, all of them (PADREF-33), and its plain needs (PADREF-35) */
     needs: readonly string[];
     also: readonly string[];
@@ -228,6 +243,9 @@ function useOf(pad: PadId, e: ReferenceEntry, row: ReferenceRow): PadUse | undef
         needs: row.needs ?? [],
         also: row.also ?? [],
         ...(row.sequence === undefined ? {} : { sequence: row.sequence.map(w => w.toLowerCase()) }),
+        ...(row.withDirection === undefined
+            ? {}
+            : { withDirection: row.withDirection.toLowerCase() }),
         ...(row.short === undefined ? {} : { short: row.short }),
         ...(row.when === undefined ? {} : { when: row.when }),
     };
