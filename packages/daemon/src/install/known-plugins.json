@@ -1309,15 +1309,16 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.42",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.42/ps1-0.4.42.zip",
-            "sha256": "9934b58c4aa4724a7daffea0e6581974079ba7188a7281623d478185a4bcb9e4",
+            "version": "0.4.43",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.43/ps1-0.4.43.zip",
+            "sha256": "8968f96ef18208417e41e8c00be0c9d8c2561bb65c568a5a88b64f9501aba07d",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.42",
+                "version": "0.4.43",
                 "sdkApi": 5,
+                "minSdk": "0.33.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1628,26 +1629,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "add2019fe6e1a119d4586ccf5d59c9264ad490b1162c4a439f920e81af20934a"
+                    "sha256": "59d7a207d9b17f405eae9e8ec1b10cd1b35b64d41fbc49613f2f1bb2c2c03c3c"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "7e413ac11b3e63c5ee07cbf360f7dd18b5ff26cb02fc6afcca6ebb4966421c82"
+                    "sha256": "b36fa8663692fe204c373414611428d4b798c30aeafdbca1b4def93073e1bd9b"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.19",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.19/ps3-0.2.19.zip",
-            "sha256": "1369eddf72c96cb8f4bcf18593bcff6122a217c0a307089182c8a48f1e78b214",
+            "version": "0.2.20",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.20/ps3-0.2.20.zip",
+            "sha256": "685f70d5aebdb77315b2c24d7e052ab2f8629a77a1794eb4df92adb1787d5d76",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.19",
+                "version": "0.2.20",
                 "sdkApi": 5,
-                "minSdk": "0.23.0",
+                "minSdk": "0.33.0",
                 "credits": [
                     {
                         "name": "Soulbrandt (JonathanDC64)",
@@ -1816,26 +1817,27 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "08221598446a1ecb4cd4663fcc0f7b489f156ec467409a19800b604d789934d5"
+                    "sha256": "6957e38d32a4f43c13bdcafe0c81cf901100bad0fa508e2ad260901b750c3b42"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "27ff9c369e908ee8677fe5e057dcc5ee6e7af17c9fee06bcc5956619850d99ed"
+                    "sha256": "2be1fa2fda6efad83a2d9bc270190072372ab7aaa057c789c0cb4eca95381729"
                 }
             }
         },
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.22",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.22/shipofharkinian-0.8.22.zip",
-            "sha256": "0d730bceb4d968cae918dbc371cc20dfced089bceba15526e2c1dde3c5fbddbb",
+            "version": "0.8.24",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.24/shipofharkinian-0.8.24.zip",
+            "sha256": "ee30463f55ec3926a6ba74a9d23289908fae8eca7a628d54a62a7a9c51478de6",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.22",
+                "version": "0.8.24",
                 "sdkApi": 5,
+                "minSdk": "0.33.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
@@ -2024,11 +2026,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "7d74dfa2e2e4f2e890b591f662ceaa30f653bf6d75183c27752df28675df768f"
+                    "sha256": "3936d51a888488da0ede19374ab8836fbaec3a0bc2681b3a3e2091b5127c17ea"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "cc6b34ff6c177a88295c57ae5be7cda2d86f094be20c39f622e4e05e3a71cb4f"
+                    "sha256": "eed447126e1badac303a7033671b5687f23b091c0199cda5188eba89799a9842"
                 }
             }
         },

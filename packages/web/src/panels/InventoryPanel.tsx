@@ -16,6 +16,7 @@ import { itemsShownElsewhere, makeIconUrl, type ImageExt } from '../widgets/comm
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
 import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import type { Vital } from '../vitals.js';
+import { levelProgressFor } from '../levelProgress.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import {
@@ -246,9 +247,21 @@ function UnseenCounterCell({ id }: { id: string }) {
 }
 
 /* health and magic head the page, with the age or form; the place is the map's */
-function InventoryHead(props: { vitals: Vital[]; contextLabel: string }) {
-    if (props.vitals.length > 0)
-        return <VitalsStrip vitals={props.vitals} context={props.contextLabel} />;
+function InventoryHead(props: {
+    vitals: Vital[];
+    contextLabel: string;
+    pack: PackData | undefined;
+    gameState: GameState | null;
+}) {
+    const levelProgress = levelProgressFor(props.pack?.catalogue, props.gameState);
+    if (props.vitals.length > 0 || levelProgress)
+        return (
+            <VitalsStrip
+                vitals={props.vitals}
+                context={props.contextLabel}
+                levelProgress={levelProgress}
+            />
+        );
     if (!props.contextLabel) return null;
     return (
         <div className="vitals-strip">
@@ -292,7 +305,12 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         onClose={() => props.setOpenPanelOptions(null)}
                     />
                 )}
-                <InventoryHead vitals={props.vitals} contextLabel={props.contextLabel} />
+                <InventoryHead
+                    vitals={props.vitals}
+                    contextLabel={props.contextLabel}
+                    pack={pack}
+                    gameState={props.gameState}
+                />
 
                 {options.showCounters && props.counters.length > 0 && <CountersGrid {...props} />}
 
