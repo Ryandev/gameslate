@@ -58,25 +58,44 @@ export function tabFailureMessage(label, state) {
     return `${label} tab didn't open (current tab: ${current}; tabs shown: ${shown}; pack loaded: ${loaded})`;
 }
 
+/* How long one click has to take before it's judged lost and made again. Only a pacing between
+ * tries: the deadline, shared by all of them, is what ends the wait. */
+const CLICK_RETRY_MS = 4_000;
+
 /** Opens a panel by the app's name for it, and waits until that tab is the current one (the app
  * marks it aria-current="page"): a click that returned at once let a check measure the Map
- * where Inventory should have been (#169, SHELL-42). */
+ * where Inventory should have been (#169, SHELL-42).
+ *
+ * A click can be lost with nothing wrong in the app: Playwright's click is a press and a release
+ * on the tab's place, and a bar redrawn between them (the stream status, the pack or the guides
+ * arriving) takes no click, or a tab not yet live (`aria-disabled`, no handler: SHELL-23, 24)
+ * swallows it. The app has no path of its own that leaves a chosen tab for the Map (#562), so a
+ * tab that isn't current after a try is clicked again, within the same deadline, and each lost
+ * click is said on the console so a rate shows. */
 export async function openPanel(page, label, options = {}) {
     const timeoutMs = options.timeoutMs ?? TAB_OPEN_TIMEOUT_MS;
+    const retryMs = options.retryMs ?? CLICK_RETRY_MS;
     const tab = `[data-panel-tab="${idOf(label)}"]`;
-    /* one deadline for the click and the wait, so a tab that never renders fails within timeoutMs */
+    /* one deadline for the clicks and the waits, so a tab that never renders fails within timeoutMs */
     const deadline = Date.now() + timeoutMs;
     const remaining = () => Math.max(1, deadline - Date.now());
     try {
-        await page.click(tab, { timeout: remaining() });
-        await page.waitForSelector(`${tab}[aria-current="page"]`, { timeout: remaining() });
+        for (let lost = 0; ; lost++) {
+            await page.click(tab, { timeout: remaining() });
+            try {
+                await page.waitForSelector(`${tab}[aria-current="page"]`, {
+                    timeout: Math.min(retryMs, remaining()),
+                });
+                return;
+            } catch (cause) {
+                if (!isTimeout(cause) || deadline - Date.now() <= 1) throw cause;
+                console.warn(`  ${label} click didn't take (try ${lost + 1}); clicking again`);
+            }
+        }
     } catch (cause) {
         /* only a timeout means the tab didn't open; anything else (a closed page, a bad selector)
          * is not that story and goes up unchanged */
-        const timedOut =
-            cause instanceof Error &&
-            (cause.name === 'TimeoutError' || cause.message.includes('Timeout'));
-        if (!timedOut) throw cause;
+        if (!isTimeout(cause)) throw cause;
         let message = `${label} tab didn't open`;
         try {
             message = tabFailureMessage(label, await page.evaluate(readTabState));
@@ -86,6 +105,9 @@ export async function openPanel(page, label, options = {}) {
         throw new Error(message, { cause });
     }
 }
+
+const isTimeout = cause =>
+    cause instanceof Error && (cause.name === 'TimeoutError' || cause.message.includes('Timeout'));
 
 /*
  * Runs `visit` on each of the open page's sub-tabs (Missions' Main and Side Quests), with the
