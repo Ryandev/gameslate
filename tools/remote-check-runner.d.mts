@@ -45,6 +45,7 @@ export interface RunnerLayout {
     pids: string;
     pid(runId: string): string;
     cancelled(runId: string): string;
+    lease(runId: string): string;
     log(runId: string): string;
     logs: string;
     headless: string;
