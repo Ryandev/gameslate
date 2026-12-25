@@ -49,6 +49,9 @@ export const ReferenceEntrySchema = z
         /** what it's for, one use a bullet, under the Where, Needs and Reward lines */
         uses: z.array(z.string().min(1)).min(1).optional(),
         rows: z.array(ReferenceRowSchema).optional(),
+        /** the area it lives in, a few words: all a nudge says of a held-back entry, beside its
+         * silhouette (REFMAN-15, sdk 0.37.0) */
+        area: z.string().min(1).max(40).optional(),
         /** the pad the rows' `buttons` are on: drawn first, a line to each use (PADREF-12) */
         pad: PadIdSchema.optional(),
         /** items needed first, shown on the Needs line with their icons and owned state */
