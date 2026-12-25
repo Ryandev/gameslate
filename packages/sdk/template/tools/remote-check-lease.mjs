@@ -5,6 +5,7 @@
  * never touched means no watchdog, and the run stays as it was.
  */
 import fs from 'node:fs';
+import { performance } from 'node:perf_hooks';
 
 export const BEAT_EVERY_MS = 15_000;
 /* six beats missed: a little more patience than the ssh keepalive's 60 s (SSH_OPTIONS) */
@@ -20,31 +21,56 @@ export function beatRun(layout, runId) {
     return { kind: 'beat' };
 }
 
-/** True when the lease exists and was last touched more than the ttl before `wallNow` (ms). */
-export function leaseLapsed(layout, runId, wallNow, ttlMs = LEASE_TTL_MS) {
-    let touched;
-    try {
-        touched = fs.statSync(layout.lease(runId)).mtimeMs;
-    } catch (e) {
-        /* Recovered: no lease is the expected state of a run whose watchdog never beat */
-        if (e?.code === 'ENOENT') return false;
-        throw e;
-    }
-    return wallNow - touched > ttlMs;
+/**
+ * `() => boolean`: true when the lease exists and its file time has not changed for `ttlMs`.
+ * Time is counted on the monotonic clock from the poll that saw the file time last change, so a
+ * step of the PC's wall clock (or a resume) never ends a healthy run; the file time is only
+ * compared with itself. A lease first seen counts from that poll.
+ */
+export function leaseWatcher(
+    layout,
+    runId,
+    { now = () => performance.now(), ttlMs = LEASE_TTL_MS } = {},
+) {
+    let seen;
+    let changedAt = 0;
+    return () => {
+        let touched;
+        try {
+            touched = fs.statSync(layout.lease(runId)).mtimeMs;
+        } catch (e) {
+            /* Recovered: no lease is the expected state of a run whose watchdog never beat */
+            if (e?.code === 'ENOENT') {
+                seen = undefined;
+                return false;
+            }
+            throw e;
+        }
+        if (touched !== seen) {
+            seen = touched;
+            changedAt = now();
+            return false;
+        }
+        return now() - changedAt > ttlMs;
+    };
 }
 
 /**
  * `abandoned` that also turns true, for good, when the run's lease lapses; the log says so once.
- * `now` is the PC's wall clock, the one the lease file's time is on.
+ * `.lapsed()` says whether it was the lease that ended the run (not a closed connection), which
+ * the run's record keeps so the laptop can say so (REMOTE-27).
  */
-export function withLease(abandoned, layout, runId, { log, now = Date.now }) {
+export function withLease(abandoned, layout, runId, { log, now = () => performance.now() }) {
     let lapsed = false;
-    return () => {
+    const watch = leaseWatcher(layout, runId, { now });
+    const check = () => {
         if (abandoned()) return true;
-        if (!lapsed && leaseLapsed(layout, runId, now())) {
+        if (!lapsed && watch()) {
             lapsed = true;
             log('remote check: the laptop stopped sending its lease (gone?): stopping\n');
         }
         return lapsed;
     };
+    check.lapsed = () => lapsed;
+    return check;
 }

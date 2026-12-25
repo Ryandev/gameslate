@@ -6,15 +6,14 @@ export interface LeaseLayout {
     result(runId: string): string;
 }
 export function beatRun(layout: LeaseLayout, runId: string): { kind: 'beat' | 'finished' };
-export function leaseLapsed(
+export function leaseWatcher(
     layout: LeaseLayout,
     runId: string,
-    wallNow: number,
-    ttlMs?: number,
-): boolean;
+    options?: { now?: () => number; ttlMs?: number },
+): () => boolean;
 export function withLease(
     abandoned: () => boolean,
     layout: LeaseLayout,
     runId: string,
     options: { log(line: string): void; now?: () => number },
-): () => boolean;
+): { (): boolean; lapsed(): boolean };

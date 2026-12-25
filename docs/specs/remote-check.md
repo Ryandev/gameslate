@@ -82,9 +82,11 @@ Why: the laptop runs one full check at a time, which held the team to about four
 - **REMOTE-24** A run whose laptop has vanished (power lost, Wi-Fi gone: nothing closes the pipe
   or the ssh channel, so REMOTE-17's cancel can't arrive) ends by itself. The laptop's watchdog
   sends `gs-check beat <run>` every 15 s, which touches the run's lease file
-  (`pids/<run>.lease`); a run whose lease exists and was last touched more than 90 s ago, by the
-  PC's clock, counts as abandoned like a closed connection: the check's process group is
-  stopped and the slot is given back. The runner reads the lease on the same poll as its other
+  (`pids/<run>.lease`); a run whose lease exists and whose file time has not changed for more
+  than 90 s (six beats), counted on the PC's monotonic clock from the poll that saw it change,
+  counts as abandoned like a closed connection: the check's process group is stopped and the
+  slot is given back. A step of the PC's wall clock never ends a run, since the file time is
+  only compared with itself. The runner reads the lease on the same poll as its other
   abandonment checks, with no clock but the one it is given.
 - **REMOTE-25** A run whose lease was never touched is never ended for that: a watchdog that
   failed to start, or a beat that hasn't arrived yet, leaves the run as REMOTE-17 had it. `beat`
@@ -93,6 +95,11 @@ Why: the laptop runs one full check at a time, which held the team to about four
 - **REMOTE-26** The watchdog beats at once and then every 15 s while it waits for `done`, one ssh
   at a time with a time limit, and stops beating when the pipe closes; a beat that fails (no
   link) is only missed, never fatal.
+- **REMOTE-27** A run ended for its lapsed lease records why: `ended: 'lease'` in its result and
+  in the attempt it stopped, never "the laptop closed the connection" (a closed connection is
+  not a lapse). When the laptop comes back, whether its ssh reports the check's own exit status
+  or a lost connection, it reads that record and says the PC heard nothing from this laptop for
+  90 s and the check should be run again, never only "failed (exit 143)".
 
 ## The demo on the PC (#254)
 

@@ -145,6 +145,11 @@ export function remoteCheck(deps) {
         } finally {
             guard.done();
         }
+        if (ran.status !== 0 && endedByLease(deps))
+            return fail(
+                'the PC heard nothing from this laptop for 90 s (asleep or offline?) and stopped ' +
+                    'the check: run it again: nothing committed',
+            );
         if (ran.status === SSH_FAILED)
             return fail(
                 'the connection to the PC failed during the check (ssh exited 255): nothing committed',
@@ -153,6 +158,18 @@ export function remoteCheck(deps) {
             return fail(`the check on the gaming PC failed (${ran.why}): nothing committed`);
         return confirmed(deps, tree);
     };
+}
+
+/* whether the PC's record says it stopped the run for want of this laptop's beats (REMOTE-27) */
+function endedByLease(deps) {
+    const result = deps.ssh(['result', deps.runId], { stream: false });
+    if (result.status !== 0) return false;
+    try {
+        return JSON.parse(result.stdout)?.ended === 'lease';
+    } catch {
+        /* Recovered: no readable record says nothing of a lease, so the failure is reported as it was */
+        return false;
+    }
 }
 
 /* the runner's own record must say this tree passed: an exit 0 alone could be ssh's, not the check's */

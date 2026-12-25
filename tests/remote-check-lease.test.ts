@@ -7,7 +7,7 @@ import {
     BEAT_EVERY_MS,
     LEASE_TTL_MS,
     beatRun,
-    leaseLapsed,
+    leaseWatcher,
     withLease,
 } from '../tools/remote-check-lease.mjs';
 import { parseRunnerArgs, runnerLayout } from '../tools/remote-check-runner.mjs';
@@ -38,25 +38,44 @@ function touchedAt(layout: ReturnType<typeof pc>, at: number) {
 }
 
 describe('the lease on the PC', () => {
-    it('REMOTE-24: a lease touched more than the ttl ago has lapsed, one inside it has not', () => {
+    it('REMOTE-24: a lease whose file time has not changed for the ttl has lapsed, by the monotonic clock', () => {
         const layout = pc();
         touchedAt(layout, 1_000_000);
-        expect(leaseLapsed(layout, RUN, 1_000_000 + LEASE_TTL_MS)).toBe(false);
-        expect(leaseLapsed(layout, RUN, 1_000_000 + LEASE_TTL_MS + 1)).toBe(true);
+        let clock = 5;
+        const lapsed = leaseWatcher(layout, RUN, { now: () => clock });
+        expect(lapsed()).toBe(false);
+        clock += LEASE_TTL_MS;
+        expect(lapsed()).toBe(false);
+        clock += 1;
+        expect(lapsed()).toBe(true);
     });
 
-    it('REMOTE-24: a beat renews it', () => {
+    it('REMOTE-24: a beat, which changes the file time, renews it', () => {
         const layout = pc();
         touchedAt(layout, 1_000_000);
-        const late = 1_000_000 + LEASE_TTL_MS + 5_000;
-        expect(leaseLapsed(layout, RUN, late)).toBe(true);
-        fs.utimesSync(layout.lease(RUN), (late - 1_000) / 1000, (late - 1_000) / 1000);
-        expect(leaseLapsed(layout, RUN, late)).toBe(false);
+        let clock = 0;
+        const lapsed = leaseWatcher(layout, RUN, { now: () => clock });
+        expect(lapsed()).toBe(false);
+        clock += LEASE_TTL_MS - 1_000;
+        touchedAt(layout, 1_015_000);
+        expect(lapsed()).toBe(false);
+        clock += LEASE_TTL_MS - 1_000;
+        expect(lapsed()).toBe(false);
+        clock += 2_000;
+        expect(lapsed()).toBe(true);
+    });
+
+    it('REMOTE-24: a file time far from the PC wall clock (a step) ends nothing by itself', () => {
+        const layout = pc();
+        touchedAt(layout, 1_000);
+        const lapsed = leaseWatcher(layout, RUN, { now: () => 3 });
+        expect(lapsed()).toBe(false);
+        expect(lapsed()).toBe(false);
     });
 
     it('REMOTE-25: a lease never touched never lapses', () => {
         const layout = pc();
-        expect(leaseLapsed(layout, RUN, 9e15)).toBe(false);
+        expect(leaseWatcher(layout, RUN, { now: () => 9e15 })()).toBe(false);
     });
 
     it('REMOTE-25: a beat for a run with a result leaves no lease', () => {
@@ -90,11 +109,24 @@ describe('the lease on the PC', () => {
             now: () => clock,
         });
         expect(abandoned()).toBe(false);
+        expect(abandoned.lapsed()).toBe(false);
         clock += LEASE_TTL_MS + 1;
         expect(abandoned()).toBe(true);
         expect(abandoned()).toBe(true);
+        expect(abandoned.lapsed()).toBe(true);
         expect(said).toHaveLength(1);
         expect(said[0]).toMatch(/laptop/);
+    });
+
+    it('REMOTE-27: a closed connection is not a lapse, so the run is not recorded as lease-ended', () => {
+        const layout = pc();
+        touchedAt(layout, 1_000_000);
+        const abandoned = withLease(() => true, layout, RUN, {
+            log: () => undefined,
+            now: () => 0,
+        });
+        expect(abandoned()).toBe(true);
+        expect(abandoned.lapsed()).toBe(false);
     });
 
     it('REMOTE-24: a closed connection still abandons the run with a fresh lease', () => {
@@ -156,9 +188,13 @@ describe('the watchdog beats', () => {
             beats++;
             return Promise.reject(new Error('no link'));
         }, t);
+        expect(beats).toBe(1);
         await new Promise(resolve => setImmediate(resolve));
         t.ticks[0]?.();
-        expect(beats).toBeGreaterThanOrEqual(1);
+        expect(beats).toBe(2);
+        await new Promise(resolve => setImmediate(resolve));
+        t.ticks[0]?.();
+        expect(beats).toBe(3);
     });
 
     it('REMOTE-26: sendBeat asks the PC for beat <run> over ssh, with a time limit', async () => {

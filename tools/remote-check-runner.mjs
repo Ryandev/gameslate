@@ -36,6 +36,7 @@ import { claimSlot, liveSlots, slotLimit } from './remote-check-slots.mjs';
 import { firstLine, guardForwarded, runDemo, sendShots } from './remote-check-demo.mjs';
 import {
     mtimeOf,
+    makeRunnerFolders,
     prepareWorkdir,
     pruneRunRefs,
     removeWorkdir,
@@ -363,12 +364,13 @@ async function runCheck(layout, args, io) {
  * What `result <run>` answers: the run, its job, the tree it checked, how it ended, and for a demo
  * the lock its stamp holds and the screenshots kept. The laptop stamps only a demo of its tree.
  */
-export function resultRecord(args, { status, tree, attempts, demo, shots }) {
+export function resultRecord(args, { status, tree, attempts, demo, shots, ended }) {
     return JSON.stringify({
         run: args.runId,
         job: args.job,
         tree,
         status,
+        ended,
         attempts: attempts.map(({ status, signal, ended, pausedMs }) => ({
             status,
             signal,
@@ -450,17 +452,7 @@ async function main(argv) {
     }
     const layout = runnerLayout(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
     if (args.kind !== 'run') return answer(layout, args);
-    for (const dir of [
-        layout.results,
-        layout.logs,
-        layout.runs,
-        layout.homes,
-        layout.tmps,
-        layout.sockets,
-        layout.runsPresets,
-        layout.pids,
-    ])
-        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    makeRunnerFolders(layout);
     /* sockets too: one whose runner exited before its cleanup (a bad token, a crash) */
     pruneOld([layout.results, layout.logs, layout.sockets, layout.pids], Date.now());
     const log = fs.openSync(layout.log(args.runId), 'a', 0o600);
@@ -495,7 +487,10 @@ async function main(argv) {
     const started = performance.now();
     const result = await runCheck(layout, args, io);
     const { status } = result;
-    fs.writeFileSync(layout.result(args.runId), resultRecord(args, result), { mode: 0o600 });
+    const ended = abandoned.lapsed() ? 'lease' : undefined;
+    fs.writeFileSync(layout.result(args.runId), resultRecord(args, { ...result, ended }), {
+        mode: 0o600,
+    });
     forgetRun(layout, args.runId);
     io.say(
         `remote check: exited ${status} after ${Math.round((performance.now() - started) / 1000)} s`,

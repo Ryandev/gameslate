@@ -96,6 +96,7 @@ export function resultRecord(
         }[];
         demo?: string;
         shots?: number;
+        ended?: string;
     },
 ): string;
 export function demoOnce(
