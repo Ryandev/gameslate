@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { drawn } from '../tools/ui-check-map-bars-entry.mjs';
 import { STANDALONE_CHECKS } from '../tools/ui-check-standalone.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
@@ -28,4 +29,14 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
     it('DEMO-58: the bars script refuses a stylesheet older than the source', () => {
         expect(read('ui-check-map-bars.mjs')).toContain('older than styles.css');
     });
+});
+
+describe('the Map bars check draws its page offline (#499)', () => {
+    it('DEMO-58: the components it renders get the props they need, a boss bar and a level bar drawn', async () => {
+        const { bars, strip } = await drawn();
+        const page = bars({ floors: true, bosses: 2, level: true });
+        expect(page).toContain('boss-bar');
+        expect(page).toContain('level-bar');
+        expect(strip()).toContain('vitals-strip');
+    }, 60_000);
 });

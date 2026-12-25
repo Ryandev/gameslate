@@ -12,11 +12,10 @@
  * Run `yarn build:web` first, then `node tools/ui-check-map-bars.mjs`.
  */
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { drawn } from './ui-check-map-bars-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
@@ -29,66 +28,6 @@ const WINDOWS = [
 ];
 /* what a bar says may not be cut off, and a rounding of a sub-pixel is not an overlap */
 const SLACK = 0.5;
-
-/* the real components, drawn to markup: two bosses with amounts over 1,000, a level counter pair */
-const ENTRY = `
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MapTopBar } from './packages/web/src/map/MapChrome.tsx';
-import { MapStatusBars } from './packages/web/src/map/MapStatusBars.tsx';
-import { VitalsStrip } from './packages/web/src/widgets/VitalsStrip.tsx';
-import { levelProgressFor } from './packages/web/src/levelProgress.ts';
-
-const catalogue = { levelProgress: { toNext: 'next', step: 'step', level: 'lv' } };
-const boss = (id, label, left, full) => ({ id, label, x: 0, y: 0, z: 0, boss: true, health: { left, full } });
-const bosses = [boss('a', 'Doppleganger10', 8450, 12000), boss('b', 'Slogra', 300, 1200)];
-const gameState = (enemies) => ({ counters: { next: 174, step: 400, lv: 11 }, enemies });
-const noop = () => undefined;
-const floors = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), levelAbove: undefined }));
-
-export function bars(variant) {
-    const state = gameState(variant.bosses === 0 ? [] : variant.bosses === 1 ? bosses.slice(0, 1) : bosses);
-    const p = { catalogue: variant.level ? catalogue : { }, gameState: state, actorNotes: null };
-    return renderToStaticMarkup(
-        <div className="fm-map-panel"><div className="map-stage">
-            <MapTopBar floors={variant.floors ? floors : []} activeFloorId="a" onSelectFloor={noop}
-                noteActive={false} onNote={noop} nudgeActive={false} onNudge={noop}
-                place={{ title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
-                <MapStatusBars p={p} />
-            </MapTopBar>
-        </div></div>,
-    );
-}
-
-export function strip() {
-    const level = levelProgressFor(catalogue, gameState([]));
-    return renderToStaticMarkup(
-        <VitalsStrip vitals={[{ role: 'health', label: 'Health', pct: 85 }, { role: 'magic', label: 'Magic', pct: 100 }]}
-            context="Adult" levelProgress={level} />,
-    );
-}
-`;
-
-async function drawn() {
-    const out = await build({
-        stdin: {
-            contents: ENTRY,
-            resolveDir: ROOT,
-            loader: 'tsx',
-            sourcefile: 'map-bars-entry.tsx',
-        },
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node',
-        jsx: 'automatic',
-        loader: { '.svg': 'dataurl', '.png': 'dataurl' },
-        logLevel: 'silent',
-    });
-    const file = path.join(ROOT, '.harness', 'map-bars-entry.cjs');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, out.outputFiles[0].text);
-    return createRequire(import.meta.url)(file);
-}
 
 /* runs in the page: every rectangle the assertions compare, by name */
 function measure() {
