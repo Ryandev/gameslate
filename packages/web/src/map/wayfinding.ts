@@ -58,9 +58,10 @@ export function wayfinding(deps: WayfindingDeps) {
         const map = deps.locMap;
         if (!map) return;
         const custom = deps.customPinsForLocation.find(cp => cp.id === lm.id);
-        /* this screen has no walk graphs, so a note whose floor is gone goes by the first one */
         const layer = custom
-            ? noteLayer(custom, map.layers, null)
+            ? map.layers.length > 0
+                ? noteLayer(custom, map.layers)
+                : undefined
             : map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
         const target = { landmarkId: lm.id, world: lm.world, label: lm.label, layerId: layer?.id };
         deps.broadcastTrail({

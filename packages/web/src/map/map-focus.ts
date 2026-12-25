@@ -5,7 +5,7 @@ import type {
     MapTrail,
     SpotlightTarget,
 } from '@gameslate/sdk';
-import { effectiveLandmarkKind, guardNotNull } from '@gameslate/sdk';
+import { effectiveLandmarkKind, guardNotNull, selectMapLayer } from '@gameslate/sdk';
 import type { NavMap } from '../nav/navMap.js';
 
 /*
@@ -36,15 +36,15 @@ export function spotlightFocus(
     target: SpotlightTarget,
     activeLayer: MapLayer,
     layers: readonly MapLayer[],
-    notes: { pins: readonly CustomMapPin[]; nav: Pick<NavMap, 'layerAt'> | null },
+    customPins: readonly CustomMapPin[],
 ): FocusPoint | null {
     const matches = (lm: MapLandmark) => !isCalibration(lm) && isTarget(lm, target);
     for (const layer of [activeLayer, ...layers]) {
         const pin = layer.landmarks.find(matches);
         if (pin) return { world: pin.world, layer };
     }
-    const note = notes.pins.find(cp => target.landmarkId === cp.id);
-    return note ? { world: note.world, layer: noteLayer(note, layers, notes.nav) } : null;
+    const note = customPins.find(cp => target.landmarkId === cp.id);
+    return note ? { world: note.world, layer: noteLayer(note, layers) } : null;
 }
 
 /** The trail's last waypoint (its destination), or null for an empty trail. */
@@ -72,20 +72,29 @@ export function waypointLayer(
 }
 
 /**
- * The floor a player's note is on: the one it was saved on while the map still has it; else, by its
- * saved `world`, the floor whose ground is nearest its height there (`waypointLayer`, as for a
- * route's stop); else the map's first floor, never nowhere (MAP-250, MAP-251). The Map's pins,
- * going to a note and wayfinding to one all place it by this (MAP-252); the note itself is never
- * changed, so an older plugin still finds it (MAP-253).
+ * The floor a player's note is on: the one it was saved on while the map still has it; else the
+ * floor `selectMapLayer`, the rule that places the player, gives its saved `world` (by height, then
+ * by priority), so it is never nowhere (MAP-250, MAP-251). The Map's pins, going to a note, wayfinding
+ * and the AI's prompt all place it by this (MAP-252); the note itself is never changed, so an
+ * older plugin still finds it (MAP-253).
  */
 export function noteLayer(
     note: Pick<CustomMapPin, 'layerId' | 'world'>,
     layers: readonly MapLayer[],
-    nav: Pick<NavMap, 'layerAt'> | null,
 ): MapLayer {
-    const first = layers[0];
-    guardNotNull(first, 'the map has no floors');
-    return waypointLayer({ world: note.world, layerId: note.layerId }, layers, first, nav);
+    const saved = layers.find(l => l.id === note.layerId);
+    if (saved) return saved;
+    const [x, y, z] = note.world;
+    /* the rule reads only the floors; no hysteresis with no previous floor */
+    const { layerId } = selectMapLayer(
+        { viewBox: [1, 1], hysteresisMs: 0, layers: [...layers] },
+        { x, y, z, headingDeg: 0 },
+        null,
+        0,
+    );
+    const chosen = layers.find(l => l.id === layerId);
+    guardNotNull(chosen, 'the floor chosen for a note is not on the map');
+    return chosen;
 }
 
 /** The pin on the shown floor that the trail ends at, or null. */

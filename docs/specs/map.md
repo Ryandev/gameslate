@@ -718,7 +718,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 
 ### A note when an update changes the floors (#544)
 
-- **MAP-250** A note whose floor id is no longer on the map is placed by its saved `world` position, on the floor whose ground is nearest its height at that spot: the rule that places a route's stop (`waypointLayer`). A note whose floor still exists stays on it, whatever its height. _(#544)_
-- **MAP-251** A note whose floor is gone, and that no floor's ground holds, goes on the map's first floor, not nowhere. _(#544)_
-- **MAP-252** The Map's pins, going to a note (a spotlight) and wayfinding to a note place it by one function (`noteLayer`), so they agree. _(#544)_
+- **MAP-250** A note whose floor id is no longer on the map is placed by its saved `world` position, on the floor `selectMapLayer` gives that spot (heading 0, no previous floor): the rule that puts the player on a floor, from the floors' own bounds, so it needs no walk graphs and holds in every game. A note whose floor still exists stays on it, whatever its height. _(#544)_
+- **MAP-251** A note whose floor is gone and that no floor's height range holds goes where `selectMapLayer` falls back to, the floor of the lowest `priority`, not nowhere. _(#544)_
+- **MAP-252** The Map's pins, going to a note, wayfinding to it (the floor its route names) and the floor the AI's prompt names for it are one function (`noteLayer`), so they agree. _(#544)_
 - **MAP-253** Placing a note never rewrites it: the saved list keeps its old `layerId`, so the player can go back to an older plugin. _(#544)_
+- **MAP-254** While a note is edited, its preview dot is on the floor the note is placed on (MAP-250), not on no floor; saving it keeps the floor id it has. _(#544)_

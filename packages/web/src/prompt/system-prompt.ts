@@ -239,7 +239,7 @@ function addPlayerNotes(
             const doneKey = makePinKey(cp.locationId, cp.id);
             if (manualDoneForGame?.has(doneKey)) continue;
             if (cp.locationId === state.locationId) {
-                const layerMeta = loc?.map ? noteLayer(cp, loc.map.layers, null) : undefined;
+                const layerMeta = loc?.map ? noteLayer(cp, loc.map.layers) : undefined;
                 /* SPOILERS-36: a note on a floor the Map leaves out doesn't name it */
                 const floor = layerMeta ? floorNameFor(p, layerMeta) : cp.layerId;
                 mapLandmarks.push({

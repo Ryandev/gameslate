@@ -34,12 +34,11 @@ function groupSizes(level: SpoilerLevel): { sizes: number[]; singles: number } {
     const view3d = { layer, vbW: 100, vbH: 100, angles: { yawDeg: 0, pitchDeg: 90 }, pivotY: 0 };
     const seen: { landmarks: readonly MapLandmark[] }[] = [];
     const Probe = () => {
-        const pins = useVisiblePins(
-            props,
-            layer,
-            { view3d, roomPolygons: [], isTiltedOrRotated: false },
-            null,
-        );
+        const pins = useVisiblePins(props, layer, {
+            view3d,
+            roomPolygons: [],
+            isTiltedOrRotated: false,
+        });
         seen.push(pins);
         return null;
     };

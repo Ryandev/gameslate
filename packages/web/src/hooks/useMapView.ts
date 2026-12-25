@@ -177,13 +177,10 @@ export function useFocusOnArrival(
 
     /* Centre on a spotlight from another screen when it arrives */
     useEffect(() => {
-        const { activeLayer, layers, customPinsForLocation, centerCameraOnWorld, spotlight, nav } =
+        const { activeLayer, layers, customPinsForLocation, centerCameraOnWorld, spotlight } =
             focusRef.current;
         const focus = spotlight?.target
-            ? spotlightFocus(spotlight.target, activeLayer, layers, {
-                  pins: customPinsForLocation,
-                  nav,
-              })
+            ? spotlightFocus(spotlight.target, activeLayer, layers, customPinsForLocation)
             : null;
         if (focus) centerCameraOnWorld(focus, SPOTLIGHT_ZOOM);
     }, [spotlight?.seq, focusRef]);
