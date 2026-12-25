@@ -1,0 +1,24 @@
+import { useEffect } from 'react';
+import type { MapPanelProps } from '../map/map-types.js';
+
+/* MAP-311: the Map's Follow, remembered across a visit to another place's map. */
+
+type Memo = NonNullable<MapPanelProps['followMemo']>;
+
+/** Keeps `now` as whether Follow is on, while the player's own place is the one shown. */
+export function useMirrorFollow(p: Pick<MapPanelProps, 'followMemo' | 'viewing'>, follow: boolean) {
+    const memo = p.viewing ? undefined : p.followMemo;
+    useEffect(() => {
+        if (memo) memo.now.current = follow;
+    }, [memo, follow]);
+}
+
+/** On coming back to the player's place: Follow on again, if it was on, once. */
+export function restoreFollow(
+    memo: Memo | undefined,
+    camera: { camRef: { current: { follow: boolean } }; toggleFollow: () => void },
+) {
+    if (!memo?.resume.current) return;
+    memo.resume.current = false;
+    if (!camera.camRef.current.follow) camera.toggleFollow();
+}

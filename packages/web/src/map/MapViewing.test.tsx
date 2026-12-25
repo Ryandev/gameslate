@@ -19,7 +19,7 @@ describe('MapPanel viewing another place', () => {
 
     const viewing = (back: () => void) => ({ hereName: 'Save Room', onBack: back });
 
-    it("MAP-310: says where the player is and offers the way back, under the place's own name", () => {
+    it("MAP-310: offers one way back, named for the player's place, under the place's own name", () => {
         const back = vi.fn();
         const r = render(
             <MapPanel
@@ -27,14 +27,15 @@ describe('MapPanel viewing another place', () => {
             />,
         );
         expect(r.text()).toContain('Alchemy Laboratory');
-        expect(r.text()).toContain("You're in Save Room");
+        expect(r.text()).not.toContain("You're in");
+        expect(r.container.querySelectorAll('.map-viewing')).toHaveLength(1);
         r.click(r.button('Back to Save Room'));
         expect(back).toHaveBeenCalledTimes(1);
     });
 
-    it("MAP-310: a map of the player's own place has no such line", () => {
+    it("MAP-310: a map of the player's own place has no such button", () => {
         const r = render(<MapPanel {...props()} />);
-        expect(r.text()).not.toContain("You're in");
+        expect(r.container.querySelector('.map-viewing')).toBeNull();
     });
 
     it("MAP-311: Follow brings the player's own place back", () => {
@@ -48,5 +49,32 @@ describe('MapPanel viewing another place', () => {
         const r = render(<MapPanel {...props()} />);
         r.click(r.button('Follow'));
         expect(r.container.querySelector('.tool-btn.active')).not.toBeNull();
+    });
+
+    it("MAP-311: remembers whether Follow is on, while the player's own place is shown", () => {
+        const now = { current: false };
+        const r = render(
+            <MapPanel {...props({ followMemo: { now, resume: { current: false } } })} />,
+        );
+        r.click(r.button('Follow'));
+        expect(now.current).toBe(true);
+    });
+
+    it('MAP-311: coming back with Follow on before turns it on again, and once only', () => {
+        const resume = { current: true };
+        const r = render(
+            <MapPanel {...props({ followMemo: { now: { current: false }, resume } })} />,
+        );
+        expect(r.container.querySelector('.tool-btn.active')).not.toBeNull();
+        expect(resume.current).toBe(false);
+    });
+
+    it('MAP-311: coming back with Follow off before leaves it off', () => {
+        const r = render(
+            <MapPanel
+                {...props({ followMemo: { now: { current: false }, resume: { current: false } } })}
+            />,
+        );
+        expect(r.container.querySelector('.tool-btn.active')).toBeNull();
     });
 });

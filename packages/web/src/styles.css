@@ -4603,9 +4603,11 @@ select {
     pointer-events: none;
 }
 
+/* the way back from another place's map: its own button over the dimmed row, so it takes taps */
 .map-viewing {
-    margin-bottom: 0;
+    margin-left: 0;
     pointer-events: auto;
+    background: var(--surface);
 }
 
 .map-level-bar {

@@ -18,6 +18,8 @@ import type { PanelId } from '../settings/appConfig.js';
 export interface ViewedArea {
     gameId: string | null;
     locationId: string;
+    /** whether the Map was following the player when it was left (MAP-311) */
+    wasFollowing: boolean;
 }
 
 export interface ViewedAreaDeps {
@@ -29,6 +31,8 @@ export interface ViewedAreaDeps {
     viewedArea: ViewedArea | null;
     setViewedArea: (area: ViewedArea | null) => void;
     showSpotlight: (target: SpotlightTarget | null) => void;
+    /** told, on the way back, whether to follow the player again */
+    resumeFollow: { current: boolean };
 }
 
 const NO_PLAYER = { current: null };
@@ -37,6 +41,8 @@ const NO_TRAIL: { current: never[] } = { current: [] };
 /** The Map's props for the asked-for area (over the player's own), or null when it shows the player's. */
 export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null {
     const { gameId, gameState, manifest, viewedArea, setViewedArea, showSpotlight } = d;
+    const { resumeFollow } = d;
+    const wasFollowing = viewedArea?.wasFollowing ?? false;
     const id = viewedArea?.gameId === gameId ? viewedArea?.locationId : undefined;
     const area = id !== undefined && id !== gameState?.locationId ? manifest?.locations[id] : null;
     const difficulty = gameState?.difficulty;
@@ -73,12 +79,23 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             viewing: {
                 hereName: d.hereName,
                 onBack: () => {
+                    resumeFollow.current = wasFollowing;
                     setViewedArea(null);
                     showSpotlight(null);
                 },
             },
         };
-    }, [id, area, gameState, objectives, d.hereName, setViewedArea, showSpotlight]);
+    }, [
+        id,
+        area,
+        gameState,
+        objectives,
+        d.hereName,
+        setViewedArea,
+        showSpotlight,
+        resumeFollow,
+        wasFollowing,
+    ]);
 }
 
 /** "Show on map" for a pin of another area: asks for the area, highlights the pin there (no route
@@ -87,11 +104,13 @@ export function showAreaPin(
     d: Pick<ViewedAreaDeps, 'gameId' | 'setViewedArea' | 'showSpotlight'> & {
         setActivePanel: (panel: PanelId) => void;
         broadcastTrail: (trail: MapTrail | null) => void;
+        /** whether the Map is following the player now */
+        followNow: { current: boolean };
     },
     locationId: string,
     lm: MapLandmark,
 ): void {
-    d.setViewedArea({ gameId: d.gameId, locationId });
+    d.setViewedArea({ gameId: d.gameId, locationId, wasFollowing: d.followNow.current });
     d.broadcastTrail(null);
     d.showSpotlight({ landmarkId: lm.id, label: lm.label });
     d.setActivePanel('map');
@@ -109,5 +128,6 @@ export function useViewedAreaOf(
         viewedArea: m.shell.viewedArea,
         setViewedArea: m.shell.setViewedArea,
         showSpotlight: m.live.showSpotlight,
+        resumeFollow: m.shell.followMemo.resume,
     });
 }

@@ -31,9 +31,10 @@ function deps(over: Partial<ViewedAreaDeps> = {}) {
         }),
         manifest,
         hereName: 'Save Room',
-        viewedArea: { gameId: 'g', locationId: 'lab' },
+        viewedArea: { gameId: 'g', locationId: 'lab', wasFollowing: true },
         setViewedArea,
         showSpotlight,
+        resumeFollow: { current: false },
         ...over,
     };
     return { d, setViewedArea, showSpotlight };
@@ -42,10 +43,22 @@ function deps(over: Partial<ViewedAreaDeps> = {}) {
 describe('useViewedArea', () => {
     it.each<[string, Partial<ViewedAreaDeps>]>([
         ['nothing asked for', { viewedArea: null }],
-        ['an area asked for in another game', { viewedArea: { gameId: 'h', locationId: 'lab' } }],
-        ['the area the player is in', { viewedArea: { gameId: 'g', locationId: 'save_room' } }],
-        ['an area with no map', { viewedArea: { gameId: 'g', locationId: 'crypt' } }],
-        ['an area the game lacks', { viewedArea: { gameId: 'g', locationId: 'nowhere' } }],
+        [
+            'an area asked for in another game',
+            { viewedArea: { gameId: 'h', locationId: 'lab', wasFollowing: false } },
+        ],
+        [
+            'the area the player is in',
+            { viewedArea: { gameId: 'g', locationId: 'save_room', wasFollowing: false } },
+        ],
+        [
+            'an area with no map',
+            { viewedArea: { gameId: 'g', locationId: 'crypt', wasFollowing: false } },
+        ],
+        [
+            'an area the game lacks',
+            { viewedArea: { gameId: 'g', locationId: 'nowhere', wasFollowing: false } },
+        ],
     ])("ITEMS-76: leaves the player's own map alone for %s", (_, over) => {
         const { result } = renderHook(() => useViewedArea(deps(over).d));
         expect(result.current).toBeNull();
@@ -71,12 +84,13 @@ describe('useViewedArea', () => {
         expect([v?.activeTrail, v?.customPinsForLocation]).toEqual([null, []]);
     });
 
-    it('MAP-311: the way back forgets the area and clears the highlight', () => {
+    it('MAP-311: the way back forgets the area, clears the highlight and hands back the Follow it found', () => {
         const { d, setViewedArea, showSpotlight } = deps();
         const { result } = renderHook(() => useViewedArea(d));
         result.current?.viewing?.onBack();
         expect(setViewedArea).toHaveBeenCalledWith(null);
         expect(showSpotlight).toHaveBeenCalledWith(null);
+        expect(d.resumeFollow.current).toBe(true);
     });
 });
 
@@ -85,8 +99,16 @@ describe('showAreaPin', () => {
         const { d, setViewedArea, showSpotlight } = deps();
         const setActivePanel = vi.fn();
         const broadcastTrail = vi.fn();
-        showAreaPin({ ...d, setActivePanel, broadcastTrail }, 'lab', lab);
-        expect(setViewedArea).toHaveBeenCalledWith({ gameId: 'g', locationId: 'lab' });
+        showAreaPin(
+            { ...d, setActivePanel, broadcastTrail, followNow: { current: true } },
+            'lab',
+            lab,
+        );
+        expect(setViewedArea).toHaveBeenCalledWith({
+            gameId: 'g',
+            locationId: 'lab',
+            wasFollowing: true,
+        });
         expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest', label: 'lab chest' });
         expect(setActivePanel).toHaveBeenCalledWith('map');
         expect(broadcastTrail).toHaveBeenCalledWith(null);

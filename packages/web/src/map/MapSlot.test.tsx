@@ -432,7 +432,12 @@ describe('MapSlot', () => {
             actorNotes: undefined,
             collectibleLoad: { status: 'idle', bySet: {} },
             manifest: null,
-            shell: { cellFocus: null, leaveCellFocus: noop, markCellFocusApplied: noop },
+            shell: {
+                followMemo: { now: { current: false }, resume: { current: false } },
+                cellFocus: null,
+                leaveCellFocus: noop,
+                markCellFocusApplied: noop,
+            },
             spoilers: { scope: scopeAt('left', { state: gameState, catalogue: pack.catalogue }) },
         } as unknown as AppModel;
         const r = render(

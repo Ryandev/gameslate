@@ -32,6 +32,8 @@ export function useShellState() {
     }, [showGlobalSettings]);
     /* ITEMS-76: the area the Map was opened on without the player being in it; kept until they leave it */
     const [viewedArea, setViewedArea] = useState<ViewedArea | null>(null);
+    /* MAP-311: whether the Map follows the player now, and whether to again on coming back */
+    const followMemo = useRef({ now: { current: false }, resume: { current: false } });
     const [collectSheet, setCollectSheet] = useState<string | null>(null);
     const [missionsSubTab, setMissionsSubTab] = useState<'main' | 'side'>('main');
     const [cellFocus, setCellFocus] = useState<PlacedCellFocus | null>(null);
@@ -72,6 +74,7 @@ export function useShellState() {
         openPlugin,
         viewedArea,
         setViewedArea,
+        followMemo: followMemo.current,
         collectSheet,
         setCollectSheet,
         missionsSubTab,

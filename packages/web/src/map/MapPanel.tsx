@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { routeDestination, waypointLayer } from './map-focus.js';
+import { restoreFollow, useMirrorFollow } from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
@@ -105,7 +106,9 @@ export function MapPanel(p: MapPanelProps) {
         layer.setManualLayerId(null);
         pop.closeAll();
         v.resetForNewPlace();
+        restoreFollow(p.followMemo, camera);
     });
+    useMirrorFollow(p, v.hudState.follow);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
     useMapCellFocus(p, layer, v);

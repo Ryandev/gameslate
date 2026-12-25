@@ -28,6 +28,7 @@ export function guideFor(m: AppModel): GuideContext {
                     showSpotlight: m.live.showSpotlight,
                     broadcastTrail: m.live.broadcastTrail,
                     setActivePanel: m.setActivePanel,
+                    followNow: m.shell.followMemo.now,
                 },
                 locationId,
                 lm,

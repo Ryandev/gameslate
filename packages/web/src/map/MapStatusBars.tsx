@@ -18,14 +18,15 @@ export function MapStatusBars({
     if (!level && !viewing) return null;
     return (
         <div className="map-status-bars">
-            {/* MAP-310: a place the player isn't in says where they are, and the way back */}
+            {/* MAP-310: a place the player isn't in has one control, the way back, named for theirs */}
             {viewing && (
-                <div className="map-nav-problem map-viewing" role="status">
-                    You're in {viewing.hereName}
-                    <button type="button" className="map-nav-retry" onClick={viewing.onBack}>
-                        Back to {viewing.hereName}
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    className="map-nav-retry map-viewing"
+                    onClick={viewing.onBack}
+                >
+                    Back to {viewing.hereName}
+                </button>
             )}
             {level && <LevelBar progress={level} className="map-level-bar" />}
         </div>
