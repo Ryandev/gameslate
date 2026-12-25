@@ -36,6 +36,20 @@ export function measureBox() {
         })),
         words: [...box.querySelectorAll('.pad-use-when, .pad-use-text, .pad-use-detail')].map(ink),
         arrows: box.querySelectorAll('.oca-note').length,
+        /* the left column stays in its column: nothing runs under the move's words (PADREF-63) */
+        columns: [...box.querySelectorAll('.pad-use')].map(u => {
+            const left = u.querySelector('.pad-use-when').getBoundingClientRect();
+            const right = u.querySelector('.pad-use-what').getBoundingClientRect();
+            const cell = u.querySelector('.pad-use-when');
+            return {
+                name: u.querySelector('.pad-use-text')?.textContent ?? '',
+                gap: right.left - left.right,
+                spills: cell.scrollWidth > cell.clientWidth + 1,
+                over: [...cell.querySelectorAll('.oca-note, .pad-glyph')].some(
+                    el => el.getBoundingClientRect().right > right.left + 0.5,
+                ),
+            };
+        }),
         /* the left column: pictures and a caption, never a button's name (PADREF-56) */
         /* the words only: a button's own letter is part of its picture */
         cells: [...box.querySelectorAll('.pad-use-when')].map(c => {
@@ -76,6 +90,9 @@ export function boxProblems(m) {
         if (/Cross|Circle|Square|Triangle|D-pad|L1|R1/i.test(c.replace(/[+/]/g, '')))
             problems.push(`a button's name in words in the box: "${c}"`);
     problems.push(...shoulderProblems(m.shoulders));
+    for (const c of m.columns)
+        if (c.over || c.spills)
+            problems.push(`the left column of "${c.name}" runs under its words`);
     if (/>wolf</.test(m.html)) problems.push('a hidden relic is printed as its id');
     return problems;
 }
@@ -85,21 +102,42 @@ export function measureGlyphs() {
     return [...document.querySelectorAll('.pad-row-glyph .pad-glyph')].map(svg => {
         const vb = svg.viewBox.baseVal;
         const b = svg.getBBox();
-        return { vb: [vb.x, vb.y, vb.width, vb.height], bb: [b.x, b.y, b.width, b.height] };
+        const box = el => {
+            const r = el?.getBBox();
+            return r ? [r.x, r.y, r.width, r.height] : null;
+        };
+        return {
+            vb: [vb.x, vb.y, vb.width, vb.height],
+            bb: [b.x, b.y, b.width, b.height],
+            letter: box(svg.querySelector('.pad-k-letter')),
+            outline: box(svg.querySelector('.pad-k-outline')),
+        };
     });
 }
 
 /** A glyph cut off: its shapes reach outside its frame (a shoulder button's, 2026-12-25). */
 export function glyphProblems(glyphs) {
-    return glyphs.flatMap(({ vb, bb }, i) =>
-        bb[0] < vb[0] - 0.5 ||
-        bb[1] < vb[1] - 0.5 ||
-        bb[0] + bb[2] > vb[0] + vb[2] + 0.5 ||
-        bb[1] + bb[3] > vb[1] + vb[3] + 0.5
-            ? [`the picture in row ${i + 1} is cut off`]
-            : [],
+    return glyphs.flatMap(({ vb, bb, letter, outline }, i) =>
+        (letter && outline && !inside(letter, outline)
+            ? [`the letter in row ${i + 1}'s picture sticks out of its outline`]
+            : []
+        ).concat(
+            bb[0] < vb[0] - 0.5 ||
+                bb[1] < vb[1] - 0.5 ||
+                bb[0] + bb[2] > vb[0] + vb[2] + 0.5 ||
+                bb[1] + bb[3] > vb[1] + vb[3] + 0.5
+                ? [`the picture in row ${i + 1} is cut off`]
+                : [],
+        ),
     );
 }
+
+/** Whether box `a` lies inside box `b` ([x, y, w, h]), within half a unit. */
+const inside = (a, b) =>
+    a[0] >= b[0] - 0.5 &&
+    a[1] >= b[1] - 0.5 &&
+    a[0] + a[2] <= b[0] + b[2] + 0.5 &&
+    a[1] + a[3] <= b[1] + b[3] + 0.5;
 
 /** The shoulders as drawn: the second row first (behind), every one opaque, the edge not stroked. */
 export function shoulderProblems(shoulders) {

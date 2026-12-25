@@ -27,6 +27,13 @@ const MOVES: ReferenceEntry = ReferenceEntrySchema.parse({
         row('Super jump', ['Cross'], { sequence: ['down', 'up'] }),
         row('Lean', ['Cross'], { with: ['dpad'] }),
         row('Throw', ['Square', 'Circle'], { with: ['dpad'], withDirection: 'up' }),
+        row('Break free', ['Cross'], { when: ['tapped fast'] }),
+        row('Run', ['dpad'], { when: ['tapped twice', 'held'] }),
+        row('Walk', ['dpad']),
+        row('Wing smash', ['Cross'], {
+            when: ['held'],
+            sequence: ['up', 'right', 'down', 'left', 'forward', 'back', 'up-forward', 'down-back'],
+        }),
     ],
 });
 
@@ -158,5 +165,50 @@ describe('PADREF-59: the second-row shoulders are behind the first, their bottom
         expect(edge?.getAttribute('d')).not.toMatch(/Z\s*$/i);
         const fill = svg()?.querySelector('[data-button="L2"] .pad-k-outline.is-fill');
         expect(fill?.getAttribute('d')).toMatch(/Z\s*$/i);
+    });
+});
+
+describe('PADREF-61: captions say only what is true', () => {
+    it('does not say single tap beside tapped fast, which is the tap word already', () => {
+        expect(caption(cell(open(), 'Break free'))).toBe('tapped fast');
+    });
+
+    it('says double tap and hold for a double-tapped, held direction', () => {
+        const r = open('dpad');
+        expect(caption(cell(r, 'Run'))).toBe('double tap, hold');
+        expect(pictures(cell(r, 'Run'))).toBe(2);
+    });
+
+    it('gives no tap word to a direction input (D-pad, stick): it is never tapped', () => {
+        expect(caption(cell(open('dpad'), 'Walk'))).toBeNull();
+    });
+});
+
+describe('PADREF-62: the cell is spoken in full, motions and directions too', () => {
+    const spoken = (label: string, button = 'Cross') =>
+        cell(open(button), label).getAttribute('aria-label');
+
+    it('names the motion, then the press', () => {
+        expect(spoken('Super jump')).toBe('Down, up, then Cross');
+    });
+
+    it('names the held direction, the repeat, the hold and the air', () => {
+        expect(spoken('Drop')).toBe('Cross plus D-pad down');
+        expect(spoken('Kick')).toBe('Cross plus D-pad down, in the air');
+        expect(spoken('Jump again')).toBe('Cross twice, in the air');
+        expect(spoken('Jump higher')).toBe('Cross, hold');
+        expect(spoken('Jump')).toBe('Cross, single tap');
+    });
+
+    it('names a diagonal as its two ways', () => {
+        expect(spoken('Wing smash')).toContain('up and forward, down and back, then Cross');
+    });
+});
+
+describe('PADREF-63: a long motion wraps inside its cell', () => {
+    it('lets the arrows wrap rather than run on, and the cell shrink to its column', () => {
+        const c = cell(open(), 'Wing smash');
+        expect(c.querySelectorAll('.oca-note').length).toBe(8);
+        expect(c.className).toContain('pad-use-when');
     });
 });

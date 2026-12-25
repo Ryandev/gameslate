@@ -105,6 +105,13 @@ export function PadDrawing({ pad, layout, doing, lit, litLabels, tappable, onTap
             </g>
             {layout.labels.map(l => (
                 <polyline
+                    key={`halo-${l.key}`}
+                    className="pad-halo"
+                    points={l.line.map(([x, y]) => `${x},${y}`).join(' ')}
+                />
+            ))}
+            {layout.labels.map(l => (
+                <polyline
                     key={l.key}
                     data-line={l.key}
                     className={classes(

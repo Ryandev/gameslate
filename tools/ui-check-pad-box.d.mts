@@ -7,6 +7,7 @@ export interface BoxMeasure {
     chips: (BoxInk & { text: string | null })[];
     words: BoxInk[];
     arrows: number;
+    columns: { name: string; gap: number; spills: boolean; over: boolean }[];
     cells: (string | null)[];
     shoulders: Shoulder[];
     right: number;
@@ -19,6 +20,8 @@ export function boxProblems(m: BoxMeasure): string[];
 export interface GlyphMeasure {
     vb: number[];
     bb: number[];
+    letter?: number[] | null;
+    outline?: number[] | null;
 }
 export function measureGlyphs(): GlyphMeasure[];
 export function glyphProblems(glyphs: GlyphMeasure[]): string[];

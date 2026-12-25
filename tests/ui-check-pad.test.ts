@@ -32,6 +32,26 @@ describe('PADREF-31: padUnseen (a pad-bearing pack that drew none fails the run)
     });
 });
 
+describe('PADREF-64: a line must show where it crosses the dark pad', () => {
+    const body = 'rgb(39, 40, 34)';
+    const ink = { line: 'rgb(26, 23, 18)', body };
+
+    it('names a dark line on the dark pad with no halo, passes it with a light one', () => {
+        const bare = { ...base, lineInk: { ...ink, halo: 'rgba(0, 0, 0, 0)' } };
+        expect(padPageProblems(bare).join('|')).toContain('vanishes');
+        const lit = { ...base, lineInk: { ...ink, halo: 'rgb(240, 240, 240)' } };
+        expect(padPageProblems(lit)).toEqual([]);
+    });
+
+    it('passes a gold line on the dark card without a halo', () => {
+        const gold = {
+            ...base,
+            lineInk: { line: 'rgb(200, 162, 74)', halo: 'rgba(0, 0, 0, 0)', body },
+        };
+        expect(padPageProblems(gold)).toEqual([]);
+    });
+});
+
 describe('PADREF-49: text on a pale page', () => {
     const dark = 'rgb(236, 235, 228)';
     const pale = ['rgb(182, 187, 234)', 'rgb(160, 138, 88)'];

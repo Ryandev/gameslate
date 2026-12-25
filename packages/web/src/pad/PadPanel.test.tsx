@@ -316,6 +316,20 @@ describe('PADREF-60: a tap on another label of the open group moves on, it does 
     });
 });
 
+describe('PADREF-64: each line has a halo, so it shows where it crosses the dark pad', () => {
+    it('draws one halo under every line, over the same points', () => {
+        const r = board();
+        const lines = [...r.container.querySelectorAll('.pad-line')];
+        const halos = [...r.container.querySelectorAll('.pad-halo')];
+        expect(lines.length).toBeGreaterThan(0);
+        expect(halos.map(h => h.getAttribute('points'))).toEqual(
+            lines.map(l => l.getAttribute('points')),
+        );
+        for (const [i, l] of lines.entries())
+            expect(Boolean((halos[i]?.compareDocumentPosition(l) ?? 0) & 4)).toBe(true);
+    });
+});
+
 describe('PADREF-18: no pad, nothing drawn', () => {
     it('a section naming no pad draws nothing', () => {
         const r = board(MOVES, { pad: undefined });

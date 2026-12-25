@@ -207,3 +207,20 @@ views), so a manual's Controls page embeds it as it is.
   all open the group). A tap on a label closes the box only when that same label (or pad area) was
   the last tapped; a tap on another label of the open group keeps it open and moves on. The demo
   check taps every label in turn and expects a box after each.
+
+## Moves, wrapped and spoken; lines and pictures (#540)
+
+- **PADREF-61** The caption says only what is true: "single tap" only for a plain press of a button
+  that is tapped (not a D-pad or stick: leaned on), never beside "tapped fast" (its own word) or a
+  held button or a motion; a double-tapped, held press says "double tap, hold".
+- **PADREF-62** The cell's spoken name has all the picture says: the motion, the press and "twice",
+  what is held and its direction, the caption: "Down, up, then Cross", "Cross plus D-pad down, in
+  the air", "Cross twice, in the air".
+- **PADREF-63** A motion of the longest a pack may write (8 steps) wraps inside the left column and
+  never runs under the move's name, nor does a "+" end a line with its arrow on the next. Checked
+  on the built page at a phone's width.
+- **PADREF-64** Each line has a halo of the paper's colour under it on a pale page, so a dark line
+  shows where it crosses the dark pad: 3:1 against the pad on its own or through its halo.
+- **PADREF-65** The letter on a small button picture (L1, R1) sits inside its outline: a picture's
+  letter grows at most one and a half times to reach a legible size. A diagonal arrow has a shaft, so
+  its corner is plain. The words beside the pad sit on a panel their own size, not their box's.

@@ -16,6 +16,7 @@ export function padPageProblems(m: {
     faded: { fg: string; bg: string | string[] } | null;
     lit?: { fg: string; bg: string | string[] } | null;
     letters?: { what: string; fg: string; bg: string }[];
+    lineInk?: { line: string; halo: string; body: string } | null;
     inks?: { what: string; fg: string; bg: string | string[] }[];
 }): string[];
 export function padUnseen(
@@ -25,3 +26,6 @@ export function padUnseen(
 ): string[];
 export const PAD_DEMO_GAMES: string[];
 export function padMissed(onlyGames: string | undefined): string[];
+export function measurePad(index: number): unknown;
+export function measurePadInks(index: number): unknown;
+export function measureWholePad(page: unknown, index: number): Promise<unknown>;

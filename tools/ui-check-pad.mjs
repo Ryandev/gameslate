@@ -13,6 +13,7 @@ import { openPanel } from './ui-check-nav.mjs';
 const TAP_MIN = 44;
 const TEXT_MIN = 14;
 const TEXT_CONTRAST = 4.5;
+const LINE_CONTRAST = 3;
 const SIZES = [
     ['iPad', IPAD_LANDSCAPE],
     ['360 px phone', { width: 360, height: 800 }],
@@ -90,6 +91,17 @@ function lineProblems(m) {
 /** The least contrast of `fg` on a background, or on each stop of a gradient one. */
 const worst = (fg, bg) => Math.min(...[bg].flat().map(b => contrast(fg, b)));
 
+/** A line that vanishes where it crosses the dark pad: no 3:1 on its own or through its halo. */
+function lineInkProblems(l) {
+    if (!l || contrast(l.line, l.body) >= LINE_CONTRAST) return [];
+    const halo = l.halo !== 'rgba(0, 0, 0, 0)' && l.halo !== 'none';
+    const shown =
+        halo &&
+        contrast(l.halo, l.body) >= LINE_CONTRAST &&
+        contrast(l.line, l.halo) >= LINE_CONTRAST;
+    return shown ? [] : ['a line vanishes where it crosses the pad: no halo to show it'];
+}
+
 /** What is wrong with the sizes and inks: taps under 44 px, text under 14 px, labels under 4.5:1. */
 function sizeProblems(m) {
     const problems = [];
@@ -105,6 +117,7 @@ function sizeProblems(m) {
                 );
     for (const t of m.text)
         if (t < TEXT_MIN - 0.01) problems.push(`text of ${t.toFixed(1)} px (under ${TEXT_MIN})`);
+    problems.push(...lineInkProblems(m.lineInk));
     for (const [what, pair] of [
         ['faded', m.faded],
         ['lit', m.lit],
@@ -146,25 +159,6 @@ export function measurePad(index) {
     const words = [
         ...board.querySelectorAll('.pad-label, .pad-label *, .pad-row, .pad-row *, .pad-box *'),
     ];
-    const faded = board.querySelector('.pad-label.is-faded, .pad-row.is-faded');
-    const lit = board.querySelector(
-        '.pad-label.is-lit .pad-label-name, .pad-row.is-lit .pad-label-name',
-    );
-    /* the colours behind an element: the first solid one, or a gradient page's stops (the worst
-     * of them is measured); a tint (alpha under 1) is no card, the colour behind it is */
-    const backdrop = el => {
-        for (let n = el; n; n = n.parentElement) {
-            const st = window.getComputedStyle(n);
-            const stops = st.backgroundImage.match(/(?:rgba?|color)\([^)]*\)/g);
-            if (stops) return stops;
-            const c = st.backgroundColor;
-            const alpha =
-                /^rgba\(.*,\s*([\d.]+)\)$/.exec(c)?.[1] ?? /\/\s*([\d.]+)\)$/.exec(c)?.[1];
-            if (c && c !== 'transparent' && (alpha === undefined || Number(alpha) >= 0.99))
-                return [c];
-        }
-        return ['rgb(0, 0, 0)'];
-    };
     return {
         drawing: box(svg.querySelector(':scope > g')),
         labels: [...board.querySelectorAll('.pad-label')].map(box),
@@ -191,6 +185,46 @@ export function measurePad(index) {
             key: b.dataset.button,
             box: box(b),
         })),
+    };
+}
+
+/** Measured in the page: the inks of the first pad (words, letters, lines), as padPageProblems takes them. */
+export function measurePadInks(index) {
+    const board = document.querySelectorAll('.pad-board')[index];
+    if (!board) return null;
+    const svg = board.querySelector('.pad-svg');
+    const faded = board.querySelector('.pad-label.is-faded, .pad-row.is-faded');
+    const lit = board.querySelector(
+        '.pad-label.is-lit .pad-label-name, .pad-row.is-lit .pad-label-name',
+    );
+    /* the colours behind an element: the first solid one, or a gradient page's stops (the worst
+     * of them is measured); a tint (alpha under 1) is no card, the colour behind it is */
+    const backdrop = el => {
+        for (let n = el; n; n = n.parentElement) {
+            const st = window.getComputedStyle(n);
+            const stops = st.backgroundImage.match(/(?:rgba?|color)\([^)]*\)/g);
+            if (stops) return stops;
+            const c = st.backgroundColor;
+            const alpha =
+                /^rgba\(.*,\s*([\d.]+)\)$/.exec(c)?.[1] ?? /\/\s*([\d.]+)\)$/.exec(c)?.[1];
+            if (c && c !== 'transparent' && (alpha === undefined || Number(alpha) >= 0.99))
+                return [c];
+        }
+        return ['rgb(0, 0, 0)'];
+    };
+    return {
+        /* a line shows where it crosses the dark pad: on its own, or through its halo */
+        lineInk: (() => {
+            const line = svg.querySelector('.pad-line');
+            const halo = svg.querySelector('.pad-halo');
+            if (!line || !halo) return null;
+            const st = e => window.getComputedStyle(e);
+            return {
+                line: st(line).stroke,
+                halo: st(halo).stroke,
+                body: st(svg.querySelector('.pad-body')).fill,
+            };
+        })(),
         inks: [...board.querySelectorAll('.pad-label-name, .pad-label-text, .pad-label-more')].map(
             el => ({
                 what: el.className,
@@ -207,12 +241,24 @@ export function measurePad(index) {
             const bg = own.map(f).find(c => c !== 'none') ?? f(svg.querySelector('.pad-body'));
             return { what: `letter ${t.textContent}`, fg: f(t), bg };
         }),
-        faded: faded ? { fg: window.getComputedStyle(faded).color, bg: backdrop(faded) } : null,
+        faded: faded
+            ? {
+                  fg: window.getComputedStyle(faded).color,
+                  /* a label's panel is its words' own */
+                  bg: backdrop(faded.querySelector('.pad-label-words') ?? faded),
+              }
+            : null,
         /* the lit label's own tint is under 16% of the accent: measured on the card behind it */
         lit: lit
             ? { fg: window.getComputedStyle(lit).color, bg: backdrop(lit.parentElement) }
             : null,
     };
+}
+
+/** The whole measure of a pad on a page: its shapes and its inks. */
+export async function measureWholePad(page, index) {
+    const shapes = await page.evaluate(measurePad, index);
+    return shapes && { ...shapes, ...(await page.evaluate(measurePadInks, index)) };
 }
 
 /* the games whose pages drew a pad at least once this run */
@@ -254,7 +300,7 @@ async function checkBoard(page, i, { game, engine, size, expect }) {
         const open = await board.locator('.pad-box').count();
         expect(game, open === 1, `${engine} ${size}: pad ${i + 1} tap ${t + 1}: no box`);
         /* at 360 px no line is drawn: crossing is not measured there, only text and taps */
-        const m = await page.evaluate(measurePad, i);
+        const m = await measureWholePad(page, i);
         for (const p of padPageProblems(m))
             expect(game, false, `${engine} ${size} pad ${i + 1}: ${p}`);
     }

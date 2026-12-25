@@ -31,10 +31,14 @@ export function PadShapeEl({
     shape,
     scale,
     behind = false,
+    grow = Infinity,
 }: {
     shape: PadShape;
     scale: number;
     behind?: boolean;
+    /** the most a letter is grown by to reach TEXT_MIN px: a small picture's letter stays inside
+     * its outline (PADREF-65); none given, as much as it takes */
+    grow?: number;
 }) {
     const cls = `pad-k-${shape.kind}`;
     const attrs = reactAttrs(shape.attrs);
@@ -55,7 +59,11 @@ export function PadShapeEl({
         case 'text': {
             const size = Number(attrs.fontSize ?? TEXT_MIN);
             return (
-                <text className={cls} {...attrs} fontSize={Math.max(size, TEXT_MIN / scale)}>
+                <text
+                    className={cls}
+                    {...attrs}
+                    fontSize={Math.min(Math.max(size, TEXT_MIN / scale), size * grow)}
+                >
                     {shape.text}
                 </text>
             );
@@ -64,6 +72,8 @@ export function PadShapeEl({
 }
 
 const MARGIN = 6;
+/** a letter on a small picture grows by 1.5 at most: more and it sticks out of the outline */
+const GLYPH_GROW = 1.5;
 
 /** A button's own shapes, small, to lead its row or its box: its letter or shape, never decor.
  * Framed on where the shapes are drawn: a shoulder button's shape lies off its tap area, so the
@@ -95,7 +105,7 @@ export function PadGlyph({ button, px = 32 }: { button: PadButton; px?: number }
         >
             <g ref={shapes}>
                 {button.shapes.map((s, i) => (
-                    <PadShapeEl key={i} shape={s} scale={px / h} />
+                    <PadShapeEl key={i} shape={s} scale={px / h} grow={GLYPH_GROW} />
                 ))}
             </g>
         </svg>

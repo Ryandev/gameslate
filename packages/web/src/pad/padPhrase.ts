@@ -45,22 +45,52 @@ export function conditionOf(pad: PadId, use: PadUse): string {
 /** The button(s) of the press itself, which a motion leads up to (PADREF-44). */
 export const pressOf = (pad: PadId, use: PadUse): string => namesOf(pad, use.buttons).join(' or ');
 
+/** Buttons that are leaned on, not tapped: no "single tap" beside them (PADREF-61). */
+const DIRECTIONAL = ['dpad', 'stick', 'cstick'];
+
 /** How the press is made, in a few small words under its picture: "single tap" for a plain press,
- * "hold", "double tap", then the row's other words ("in the air"). A press with a held button or a
- * motion has no tap word: its picture says it (PADREF-57). */
+ * "double tap", "hold", then the row's other words ("in the air"). A press with a held button, a
+ * motion or a direction input has no tap word of its own, and "tapped fast" is its own (PADREF-57,
+ * PADREF-61). No game's name is in these words. */
 export function captionOf(use: PadUse): string | null {
     const when = use.when ?? [];
     const double = when.includes('pressed again') || when.includes('tapped twice');
-    const tap = when.includes('held')
-        ? 'hold'
-        : double
-          ? 'double tap'
-          : use.with.length === 0 && use.sequence === undefined
-            ? 'single tap'
-            : null;
+    const held = when.includes('held');
+    const plain =
+        !double &&
+        !held &&
+        !when.includes('tapped fast') &&
+        use.with.length === 0 &&
+        use.sequence === undefined &&
+        !use.buttons.every(b => DIRECTIONAL.includes(b));
     const rest = when.filter(w => w !== 'held' && w !== 'pressed again' && w !== 'tapped twice');
-    const words = [...(tap === null ? [] : [tap]), ...rest];
+    const words = [
+        ...(double ? ['double tap'] : []),
+        ...(held ? ['hold'] : []),
+        ...(plain ? ['single tap'] : []),
+        ...rest,
+    ];
     return words.length === 0 ? null : words.join(', ');
+}
+
+const sayDirection = (d: string) => d.replace(/-/g, ' and ');
+
+/** The cell as a screen reader hears it: the motion, the press, what is held and which way, then
+ * the caption's words ("Down, up, then Cross", "Cross twice, in the air", PADREF-62). */
+export function spokenOf(pad: PadId, use: PadUse): string {
+    const motion = (use.sequence ?? []).map(sayDirection);
+    const press = `${namesOf(pad, use.buttons).join(' or ')}${pressedTwice(use) ? ' twice' : ''}`;
+    const held = namesOf(pad, use.with).map(n =>
+        n === 'D-pad' && use.withDirection !== undefined
+            ? `${n} ${sayDirection(use.withDirection)}`
+            : n,
+    );
+    const lead = motion.length > 0 ? `${motion.join(', ')}, then ${press}` : press;
+    const caption = (captionOf(use) ?? '').split(', ').filter(w => w !== '' && w !== 'double tap');
+    const text = [held.length > 0 ? `${lead} plus ${held.join(' and ')}` : lead, ...caption].join(
+        ', ',
+    );
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Whether the press is made twice (a second press, a double tap). */

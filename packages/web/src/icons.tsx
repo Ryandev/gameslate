@@ -258,7 +258,15 @@ export function IconNoteBadge({ note, size = 18 }: { note: IconNote; size?: numb
                     aria-hidden="true"
                     style={{ transform: `rotate(${facing.turn}deg)` }}
                 >
-                    <polygon points="8,6 18,12 8,18" />
+                    {/* an arrow with a shaft: a diagonal shows which corner it means */}
+                    <path
+                        d="M4 12h14M12 5.5l6.5 6.5-6.5 6.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    />
                 </svg>
             </span>
         );

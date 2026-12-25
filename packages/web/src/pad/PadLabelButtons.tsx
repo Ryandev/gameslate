@@ -49,7 +49,9 @@ export function PadLabelButton({ label, place, state, onTap }: Props & { place: 
             aria-label={spoken(label)}
             onClick={onTap}
         >
-            <Words label={label} />
+            <span className="pad-label-words">
+                <Words label={label} />
+            </span>
         </button>
     );
 }

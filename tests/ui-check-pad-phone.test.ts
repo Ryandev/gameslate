@@ -17,6 +17,7 @@ const clean: BoxMeasure = {
     words: [ink],
     arrows: 2,
     cells: ['single tap'],
+    columns: [],
     shoulders: [],
     right: 380,
     viewport: 390,
@@ -43,6 +44,22 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         expect(glyphProblems([{ vb: [88, -26, 68, 68], bb: [66, 2, 58, 32] }])[0]).toContain(
             'cut off',
         );
+    });
+
+    it('PADREF-63: names a left column that runs under its words', () => {
+        const col = { name: 'Wing Smash', gap: -40, spills: false, over: true };
+        expect(boxProblems({ ...clean, columns: [col] }).join('|')).toContain('runs under');
+        expect(boxProblems({ ...clean, columns: [{ ...col, over: false, gap: 8 }] })).toEqual([]);
+    });
+
+    it('PADREF-65: names a letter that sticks out of its outline', () => {
+        const g = { vb: [0, 0, 80, 60], bb: [2, 2, 70, 50] };
+        expect(
+            glyphProblems([{ ...g, letter: [20, 10, 30, 20], outline: [4, 8, 60, 40] }]),
+        ).toEqual([]);
+        expect(
+            glyphProblems([{ ...g, letter: [20, 2, 30, 24], outline: [4, 8, 60, 40] }]).join('|'),
+        ).toContain('sticks out');
     });
 
     it('PADREF-56: names a button written out in the box', () => {

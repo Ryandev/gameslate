@@ -24,6 +24,11 @@ const entries = [
         row('Jump', ['Cross']),
         row('Jump again', ['Cross'], { when: ['pressed again', 'in the air'], needs: ['leap'] }),
         row('Jump higher', ['Cross'], { when: ['held'] }),
+        /* the longest motion a pack may write: eight steps (ROW_SEQUENCE_MAX) */
+        row('Wing Smash: roll, then let go', ['Cross'], {
+            when: ['held'],
+            sequence: ['up', 'right', 'down', 'left', 'up-forward', 'down-forward', 'back', 'forward'],
+        }),
         row('Drop through a floor', ['Cross'], { with: ['dpad'], withDirection: 'down' }),
         row('Flying kick', ['Cross'], { with: ['dpad'], withDirection: 'down', when: ['in the air'] }),
         row('Throw', ['Square', 'Circle'], { with: ['dpad'], withDirection: 'up' }),

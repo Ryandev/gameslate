@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { boxProblems, glyphProblems, measureBox, measureGlyphs } from './ui-check-pad-box.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
-import { measurePad, padPageProblems } from './ui-check-pad.mjs';
+import { measureWholePad, padPageProblems } from './ui-check-pad.mjs';
 import { bundle } from './ui-check-pad-phone-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +49,7 @@ async function tapSet(page, where, failures) {
         const box = await page.evaluate(measureBox);
         const problems = box
             ? [
-                  ...padPageProblems(await page.evaluate(measurePad, 0)),
+                  ...padPageProblems(await measureWholePad(page, 0)),
                   ...boxProblems(box),
                   ...glyphProblems(await page.evaluate(measureGlyphs)),
               ]

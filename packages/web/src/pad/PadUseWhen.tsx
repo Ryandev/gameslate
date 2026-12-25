@@ -2,7 +2,7 @@ import { PADS, type PadId, type PadUse } from '@gameslate/sdk';
 import { Fragment } from 'react';
 import { Sequence } from '../widgets/EntryDetails.js';
 import { PadGlyph } from './PadShapes.js';
-import { captionOf, conditionOf, pressedTwice } from './padPhrase.js';
+import { captionOf, pressedTwice, spokenOf } from './padPhrase.js';
 
 /* The left column of a use in the box: the buttons' own pictures, never their names in words, and a
  * small caption (PADREF-56 to PADREF-58): a motion as arrows, then the press (doubled for a second
@@ -42,16 +42,16 @@ export function PadUseWhen({ pad, use }: { pad: PadId; use: PadUse }) {
         </span>
     );
     return (
-        <span className="pad-use-when" role="group" aria-label={conditionOf(pad, use)}>
+        <span className="pad-use-when" role="group" aria-label={spokenOf(pad, use)}>
             <span className="pad-use-pictures">
                 {use.sequence !== undefined && <Sequence steps={[...use.sequence]} />}
                 {press}
                 {pressedTwice(use) && press}
                 {use.with.length > 0 && (
-                    <>
+                    <span className="pad-with">
                         <span className="pad-plus">+</span>
                         <Held pad={pad} use={use} />
-                    </>
+                    </span>
                 )}
             </span>
             {caption !== null && <span className="pad-use-cap">{caption}</span>}
