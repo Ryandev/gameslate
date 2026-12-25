@@ -97,8 +97,32 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.36.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.37.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.37.0** (REFMAN-01 to REFMAN-18, #540): a catalogue may carry `manual`: the sections of Ref as a
+  game manual, in order, each a layout kind the core draws (`story`, `people`, `controls`,
+  `onScreen` (a picture and callouts placed by `at`), `items`, `moves`, `bestiary`, `obstacles`), a `logo` that opens the story, and
+  `totals: 'found' | 'ofAll'`; a Reference entry takes `area` (all a nudge says of a held-back
+  entry). A catalogue without `manual` is unchanged. **A pack that uses
+  `manual` or `area` sets `minSdk` to `0.37.0`** (the schemas are strict, an older core
+  refuses the whole pack).
+- **0.37.0** (PADREF-33 to PADREF-38, #540): a pad row takes `needs` (1 to 6 item ids, all of them),
+  `revealWhen` (the row is withheld until it holds), `also` (1 to 4 plain needs, always shown) and
+  `sequence` (the motion before the press: `a`, `up`, `down`, `left`, `right`, `forward`, `back`,
+  `up-forward`, `down-forward`, `up-back`, `down-back`; another word is refused for a row), and
+  `when` takes "pressed again". `padUses` takes an optional view of each row; a `PadUse` carries
+  `needs`, `also` and `sequence`; a row with `needs` or `also` is never a button's plain use.
+  **A pack that uses any of them sets `minSdk` to `0.37.0`**: the schemas are
+  strict, so an older core refuses the whole pack.
+- **0.37.0** (MISSIONS-36, #565): a Walkthrough chapter takes an optional `optional: true`. `findNextStep`
+  passes over such a chapter while any other chapter has a step to do, and falls back to it only then.
+  The chapter stays where it sits in the list. **A plugin that uses `optional` sets `minSdk` to
+  `0.37.0`**: the schema is strict, so an older core refuses the whole pack.
+- **0.37.0** (SPOILERS-46, #565): a location (`locations.<id>`) takes an optional `reachedWhen`, a condition
+  saying the save has reached it. `reachedAreas(locations, state, ctx)` lists those it meets; the app counts them as
+  visited beside what the device has seen (SPOILERS-12), so an existing save on a new device names its
+  areas. Unmet or unknown adds nothing. **A plugin that uses `reachedWhen` sets `minSdk` to
+  `0.37.0`**: an older core drops the field and reads the area as unvisited.
 - **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
   id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
   below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
@@ -157,7 +181,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
-- **Unreleased** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
+- **0.36.0** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
   id) draws a cell as nothing, at every level but Everything, until its condition holds. Its
   enemies and people are left out too (MAP-220). A secret cell belongs in no list of map cells
   (the "Areas not explored" switch, MAP-29): the app does not check this, and would mark it. **Use it for the outline only for now**: a layer has one picture, shown
@@ -170,13 +194,13 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   the whole state, not only the boss. `EnemyActor`'s `x`, `y` and `z` are now possibly missing, so
   code that reads them asks `isPlaced(actor)` first (exported, with the `PlacedActor` type it
   narrows to); `NpcActor` still has them.
-- **Unreleased** (SPOILERS-45, #520): a map pin (`Landmark`) takes `holds`, a line held back apart
+- **0.37.0** (SPOILERS-45, #520): a map pin (`Landmark`) takes `holds`, a line held back apart
   from its `context` (what a sealed chest holds, while the context says how a pair like "600 /
   1000 A.D." works), and `holdsRevealWhen`; a pin rule takes `holdsRevealWhen` too. The line is
   drawn on the card and given to the AI once the pin is found, its reveal holds or the player
   reveals it. `findPinHoldsRevealWhen` reads the pin's own field, else the first matching rule's,
-  and `spoilerKey.pinHolds` is the key of its Reveal. **A plugin that sets any of them requires
-  the sdk that ships it**: the pin rule's schema is strict, so an older core refuses the pack.
+  and `spoilerKey.pinHolds` is the key of its Reveal. **A plugin that sets any of them sets `minSdk`
+  to `0.37.0`**: the pin rule's schema is strict, so an older core refuses the pack.
   A pin that is ticked done now says what it held: its card shows its context after "already
   opened" (MAP-192).
 - **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
