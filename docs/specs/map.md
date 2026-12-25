@@ -870,7 +870,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   where no room is held back, the tags are as MAP-312 says. A route's own tags (MAP-13) stay. Once
   a link can name its cell, the tag follows that cell as a pin does (MAP-99). _(#596, review)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
-  comes out, at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
+  comes out as near the middle as the map's edges allow (the camera never pans past the map, so
+  that point is always in view, though at an edge not exactly centred), at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
   on where the route arrives, or for "From <floor>" on the way's own place), and follows the player's
   floor again once they reach it. _(#596; MAP-13 showed the floor but didn't centre)_
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
