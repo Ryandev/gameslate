@@ -155,6 +155,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **Unreleased** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
+  id) draws a cell as nothing, at every level but Everything, until its condition holds. Its
+  enemies and people are left out too (MAP-220). A secret cell belongs in no list of map cells
+  (the "Areas not explored" switch, MAP-29): the app does not check this, and would mark it. **Use it for the outline only for now**: a layer has one picture, shown
+  only inside the cells drawn, so a shut secret cell is a hole in it, and the picture cannot change
+  once the wall is broken until #412's second picture of the opened state exists.
 - **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
   `filters`, by the same schema and limits as the enemy list's, and each of its entries which
   choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
