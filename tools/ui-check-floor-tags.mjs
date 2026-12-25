@@ -192,6 +192,57 @@ async function checkSize(ctx, name, size) {
     await page.close();
 }
 
+/** #629, MAP-369: on 4F, ten ways close together; a real tap at the middle of each tag opens ITS
+ * floor (named by the tag's accessible name), and no two tap areas overlap. */
+async function checkCrowd(ctx, name, size) {
+    const page = await ctx.browser.newPage({ viewport: size });
+    page.setDefaultTimeout(5000);
+    const ok = (cond, why) => {
+        if (!cond) ctx.failures.push(`${name} ${size.width}px, 4F: ${why}`);
+    };
+    await page.goto(ctx.base);
+    await page.waitForSelector('.map-floor-label');
+    const goTo4F = async () => {
+        await page.getByRole('tab', { name: '4F' }).click();
+        await page.waitForTimeout(500); /* the label pass runs after the walk data lands */
+    };
+    await goTo4F();
+    const names = await page
+        .locator('.map-floor-anchor')
+        .evaluateAll(els =>
+            els.map(el => /to (\S+)$/i.exec(el.getAttribute('aria-label') ?? '')?.[1] ?? ''),
+        );
+    /* ten ways, of which those to one floor needing the same thing join (MAP-313) */
+    ok(names.length >= 7, `MAP-312: ${names.length} tags, expected at least seven`);
+    const boxes = await page.locator('.map-floor-label').evaluateAll(els =>
+        els.map(el => {
+            const r = el.getBoundingClientRect();
+            const dot = el.parentElement.dataset.labelSide === 'dot';
+            const pad = dot ? 0 : 8;
+            return { l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad };
+        }),
+    );
+    boxes.forEach((a, i) =>
+        boxes.forEach((b, j) => {
+            const hit = a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+            ok(
+                !(i < j && hit),
+                `MAP-369: the tap areas of tags ${i} and ${j} overlap ${JSON.stringify([a, b])}`,
+            );
+        }),
+    );
+    for (let i = 0; i < names.length; i++) {
+        const at = await page.locator('.map-floor-label').nth(i).boundingBox();
+        await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+        await page.waitForTimeout(300);
+        const now = await page.locator('.fl-btn.active').innerText();
+        ok(now === names[i], `MAP-369: tag ${i} ("${names[i]}") opened ${now}`);
+        await goTo4F();
+    }
+    if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i629-tags-${name}.png`) });
+    await page.close();
+}
+
 const args = process.argv.slice(2);
 const shots = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -202,7 +253,12 @@ const browser = await chromium.launch();
 const failures = [];
 try {
     const ctx = { browser, base: `http://127.0.0.1:${server.address().port}/`, shots, failures };
-    for (const [name, size] of Object.entries(SIZES)) await checkSize(ctx, name, size);
+    for (const [name, size] of Object.entries(SIZES)) {
+        await checkSize(ctx, name, size);
+        await checkCrowd(ctx, name, size).catch(e =>
+            failures.push(`${name} 4F: the check could not run (${String(e).split('\n')[0]})`),
+        );
+    }
 } finally {
     await browser.close();
     server.close();

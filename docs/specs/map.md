@@ -901,6 +901,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   so a tap on a tag is the tag's and never the pin under it. Route tags (MAP-13) are laid out the
   same way. _(#596, review: on Woodfall's middle floor 2 of 3 tags lay under a pin, and a tap on
   the middle of one opened the pin's card)_
+- **MAP-369** No tag lies over another so that a tap reaches the wrong floor (#629). A tag's tap area
+  is its label's box and 8 px round it (a finger's reach, as before), and no two tags' tap areas
+  overlap on the screen, nor does one cover another tag's dot, at any zoom or screen size: a tap on a
+  tag, at its middle, is that tag's, so it shows the floor the tag names (MAP-315). The tags choose
+  in order, each taking the first spot that is free: its label to the right of its dot, then left,
+  below, above, then right or left moved up or down by a label's height; the labels still clear
+  the pins, place names and the player (MAP-353). A tag with no such spot keeps its dot and drops
+  its words: the dot's own tap area, a square as large as its neighbours leave (up to 8 px round
+  it), is invisible and still opens its floor, and the tag's accessible name still names the floor.
+  Two tags to the same floor that need the same thing stay one (MAP-313). Zoomed in, the words
+  come back as there is room. _(#629, #603's review: on Fire Temple's phone map 2 of 10 tags opened
+  the wrong floor, and on an iPad two "To 2F" tags in Forest hid each other)_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with

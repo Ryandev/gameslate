@@ -39,6 +39,23 @@ const GRAPHS = {
         ],
     },
     f3: { schemaVersion: 1, areas: [square(20)], links: [] },
+    /* 4F: ten ways close together to three floors: an open door, a locked one and a drop to each,
+     * and a second locked one to 1F (#629) */
+    f4: {
+        schemaVersion: 1,
+        areas: [square(30)],
+        links: [
+            ...['f1', 'f2', 'f3'].flatMap((to, i) => {
+                const [x, z] = [120 + i * 16, 120 + (i % 2) * 8];
+                return [
+                    link(x, z, to),
+                    link(x + 7, z + 13, to, { requires: { flag: 'key' } }),
+                    link(x - 6, z + 26, to, { kind: 'drop' }),
+                ];
+            }),
+            link(168, 140, 'f1', { requires: { flag: 'other' }, requiresLabel: 'the other key' }),
+        ],
+    },
 };
 window.fetch = url => {
     const id = /navs\/([^./]+)\.json/.exec(String(url))?.[1];
@@ -76,13 +93,14 @@ const mapConfig = {
             ],
         ),
         floor('f3', 3, [15, 25], []),
+        floor('f4', 4, [25, 35], []),
     ],
 };
 const gameState = state({ position: null });
 const props = mapPanelProps({
     mapConfig,
     gameState,
-    localNavs: new Set(['f1', 'f2', 'f3']),
+    localNavs: new Set(['f1', 'f2', 'f3', 'f4']),
     positionRef: { current: { x: 200, y: 10, z: 100, headingDeg: 0 } },
     yCoord: 10,
 });

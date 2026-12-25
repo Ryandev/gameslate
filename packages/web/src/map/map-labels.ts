@@ -5,13 +5,8 @@
  */
 
 import { guard } from '@gameslate/sdk';
-
-export interface Box {
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-}
+import { labelBox, overlaps, type Box } from './label-box.js';
+import { layoutTags } from './floor-tag-layout.js';
 
 export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
 
@@ -22,37 +17,9 @@ export interface PinLabel {
     height: number;
 }
 
-/* The label's gap from its pin, as `.landmark-tag` draws it (margin-left: 5px). */
-const SIDE_GAP_PX = 5;
-const STACK_GAP_PX = 2;
 const SIDES = ['right', 'left', 'below', 'above'] as const;
 
-/** Where a label of this size sits on one side of its pin, as the CSS for that side places it. */
-export function labelBox(
-    anchor: Box,
-    size: { width: number; height: number },
-    side: Exclude<LabelSide, 'hidden'>,
-): Box {
-    const midY = anchor.top + anchor.height / 2 - size.height / 2;
-    const midX = anchor.left + anchor.width / 2 - size.width / 2;
-    switch (side) {
-        case 'right':
-            return { ...size, left: anchor.left + anchor.width + SIDE_GAP_PX, top: midY };
-        case 'left':
-            return { ...size, left: anchor.left - SIDE_GAP_PX - size.width, top: midY };
-        case 'below':
-            return { ...size, left: midX, top: anchor.top + anchor.height + STACK_GAP_PX };
-        case 'above':
-            return { ...size, left: midX, top: anchor.top - STACK_GAP_PX - size.height };
-    }
-}
-
-/* Touching edges don't count: labels may sit flush. */
-export const overlaps = (a: Box, b: Box): boolean =>
-    a.left < b.left + b.width &&
-    b.left < a.left + a.width &&
-    a.top < b.top + b.height &&
-    b.top < a.top + a.height;
+export { labelBox, overlaps, type Box };
 
 const inside = (box: Box, bounds: Box): boolean =>
     box.left >= bounds.left &&
@@ -220,28 +187,28 @@ function arrangePlaceNames(
     return placed.flatMap(p => (p.box ? [p.box] : []));
 }
 
-/* Floor tags (MAP-353): each hangs its label off its dot like a pin's name, first among the pin
- * labels so they make room for it. With no side free it takes the first that stays on the map, on top of what
- * is there: a way is never left unmarked. Returns the boxes the dots and labels took. */
+/* Floor tags (MAP-353, MAP-369): each hangs its label off its dot like a pin's name, first among the
+ * pin labels so they make room for it, and no tag's tap area lies over another's (`layoutTags`): a
+ * tag with no room for its words keeps its dot. Returns the boxes the dots and labels took. */
 function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {
-    const tags = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')].flatMap(el => {
+    const anchors = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')];
+    /* measure the words, not the dot a tag was left with */
+    for (const el of anchors) delete el.dataset.labelSide;
+    const tags = anchors.flatMap(el => {
         const label = el.querySelector('.map-floor-label');
         if (!label || !isShown(label)) return [];
         const { width, height } = boxOf(label);
         return [{ anchor: boxOf(el), width, height, el }];
     });
-    const bounds = boxOf(viewport);
-    const taken = tags.map(t => t.anchor);
-    for (const { label, side } of placeLabels(tags, obstacles, bounds)) {
-        /* none free: the first side that stays on the map, else the right */
-        const shown =
-            side === 'hidden'
-                ? (SIDES.find(s => inside(labelBox(label.anchor, label, s), bounds)) ?? 'right')
-                : side;
-        label.el.dataset.labelSide = shown;
-        taken.push(labelBox(label.anchor, label, shown));
-    }
-    return taken;
+    const placed = layoutTags(tags, obstacles, boxOf(viewport));
+    placed.forEach((p, i) => {
+        const el = tags[i]?.el;
+        guard(el, 'a placed tag without its element');
+        el.dataset.labelSide = p.side;
+        el.style.setProperty('--tag-dy', `${p.shift}px`);
+        el.style.setProperty('--tag-tap', `${p.tap.width}px`);
+    });
+    return [...tags.map(t => t.anchor), ...placed.map(p => p.label)];
 }
 
 /**

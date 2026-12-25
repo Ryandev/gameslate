@@ -158,6 +158,7 @@ export function FloorChangeTags({
                     at={t.at}
                     view={view}
                     className="map-floor-tag"
+                    label={t.label}
                     onTap={() => onShowFloor(t.to)}
                 >
                     <span className="wayfind-title-txt">{t.label}</span>

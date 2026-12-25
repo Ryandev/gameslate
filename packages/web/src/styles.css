@@ -823,7 +823,8 @@ select {
     width: max-content;
     max-width: min(240px, 70vw);
     left: 100%;
-    top: 50%;
+    /* --tag-dy: moved along its side to clear a neighbour (MAP-369) */
+    top: calc(50% + var(--tag-dy, 0px));
     transform: translateY(-50%);
     margin-left: 5px;
     white-space: nowrap;
@@ -855,6 +856,27 @@ select {
     top: auto;
     bottom: 100%;
     margin-bottom: 2px;
+}
+
+/* MAP-369: no room for the words: the dot stays, and the tap area is a square on it, no larger
+ * than its neighbours leave */
+.map-floor-anchor[data-label-side='dot'] .map-floor-label {
+    left: 50%;
+    top: 50%;
+    margin: 0;
+    transform: translate(-50%, -50%);
+    width: var(--tag-tap, 8px);
+    height: var(--tag-tap, 8px);
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    font-size: 0;
+    opacity: 0;
+}
+
+.map-floor-anchor[data-label-side='dot'] .map-floor-label::after {
+    display: none;
 }
 
 /* a way to another floor with no route (MAP-312): smaller and quieter than the route's tag */
