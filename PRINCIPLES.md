@@ -30,7 +30,9 @@ own folder. On Windows it asks Windows for read-only access, and only to emulato
   program (`freeze` and `thaw`), change memory in an emulator it starts itself, and put a save
   into an emulator's own profile (`headless save-import`, and `attract --save`), to test a plugin.
   It does not run unless you type it, and it is not in player builds: it is a separate file
-  (`gameslate-drive.mjs`) that the release packages, the tester zip and the deploy leave out
+  (`gameslate-drive.mjs`) that player builds (the release packages, the tester zip, the installers
+  and the Windows launcher) leave out. The developer's deploy to the gaming PC ships it on purpose:
+  that is the developer's own test machine, and `gs-game` needs it
   ([#337](https://github.com/Ryandev/gameslate/issues/337),
   [a test holds it](tests/drive-not-in-player-build.test.ts)).
   Its code is [named in the test](tests/no-memory-writes.test.ts) as the one place allowed to.
