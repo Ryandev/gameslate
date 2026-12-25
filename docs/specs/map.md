@@ -820,6 +820,22 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Hybrid) and the mode button: the picture does not show in its place and the button does not go.
   Only once the plan is known to be missing (its fetch finished and found none) does the level fall
   back to Render alone (MAP-218). _(#529, the lead: seen at each new room with the plan slowed)_
+- **MAP-244** Hybrid shows a `walls` stroke only where the Outline would draw that wall at the
+  player's height: where the Outline draws the level's walls from its heights (MAP-69, MAP-71),
+  Hybrid draws those walls instead of the plan's `walls` strokes, the near ones (within the near
+  distance of the height the shading is relative to, MAP-70) as the same light line over a dark edge
+  as its other lines (MAP-213), none beyond, and the set moves with the player's height as the
+  Outline's does (MAP-90), with the rooms the spoiler level hides left out (MAP-19, MAP-214). Strokes
+  with no role are drawn as before. No ground is drawn. _(#560, the lead: Vagrant Story's plans
+  gained lines neither the picture nor the Outline shows, Demon's Souls' Boletarian Palace every wall
+  of the level)_
+- **MAP-245** Where the Outline draws the SVG (a plan without heights, a device without WebGL2 or
+  too slow at it, a heights file that does not load, MAP-72), Hybrid draws the plan's `walls`
+  strokes as they are (MAP-241): whatever the Outline shows there. _(#560)_
+- **MAP-246** The frame round a plan (MAP-240) is judged against the bounds of its strokes: a fill
+  that reaches past it does not make it a wall, so a plan of fills and a frame offers no Hybrid
+  however far a dark fill spreads. A box that a stroke lies outside is still a wall. _(#560: 94 Legend
+  of Mana scenes offered a Hybrid that added only a box)_
 - **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
   the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
   such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
