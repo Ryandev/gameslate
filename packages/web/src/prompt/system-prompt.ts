@@ -116,6 +116,7 @@ function promptLandmark(lm: MapLandmark, kind: string, floor: string): PromptLan
         coords: lm.world,
         ...(lm.requiresObjective ? { objectiveId: lm.requiresObjective } : {}),
         ...(lm.context ? { context: lm.context } : {}),
+        ...(lm.holds ? { holds: lm.holds } : {}),
         ...(lm.links?.length ? { links: lm.links } : {}),
     };
 }
@@ -296,6 +297,7 @@ function focusedPinData(focused: MapLandmark) {
         label: promptPinLabel(focused),
         coords: focused.world,
         ...(focused.context ? { context: focused.context } : {}),
+        ...(focused.holds ? { holds: focused.holds } : {}),
         ...(focused.links?.length ? { links: focused.links } : {}),
     };
 }

@@ -7,12 +7,14 @@ import {
     waypointLayer,
     type FocusPoint,
 } from '../map/map-focus.js';
+import { planKind, type PlanKind } from '../map/plan-lines.js';
+import { modeShown, modesFor } from '../map/map-mode.js';
 import type { NavMap } from '../nav/navMap.js';
 import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { useLatest } from './useLatest.js';
 import { useMapCamera } from './useMapCamera.js';
-import { useVectorFloorplan } from './useVectorFloorplan.js';
+import { useVectorFloorplan, type VectorFloorplanResult } from './useVectorFloorplan.js';
 
 const TOP_DOWN: Camera3DAngles = { yawDeg: 0, pitchDeg: 90 };
 /* Below these the view counts as turned or tilted (pins then project through the 3D camera). */
@@ -36,12 +38,14 @@ export type MapViewOptions = Pick<
 };
 
 /** Which base layers this floor has, and the URLs they load from. */
-export function baseLayerFor(o: MapViewOptions) {
+export function baseLayerFor(o: MapViewOptions, plan: PlanKind = 'lines') {
     const { activeLayer: layer, gameId } = o;
     const hasRenderedLayer = Boolean(gameId && o.localMapLayers?.has(layer.id));
     const hasMeshLayer = Boolean(gameId && o.localMeshes?.has(layer.id));
     /* A textured view: a pre-rendered image, or a mesh drawn from above */
     const hasTexturedView = hasRenderedLayer || hasMeshLayer;
+    const modes = modesFor(hasTexturedView, plan);
+    const mode = modeShown(modes, o.mapOptions.mapMode);
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
     const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
     return {
@@ -54,9 +58,20 @@ export function baseLayerFor(o: MapViewOptions) {
             : null,
         hasMeshLayer,
         hasTexturedView,
-        showRendered3d: hasTexturedView && o.mapOptions.preferRenderedMaps !== false,
+        modes,
+        mode,
+        showRendered3d: mode !== 'outline',
     };
 }
+
+/**
+ * The base layers once the floor's plan fetch has a result: the plan loading keeps the modes (and
+ * the player's pick), the plan known missing leaves Render alone (MAP-243).
+ */
+export const baseLayerWithPlan = (
+    o: MapViewOptions,
+    fetched: Pick<VectorFloorplanResult, 'plan' | 'settled'>,
+) => baseLayerFor(o, planKind(fetched.plan, fetched.settled));
 
 export const isTurnedOrTilted = (a: Camera3DAngles): boolean =>
     Math.abs(a.yawDeg % 360) > TURNED_YAW_DEG || a.pitchDeg < TILTED_PITCH_DEG;
@@ -91,8 +106,8 @@ export function useMapView(o: MapViewOptions) {
     const gesturesEnabledRef = useRef<boolean>(mapOptions.enable3dGestures !== false);
     gesturesEnabledRef.current = mapOptions.enable3dGestures !== false;
 
-    const base = baseLayerFor(o);
-    const { hasMeshLayer } = base;
+    const urls = baseLayerFor(o);
+    const { hasMeshLayer } = urls;
     const hasMeshRef = useRef<boolean>(false);
     hasMeshRef.current = hasMeshLayer;
 
@@ -111,11 +126,11 @@ export function useMapView(o: MapViewOptions) {
     const pivotY = pivotYFor(meshCenterY, activeLayer);
     const pivotYRef = useRef(pivotY);
     pivotYRef.current = pivotY;
-    const {
-        plan: vectorFloorplan,
-        roomPolygons,
-        settled: floorplanSettled,
-    } = useVectorFloorplan(base.rawSvgUrl);
+    const fetched = useVectorFloorplan(urls.rawSvgUrl);
+    const { plan: vectorFloorplan, roomPolygons, settled: floorplanSettled } = fetched;
+
+    /* the modes wait for the plan: Outline and Hybrid draw it (MAP-218) */
+    const base = baseLayerWithPlan(o, fetched);
 
     const view3d = useMemo(
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),

@@ -15,10 +15,14 @@ import type { LocalAssets } from '../session/registryData.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import type { Place } from '../app-props.js';
+import type { MapMode } from './map-mode.js';
 
 /* The map panel's props and the shapes its parts share. */
 
 export interface MapOptions {
+    /** the Map's mode (MAP-211); absent: Render */
+    mapMode?: MapMode;
+    /** written beside `mapMode` (true but for Outline) so a device still on an older app shows what was picked; read only to follow that app's own pick (MAP-212) */
     preferRenderedMaps?: boolean;
     enable3dGestures?: boolean;
     showUncollected: boolean;

@@ -12,6 +12,7 @@ import {
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
+import { drawOrder } from './enemyHealth.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
@@ -234,7 +235,7 @@ function LiveActors(props: {
                     onOpen={onOpen}
                 />
             ))}
-            {props.enemies.map(en => (
+            {drawOrder(props.enemies).map(en => (
                 <LiveActorPin
                     key={en.id}
                     actor={en}

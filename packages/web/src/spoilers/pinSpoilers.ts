@@ -4,6 +4,7 @@ import {
     evaluate,
     findPinArea,
     findPinContextRevealWhen,
+    findPinHoldsRevealWhen,
     findPinRevealWhen,
     isPinFindable,
     spoilerKey,
@@ -119,11 +120,37 @@ export function pinContextShown(
     );
 }
 
-/** The pin as a level draws it: its context left out when that isn't drawn. */
+/** Whether a drawn pin's `holds` line is drawn too (SPOILERS-45): found, its own reveal holding,
+ * or the pin revealed, and naming nothing unseen. A pack that sets no reveal keeps it back until
+ * the pin is found: that is what the line is for. */
+export function pinHoldsShown(lm: MapLandmark, locationId: string, c: PinSpoilerContext): boolean {
+    if (lm.holds === undefined) return false;
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const reveal = c.state ? findPinHoldsRevealWhen(ref, c.pinRules, c.state) : lm.holdsRevealWhen;
+    return (
+        c.scope.view(
+            spoilerKey.pinHolds(locationId, lm.id),
+            {
+                found: pinFound(lm, c),
+                safe: reveal === undefined ? 'unmet' : resultOf(reveal, c.state),
+                kind: 'title',
+            },
+            [lm.holds],
+        ) === 'shown' || c.scope.isRevealed(spoilerKey.pin(locationId, lm.id))
+    );
+}
+
+/** The pin as a level draws it: its context and `holds` line left out when not drawn. */
 export function pinAsShown(lm: MapLandmark, locationId: string, c: PinSpoilerContext): MapLandmark {
-    if (lm.context === undefined || pinContextShown(lm, locationId, c)) return lm;
-    const { context: _context, ...rest } = lm;
-    return rest;
+    const dropContext = lm.context !== undefined && !pinContextShown(lm, locationId, c);
+    const dropHolds = lm.holds !== undefined && !pinHoldsShown(lm, locationId, c);
+    if (!dropContext && !dropHolds) return lm;
+    const { context, holds, ...rest } = lm;
+    return {
+        ...rest,
+        ...(context !== undefined && !dropContext ? { context } : {}),
+        ...(holds !== undefined && !dropHolds ? { holds } : {}),
+    };
 }
 
 /** SPOILERS-44: a pin handed over from outside the Map (a chip, a checklist row) as the Map draws

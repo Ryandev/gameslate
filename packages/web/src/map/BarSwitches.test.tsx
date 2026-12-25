@@ -33,7 +33,7 @@ function popover(over: Partial<Parameters<typeof MapOptionsPopover>[0]> = {}) {
         <MapOptionsPopover
             options={mapOptionsFromSaved({})}
             onChange={next => changes.push(next)}
-            hasLocalMaps={false}
+            modes={[]}
             hasPlaceNames={false}
             hasHealthBars
             hasLevelBar
@@ -75,8 +75,6 @@ function bars(mapOptions: MapOptions) {
                 p={{
                     catalogue,
                     gameState: s,
-                    actorNotes: null,
-                    mapConfig: oneLayerMap([]),
                     mapOptions,
                 }}
             />,
@@ -123,27 +121,20 @@ describe('MAP-194, MAP-195: the switches', () => {
         expect(kept({})).toEqual([['e1', 3]]);
     });
 
-    it('MAP-194: off, no boss bar; the level bar stays', () => {
+    it('MAP-194: off, the level bar stays; a boss has no pinned bar either way (MAP-300)', () => {
         const c = bars({ ...mapOptionsFromSaved({}), showHealthBars: false });
         expect(c.querySelector('.boss-bar')).toBeNull();
         expect(c.querySelector('.level-bar-text')).not.toBeNull();
+        expect(bars(mapOptionsFromSaved({})).querySelector('.boss-bar')).toBeNull();
     });
 
-    it('MAP-195: off, no level bar; the boss bar stays', () => {
+    it('MAP-195: off, no level bar', () => {
         const c = bars({ ...mapOptionsFromSaved({}), showLevelBar: false });
         expect(c.querySelector('.level-bar-text')).toBeNull();
-        expect(c.querySelector('.boss-bar')).not.toBeNull();
+        expect(c.innerHTML).toBe('');
     });
 
-    it('MAP-194, MAP-195: on, both are drawn; both off, nothing is', () => {
-        const on = bars(mapOptionsFromSaved({}));
-        expect(on.querySelector('.boss-bar')).not.toBeNull();
-        expect(on.querySelector('.level-bar-text')).not.toBeNull();
-        const off = bars({
-            ...mapOptionsFromSaved({}),
-            showHealthBars: false,
-            showLevelBar: false,
-        });
-        expect(off.innerHTML).toBe('');
+    it('MAP-195: on, the level bar is drawn', () => {
+        expect(bars(mapOptionsFromSaved({})).querySelector('.level-bar-text')).not.toBeNull();
     });
 });

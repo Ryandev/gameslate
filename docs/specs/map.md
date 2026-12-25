@@ -136,16 +136,16 @@
   or nothing, never the raw drawing of every cell. _(the maintainer, 2026-12-17, live
   review of Castlevania: Symphony of the Night: "Can we have the map actually rendered (or an
   option in the map UI, like Windwaker from line to render or whatever it was)")_
-- **MAP-28** The map's switch between a place's rendered picture and its line plan reads
-  "Drawn" and "Outline", in every game, and the Map Options row that picks the picture by default
-  reads "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
+- **MAP-28** _(superseded by MAP-211: the switch's names are now Render, Outline and Hybrid.)_ The map's switch between a place's rendered picture and its line plan read
+  "Drawn" and "Outline", in every game, and the Map Options row that picked the picture by default
+  read "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
   testing Symphony of the Night's drawn rooms: "we need a better name than Line/3D, here its not
   3D, maybe Line/Render ? or Outline/Drawn (to apply across all games)")_
 - **MAP-29** A checklist whose rows are places on the map (each entry's `mapCell`, a cell id its
   drawings tag) gets a Map Options switch, "Areas not explored" (with several such lists, each
   names its list: "Areas not explored: Rooms"; renamed from "Rooms left" by the maintainer,
   2026-12-17: "the slightly obscure name 'Rooms left'"), off until turned on. On, every cell of the list's rows not yet found is marked with a pale veil
-  and a thin light edge, on the Drawn picture and the Outline alike, on every layer whose drawing
+  and a thin light edge, on the Render picture and the Outline alike, on every layer whose drawing
   has the cell (a drawing names cells it doesn't draw in a `cellAreas` layer, so a layer drawn
   room by room can still mark a room's cells one by one). A row found or out of the list (its
   `when` unmet) isn't marked; a row not read gets a dashed edge, no veil, as every not-tracked
@@ -181,7 +181,7 @@
   the PC rebuilt its maps a minute after the deploy, and the open Map kept the drawing it had
   fetched, whose address never changed)_
 - **MAP-33** Map Options has two groups, each under its heading and set off by a rule, read out
-  as a group. "Map view", how the map is drawn: "Drawn map" (with a rendered picture), "Area
+  as a group. "Map view", how the map is drawn: "Render", "Outline" and "Hybrid" (with a rendered picture), "Area
   names" (on a floor where the spoiler level draws place names, MAP-31), "Areas not explored"
   (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt", "Health bars" and "Level bar" (MAP-194,
   MAP-195) and "Group nearby pins". "POIs", which
@@ -258,9 +258,9 @@
   ("2.5×") takes the map back to the whole of it; its name and tooltip say so. (Until
   2026-12-20 the tools had + and − buttons, a double-click and the keyboard did nothing, and a
   trackpad took a whole step per event.)
-- **MAP-44** The map's bottom tools (Tilt or North, Drawn or Outline, Follow, and the zoom
+- **MAP-44** The map's bottom tools (Tilt or North, Render, Outline or Hybrid, Follow, and the zoom
   readout once zoomed) sit on one row inside the map on a phone 340 px wide (the demo page's phone
-  frame) and 390 px wide, tilted or flat, showing Drawn or Outline. Found on the demo page, where they wrapped onto a second
+  frame) and 390 px wide, tilted or flat, showing Render, Outline or Hybrid. Found on the demo page, where they wrapped onto a second
   row with + and − (the maintainer, 2026-12-20).
 - **MAP-45** While the PC builds the current game's maps and the Map has no map of the place the player is in to show, the Map says "Building this level's map…" where the map will be, with no count and no bar (the count is the notification area's, MAP-53: one count on the page), from the job the cog shows (`/api/plugins`, polled while the game's pack builds maps, every second while the job runs). Before the build has listed its parts it says only "Getting the game's files ready…". A failed build says "The map could not be built:" and why. A build of another game, or one that has finished, is not said; when a build ends the PC says `assets:updated` and the map loads in place. _(the maintainer, 2026-12-20, #94: "the map page is 'building...'"; until then the Map said none were built and to press "Build maps" while a build ran; amended 2026-12-20, #133: it was "Building the map…" with "N of M parts built" and a bar, for the whole build, and is now only for a place whose part is not stored yet)_
 - **MAP-46** The pin's card for a pin that stands for a stage goal says both: the goal's line
@@ -568,6 +568,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin's quieter look without the line through its label: a crossed-out label says "gone", and the
   pin is still a place to go. A pin of any other category, or one the player ticked by hand, keeps
   the line. _(#449)_
+- **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
+  (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
+  shown, so a card that only said "opened" left out what the player found. _(#520)_
 - **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_
@@ -602,7 +605,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
   and, where the pack knows it, the full amount; and a flag saying it is a boss. A pack that
   gives neither reads as before, and a change in what is left reaches the phone though the enemy
-  stood still. The Map draws the bar under the pin (MAP-120) and the boss bar (MAP-121). _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+  stood still. The Map draws the bar under the enemy's name (MAP-301). _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
 - **MAP-191** A live enemy or NPC that stands still still reaches the phone when its map cell, its
   name or which way it faces changes, or when it gains or loses one: a pack that sends a `cell`
   without a `roomId` has the Map show or hide it by the new cell (MAP-150), and a renamed one is
@@ -645,7 +648,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-152** An actor MAP-151 keeps off the Map is named nowhere else either: not in what the
   chat is told (its enemy list and the NPCs among its pins), and not as a button a reply offers.
   (Live actors have no spot card or chip of their own.) _(#484)_
-- **MAP-153** The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
+- **MAP-153** _(the boss bar is gone, MAP-300; the rest holds)_ The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
   the Map gets no named bar, as it gets no marker, and the level bar (MAP-123) stays where it is
   out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
   by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
@@ -655,23 +658,23 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
   state that breaks this is refused where it is read. A boss that gains or loses its position
   counts as a change. _(#501)_
-- **MAP-231** A boss with no position that is in its fight (MAP-121) gets its named bar as any
+- **MAP-231** _(replaced by MAP-300: no named bar for any boss)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
   boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
   as any boss does, so a boss in a cell the level hides has no bar and is not named. _(#501)_
-- **MAP-232** An enemy with no position has no marker, no hurt bar (MAP-120) under one, is on no
+- **MAP-232** An enemy with no position has no marker, no bar (MAP-301) under one, is on no
   floor, and covers no room (so a static pin of its room is not hidden by it). The chat is
   still told its name as any live enemy's (MAP-152 aside), and no position. _(#501)_
-- **MAP-120** A live enemy that has been hurt, one whose full amount the pack gives and whose
+- **MAP-120** _(replaced by MAP-301: the bar is drawn at full health too)_ A live enemy that has been hurt, one whose full amount the pack gives and whose
   amount left is below it, has a thin bar under its pin, filled by left / full (never past
   either end). An enemy at full health, or with no full amount, or no health at all, has none.
   _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
-- **MAP-121** While a live boss has its health (the pack's `boss`), the Map shows a bar along
+- **MAP-121** _(replaced by MAP-300: no bar along the top)_ While a live boss has its health (the pack's `boss`), the Map shows a bar along
   its top with the boss's name, its amount left and the full amount where known, large enough to
   read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
   high), a boss on one row (name, bar, amount), the amounts with a thousands separator
   ("8,450 / 12,000"). With no full amount the amount left is text with no fill. A boss with no health, or an
   enemy that is not a boss, has none. _(#458)_
-- **MAP-122** The boss bar names the boss as the pack labels it (the pin's label), at every
+- **MAP-122** _(replaced by MAP-300)_ The boss bar names the boss as the pack labels it (the pin's label), at every
   spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
   2026-12-24)_
 - **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
@@ -690,8 +693,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
   cell. A pin naming no cell is never one. The loader still accepts it. _(#382, a gap in #379)_
 - **MAP-194** Map Options has a "Health bars" switch, under "Map view" (MAP-33), on until turned
-  off and saved on the device like the others. Off, the small bar under a hurt enemy (MAP-120)
-  and the boss bars along the top (MAP-121) are not drawn; nothing else changes: the enemies stay
+  off and saved on the device like the others. Off, the small bar under an enemy's name (MAP-120, MAP-301)
+  the boss bars along the top (MAP-121, gone with MAP-300) and the bar in a tapped enemy's card (MAP-303) are not drawn; nothing else changes: the enemies stay
   on the Map (MAP-33's "Enemies" turns them) and the chat's facts are as before. The row is
   offered only while a live enemy carries `health`. _(#522, the maintainer, 2026-12-25: "the
   health bars I assume is a toggle under the map settings?")_
@@ -699,7 +702,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
   ITEMS-55, is as before). The row is offered only where the pack names `levelProgress`
   (MAP-116). _(#522)_
-- **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
+- **MAP-130** The Map's bars (the level bar, MAP-123; a boss's, MAP-121, is gone with MAP-300) sit in the top bar's own column, under the area
   name and the floor and tool buttons, never over them: the area name first, then each boss on a
   row of its own with a small gap between two, then the level bar. No bar lies over the area name
   or another bar, and what a bar says is not cut off, on a phone (390 px) and a tablet (1180 x
@@ -707,6 +710,91 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+- **MAP-211** The Map has three modes, named Render, Outline and Hybrid in every game, replacing
+  the two of MAP-28 ("Drawn" is gone from the app): Render is the game's own picture alone,
+  Outline the plan of its rooms with its height shading, Hybrid the Render with the Outline's
+  lines over it (MAP-213). The bottom button shows the mode now and a tap steps to the next of
+  the modes the level has, in that order, round again; Map Options names all three. A level with
+  one kind only (no picture) shows no switch. _(the maintainer, 2026-12-25, #529: "Render/Outline/Hybrid,
+  where hybrid draws the outlines over the maps")_
+- **MAP-212** The Map opens on Render. The player's pick is remembered on the device, and a
+  pick saved before MAP-211 carries over: "Drawn" (a saved yes, or a saved name `drawn`, or
+  nothing) is Render, a saved Outline stays Outline. _(#529)_
+- **MAP-213** Hybrid draws the Render with the Outline's lines over it: the plan's walls, doors,
+  steps and drops, as the app draws them from the plan it already has (never painted into a
+  picture, so a pack needs no change and no rebuild), as lines only: no fills and no height
+  shading. A line is the same width on screen at any zoom, light over a thin dark edge so it reads
+  on bright and on dark ground. _(#529: "hybrid draws the outlines over the maps")_
+- **MAP-214** Hybrid's lines follow the Outline's fog and hidden-room rules (MAP-19): a line of a
+  cell the Outline keeps back, as fog or not at all, is not drawn in Hybrid either, at every
+  spoiler level. _(#529)_
+- **MAP-215** A flat textured mesh (a game whose picture is its mesh, as Doom's) counts as a
+  picture: Hybrid draws the lines over it. Tilted or turned, where the lines cannot follow the
+  floor, they are left out and the picture stands alone. _(#529)_
+- **MAP-216** A flat textured mesh (a game whose picture is its mesh, as Doom's) is drawn lighter
+  than the game's own dark lighting: every colour is lifted by one curve that brightens shadows
+  most and leaves black and white as they are, and a texel stays a hard, sharp square when zoomed
+  in close, where it was blurred. The same in Render and Hybrid, tilted or flat, and never in
+  Outline. Only a mesh that is the floor's whole picture, with no rendered picture of its own: a
+  pack that paints its own pictures lifts them itself, and its mesh is left as it is. _(#529: "lift the brightness
+  in Render and Hybrid alike and keep the texture sharp close up (it is dark and blurred today)")_
+- **MAP-217** Hybrid is never the Outline's fills or height shading: where the Map has no picture
+  to put the lines over (a level that hides cells, while its plan or its picture's cells are not
+  ready, or whose mesh names no cells), Hybrid draws the plan's lines alone, as it draws them over
+  a picture, so what the button says is what is drawn. _(#529, review)_
+- **MAP-218** A level with a picture and no outline data (no plan to draw) has Render alone: no
+  Outline or Hybrid, no switch on the bottom button and no mode rows in Map Options, and a saved
+  Outline or Hybrid shows Render there. The modes are kept while the plan loads (MAP-243). _(#529, the lead)_
+- **MAP-219** Over a picture, in Render and Hybrid, the dots, the player's arrow, pins and the
+  small health bars have a thin dark halo, in the colour of Hybrid's line edge, so they read on
+  bright or busy pictures; the Outline has none. _(#529, trying it on Vagrant Story: a foe's red
+  ring and dark dot stand out less on a picture than on the outline)_
+- **MAP-240** A line, for Hybrid, is a stroke that is not a floor tile's edge (a `ground` layer,
+  which the Outline's height shading replaces, MAP-71) and not in an ink meant for fills (a
+  background grid drawn in the fill ink): neither is drawn in Hybrid. A `walls` stroke is a line. A plan with no line beyond
+  its one outer frame (one closed four-sided box whose corners are the corners of the bounds of everything the plan draws: a path with more corners or a second subpath is never one, however far it spans) offers Render and Outline only, no Hybrid; a saved Hybrid then shows Render.
+  _(#529, the lead, trying Doom, Chrono Trigger, Legend of Mana, Castlevania and Blasphemous)_
+- **MAP-241** Hybrid shows the Outline's lines at the strength the Outline shows them: a stroke with
+  keeps its own opacity and its width relative to the plan's usual (only the ink is lightened,
+  over its dark edge); `ground` strokes are never drawn; `walls` strokes are drawn like any other,
+  at their own strength, so a wall a plan draws twice (faint with no role, bright under `walls`)
+  shows its bright copy at full strength and its faint copy faint. A plan whose only strokes are
+  ground or in a fill ink offers no Hybrid (MAP-240). _(#529, the lead, trying a stacked
+  game: an upper floor's faint lines came out as bright as the player's own)_
+
+### Enemy health on the label, not pinned (#553)
+
+- **MAP-300** The Map draws no bar along its top for an enemy or a boss: a boss in its fight has
+  no named row (MAP-121, MAP-122, MAP-231 draw none), whatever its health. The player's own level
+  bar (MAP-123) stays where it is. _(#553, the maintainer, 2026-12-25: "I dont know if i want the
+  health bars pinned")_
+- **MAP-301** A live enemy whose health left and full amount are both known (the full amount above
+  0) has a small bar right under its name, in the same label, whenever it is on the Map, not only
+  after a hit: a full bar for an enemy at full health, filled by left / full (never past either
+  end). With no full amount, no health, or an NPC, none. Where the Map hides the name for room
+  (MAP-31's label pass, or the overview zoom), the bar is drawn under the pin instead. The bar says
+  no name: it is hidden from assistive technology, and an enemy the level holds back (MAP-151) or
+  whose name the pack gives as "?" shows the bar under that "?", leaking nothing. _(#553)_
+- **MAP-302** The bar is at least 6 px high, 28 px or more wide, with a dark edge, and the bar under
+  a pin (where the name is hidden) is drawn over the other pins, the pin groups' numbers and the
+  player's arrow, as an element of its own after the pin: the pin itself stays at its old level,
+  under the arrow, so a hurt enemy beside the player never hides the arrow. A boss's bar is over
+  the rest by the order they are drawn in: no class or value in the markup names a boss, since a
+  "?" would show it. The empty part is dark, never bright; the filled part is bright while the enemy
+  is hurt and quieter, still visible (3:1 against the empty part), at a full bar; a light line
+  outside the dark edge sets the bar off any ground. _(#553; settles #491)_
+- **MAP-303** Tapping a live enemy that has health and a full amount, the card shows its bar with
+  the numbers ("10 / 18"), kept as the game reports them while the card is open: each new state
+  moves it (the host's samples come about every 200 ms). The card follows the enemy by its id and
+  its name: once the enemy has left the state, or the id comes back under another name (a game
+  reuses its slots), the card keeps its last reading and follows nothing more. A reading of 0
+  empties the bar and says "Defeated"; an enemy gone with no reading of 0 says "Defeated or out of
+  sight", for the core cannot tell a kill from leaving the room (a game may drop an enemy at 0
+  without ever reporting it). The card stays open. It follows the enemies the Map draws (MAP-151):
+  one the level holds back has no bar there. A name held back as "?" has its bar and no numbers or
+  amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
+- **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
+  (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
 
 ### Secret cells (#412)
 
@@ -723,3 +811,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-252** The Map's pins, going to a note, wayfinding to it (the floor its route names) and the floor the AI's prompt names for it are one function (`noteLayer`), so they agree. _(#544)_
 - **MAP-253** Placing a note never rewrites it: the saved list keeps its old `layerId`, so the player can go back to an older plugin. _(#544)_
 - **MAP-254** While a note is edited, its preview dot is on the floor the note is placed on (MAP-250), not on no floor; saving it keeps the floor id it has. _(#544)_
+- **MAP-242** A line in Hybrid is no heavier than the Outline draws a wall (about 1.5 px on
+  screen, whatever width the plan gives it: a 3-wide backing line is no bolder), and it keeps the
+  plan's `stroke-opacity` (the Map reads it, in the Outline too: 0.6 in some plans, 0.35 for steps),
+  its dark edge faint with it: so another floor's faint lines (drawn at a low stroke-opacity) are as faint in Hybrid as in the Outline. _(#529, the lead: the backing line came out the boldest white line,
+  and small holes filled white)_
+- **MAP-243** While a level's plan is still loading, the Map keeps the player's mode (Outline or
+  Hybrid) and the mode button: the picture does not show in its place and the button does not go.
+  Only once the plan is known to be missing (its fetch finished and found none) does the level fall
+  back to Render alone (MAP-218). _(#529, the lead: seen at each new room with the plan slowed)_
+- **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
+  the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
+  such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_

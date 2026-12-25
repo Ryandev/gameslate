@@ -4,7 +4,7 @@ import { collectReferences, PackConditionSchema } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
 import { checkMissions, MissionSchema, MissionSectionSchema } from './missions.js';
-import { PinCategorySchema } from './pin-categories.js';
+import { PinCategorySchema, PinRuleSchema } from './pin-categories.js';
 import { conditionSites } from './sites.js';
 import { resolveNamedConditionsOf } from './resolve-named-conditions.js';
 import {
@@ -302,54 +302,6 @@ export const ChipSchema = z
     })
     .strict();
 export type CatalogueChip = z.infer<typeof ChipSchema>;
-
-/**
- * Status rules for registry map pins the pack knows more about than the registry does
- * (e.g. "an Owl Statue here is activated when owl bit N is set"). A rule applies to every pin it
- * matches; matching fields combine with AND.
- */
-export const PinRuleSchema = z
-    .object({
-        id: Id,
-        match: z
-            .object({
-                at: z.string().min(1).optional(),
-                /* the pin's effective kind (objective, poi, npc, …) */
-                kind: z.string().min(1).optional(),
-                ids: z.array(z.string().min(1)).min(1).optional(),
-                label: z.string().min(1).optional(),
-                labelContains: z.string().min(1).optional(),
-                /** the pin's `storyLayer` (sdk 0.6.0) */
-                storyLayer: z.string().min(1).optional(),
-            })
-            .strict()
-            .refine(m => Object.keys(m).length > 0, 'match needs at least one field'),
-        collectedBy: PackConditionSchema.optional(),
-        /* e.g. an NPC that is only in this room on one day of the cycle */
-        hiddenWhen: PackConditionSchema.optional(),
-        /* local-assets icon id drawn for the pin when it was extracted on the PC */
-        icon: Id.optional(),
-        /** the pin is safe to name before it's collected once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: PackConditionSchema.optional(),
-        /** its `context` (what a chest holds) is safe to show before it's collected once this
-         * holds (SPOILERS-19, sdk 0.6.0) */
-        contextRevealWhen: PackConditionSchema.optional(),
-        /** the area (location id) the pin is in or leads to, where its map spans several: unvisited,
-         * it is unseen (SPOILERS-12, sdk 0.6.0) */
-        area: z.string().min(1).optional(),
-    })
-    .strict()
-    .refine(
-        r =>
-            r.collectedBy ??
-            r.hiddenWhen ??
-            r.icon ??
-            r.revealWhen ??
-            r.contextRevealWhen ??
-            r.area,
-        'rule needs collectedBy, hiddenWhen, icon, revealWhen, contextRevealWhen or area',
-    );
-export type PinRule = z.infer<typeof PinRuleSchema>;
 
 export const CatalogueSchema = z
     .object({

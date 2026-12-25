@@ -41,7 +41,7 @@ The rest is what the first fourteen games taught on 2026-12-23 and 24.
 - **Know which floor is the player's.** The app follows their height on that floor only; a picked
   floor is shaded around its own ground, and needs a finite `yRange`. Where a place opens on a wider
   map listing the same room (The Wind Waker's Great Sea), its close-up counts as picked (#345).
-- **Check which view the Map opens on.** A game with a mesh opens on Drawn, where no shading shows.
+- **Check which view the Map opens on.** A game with a mesh opens on Render, where no shading shows.
 - **Never take a map's cells off to get the shading;** name them in the heights (above). Without them
   every hidden room's ground showed (Ocarina of Time's Forest Temple, 2026-12-24).
 
