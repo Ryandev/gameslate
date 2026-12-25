@@ -307,7 +307,7 @@ function firstUntrackedAfterFurthestDone(
 }
 
 /* MISSIONS-37: unrecorded steps after the furthest done and before `next`; an optional chapter's
- * only when it holds `next` */
+ * only when it holds `next`; none while nothing is done */
 function passedOverBefore(
     walkthrough: Walkthrough,
     state: GameState,
@@ -321,6 +321,7 @@ function passedOverBefore(
         (at, { step }, i) => (getStepStatus(step, state, ctx) === 'done' ? i : at),
         -1,
     );
+    if (furthest < 0) return [];
     const nextAt = all.findIndex(({ step }) => step === next.step);
     return all
         .filter(

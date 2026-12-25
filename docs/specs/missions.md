@@ -199,7 +199,7 @@
   item 1)_
 - **MISSIONS-37** `findNextStep` also returns `passedOver`: the steps with no done condition that sit
   between the furthest step done and the next step, in the walkthrough's order (those of an optional
-  chapter only when it holds the next step). Which step is next does not change (MISSIONS-03,
+  chapter only when it holds the next step); none while nothing is done. Which step is next does not change (MISSIONS-03,
   MISSIONS-36). The NEXT card lists them under the title, "On the way: ...", each by its title as
   the chapter list draws it at the player's spoiler level: a step the list holds back is a "?" row
   in the same words, one it withholds is left out, never named by an id. With none passed over, the

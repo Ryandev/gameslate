@@ -360,6 +360,15 @@ describe('findNextStep', () => {
         expect(findNextStep(passed, state, ctx)?.passedOver).toEqual([]);
     });
 
+    it('MISSIONS-37: nothing passed over while nothing is done', () => {
+        const fresh: Walkthrough = {
+            chapters: [chapter('a', step('intro'), step('s2', UNMET))],
+        };
+        const next = findNextStep(fresh, state, ctx);
+        expect(next?.step.id).toBe('s2');
+        expect(next?.passedOver).toEqual([]);
+    });
+
     it('MISSIONS-37: a tracked next step after untracked ones lists them, in order, optional chapters left out', () => {
         const wt: Walkthrough = {
             chapters: [

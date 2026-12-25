@@ -108,6 +108,24 @@ describe('NEXT card: the steps passed over (MISSIONS-37)', () => {
         expect(r.text()).not.toContain('On the way');
     });
 
+    it('MISSIONS-37: a fresh save names nothing on the way', () => {
+        const fresh: WalkthroughData = {
+            chapters: [
+                {
+                    id: 'a',
+                    title: 'A',
+                    steps: [
+                        { id: 'intro', title: 'Intro', text: 'Start.' },
+                        { id: 's2', title: 'Second', text: 'Go.', done: { flag: 'two' } },
+                    ],
+                },
+            ],
+        };
+        const r = show(state({ flags: { two: false } }), { walkthrough: fresh });
+        expect(r.container.querySelector('.guide-next-title')?.textContent).toBe('Second');
+        expect(r.text()).not.toContain('On the way');
+    });
+
     it('MISSIONS-37: a step passed over is one reached, so every level names it as the chapter list does', () => {
         for (const level of ['found', 'left', 'all'] as const) {
             expect(passedRows(show(afterSlingshot, { level }))).toEqual([
