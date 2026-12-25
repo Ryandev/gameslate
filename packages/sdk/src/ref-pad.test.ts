@@ -42,11 +42,11 @@ function linesCross<P extends readonly [number, number]>(
 
 describe('a Ref row on the pad: the contract', () => {
     it('PADREF-12: rows take buttons, when and short; entries and sections take pad', () => {
-        const e = entry('jump', [row('Jump', ['A'], { when: 'in the air', short: 'Jump' })], {
+        const e = entry('jump', [row('Jump', ['A'], { when: ['in the air'], short: 'Jump' })], {
             pad: 'n64',
         });
         expect(e.pad).toBe('n64');
-        expect(e.rows?.[0]).toMatchObject({ buttons: ['A'], when: 'in the air', short: 'Jump' });
+        expect(e.rows?.[0]).toMatchObject({ buttons: ['A'], when: ['in the air'], short: 'Jump' });
         const sec = ReferenceSectionSchema.parse({ id: 's', title: 'S', pad: 'ps', entries: [e] });
         expect(sec.pad).toBe('ps');
         expect(ReferenceEntrySchema.safeParse({ id: 'x', title: 'X', pad: 'snes' }).success).toBe(
@@ -73,13 +73,17 @@ describe('a Ref row on the pad: the contract', () => {
             entryTitle: 'e',
             label,
             detail: '',
+            text: label,
+            with: [],
             buttons: ['A'],
             ...(when === undefined ? {} : { when }),
         });
-        const a = buttonSummary([use('Dive', 'in the air'), use('Jump'), use('Roll', 'held')]);
+        const a = buttonSummary([use('Dive', ['in the air']), use('Jump'), use('Roll', ['held'])]);
         expect(a.count).toBe(3);
         expect(a.plain?.label).toBe('Jump');
-        expect(buttonSummary([use('Dive', 'held'), use('Roll', 'held')]).plain?.label).toBe('Dive');
+        expect(buttonSummary([use('Dive', ['held']), use('Roll', ['held'])]).plain?.label).toBe(
+            'Dive',
+        );
         expect(buttonSummary([])).toEqual({ count: 0, plain: undefined });
     });
 
@@ -101,8 +105,10 @@ describe('a Ref row on the pad: the contract', () => {
 
     it('PADREF-21: a row takes only the words the core has', () => {
         for (const when of ROW_WHEN_WORDS)
-            expect(entry('x', [row('r', ['A'], { when })]).rows).toHaveLength(1);
-        expect(() => entry('x', [row('r', ['A'], { when: 'on a Tuesday' })])).toThrow();
+            expect(entry('x', [row('r', ['A'], { when: [when] })]).rows).toHaveLength(1);
+        expect(() => entry('x', [row('r', ['A'], { when: ['on a Tuesday'] })])).toThrow();
+        for (const gone of ['charged', 'on the ground', 'underwater', 'with another button'])
+            expect(() => entry('x', [row('r', ['A'], { when: [gone] })])).toThrow();
     });
 
     it('PADREF-12: a row names at most 16 buttons, each id at most 24 characters', () => {
@@ -190,7 +196,7 @@ describe('PADREF-17: the pack check', () => {
             'reference s/e row 1: names buttons but no pad is named',
         ]);
         expect(padProblems(sec('ps', [row('Jump', ['Cross', 'Cross'])]))).toEqual([
-            'reference s/e row 1: names button "Cross" twice',
+            'reference s/e row 1: buttons names button "Cross" twice',
         ]);
     });
 

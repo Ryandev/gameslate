@@ -24,7 +24,9 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
 - **PADREF-07** Uses follow the spoiler level and `revealWhen` as their entries do: a move not
   learnt is neither shown nor counted, whichever level.
 - _PADREF-08 (not built: the drawing) An entry with several sets of moves (Sonic Unleashed by day
-  and by night) gets a switch above the pad._
+  and by night) gets a switch above the pad. Which entries are one set is PADREF-25: entries under
+  a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its own, plus the
+  shared ones, and two such sets are switched between, never merged._
 - _PADREF-09 (not built: the drawing) A button underneath (the N64's Z) is dashed and says
   "underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)_
 - _PADREF-10 (not built: the drawing) A screen reader gets the same list of buttons and uses, and
@@ -34,15 +36,17 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
 
 ## The contract (an sdk minor)
 
-- **PADREF-12** A Ref entry's rows take optional `buttons` (ids on the pad), `when` (one of a
-  closed list of words) and `short` (a few words for the line), and an entry or a section takes
-  `pad` (`n64`, `ps`, `xbox`, `gamecube` or `dreamcast`; the entry's wins over its section's).
-  A row's uses are joined to its buttons: the list of uses has one use per row, and each button
-  has the uses of the rows naming it.
-  A plugin that uses `pad`, `buttons`, `when` or `short` sets `minSdk` to the sdk that ships
-  this change (SETTINGS-65): the schemas are strict, so an older core refuses the whole pack.
-- **PADREF-13** A button's uses give their count and its plain use: the first use with no `when`,
-  or the first use when all have one.
+- **PADREF-12** A Ref entry's rows take optional `buttons` (ids on the pad, or a group's id such
+  as the N64's `C` for all four: PADREF-27), `with` (PADREF-24), `when` (PADREF-23) and `short` (a
+  few words for the line), and an entry or a section takes `pad` (`n64`, `ps`, `xbox`, `gamecube`
+  or `dreamcast`; the entry's wins over its section's). A row's uses are joined to its buttons: the
+  list of uses has one use per row, and each button has the uses of the rows naming it. No new
+  field says which entries share a pad: PADREF-25. A row names at most 16 buttons, each id at most
+  24 characters. A plugin that uses `pad`, `buttons`, `with`, `when` or `short` sets `minSdk` to
+  the sdk that ships this change (SETTINGS-65): the schemas are strict, so an older core refuses
+  the whole pack.
+- **PADREF-13** A button's uses give their count and its plain use: the first use with no `when` and
+  no `with`, or the first use when all have one.
 - **PADREF-14** The buttons that can be tapped are those with at least one shown use; the rest
   are faint. The N64's four C buttons share one tap area, which opens all four.
 - **PADREF-15** The pads are core data: five of them (`n64`, `ps`, `xbox`, `gamecube`,
@@ -51,14 +55,30 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
 - **PADREF-16** Every pad's shoulder buttons are labelled on top, the D-pad is called "D-pad",
   and a button underneath or behind the others says so in its `layer`.
 - **PADREF-17** The pack check refuses a row's button its pad doesn't have, a row with buttons
-  where no pad is named, and a button named twice in one row.
+  where no pad is named, and a button named twice in one list of a row; a button is one message,
+  however it is wrong.
 - **PADREF-18** An entry with no `pad` draws as it does today: rows without `buttons` or `when`
   are no change, and no entry or section needs a pad.
 - **PADREF-19** Every pad's lines are drawn clear of each other and of the buttons: each route
   starts at its button and ends on the edge of the drawing's box, and no two routes cross.
 - **PADREF-20** Each tap area on a pad is at least 56 units across (44 px with the pad 316 px
   wide), and none lies over another.
-- **PADREF-21** The words a row's `when` may be are a closed list: held, tapped twice, in the
-  air, on the ground, with another button, with a direction, standing still, running, crouching,
-  aiming, underwater, charged. A word outside it is refused.
+- **PADREF-21** The words a row's `when` may hold are a closed list, the same for every pack:
+  held, tapped twice, tapped fast, in the air, flying, in water, with a direction, standing still,
+  running, crouching, aiming, in battle, in a menu, holding something, at the right spot, pressed
+  in. A word outside it is refused.
 - **PADREF-22** A row's `short` is a few words (40 characters at most); a longer one is refused.
+- **PADREF-23** A row's `when` is a list of 1 to 3 of those words, none twice: a move can be held
+  and with a direction. A bare word, an empty list, four words or a repeated word is refused.
+- **PADREF-24** A row's `buttons` are what you press, any of them doing it; its `with` are the
+  buttons held meanwhile, checked against the pad and never also in `buttons`. A row with `with` is
+  listed under both its buttons, each naming the other, and is no button's plain use. The pack
+  check refuses a `with` the pad lacks, one also pressed, and `with` without `buttons`.
+- **PADREF-25** Entries under a section's `pad` merge onto one pad. An entry naming its own `pad`
+  is a set of its own, plus the shared entries; several such sets are never merged (Sonic by day
+  and by night). A section with no `pad` and no entry with one draws no pad.
+- **PADREF-26** The words on a pad's line are the row's `short`, else its label, else the entry's
+  title when the label only names a button (by its id or its name) or is "How". The pack check
+  refuses a row whose label is only its button's name and that has no `short`.
+- **PADREF-27** A group's id in `buttons` or `with` (the N64's `C`) is all the group's buttons,
+  and the pack check accepts it where the pad has that group.

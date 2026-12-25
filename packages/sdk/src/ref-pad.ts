@@ -8,22 +8,28 @@ import type { SpoilerView } from './spoilers.js';
  * joins of rows to buttons and the pack check. The drawing is the web's.
  */
 
-/** What a move needs, in the words the core has (PADREF-21): a row's `when`. */
+/** What a move needs, in the words the core has (PADREF-21): a row's `when` takes 1 to 3. */
 export const ROW_WHEN_WORDS = [
     'held',
     'tapped twice',
+    'tapped fast',
     'in the air',
-    'on the ground',
-    'with another button',
+    'flying',
+    'in water',
     'with a direction',
     'standing still',
     'running',
     'crouching',
     'aiming',
-    'underwater',
-    'charged',
+    'in battle',
+    'in a menu',
+    'holding something',
+    'at the right spot',
+    'pressed in',
 ] as const;
-export type RowWhen = (typeof ROW_WHEN_WORDS)[number];
+export const RowWhenSchema = z.enum(ROW_WHEN_WORDS);
+export type RowWhen = z.infer<typeof RowWhenSchema>;
+export const ROW_WHEN_MAX = 3;
 
 /** The longest `short`: a few words fit a line beside the pad (PADREF-22). */
 export const ROW_SHORT_MAX = 40;
@@ -32,20 +38,29 @@ export const ROW_SHORT_MAX = 40;
 export const ROW_BUTTONS_MAX = 16;
 export const ROW_BUTTON_ID_MAX = 24;
 
+const ButtonIdsSchema = z
+    .array(z.string().min(1).max(ROW_BUTTON_ID_MAX))
+    .min(1)
+    .max(ROW_BUTTONS_MAX);
+
 /** A Ref entry's row: a label and its detail, and optionally the pad's buttons it is for. */
 export const ReferenceRowSchema = z
     .object({
         label: z.string(),
         detail: z.string(),
-        /** the pad's button ids it is done with (PADREF-12, PADREF-17) */
-        buttons: z
-            .array(z.string().min(1).max(ROW_BUTTON_ID_MAX))
+        /** the pad's button ids you press: any of them does it; a group's id (the N64's `C`)
+         * is all its buttons (PADREF-12, PADREF-17, PADREF-27) */
+        buttons: ButtonIdsSchema.optional(),
+        /** the buttons held meanwhile, never one that is also in `buttons` (PADREF-24) */
+        with: ButtonIdsSchema.optional(),
+        /** what the move needs: 1 to 3 words, none twice (PADREF-21, PADREF-23) */
+        when: z
+            .array(RowWhenSchema)
             .min(1)
-            .max(ROW_BUTTONS_MAX)
+            .max(ROW_WHEN_MAX)
+            .refine(w => new Set(w).size === w.length, 'a word twice')
             .optional(),
-        /** what the move needs (PADREF-21) */
-        when: z.enum(ROW_WHEN_WORDS).optional(),
-        /** a few words for the line on the pad (PADREF-22) */
+        /** a few words for the line on the pad (PADREF-22, PADREF-26) */
         short: z.string().min(1).max(ROW_SHORT_MAX).optional(),
     })
     .strict();
@@ -59,17 +74,61 @@ export function entryPad(
     return entry.pad ?? section.pad;
 }
 
-function rowProblems(where: string, pad: PadId | undefined, row: ReferenceRow): string[] {
-    const named = row.buttons ?? [];
-    if (named.length === 0) return [];
-    if (pad === undefined) return [`${where}: names buttons but no pad is named`];
-    const known = new Set(PADS[pad].buttons.map(b => b.id));
-    return [...new Set(named)].flatMap(b => {
-        if (!known.has(b)) return [`${where}: pad ${pad} has no button "${b}"`];
-        return named.indexOf(b) === named.lastIndexOf(b)
-            ? []
-            : [`${where}: names button "${b}" twice`];
+/** The buttons of `pad` an id names: a button, or a group's buttons; none for an unknown id. */
+function padIdButtons(pad: PadId, id: string): string[] {
+    const p = PADS[pad];
+    if (p.buttons.some(b => b.id === id)) return [id];
+    return p.groups.some(g => g.id === id)
+        ? p.buttons.filter(b => b.group === id).map(b => b.id)
+        : [];
+}
+
+const expandIds = (pad: PadId, ids: readonly string[]) => [
+    ...new Set(ids.flatMap(id => padIdButtons(pad, id))),
+];
+
+/** The names a label may be only of: ids and names of the buttons, folded (PADREF-26). */
+function buttonNames(pad: PadId, ids: readonly string[]): Set<string> {
+    const names = ids.flatMap(id => {
+        const group = PADS[pad].groups.find(g => g.id === id);
+        return group ? [id, group.name] : [id];
     });
+    for (const id of expandIds(pad, ids)) {
+        const b = PADS[pad].buttons.find(x => x.id === id);
+        if (b) names.push(b.id, b.name);
+    }
+    return new Set(names.map(n => n.trim().toLowerCase()));
+}
+
+const NAMES_NOTHING = /^how\??$/i;
+
+function idProblems(where: string, pad: PadId, field: string, ids: readonly string[]): string[] {
+    return [...new Set(ids)].flatMap(b => {
+        if (padIdButtons(pad, b).length === 0) return [`${where}: pad ${pad} has no button "${b}"`];
+        return ids.indexOf(b) === ids.lastIndexOf(b)
+            ? []
+            : [`${where}: ${field} names button "${b}" twice`];
+    });
+}
+
+function rowProblems(where: string, pad: PadId | undefined, row: ReferenceRow): string[] {
+    const pressed = row.buttons ?? [];
+    const held = row.with ?? [];
+    if (pressed.length + held.length === 0) return [];
+    if (pad === undefined) return [`${where}: names buttons but no pad is named`];
+    if (pressed.length === 0) return [`${where}: \`with\` needs \`buttons\`, what is pressed`];
+    const both = new Set(expandIds(pad, pressed));
+    return [
+        ...idProblems(where, pad, 'buttons', pressed),
+        ...idProblems(where, pad, 'with', held),
+        ...expandIds(pad, held)
+            .filter(b => both.has(b))
+            .map(b => `${where}: button "${b}" is both pressed and held (with)`),
+        ...(row.short === undefined &&
+        buttonNames(pad, [...pressed, ...held]).has(row.label.trim().toLowerCase())
+            ? [`${where}: label "${row.label}" only names its button: add a short`]
+            : []),
+    ];
 }
 
 /** What the pack check finds wrong with the rows' buttons (PADREF-17). */
@@ -89,16 +148,42 @@ export interface PadUse {
     entryTitle: string;
     label: string;
     detail: string;
+    /** the words on the pad's line: `short`, else the label, else the entry's title when the
+     * label only names a button or is "How" (PADREF-26) */
+    text: string;
     short?: string;
-    when?: RowWhen;
+    when?: readonly RowWhen[];
+    /** what is pressed (a group's id is its buttons) */
     buttons: readonly string[];
+    /** what is held meanwhile; the use is listed under these too (PADREF-24) */
+    with: readonly string[];
 }
 
 export interface PadUses {
     /** every shown row with buttons, in order (PADREF-12) */
     uses: PadUse[];
-    /** a button's shown uses; a button with none is not here */
+    /** a button's shown uses, pressed or held; a button with none is not here */
     byButton: ReadonlyMap<string, readonly PadUse[]>;
+}
+
+function useOf(pad: PadId, e: ReferenceEntry, row: ReferenceRow): PadUse | undefined {
+    const buttons = expandIds(pad, row.buttons ?? []);
+    if (buttons.length === 0) return undefined;
+    const held = expandIds(pad, row.with ?? []).filter(b => !buttons.includes(b));
+    const names = buttonNames(pad, [...(row.buttons ?? []), ...(row.with ?? [])]);
+    const label = row.label.trim();
+    const nameless = names.has(label.toLowerCase()) || NAMES_NOTHING.test(label);
+    return {
+        entryId: e.id,
+        entryTitle: e.title,
+        label: row.label,
+        detail: row.detail,
+        text: row.short ?? (nameless ? e.title : row.label),
+        buttons,
+        with: held,
+        ...(row.short === undefined ? {} : { short: row.short }),
+        ...(row.when === undefined ? {} : { when: row.when }),
+    };
 }
 
 /**
@@ -112,36 +197,50 @@ export function padUses(
     entries: readonly ReferenceEntry[],
     view: (entry: ReferenceEntry) => SpoilerView,
 ): PadUses {
-    const known = new Set(PADS[pad].buttons.map(b => b.id));
-    const uses: PadUse[] = [];
+    const uses = entries
+        .filter(e => view(e) === 'shown')
+        .flatMap(e => (e.rows ?? []).flatMap(row => useOf(pad, e, row) ?? []));
     const byButton = new Map<string, PadUse[]>();
-    for (const e of entries) {
-        if (view(e) !== 'shown') continue;
-        for (const row of e.rows ?? []) {
-            const buttons = [...new Set(row.buttons ?? [])].filter(b => known.has(b));
-            if (buttons.length === 0) continue;
-            const use: PadUse = {
-                entryId: e.id,
-                entryTitle: e.title,
-                label: row.label,
-                detail: row.detail,
-                buttons,
-                ...(row.short === undefined ? {} : { short: row.short }),
-                ...(row.when === undefined ? {} : { when: row.when }),
-            };
-            uses.push(use);
-            for (const b of buttons) byButton.set(b, [...(byButton.get(b) ?? []), use]);
-        }
-    }
+    for (const use of uses)
+        for (const b of [...use.buttons, ...use.with])
+            byButton.set(b, [...(byButton.get(b) ?? []), use]);
     return { uses, byButton };
 }
 
-/** A button's count of uses and its plain use: the first with no `when`, else the first (PADREF-13). */
+/** One set of moves on one pad: the entries drawn together (PADREF-25). */
+export interface PadSet {
+    /** the entry that has its own pad, or `shared` */
+    id: string;
+    pad: PadId;
+    entries: readonly ReferenceEntry[];
+}
+
+/**
+ * Which entries of a section share a pad (PADREF-25). Entries under the section's `pad` merge
+ * onto one pad. An entry naming its own `pad` is a set of its own, plus the shared ones: two
+ * such sets (Sonic by day and by night) are two sets, to switch between, never merged.
+ */
+export function padSets(section: ReferenceSection): PadSet[] {
+    const shared =
+        section.pad === undefined ? [] : section.entries.filter(e => e.pad === undefined);
+    const own = section.entries.flatMap(e =>
+        e.pad === undefined ? [] : [{ id: e.id, pad: e.pad, entries: [e, ...shared] }],
+    );
+    if (own.length > 0) return own;
+    return section.pad !== undefined && shared.length > 0
+        ? [{ id: 'shared', pad: section.pad, entries: shared }]
+        : [];
+}
+
+/** A button's count of uses and its plain use: the first with no `when` and no `with`, else the first (PADREF-13). */
 export function buttonSummary(uses: readonly PadUse[]): {
     count: number;
     plain: PadUse | undefined;
 } {
-    return { count: uses.length, plain: uses.find(u => u.when === undefined) ?? uses[0] };
+    return {
+        count: uses.length,
+        plain: uses.find(u => u.when === undefined && u.with.length === 0) ?? uses[0],
+    };
 }
 
 /** A place on the pad that can be tapped: one button, or a group sharing a tap area. */
