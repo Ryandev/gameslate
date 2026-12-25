@@ -598,6 +598,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   and, where the pack knows it, the full amount; and a flag saying it is a boss. A pack that
   gives neither reads as before, and a change in what is left reaches the phone though the enemy
   stood still. The Map draws the bar under the pin (MAP-120) and the boss bar (MAP-121). _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+- **MAP-191** A live enemy or NPC that stands still still reaches the phone when its map cell, its
+  name or which way it faces changes, or when it gains or loses one: a pack that sends a `cell`
+  without a `roomId` has the Map show or hide it by the new cell (MAP-150), and a renamed one is
+  drawn under its new name. _(#517)_
 - **MAP-116** A pack may name, by its own ids, the counters of its level progress: what is
   left to the next level (0 at the cap), and optionally the size of the current level's step and
   the level now. With a step, the Map draws a slim bar filled by (step - left) / step and the
