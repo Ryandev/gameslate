@@ -8,6 +8,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import vitest from '@vitest/eslint-plugin';
 import gameslate from './tools/eslint-plugin-gameslate.mjs';
+import { DEBUG_SCOPE, SPREAD_SCOPE } from './tools/sdk-reach-scope.mjs';
 
 /* Game ids belong in the plugin repos (and tests): the core must stay game-agnostic. */
 const GAME_ID_LITERAL =
@@ -369,6 +370,42 @@ export default tseslint.config(
             ],
         },
     },
+    {
+        /* What a plugin's bundle reaches in the sdk gets no `debug` (the sandbox has none: DEMO-20,
+         * tests/node-free.test.ts) and no spread of a call's arguments (the sandbox refuses past
+         * 65535: packages/sdk/src/host/spread-limit.test.ts). Both failed only in CI until
+         * SDKREACH-01 to 03; tools/sdk-reach-scope.mjs is the scope, tested against the import walk. */
+        ...SPREAD_SCOPE,
+        plugins: { gameslate },
+        rules: { 'gameslate/no-spread-call': 'error' },
+    },
+    ...DEBUG_SCOPE.map(scope => ({
+        ...scope,
+        plugins: { gameslate },
+        rules: {
+            'gameslate/no-debug-module': 'error',
+            'no-restricted-imports': [
+                'error',
+                {
+                    /* `debug/src/browser` and the like: the package's own files, not its name only */
+                    patterns: [
+                        {
+                            group: ['debug/*'],
+                            message:
+                                "A plugin's bundle runs where `debug` doesn't exist (docs/specs/sdk-reach-lint.md).",
+                        },
+                    ],
+                    paths: [
+                        {
+                            name: 'debug',
+                            message:
+                                "A plugin's bundle runs where `debug` doesn't exist: log in the daemon or the web app, not in sdk code a plugin reaches (docs/specs/sdk-reach-lint.md).",
+                        },
+                    ],
+                },
+            ],
+        },
+    })),
     {
         /* How code reads (.claude/rules/code-quality.md): named guards, and catches that say what
          * they do. Errors everywhere: every package is at zero (lint-caps.md). */

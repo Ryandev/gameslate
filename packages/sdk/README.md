@@ -114,6 +114,10 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   `needs`, `also` and `sequence`; a row with `needs` or `also` is never a button's plain use.
   **A pack that uses any of them sets `minSdk` to `0.37.0`**: the schemas are
   strict, so an older core refuses the whole pack.
+- **NEXT** (PADREF-53 to PADREF-55, #540): a pad row takes `withDirection`, the way the held D-pad in
+  `with` is held (`up`, `down`, `left`, `right`, `forward`, `back`, `up-forward`, `down-forward`,
+  `up-back`, `down-back`); the pack check refuses it without the D-pad in `with`, and a `PadUse`
+  carries it lowercased.
 - **0.37.0** (MISSIONS-36, #565): a Walkthrough chapter takes an optional `optional: true`. `findNextStep`
   passes over such a chapter while any other chapter has a step to do, and falls back to it only then.
   The chapter stays where it sits in the list. **A plugin that uses `optional` sets `minSdk` to
