@@ -357,7 +357,8 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
     mv -f "$UNIT_NEW" "$UNIT_DIR/$SERVICE" || swap_failed "put the $SERVICE user service in place"
     UNIT_SWAPPED=yes
   fi
-  if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT" ]; then : > "$RESTART_MARK" || swap_failed "write the restart mark"; fi
+  # printf, not `: >`: dash ends the whole script (status 2) on a failed redirect of a special builtin, skipping the || below
+  if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT" ]; then printf '' > "$RESTART_MARK" || swap_failed "write the restart mark"; fi
 fi
 
 if [ -n "$NEW_PROGRAM" ]; then did "installed GameSlate $VERSION"; else unchanged "GameSlate $VERSION is installed"; fi
