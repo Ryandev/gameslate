@@ -293,7 +293,7 @@ const CONSOLES_ENTRY_MESSAGE =
     'The daemon reaches a console only through PLATFORMS and the Platform interface; @gameslate/sources/consoles is for drive and tests (docs/platforms.md).';
 
 const DRIVE_ONLY_FROM_CLI =
-    "The daemon reaches @gameslate/drive only from cli.ts's `drive` subcommand (architecture.md).";
+    "drive is a file of its own (dist/gameslate-drive.mjs) that only the CLI's `drive` subcommand loads; the daemon reaches @gameslate/drive nowhere else (architecture.md).";
 
 export default tseslint.config(
     {
@@ -557,8 +557,8 @@ export default tseslint.config(
         },
     },
     {
-        /* Emulator driving is a developer tool: only the CLI's `drive` subcommand reaches it, never
-         * the server (architecture.md). */
+        /* Emulator driving is a developer tool, a file of its own loaded only for `drive`: only the
+         * CLI's `drive` subcommand reaches it, never the server (architecture.md). */
         files: ['packages/daemon/src/**'],
         ignores: ['packages/daemon/src/cli/cli.ts'],
         rules: {
