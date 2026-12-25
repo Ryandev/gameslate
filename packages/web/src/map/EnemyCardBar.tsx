@@ -20,6 +20,21 @@ const amountsOf = (e: EnemyActor | undefined): Amounts | null =>
 
 const same = (a: Amounts | null, b: Amounts | null) => a?.left === b?.left && a?.full === b?.full;
 
+/**
+ * The reading the card shows. A game reuses its slots: the enemy is the one with this id and this
+ * name, and once it has left the state, or the id comes back under another name, the card keeps
+ * its last reading and follows nothing more (MAP-303).
+ */
+function useReading(enemies: readonly EnemyActor[], id: string, label: string) {
+    const live = enemies.find(e => e.id === id && e.label === label);
+    const [ended, setEnded] = useState(false);
+    if (!ended && live === undefined) setEnded(true);
+    const sample = ended ? null : amountsOf(live);
+    const [last, setLast] = useState<Amounts | null>(sample);
+    if (sample && !same(sample, last)) setLast(sample);
+    return { shown: sample ?? last, ended };
+}
+
 function Held({
     id,
     label,
@@ -29,15 +44,10 @@ function Held({
     label: string;
     enemies: readonly EnemyActor[];
 }) {
-    const live = enemies.find(e => e.id === id);
-    const sample = amountsOf(live);
-    /* the last amounts read, held when the enemy leaves the state: death or leaving the room */
-    const [last, setLast] = useState<Amounts | null>(sample);
-    if (sample && !same(sample, last)) setLast(sample);
-    const shown = sample ?? last;
+    const { shown, ended } = useReading(enemies, id, label);
     if (!shown) return null;
     const defeated = shown.left <= 0;
-    const gone = live === undefined && !defeated;
+    const gone = ended && !defeated;
     /* a name held back as "?" shows its bar and no numbers (MAP-303) */
     const text = isMaskedLabel(label) ? null : amountsText(shown.left, shown.full);
     return (
@@ -59,7 +69,7 @@ function Held({
             </span>
             {text !== null && <span className="spot-enemy-amount">{text}</span>}
             {defeated && <span className="spot-enemy-status">Defeated</span>}
-            {gone && <span className="spot-enemy-status">No longer in sight</span>}
+            {gone && <span className="spot-enemy-status">Defeated or out of sight</span>}
         </div>
     );
 }

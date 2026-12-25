@@ -134,51 +134,60 @@ export function LiveActorPin(props: {
     /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
     const fill = kind === 'enemy' ? barFill(actor.health) : null;
     return (
-        <button
-            type="button"
-            className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}`}
-            style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
-            title={`${actor.label} (${look.title})`}
-            onClick={e =>
-                openNearestPin(e, () =>
-                    props.onOpen({
-                        id: actor.id,
-                        label: actor.label,
-                        world: [actor.x, actor.y, actor.z],
-                        kind,
-                    }),
-                )
-            }
-        >
-            {tokenUrl ? (
-                <span className={`landmark-token ${look.ring}`}>
-                    {showFacing && (
-                        <span
-                            className="token-facing-ring"
-                            style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
-                        />
-                    )}
-                    <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+        <>
+            <button
+                type="button"
+                className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}`}
+                style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+                title={`${actor.label} (${look.title})`}
+                onClick={e =>
+                    openNearestPin(e, () =>
+                        props.onOpen({
+                            id: actor.id,
+                            label: actor.label,
+                            world: [actor.x, actor.y, actor.z],
+                            kind,
+                        }),
+                    )
+                }
+            >
+                {tokenUrl ? (
+                    <span className={`landmark-token ${look.ring}`}>
+                        {showFacing && (
+                            <span
+                                className="token-facing-ring"
+                                style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
+                            />
+                        )}
+                        <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+                    </span>
+                ) : (
+                    <GlyphToken
+                        glyph={kind === 'npc' ? 'npc' : 'enemy'}
+                        role={kind === 'npc' ? 'npc' : 'enemy'}
+                    >
+                        {showFacing && (
+                            <span
+                                className="token-facing-ring"
+                                style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
+                            />
+                        )}
+                    </GlyphToken>
+                )}
+                <span className="landmark-tag">
+                    {actor.label}
+                    {fill !== null && <EnemyBar fill={fill} />}
                 </span>
-            ) : (
-                <GlyphToken
-                    glyph={kind === 'npc' ? 'npc' : 'enemy'}
-                    role={kind === 'npc' ? 'npc' : 'enemy'}
+            </button>
+            {fill !== null && (
+                <span
+                    className="enemy-bar-layer"
+                    style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
                 >
-                    {showFacing && (
-                        <span
-                            className="token-facing-ring"
-                            style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
-                        />
-                    )}
-                </GlyphToken>
+                    <EnemyBar fill={fill} className="is-under-pin" />
+                </span>
             )}
-            {fill !== null && <EnemyBar fill={fill} className="is-under-pin" />}
-            <span className="landmark-tag">
-                {actor.label}
-                {fill !== null && <EnemyBar fill={fill} />}
-            </span>
-        </button>
+        </>
     );
 }
 

@@ -4615,15 +4615,22 @@ select {
  * hidden. 8 px with its 1 px dark edge (6 px of bar), 28 px or more wide, readable over the map
  * (MAP-302): the track is light and the edge dark, whatever the theme. */
 .enemy-health {
+    /* the empty part dark, the filled part bright when hurt and quieter when full (still 3:1 on the
+     * empty part), a light halo outside the dark edge so the bar stands off any map ground */
+    --bar-empty: #14120f;
+    --bar-hurt: #ff6b81;
+    --bar-full: #b8586a;
+    --bar-halo: #f4f1ea;
     display: block;
     box-sizing: border-box;
     min-width: 28px;
     width: 100%;
     height: 8px;
     margin-top: 2px;
-    border: 1px solid #1c1a17;
+    border: 1px solid var(--bar-empty);
     border-radius: 4px;
-    background: #f1ece4;
+    background: var(--bar-empty);
+    box-shadow: 0 0 0 1px var(--bar-halo);
     overflow: hidden;
     pointer-events: none;
 }
@@ -4631,31 +4638,34 @@ select {
 .enemy-health-fill {
     display: block;
     height: 100%;
-    background: #c4495d;
+    background: var(--bar-hurt);
 }
 
-.enemy-health.is-under-pin {
-    display: none;
+.enemy-health.is-full .enemy-health-fill {
+    background: var(--bar-full);
+}
+
+/* the bar under the pin where the name is hidden: its own element after the pin, over the player's
+ * arrow (5) and the groups' numbers (4), while the pin itself stays at its own level (MAP-302) */
+.enemy-bar-layer {
     position: absolute;
-    left: 50%;
-    top: calc(100% + 2px);
+    display: none;
     width: 28px;
-    margin-top: 0;
-    transform: translateX(-50%);
+    height: 8px;
+    transform: translate(-50%, 12px);
+    z-index: 6;
+    pointer-events: none;
 }
 
-/* the name is hidden (no free side, or the overview zoom): the bar goes under the pin */
-.map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) .enemy-health.is-under-pin,
+.enemy-bar-layer .enemy-health {
+    margin-top: 0;
+}
+
+.map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) + .enemy-bar-layer,
 .map-stage:not(.is-detail-zoom)
     .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
-    .enemy-health.is-under-pin {
+    + .enemy-bar-layer {
     display: block;
-}
-
-/* over the other pins, the groups' numbers (4) and the player's arrow (5); a boss over the rest by
- * its place in the markup (drawOrder), never by a class that would name it */
-.map-landmark.has-health-bar {
-    z-index: 6;
 }
 
 /* in the tapped enemy's card (MAP-303): the bar, the amounts as read, and what became of it */

@@ -4,7 +4,7 @@
 export function EnemyBar({ fill, className = '' }: { fill: number; className?: string }) {
     return (
         <span
-            className={`enemy-health ${className}`.trim()}
+            className={`enemy-health${fill >= 1 ? ' is-full' : ''} ${className}`.trim()}
             aria-hidden="true"
             data-testid="enemy-health"
         >

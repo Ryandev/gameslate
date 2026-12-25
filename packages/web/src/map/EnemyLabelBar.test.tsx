@@ -98,10 +98,51 @@ describe('the bar is readable and above (MAP-302)', () => {
         expect(bar).not.toMatch(/border:[^;]*var\(--surface\)/);
     });
 
-    it('a pin with a bar sits over the arrow and the group numbers', () => {
-        const withBar = z('.map-landmark.has-health-bar');
-        expect(withBar).toBeGreaterThan(z('.player-pin'));
-        expect(withBar).toBeGreaterThan(z('.map-cluster'));
+    it('only the bar is over the arrow and the group numbers: the pin stays at its level', () => {
+        expect(z('.map-landmark.kind-enemy')).toBe(3);
+        expect(z('.map-landmark.has-health-bar')).toBe(0);
+        expect(z('.enemy-bar-layer')).toBeGreaterThan(z('.player-pin'));
+        expect(z('.enemy-bar-layer')).toBeGreaterThan(z('.map-cluster'));
+    });
+
+    it('the bar over the arrow is its own element, after the pin, that shows when the name is hidden', () => {
+        const c = pinFor(enemy({ health: { left: 3, full: 9 } })).container;
+        const layer = c.querySelector('.enemy-bar-layer');
+        expect(layer?.previousElementSibling?.tagName).toBe('BUTTON');
+        expect(layer?.querySelector('.enemy-health')).not.toBeNull();
+        expect(c.querySelector('button .enemy-health.is-under-pin')).toBeNull();
+        expect(css).toMatch(/\+ \.enemy-bar-layer/);
+    });
+
+    const lum = (hex: string) => {
+        const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+        const f = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const ratio = (a: string, b: string) => {
+        const [hi = 0, lo = 0] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    };
+    const prop = (name: string) =>
+        new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(rule('.enemy-health'))?.[1] ?? '#ffffff';
+
+    it('the empty part is dark, and the filled parts hold 3:1 against it, a full bar the quieter', () => {
+        const [empty, hurt, full] = [prop('--bar-empty'), prop('--bar-hurt'), prop('--bar-full')];
+        expect(lum(empty)).toBeLessThan(0.02);
+        expect(ratio(hurt, empty)).toBeGreaterThanOrEqual(3);
+        expect(ratio(full, empty)).toBeGreaterThanOrEqual(3);
+        expect(lum(full)).toBeLessThan(lum(hurt));
+        expect(rule('.enemy-health')).toMatch(/background:\s*var\(--bar-empty\)/);
+        expect(css).toMatch(/\.enemy-health\.is-full \.enemy-health-fill \{[^}]*var\(--bar-full\)/);
+        expect(ratio(prop('--bar-halo'), empty)).toBeGreaterThanOrEqual(3);
+    });
+
+    it('marks a full bar, so it can be drawn quieter than a hurt one', () => {
+        const at = (left: number) =>
+            pinFor(enemy({ health: { left, full: 9 } })).container.querySelector('.enemy-health')
+                ?.className;
+        expect(at(9)).toContain('is-full');
+        expect(at(8)).not.toContain('is-full');
     });
 
     it('a boss over the rest by drawing order, never by a class of its own (no leak under a "?")', () => {
@@ -233,14 +274,35 @@ describe("the bar in a tapped enemy's card (MAP-303)", () => {
         expect(ui.container.querySelector('.spot-popover')).not.toBeNull();
     });
 
-    it('says it is no longer in sight when it only leaves the room, keeping the last amounts', () => {
+    it('says it was defeated or out of sight when it is gone with no reading of 0, keeping the last amounts', () => {
         const { ui, again } = card(at({ left: 10, full: 18 }));
         again([]);
-        expect(ui.text()).toContain('No longer in sight');
+        expect(ui.text()).toContain('Defeated or out of sight');
         expect(ui.container.querySelector('.spot-enemy-amount')?.textContent).toBe('10 / 18');
-        expect(ui.text()).not.toContain('Defeated');
-        again(at({ left: 9, full: 18 }));
-        expect(ui.text()).not.toContain('No longer in sight');
+        expect(ui.text()).not.toMatch(/Defeated(?! or)/);
+    });
+
+    it('says only Defeated for a reading of 0', () => {
+        const { ui, again } = card(at({ left: 0, full: 18 }));
+        again([]);
+        expect(ui.text()).toContain('Defeated');
+        expect(ui.text()).not.toContain('out of sight');
+    });
+
+    it('follows nothing more once its enemy has left: the id coming back shows the old reading', () => {
+        const { ui, again } = card(at({ left: 10, full: 18 }));
+        again([]);
+        again(at({ left: 24, full: 24 }));
+        expect(ui.container.querySelector('.spot-enemy-amount')?.textContent).toBe('10 / 18');
+        expect(ui.text()).toContain('Defeated or out of sight');
+    });
+
+    it('follows nothing more when the id comes back with another name', () => {
+        const { ui, again } = card(at({ left: 10, full: 18 }));
+        again([enemy({ label: 'Zombie', health: { left: 24, full: 24 } })]);
+        expect(ui.container.querySelector('.spot-enemy-amount')?.textContent).toBe('10 / 18');
+        expect(ui.text()).not.toContain('24 / 24');
+        expect(ui.text()).toContain('Defeated or out of sight');
     });
 
     it('is none for a pin that is no enemy, and for another enemy than the one tapped', () => {
@@ -260,7 +322,7 @@ describe("the bar in a tapped enemy's card (MAP-303)", () => {
         expect(ui.container.querySelector('[role="meter"]')).not.toBeNull();
         again(inB(full));
         expect(ui.text()).not.toContain('18 / 18');
-        expect(ui.text()).not.toContain('No longer in sight');
+        expect(ui.text()).not.toContain('out of sight');
     });
 
     it('MAP-303: a hurt enemy of a hidden cell is met, so it has its bar', () => {
@@ -269,7 +331,7 @@ describe("the bar in a tapped enemy's card (MAP-303)", () => {
     });
 
     it('MAP-303: a "?" enemy has its bar and no numbers, no amount in the markup', () => {
-        const ui = card(at({ left: 10, full: 18 }), { label: '?' }).ui;
+        const ui = card([enemy({ label: '?', health: { left: 10, full: 18 } })], { label: '?' }).ui;
         expect(fills(ui.container)).toHaveLength(1);
         expect(ui.container.querySelector('.spot-enemy-amount')).toBeNull();
         expect(ui.container.innerHTML).not.toMatch(/10 \/ 18|aria-valuenow|aria-valuetext/);
