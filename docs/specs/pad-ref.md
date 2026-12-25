@@ -86,7 +86,8 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
   takes three relics); a move with another way is another row. The pack check refuses an item the
   catalogue lacks, as an entry's `needs`. A row with `needs` is no button's plain use (PADREF-38).
 - **PADREF-34** A row takes `revealWhen`, a condition, as an entry does: until it holds the row is
-  withheld, neither shown nor counted nor on its button (PADREF-07), whichever the spoiler level.
+  withheld, neither shown nor counted nor on its button (PADREF-07), whichever the spoiler level. The text list of an entry's rows holds it back too (the web drops
+  a row whose `revealWhen` is unmet or unknown).
   The pack check reads it like any condition. `padUses` takes a view of each row for it.
 - **PADREF-35** A row takes `also`: 1 to 4 plain needs that are not collected things ("a shield in
   that hand", "MP", "deep water"), each 1 to 40 characters. They are always shown and never a
