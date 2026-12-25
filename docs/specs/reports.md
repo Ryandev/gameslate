@@ -307,6 +307,10 @@ Beside REPORTS-25, from its security review (#137):
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it
   (#373, WebKit). The 3 s limit still ends it.
+- **REPORTS-52** The demo's Details check (REPORTS-25) measures in one wait in the page, longer
+  than the 3 s settle limit, and a failure prints the row's top and bottom, the window's height,
+  the scroller's `scrollTop`, `scrollHeight` and `clientHeight`, how long it waited, whether About
+  was open and the row marked and focused, and the settle limit (#373). It passes on no less.
 
 ### Not built yet
 
