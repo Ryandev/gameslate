@@ -28,12 +28,17 @@ export const linesAlone = (kind: BaseMapKind): boolean => kind === 'vector';
  */
 export const hybridLines = planLines;
 
-/* the shape as one line of the given width: its geometry, no fill, no ghosting */
+/* the plan's own width of a stroke, the one a line without a width of its own has */
+const PLAN_STROKE_PX = 1.2;
+
+/* the shape as one line over the picture: its geometry and its own strength (opacity, width
+ * relative to the plan's usual), no fill, ink and edge of ours (MAP-241) */
 function inked(s: VectorShape, widthPx: number, ink: string): VectorShape {
-    const { opacity: _ghost, ...attrs } = s.attrs;
+    const own = Number(s.attrs.strokeWidth ?? PLAN_STROKE_PX) / PLAN_STROKE_PX;
+    const width = widthPx + (Number.isFinite(own) && own > 0 ? (own - 1) * HYBRID_LINE_PX : 0);
     return {
         ...s,
-        attrs: { ...attrs, strokeWidth: String(widthPx), vectorEffect: 'non-scaling-stroke' },
+        attrs: { ...s.attrs, strokeWidth: String(width), vectorEffect: 'non-scaling-stroke' },
         paint: { fill: 'none', stroke: ink },
     };
 }

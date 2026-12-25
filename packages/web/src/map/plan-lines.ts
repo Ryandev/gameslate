@@ -2,8 +2,8 @@ import type { CellView } from '@gameslate/sdk';
 import { FILL_INKS, type ParsedVectorFloorplan, type VectorShape } from './floorplan.js';
 
 /*
- * What of a plan is a line for Hybrid (MAP-240): a stroke that is not a floor tile's edge
- * (`ground`, which the Outline's shading replaces, MAP-71) and not in an ink meant for fills (a
+ * What of a plan is a line for Hybrid (MAP-240, MAP-241): a stroke with no role (`ground` and
+ * `walls` are the Outline's height-shaded layers, MAP-71) and not in an ink meant for fills (a
  * background grid is drawn in the fill ink). The one frame round the whole drawing is a line to
  * draw but not one that makes a plan worth a Hybrid.
  */
@@ -84,9 +84,13 @@ export function isFrame(s: VectorShape, vbW: number, vbH: number): boolean {
     return b !== null && b.x1 - b.x0 >= FRAME_SHARE * vbW && b.y1 - b.y0 >= FRAME_SHARE * vbH;
 }
 
-/** A stroke Hybrid draws as a line: not a floor tile's edge, not in a fill's ink. */
+/**
+ * A stroke Hybrid draws as a line: no role (a `ground` stroke is a floor tile's edge, and a
+ * `walls` one is shown by height, as the Outline's canvas shows them, MAP-71: left out until
+ * Hybrid does the same), and not in a fill's ink.
+ */
 export const isLineShape = (s: VectorShape): boolean =>
-    s.paint.stroke !== undefined && s.role !== 'ground' && !FILL_INKS.has(s.paint.stroke);
+    s.paint.stroke !== undefined && s.role === undefined && !FILL_INKS.has(s.paint.stroke);
 
 /** The plan's lines of the cells the Outline draws whole (MAP-19, MAP-214). */
 export function planLines(plan: ParsedVectorFloorplan, cellView: CellView): VectorShape[] {

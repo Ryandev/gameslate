@@ -726,3 +726,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   background grid drawn in the fill ink): neither is drawn in Hybrid. A plan with no line beyond
   its one outer frame offers Render and Outline only, no Hybrid; a saved Hybrid then shows Render.
   _(#529, the lead, trying Doom, Chrono Trigger, Legend of Mana, Castlevania and Blasphemous)_
+- **MAP-241** Hybrid shows the Outline's lines at the strength the Outline shows them: a stroke with
+  no role keeps its own opacity and its width relative to the plan's usual (only the ink is
+  lightened, over its dark edge); `ground` strokes are never drawn; `walls` strokes, which the
+  Outline shows by height, are left out of Hybrid until it does the same. A plan whose only strokes
+  are ground, walls or in a fill ink offers no Hybrid (MAP-240). _(#529, the lead, trying a stacked
+  game: an upper floor's faint lines came out as bright as the player's own)_

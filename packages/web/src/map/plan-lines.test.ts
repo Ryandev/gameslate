@@ -27,6 +27,18 @@ describe('MAP-240: what of a plan is a line for Hybrid', () => {
         expect(ds(plan(GROUND + WALL))).toEqual(['M10 10L40 10']);
     });
 
+    it('MAP-241: walls, like ground, are the Outline’s height-shaded layers: not drawn, strokes with no role are', () => {
+        const walls = '<g data-walls=""><path stroke="#38bdf8" fill="none" d="M1 1L9 1"/></g>';
+        expect(ds(plan(walls + WALL))).toEqual(['M10 10L40 10']);
+    });
+
+    it('MAP-241: a plan whose only strokes are ground, walls or fill ink offers no Hybrid', () => {
+        const walls = '<g data-walls=""><path stroke="#38bdf8" fill="none" d="M1 1L9 1"/></g>';
+        for (const inner of [GROUND, walls, GRID, GROUND + walls + GRID + FRAME])
+            expect(planKind(plan(inner), 100, 100)).toBe('fills');
+        expect(planKind(plan(walls + WALL), 100, 100)).toBe('lines');
+    });
+
     it('MAP-240: a stroke in an ink meant for fills (a background grid) is not a line', () => {
         expect(ds(plan(GRID + WALL))).toEqual(['M10 10L40 10']);
         for (const ink of ['#090d16', '#131c2e', '#0a192f', '#0e1624', '#1c2a42', '#13263e']) {

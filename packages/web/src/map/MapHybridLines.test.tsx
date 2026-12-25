@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CellView, MapLayer } from '@gameslate/sdk';
 import { parseVectorFloorplan, type ParsedVectorFloorplan } from './floorplan.js';
-import { HYBRID_EDGE_PX, HYBRID_LINE_PX, hybridLines, linesOverKind } from './MapHybridLines.js';
+import {
+    HYBRID_EDGE_PX,
+    HYBRID_LINE_PX,
+    HybridLines,
+    hybridLines,
+    linesOverKind,
+} from './MapHybridLines.js';
 import { hybridLinesOn } from './map-mode.js';
 import { BaseMap } from './MapLayers.js';
 import { render } from '../testing/render.js';
@@ -11,7 +17,7 @@ const SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
     '<g fill="#13263e" stroke="none"><path data-cell="open" d="M0 0L40 0L40 40L0 40Z"/>' +
     '<path data-cell="secret" d="M50 0L90 0L90 40L50 40Z"/></g>' +
-    '<g data-walls="" fill="none" stroke="#38bdf8" stroke-width="1.5">' +
+    '<g fill="none" stroke="#38bdf8">' +
     '<path data-cell="open" d="M0 0L40 0"/><path data-cell="secret" d="M50 0L90 0"/></g>' +
     '<path data-cell="open" stroke="#7dd3fc" fill="none" d="M10 40L20 40"/>' +
     '<path data-cell="secret" stroke="#7dd3fc" fill="none" d="M60 40L70 40"/>' +
@@ -62,6 +68,35 @@ describe('MAP-213: Hybrid draws the Outline’s lines over the picture', () => {
         const drawn = [...container.querySelectorAll('.map-hybrid-lines path')] as SVGElement[];
         expect(drawn).toHaveLength(10);
         expect(drawn.every(p => p.style.fill === 'none')).toBe(true);
+    });
+
+    it('MAP-241: a line keeps its own strength: its opacity, and its width relative to the plan’s usual', () => {
+        const svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+            '<path stroke="#38bdf8" fill="none" opacity="0.5" d="M10 10L40 10"/>' +
+            '<path stroke="#38bdf8" fill="none" stroke-width="2.4" d="M10 20L40 20"/></svg>';
+        const p = parseVectorFloorplan(svg);
+        if (!p) throw new Error('test drawing did not parse');
+        const { container } = render(
+            <HybridLines plan={p} cellView={() => 'shown'} vbW={100} vbH={100} />,
+        );
+        const line = (d: string) =>
+            container.querySelector(`.map-hybrid-line path[d="${d}"]`) as SVGElement;
+        expect(line('M10 10L40 10').getAttribute('opacity')).toBe('0.7');
+        expect(line('M10 20L40 20').getAttribute('opacity')).toBeNull();
+        expect(Number(line('M10 20L40 20').getAttribute('stroke-width'))).toBeCloseTo(
+            2 * HYBRID_LINE_PX,
+            6,
+        );
+        expect(line('M10 10L40 10').getAttribute('stroke-width')).toBe(String(HYBRID_LINE_PX));
+        /* its edge is still the wider */
+        expect(
+            Number(
+                container
+                    .querySelector('.map-hybrid-edge path[d="M10 20L40 20"]')
+                    ?.getAttribute('stroke-width'),
+            ),
+        ).toBeGreaterThan(Number(line('M10 20L40 20').getAttribute('stroke-width')));
     });
 
     it('MAP-217: with no picture to go over, Hybrid draws the lines alone: no fill, no height shading, no raw drawing', () => {
