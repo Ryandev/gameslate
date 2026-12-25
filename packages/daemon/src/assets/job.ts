@@ -22,6 +22,7 @@ import {
     waitsForParts,
     type Held,
 } from '@gameslate/sdk/assets-core';
+import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
 import { failureLine, hasMaps, partsToRedo } from './job-format.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
@@ -138,6 +139,8 @@ type Hooks = {
     onEvent: (e: JobEvent) => void;
     isCancelled: () => boolean;
     log: (l: string) => void;
+    /** hands over the way to tell the run the player entered a place (MAP-330) */
+    watchPlace?: (move: (place: string | null) => void) => void;
 };
 
 /** What a run writes to, and how it reports. */
@@ -447,6 +450,7 @@ export async function runAssetJob(
         }
         /* the player's place first, so its map is stored while the rest build (MAP-51) */
         const queue = currentLocationFirst(stale, job.firstLocation);
+        hooks.watchPlace?.(place => bringForward(queue, place));
         const count = Math.min(parallel?.count ?? 1, queue.length);
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));

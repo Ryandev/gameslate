@@ -864,3 +864,23 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-323** A part's stamp is saved when the part is stored, not at the run's end, through a
   file that is replaced whole. A build whose process is killed after some parts leaves them as up
   to date for the next run, which builds only the rest. _(#594)_
+- **MAP-330** While a build runs, the player walking into a place whose map is not up to date
+  moves the parts that build it to the front of what is still waiting. Not up to date means no
+  map yet, or a map an older plugin version, an older core or other files left (its stamp no
+  longer matches): the parts a run lists to build. A part already being built finishes where it
+  is. A build that began in one place goes on in the order it had, with the entered place's parts
+  first, not through the places it was first asked for. _(#311: a 2 Ship 2 Harkinian build began
+  outside Woodfall Temple, the player walked into the temple, and it went on through Clock Town
+  in the listed order)_
+- **MAP-331** Moving back and forth between places while a build runs builds no part twice and
+  starves none: each move puts the entered place's waiting parts first, in their listed order,
+  and the others keep theirs, so every part waiting is built once, and the run ends with the same
+  parts built as without the moves. _(#311)_
+- **MAP-332** The place reaches a running build as a message to it, not a restart: when the live
+  state's place changes (not the first sample of a game, which `firstLocation` covers, MAP-51) the
+  daemon tells the running build of that game; a build of another game, or none running, is told
+  nothing. A place the player entered while the game's files were still being fetched is the one
+  the build starts with. The Map's words for the place (MAP-45) are unchanged: it says "Building
+  this level's map…" for a place with no map yet, and keeps showing an older map until the new one
+  is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
+  (#311 asks to leave it out unless cheap). _(#311)_

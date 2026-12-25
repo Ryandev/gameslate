@@ -18,7 +18,9 @@ import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
 import { hasMaps } from '../assets/job-format.js';
 import { applyJobEvent, endRunningFields } from './job-status.js';
-import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
+import { startAssetJob } from '../assets/job-worker.js';
+import type { ActiveJob } from './active-job.js';
+import { startingAt, tellPlace } from '../assets/job-priority.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
@@ -101,14 +103,6 @@ export interface PluginControlOptions {
 import { assetJobFor, keepOutcome, startedStatus } from '../assets/job-spec.js';
 import { foundFolderPosts } from './found-folders.js';
 export { assetJobFor, registryInputsFor } from '../assets/job-spec.js';
-
-/** The job being run: its status, and its worker once its downloads are in. */
-interface ActiveJob {
-    status: JobStatus;
-    running: RunningJob | null;
-    /** cancelled before its worker started (while fetching its downloads) */
-    cancelled: boolean;
-}
 
 const unkeptKey = (gameId: string, sha256: string) => `${gameId}\n${sha256}`;
 
@@ -324,7 +318,7 @@ export class PluginControl {
         const start = this.opts.startAssetJob ?? startAssetJob;
         job.running = start(
             this.opts.entryFile,
-            { ...spec, namedInputs: [...(spec.namedInputs ?? []), ...fetched] },
+            { ...spec, namedInputs: [...(spec.namedInputs ?? []), ...fetched], ...startingAt(job) },
             { onEvent: e => this.onEvent(status, e), log: this.opts.log },
         );
         const result = await job.running.done;
@@ -345,6 +339,12 @@ export class PluginControl {
 
     private liveLocation(gameId: string): string | null {
         return this.opts.currentLocation?.(gameId) ?? null;
+    }
+
+    /** The player walked into `place` in `gameId`: the running build of that game builds the
+     * parts for it next (MAP-330), through a message, never a restart (MAP-332). */
+    placeEntered(gameId: string, place: string | null): void {
+        if (this.job) tellPlace(this.job, gameId, place);
     }
 
     cancelJob(): void {
