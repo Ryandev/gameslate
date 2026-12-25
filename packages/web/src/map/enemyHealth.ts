@@ -1,4 +1,4 @@
-import type { EnemyActor, GameState } from '@gameslate/sdk';
+import type { EnemyActor } from '@gameslate/sdk';
 import { formatAmount } from '../levelProgress.js';
 
 /* What a live enemy's health says on the Map: the bar under its name and in its card (MAP-301, MAP-303). */
@@ -23,10 +23,14 @@ export function amountsText(left: number, full: number): string {
     return `${formatAmount(left)} / ${formatAmount(full)}`;
 }
 
-/** The enemies a tapped enemy's card follows (MAP-303): none with "Health bars" off (MAP-304). */
-export function cardEnemies(
-    gameState: GameState | null,
-    options: { showHealthBars?: boolean },
-): GameState['enemies'] {
-    return options.showHealthBars === false ? undefined : (gameState?.enemies ?? []);
+/**
+ * The order enemies are drawn in, later over earlier: those with no bar, then those with one, then
+ * bosses (MAP-302, #491). By position only: a class for a boss would show one under a "?" (MAP-301).
+ */
+export function drawOrder<T extends EnemyActor>(enemies: readonly T[]): T[] {
+    const rank = (e: T) => (e.boss === true ? 2 : barFill(e.health) === null ? 0 : 1);
+    return [...enemies].sort((a, b) => rank(a) - rank(b));
 }
+
+/** A name the pack held back is "?" (SPOILERS-12): its card shows the bar, never the numbers. */
+export const isMaskedLabel = (label: string): boolean => label.trim() === '?';

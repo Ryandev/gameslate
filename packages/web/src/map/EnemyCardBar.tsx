@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { EnemyActor, GameState } from '@gameslate/sdk';
+import { actorsInDrawnCells, type EnemyActor, type GameState, type MapLayer } from '@gameslate/sdk';
+import { useSpoilers } from '../widgets/Spoilers.js';
 import { EnemyBar } from './EnemyBar.js';
-import { amountsText, fillOf } from './enemyHealth.js';
+import { amountsText, fillOf, isMaskedLabel } from './enemyHealth.js';
 import type { SpotCardState } from './SpotPopover.js';
 
 /* MAP-303: the bar and amounts in a tapped enemy's card, kept as the game reports them while the
@@ -26,9 +27,9 @@ function Held({
 }: {
     id: string;
     label: string;
-    enemies: GameState['enemies'];
+    enemies: readonly EnemyActor[];
 }) {
-    const live = enemies?.find(e => e.id === id);
+    const live = enemies.find(e => e.id === id);
     const sample = amountsOf(live);
     /* the last amounts read, held when the enemy leaves the state: death or leaving the room */
     const [last, setLast] = useState<Amounts | null>(sample);
@@ -37,36 +38,50 @@ function Held({
     if (!shown) return null;
     const defeated = shown.left <= 0;
     const gone = live === undefined && !defeated;
-    const text = amountsText(shown.left, shown.full);
+    /* a name held back as "?" shows its bar and no numbers (MAP-303) */
+    const text = isMaskedLabel(label) ? null : amountsText(shown.left, shown.full);
     return (
         <div className={`spot-enemy-bar${gone ? ' is-gone' : ''}`}>
             <span
-                role="meter"
-                aria-label={label}
-                aria-valuemin={0}
-                aria-valuemax={shown.full}
-                aria-valuenow={Math.min(shown.full, Math.max(0, shown.left))}
-                aria-valuetext={text}
+                {...(text === null
+                    ? { role: 'img', 'aria-label': 'Health' }
+                    : {
+                          role: 'meter',
+                          'aria-label': label,
+                          'aria-valuemin': 0,
+                          'aria-valuemax': shown.full,
+                          'aria-valuenow': shown.left,
+                          'aria-valuetext': text,
+                      })}
                 className="spot-enemy-meter"
             >
                 <EnemyBar fill={fillOf(shown.left, shown.full) ?? 0} className="is-card" />
             </span>
-            <span className="spot-enemy-amount">{text}</span>
+            {text !== null && <span className="spot-enemy-amount">{text}</span>}
             {defeated && <span className="spot-enemy-status">Defeated</span>}
             {gone && <span className="spot-enemy-status">No longer in sight</span>}
         </div>
     );
 }
 
-/** The card of an enemy's pin: its bar, while "Health bars" is on (`enemies` given). */
+/**
+ * The card of an enemy's pin: its bar, while "Health bars" is on (`bars` given). It follows the
+ * enemies the Map draws (MAP-151): one the level holds back has no bar here, as it has no pin.
+ */
 export function EnemyCardBar({
     spot,
-    enemies,
+    gameState,
+    bars,
 }: {
     spot: SpotCardState;
-    enemies: GameState['enemies'];
+    gameState: GameState | null;
+    bars: { layers: readonly MapLayer[] } | undefined;
 }) {
+    const { level } = useSpoilers().scope;
     const lm = spot.payload.landmark;
-    if (lm?.kind !== 'enemy' || !enemies) return null;
-    return <Held key={lm.id} id={lm.id} label={lm.label} enemies={enemies} />;
+    if (lm?.kind !== 'enemy' || !bars) return null;
+    const all = gameState?.enemies ?? [];
+    const drawn = actorsInDrawnCells(all, bars.layers, gameState, level);
+    if (all.some(e => e.id === lm.id) && !drawn.some(e => e.id === lm.id)) return null;
+    return <Held key={lm.id} id={lm.id} label={lm.label} enemies={drawn} />;
 }

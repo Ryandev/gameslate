@@ -1,6 +1,13 @@
 import { autoDoneWord, doneStatusWord } from './pinDone.js';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import type { ActorFacts, GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
+import type {
+    ActorFacts,
+    GameState,
+    MapLandmark,
+    MapLayer,
+    PinCategory,
+    PinRule,
+} from '@gameslate/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
 import { getLandmarkDoneState, isDonePlace, type ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, SpotHintPayload } from './map-types.js';
@@ -37,7 +44,7 @@ export interface SpotPopoverProps extends Pick<
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
     gameState: GameState | null;
     /** the live enemies the card's bar follows (MAP-303); absent with "Health bars" off */
-    enemies?: GameState['enemies'];
+    enemyBars?: { layers: readonly MapLayer[] };
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     /** the pack's pin categories: one may name what the game's own tick is called (MAP-48) */
@@ -184,7 +191,9 @@ function SpotBody(props: SpotPopoverProps) {
     return (
         <div className="spot-body">
             {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
-            {!spotCard.aiReply && <EnemyCardBar spot={spotCard} enemies={props.enemies} />}
+            {!spotCard.aiReply && (
+                <EnemyCardBar spot={spotCard} gameState={props.gameState} bars={props.enemyBars} />
+            )}
             {!spotCard.aiReply && props.heldContext && (
                 <div
                     className="unseen-row spot-held-context"

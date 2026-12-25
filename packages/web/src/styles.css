@@ -4652,13 +4652,10 @@ select {
     display: block;
 }
 
-/* over the other pins, the groups' numbers (4) and the player's arrow (5); a boss over them all */
+/* over the other pins, the groups' numbers (4) and the player's arrow (5); a boss over the rest by
+ * its place in the markup (drawOrder), never by a class that would name it */
 .map-landmark.has-health-bar {
     z-index: 6;
-}
-
-.map-landmark.is-boss {
-    z-index: 7;
 }
 
 /* in the tapped enemy's card (MAP-303): the bar, the amounts as read, and what became of it */

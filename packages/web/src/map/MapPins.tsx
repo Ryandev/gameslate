@@ -136,7 +136,7 @@ export function LiveActorPin(props: {
     return (
         <button
             type="button"
-            className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}${actor.boss ? ' is-boss' : ''}`}
+            className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}`}
             style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
             title={`${actor.label} (${look.title})`}
             onClick={e =>

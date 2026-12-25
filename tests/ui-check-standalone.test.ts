@@ -37,6 +37,7 @@ describe('the Map bars check draws its page offline (#499)', () => {
         const page = bars({ floors: true, bosses: 2, level: true });
         expect(page).not.toContain('boss-bar');
         expect(page).toContain('level-bar');
+        expect(bars({ floors: true, bosses: 2, level: false })).not.toContain('map-status-bars');
         expect(strip()).toContain('vitals-strip');
     }, 60_000);
 });

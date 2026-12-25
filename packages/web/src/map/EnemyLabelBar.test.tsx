@@ -1,10 +1,11 @@
-import { guardNotNull, type EnemyActor, type PlacedActor } from '@gameslate/sdk';
+import { guardNotNull, type EnemyActor, type PlacedActor, type SpoilerLevel } from '@gameslate/sdk';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
+import { cellMap, oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { LiveActorPin } from './MapPins.js';
+import { drawOrder } from './enemyHealth.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { SpotPopover, type SpotPopoverProps } from './SpotPopover.js';
 
@@ -97,17 +98,31 @@ describe('the bar is readable and above (MAP-302)', () => {
         expect(bar).not.toMatch(/border:[^;]*var\(--surface\)/);
     });
 
-    it('a pin with a bar sits over the arrow and the group numbers, a boss over both', () => {
+    it('a pin with a bar sits over the arrow and the group numbers', () => {
         const withBar = z('.map-landmark.has-health-bar');
         expect(withBar).toBeGreaterThan(z('.player-pin'));
         expect(withBar).toBeGreaterThan(z('.map-cluster'));
-        expect(z('.map-landmark.is-boss')).toBeGreaterThan(withBar);
     });
 
-    it('marks the pin that has a bar, and a boss', () => {
-        const c = pinFor(enemy({ boss: true, health: { left: 3, full: 9 } })).container;
-        expect(c.querySelector('button')?.className).toContain('has-health-bar');
-        expect(c.querySelector('button')?.className).toContain('is-boss');
+    it('a boss over the rest by drawing order, never by a class of its own (no leak under a "?")', () => {
+        const hurt = enemy({ id: 'h', health: { left: 1, full: 9 } });
+        const boss = enemy({ id: 'b', boss: true, health: { left: 1, full: 9 } });
+        const plain = enemy({ id: 'p' });
+        expect(drawOrder([boss, hurt, plain]).map(e => e.id)).toEqual(['p', 'h', 'b']);
+        expect(drawOrder([hurt, plain, boss]).map(e => e.id)).toEqual(['p', 'h', 'b']);
+        expect(css).not.toContain('is-boss');
+    });
+
+    it('marks the pin that has a bar, never a boss: a "?" boss reads as any "?" with a bar', () => {
+        const classes = (over: Partial<PlacedActor>) =>
+            pinFor(
+                enemy({ label: '?', health: { left: 3, full: 9 }, ...over }),
+            ).container.querySelector('button')?.className;
+        expect(classes({ boss: true })).toContain('has-health-bar');
+        expect(classes({ boss: true })).toBe(classes({}));
+        expect(pinFor(enemy({ boss: true })).container.querySelector('button')?.className).toBe(
+            pinFor(enemy()).container.querySelector('button')?.className,
+        );
         const plain = pinFor(enemy()).container.querySelector('button');
         expect(plain?.className).not.toContain('has-health-bar');
     });
@@ -138,13 +153,20 @@ describe('no pinned bar (MAP-300)', () => {
     });
 });
 
-function card(enemies: EnemyActor[] | undefined, label = 'Dracula', id = 'e1') {
+const cells = cellMap([], ['a', 'b']);
+
+function card(
+    enemies: EnemyActor[] | undefined,
+    opts: { label?: string; id?: string; level?: SpoilerLevel } = {},
+) {
+    const { label = 'Dracula', id = 'e1', level = 'all' } = opts;
     const landmark = {
         id,
         label,
         world: [10, 0, 10] as [number, number, number],
         kind: 'enemy' as const,
     };
+    const flags = { a: true, b: false };
     const props: SpotPopoverProps = {
         spotCard: {
             payload: { title: label, tier1: 'An enemy.', landmark },
@@ -155,8 +177,8 @@ function card(enemies: EnemyActor[] | undefined, label = 'Dracula', id = 'e1') {
         setSpotCard: vi.fn(),
         setNoteDraft: vi.fn(),
         noteTitleInputRef: { current: null },
-        gameState: state({ enemies }),
-        enemies,
+        gameState: state({ enemies, flags }),
+        enemyBars: { layers: cells.layers },
         manualDoneForGame: new Set(),
         pinRules: [],
         pinCategories: undefined,
@@ -169,9 +191,15 @@ function card(enemies: EnemyActor[] | undefined, label = 'Dracula', id = 'e1') {
         onTogglePinDone: vi.fn(),
         onTriggerWayfind: vi.fn(),
     };
-    const ui = render(<SpotPopover {...props} />);
-    const again = (next: EnemyActor[] | undefined) =>
-        ui.rerender(<SpotPopover {...props} gameState={state({ enemies: next })} enemies={next} />);
+    const draw = (next: EnemyActor[] | undefined) => {
+        const gameState = state({ enemies: next, flags });
+        return underSpoilers(
+            <SpotPopover {...props} gameState={gameState} />,
+            scopeAt(level, { state: gameState }),
+        );
+    };
+    const ui = render(draw(enemies));
+    const again = (next: EnemyActor[] | undefined) => ui.rerender(draw(next));
     return { ui, again };
 }
 const at = (health: EnemyActor['health']): EnemyActor[] => [enemy({ health })];
@@ -216,9 +244,40 @@ describe("the bar in a tapped enemy's card (MAP-303)", () => {
     });
 
     it('is none for a pin that is no enemy, and for another enemy than the one tapped', () => {
-        const c = card(at({ left: 1, full: 2 }), 'Dracula', 'someone-else');
+        const c = card(at({ left: 1, full: 2 }), { id: 'someone-else' });
         expect(c.ui.container.querySelector('[role="meter"]')).toBeNull();
         const door = pin('d', {});
         expect(door.kind).not.toBe('enemy');
+    });
+
+    it('MAP-303: an enemy the level holds back (MAP-151) has no bar in its card, even one already open', () => {
+        const inB = (health: EnemyActor['health']) => [enemy({ cell: 'b', health })];
+        const full = { left: 18, full: 18 };
+        expect(
+            card(inB(full), { level: 'found' }).ui.container.querySelector('[role="meter"]'),
+        ).toBeNull();
+        const { ui, again } = card([enemy({ cell: 'a', health: full })], { level: 'found' });
+        expect(ui.container.querySelector('[role="meter"]')).not.toBeNull();
+        again(inB(full));
+        expect(ui.text()).not.toContain('18 / 18');
+        expect(ui.text()).not.toContain('No longer in sight');
+    });
+
+    it('MAP-303: a hurt enemy of a hidden cell is met, so it has its bar', () => {
+        const hurt = [enemy({ cell: 'b', health: { left: 5, full: 18 } })];
+        expect(card(hurt, { level: 'found' }).ui.text()).toContain('5 / 18');
+    });
+
+    it('MAP-303: a "?" enemy has its bar and no numbers, no amount in the markup', () => {
+        const ui = card(at({ left: 10, full: 18 }), { label: '?' }).ui;
+        expect(fills(ui.container)).toHaveLength(1);
+        expect(ui.container.querySelector('.spot-enemy-amount')).toBeNull();
+        expect(ui.container.innerHTML).not.toMatch(/10 \/ 18|aria-valuenow|aria-valuetext/);
+    });
+
+    it('MAP-303: the meter says the amounts as read, unclamped', () => {
+        const meter = card(at({ left: 25, full: 18 })).ui.container.querySelector('[role="meter"]');
+        expect(meter?.getAttribute('aria-valuenow')).toBe('25');
+        expect(meter?.getAttribute('aria-valuetext')).toBe('25 / 18');
     });
 });

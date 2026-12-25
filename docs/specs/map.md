@@ -723,13 +723,17 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   whose name the pack gives as "?" shows the bar under that "?", leaking nothing. _(#553)_
 - **MAP-302** The bar is at least 6 px high, 28 px or more wide, with a dark edge, and is drawn over
   the other pins, the pin groups' numbers and the player's arrow: an enemy with a bar sits above
-  those without one, and a boss above both. _(#553; settles #491)_
+  those without one, and a boss above both, by the order they are drawn in: no class or value in the
+  markup names a boss, since a "?" would show it. _(#553; settles #491)_
 - **MAP-303** Tapping a live enemy that has health and a full amount, the card shows its bar with
   the numbers ("10 / 18"), kept as the game reports them while the card is open: each new state
   moves it (the host's samples come about every 200 ms). When the enemy dies (its health left
   reaches 0 in the last sample before it is gone) the bar empties and the card says so ("Defeated"),
   and stays open; when it leaves the room (gone from the state otherwise) the bar says "No longer in
-  sight" and keeps the last amounts dimmed. Off with "Health bars" (MAP-194). _(#553)_
+  sight" and keeps the last amounts dimmed. A kill that falls between two samples (the last one read
+  above 0) reads "No longer in sight": the card cannot tell it from leaving. The card follows the
+  enemies the Map draws (MAP-151): one the level holds back has no bar there. A name held back as
+  "?" has its bar and no numbers or amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
 - **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
   (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
 
