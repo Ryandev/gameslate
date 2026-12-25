@@ -22,6 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* the runner, the modules it imports, and its wrapper */
 export const RUNNER_FILES = [
     'tools/remote-check-runner.mjs',
+    'tools/remote-check-cancel.mjs',
     'tools/remote-check-demo.mjs',
     'tools/remote-check-games.mjs',
     'tools/remote-check-group.mjs',

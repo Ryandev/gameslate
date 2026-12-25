@@ -17,7 +17,7 @@ export function MapStatusBars({
     if (!level) return null;
     return (
         <div className="map-status-bars">
-            <LevelBar progress={level} className="map-level-bar" />
+            {level && <LevelBar progress={level} className="map-level-bar" />}
         </div>
     );
 }

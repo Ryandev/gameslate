@@ -194,7 +194,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     shows as 196.0%, while `include/game.h`'s comment beside the ending names reads the other
     way. Derive the text's figure from the constant in code (`roomsToTenthsOfPercent(1847)`), so
     a test holds it.
-  - **A walkthrough step's title is a name `spoilerProblems` guards.** A boss step titled with
+  - **A walkthrough step's title is a name `spoilerProblems` guards,** and Next shows it before its
+    own `revealWhen` is met: `next-step.test.ts` (every scaffold) plays the guide as Next. A boss step titled with
     the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
     title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
   - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
@@ -208,7 +209,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     `done` is the `all` of the steps above it, or the next-step card moves on when the last
     *listed* step falls first. Put a step the route can skip (a ring before or after a boss)
     after the step it is often skipped for. Test it with `findNextStep` on "everything done but
-    these" states. (gameslate-ps1 SotN, 2026-12-17's correctness review.)
+    these" states.
   - **A time-attack or event flag's place comes from the code that sets it**, not the step it
     sounds like: SotN's "final save point" record is set on one cell of the Black Marble
     Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
@@ -223,8 +224,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     whose counter opens it from the inventory.
   - Where an item is comes from the game's data where there is any (SoH's randomizer location
     table names every vanilla check's item, scene and chest flag), not from a guide or memory:
-    on 2026-12-08 it placed the Spirit Temple's Silver Gauntlets and Mirror Shield chests on the
-    Desert Colossus map (the statue's hands), which no walkthrough said.
+    it put two Spirit Temple chests on the Desert Colossus map, which no walkthrough said.
   - A step done by an item accepts its upgrades: a save shows only the newest (the Ocarina of
     Time replaces the Fairy Ocarina, gauntlets the bracelet), and a shield can burn. Give such a
     step `done: { any: [...] }`, or the next-step card sends an adult back to the forest.
@@ -235,6 +235,12 @@ Read when you write a walkthrough, a Ref manual or hint text.
     open until their own last step, so the card goes back for one skipped.
   - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
     one: a dungeon's chest in a chapter named for the town outside needs its own.
+  - **In a game with days or cycles, check each person and object on every day,** and write each
+    step for a player who has just reset the cycle: what is shut again, what they keep. A `done`
+    marks what a reset wipes apart from what the save keeps (`thisCycle` in
+    gameslate-shipofharkinian's Majora's Mask `walkthrough.ts`), or a finished step comes back.
+  - **Before calling a step untracked, look at the scene switch flags the pack already streams:**
+    a door opened or a web burnt is often one of them (2026-12-25).
   - The guide describes the plain game: a run whose variant is `shuffled` (or undeclared) gets
     a note in its place, so declare every variant the decoder emits.
 
@@ -313,7 +319,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
   sdk README's 0.36.0 entry).
   - `pad` is the pad the game's own text talks about; keyboard and mouse text gets none.
   - One row a use, its gate kept, so a button never tells of a move the player hasn't got.
-  - Take buttons from the rows' text or the repo's record. Unknown: leave the row without, never guess.
+  - Take each form's buttons from its own step function in the decomp, one proof a row (copy
+    gameslate-ps1's `controls-decomp.test.ts`), else from the repo's record. Unknown: leave the row
+    without, never guess.
   - A row for one form or one place needs a `when` that says so, or it reads as the button's main use.
   - Characters or forms with their own moves are an entry each with its own `pad`.
   - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
@@ -321,7 +329,13 @@ Read when you write a walkthrough, a Ref manual or hint text.
     learnt) and `sequence` (the motion before the press, written for facing right).
 - **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
   0.37.0 entry): name only sections that have something to show, in the order a player needs them.
+  - Look at a new player's save first: one relic in a grid looked broken where 27 looked fine.
+  - A held-back title blanks any text that contains it: "Bat form" hid the bat's moves, and a place
+    called Menus hid "In the menus". Name the sets, then run `spoilerProblems` at once.
+  - Run the repo's whole test suite before the first commit: the pad, registry and live tests that
+    a manual breaks sit outside the pack's folder.
 - **Mark an optional chapter `optional: true` and give areas `reachedWhen`** (`minSdk` 0.37.0): Next
   passes over an errand while the story has a step left, and an existing save on a new device
-  knows the areas it has been to. Take both from flags the save keeps, and check in the decomp what
+  knows the areas it has been to. Put optional chapters after the story, and test what each story step
+  reveals, not only which is Next: every step before Next counts as reached. Take both from flags the save keeps, and check in the decomp what
   *sets* each: Majora's "entered the moon" flag has a name and no code that sets it.

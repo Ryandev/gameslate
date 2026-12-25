@@ -276,7 +276,7 @@
   is offered as before. A pin the player marked done by hand still reads "Done". _(#144: Sonic
   Adventure's emblems read "Opened")_
 - **MAP-103** A tapped pin's card (#406): when the game has marked the pin done, its sentence
-  says the pin's category's done word ("Crisanta is already beaten in your live game progress."),
+  says the pin's category's done word ("Beaten.", MAP-305),
   `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
   enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
   and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. That text is the
@@ -571,6 +571,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
+- **MAP-305** The card of a pin the game has ticked done says only the tick, in the pin's
+  category's `doneWord` ("Opened.", "Collected.", "Activated.", "Unlocked."), the heading above
+  it naming the pin, and then what the pin held (MAP-192): "Opened. Holds Tonic." A `stillAPlace`
+  pin (MAP-62) says "Opened. Mark route to go back to it." The word is the game's name for the
+  tick, never a verb of the pin: a potion is not "opened", the game's progress says so. _(#565, item 7: "Attack potion is already opened")_
 - **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_
@@ -658,23 +663,23 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
   state that breaks this is refused where it is read. A boss that gains or loses its position
   counts as a change. _(#501)_
-- **MAP-231** _(replaced by MAP-300: no named bar for any boss)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
+- _MAP-231 (replaced by MAP-300: no named bar for any boss, no longer built)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
   boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
   as any boss does, so a boss in a cell the level hides has no bar and is not named. _(#501)_
 - **MAP-232** An enemy with no position has no marker, no bar (MAP-301) under one, is on no
   floor, and covers no room (so a static pin of its room is not hidden by it). The chat is
   still told its name as any live enemy's (MAP-152 aside), and no position. _(#501)_
-- **MAP-120** _(replaced by MAP-301: the bar is drawn at full health too)_ A live enemy that has been hurt, one whose full amount the pack gives and whose
+- _MAP-120 (replaced by MAP-301: the bar is drawn at full health too, no longer built)_ A live enemy that has been hurt, one whose full amount the pack gives and whose
   amount left is below it, has a thin bar under its pin, filled by left / full (never past
   either end). An enemy at full health, or with no full amount, or no health at all, has none.
   _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
-- **MAP-121** _(replaced by MAP-300: no bar along the top)_ While a live boss has its health (the pack's `boss`), the Map shows a bar along
+- _MAP-121 (replaced by MAP-300: no bar along the top, no longer built)_ While a live boss has its health (the pack's `boss`), the Map shows a bar along
   its top with the boss's name, its amount left and the full amount where known, large enough to
   read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
   high), a boss on one row (name, bar, amount), the amounts with a thousands separator
   ("8,450 / 12,000"). With no full amount the amount left is text with no fill. A boss with no health, or an
   enemy that is not a boss, has none. _(#458)_
-- **MAP-122** _(replaced by MAP-300)_ The boss bar names the boss as the pack labels it (the pin's label), at every
+- _MAP-122 (replaced by MAP-300, no longer built)_ The boss bar names the boss as the pack labels it (the pin's label), at every
   spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
   2026-12-24)_
 - **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
@@ -823,3 +828,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
   the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
   such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
+- **MAP-310** A Map opened on a place the player isn't in (ITEMS-76) has that place as a tab,
+  selected (`role="tab"`, `aria-selected`), named for the place, in the row of the floor buttons,
+  after the tabs of the player's own place: its floors (Local map, Whole map), or with a single
+  floor, one tab named for the player's place. The place's own floors are not offered: it opens on
+  the floor that holds the pin. The tab's name is the place's name once: the name plate under the
+  tabs is not drawn, but its room is kept. The top bar keeps its height when the place's tab is
+  added (nothing under it moves): the tabs are a floor button's height, each a 44 px touch target. As with floors (MAP-16), where the tabs, the
+  place's among them, don't fit one line the whole set is one dropdown, showing the place and
+  listing every name in full: never a wrapped row. There is no Back button. It draws no player
+  marker, no walked trail and no route or waypoint. Showing another place replaces the tab,
+  never two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
+- **MAP-311** Picking a tab of the player's own place ends the visit: the tab goes, the Map is the
+  player's own place on the floor picked, and Follow as it was before "Show on map" (on if it was
+  on, off if it was off). Tapping Follow (the control) ends it too, and turns Follow on, as a tap
+  does at any other time. So does the player walking into the place shown (it is theirs now; it
+  does not come back when they leave it again), and leaving the Map for another panel (Follow as it was):
+  coming back opens on the player's own place as usual, Local map. A new game clears it.
+  _(#565 item 4)_

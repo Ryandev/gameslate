@@ -48,10 +48,16 @@ function laptop(answers: Record<string, { status: number; stdout?: string }> = {
         return { passed: true };
     };
     const logs: string[] = [];
+    const events: string[] = [];
     const deps: RemoteDeps = {
+        guard: runId => {
+            events.push(`guard ${runId}`);
+            return { done: () => void events.push('done') };
+        },
         ssh: args => {
             const line = `ssh ${args.join(' ')}`;
             calls.push(line);
+            if (args[0] === 'run') events.push('run');
             const defaults: Record<string, string> = {
                 prepare: 'ready\n',
                 result: JSON.stringify({ run: RUN, tree: TREE, status: 0 }),
@@ -79,7 +85,7 @@ function laptop(answers: Record<string, { status: number; stdout?: string }> = {
         log: line => void logs.push(line),
         fallback,
     };
-    return { calls, deps, local, logs };
+    return { calls, deps, events, local, logs };
 }
 
 const target = { paths: ['a.ts'], tree: TREE, head: HEAD };
@@ -189,6 +195,112 @@ describe('remoteCheck', () => {
     });
 });
 
+describe('stopping a run (REMOTE-17)', () => {
+    it.each([
+        ['passes', {}],
+        ['fails', { 'ssh run': { status: 1 } }],
+        ['loses the connection', { 'ssh run': { status: SSH_FAILED } }],
+    ])(
+        'REMOTE-17: the watchdog starts before the PC run and is told it is done when it %s',
+        (_, answers) => {
+            const { deps, events } = laptop(answers);
+            remoteCheck(deps)(target);
+            expect(events).toEqual([`guard ${RUN}`, 'run', 'done']);
+        },
+    );
+
+    it('REMOTE-17: is told done even when the run throws, so a finished run is never cancelled', () => {
+        const { deps, events } = laptop();
+        const throwing: RemoteDeps = {
+            ...deps,
+            ssh: (args, options) => {
+                if (args[0] === 'run') throw new Error('boom');
+                return deps.ssh(args, options);
+            },
+        };
+        expect(() => remoteCheck(throwing)(target)).toThrow('boom');
+        expect(events.at(-1)).toBe('done');
+    });
+
+    it('REMOTE-17: starts no watchdog when nothing is sent to the PC', () => {
+        const { deps, events } = laptop({ 'ssh prepare': { status: SSH_FAILED } });
+        remoteCheck(deps)(target);
+        expect(events).toEqual([]);
+    });
+
+    it('REMOTE-17: the real watchdog is its own detached process, given the PC and run, and told done once', () => {
+        const { calls, spawn, restore } = fakeStop();
+        try {
+            const check = remoteCheckFromEnv(() => ({ passed: false, reason: 'local' }), {
+                spawn: spawn.sync,
+                spawnWatch: spawn.watch,
+                envFile: '/home/user/none/.env.local',
+            });
+            expect(check(target)).toEqual({ passed: true });
+        } finally {
+            restore();
+        }
+        expect(calls.watch).toHaveLength(1);
+        const [watch] = calls.watch;
+        expect(watch?.options.detached).toBe(true);
+        expect(watch?.options.stdio?.[0]).toBe('pipe');
+        expect(watch?.args.slice(1)).toEqual([
+            'user@192.168.1.250',
+            'gameslate-runner/bin/gs-check',
+            calls.runId,
+        ]);
+        expect(calls.written).toEqual(['done\n']);
+    });
+});
+
+/* a machine whose watchdog is a fake child: what it was started with and what it was told */
+function fakeStop() {
+    const calls = {
+        watch: [] as Array<{
+            cmd: string;
+            args: readonly string[];
+            options: { detached?: boolean; stdio?: readonly unknown[] };
+        }>,
+        written: [] as string[],
+        runId: '',
+    };
+    const sync = (cmd: string, args: readonly string[]) => {
+        const line = [cmd, ...args].join(' ');
+        const out = (stdout: string) => ({ status: 0, stdout });
+        if (line.includes('--git-common-dir')) return out('/home/user/none/.git\n');
+        if (line.includes('get-url')) return out('git@github.com:Ryandev/gameslate-n64.git\n');
+        if (line.includes('--show-toplevel')) return out('/home/user/wt\n');
+        if (line.includes(' prepare ')) return out('ready\n');
+        if (cmd === 'git' && args[0] === 'commit-tree') return out(`${COMMIT}\n`);
+        if (line.includes(' result ')) return out(JSON.stringify({ tree: TREE, status: 0 }));
+        if (line.includes(' run ')) calls.runId = args[args.indexOf('run') + 2] ?? '';
+        return out('');
+    };
+    const watch = (
+        cmd: string,
+        args: readonly string[],
+        options: { detached?: boolean; stdio?: readonly unknown[] },
+    ) => {
+        calls.watch.push({ cmd, args, options });
+        return {
+            unref: () => undefined,
+            on: () => undefined,
+            stdin: {
+                unref: () => undefined,
+                on: () => undefined,
+                end: (text: string) => void calls.written.push(text),
+            },
+        };
+    };
+    const before = process.env.GAMESLATE_PC;
+    process.env.GAMESLATE_PC = 'user@192.168.1.250';
+    const restore = () => {
+        if (before === undefined) delete process.env.GAMESLATE_PC;
+        else process.env.GAMESLATE_PC = before;
+    };
+    return { calls, spawn: { sync, watch }, restore };
+}
+
 describe('remoteCheck before anything leaves', () => {
     it('REMOTE-04: sends nothing when an argument would reach the shell as more than a word', () => {
         const { calls, deps } = laptop({}, 'x;rm');
@@ -273,6 +385,7 @@ describe('remoteCheckFromEnv', () => {
         try {
             const check = remoteCheckFromEnv(() => ({ passed: false, reason: 'local' }), {
                 spawn,
+                spawnWatch: fakeStop().spawn.watch,
                 envFile: NO_FILE,
             });
             expect(check(target)).toEqual({ passed: true });
@@ -409,6 +522,7 @@ describe('the tree sent is the tree committed', () => {
         const { pc, git, spawn } = setup();
         const sent: string[] = [];
         const deps: RemoteDeps = {
+            guard: () => ({ done: () => {} }),
             ssh: args => {
                 if (args[0] === 'prepare') return { status: 0, why: 'exit 0', stdout: 'ready\n' };
                 const tree = git(['rev-parse', `${runRef(RUN)}^{tree}`], pc).stdout.trim();

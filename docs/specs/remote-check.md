@@ -61,6 +61,23 @@ Why: the laptop runs one full check at a time, which held the team to about four
   `HOME` and `XDG_CONFIG_HOME`, which the check can write, point at an empty folder of the
   runner's own (made and removed with the index's), so the check's `git/attributes` and
   `git/ignore` are not read either.
+- **REMOTE-17** Stopping `check-and-commit --remote` here (Ctrl-C, SIGTERM, SIGHUP, SIGKILL, or an
+  exit with the run live) tells the PC to stop that run, so it gives its slot back at once and
+  not at its next write to a closed channel (a quiet check, or a run waiting for its turn, never
+  writes). A watchdog process of its own group, started before the PC's `run` and holding a pipe
+  from this process, sends `gs-check cancel <run>` when the pipe closes without the word `done`;
+  this process says `done` when the run has ended, so a finished run is never cancelled. The
+  watchdog is a separate process because the check runs under `spawnSync`, which no signal
+  handler here can interrupt, and a second signal reaches only this process, never the watchdog.
+- **REMOTE-18** `gs-check cancel <run>` ends only that run: it reads the pid and process start
+  time the run recorded in its own `pids/<run>.json`, and signals that pid with SIGTERM only
+  when its start time is still the recorded one (a reused pid is never signalled), whereupon the
+  runner stops the check's process group as for a closed connection. It never matches by name
+  and never touches another run. It does nothing, and says so, for a run with a result, a run
+  with no record, or a record whose process has gone; sent twice, the second changes nothing.
+- **REMOTE-19** A cancel that reaches the PC before its run has started leaves a mark
+  (`pids/<run>.cancelled`) and the run, when it starts, exits 1 without taking a slot or
+  running anything. A cancel for a run that already has a result leaves no mark.
 
 ## The demo on the PC (#254)
 
@@ -107,3 +124,16 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   the checkout differs from it, and here when anything does. The test files that need this
   machine's own files or settings (`LOCAL_FILE_TESTS`), whose tests the PC skips, run here after
   it. _(three deploys stopped on time budgets on a loaded laptop, 2026-12-23)_
+- **REMOTE-20** A remote check paused for a game gives up the laptop's full-check marker while it
+  is paused, and takes it again when it resumes (#585). The marker (`wait-for-quiet.mjs`) is held
+  by `yarn verify` for the whole run, so a check paused for an evening of play kept every other
+  full check on the laptop waiting. `verify --remote`'s check step reads the runner's own
+  "paused" and "resumed" lines as they stream back; on "paused" it removes the marker of the
+  holder above it (`GAMESLATE_QUIET_HOLDER`), on "resumed", or when the run ends, it writes it
+  back, stamped with the time it was taken again. With no holder above, or a holder whose marker
+  isn't there, it changes nothing. Every line still reaches the screen, and the run's exit status
+  is the ssh's.
+- **REMOTE-21** The marker is given back only for a pause: a "paused" line before "resumed" gives
+  it up once, a second "paused" (the runner's repeat every minute) does nothing more, and a run
+  that ends while paused takes it again, so a finished check never leaves the laptop without its
+  marker or with a second one.

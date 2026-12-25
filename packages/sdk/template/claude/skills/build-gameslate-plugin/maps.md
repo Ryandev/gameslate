@@ -322,5 +322,7 @@ Anything with a place to move through, a track or a board still gets one.
 - **A map file can hold several rooms.** Take which one a scene is from the doors that lead to it:
   Legend of Mana drew 191 scenes with another room's plan (2026-12-24).
 - **A list of rooms left holds only rooms the player can enter.** Fill the open tiles from behind each
-  shut way: three rooms of Symphony of the Night lie under a trap door that never opens (gameslate-ps1
-  SOTN-77, 2026-12-25).
+  shut way, and compare the map with a finished save: what is still grey or pinned there is a square
+  nobody enters, or a rule of yours that is wrong. Check boss arenas and a second character's road
+  before leaving a room out (gameslate-ps1 SOTN-77, 2026-12-25).
+- **Pin a boss where the fight is,** not at the nearest save room, so "Show on map" and Next lead there.

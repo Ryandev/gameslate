@@ -97,8 +97,20 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.37.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.38.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.38.0** (PADREF-53 to PADREF-55, #540): a pad row takes `withDirection`, the way a held D-pad is
+  held (`up`, `down`, `left`, `right`, `forward`, `back` and the diagonals), and a `PadUse` carries
+  it. A pack that uses it sets `minSdk` to `0.38.0`: the row schema is strict.
+- **0.38.0** (TEMPLATE-15): `@gameslate/sdk/testing` exports `playAsNext`, the walk that plays a
+  pack's walkthrough as the Next step and lists each held-back name a step's title gives away, for a
+  plugin's own tests (the template's next-step test uses it). Never import it from `live.ts`. A new
+  entry; a plugin whose tests import it needs this sdk version in its devDependency.
+- **0.38.0** (ITEMS-78, #565): `formatDuration`, and so a `duration` counter's card, row and chip text,
+  shows an hour or more as `7h 29m 03s` (no milliseconds), not `449'03"200`; under an hour keeps
+  `1'23"456`. A display change plugins will notice; no `minSdk` needed.
+- **0.38.0** (TEMPLATE-13): the plugin template's `lint:caps` also lints new files git doesn't ignore.
+- **0.38.0** (TEMPLATE-14): the plugin template ships a `vitest.config.ts` with 30 s test and hook timeouts.
 - **0.37.0** (REFMAN-01 to REFMAN-18, #540): a catalogue may carry `manual`: the sections of Ref as a
   game manual, in order, each a layout kind the core draws (`story`, `people`, `controls`,
   `onScreen` (a picture and callouts placed by `at`), `items`, `moves`, `bestiary`, `obstacles`), a `logo` that opens the story, and

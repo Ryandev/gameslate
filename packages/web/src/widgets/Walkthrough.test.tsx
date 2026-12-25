@@ -209,6 +209,25 @@ describe('Walkthrough', () => {
         expect(r.text()).toContain('On the map in Inside the Deku Tree');
     });
 
+    it('ITEMS-75: a step whose pin is on another area the player may open has a "Show on map" button, not the grey text', () => {
+        const opened: string[] = [];
+        const r = renderWalkthrough(
+            midway,
+            guide({ otherArea: (pinId, loc) => () => opened.push(`${loc}:${pinId}`) }),
+        );
+        r.click(r.button('Hint'));
+        expect(r.text()).not.toContain('On the map in');
+        r.click(r.button(/Show on map/));
+        expect(opened).toEqual(['deku_tree:chest_1']);
+    });
+
+    it('ITEMS-75: an area it may not open keeps the grey text and has no button', () => {
+        const r = renderWalkthrough(midway, guide({ otherArea: () => null }));
+        r.click(r.button('Hint'));
+        expect(r.button(/Show on map/)).toBeUndefined();
+        expect(r.text()).toContain('On the map in Inside the Deku Tree');
+    });
+
     it("names no area when the player is already in it and the pin isn't on the map", () => {
         const r = renderWalkthrough(midway, guide({ isHere: () => true }));
         r.click(r.button('Hint'));
