@@ -160,7 +160,8 @@ export function measureCentres() {
     const svg = document.querySelector('.pad-board .pad-svg');
     const body = svg?.querySelector('.pad-body');
     if (!svg || !body) return [];
-    const scale = svg.getScreenCTM()?.a ?? 1;
+    /* the body and the buttons are in a scaled group inside the svg: that group's own scale */
+    const scale = body.getScreenCTM()?.d ?? 1;
     const at = (x, y) => {
         const pt = svg.createSVGPoint();
         pt.x = x;
