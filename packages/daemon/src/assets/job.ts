@@ -80,7 +80,8 @@ export type JobEvent =
     | { kind: 'listed'; total: number; notes: string[] }
     /* a builder took it: several run at once across builder threads */
     | { kind: 'started'; id: string; label: string }
-    /* `locations`: the places whose maps this part has just written into the index (MAP-52) */
+    /* `locations`: the places whose maps this part has just written into the index (MAP-52);
+     * `entries`: how many other things it listed (icons, maps, meshes, walk data: MAP-140) */
     | {
           kind: 'built';
           id: string;
@@ -88,6 +89,7 @@ export type JobEvent =
           done: number;
           total: number;
           locations: string[];
+          entries: number;
       }
     | { kind: 'upToDate'; id: string; label: string; done: number; total: number }
     | { kind: 'failed'; id: string; label: string; error: string; done: number; total: number };
@@ -236,6 +238,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         done: doneCount(run),
         total: run.total,
         locations: written.index.locations,
+        entries: written.index.entries.length,
     });
     return true;
 }

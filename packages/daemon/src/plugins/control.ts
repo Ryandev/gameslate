@@ -500,8 +500,10 @@ export class PluginControl {
 
     private onEvent(status: JobStatus, e: JobEvent): void {
         applyJobEvent(status, e);
-        /* a place's map is in the index now: screens draw it while the rest build (MAP-52) */
-        if (e.kind === 'built' && e.locations.length > 0) this.opts.onAssetsUpdated(status.gameId);
+        /* a place's map or a part's pictures are in the index now: screens draw them while the
+         * rest build (MAP-52, MAP-140) */
+        if (e.kind === 'built' && e.locations.length + e.entries > 0)
+            this.opts.onAssetsUpdated(status.gameId);
     }
 
     ownerOf(gameId: string): PluginManifest | undefined {

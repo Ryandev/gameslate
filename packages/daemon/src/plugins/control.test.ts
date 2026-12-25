@@ -1039,6 +1039,7 @@ describe('PluginControl jobs', () => {
                     done: 1,
                     total: 3,
                     locations: [],
+                    entries: 0,
                 });
                 hooks.onEvent({
                     kind: 'built',
@@ -1047,6 +1048,7 @@ describe('PluginControl jobs', () => {
                     done: 2,
                     total: 3,
                     locations: [],
+                    entries: 0,
                 });
                 return { done: new Promise(() => {}), cancel: () => {} };
             },
@@ -1088,6 +1090,7 @@ describe('PluginControl jobs', () => {
                     done: 1,
                     total: 3,
                     locations: [],
+                    entries: 0,
                 });
                 hooks.onEvent({
                     kind: 'built',
@@ -1096,6 +1099,7 @@ describe('PluginControl jobs', () => {
                     done: 2,
                     total: 3,
                     locations: ['e1m1'],
+                    entries: 0,
                 });
                 return { done: new Promise(() => {}), cancel: () => {} };
             },
@@ -1106,6 +1110,54 @@ describe('PluginControl jobs', () => {
         expect(seen).toEqual(['e1m1']);
         expect(c.currentJob()).toMatchObject({ state: 'running', done: 2 });
         expect(updated).toEqual(['g']);
+    });
+
+    it('MAP-140: a part that lists pictures but no place is announced while the job still runs, and one that lists nothing is not', async () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const updated: string[] = [];
+        const c = new PluginControl({
+            loaded: loaded(),
+            fileGrants: grantsFor(path.join(home, '.config'), loaded()),
+            downloads: noDownloads,
+            settings: new PluginSettings(path.join(home, '.config')),
+            blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
+            reading: () => ({ records: [], activeGame: null }),
+            coreVersion: '2.0.0',
+            entryFile: '/not-run-by-these-tests',
+            localAssetsDir: path.join(home, 'local-assets'),
+            onLiveSources: () => {},
+            onAssetsUpdated: id => updated.push(id),
+            log: () => {},
+            gameFolders: () => pcFolders(),
+            refreshFolders: () => Promise.resolve(),
+            startAssetJob: (_entry, _job, hooks) => {
+                hooks.onEvent({ kind: 'listed', total: 2, notes: [] });
+                hooks.onEvent({
+                    kind: 'built',
+                    id: 'a',
+                    label: 'A',
+                    done: 1,
+                    total: 2,
+                    locations: [],
+                    entries: 0,
+                });
+                updated.push('after-nothing');
+                hooks.onEvent({
+                    kind: 'built',
+                    id: 'icons',
+                    label: 'Icons',
+                    done: 2,
+                    total: 2,
+                    locations: [],
+                    entries: 3,
+                });
+                return { done: new Promise(() => {}), cancel: () => {} };
+            },
+        });
+        c.setFeature('demo', 'assets', true);
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(updated).toEqual(['after-nothing', 'g']);
     });
 
     it('announces new assets, and reports a cancelled run as cancelled', async () => {
