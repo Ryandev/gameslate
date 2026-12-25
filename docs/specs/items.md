@@ -295,7 +295,7 @@
   heading the row's group, not yet visited, still keeps it back. _(#256)_
 
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
-  the same bar and text as the Map (MAP-123), after the health and magic meters, as its own
+  the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own
   meter labelled "Level progress". Where its text would run out of the strip (a phone), the strip
   wraps and the bar takes a line of its own; nothing leaves the strip. _(#458, review: "174 to
   level 12" ran off a phone's screen)_

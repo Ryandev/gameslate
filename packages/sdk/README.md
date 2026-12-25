@@ -95,6 +95,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
+A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
+
 `0.5.x` to `0.32.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
@@ -162,6 +164,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   the whole state, not only the boss. `EnemyActor`'s `x`, `y` and `z` are now possibly missing, so
   code that reads them asks `isPlaced(actor)` first (exported, with the `PlacedActor` type it
   narrows to); `NpcActor` still has them.
+- **Unreleased** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
+  id) draws a cell as nothing, at every level but Everything, until its condition holds. Its
+  enemies and people are left out too (MAP-220). A secret cell belongs in no list of map cells
+  (the "Areas not explored" switch, MAP-29): the app does not check this, and would mark it. **Use it for the outline only for now**: a layer has one picture, shown
+  only inside the cells drawn, so a shut secret cell is a hole in it, and the picture cannot change
+  once the wall is broken until #412's second picture of the opened state exists.
 - **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
   `filters`, by the same schema and limits as the enemy list's, and each of its entries which
   choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
