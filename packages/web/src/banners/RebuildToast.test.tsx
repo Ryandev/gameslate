@@ -38,7 +38,12 @@ describe('the toast that says a game needs its maps rebuilt', () => {
     });
 
     it('SHELL-53: nothing when the maps are current, none were built or the plugin cannot rebuild', () => {
-        for (const over of [{ mapsOlderBy: null, mapsOlderVersion: null }, { gameId: null }]) {
+        for (const over of [
+            { mapsOlderBy: null, mapsOlderVersion: null },
+            { mapsOlderBy: null },
+            { mapsOlderVersion: null },
+            { gameId: null },
+        ]) {
             const t = render(<RebuildToastSlot m={model(over).m} mayChange />);
             expect(t.container.innerHTML).toBe('');
             t.unmount();
