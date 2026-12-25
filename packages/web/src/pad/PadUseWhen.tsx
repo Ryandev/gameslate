@@ -31,6 +31,21 @@ function Pictures({
     ));
 }
 
+/** The press itself: a D-pad the row gives a direction (a move that presses the D-pad by itself,
+ * PADREF-82) is that direction's arrow, the other buttons their pictures. */
+function Press({ pad, use }: { pad: PadId; use: PadUse }) {
+    const arrow = use.withDirection !== undefined && use.buttons.includes('dpad');
+    const others = use.buttons.filter(id => !(arrow && id === 'dpad'));
+    return (
+        <span className="pad-use-press">
+            {arrow && use.withDirection !== undefined && (
+                <Sequence steps={[use.withDirection]} label="direction" />
+            )}
+            <Pictures pad={pad} ids={others} />
+        </span>
+    );
+}
+
 /** What is held: the D-pad as its direction's arrow when the row names one, else as pictures. */
 function Held({ pad, use }: { pad: PadId; use: PadUse }) {
     const others = use.with.filter(id => id !== 'dpad' || use.withDirection === undefined);
@@ -46,11 +61,7 @@ function Held({ pad, use }: { pad: PadId; use: PadUse }) {
 
 export function PadUseWhen({ pad, use }: { pad: PadId; use: PadUse }) {
     const caption = captionOf(use);
-    const press = (
-        <span className="pad-use-press">
-            <Pictures pad={pad} ids={use.buttons} />
-        </span>
-    );
+    const press = <Press pad={pad} use={use} />;
     const motion = use.sequence !== undefined ? <Sequence steps={[...use.sequence]} /> : null;
     const together = use.with.length > 0;
     return (

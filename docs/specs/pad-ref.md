@@ -251,3 +251,7 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-81** Moving a stick has no "single tap" under it on the PlayStation and Xbox pads
   either, where the sticks are L3 and R3; a click of the stick (`pressed in`) is a tap and keeps
   it. _(the lead's review of #605: Legend of Mana, Vagrant Story)_
+- **PADREF-82** A row whose `buttons` hold the D-pad and that names a `withDirection` (a move that
+  presses the D-pad by itself, 0.39.0, PADREF-66 and 67) draws that direction as its arrow in
+  place of the plain D-pad and is said "D-pad down"; the line under the use is kept then, since the
+  arrow is not what it repeats. A D-pad with no direction is as it was. _(the lead's review of #605: Duck)_
