@@ -104,14 +104,12 @@
   choices of different kinds combine (both must hold), and "All" in a row clears that kind. The
   choice is kept while the page is open, not after a reload. A filter whose area starts "here"
   (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
-  search box over the names the player may see narrows the list too. When nothing is left the
-  list says why: which filters and words are on. The line of how many are "Not met yet" and "Not
-  tracked" (the whole list's, as it is without any chip) is drawn only while no chip is held and
-  no search is typed; it is never counted from the chips. _(#458, the maintainer, 2026-12-24;
+  There is no search box: buttons only (#523, the maintainer). When nothing is left the
+  list says why: which filters are on. The line of how many are "Not met yet" and "Not
+  tracked" (the whole list's, as it is without any chip) is drawn only while no chip is held; it is never counted from the chips. _(#458, the maintainer, 2026-12-24;
   the lead's review: a whole list's number under a filtered one reads as a mistake)_
 - **QUEST-24** Below "Everything", a choice whose `revealWhen` is not met is not offered as a
-  chip, and one chosen before is let go when it is no longer offered; a search matches only names
-  the list would show (never a name it keeps back). A filter no entry of the loaded file has a
+  chip, and one chosen before is let go when it is no longer offered. A filter no entry of the loaded file has a
   value for (a list built before the filter existed) is not drawn and not held, so
   `startsOnHere` cannot empty the list; "All" is the state of a filter not drawn. _(#458)_
 - **QUEST-40** A Ref section and a Ref entry may each carry a `when` (a condition), drawn only
@@ -145,13 +143,30 @@
 - **QUEST-61** The schema refuses a section whose filters repeat an id, whose "start here" filter
   has no choice naming a place, or whose entry names a filter or a choice the section doesn't
   declare, or names filters when the section declares none; the message names the entry.
-- **QUEST-62** A Ref section with filters draws, above its rows, the same chips and search box as
+- **QUEST-62** A Ref section with filters draws, above its rows, the same chips (buttons only, no search box) as
   the enemy list (QUEST-23), from the same component, and narrows its rows the same way; when
-  nothing is left it says which filters and words are on.
+  nothing is left it says which filters are on.
 - **QUEST-63** The chips follow the spoiler rules of QUEST-24: below "Everything", a choice whose
-  `revealWhen` is not met is not offered; a search matches only rows the section would show. While a choice is held the "?" rows are left
+  `revealWhen` is not met is not offered. While a choice is held the "?" rows are left
   out, as in the enemy list, so a chip never says how many hidden entries are in it; a chip
   exists only for what a shown row is in; and "Nothing matches" is said when no shown row is left.
+
+## Filters on a phone, and a place held on its own (#523)
+
+- **QUEST-64** On a phone (600 px wide or less) each filter's choices take one line: the row
+  scrolls sideways instead of wrapping, and the choice held is scrolled into view. Tablets and
+  wider screens wrap as before. Both the enemy list and a Ref section with filters. _(#523)_
+- **QUEST-65** A pick of a choice in one filter lets go of a place another filter held only
+  because it "starts here" (the player's own place, never tapped); a place the player tapped stays,
+  and the pick of "All" lets go of nothing. So tapping "Bosses" in a place with no boss lists the
+  bosses, not "Nothing matches". The enemy list and a Ref section with filters read the same
+  rule. _(#523)_
+- **QUEST-66** The enemy list and a Ref section with filters draw no search box, only the chips
+  (#523, the maintainer). This replaces the search the criteria QUEST-23, 24, 62 and 63 once
+  named. _(#523)_
+
+## Ref's enemies as a grid of pictures (#533)
+
 - **QUEST-80** Ref's list of enemies, in every game, is a grid of pictures (QUEST-11) with the name
   beneath each, as many columns as fit (about four on a phone); a long name takes two lines and
   breaks between words. A held-back enemy draws no picture, as QUEST-10 says. _(#533, the
@@ -172,7 +187,7 @@
 - **QUEST-87** In the grid, an enemy the spoiler level holds back at level 2 is a "?" tile of the
   same size, in its place, with no name and no picture; tapping it opens, under its row as
   QUEST-81 says, the "?" and its Reveal, and once revealed it is drawn as any other. It is left
-  out while a chip or word narrows the list (QUEST-63), and at level 1 the list is as QUEST-10
+  out while a chip is held (QUEST-63), and at level 1 the list is as QUEST-10
   says: the met, and "More not met yet". The counts of QUEST-10 stay.
 - **QUEST-88** A slot section opens the details of a tapped slot as the enemy grid does (QUEST-81,
   QUEST-83): a full-width row of the grid right under the tapped slot's row, a mark pointing at
