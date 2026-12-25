@@ -14,7 +14,7 @@ import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.
 import type { MapPanelProps } from '../map/map-types.js';
 import { useLatest } from './useLatest.js';
 import { useMapCamera } from './useMapCamera.js';
-import { useVectorFloorplan } from './useVectorFloorplan.js';
+import { useVectorFloorplan, type VectorFloorplanResult } from './useVectorFloorplan.js';
 
 const TOP_DOWN: Camera3DAngles = { yawDeg: 0, pitchDeg: 90 };
 /* Below these the view counts as turned or tilted (pins then project through the 3D camera). */
@@ -63,6 +63,15 @@ export function baseLayerFor(o: MapViewOptions, plan: PlanKind = 'lines') {
         showRendered3d: mode !== 'outline',
     };
 }
+
+/**
+ * The base layers once the floor's plan fetch has a result: the plan loading keeps the modes (and
+ * the player's pick), the plan known missing leaves Render alone (MAP-243).
+ */
+export const baseLayerWithPlan = (
+    o: MapViewOptions,
+    fetched: Pick<VectorFloorplanResult, 'plan' | 'settled'>,
+) => baseLayerFor(o, planKind(fetched.plan, fetched.settled));
 
 export const isTurnedOrTilted = (a: Camera3DAngles): boolean =>
     Math.abs(a.yawDeg % 360) > TURNED_YAW_DEG || a.pitchDeg < TILTED_PITCH_DEG;
@@ -117,14 +126,11 @@ export function useMapView(o: MapViewOptions) {
     const pivotY = pivotYFor(meshCenterY, activeLayer);
     const pivotYRef = useRef(pivotY);
     pivotYRef.current = pivotY;
-    const {
-        plan: vectorFloorplan,
-        roomPolygons,
-        settled: floorplanSettled,
-    } = useVectorFloorplan(urls.rawSvgUrl);
+    const fetched = useVectorFloorplan(urls.rawSvgUrl);
+    const { plan: vectorFloorplan, roomPolygons, settled: floorplanSettled } = fetched;
 
     /* the modes wait for the plan: Outline and Hybrid draw it (MAP-218) */
-    const base = baseLayerFor(o, planKind(vectorFloorplan, floorplanSettled));
+    const base = baseLayerWithPlan(o, fetched);
 
     const view3d = useMemo(
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),

@@ -1,7 +1,12 @@
 import type { MapLayer } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { hitsNudgeHighlight } from './useMapPopovers.js';
-import { baseLayerFor, isTurnedOrTilted, type MapViewOptions } from './useMapView.js';
+import {
+    baseLayerFor,
+    baseLayerWithPlan,
+    isTurnedOrTilted,
+    type MapViewOptions,
+} from './useMapView.js';
 import { categoryShownFor } from '../map/pinVisibility.js';
 
 /* The map panel's decisions that don't need a DOM, pinned while the panel is split up (#11). */
@@ -73,6 +78,18 @@ describe('baseLayerFor', () => {
             });
             expect(baseLayerFor(o, 'absent')).toMatchObject({ modes: ['render'], mode: 'render' });
         }
+    });
+
+    it('MAP-243: the hook’s own wiring: a plan fetch not settled keeps the pick, a settled miss falls back', () => {
+        const o = opts({
+            localMapLayers: new Set(['f1']),
+            mapOptions: { mapMode: 'hybrid' } as never,
+        });
+        const loading = baseLayerWithPlan(o, { plan: null, settled: false });
+        expect(loading).toMatchObject({ mode: 'hybrid' });
+        expect(loading.modes).toHaveLength(3);
+        const missing = baseLayerWithPlan(o, { plan: null, settled: true });
+        expect(missing).toMatchObject({ mode: 'render', modes: ['render'] });
     });
 
     it('MAP-211, MAP-212: a level with a picture has three modes and opens on Render; one without has none', () => {
