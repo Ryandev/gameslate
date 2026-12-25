@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapsJob } from '../hooks/useMapsJob.js';
-import { RebuildToastSlot } from './RebuildToast.js';
 import { buildFailureWhy, failureAfterWhy } from './buildFailure.js';
 
 /**
@@ -61,15 +60,6 @@ export function MapsBuildToast({ job }: { job: JobStatus | null }) {
 }
 
 /** The toast over the app's model: the build of the game on screen, when its maps are built here. */
-export function MapsBuildToastSlot({
-    m,
-    mayChange,
-}: {
-    m: Pick<AppModel, 'gameId' | 'pack' | 'mapsOlderBy' | 'mapsOlderVersion' | 'shell'>;
-    mayChange: boolean;
-}) {
-    const job = useMapsJob(m.gameId, m.pack?.buildsAssets === true);
-    /* SHELL-54: the progress toast takes the rebuild one's place once a build is under way */
-    if (job) return <MapsBuildToast job={job} />;
-    return <RebuildToastSlot m={m} mayChange={mayChange} />;
+export function MapsBuildToastSlot({ m }: { m: Pick<AppModel, 'gameId' | 'pack'> }) {
+    return <MapsBuildToast job={useMapsJob(m.gameId, m.pack?.buildsAssets === true)} />;
 }

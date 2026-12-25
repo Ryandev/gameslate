@@ -27,7 +27,7 @@ function shell(consent: ConsentState | null, unsupportedGame: string | null = nu
     } as unknown as AppModel;
     return {
         openPlugin,
-        r: render(<ShellBanners m={m} stream="not-streaming" lastPlayed={null} mayChange />),
+        r: render(<ShellBanners m={m} stream="not-streaming" lastPlayed={null} />),
     };
 }
 

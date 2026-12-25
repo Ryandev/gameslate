@@ -205,20 +205,3 @@
   removed, at most 300 characters. A reason with nothing left shows the core's own sentence. It
   stays the developer's line only: it is never a problem record's code, a report, a link or an AI
   prompt. _(#348; `security-design.md`)_
-- **SHELL-53** When the game shown has maps built by older asset code than its installed plugin's
-  (`mapsOlderBy`, MAP-17, MAP-101), a toast in the notification area, on every tab where the
-  build's own progress shows (MAP-53), says "<the game's title> has an update. Rebuild its maps
-  to see what's new.": the title as the pack declares it ("This game" without one), no version
-  number and no other plugin text. Its **Rebuild** opens the cog on the installed plugin's card,
-  where the game's build button is, and builds nothing itself (MAP-80); its **×** dismisses it. A
-  page that may not change plugins (PAIRING-17) is shown it without Rebuild, saying the main
-  device can do it. It shows only while the stream is up, as the build's progress does (MAP-53). Nothing when the maps are current, none were ever built, or the plugin has no
-  code to rebuild them with (the same fact as MAP-101, not a second one). _(#535, the maintainer,
-  2026-12-25: "a dismissable toast/notification, telling the user that they need to rebuild the
-  maps")_
-- **SHELL-54** The toast goes while a build of the game is under way (the progress toast takes its
-  place, MAP-53) and once the maps are current; it never starts a build.
-- **SHELL-55** A dismissed toast stays dismissed for that game and that installed plugin version,
-  on this device, a reload included (`gameslate.rebuildDismissed.<game>`); another game's is
-  unaffected, and a plugin update that needs a rebuild shows it again. The quiet line (MAP-101)
-  stays after a dismissal.
