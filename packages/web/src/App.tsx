@@ -35,7 +35,7 @@ import { makeIconUrl } from './widgets/common.js';
 import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
-import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
+import { aiAsk } from './chat/canAsk.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 // prettier-ignore
@@ -160,8 +160,8 @@ function ChatSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
             onClearTrail={() => live.broadcastTrail(null)}
             contextualPrompts={contextualPrompts}
             askCompanion={chat.askCompanion}
-            aiReady={settingsProblem(prefs.llmSettings) === null}
-            aiNeedsLimit={limitNeeded(prefs.llmSettings)}
+            aiReady={aiAsk(prefs.llmSettings).setUp}
+            aiNeedsLimit={aiAsk(prefs.llmSettings).needsLimit}
             onOpenSettings={m.openSettings}
         />
     );

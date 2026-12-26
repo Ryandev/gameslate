@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { ReactElement } from 'react';
+import ts from 'typescript';
 import { createEvaluationContext, type CatalogueMission, type SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
@@ -14,7 +15,7 @@ import { packData, pin, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
-import { AiReadyContext, aiReady } from './canAsk.js';
+import { AiReadyContext, aiAsk, aiReady } from './canAsk.js';
 import { ChatOffContext } from './chatOff.js';
 import { settingsForKind } from '../ai/ai-settings.js';
 
@@ -246,9 +247,33 @@ function drawn(c: Asking, around: (page: ReactElement) => ReactElement) {
 }
 
 describe('CHAT-13: a button that only asks the chat needs an AI', () => {
-    it('knows an AI from none: the settings Chat itself asks', () => {
-        expect(aiReady(settingsForKind('anthropic', 'host'))).toBe(false);
-        expect(aiReady({ ...settingsForKind('anthropic', 'host'), apiKey: 'sk-x' })).toBe(true);
+    /* everything Chat checks before it can answer, as far as it is known when a page is drawn */
+    const keyed = { ...settingsForKind('anthropic', 'host'), apiKey: 'sk-x' };
+    const limited = { ...keyed, tokensPerDay: 100000 };
+    const own = { ...settingsForKind('local', '192.168.1.5'), model: 'llama3' };
+    const remote = { ...own, baseUrl: 'http://203.0.113.9:11434' };
+    const lan = { host: '192.168.1.5', origin: 'http://192.168.1.5:3000' };
+    const https = { host: '192.168.1.5', origin: 'https://gameslate.example' };
+
+    it.each([
+        ['no key', settingsForKind('anthropic', 'host'), lan, false],
+        ['a key, but no usage limit where one is needed (SETTINGS-36)', keyed, lan, false],
+        ['a key and a limit', limited, lan, true],
+        ['a server on the own network, which needs no limit', own, lan, true],
+        ['an http server from an https page (PAIRING-38)', own, https, false],
+        ['an http server from a plain page', own, lan, true],
+        ['a server of another network with no limit', remote, lan, false],
+    ])('asks the chat to be answerable with %s: %s', (_what, settings, page, ready) => {
+        expect(aiReady(settings, page)).toBe(ready);
+    });
+
+    it('splits what Chat\u2019s own panel tells apart: set up, limit needed, unreachable', () => {
+        expect(aiAsk(keyed, lan)).toMatchObject({ setUp: true, needsLimit: true, ready: false });
+        expect(aiAsk(settingsForKind('anthropic', 'host'), lan)).toMatchObject({
+            setUp: false,
+            needsLimit: false,
+        });
+        expect(aiAsk(own, https)).toMatchObject({ setUp: true, unreachable: true, ready: false });
     });
 
     it.each(ASKING)('draws $site with an AI set up', c => {
@@ -270,26 +295,67 @@ describe('CHAT-13: a button that only asks the chat needs an AI', () => {
     });
 });
 
-/* A new asking button in a new file would be drawn for everyone: any file that draws one by the
- * marks below must read the one decision, or be listed above. */
-const MARKS = /bomber-ask-btn|Ask about this|'Ask AI'|Ask in Chat|Carry On in Chat|is-chat-jump/;
+/* A new asking button anywhere would be drawn for everyone. So every element that does something on
+ * a tap by one of the chat-asking callbacks must be drawn inside <AskOnly>, or in a function that
+ * calls useCanAsk: checked per element, not per file. Chat's own panel is the one place that asks. */
+const ASKING_HANDLER =
+    /\b(onAsk|askCompanion|onContinueNudgeInChat|onAskAiAboutSpot|askAiAboutSpot|guide\.ask)\b/;
+const CHATS_OWN = ['panels/ChatPanel.tsx'];
 
 function sources(dir: string): string[] {
     return readdirSync(dir).flatMap(name => {
         const file = path.join(dir, name);
         if (statSync(file).isDirectory()) return name === 'manual' ? [] : sources(file);
-        return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [file] : [];
+        return /\.tsx$/.test(name) && !/\.test\./.test(name) ? [file] : [];
     });
 }
 
-describe('CHAT-13: every file that draws an asking button reads the decision', () => {
-    const webSrc = path.resolve(__dirname, '..');
-    const drawing = sources(webSrc).filter(
-        f => f.endsWith('.tsx') && MARKS.test(readFileSync(f, 'utf8')),
+/** The elements of a source that run a chat-asking callback on a tap, each with whether it is gated. */
+function askingElements(text: string): Array<{ line: number; gated: boolean }> {
+    const file = ts.createSourceFile(
+        'x.tsx',
+        text,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX,
     );
+    const found: Array<{ line: number; gated: boolean }> = [];
+    const gatedBy = (node: ts.Node): boolean => {
+        for (let up = node.parent; up; up = up.parent) {
+            if (ts.isJsxElement(up) && up.openingElement.tagName.getText() === 'AskOnly')
+                return true;
+            if (ts.isFunctionLike(up) && /\buseCanAsk\(/.test(up.getText())) return true;
+        }
+        return false;
+    };
+    const visit = (node: ts.Node) => {
+        const opening = ts.isJsxSelfClosingElement(node)
+            ? node
+            : ts.isJsxElement(node)
+              ? node.openingElement
+              : undefined;
+        const click = opening?.attributes.properties.find(
+            p => ts.isJsxAttribute(p) && p.name.getText() === 'onClick',
+        );
+        if (opening && click && ASKING_HANDLER.test(click.getText()))
+            found.push({
+                line: file.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+                gated: gatedBy(node),
+            });
+        ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return found;
+}
 
-    it('finds the files above', () => {
-        const names = drawing.map(f => path.basename(f));
+describe('CHAT-13: every button that asks the chat is gated, one by one', () => {
+    const webSrc = path.resolve(__dirname, '..');
+    const files = sources(webSrc).filter(f => !CHATS_OWN.includes(path.relative(webSrc, f)));
+
+    it('finds the buttons above (the scan sees what the list names)', () => {
+        const names = files
+            .filter(f => askingElements(readFileSync(f, 'utf8')).length > 0)
+            .map(f => path.basename(f));
         for (const n of [
             'AskGuideButton.tsx',
             'GuideBits.tsx',
@@ -300,12 +366,24 @@ describe('CHAT-13: every file that draws an asking button reads the decision', (
             expect(names, n).toContain(n);
     });
 
-    it.each(drawing.map(f => [path.relative(webSrc, f), f]))(
-        '%s reads useCanAsk or AskOnly',
+    it.each(files.map(f => [path.relative(webSrc, f), f]))(
+        '%s: no ungated asking button',
         (_n, f) => {
-            expect(readFileSync(String(f), 'utf8')).toMatch(/\b(useCanAsk|AskOnly)\b/);
+            const ungated = askingElements(readFileSync(String(f), 'utf8')).filter(e => !e.gated);
+            expect(ungated.map(e => `line ${e.line}`)).toEqual([]);
         },
     );
+
+    it('sees an ungated button, and a gated one', () => {
+        const bare = `const A = () => <button onClick={() => onAsk('x')}>Ask</button>;`;
+        const wrapped = `const A = () => <AskOnly><button onClick={() => onAsk('x')}>Ask</button></AskOnly>;`;
+        const hooked = `function A() { const can = useCanAsk(); return can && <button onClick={askCompanion}>Ask</button>; }`;
+        const other = `const A = () => <button onClick={() => close()}>Close</button>;`;
+        expect(askingElements(bare).map(e => e.gated)).toEqual([false]);
+        expect(askingElements(wrapped).map(e => e.gated)).toEqual([true]);
+        expect(askingElements(hooked).map(e => e.gated)).toEqual([true]);
+        expect(askingElements(other)).toEqual([]);
+    });
 });
 
 describe('CHAT-13: the room a hidden button leaves closes up', () => {
@@ -336,15 +414,7 @@ describe('CHAT-13: the room a hidden button leaves closes up', () => {
     });
 });
 
-describe('CHAT-13: the app feeds the decision once, and it follows the AI with no reload', () => {
-    it('gives the page its AI from the device settings', () => {
-        const read = (f: string) => readFileSync(path.resolve(__dirname, f), 'utf8');
-        expect(read('../App.tsx')).toMatch(/<PageContexts m=\{m\}>/);
-        expect(read('../PageContexts.tsx')).toMatch(
-            /AiReadyContext\.Provider value=\{aiReady\(m\.prefs\.llmSettings\)\}/,
-        );
-    });
-
+describe('CHAT-13: the decision follows the AI with no reload (the app feeds it: App.test.tsx)', () => {
     it('draws the button the moment an AI is set up, and drops it when it is removed', () => {
         const asking = ASKING.find(a => a.site.startsWith('Ref'));
         if (!asking) throw new Error('the Ref case is listed above');
