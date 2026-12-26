@@ -52,7 +52,8 @@ Before writing code, decide how it will be tested. If a function is hard to test
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
   **A plugin change to what a page lists is demoed before its tag too**: `GAMESLATE_LOCAL_PLUGINS=<its
-  dist/<id>> yarn build && yarn ui:demo --remote`. Why: Zelda 0.8.30 was released, then the demo on its
+  dist/<id>> sh -c 'yarn build && yarn ui:demo'` (on the laptop: a demo over local builds never goes
+  to the PC). Why: Zelda 0.8.30 was released, then the demo on its
   pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
   saves, which have it (2026-12-26).
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**

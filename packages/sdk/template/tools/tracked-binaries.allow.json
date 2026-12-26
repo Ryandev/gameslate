@@ -1,0 +1,4 @@
+{
+  "about": "This repo's own tracked pictures, sounds and archives, which tests/tracked-binaries.test.ts lets through (TEMPLATE-16). Not overwritten by the plugin sync. Each entry: a pattern for the path, and why we may publish the file, e.g. { \"path\": \"^tests/fixtures/small\\\\.zip$\", \"why\": \"a test archive we made\" }. Empty: nothing of the kind is tracked.",
+  "allowed": []
+}

@@ -1,0 +1,17 @@
+{
+  "about": "This repo's own tracked pictures, sounds and archives, which tests/tracked-binaries.test.ts lets through (TEMPLATE-16). Not overwritten by the plugin sync. Each entry: a pattern for the path, and why we may publish the file.",
+  "allowed": [
+    {
+      "path": "^packages/web/public/apple-touch-icon\\.png$",
+      "why": "the iPhone's home-screen icon, drawn from our icon.svg by tools/ (SHELL-18)"
+    },
+    {
+      "path": "^deploy/windows/gameslate\\.ico$",
+      "why": "the Windows installer's and tray's icon, drawn from icon.svg (TRAY-10)"
+    },
+    {
+      "path": "^tests/ui-baselines/[^/]+\\.png$",
+      "why": "approved screenshots of the app on made-up data (yarn ui:demo)"
+    }
+  ]
+}

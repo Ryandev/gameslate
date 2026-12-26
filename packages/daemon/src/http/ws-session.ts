@@ -28,7 +28,9 @@ import {
     CAUGHT_UP_BYTES,
     MAX_BUFFERED_BYTES,
     MessageBudget,
-    OVER_THE_LINE_GRACE_MS,
+    isCutOff,
+    startOverTheLine,
+    type OverTheLine,
     type SocketCounts,
 } from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
@@ -82,8 +84,8 @@ export function sendTo(ws: WebSocket, msg: ServerWsMessage): void {
     }
 }
 
-/* when each screen was first seen over MAX_BUFFERED_BYTES, until it is seen under it again */
-const overTheLineSince = new WeakMap<WebSocket, number>();
+/* each screen over MAX_BUFFERED_BYTES, until it is seen under it again */
+const overTheLine = new WeakMap<WebSocket, OverTheLine>();
 /* the screens skipped while over it: they missed something, and nothing on the page would say so */
 const missedWhileOver = new WeakSet<WebSocket>();
 
@@ -116,16 +118,17 @@ export function broadcastTo(
             /* a screen that doesn't read would make the daemon queue everything it is sent, but
              * one that is reading a big welcome is over the line for a moment: cut it only when
              * it is still over a grace later; it reconnects to a fresh state (NETWORK-25) */
-            const since = overTheLineSince.get(ws) ?? now();
-            overTheLineSince.set(ws, since);
+            const nowMs = now();
+            const state = overTheLine.get(ws) ?? startOverTheLine(nowMs, ws.bufferedAmount);
+            overTheLine.set(ws, state);
             missedWhileOver.add(ws);
-            if (now() - since >= OVER_THE_LINE_GRACE_MS) {
+            if (isCutOff(state, ws.bufferedAmount, nowMs)) {
                 debug('a screen has %d bytes unread: cut off', ws.bufferedAmount);
                 ws.terminate();
             }
             continue;
         }
-        overTheLineSince.delete(ws);
+        overTheLine.delete(ws);
         if (skipped && opts.catchUp) {
             missedWhileOver.delete(ws);
             opts.catchUp(ws);
