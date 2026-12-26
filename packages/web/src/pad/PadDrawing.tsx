@@ -1,4 +1,5 @@
 import { PADS, type PadId, type PadShape } from '@gameslate/sdk';
+import { useId } from 'react';
 import { PadShapeEl } from './PadShapes.js';
 import type { PadLayout } from './padLayout.js';
 
@@ -70,6 +71,7 @@ function TapAreas({
 export function PadDrawing({ pad, layout, doing, lit, litLabels, tappable, onTap }: DrawingProps) {
     const p = PADS[pad];
     const s = layout.scale;
+    const clip = `pad-${useId().replace(/\W/g, '')}`;
     const [, vy = 0] = p.viewBox.split(' ').map(Number);
     const [ox, oy] = layout.origin;
     const at = `translate(${ox} ${oy - vy * s}) scale(${s})`;
@@ -103,13 +105,21 @@ export function PadDrawing({ pad, layout, doing, lit, litLabels, tappable, onTap
                 <path className="pad-body" d={p.body} />
                 <Shapes shapes={p.decor} scale={s} />
             </g>
-            {layout.labels.map(l => (
-                <polyline
-                    key={`halo-${l.key}`}
-                    className="pad-halo"
-                    points={l.line.map(([x, y]) => `${x},${y}`).join(' ')}
-                />
-            ))}
+            {/* the halo is the paper's colour, for a line over the pad (PADREF-64): kept inside the
+             * body, and the body's edge drawn again over it, so it rubs out no outline (PADREF-88) */}
+            <clipPath id={clip}>
+                <path d={p.body} transform={at} />
+            </clipPath>
+            <g clipPath={`url(#${clip})`}>
+                {layout.labels.map(l => (
+                    <polyline
+                        key={`halo-${l.key}`}
+                        className="pad-halo"
+                        points={l.line.map(([x, y]) => `${x},${y}`).join(' ')}
+                    />
+                ))}
+            </g>
+            <path className="pad-body is-edge" d={p.body} transform={at} />
             {layout.labels.map(l => (
                 <polyline
                     key={l.key}

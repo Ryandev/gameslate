@@ -163,7 +163,8 @@ export function centreCountProblems(isPlayStation, centres) {
 /**
  * Runs in the page: where Start and Select sit against the controller's middle band. The band is
  * the body's fill at the button's own x, from its first filled point down to the end of that run,
- * found with isPointInFill (not a number written down), in screen pixels (PADREF-76).
+ * found with isPointInFill (not a number written down), in screen pixels (PADREF-76). On a pad with
+ * a Square (the PlayStation's) they are measured against that button's centre instead.
  */
 export function measureCentres() {
     const svg = document.querySelector('.pad-board .pad-svg');
@@ -180,11 +181,16 @@ export function measureCentres() {
     const box = body.getBBox();
     /* a pad with one such button (an N64's Start) has no pair to line up */
     if (!svg.querySelector('[data-button="select"]')) return [];
+    const square = svg.querySelector('[data-button="Square"] .pad-k-outline')?.getBBox();
     return ['select', 'start'].flatMap(id => {
         const el = svg.querySelector(`[data-button="${id}"] .pad-k-outline`);
         if (!el) return [];
         const b = el.getBBox();
         const x = b.x + b.width / 2;
+        if (square) {
+            const off = (square.y + square.height / 2 - (b.y + b.height / 2)) * scale;
+            return [{ id, off, against: 'Square' }];
+        }
         let top = box.y;
         while (top < box.y + box.height && !at(x, top)) top += 0.25;
         let end = top;
@@ -193,13 +199,13 @@ export function measureCentres() {
     });
 }
 
-/** Start or Select more than a pixel off the middle of the band between the sides. */
+/** Start or Select more than a pixel off Square, or the middle of the band between the sides. */
 export function centreProblems(centres) {
     return centres
         .filter(c => Math.abs(c.off) > 1)
         .map(
             c =>
-                `${c.id} is ${Math.abs(c.off).toFixed(1)} px ${c.off > 0 ? 'above' : 'below'} the middle of the controller's centre`,
+                `${c.id} is ${Math.abs(c.off).toFixed(1)} px ${c.off > 0 ? 'above' : 'below'} ${c.against ?? "the middle of the controller's centre"}`,
         );
 }
 
@@ -271,26 +277,48 @@ export function measureGlyphs() {
             bb: [b.x, b.y, b.width, b.height],
             letter: box(svg.querySelector('.pad-k-letter')),
             outline: box(svg.querySelector('.pad-k-outline')),
+            /* a shoulder's shape is a path with a letter in it; its letter's own middle (PADREF-89) */
+            shoulder: Boolean(svg.querySelector('path.pad-k-outline ~ .pad-k-letter')),
+            capitals: (() => {
+                const t = svg.querySelector('.pad-k-letter');
+                if (!t) return null;
+                const ctx = document.createElement('canvas').getContext('2d');
+                const st = window.getComputedStyle(t);
+                ctx.font = `${st.fontWeight} 100px ${st.fontFamily}`;
+                const m = ctx.measureText(t.textContent);
+                const tall = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 100;
+                return Number(t.getAttribute('y')) - (tall * parseFloat(st.fontSize)) / 2;
+            })(),
         };
     });
 }
 
 /** A glyph cut off: its shapes reach outside its frame (a shoulder button's, 2026-12-25). */
 export function glyphProblems(glyphs) {
-    return glyphs.flatMap(({ vb, bb, letter, outline }, i) =>
-        (letter && outline && !inside(letter, outline)
-            ? [`the letter in row ${i + 1}'s picture sticks out of its outline`]
+    return glyphs.flatMap(({ vb, bb, letter, outline, shoulder, capitals }, i) =>
+        (shoulder && offMiddle(letter, outline, capitals)
+            ? [`the letter in row ${i + 1}'s shoulder button is not in the middle of its shape`]
             : []
         ).concat(
-            bb[0] < vb[0] - 0.5 ||
-                bb[1] < vb[1] - 0.5 ||
-                bb[0] + bb[2] > vb[0] + vb[2] + 0.5 ||
-                bb[1] + bb[3] > vb[1] + vb[3] + 0.5
-                ? [`the picture in row ${i + 1} is cut off`]
-                : [],
+            (letter && outline && !inside(letter, outline)
+                ? [`the letter in row ${i + 1}'s picture sticks out of its outline`]
+                : []
+            ).concat(
+                bb[0] < vb[0] - 0.5 ||
+                    bb[1] < vb[1] - 0.5 ||
+                    bb[0] + bb[2] > vb[0] + vb[2] + 0.5 ||
+                    bb[1] + bb[3] > vb[1] + vb[3] + 0.5
+                    ? [`the picture in row ${i + 1} is cut off`]
+                    : [],
+            ),
         ),
     );
 }
+
+/** A letter's middle more than a unit and a half from its outline's, across or down (PADREF-89). */
+const offMiddle = (letter, outline, capitals) =>
+    Math.abs(letter[0] + letter[2] / 2 - (outline[0] + outline[2] / 2)) > 1.5 ||
+    Math.abs(capitals - (outline[1] + outline[3] / 2)) > 1.5;
 
 /** Whether box `a` lies inside box `b` ([x, y, w, h]), within half a unit. */
 const inside = (a, b) =>

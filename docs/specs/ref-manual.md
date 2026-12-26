@@ -108,7 +108,8 @@ bar; each kind is its own small component, registered by `kind`.
   at) with each placed callout's number drawn at its `at`, and under it a list of the callouts in
   order: number, label, text and its `icon` where it has one; a callout with no `at` is listed with
   no number. It is always shown at every spoiler setting. The number is the callout's place among the
-  placed ones; nothing is copied from a printed manual or the game's art. _(#540)_
+  placed ones, a dark figure on a pale disc in a dark ring, so it is seen on a dark picture and on a
+  pale one (3:1 disc to ring, 4.5:1 figure to disc, checked offline); nothing is copied from a printed manual or the game's art. _(#540)_
 - **REFMAN-31** `items` (Relics, Weapons, Spells: one page for any entry list): the enemy grid of
   #533 (`PictureGrid`), not a list: each entry's picture with its name beneath and its number (its
   place in the section), as many to a row as fit, so sixty weapons are about a phone screen of

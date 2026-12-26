@@ -366,6 +366,24 @@ describe('PADREF-74: a second label of the open group brings the box into view t
     });
 });
 
+describe('PADREF-88: the lines leave the outline whole', () => {
+    it('keeps the halos inside the body and draws the edge again over them, under the lines', () => {
+        const r = board();
+        const halo = r.container.querySelector('.pad-halo');
+        const edge = r.container.querySelector('.pad-body.is-edge');
+        const line = r.container.querySelector('.pad-line');
+        const clip = /^url\(#([\w-]+)\)$/.exec(halo?.closest('g')?.getAttribute('clip-path') ?? '');
+        expect(clip).not.toBeNull();
+        const inside = r.container.querySelector(`#${clip?.[1]} path`);
+        const body = r.container.querySelector('.pad-body')?.getAttribute('d');
+        expect(body).toBeTruthy();
+        expect(inside?.getAttribute('d')).toBe(body);
+        expect(edge?.getAttribute('d')).toBe(body);
+        expect(Boolean((halo?.compareDocumentPosition(edge as Node) ?? 0) & 4)).toBe(true);
+        expect(Boolean((edge?.compareDocumentPosition(line as Node) ?? 0) & 4)).toBe(true);
+    });
+});
+
 describe('PADREF-64: each line has a halo, so it shows where it crosses the dark pad', () => {
     it('draws one halo under every line, over the same points', () => {
         const r = board();

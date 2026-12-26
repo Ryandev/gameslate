@@ -32,6 +32,7 @@ export function PadShapeEl({
     scale,
     behind = false,
     grow = Infinity,
+    centre,
 }: {
     shape: PadShape;
     scale: number;
@@ -39,6 +40,8 @@ export function PadShapeEl({
     /** the most a letter is grown by to reach TEXT_MIN px: a small picture's letter stays inside
      * its outline (PADREF-65); none given, as much as it takes */
     grow?: number;
+    /** where a letter's middle goes, in place of its own spot (PADREF-89) */
+    centre?: { x: number; y: number };
 }) {
     const cls = `pad-k-${shape.kind}`;
     const attrs = reactAttrs(shape.attrs);
@@ -58,12 +61,10 @@ export function PadShapeEl({
             return <rect className={cls} {...attrs} />;
         case 'text': {
             const size = Number(attrs.fontSize ?? TEXT_MIN);
+            const fontSize = Math.min(Math.max(size, TEXT_MIN / scale), size * grow);
+            const middle = centre && { x: centre.x, y: centre.y + (CAPITAL_HEIGHT * fontSize) / 2 };
             return (
-                <text
-                    className={cls}
-                    {...attrs}
-                    fontSize={Math.min(Math.max(size, TEXT_MIN / scale), size * grow)}
-                >
+                <text className={cls} {...attrs} {...middle} fontSize={fontSize}>
                     {shape.text}
                 </text>
             );
@@ -72,6 +73,8 @@ export function PadShapeEl({
 }
 
 const MARGIN = 6;
+/** how tall a capital or a digit of the app's font is, of its size */
+const CAPITAL_HEIGHT = 0.7;
 /** a letter on a small picture grows by 1.5 at most: more and it sticks out of the outline */
 const GLYPH_GROW = 1.5;
 
@@ -85,14 +88,23 @@ export function PadGlyph({ button, px = 32 }: { button: PadButton; px?: number }
             ? { x: hit.cx - hit.r, y: hit.cy - hit.r, w: 2 * hit.r, h: 2 * hit.r }
             : { x: hit.x, y: hit.y, w: hit.w, h: hit.h };
     const [drawn, setDrawn] = useState<Box | null>(null);
+    const [outline, setOutline] = useState<Box | null>(null);
     const shapes = useRef<SVGGElement>(null);
     useLayoutEffect(() => {
         const g = shapes.current;
         if (g === null || typeof g.getBBox !== 'function') return;
         const b = g.getBBox();
         if (b.width > 0 && b.height > 0) setDrawn({ x: b.x, y: b.y, w: b.width, h: b.height });
+        const o = g.querySelector<SVGGraphicsElement>('.pad-k-outline')?.getBBox();
+        if (o) setOutline({ x: o.x, y: o.y, w: o.width, h: o.height });
     }, [button]);
     const box = drawn ?? area;
+    /* a shoulder button's letter is set for the whole pad, where the button in front hides the lower
+     * part of its shape; alone, the shape is whole and its letter goes in the middle (PADREF-89) */
+    const centre =
+        button.layer === 'behind' && outline
+            ? { x: outline.x + outline.w / 2, y: outline.y + outline.h / 2 }
+            : undefined;
     const [w, h] = [box.w + 2 * MARGIN, box.h + 2 * MARGIN];
     return (
         <svg
@@ -105,7 +117,13 @@ export function PadGlyph({ button, px = 32 }: { button: PadButton; px?: number }
         >
             <g ref={shapes}>
                 {button.shapes.map((s, i) => (
-                    <PadShapeEl key={i} shape={s} scale={px / h} grow={GLYPH_GROW} />
+                    <PadShapeEl
+                        key={i}
+                        shape={s}
+                        scale={px / h}
+                        grow={GLYPH_GROW}
+                        centre={centre}
+                    />
                 ))}
             </g>
         </svg>
