@@ -35,6 +35,7 @@ import { MissionList } from './packages/web/src/widgets/MissionList.tsx';
 import { InventoryLayouts } from './packages/web/src/widgets/InventoryLayouts.tsx';
 import { AskAction } from './packages/web/src/widgets/GuideBits.tsx';
 import { NudgeCard } from './packages/web/src/chat/NudgeCard.tsx';
+import { AskThis } from './packages/web/src/manual/AskThis.tsx';
 
 const noop = () => undefined;
 const guide = {
@@ -60,6 +61,7 @@ function Scene({ id }) {
             <InventoryLayouts catalogue={catalogue} state={state} iconUrl={() => null} onAsk={noop}
                 onOpenCounter={noop} guide={guide} checklistSets={new Set()} hideFound={false} />
             <div className="guide-entry-body"><div className="guide-acts"><AskAction guide={guide} prompt="What?" /></div></div>
+            <div className="ref-manual"><div className="ref-page"><AskThis guide={guide} title="The Lamp" /></div></div>
             <NudgeCard card={{ title: 'Nudge', text: 'Go on.', loading: false, tier: 1,
                 actions: [{ kind: 'followup', id: 'a', label: 'Where next?', prompt: 'next' }] }}
                 trail={null} position={null} unitsPerMeter={undefined} onTriggerWayfind={noop}
@@ -111,10 +113,10 @@ function measure(asking) {
 /* what is wrong with one drawing of the pages */
 function judge(at, ai, m) {
     if (ai)
-        return m.buttons.length >= 5
+        return m.buttons.length >= 6
             ? []
             : [
-                  `${at}: only ${m.buttons.length} asking buttons drawn (${m.buttons.join(', ')}), want a mission, an item, Ask about this, the nudge's two`,
+                  `${at}: only ${m.buttons.length} asking buttons drawn (${m.buttons.join(', ')}), want a mission, an item, Ask about this, a manual card's, the nudge's two`,
               ];
     return [
         ...(m.buttons.length > 0 ? [`${at}: asking buttons drawn: ${m.buttons.join(', ')}`] : []),

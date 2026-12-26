@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ReferenceEntrySchema, type ManualSection, type PackData } from '@gameslate/sdk';
+import { AiReadyContext } from '../chat/canAsk.js';
 import { ReferencePanel } from '../panels/ReferencePanel.js';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
@@ -118,26 +119,28 @@ const pack = (): PackData =>
     });
 
 /** the page of one section, everything on it opened */
-function openPage(sectionTitle: string) {
+function openPage(sectionTitle: string, aiReady = true) {
     const gameState = state({ flags: {} });
     const r = render(
         underSpoilers(
-            <ReferencePanel
-                titleStrip={null}
-                openPanelOptions={null}
-                setOpenPanelOptions={() => undefined}
-                pack={pack()}
-                packLoading={false}
-                gameState={gameState}
-                refOpen={{}}
-                onToggleSection={() => undefined}
-                guide={stubGuide({
-                    iconSrc: id => `/icons/${id}.png`,
-                    itemLabel: id => (id === 'key' ? 'Brass Key' : id),
-                })}
-                actorNotes={null}
-                actorPictureSrc={() => null}
-            />,
+            <AiReadyContext.Provider value={aiReady}>
+                <ReferencePanel
+                    titleStrip={null}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={() => undefined}
+                    pack={pack()}
+                    packLoading={false}
+                    gameState={gameState}
+                    refOpen={{}}
+                    onToggleSection={() => undefined}
+                    guide={stubGuide({
+                        iconSrc: id => `/icons/${id}.png`,
+                        itemLabel: id => (id === 'key' ? 'Brass Key' : id),
+                    })}
+                    actorNotes={null}
+                    actorPictureSrc={() => null}
+                />
+            </AiReadyContext.Provider>,
             scopeAt('all', { state: gameState }),
         ),
     );
@@ -215,6 +218,20 @@ describe('"Ask about this" is on a card about one thing (REFMAN-41)', () => {
         );
         expect(buttons).toHaveLength(asks);
     });
+});
+
+describe('the asking buttons wait for an AI (CHAT-13, REFMAN-51)', () => {
+    it.each(['Cast', 'Relics', 'Rings', 'Spells', 'Runes', 'Gates'])(
+        'REFMAN-51: the %s page has no Ask about this and no row left with no AI',
+        title => {
+            const r = openPage(title, false);
+            expect(r.container.textContent).not.toContain('Ask about this');
+            const empty = [...r.container.querySelectorAll('.ref-page .guide-acts')].filter(
+                row => row.children.length === 0,
+            );
+            expect(empty, 'a row of buttons with nothing in it').toHaveLength(0);
+        },
+    );
 });
 
 describe('a grid is for a list that is mostly pictures (REFMAN-31)', () => {
