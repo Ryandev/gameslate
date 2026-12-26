@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useMemo } from 'react';
 import { namePins, type GameManifest, type GameState, type PinRule } from '@gameslate/sdk';
 
 /** What names the manifest's pins now: the pins a rule renames and what they are called (MAP-435). */
@@ -23,21 +23,9 @@ export function useNamedManifest(
     rules: readonly PinRule[],
     state: GameState | null,
 ): GameManifest | null {
-    const last = useRef<{
-        from: GameManifest;
-        rules: readonly PinRule[];
-        sig: string;
-        out: GameManifest;
-    } | null>(null);
-    if (!manifest) return null;
-    const out = namePins(manifest, rules, state);
-    if (out === manifest) {
-        last.current = null;
-        return manifest;
-    }
-    const sig = signature(out);
-    const prev = last.current;
-    if (prev && prev.from === manifest && prev.rules === rules && prev.sig === sig) return prev.out;
-    last.current = { from: manifest, rules, sig, out };
-    return out;
+    const out = manifest ? namePins(manifest, rules, state) : null;
+    const sig = out && out !== manifest ? signature(out) : '';
+    /* `out` is rebuilt every call; it is kept only while what names the pins is the same */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return useMemo(() => out, [manifest, rules, sig]);
 }
