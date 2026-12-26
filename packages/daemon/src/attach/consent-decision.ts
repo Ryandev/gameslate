@@ -1,4 +1,5 @@
 import type { ConsentEntry } from './reading-consents.js';
+import type { WindowsProgram } from './windows-programs.js';
 
 /*
  * Whether a plugin may read a program now (docs/specs/settings.md, SETTINGS-107, 108, 112, 113,
@@ -17,7 +18,9 @@ export type Refusal =
     | 'not-now'
     /** an answer can't widen the manifest: a build it doesn't list is never read (SETTINGS-47, 111) */
     | 'not-listed'
-    | 'no-plugin';
+    | 'no-plugin'
+    /** a PC game's file is not known: no question and no read (WINGAME-11) */
+    | 'no-file';
 
 export type Decision =
     | { kind: 'read' }
@@ -48,6 +51,23 @@ export function addedPrograms(
     const allows = entries.filter(e => e.answer === 'allow');
     if (allows.length === 0) return [];
     return listed.filter(id => allows.some(e => !e.listed.includes(id)));
+}
+
+/** What an update's Allow covers of the builds it was shown: not a Windows PC game's, which the
+ * player was never asked about and so asks at its first start (WINGAME-12), unless an earlier
+ * Allow already covered it. */
+export function coveredByUpdate(
+    listed: readonly string[],
+    entries: readonly ConsentEntry[],
+    game: { pluginId: string; gameId: string },
+    windows: readonly WindowsProgram[],
+): string[] {
+    const had = new Set(entries.filter(e => e.answer === 'allow').flatMap(e => e.builds));
+    const isWindows = (id: string) =>
+        windows.some(
+            w => w.pluginId === game.pluginId && w.gameId === game.gameId && w.buildId === id,
+        );
+    return listed.filter(id => had.has(id) || !isWindows(id));
 }
 
 export function decide(input: DecisionInput): Decision {

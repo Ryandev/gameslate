@@ -14,6 +14,23 @@ export interface Attach {
     pid: number | null;
     buildId: string | null;
     started: Started;
+    /** a PC game found running on Windows: the checked identity of that one run (WINGAME-10, 11).
+     * What an Allow covers, and the file's path, which the OS is never asked for again. */
+    run?: Run;
+}
+
+/** One run of a PC game: its start time (a FILETIME, as text) and the file's checked path. With
+ * the attach's process id and build, it names the run. */
+export interface Run {
+    startTime: string;
+    path: string;
+}
+
+/** What a reader asks the desk about: exactly one run of one program (WINGAME-10). */
+export interface RunIdentity extends Run {
+    gameId: string;
+    pid: number;
+    buildId: string;
 }
 
 /** What the desk holds of a matched program, in memory only (SETTINGS-109). */

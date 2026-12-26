@@ -57,8 +57,13 @@ export function daemonConsent(
         },
         log: line => console.error(line),
         say,
-        readable: ({ gameId, program, pid, buildId }) =>
-            reading.begin(gameId, { program, pid, buildId, how: 'launch wrapper' }),
+        readable: ({ gameId, program, pid, buildId, run }) =>
+            reading.begin(gameId, {
+                program,
+                pid,
+                buildId,
+                how: run === undefined ? 'launch wrapper' : "program's memory",
+            }),
         unreadable: gameId => {
             reading.end(gameId);
             unread(gameId);

@@ -48,6 +48,27 @@ what waits is in italics, with why.
   listed build id with another sha256 is refused plainly. The hash is in no message, record or
   report. _(its own sentence, "This copy of <game> isn't the one GameSlate checked", waits)_
 
+## The player's yes
+
+- **WINGAME-10** Nothing is opened for reading until the player answers Allow in the question of
+  SETTINGS-107 to 118: the same words, warnings and answers file. Block always wins, and with no
+  screen open nothing is read. An answer covers one run of one program, by process id, start time,
+  build and path, and the reader asks `mayReadRun` for that run, never `mayRead(gameId)`: an
+  emulator's image and `soh.exe` share a game id, so an Allow for `soh.exe` leaves an emulator
+  with the same game id unread, and the reverse.
+- **WINGAME-11** The question for a program found running shows the program, its file (to a
+  screen that may change settings) and its warnings, with "found running" among them. The path is
+  the one WINGAME-05 found, handed to the desk with the run: the desk never asks the OS for it. A
+  path that isn't known means no question and no read. The program's folder is not offered for map
+  builds (its own design), and `exePath` stays refused on Windows.
+- **WINGAME-12** A question belongs to one run of the program (process id and start time) and is
+  withdrawn when another run takes its place; "Not now" does not carry over. An Allow given to a
+  plugin update (SETTINGS-112) leaves the Windows list's builds out of what it covers, though they
+  stay in what it was shown, so `soh.exe` asks at its first start; a build the player had already
+  allowed stays allowed.
+- **WINGAME-13** "Reading now" says "program's memory" for a PC game read this way, not "launch
+  wrapper". _(its process id, build and the rest of its detail wait)_
+
 ## Still to build in #719 (not built)
 
 - **WINGAME-02** An entry works only for the plugin code this GameSlate release pins, however it
@@ -60,6 +81,5 @@ what waits is in italics, with why.
   `GAMESLATE_LOCAL_PLUGINS` holding another build, and an edited preset get nothing, with no
   prompt. (A folder holding the pinned manifest and the pinned code is the pinned plugin.)
 
-- _WINGAME-07, 08, 10, 11, 12, 15, 16, 17 (not built: the later commits of #719) The read handle
-  and what is checked on it; stopping; the player's yes for one run; the reader's limits; no
-  command line._
+- _WINGAME-07, 08, 15, 16, 17 (not built: the later commits of #719) The read handle and what is
+  checked on it; stopping; the reader's limits; no command line._
