@@ -13,7 +13,11 @@ import {
 import type { FloorChange } from './navMap.js';
 import { NavMap } from './navMap.js';
 
-const square = (floor: number) => ({ floor, loops: [[0, 0, 100, 0, 100, 100, 0, 100]] });
+/* a storey is 100 units: a step under 25 is a door sill (MAP-383) */
+const square = (floor: number) => ({
+    floor: floor * 10,
+    loops: [[0, 0, 100, 0, 100, 100, 0, 100]],
+});
 const graph = (floor: number, links: NavLink[]): NavGraph => ({
     schemaVersion: 1,
     areas: [square(floor)],
@@ -299,5 +303,122 @@ describe('directionByHeights', () => {
 
     it('MAP-351: a drop stays a drop', () => {
         expect(dir(way('high', 'low', 'drop'), stacked)).toBe('drop');
+    });
+});
+
+describe('a door level on both sides (MAP-383, MAP-384)', () => {
+    /* ranges that are not nested and differ, so MAP-351 alone would say up */
+    const floors = [
+        { id: 'low', yRange: [-5, 5] as [number, number] },
+        { id: 'high', yRange: [5, 15] as [number, number] },
+    ];
+    const door = (direction: string, heights?: [number, number]) => ({
+        from: 'low',
+        to: 'high',
+        direction,
+        ...(heights
+            ? {
+                  at: [0, heights[0], 0] as [number, number, number],
+                  arrive: [0, heights[1], 0] as [number, number, number],
+              }
+            : {}),
+    });
+    const dir = (w: ReturnType<typeof door>) => directionByHeights(w, floors).direction;
+
+    it('MAP-383: equal heights at the door are level, whatever the rooms average', () => {
+        expect(dir(door('level', [100, 100]))).toBe('level');
+    });
+
+    it('MAP-383: heights within the tolerance are level, over a stair that reads up or down', () => {
+        expect(dir(door('up', [100, 100.5]))).toBe('level');
+        expect(dir(door('down', [100.5, 100]))).toBe('level');
+    });
+
+    it('MAP-383: heights that differ keep the arrow the floors give', () => {
+        expect(dir(door('level', [100, 150]))).toBe('up');
+        expect(dir(door('up', [150, 100]))).toBe('up');
+    });
+
+    it('MAP-383: a drop stays a drop at equal heights', () => {
+        expect(dir(door('drop', [100, 100]))).toBe('drop');
+    });
+
+    it('MAP-384: no heights at the door falls back on the floors', () => {
+        expect(dir(door('down'))).toBe('up');
+    });
+});
+
+describe('a level way beside a stair, through the marks (MAP-383)', () => {
+    /* f1 has a ground area (10) and a gallery (30); f2 is one area at 10: the door from the ground
+     * to f2 is level, the stair from the gallery is not, and they stand a step apart on the screen */
+    const both = new NavMap({
+        f1: {
+            schemaVersion: 1,
+            areas: [square(10), square(30)],
+            links: [
+                via(10, { toLayer: 'f2', from: 0 }),
+                via(12, { toLayer: 'f2', from: 1, kind: 'door' }),
+            ],
+        },
+        f2: {
+            schemaVersion: 1,
+            areas: [square(10)],
+            links: [
+                via(10, { toLayer: 'f1', to: 0 }),
+                via(12, { toLayer: 'f1', to: 1, kind: 'door' }),
+            ],
+        },
+    });
+    /* ranges that are not nested: MAP-351 alone would say every way is "up" or "down" */
+    const layers = [
+        { id: 'f1', yRange: [0, 50] as [number, number] },
+        { id: 'f2', yRange: [60, 80] as [number, number] },
+    ];
+    const marks = (layerId: string) =>
+        floorExitsToMark({
+            nav: both,
+            layerId,
+            canPass: open,
+            drawn: ['f1', 'f2'],
+            layers,
+            toScreen: ([x, , z]) => [x, z],
+            routeChanges: [],
+        }).map(e => `${e.direction}@${e.at[0]}`);
+
+    it('MAP-383: a level way and a stair side by side stay two tags', () => {
+        expect(marks('f1')).toEqual(['level@10', 'up@12']);
+    });
+
+    it('MAP-383: the same pair seen from the other floor: the level way is level, the stair down', () => {
+        expect(marks('f2')).toEqual(['level@10', 'down@12']);
+    });
+});
+
+describe("the tolerance is the Zelda games' own, 25 units (MAP-383)", () => {
+    const floors = [
+        { id: 'low', yRange: [-5, 5] as [number, number] },
+        { id: 'high', yRange: [5, 15] as [number, number] },
+    ];
+    const via2 = (at: number, arrive: number) =>
+        directionByHeights(
+            {
+                from: 'low',
+                to: 'high',
+                direction: 'down',
+                at: [0, at, 0] as [number, number, number],
+                arrive: [0, arrive, 0] as [number, number, number],
+            },
+            floors,
+        ).direction;
+
+    it.each<[string, number, number, string]>([
+        ['a sill of 20 (Jabu-Jabu -320 -> -340) is level', -320, -340, 'level'],
+        ['a sill of 10 is level', -300, -310, 'level'],
+        ['exactly 25 is level', 0, 25, 'level'],
+        ['25.01 keeps the arrow the floors give', 0, 25.01, 'up'],
+        ['the smallest real stair, 29 (Gerudo Training Ground), keeps its arrow', 0, 29, 'up'],
+        ['the same stair coming down keeps it too', 29, 0, 'up'],
+    ])('%s', (_name, at, arrive, expected) => {
+        expect(via2(at, arrive)).toBe(expected);
     });
 });

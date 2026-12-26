@@ -111,6 +111,8 @@ export interface MapPanelProps {
     roomId?: number;
     yCoord?: number;
     gameState: GameState | null;
+    /** whether the game's enemies carry health, learned from every state (MAP-344, MAP-376) */
+    givesHealth: boolean;
     /** the pack's catalogue, to resolve a floor's `revealWhen` as a counter's is (SPOILERS-40) */
     catalogue?: Catalogue;
     manualDoneForGame: Set<string>;

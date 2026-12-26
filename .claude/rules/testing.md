@@ -45,11 +45,16 @@ Before writing code, decide how it will be tested. If a function is hard to test
   that the plugin's own check never runs. `yarn release-plugins` builds and runs the demo
   between pinning and committing; by hand, pin, then `yarn build && yarn ui:demo`, then commit.
   The pre-commit hook refuses a staged `plugins.lock.json` the demo hasn't passed on
-  (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A failing
+  (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A merge that only
+  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22). A failing
   demo after a pin is fixed in the same change as the pin. Why: on 2026-12-17
   shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
+  **A plugin change to what a page lists is demoed before its tag too**: `GAMESLATE_LOCAL_PLUGINS=<its
+  dist/<id>> yarn build && yarn ui:demo --remote`. Why: Zelda 0.8.30 was released, then the demo on its
+  pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
+  saves, which have it (2026-12-26).
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**
   `yarn release-plugins` refuses to start (and to pin) while `plugins.lock.json`, a
   `tests/fixtures/plugin-manifests/` file or `packages/daemon/src/install/known-plugins.json` has

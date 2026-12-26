@@ -442,3 +442,7 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
 - **Measure a mesh's texture room at an HD pack's size, not the game's:** every map fitted with the
   game's textures, and 17 of 240 lost some with a pack's 128 px ones, one of them half (2026-12-26).
 - **Count over the real files how many surfaces a finding touches before fixing it** (2026-12-26).
+- **Compare a change to the drawing in Render, Outline and Tilt, every layer, before calling it done.** A
+  rule that gave Great Bay Temple its pipes in Render tore walls in four places in Tilt, whose mesh keeps
+  more than the picture does. A made-up scene for such a rule has water in it: a pool was lost and the
+  tests passed (gameslate-shipofharkinian, 2026-12-26).

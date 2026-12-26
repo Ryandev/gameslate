@@ -17,9 +17,10 @@ import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
+import { MapFloorUnvisited } from './MapFloorUnvisited.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
-import { actorFor, enemyBarsFor } from './cardActor.js';
+import { actorsOfCard, enemyBarsFor } from './cardActor.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
 import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
@@ -68,13 +69,14 @@ export interface MapPartProps {
 export function MapChromeLayer({
     p,
     activeLayer,
+    playerLayer,
     floors,
     pop,
     pins,
     v,
     manualLayerId,
     setManualLayerId,
-}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins' | 'v'> & {
+}: Pick<MapPartProps, 'p' | 'activeLayer' | 'playerLayer' | 'pop' | 'pins' | 'v'> & {
     /** the floors the list draws (SPOILERS-36) */
     floors: readonly MapLayer[];
     manualLayerId: string | null;
@@ -100,6 +102,12 @@ export function MapChromeLayer({
                 onToggleOptions={p.onToggleOptions}
             >
                 <MapStatusBars p={p} />
+                <MapFloorUnvisited
+                    p={p}
+                    activeLayer={activeLayer}
+                    playerLayer={playerLayer}
+                    v={v}
+                />
             </MapTopBar>
             {p.optionsOpen && (
                 <MapOptionsPopover
@@ -184,6 +192,8 @@ export function MapPopoverLayer({
 }) {
     const { gameState, manualDoneForGame, pinRules } = p;
     const { spotCard, noteDraft } = pop;
+    /* learned by the app from every state that arrives, a card open or not (MAP-344, MAP-376) */
+    const { givesHealth } = p;
     const routable = pinsToRoute(pins.landmarks, pins.unseen.ids);
     return (
         <>
@@ -217,12 +227,12 @@ export function MapPopoverLayer({
                 <SpotPopover
                     spotCard={spotCard}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
-                    actor={actorFor(spotCard.payload.landmark, p)}
+                    actors={actorsOfCard(spotCard.payload.landmark, p, pins.unseen.ids)}
                     setSpotCard={pop.setSpotCard}
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
-                    enemyBars={enemyBarsFor(p)}
+                    enemyBars={enemyBarsFor(p, givesHealth)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
                     pinCategories={p.pinCategories}
@@ -305,6 +315,7 @@ export function MapViewport({
                 categories={p.pinCategories}
                 art={localPinArt(p, gameState)}
                 isSpotlit={pins.isSpotlighted}
+                openId={pop.spotCard?.payload.landmark?.id}
                 doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
                 onOpen={(lm, note) => {
                     if (!pins.unseen.ids.has(lm.id)) return pop.openSpotCardForLandmark(lm, note);

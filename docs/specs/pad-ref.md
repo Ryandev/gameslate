@@ -259,6 +259,12 @@ views), so a manual's Controls page embeds it as it is.
   pinned Ship of Harkinian pack), and a full `yarn ui:demo` fails when one of them drew no pad,
   naming it: the check cannot pass with no pad drawn at all. A run over some games is excused, and the
   message says what was seen. _(the lead's review of #605)_
+- **PADREF-86** A D-pad pressed in a direction is said with it also when a button is held with it
+  ("D-pad down plus R1"), as it is drawn: the arrow is the direction. _(the lead's review of #605,
+  ticket #639)_
+- **PADREF-87** A demo run over some games says which of the pad-bearing games drew and measured a
+  pad and which it did not, so an excused run is not silent about a pad never measured. _(the lead's
+  review of #605, ticket #639)_
 - **PADREF-75** A pad's second shoulder buttons (the PS pad's L2 and R2, the Xbox pad's LT and RT)
   run their sides down until they end under the first shoulder button's fill (L1 and R1, LB and
   RB), which is drawn over them, so the picture shows the second button's side curves and top and
