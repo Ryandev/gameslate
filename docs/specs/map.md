@@ -588,8 +588,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   steps back: its token is faint and its name isn't drawn, at every zoom, for the live boss's
   own name is drawn at every zoom (MAP-374), so the name shows once, on the live boss. If none
   of the fight's live bosses got a place for its name (the labels compete, and a live boss's is
-  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own. It all
-  comes back when the boss is gone. _(#600; #568 item 7)_
+  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own, where there is
+  room for it (MAP-462). It all comes back when the boss is gone. _(#600; #568 item 7)_
 - **MAP-374** A live enemy the game marks as a boss, whose name isn't given as "?", is drawn at
   the boss pin's size (MAP-364) and keeps its name at the opening zoom, where an ordinary live
   enemy's name waits for the detail zoom. Nothing else about it changes, and an ordinary enemy is
@@ -1352,3 +1352,9 @@ Nothing is read from a game or a plugin.
 - **MAP-461** A floor tapped again while the first is still awaited holds the last floor that was
   fully drawn, not the one just left, which has nothing drawn yet. A floor that was drawn is held as
   before. _(#698)_
+- **MAP-462** The name a boss's pin keeps when no live boss of its fight got one (MAP-366) is
+  promised where there is room, and room is made for it: when every side of the pin is taken by
+  the ordinary labels, the name ranks with the live boss's (after a spotlit pin, before the
+  ordinary and done ones) and the labels are placed again, so an ordinary label gives way, never
+  the name. When nothing is taken the pin's side is as it was; when the map has no side at all
+  (the edge, or markers all round) it stays unnamed, as nothing is moved for it. _(#657)_

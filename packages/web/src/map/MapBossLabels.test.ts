@@ -157,4 +157,45 @@ describe('MAP-366: the pin keeps its name when no live boss got one', () => {
         expect(sideOf(other)).not.toBe('hidden');
         expect('nameKept' in pin.dataset).toBe(true);
     });
+
+    /* MAP-462: the ordinary labels at the pin's spot took every side first; its name still has one */
+    it.each([
+        [60, 60],
+        [200, 60],
+        [280, 60],
+        [60, 340],
+        [200, 340],
+        [280, 340],
+    ])(
+        'MAP-462: at %i,%i the pin’s name takes a side from the ordinary labels, never goes unnamed',
+        (x, y) => {
+            const viewport = document.createElement('div');
+            placeAt(viewport, MAP);
+            const live = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra', {
+                data: { actorId: 'a' },
+            });
+            const at = box(x, y, 20, 20);
+            const pin = fought(at);
+            const others = ['one', 'two', 'three', 'four'].map(n => pinEl('role-item', at, n));
+            viewport.append(boxedIn(), live, ...others, pin);
+            arrangeMapLabels(viewport);
+            expect(sideOf(live)).toBe('hidden');
+            expect('nameKept' in pin.dataset).toBe(true);
+            expect(sideOf(pin)).not.toBe('hidden');
+            /* four ordinary labels wanted the four sides: the one that lost is the ordinary one */
+            expect(others.filter(o => sideOf(o) === 'hidden')).toHaveLength(1);
+        },
+    );
+
+    it('MAP-462: with room for every label, none is hidden and the pin keeps its side', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const live = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra', { data: { actorId: 'a' } });
+        const pin = fought(box(300, 300, 20, 20));
+        const other = pinEl('role-item', box(300, 60, 20, 20), 'one');
+        viewport.append(boxedIn(), live, other, pin);
+        arrangeMapLabels(viewport);
+        expect(sideOf(pin)).toBe('right');
+        expect(sideOf(other)).toBe('right');
+    });
 });
