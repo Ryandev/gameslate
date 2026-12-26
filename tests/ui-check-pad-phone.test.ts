@@ -174,6 +174,5 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         expect(js).toContain('pad-switch-btn');
         const script = fs.readFileSync(path.join(TOOLS, 'ui-check-pad-phone.mjs'), 'utf8');
         expect(script).toContain('GAMESLATE_PAD_PHONE_CSS');
-        expect(script).toContain('older than pad.css');
     }, 60_000);
 });

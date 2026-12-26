@@ -221,6 +221,11 @@
   which names each counter. The template's pack test asserts none, with no list of allowed ones.
   _(the maintainer, 2026-12-25, #610: Small Keys opened nothing, and a plugin's test kept four
   allowed exceptions for months)_
+- **ITEMS-81** A slot grid may say `count: false`: it has no total (Ocarina's "Carrying now",
+  what is in hand, not a set to fill), so its heading shows no "2/2" or "1/1", and its slots are
+  drawn as they are. Without it the grid counts, as before; a pick-one grid (ITEMS-19) still
+  shows none. Needs sdk 0.40.0: a plugin using it requires that version in `minSdk`.
+  _(#568 item 4; #655 item 4)_
 - **ITEMS-43** A checklist row may belong to its list only while a condition holds (`when`): unmet,
   it is left out of the list and every count; unknown, it is drawn not tracked and counted aside
   (ITEMS-21). Symphony of the Night's second castle's rooms join the rooms list once it opens, so

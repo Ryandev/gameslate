@@ -3,6 +3,7 @@
  * Split from ui-check-map-bars.mjs so a test can draw it without a browser or a build (a prop the
  * components start to need then fails `yarn check`, not only ui:demo, #499).
  */
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -29,7 +30,7 @@ const floors = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), levelAbo
 
 export function bars(variant) {
     const state = gameState(variant.bosses === 0 ? [] : variant.bosses === 1 ? bosses.slice(0, 1) : bosses);
-    const p = { catalogue: variant.level ? catalogue : { }, gameState: state, actorNotes: null, mapConfig: oneLayerMap([]) };
+    const p = { catalogue: variant.level ? catalogue : { }, gameState: state, actorNotes: null, mapConfig: oneLayerMap([]), mapOptions: { showLevelBar: true } };
     return renderToStaticMarkup(
         <div className="fm-map-panel"><div className="map-stage">
             <MapTopBar floors={variant.floors ? floors : []} activeFloorId="a" onSelectFloor={noop}
@@ -100,8 +101,15 @@ export async function drawn() {
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },
         logLevel: 'silent',
     });
-    const file = path.join(ROOT, '.harness', 'map-bars-entry.cjs');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    /* inside the repo so the bundle's requires (react-dom/server) resolve; a name of its own per
+       call, so two runs at once (yarn check beside ui:demo) never overwrite each other (DEMO-61) */
+    const dir = path.join(ROOT, '.harness');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `map-bars-entry-${process.pid}-${randomUUID()}.cjs`);
     fs.writeFileSync(file, out.outputFiles[0].text);
-    return createRequire(import.meta.url)(file);
+    try {
+        return createRequire(import.meta.url)(file);
+    } finally {
+        fs.rmSync(file, { force: true });
+    }
 }

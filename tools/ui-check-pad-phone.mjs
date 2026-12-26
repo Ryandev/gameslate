@@ -31,6 +31,7 @@ import {
     measureLineEnds,
     measureLines,
 } from './ui-check-pad-box.mjs';
+import { builtStylesheet } from './ui-check-built-css.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
 import { measureWholePad, padPageProblems } from './ui-check-pad.mjs';
 import { bundle } from './ui-check-pad-phone-entry.mjs';
@@ -159,13 +160,7 @@ async function checkSize({ browser, size, theme, sheet, script, shots }, failure
 }
 
 async function main() {
-    const css = fs.readdirSync(ASSETS).find(f => f.endsWith('.css'));
-    if (!css) throw new Error('no built stylesheet: run `yarn build:web` first');
-    if (fs.statSync(path.join(ASSETS, css)).mtimeMs < fs.statSync(SRC_CSS).mtimeMs)
-        throw new Error('the built stylesheet is older than pad.css: run `yarn build:web` first');
-    const sheet =
-        fs.readFileSync(path.join(ASSETS, css), 'utf8') +
-        (process.env.GAMESLATE_PAD_PHONE_CSS ?? '');
+    const sheet = builtStylesheet(ASSETS, SRC_CSS) + (process.env.GAMESLATE_PAD_PHONE_CSS ?? '');
     const shots = process.argv.find(a => a.startsWith('--shots='))?.slice('--shots='.length);
     const script = await bundle();
     const failures = [];

@@ -101,6 +101,9 @@ Why: the laptop runs one full check at a time, which held the team to about four
   not a lapse). When the laptop comes back, whether its ssh reports the check's own exit status
   or a lost connection, it reads that record and says the PC heard nothing from this laptop for
   90 s and the check should be run again, never only "failed (exit 143)".
+- **REMOTE-28** With no clock passed in, the lease's 90 s is counted on the monotonic clock, in
+  `leaseWatcher` and in `withLease` alike: a wall clock that steps forward (WSL does, about 3.6 s
+  every 36 s) between two polls ends no run.
 
 ## The demo on the PC (#254)
 

@@ -122,6 +122,8 @@ Read before you name anything the player may not have met: missions, checklist r
   came in by another door had the area's quests held back. Test it on every shared save, and look for
   what the game keeps of every way in; places worked out from the disc follow `data-licensing.md`
   (gameslate-ps1, 2026-12-25).
+- **Gate a section's heading with the quests in it:** a quest held back by its title still showed
+  its name as the heading over an empty list (gameslate-shipofharkinian, 2026-12-26).
 - **A gated title hides every text that contains it,** so never gate a bare word like "Woodfall" or
   "Piece of Heart": name the quest instead ("Woodfall's fountain") (gameslate-shipofharkinian,
   2026-12-26).

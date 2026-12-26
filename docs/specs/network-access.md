@@ -214,6 +214,13 @@ address.
   screen shows the edit and must get the kept note back; a refused done mark is too. The page
   drops nothing for a note it doesn't hold, and a skipped screen is answered nothing (NETWORK-26).
   _(#377: 36 ms and 0.94 MB per refusal.)_
+- **NETWORK-40** A pins file the write bound (NETWORK-25) accepted, even at its JSON limit, is read
+  back whole at the next start: the cut when reading counts the JSON length exactly as it is
+  written (braces, commas and all), not a few characters more. _(#464: a file at the limit lost its
+  oldest note.)_
+- **NETWORK-41** A game's list over the per-game limit (500 notes, 2,500 marks) is cut by the same
+  cut as the other bounds, not by the file's schema first, so the file as it was is kept beside it
+  (`.over-cap`, NETWORK-28) and said in the log. _(#464.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's
