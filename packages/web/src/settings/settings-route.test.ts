@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { hashOfPlace, isSettingsHash, placeFromHash, SETTINGS_PAGES } from './settings-route.js';
+import {
+    hashOfPlace,
+    hashOfUrl,
+    isSettingsHash,
+    placeFromHash,
+    SETTINGS_PAGES,
+    settingsChangeOf,
+} from './settings-route.js';
 
 describe('Settings addresses', () => {
     it.each(SETTINGS_PAGES.map(id => [id]))(
@@ -35,5 +42,23 @@ describe('Settings addresses', () => {
         expect(isSettingsHash('#settings/about')).toBe(true);
         expect(isSettingsHash('#pair=abc')).toBe(false);
         expect(isSettingsHash('#panels=map')).toBe(false);
+    });
+});
+
+describe('what a hashchange did to Settings', () => {
+    const at = (hash: string) => `https://pc.local:4310/${hash}`;
+    const change = (from: string, to: string) =>
+        settingsChangeOf({ oldURL: at(from), newURL: at(to) });
+
+    it("SETTINGS-158: a Settings address opens; Settings going to none leaves; the rest is not Settings'", () => {
+        expect(change('', '#settings/about')).toBe('opens');
+        expect(change('#settings/about', '#settings')).toBe('opens');
+        expect(change('#settings/about', '')).toBe('leaves');
+        /* a pairing link opened over Settings: no Settings address goes to none */
+        expect(change('#settings/about', '#pair=abc')).toBe('other');
+        expect(change('', '#pair=abc')).toBe('other');
+        expect(change('#pair=abc', '')).toBe('other');
+        expect(hashOfUrl(at(''))).toBe('');
+        expect(hashOfUrl(at('#a=b'))).toBe('#a=b');
     });
 });

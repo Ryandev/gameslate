@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
+import { act, StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
 import { render } from '../testing/render.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsPopup, type SettingsPopupProps } from './SettingsPopup.js';
@@ -68,6 +69,34 @@ describe('SettingsPopup', () => {
         r.unmount();
         expect(document.activeElement).toBe(opener);
         opener.remove();
+    });
+
+    it('SETTINGS-161: under StrictMode the focus stays on Cancel, and goes to the opener only when it closes', () => {
+        const opener = document.createElement('button');
+        const host = document.createElement('div');
+        document.body.append(opener, host);
+        attached.push(opener, host);
+        opener.focus();
+        const root = createRoot(host);
+        const popup = (
+            <StrictMode>
+                <SettingsPopup
+                    title="Delete the maps?"
+                    goes="The maps."
+                    stays="Your saves."
+                    confirm="Delete maps"
+                    kind="danger"
+                    onConfirm={vi.fn()}
+                    onCancel={vi.fn()}
+                />
+            </StrictMode>
+        );
+        act(() => root.render(popup));
+        /* StrictMode mounted, unmounted and mounted it again: Cancel still has the focus */
+        expect(document.activeElement?.textContent).toBe('Cancel');
+        act(() => root.render(<p>closed</p>));
+        expect(document.activeElement).toBe(opener);
+        act(() => root.unmount());
     });
 
     it('SETTINGS-160: Escape cancels', () => {

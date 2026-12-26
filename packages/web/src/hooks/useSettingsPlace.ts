@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { hashOfPlace, placeFromHash, type SettingsPlace } from '../settings/settings-route.js';
+import {
+    hashOfPlace,
+    placeFromHash,
+    settingsChangeOf,
+    type SettingsPlace,
+} from '../settings/settings-route.js';
 
 /**
  * Where Settings is, kept in the address bar's `#` so Back, a reload and a link all return to
@@ -12,9 +17,13 @@ export function useSettingsPlace(initial: SettingsPlace) {
         () => placeFromHash(window.location.hash) ?? initial,
     );
     useEffect(() => {
-        /* Back or Forward: the address says where Settings is (a hash that is not Settings' reads
-         * as the list; the shell closes Settings when the address is empty) */
-        const onHash = () => setPlace(placeFromHash(window.location.hash));
+        /* Back or Forward: the address says where Settings is (the shell closes Settings when it goes
+         * to none) */
+        const onHash = (ev: HashChangeEvent) => {
+            /* the address as it is now: an event can arrive after a later change */
+            if (settingsChangeOf(ev) !== 'other') setPlace(placeFromHash(window.location.hash));
+            /* any other (a pairing link) is not Settings' to read: the page stays where it is */
+        };
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);
     }, []);

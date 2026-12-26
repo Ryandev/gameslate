@@ -1,5 +1,10 @@
 import { useCallback, useEffect } from 'react';
-import { hashOfPlace, isSettingsHash, type SettingsPageId } from '../settings/settings-route.js';
+import {
+    hashOfPlace,
+    isSettingsHash,
+    settingsChangeOf,
+    type SettingsPageId,
+} from '../settings/settings-route.js';
 
 /**
  * What the shell does with the address bar for Settings (SETTINGS-158); the place inside Settings
@@ -10,10 +15,12 @@ export function useSettingsAddress(shown: boolean, setShown: (shown: boolean) =>
      * address); an empty one is Back out of Settings, so it closes. Any other hash (a `#pair=`
      * link) is not ours: Settings stays as it is and the hash is left for its own reader. */
     useEffect(() => {
-        const onHash = () => {
-            const hash = window.location.hash;
-            if (isSettingsHash(hash)) setShown(true);
-            else if (hash === '') setShown(false);
+        const onHash = (ev: HashChangeEvent) => {
+            /* by what the event says, not by what the address is now: another listener (the
+             * pairing link's) may have taken its own hash off it already, which is not Back */
+            const change = settingsChangeOf(ev);
+            if (change === 'opens') setShown(true);
+            else if (change === 'leaves' && window.location.hash === '') setShown(false);
         };
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);

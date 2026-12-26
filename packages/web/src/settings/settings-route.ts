@@ -35,6 +35,24 @@ export function placeFromHash(hash: string): SettingsPlace {
 export const hashOfPlace = (place: SettingsPlace): string =>
     place === null ? '#settings' : `${PREFIX}${place}`;
 
+/** The hash of an address (`oldURL` or `newURL` of a hashchange): '' when it has none. */
+export const hashOfUrl = (url: string): string => {
+    const i = url.indexOf('#');
+    return i < 0 ? '' : url.slice(i);
+};
+
+/** What a hashchange did to Settings' address (SETTINGS-158): it `opens` at a Settings address, it
+ * `leaves` when a Settings address went to none (Back out of Settings), and anything else is
+ * `other`: a pairing link, which another reader takes and the shell leaves alone. */
+export function settingsChangeOf(ev: {
+    oldURL: string;
+    newURL: string;
+}): 'opens' | 'leaves' | 'other' {
+    const to = hashOfUrl(ev.newURL);
+    if (isSettingsHash(to)) return 'opens';
+    return isSettingsHash(hashOfUrl(ev.oldURL)) && to === '' ? 'leaves' : 'other';
+}
+
 /** Whether a hash is one of Settings' own, so leaving Settings can take it off the address. */
 export const isSettingsHash = (hash: string): boolean =>
     hash === '#settings' || hash.startsWith(PREFIX);

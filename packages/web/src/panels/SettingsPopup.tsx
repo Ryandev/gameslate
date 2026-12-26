@@ -45,12 +45,15 @@ export function SettingsPopup(props: SettingsPopupProps) {
     /* the focus goes back to what opened the popup when it closes (SETTINGS-161): read in the
      * first render, before Cancel's autofocus takes it */
     const [opener] = useState(() => document.activeElement);
-    useEffect(
-        () => () => {
+    useEffect(() => {
+        const el = box.current;
+        return () => {
+            /* only when the popup is really gone: StrictMode's trial unmount runs this with the
+             * popup still in the page, and the focus then is Cancel's, not the opener's */
+            if (el?.isConnected) return;
             if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-        },
-        [opener],
-    );
+        };
+    }, [opener]);
     /* Escape cancels the popup and nothing else: taken in the capture phase and stopped, so the
      * shell's own Escape (which leaves Settings) never sees it */
     useEffect(() => {

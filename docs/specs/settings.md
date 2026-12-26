@@ -1047,8 +1047,9 @@ no sub-pages" (`docs/game-skins.md`).
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
   path or HTML. A page that is not there (Updates outside the tester's build) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
-  that page, an empty one (Back out of Settings) closes it, and any other (a pairing link's) leaves
-  Settings as it is and is not taken off. Whatever promises a page ("Settings → Chat AI")
+  that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
+  (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
+  The shell reads what the event says changed, never the address as another listener left it. Whatever promises a page ("Settings → Chat AI")
   opens that page, named from the closed list.
 - **SETTINGS-159** Returning to the list by a breadcrumb step, or Back, returns to the same
   place in it: the list is scrolled as it was and the row that was opened has the focus.
