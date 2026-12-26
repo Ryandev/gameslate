@@ -486,3 +486,8 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 - **A list under a counter adds up to it at every spoiler level.** Hearts said 9 over five ticked rows;
   "2 hearts: made from Pieces of Heart so far" was the missing one (2026-12-26).
 - **In a randomizer only a place's own flag ticks it,** never an item held or a count (2026-12-26).
+- **A fact added to a list's row costs a tap:** a row with a place on the Map and nothing more to say opens
+  the Map at once, and one with a fact opens itself first. A place the game doesn't name is said by what is
+  near it, using only what every spoiler level may show (gameslate-ps1, 2026-12-26).
+- **Print a list's words before building the maps that carry them,** at their longest and beside the row's
+  buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).

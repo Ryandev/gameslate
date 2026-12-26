@@ -2973,6 +2973,13 @@ select {
     color: var(--ink);
 }
 
+.mission-steps .mission-step-next {
+    margin-left: 6px;
+    font-size: 0.75em;
+    font-weight: 600;
+    color: var(--accent, var(--ink));
+}
+
 .mission-steps li.is-done {
     color: var(--muted);
     text-decoration: line-through;
