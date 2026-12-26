@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { requireLocalEnv } from './local-env.mjs';
 import { openPcTunnel } from './pc-tunnel.mjs';
-import { openSettings } from './ui-check-nav.mjs';
+import { forEachSubtab, openFolds, openSettings } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -258,21 +258,21 @@ const refNav = page.locator('[data-panel-tab="reference"]').first();
 if (await refNav.count()) {
     await refNav.click();
     await page.waitForTimeout(300);
-    /* at "Everything", seeded above, every song shows, learned or not */
-    quickRefSongCount = await page.locator('.quickref-panel .mm-song-card').count();
-    await page.screenshot({ path: path.join(OUT_DIR, 'verify_quick_reference_songs.png') });
-
-    const heads = page.locator('.quickref-panel .ref-acc-head');
-    const nHeads = await heads.count();
-    if (nHeads > 1) {
-        for (let i = 0; i < nHeads; i++) {
-            if ((await heads.nth(i).getAttribute('aria-expanded')) === 'false')
-                await heads.nth(i).click();
-        }
+    /* folding sections, or a manual's pages; at "Everything", seeded above, every song shows */
+    const manualPages = await page.locator('.ref-bar-entry').count();
+    await forEachSubtab(page, async () => {
+        await openFolds(page);
         await page.waitForTimeout(200);
-        quickRefCheatCardCount = (await page.locator('.quickref-panel .ref-acc-body').count()) - 1;
-        await page.screenshot({ path: path.join(OUT_DIR, 'verify_quick_reference_guide.png') });
-    }
+        const songs = page.locator(
+            '.quickref-panel .mm-song-card, .ref-page[aria-label="Songs"] :is(.move-card, .actor-tile)',
+        );
+        quickRefSongCount += await songs.count();
+        if ((await songs.count()) > 0)
+            await page.screenshot({ path: path.join(OUT_DIR, 'verify_quick_reference_songs.png') });
+    });
+    const sections = await page.locator('.quickref-panel .ref-acc-body').count();
+    quickRefCheatCardCount = Math.max(manualPages, sections) - 1;
+    await page.screenshot({ path: path.join(OUT_DIR, 'verify_quick_reference_guide.png') });
 }
 
 const missionsNav = page.locator('nav button, header button', { hasText: 'Missions' }).first();

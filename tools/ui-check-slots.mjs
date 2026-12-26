@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { openPanel } from './ui-check-nav.mjs';
+import { forEachSubtab, openFolds, openPanel } from './ui-check-nav.mjs';
 
 export const IPAD_LANDSCAPE = { width: 1180, height: 820 };
 /* a phone, where a short row's slots would otherwise grow to fill the row (ITEMS-11) */
@@ -66,7 +66,7 @@ export function idsIn(value, into = new Set()) {
 }
 
 /** Serves the game as if its icons were built: every id listed, each a placeholder square. */
-async function servePlaceholderIcons(ctx, origin, game) {
+export async function servePlaceholderIcons(ctx, origin, game) {
     const resp = await fetch(`${origin}/api/packs/${encodeURIComponent(game)}`);
     if (!resp.ok) throw new Error(`pack for ${game}: HTTP ${resp.status}`);
     const icons = [...idsIn(await resp.json())];
@@ -149,13 +149,78 @@ export function slotProblems(grids) {
     return problems;
 }
 
+/** Each visible picture tile's box (a manual's lists draw these, not slots), and what is in it. */
+async function measureTiles(page) {
+    return page.$$eval('.ref-page .actor-tile', tiles =>
+        tiles.map(tile => {
+            const box = el => {
+                const r = el.getBoundingClientRect();
+                return { x: r.left, y: r.top, w: r.width, h: r.height };
+            };
+            const pic = tile.querySelector('.actor-tile-pic');
+            const name = tile.querySelector('.actor-tile-name');
+            return {
+                ...box(tile),
+                /* a held-back one is a "?" with no name of its own */
+                name: tile.querySelector('.is-unseen') ? '?' : (name?.textContent ?? ''),
+                pic: pic && { ...box(pic), loaded: pic.complete && pic.naturalWidth > 0 },
+                label: name && box(name),
+            };
+        }),
+    );
+}
+
+const holds = (outer, inner) =>
+    inner.x >= outer.x - 1 &&
+    inner.x + inner.w <= outer.x + outer.w + 1 &&
+    inner.y >= outer.y - 1 &&
+    inner.y + inner.h <= outer.y + outer.h + 1;
+
+/** The problems with one page's picture tiles, as messages: the promise slots keep, kept by them. */
+export function tileProblems(tiles) {
+    const problems = [];
+    tiles.forEach((t, i) => {
+        const at = `tile ${i} ("${t.name}")`;
+        if (!t.name) problems.push(`tile ${i} has no name`);
+        if (t.pic && !t.pic.loaded) problems.push(`${at}'s picture didn't draw`);
+        for (const part of [t.pic, t.label])
+            if (part && !holds(t, part)) problems.push(`${at}'s content spills out of it`);
+        if (t.pic && t.label && overlaps(t.pic, t.label))
+            problems.push(`${at}'s name lies on its picture`);
+        tiles.slice(i + 1).forEach((u, j) => {
+            if (overlaps(t, u)) problems.push(`tiles ${i} and ${i + 1 + j} overlap`);
+        });
+    });
+    return problems;
+}
+
 /**
  * Opens the demo in `browser` at iPad landscape, then on a phone, and checks the slots on
- * Inventory and on every Ref section (opened). `ready(page)` waits for the game's state.
+ * Inventory and on every Ref section (opened), or the tiles on every page of a Ref that is a manual. `ready(page)` waits for the game's state.
  */
 export async function checkSlotGeometry(opts) {
     await checkSlotsAt({ ...opts, size: 'iPad', viewport: IPAD_LANDSCAPE });
     await checkSlotsAt({ ...opts, size: 'phone', viewport: PHONE });
+}
+
+/* One page with its folds open: its slots, its tiles, its counter cards. How many it drew. */
+async function checkSlotPage(page, { game, at, expect }) {
+    await openFolds(page);
+    /* the icons are lazy: scroll each into view, so it loads and takes its place */
+    for (const img of await page.locator('.mm-mask-img, .actor-tile-pic').all())
+        await img.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    /* a page with slots or tiles draws their icons, or the stand-in isn't being used */
+    const slots = await page.locator('.mm-mask-slot').count();
+    const icons = await page.locator('.mm-mask-img').count();
+    expect(game, slots === 0 || icons > 0, `${at}: no slot icons drawn`);
+    const tiles = await measureTiles(page);
+    expect(game, tiles.length === 0 || tiles.some(t => t.pic), `${at}: no tile pictures drawn`);
+    /* ITEMS-06, ITEMS-10 */
+    const problems = slotProblems(await measureSlots(page));
+    for (const p of [...(await cardProblems(page)), ...problems, ...tileProblems(tiles)])
+        expect(game, false, `${at}: ${p}`);
+    return slots + tiles.length;
 }
 
 async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir, size, viewport }) {
@@ -166,40 +231,25 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
         await page.goto(url);
         await ready(page);
         const missedBefore = countersMeasured.missed;
+        let pages = 0;
         for (const label of ['Inventory', 'Ref']) {
             await openPanel(page, label);
-            const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
-            while ((await heads.count()) > 0) await heads.first().click();
-            /* the icons are lazy: scroll each into view, so it loads and takes its place */
-            for (const img of await page.locator('.mm-mask-img').all())
-                await img.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(300);
-            /* a page with slots draws their icons, or the stand-in isn't being used */
-            const slotCount = await page.locator('.mm-mask-slot').count();
-            const icons = await page.locator('.mm-mask-img').count();
-            expect(
-                game,
-                slotCount === 0 || icons > 0,
-                `${engine} ${size} ${label}: no slot icons drawn`,
-            );
-            for (const p of await cardProblems(page))
-                expect(game, false, `${engine} ${size} ${label}: ${p}`);
-            const grids = await measureSlots(page);
-            /* ITEMS-06, ITEMS-10 */
-            for (const p of slotProblems(grids))
-                expect(game, false, `${engine} ${size} ${label}: ${p}`);
-            await page.screenshot({
-                path: path.join(
-                    outDir,
-                    `demo-${game}-${size.toLowerCase()}-${engine}-${label.toLowerCase()}.png`,
-                ),
-                fullPage: true,
+            let drawn = 0;
+            await forEachSubtab(page, async name => {
+                const at = `${engine} ${size} ${label}${name ? ` (${name})` : ''}`;
+                pages++;
+                drawn += await checkSlotPage(page, { game, at, expect });
+                const tab = name ? `-${name.toLowerCase().replace(/\W+/g, '-')}` : '';
+                const file = `demo-${game}-${size.toLowerCase()}-${engine}-${label.toLowerCase()}${tab}.png`;
+                await page.screenshot({ path: path.join(outDir, file), fullPage: true });
             });
+            /* measured something: these games draw slots or tiles on both */
+            expect(game, drawn > 0, `${engine} ${size} ${label}: no slot or tile to measure`);
         }
-        /* ITEMS-15 measured something: a slot game has counter cards on one of its two pages */
+        /* ITEMS-15 measured something: a slot game has counter cards on one of its pages */
         expect(
             game,
-            countersMeasured.missed - missedBefore < 2,
+            countersMeasured.missed - missedBefore < pages,
             `${engine} ${size}: no counter card to measure ITEMS-15 against`,
         );
     } finally {
