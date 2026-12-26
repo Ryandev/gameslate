@@ -221,8 +221,8 @@ address.
   held, says nothing. _(#508; wording proposed, the maintainer to confirm.)_
 - **NETWORK-40** A pins file the write bound (NETWORK-25) accepted, even at its JSON limit, is read
   back whole at the next start: the cut when reading counts the JSON length exactly as it is
-  written (braces, commas and all), not a few characters more. _(#464: a file at the limit lost its
-  oldest note.)_
+  written (braces, commas and all), not a few characters more. A game whose list is empty holds nothing: the cut drops it without
+  keeping a copy. _(#464: a file at the limit lost its oldest note; #510.)_
 - **NETWORK-41** A game's list over the per-game limit (500 notes, 2,500 marks) is cut by the same
   cut as the other bounds, not by the file's schema first, so the file as it was is kept beside it
   (`.over-cap`, NETWORK-28) and said in the log. _(#464.)_
