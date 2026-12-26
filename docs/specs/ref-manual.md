@@ -105,16 +105,19 @@ bar; each kind is its own small component, registered by `kind`.
   label, text and its `icon` where it has one. It is always shown at every spoiler setting. The
   number is the callout's place in the list; nothing is copied from a printed manual or the game's
   art. _(#540)_
-- **REFMAN-31** `items` (Relics, Weapons, Spells: one page for any entry list): a card each in the
-  section's order with its icon, name and what it does (summary, notes, and its Where line). Each
-  card carries its number, its place in the section. An entry held back (REFMAN-15) is a silhouette,
-  its number, a "?" and its `area`, never its name, picture or text; at the most hidden setting it
-  has no card. Found on its `revealWhen` as everywhere. _(#540)_
-- **REFMAN-32** `moves` (Spells with arrows): a card each in the section's order with its name, the
-  arrows of its `sequence` drawn as Ref draws them (the one `Sequence`, so the pad's arrows are not
-  drawn twice), its summary and notes, and a "Cast" mark once its `item` or `done` holds. An entry
-  held back (REFMAN-15) is a "?" and its `area`, never its name, arrows or text; at the most hidden
-  setting it has no card. _(#540)_
+- **REFMAN-31** `items` (Relics, Weapons, Spells: one page for any entry list): the enemy grid of
+  #533 (`PictureGrid`), not a list: each entry's picture with its name beneath and its number (its
+  place in the section), as many to a row as fit, so sixty weapons are about a phone screen of
+  pictures. A tap opens the entry under its row, as the enemy grid does, with what Ref's own entry
+  says: its summary, notes, Where and Needs lines, its rows, "Ask about this" and "Show on map".
+  An entry held back (REFMAN-15) is a "?" tile with its number, never its name, picture or text; its
+  details are its `area` and its Reveal; at the most hidden setting it has no tile. A list in which
+  no entry has a picture built is cards instead. _(#540)_
+- **REFMAN-32** `moves` (Spells with arrows): the same grid as `items` where an entry has a picture,
+  its arrows (the one `Sequence`, so the pad's are not drawn twice) in what a tap opens; where none
+  has a picture, a card each with its name, arrows, summary and notes, and a "Cast" mark once its
+  `item` or `done` holds. An entry held back (REFMAN-15) is a "?" and its `area`, never its name,
+  arrows or text; at the most hidden setting it has no card. _(#540)_
 - **REFMAN-33** `bestiary` (Enemies): the enemy grid of #533 (the actor list of `actorNotes.reference`),
   drawn under the page's own heading with no fold-out head: its tiles, its filter chips, a tap that
   opens an enemy's facts, all as that list draws them at each spoiler setting (an enemy not met

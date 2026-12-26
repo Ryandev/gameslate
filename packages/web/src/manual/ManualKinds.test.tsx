@@ -9,7 +9,7 @@ import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
 /* The moves, bestiary and obstacles pages. Every name and line is made up. */
 
-const pack = (): PackData =>
+const pack = (icons = false): PackData =>
     packData({
         items: [
             { id: 'lamp', label: 'The Lamp' },
@@ -27,6 +27,7 @@ const pack = (): PackData =>
                         notes: ['Costs one heart.'],
                         sequence: ['down', 'down-forward', 'forward', 'A'],
                         item: 'lamp',
+                        ...(icons ? { icon: 'spark' } : {}),
                     },
                     {
                         id: 'gale',
@@ -84,7 +85,7 @@ const NOTES: ActorNotes = {
 
 function panel(
     level: SpoilerLevel,
-    over: { flags?: Record<string, boolean>; has?: string[] } = {},
+    over: { flags?: Record<string, boolean>; has?: string[]; icons?: boolean } = {},
     page?: string,
 ) {
     const gameState = state({ flags: over.flags ?? { tower: false }, inventory: over.has ?? [] });
@@ -94,12 +95,13 @@ function panel(
                 titleStrip={null}
                 openPanelOptions={null}
                 setOpenPanelOptions={() => undefined}
-                pack={pack()}
+                pack={pack(over.icons)}
                 packLoading={false}
                 gameState={gameState}
                 refOpen={{}}
                 onToggleSection={() => undefined}
                 guide={stubGuide({
+                    ...(over.icons ? { iconFor: id => `/icons/${id}.png` } : {}),
                     iconSrc: id => `/icons/${id}.png`,
                     itemLabel: id => (id === 'key' ? 'Brass Key' : 'The Lamp'),
                 })}
@@ -146,6 +148,19 @@ describe('the moves page (REFMAN-32)', () => {
         const r = panel('found', { has: ['lamp'] });
         expect(r.container.querySelectorAll('.move-card')).toHaveLength(1);
         expect(r.text()).not.toContain('The tower');
+    });
+});
+
+describe('the moves page with pictures (REFMAN-32)', () => {
+    it('REFMAN-32: spells with pictures are the grid, their arrows in what a tap opens', () => {
+        const r = panel('all', { flags: { tower: true }, icons: true });
+        expect(r.container.querySelector('.move-card')).toBeNull();
+        expect(r.container.querySelectorAll('.ref-page .actor-tile')).toHaveLength(2);
+        expect(r.container.querySelector('.ref-page [aria-label="sequence"]')).toBeNull();
+        r.click(r.button(/Spark/));
+        const details = r.container.querySelector('.ref-page .actor-details');
+        expect(details?.querySelector('[aria-label="sequence"]')).not.toBeNull();
+        expect(details?.textContent).toContain('A small flash.');
     });
 });
 

@@ -176,7 +176,8 @@ const WAIT = {
     people: '.person-card',
     controls: '.pad-figure',
     onScreen: '.screen-mark',
-    items: '.relic-card',
+    items: '.actor-tile',
+    weapons: '.actor-tile',
     moves: '.move-card',
     bestiary: '.actor-tile',
     obstacles: '.obstacle-card',
@@ -233,16 +234,19 @@ const KIND_CHECKS = {
         );
     },
     items({ m, save, where }, ok) {
-        ok(m.cards === 2, `REFMAN-31: ${where} has ${m.cards} cards, not 2`);
+        ok(m.tiles === 2, `REFMAN-31: ${where} has ${m.tiles} tiles, not 2`);
         ok(
-            m.held === (save === 'new' ? 1 : 0),
-            `REFMAN-31: ${where} has ${m.held} held-back cards`,
+            m.tilesHeld === (save === 'new' ? 1 : 0),
+            `REFMAN-31: ${where} has ${m.tilesHeld} held-back tiles`,
         );
-        ok(m.heldHasImage === 0, `REFMAN-31: ${where}: a held-back card has a picture`);
         ok(
             save === 'full' || !m.text.includes('The Crown'),
             `REFMAN-31: ${where} names the held-back relic`,
         );
+    },
+    weapons({ m, where }, ok) {
+        ok(m.tiles === 63, `REFMAN-31: ${where} has ${m.tiles} tiles, not 63`);
+        ok(m.pageHeight < 3400, `REFMAN-31: ${where}: 63 weapons are ${m.pageHeight} px tall`);
     },
     moves({ m, save, where }, ok) {
         ok(m.moves === 2, `REFMAN-32: ${where} has ${m.moves} cards, not 2`);
@@ -273,6 +277,7 @@ async function pageChecks(page, ctx, ok) {
             ['Controls', 'controls'],
             ['On screen', 'onScreen'],
             ['Relics', 'items'],
+            ['Weapons', 'weapons'],
             ['Spells', 'moves'],
             ['Enemies', 'bestiary'],
             ['Castle', 'obstacles'],
@@ -300,6 +305,7 @@ async function pageChecks(page, ctx, ok) {
                     obstacles: pageEl.querySelectorAll('.obstacle-card').length,
                     obstaclesHeld: pageEl.querySelectorAll('.obstacle-card.is-held').length,
                     open: pageEl.querySelectorAll('.obstacle-card .move-cast').length,
+                    pageHeight: pageEl.scrollHeight,
                     tiles: pageEl.querySelectorAll('.actor-tile').length,
                     tilesHeld: pageEl.querySelectorAll('.actor-tile-blank.is-unseen').length,
                     arrows: pageEl.querySelectorAll('.move-card [aria-label="sequence"]').length,

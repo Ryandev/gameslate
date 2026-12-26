@@ -409,3 +409,16 @@
 .obstacle-needs li.is-owned::after {
     content: ' ✓';
 }
+
+/* a number on a picture of the grid (REFMAN-31) */
+.ref-page .tile-number {
+    position: absolute;
+    left: 6px;
+    top: 4px;
+    z-index: 1;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--surface);
+    font: 600 12px var(--font-heading);
+    color: var(--paper-muted);
+}

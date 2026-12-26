@@ -43,6 +43,7 @@ const pack = (): PackData =>
                         icon: 'lamp',
                         summary: 'Lights dark rooms.',
                         where: 'In the gate house',
+                        rows: [{ label: 'Swing it', detail: 'Throws it spinning ahead.' }],
                         area: 'The gate',
                     },
                     {
@@ -230,33 +231,54 @@ describe('the items page (REFMAN-31)', () => {
         return r;
     };
 
-    it('REFMAN-31: a card with number, icon, name, what it does and where', () => {
+    it('REFMAN-31: a picture each in a grid, with its number and name, not a card', () => {
         const r = open('all', { cellar: true });
-        const cards = [...r.container.querySelectorAll('.relic-card')];
-        expect(cards).toHaveLength(2);
-        expect(cards[0]?.querySelector('.relic-number')?.textContent).toBe('1');
-        expect(cards[0]?.querySelector('img')?.getAttribute('src')).toBe('/icons/lamp.png');
-        expect(cards[0]?.textContent).toContain('The Lamp');
-        expect(cards[0]?.textContent).toContain('Lights dark rooms.');
-        expect(cards[0]?.textContent).toContain('In the gate house');
-        expect(cards[1]?.querySelector('.relic-number')?.textContent).toBe('2');
+        const tiles = [...r.container.querySelectorAll('.ref-page .actor-tile')];
+        expect(tiles).toHaveLength(2);
+        expect(r.container.querySelector('.relic-card')).toBeNull();
+        expect(tiles[0]?.querySelector('.tile-number')?.textContent).toBe('1');
+        expect(tiles[0]?.querySelector('img')?.getAttribute('src')).toBe('/icons/lamp.png');
+        expect(tiles[0]?.textContent).toContain('The Lamp');
+        expect(tiles[1]?.querySelector('.tile-number')?.textContent).toBe('2');
     });
 
-    it('REFMAN-31: a held-back relic is a silhouette, its number, "?" and its area only', () => {
+    it('REFMAN-31: a tap opens what it does, where, its rows and Ask AI under the row', () => {
+        const r = open('all', { cellar: true });
+        r.click(r.button(/The Lamp/));
+        const details = r.container.querySelector('.ref-page .actor-details');
+        expect(details?.textContent).toContain('Lights dark rooms.');
+        expect(details?.textContent).toContain('In the gate house');
+        expect(details?.textContent).toContain('Swing it');
+        expect(details?.textContent).toContain('Throws it spinning ahead.');
+        expect(details?.querySelector('.guide-act')?.textContent).toContain('Ask');
+        r.click(r.button(/The Lamp/));
+        expect(r.container.querySelector('.ref-page .actor-details')).toBeNull();
+    });
+
+    it('REFMAN-31: a held-back relic is a "?" tile with its number, no name or picture', () => {
         const r = open('left');
-        const held = r.container.querySelector('.relic-card.is-held');
-        expect(held?.querySelector('.relic-number')?.textContent).toBe('2');
-        expect(held?.querySelector('.person-silhouette')).not.toBeNull();
-        expect(held?.textContent).toContain('?');
-        expect(held?.textContent).toContain('The cellar');
+        const held = r.container.querySelector('.actor-tile-blank.is-unseen');
+        expect(held).not.toBeNull();
+        expect(held?.closest('.actor-tile')?.querySelector('.tile-number')?.textContent).toBe('2');
         expect(r.text()).not.toContain('The Crown');
         expect(r.text()).not.toContain('Heavy and cold.');
-        expect(held?.querySelector('img')).toBeNull();
+        expect(r.container.querySelector('img[src*="crown"]')).toBeNull();
     });
 
-    it('REFMAN-31: at the most hidden setting the held-back relic has no card', () => {
+    it('REFMAN-31: a held-back relic opens its area and a Reveal', () => {
+        const r = open('left');
+        r.click(
+            r.container.querySelector<HTMLElement>('.is-unseen')?.closest('button') ?? undefined,
+        );
+        const details = r.container.querySelector('.ref-page .actor-details');
+        expect(details?.textContent).toContain('The cellar');
+        expect(details?.textContent).toContain('Reveal');
+        expect(details?.textContent).not.toContain('The Crown');
+    });
+
+    it('REFMAN-31: at the most hidden setting the held-back relic has no tile', () => {
         const r = open('found');
-        expect(r.container.querySelectorAll('.relic-card')).toHaveLength(1);
+        expect(r.container.querySelectorAll('.ref-page .actor-tile')).toHaveLength(1);
         expect(r.text()).not.toContain('The cellar');
     });
 });

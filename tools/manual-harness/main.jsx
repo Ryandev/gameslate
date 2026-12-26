@@ -108,6 +108,25 @@ const pack = packData({
             ],
         },
         {
+            id: 'weapons',
+            title: 'Weapons',
+            entries: Array.from({ length: 63 }, (_, i) => ({
+                id: `w${i}`,
+                title: `Weapon ${i + 1}`,
+                /* some have no picture, one has rows, as the real ones do */
+                ...(i % 9 === 4 ? {} : { icon: 'crest' }),
+                summary: 'Thrown or swung; it does what a weapon does.',
+                ...(i === 0
+                    ? {
+                          rows: [
+                              { label: 'Throw', detail: 'Down, forward, attack: spins ahead.' },
+                              { label: 'Swing', detail: 'Attack alone.' },
+                          ],
+                      }
+                    : {}),
+            })),
+        },
+        {
             id: 'spells',
             title: 'Spells',
             entries: [
@@ -198,6 +217,7 @@ const pack = packData({
                 ],
             },
             { id: 'relics', title: 'Relics', kind: 'items', ref: 'relics' },
+            { id: 'weapons', title: 'Weapons', kind: 'items', ref: 'weapons' },
             { id: 'spells', title: 'Spells', kind: 'moves', ref: 'spells' },
             { id: 'enemies', title: 'Enemies', kind: 'bestiary', ref: 'enemies' },
             { id: 'castle', title: 'Castle', kind: 'obstacles', ref: 'castle' },
