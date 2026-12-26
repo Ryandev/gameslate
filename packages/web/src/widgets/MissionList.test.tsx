@@ -611,3 +611,50 @@ describe('MISSIONS-31: a timeline entry finished with more to get', () => {
         expect(draw('done').querySelector('.bomber-ask-btn')).toBeNull();
     });
 });
+
+describe('MISSIONS-39: a mission of many steps counts its steps and marks the next', () => {
+    const trade: CatalogueMission = {
+        id: 'trade',
+        title: 'Biggoron trade',
+        group: 'side',
+        done: { flag: 'trade_done' },
+        progress: { counter: 'trade', target: 1 },
+        steps: ['a', 'b', 'c', 'd'].map(id => ({
+            id,
+            label: `Step ${id}`,
+            done: { flag: `trade_${id}` },
+        })),
+    };
+    const draw = (mission: CatalogueMission, flags: Record<string, boolean>) => {
+        const s = state({ flags, counters: { trade: 0 } });
+        const catalogue = packData({ missions: [mission] }).catalogue;
+        return render(
+            <MissionList
+                missions={catalogue.missions}
+                group="side"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+    };
+
+    it('reads the steps done over the steps listed, not the progress counter', () => {
+        const { container } = draw(trade, { trade_a: true, trade_b: true });
+        expect(container.querySelector('.goal-prog-pill')?.textContent).toBe('2/4');
+    });
+
+    it('marks the first step not done as Next, and only it', () => {
+        const { container } = draw(trade, { trade_a: true, trade_b: true });
+        const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
+        expect([...marked].map(li => li.textContent)).toEqual(['Step cNext']);
+    });
+
+    it('marks no step when every step is done, and keeps the counter of a mission with no steps', () => {
+        const all = draw(trade, { trade_a: true, trade_b: true, trade_c: true, trade_d: true });
+        expect(all.container.querySelector('[aria-current="step"]')).toBeNull();
+        const plain = draw({ ...trade, steps: undefined }, {});
+        expect(plain.container.querySelector('.goal-prog-pill')?.textContent).toBe('0/1');
+    });
+});

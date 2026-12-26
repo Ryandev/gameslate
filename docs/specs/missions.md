@@ -210,3 +210,8 @@
   2/2, 1 ?" gets its tick once the player is past it. While the next step is in that chapter, or
   in an earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
   _(#568 item 4; the lead, 2026-12-25)_
+- **MISSIONS-39** A mission that lists steps counts them: its pill reads the steps done over the
+  steps listed ("2/11"), whatever its own `progress` counter says (a trade of eleven steps read
+  "0/1" with two struck out), and the first step not done is marked "Next" in the list, so a long
+  quest says where it stands. With every step done, none is marked. A mission with no steps keeps
+  its `progress` counter. _(#568 item 3; #655 item 3)_

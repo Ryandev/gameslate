@@ -1,4 +1,5 @@
 import { FactLines } from './FactLines.js';
+import { MissionSteps, missionProgress } from './MissionSteps.js';
 import { DoneMark, UnknownMark } from './GuideBits.js';
 import type {
     CatalogueMission,
@@ -11,7 +12,6 @@ import type {
 import {
     evaluate,
     findMissionWhere,
-    getMissionProgress,
     getMissionReach,
     getMissionStatus,
     isMissionAvailable,
@@ -71,7 +71,9 @@ function MissionRow({
     onAsk: AskGuide;
 }) {
     const status = getMissionStatus(mission, state, ctx);
-    const progress = getMissionProgress(mission, state);
+    /* MISSIONS-39: listed steps are counted, whatever the mission's own counter says */
+    const stepStates = mission.steps?.map(step => evaluate(step.done, state, ctx) === 'met');
+    const progress = missionProgress(mission, stepStates, state);
     /* the count is the game's own (a hacked 53/10); only the bar stops at full */
     const pct = progress
         ? Math.min(100, Math.round((progress.current / progress.target) * 100))
@@ -104,17 +106,8 @@ function MissionRow({
                     <div className="goal-prog-fill" style={{ width: `${pct}%` }} />
                 </div>
             )}
-            {mission.steps && status !== 'done' && (
-                <ol className="mission-steps">
-                    {mission.steps.map(step => (
-                        <li
-                            key={step.id}
-                            className={evaluate(step.done, state, ctx) === 'met' ? 'is-done' : ''}
-                        >
-                            {step.label}
-                        </li>
-                    ))}
-                </ol>
+            {mission.steps && stepStates && status !== 'done' && (
+                <MissionSteps steps={mission.steps} done={stepStates} />
             )}
         </div>
     );
