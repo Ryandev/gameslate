@@ -208,3 +208,7 @@ Read before you write the plugin's tests.
 - **A step's pin is on the map the player stands on when the step opens.** "Leave by the south gate"
   named a statue in the swamp beyond it. A person's pin has the live person's label, or both are drawn
   (2026-12-26).
+- **A promise about "every" gets a sweep over every one.** Four chosen scenes kept their names under the
+  Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
+- **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
+  been removed (2026-12-26).

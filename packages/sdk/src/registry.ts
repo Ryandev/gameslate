@@ -68,8 +68,15 @@ export const LandmarkSchema = z.object({
      * pin rule to match (`match.storyLayer`) and hide while another layer is live (sdk 0.6.0) */
     storyLayer: z.string().min(1).optional(),
     /** the walkthrough goal this pin stands for (the goal's place and pin id, as a step names
-     * them): drawn only while Next is that goal (MAP-420, sdk 0.42.0) */
-    goal: z.object({ locationId: z.string().min(1), pinId: z.string().min(1) }).optional(),
+     * them): drawn only while Next is that goal (MAP-420, sdk 0.42.0); with `always` it is drawn
+     * by the normal rules and only marked while Next is that goal (MAP-427) */
+    goal: z
+        .object({
+            locationId: z.string().min(1),
+            pinId: z.string().min(1),
+            always: z.boolean().optional(),
+        })
+        .optional(),
     /** Which of the pack's pin categories it is in (the player filters by these). */
     category: z.string().optional(),
     /** How this pin connects to others on the map, e.g. a switch "Opens" a door, a door is

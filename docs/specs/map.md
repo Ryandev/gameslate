@@ -1135,6 +1135,76 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   spoiler rule. _(#387)_
 - **MAP-382** A pin whose `hiddenWhen` does not hold (or that has none) is still found by a guide's
   "here" as before, so the rule above hides nothing else. _(#387)_
+- **MAP-388** The pin of the step NEXT shows (Missions' Next card: the walkthrough's `findNextStep`)
+  is marked on the Map by a second ring round the pin's own, in the accent colour, with the pin's
+  picture untouched (`is-next-pin`, drawn by `NEXT_PIN_CLASS` in `MapPins.tsx` and its rule in the
+  stylesheet: the one place the mark is drawn). A boss keeps its red ring inside it. The mark adds
+  no tag, arrow or other element, and its glow stays within a few pixels of the ring so it doesn't
+  spread over the marks beside it. _(#635, decided by the maintainer 2026-12-26: "double stroke
+  keeps your info without overloading the page")_
+- **MAP-389** The marked pin's name label reads "Next: <the name the pin has>", in the accent
+  colour (`nextLabel`). The label pass places it before every other pin label, and before the
+  place names, which move round it or give way; no place name lies over it. It is shown whenever a
+  side of the pin has room, in as many words as there is room for (MAP-396, MAP-426). _(#635)_
+- **MAP-390** The marked pin is never drawn inside a number (a group's count bubble), at any zoom or
+  grouping setting: it stays out of every group, and a bubble that would cover it is drawn clear
+  of it, as one is of a secret or a key (`layoutLandmarks`). _(#635)_
+- **MAP-391** The mark is the same on every floor of the place the step is in: the pin is marked
+  on the Whole map as on the Local map, on whichever floors draw it. A step whose `locationId` (or
+  its chapter's) names another place than the one the Map shows marks nothing there; shown on its
+  own place's map (ITEMS-76), it is marked. Nothing draws a way to it (#315). _(#635)_
+- **MAP-392** The mark says no more than NEXT does. Nothing is marked while NEXT shows nothing (no
+  walkthrough, a shuffled or unknown run, every step done, no game state), nor when the level holds
+  the step back (its title is masked or withheld: the step's own words keep the place back). A pin
+  the level draws as "?" is marked with the label "Next" alone; a pin the level leaves out is not
+  drawn, so not marked. _(#635, SPOILERS-10, SPOILERS-12)_
+- **MAP-393** A step with no `pinId`, or one that names no pin of the place's map, marks nothing.
+  _(#635)_
+- **MAP-394** Map Options has a switch, "Mark where Next is" (under the Map view rows), on for a
+  device that never saved it, saved per device as the other switches are; off, nothing is marked
+  and the pin is placed as any other. The mark can't be taken for the ring of a tapped pin
+  (MAP-372: solid white, dark edge) or a boss's red ring: it is the accent colour's, drawn as a
+  second ring outside either, and `tools/ui-check-next-mark.mjs` draws all three on one map at 390
+  and 1180 px and checks that. _(#635)_
+- **MAP-395** The ring is the pin's box as far as any label is concerned. The marked pin's label
+  hangs off the ring's edge (7 px past the pin, `NEXT_RING_PAD_PX`), not the pin's: above or below,
+  it never cuts through the ring; and every other label and place name keeps clear of the ring
+  as of a pin. _(#635; the lead's trial: the ring cut through its own label above and below)_
+- **MAP-396** When no side of the ring is free of every other pin, every number (a group's count
+  bubble) and the player's arrow, and inside the map, for even the shortest words (MAP-426), the ring stays
+  and the label goes (`data-label-side="hidden"`, hidden by the stylesheet whatever else shows
+  it): it never covers a number, the player or another pin. Other labels and place names, placed
+  after it, move for it. Which words it tries first is MAP-426. _(#635; changes MAP-389's "never
+  hidden")_
+- **MAP-397** In a boss fight the pin keeps or gives up its name as MAP-366 says, but the Next pin
+  is skipped by that pass: its label is placed once, by the pass of MAP-389, and a label
+  that had no room stays hidden. _(#635)_
+- **MAP-398** The ring is never smaller than a full pin's: at least 42 px across (a 28 px token and
+  7 px each side, `NEXT_RING_MIN_PX`), so the ring round a small "?" dot is as easy to find as
+  one round a token. It stays centred on the pin, and the label pass measures the same box
+  (`nextRingBox`). _(#635; the lead's trial: a 30 px ring on a "?" dot was easy to miss)_
+- **MAP-399** Where the goal's own pin is a person's or an enemy's and is left out because a live
+  one is drawn in its room instead (MAP-05), the mark goes to the live person or enemy of the
+  pin's name that stands nearest to where the pin is: the same ring, "Next: <name>", and the
+  pin stays out, so exactly one is marked. With none of that name on the floor, the fixed pin is
+  drawn and marked. The held-back rule is the pin's: where the level draws the pin "?" or
+  leaves it out, no live actor is marked. A pin left out for any other reason (its category
+  off, "Hide completed", the level) gets no stand-in. _(#635; the lead's trial: "Show Mido
+  you're ready" never got its ring in Kokiri Forest)_
+- **MAP-426** The goal never loses its own name to its mark: where its name shows with the switch
+  off, it shows with it on. A neighbour's name may give way to the goal's (that is what a mark is
+  for). The label of a goal whose name the level shows takes the first of these that has a free
+  side (MAP-396): "Next: <name>", the name alone (the ring says it is the goal), the name on two
+  lines (broken between words, as near the middle as they allow, about half as wide; a name of one
+  word has none), then "Next"; only when not even "Next" fits does the label go. The words are the
+  label pass's choice (`data-next-form`: `full`, `name`, `lines`, `word`; the parts are `next-word`,
+  `next-colon`, `next-name`, and in it `next-a`, `next-br`, `next-b`), measured whole each pass so a
+  freed side brings the whole back. A goal the level draws "?" has one form, "Next" alone
+  (MAP-392). `tools/ui-check-next-mark.mjs` draws a long two-word name beside the same map with
+  the switch off, once with room for the name alone but not "Next: ", once with room for the two
+  lines only, and checks the label took that form and says the goal's own name. _(#635; the
+  lead's trial: with the mark on, "The Keep's throne room" fitted nowhere on one line, so a ring
+  and no word)_
 
 ### A pin that stands for a goal (the sdk half of the Whole map's Next mark, #635)
 
@@ -1154,6 +1224,14 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   later, since a core older than that drops the field when it reads the registry. Nothing ties a
   field to a version (`minSdkProblem` only compares what a plugin declares), so no test holds it;
   MAP-420's test holds that the field is kept.
-- **MAP-425** The caller of `goalPinVisible` passes `null` whenever Next shows nothing: no
+- **MAP-425** The caller of `goalPinVisible` and `goalPinMarked` passes `null` whenever Next shows nothing: no
   walkthrough, a shuffled or unknown run, every step done, or the level or spoiler level holding the
   step back. A goal pin therefore never shows where a held-back goal is.
+- **MAP-427** A goal may say `always: true` (optional boolean; anything else is refused). Such a pin
+  is drawn by the normal rules whatever Next is (`goalPinVisible` is true), and is only marked
+  while Next is that goal: `goalPinMarked(pin, next)` is true when the pin has a `goal`, Next names
+  a goal, and both its `locationId` and `pinId` equal it (`always` does not matter). No Next
+  (`null` or none) marks nothing, as MAP-425, and the mark is the spoiler-sensitive part: an `always`
+  pin is always drawn, so a mark that leaks is visible. _(sdk 0.42.0)_
+- **MAP-428** `goalPinVisible`, `goalPinMarked`, `goalPinProblems` and their types (`GoalRef`,
+  `NextGoal`, `KnownGoalPins`) are exported from the sdk's entry, as the sibling `map/` modules are.

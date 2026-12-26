@@ -1,7 +1,7 @@
 import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
-import { isPinVisible, type PinVisibilityContext } from './pinVisibility.js';
+import { hiddenByLiveActors, isPinVisible, type PinVisibilityContext } from './pinVisibility.js';
 
 const lm = (over: Partial<MapLandmark>): MapLandmark => ({
     id: 'p1',
@@ -199,5 +199,29 @@ describe('pin categories', () => {
         expect(isPinVisible(lm({ category: 'ammo' }), ctx(hideBonuses))).toBe(true);
         expect(isPinVisible(bonus, ctx({ ...hideBonuses, isSpotlighted: () => true }))).toBe(true);
         expect(isPinVisible(lm({}), ctx({ categoryShown: () => false }))).toBe(true);
+    });
+});
+
+describe('MAP-399: hiddenByLiveActors', () => {
+    const npc = lm({ kind: 'npc', id: 'act_r2_x' });
+    const enemy = lm({ kind: 'enemy', id: 'act_r2_y' });
+    it('is true for a person or enemy left out for the live ones in its room, and only then', () => {
+        const covered = { liveNpcCoveredRooms: new Set([2]), liveCoveredRooms: new Set([2]) };
+        expect(hiddenByLiveActors(npc, ctx(covered))).toBe(true);
+        expect(hiddenByLiveActors(enemy, ctx(covered))).toBe(true);
+        expect(hiddenByLiveActors(npc, ctx())).toBe(false);
+        expect(hiddenByLiveActors(lm({ kind: 'npc', id: 'act_r3_x' }), ctx(covered))).toBe(false);
+    });
+    it('is false for a pin left out for any other reason', () => {
+        const covered = { liveNpcCoveredRooms: new Set([2]), liveCoveredRooms: new Set([2]) };
+        expect(hiddenByLiveActors(npc, ctx({ ...covered, ...opts({ showNpcs: false }) }))).toBe(
+            false,
+        );
+        expect(
+            hiddenByLiveActors(
+                lm({ ...enemy, category: 'ammo' }),
+                ctx({ ...covered, categoryShown: () => false }),
+            ),
+        ).toBe(false);
     });
 });
