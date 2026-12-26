@@ -92,7 +92,7 @@ bar; each kind is its own small component, registered by `kind`.
   packs have no manual). _(#540)_
 - **REFMAN-28** `people`: a page of the section's entries, each a card with a portrait (the entry's
   `icon`, when the player's assets have built it) and its title, summary and notes, a few lines. At
-  the setting that holds an entry back (REFMAN-15) its card is a silhouette and a "?" with the
+  the setting that holds an entry back (REFMAN-15) its card is the outline of its portrait (none where it has no portrait) and a "?" with the
   entry's `area` where it has one and the Reveal button that Story's held-back parts have, never its
   name, portrait or text; at the setting that hides it entirely there is no card. An entry's own `when` and `revealWhen` decide as everywhere. _(#540)_
 - **REFMAN-29** `controls`: the page is the pad drawing of #537 (`PadPanel`) for the section's `ref`
@@ -135,3 +135,8 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-36** `controls`: on an iPad (820 px) the page is wide enough for the pad's labelled drawing
   (696 px, PADREF-29): the Controls page's side margins are small, so the labels are drawn beside
   the pad as in Ref today, and on a phone the pad is drawn narrow. _(#540)_
+- **REFMAN-37** The logo over the moon in the bar is drawn only where it is no wider than about 2:1
+  (28 px of a wide wordmark is a smear): a wider one leaves the moon alone. _(#540)_
+- **REFMAN-38** On the Controls page the button list under the pad and the picked set's switch are
+  drawn in the paper's own colours, not the game page's cold grey or the accent's lavender; their
+  text keeps 4.5:1. _(#540)_

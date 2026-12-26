@@ -29,8 +29,16 @@ const pack = (): PackData =>
                     {
                         id: 'late',
                         title: 'The Pale Duke',
+                        icon: 'duke',
                         summary: 'Waits below.',
                         area: 'The cellar',
+                        revealWhen: { flag: 'cellar' },
+                    },
+                    {
+                        id: 'maid',
+                        title: 'The Maid',
+                        summary: 'Sweeps the stairs.',
+                        area: 'The stairs',
                         revealWhen: { flag: 'cellar' },
                     },
                 ],
@@ -157,6 +165,16 @@ describe('the people page (REFMAN-28)', () => {
         expect(held?.textContent).not.toContain('The Pale Duke');
     });
 
+    it('REFMAN-28: an outline stands only for a picture: none for a person that has none', () => {
+        const held = [...panel('left').container.querySelectorAll('.person-card.is-held')];
+        expect(held).toHaveLength(2);
+        const outlines = held.map(h => h.querySelector('.person-silhouette') !== null);
+        /* the Duke has a picture the setting keeps back; the Maid has none to stand for */
+        expect(outlines).toEqual([true, false]);
+        const full = panel('all', { cellar: true });
+        expect(full.container.querySelector('.person-silhouette')).toBeNull();
+    });
+
     it('REFMAN-28: at the most hidden setting the held-back person has no card at all', () => {
         const r = panel('found');
         expect(r.container.querySelectorAll('.person-card')).toHaveLength(1);
@@ -211,6 +229,17 @@ describe('the controls page (REFMAN-29)', () => {
     it('REFMAN-29: at the most hidden setting the held-back one has no card', () => {
         const r = open('found');
         expect(r.container.querySelectorAll('.ref-page .ctl-card')).toHaveLength(1);
+    });
+
+    it('REFMAN-38: the button list and the picked set take the paper’s colours, not the game page’s', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, 'manual.css'), 'utf8');
+        const board = /\.ref-manual \.ref-page \.pad-board\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        for (const v of ['--pad-panel', '--pad-soft', '--pad-lit', '--pad-text'])
+            expect(board, v).toMatch(new RegExp(`${v}:`));
+        expect(board).not.toMatch(/--page-|--accent/);
+        const picked = /pad-switch-btn\[aria-pressed='true'\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(picked).toMatch(/background:\s*#/);
+        expect(picked).not.toMatch(/--accent/);
     });
 
     it('REFMAN-36: the Controls page keeps margins small enough for the labelled pad on an iPad', () => {

@@ -462,3 +462,24 @@
 .ctl-card.is-held {
     color: var(--paper-muted);
 }
+
+/* the pad's own colours come from the game's page (cold blue-grey, a bright lavender when picked):
+ * on the paper they are the paper's (REFMAN-38) */
+.ref-manual .ref-page .pad-board {
+    --pad-text: var(--paper-ink);
+    --pad-name: var(--paper-ink);
+    --pad-quiet: var(--paper-ink);
+    --pad-line: var(--paper-ink);
+    --pad-line-lit: var(--paper-ink);
+    --pad-soft: #d9cba6;
+    --pad-edge: var(--paper-rule);
+    --pad-panel: #e8dec5;
+    --pad-lit: #d9cba6;
+    --pad-halo: #f2e9d3;
+}
+
+.ref-manual .ref-page .pad-switch-btn[aria-pressed='true'] {
+    background: #d9cba6;
+    border-color: var(--paper-rule);
+    color: var(--paper-ink);
+}

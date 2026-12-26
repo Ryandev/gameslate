@@ -8,12 +8,21 @@ import { Silhouette } from './Silhouette.js';
 
 type People = Extract<ManualSection, { kind: 'people' }>;
 
-/* A held-back person: a silhouette and a "?", and the area where there is one, never the name,
+/* A held-back person: a silhouette (where it has a picture) and a "?", and the area where there is one, never the name,
  * the portrait or any line of text (REFMAN-28). */
-function HeldCard({ area, revealKey }: { area: string | undefined; revealKey: string }) {
+function HeldCard({
+    area,
+    revealKey,
+    hasPicture,
+}: {
+    area: string | undefined;
+    revealKey: string;
+    /** the entry has a picture the setting keeps back: its outline stands for it, else nothing does */
+    hasPicture: boolean;
+}) {
     return (
         <article className="person-card is-held">
-            <Silhouette />
+            {hasPicture && <Silhouette />}
             <div className="person-text">
                 <h4 className="ref-note-title">?</h4>
                 {area && <p className="person-area">{area}</p>}
@@ -27,11 +36,7 @@ function PersonCard({ view, portrait }: { view: EntryView; portrait: string | nu
     const { entry } = view;
     return (
         <article className="person-card">
-            {portrait ? (
-                <img className="person-portrait" src={portrait} alt="" loading="lazy" />
-            ) : (
-                <Silhouette />
-            )}
+            {portrait && <img className="person-portrait" src={portrait} alt="" loading="lazy" />}
             <div className="person-text">
                 <h4 className="ref-note-title">{entry.title}</h4>
                 {entry.summary && <p>{entry.summary}</p>}
@@ -65,6 +70,7 @@ export function PeoplePage({
                         <HeldCard
                             key={v.entry.id}
                             area={v.entry.area}
+                            hasPicture={entryIconSrc(guide, v.entry) !== null}
                             revealKey={spoilerKey.reference(sec.id, v.entry.id)}
                         />
                     ) : (

@@ -1,5 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ManualSection } from '@gameslate/sdk';
+
+/** The game's logo over the moon; one wider than about 2:1 is a smear at 28 px, so the moon is
+ * left alone (REFMAN-37). */
+function LogoImg({ src }: { src: string }) {
+    const [wide, setWide] = useState(false);
+    if (wide) return null;
+    return (
+        <img
+            src={src}
+            alt=""
+            className="ref-logo-img"
+            onLoad={e => setWide(e.currentTarget.naturalWidth > 2 * e.currentTarget.naturalHeight)}
+        />
+    );
+}
 
 /** A moon we draw (REFMAN-21): the game's logo sits over it. */
 function Moon() {
@@ -42,7 +57,7 @@ export function ManualBar({ sections, current, onPick, logoSrc, onLogo }: Manual
                     onClick={onLogo}
                 >
                     <Moon />
-                    {logoSrc && <img src={logoSrc} alt="" className="ref-logo-img" />}
+                    {logoSrc && <LogoImg src={logoSrc} />}
                 </button>
             )}
             <div className="ref-bar-strip" ref={strip}>

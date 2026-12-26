@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { MANUAL_KINDS, type ManualSection, type PackData } from '@gameslate/sdk';
 import { contrast } from '../../../../tools/css-colour.mjs';
@@ -149,6 +150,33 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
             '/icons/castle.png',
         );
     });
+
+    it.each([
+        [64, 64, true],
+        [100, 60, true],
+        [400, 100, false],
+    ])(
+        'REFMAN-37: a %i x %i logo is %s on the moon (wider than 2:1 leaves it alone)',
+        (w, h, shown) => {
+            const r = render(
+                <ManualBar
+                    sections={sections}
+                    current="cast"
+                    onPick={() => undefined}
+                    logoSrc="/icons/logo.png"
+                    onLogo={() => undefined}
+                />,
+            );
+            const img = r.container.querySelector('.ref-logo-img');
+            Object.defineProperty(img, 'naturalWidth', { value: w });
+            Object.defineProperty(img, 'naturalHeight', { value: h });
+            act(() => {
+                img?.dispatchEvent(new Event('load'));
+            });
+            expect(r.container.querySelector('.ref-logo-img') !== null).toBe(shown);
+            expect(r.container.querySelector('.ref-moon')).not.toBeNull();
+        },
+    );
 
     it('REFMAN-23: the story is the backstory, then the story so far', () => {
         const text = panel(catalogue(true)).text();

@@ -1,12 +1,10 @@
 import type { ManualSection } from '@gameslate/sdk';
 import { spoilerKey } from '@gameslate/sdk';
-import { entryIconSrc } from '../prompt/guide-context.js';
 import { EntryDetails } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
 import { anyPicture, EntryGrid } from './EntryGrid.js';
 import type { PageProps } from './pages.js';
-import { Silhouette } from './Silhouette.js';
 
 type Items = Extract<ManualSection, { kind: 'items' }>;
 
@@ -46,7 +44,6 @@ export function ItemsPage({
                             return (
                                 <article key={entry.id} className="person-card relic-card is-held">
                                     <span className="relic-number">{number(entry.id)}</span>
-                                    <Silhouette />
                                     <div className="person-text">
                                         <h4 className="ref-note-title">?</h4>
                                         {entry.area && <p className="person-area">{entry.area}</p>}
@@ -56,20 +53,10 @@ export function ItemsPage({
                                     </div>
                                 </article>
                             );
-                        const icon = entryIconSrc(guide, entry);
                         return (
                             <article key={entry.id} className="person-card relic-card">
                                 <span className="relic-number">{number(entry.id)}</span>
-                                {icon ? (
-                                    <img
-                                        className="person-portrait"
-                                        src={icon}
-                                        alt=""
-                                        loading="lazy"
-                                    />
-                                ) : (
-                                    <Silhouette />
-                                )}
+
                                 <div className="person-text">
                                     <h4 className="ref-note-title">{entry.title}</h4>
                                     {entry.summary && <p>{entry.summary}</p>}
