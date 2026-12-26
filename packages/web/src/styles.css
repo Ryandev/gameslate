@@ -6602,3 +6602,13 @@ select {
     flex-wrap: wrap;
     margin: 8px 0 0;
 }
+
+/* CHAT-13: a row whose only buttons asked the chat is left empty with no AI set up: it closes up, with its
+ * margin and rule, rather than leave a gap at a card's foot */
+.guide-acts:empty,
+.bomber-actions:empty,
+.reply-actions:empty,
+.spot-actions:empty,
+.nudge-suggestions-stack:empty {
+    display: none;
+}
