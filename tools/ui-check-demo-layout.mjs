@@ -146,6 +146,17 @@ export async function checkPhone(page) {
         device.width >= 390 - 2 * 12 - 1,
         `DEMO-13: at 390px the app's frame is ${device.width}px wide`,
     );
+    /* DEMO-13: nothing runs off the side: the frame's right edge is inside the window (it was 426px
+     * wide on a 390px phone, #707) */
+    const side = await page.evaluate(() => ({
+        wide: (document.scrollingElement?.scrollWidth ?? 0) - window.innerWidth,
+        deviceRight: document.querySelector('.demo-device')?.getBoundingClientRect().right ?? 0,
+        window: window.innerWidth,
+    }));
+    expect(
+        side.wide <= 0 && side.deviceRight <= side.window,
+        `DEMO-13: at 390px the page runs off the side (${JSON.stringify(side)})`,
+    );
     const scroll = await page.evaluate(() => ({
         height: document.scrollingElement?.scrollHeight ?? 0,
         window: window.innerHeight,

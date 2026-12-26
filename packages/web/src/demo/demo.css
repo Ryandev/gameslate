@@ -123,6 +123,8 @@ body {
 /* the two views: the game and the app, together */
 .demo-views {
     display: grid;
+    /* a column that may shrink: the implicit one grows to its widest content (a phone saw 426px) */
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
 }
 .demo-col-head {
