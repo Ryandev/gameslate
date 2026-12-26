@@ -136,6 +136,9 @@ export function floorExitsToMark(p: {
 }
 
 const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
+
+/** The arrow a way's direction gives (MAP-351), or none for a level way. */
+export const arrowOf = (direction: keyof typeof ARROW): string => ARROW[direction];
 const SPOKEN = { up: 'Up to', down: 'Down to', drop: 'Drop to', level: 'To' } as const;
 
 /** A tag's words (MAP-352): its arrow and "To 1F", and the same read out ("Up to 1F"), and whether
