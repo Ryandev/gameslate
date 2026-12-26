@@ -329,7 +329,7 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   Settings → Plugins: "We couldn't find <the files>. Looked in <the folders>; put it in one of
   these." The files and folders are the manifest's own declarations for that game, as the lines
   of FILES-06 give them (`~/…` names, never a path found on this PC), each folder in an element
-  of its own; the file names and folders come from the plugin's data, never a game id in shared
+  of its own (not the one of the card's FILES-06 list, which is drawn once per folder); the file names and folders come from the plugin's data, never a game id in shared
   code. It is not said while the PC can't tell where it may look (FILES-19) or while a running
   game's folder is offered (GAMEDIR-07). The command line for building on the PC follows it.
 - **FILES-33** The game's row shows with no folder offered whenever the game can build maps (the

@@ -685,7 +685,7 @@ describe('PluginsSection: building maps', () => {
                 "We couldn't find oot.o2r. Looked in ~/Games/ShipOfHarkinian, ~/Downloads/soh; put it in one of these.",
             );
             /* each folder in an element of its own, so a folder's text can't read as our words */
-            expect([...(note?.querySelectorAll('.plugin-files-folder') ?? [])].length).toBe(2);
+            expect([...(note?.querySelectorAll('.plugin-looked-folder') ?? [])].length).toBe(2);
             /* not said while the PC can't tell where it may look (FILES-19) */
             const cantTell = render(
                 <PluginsSection
@@ -694,6 +694,27 @@ describe('PluginsSection: building maps', () => {
                 />,
             );
             expect(cantTell.text()).not.toContain("We couldn't find");
+        });
+
+        it("FILES-06, FILES-32: the card's folder lines are each drawn once, with and without the not-found note", () => {
+            const folders = ['~/Games/ShipOfHarkinian', '~/Downloads/soh', '~/roms/n64'];
+            const lines = folders.map(folder => ({ folder, files: 'oot.o2r' }));
+            const listed = (r: ReturnType<typeof render>) =>
+                [...r.container.querySelectorAll('.plugin-files-folder')].map(f => f.textContent);
+            const withLines = (games: PluginView['games']) =>
+                api({ data: data([{ ...plugin, files: { ...plugin.files, lines }, games }]) });
+            /* no folder offered: the note names the folders as well as the card's lines */
+            const noted = render(
+                <PluginsSection
+                    mayChange
+                    api={withLines([game({ sources: [], unoffered: [], lookedFor: lines })])}
+                />,
+            );
+            expect(noted.text()).toContain("We couldn't find oot.o2r.");
+            expect(listed(noted)).toEqual(folders);
+            /* a folder offered: no note, the same lines */
+            const found = render(<PluginsSection mayChange api={withLines([game({})])} />);
+            expect(listed(found)).toEqual(folders);
         });
 
         it('FILES-33: the row of a game that can build maps shows with no folder found; one that cannot stays out', () => {
