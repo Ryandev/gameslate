@@ -97,10 +97,12 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   pins). A failure, a dropped connection, a record of another tree or of a check, or a demo that
   stamped nothing or another lock, writes nothing.
 - **REMOTE-22** During a merge (the hook sees `MERGE_HEAD`, also in a worktree), a staged
-  `plugins.lock.json` whose text is identical to the one in `MERGE_HEAD` was checked when that
-  side was committed, so the hook passes it. A lock that differs from `MERGE_HEAD`'s (a mix of both
-  sides, or anything else) is checked as ever, and so is every staged lock outside a merge; so are the
-  manifest copies and the known-plugins index of a lock that differs.
+  `plugins.lock.json` whose every pin (entry for entry) is in `origin/main`'s lock needs no demo
+  stamp: those pins were checked and demoed on main, so taking main in costs no second demo. Only
+  the demo stamp is skipped: the manifest copies and the known-plugins index of the staged lock are
+  checked as ever (a merge that takes main's lock and keeps this side's copy or index is refused,
+  naming it). A lock with a pin `origin/main` doesn't have, a merge when there is no `origin/main`,
+  and every staged lock outside a merge are checked in full, demo stamp included.
 - **REMOTE-10** A remote demo's screenshots come back into the laptop's `.harness/`, passed or
   failed; only plain PNG files at the top of the run's `.harness/`, within a size limit, are sent,
   and the laptop keeps only those again.

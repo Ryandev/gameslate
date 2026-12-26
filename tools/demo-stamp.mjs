@@ -134,19 +134,26 @@ export function unmatchedManifests(lockText, showStaged) {
 }
 
 /**
- * During a merge, the lock of the side being merged in (MERGE_HEAD), or undefined: a lock staged
- * as that side's own text was checked when that side was committed, so a merge that takes it
- * needs no second demo. A lock that differs from it (a mix of both sides) is no such lock.
- * MERGE_HEAD is read by `git rev-parse --git-path`, which is right in a worktree too.
+ * Whether this is a merge (MERGE_HEAD, read by `git rev-parse --git-path`, which is right in a
+ * worktree too) staging a lock whose every pin origin/main already has, entry for entry: those
+ * pins were checked and demoed on main, so taking main in needs no second demo (REMOTE-22). No
+ * origin/main, a lock main doesn't hold, or a pin it doesn't have: the demo stamp is asked for.
  */
-function mergedInLock(git, repoRoot) {
-    const head = path.resolve(repoRoot, git(['rev-parse', '--git-path', 'MERGE_HEAD']).trim());
-    if (!fs.existsSync(head)) return undefined;
+function onlyMainsPins(git, repoRoot, lockText) {
+    if (
+        !fs.existsSync(
+            path.resolve(repoRoot, git(['rev-parse', '--git-path', 'MERGE_HEAD']).trim()),
+        )
+    )
+        return false;
+    let mainText;
     try {
-        return git(['show', `MERGE_HEAD:${LOCK}`]);
+        mainText = git(['show', `origin/main:${LOCK}`]);
     } catch {
-        return undefined; /* the other side holds no lock: nothing it was checked on */
+        return false; /* Recovered: no origin/main, or no lock on it: nothing was checked there */
     }
+    const main = new Set(JSON.parse(mainText).plugins.map(entry => JSON.stringify(entry)));
+    return JSON.parse(lockText).plugins.every(entry => main.has(JSON.stringify(entry)));
 }
 
 /** The pre-commit hook's check: a staged plugins.lock.json the demo passed on, or a refusal. */
@@ -155,7 +162,6 @@ export function checkStaged(repoRoot, env = process.env) {
     const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '--', LOCK]);
     if (!staged.trim()) return null;
     const lockText = git(['show', `:${LOCK}`]);
-    if (lockText === mergedInLock(git, repoRoot)) return null;
     /* the index the commit is made from: `git commit -- <paths>` hands the hook a temporary one */
     const indexed = new Set(
         git(['ls-files', '--cached', '--', MANIFEST_COPIES, KNOWN_INDEX])
@@ -182,6 +188,9 @@ export function checkStaged(repoRoot, env = process.env) {
             `${stagedIndex === undefined ? 'not staged' : 'not what the staged lock and copies make'}. ` +
             'Run node tools/known-plugins-index.mjs and commit it with the pins'
         );
+    /* REMOTE-22: the manifest copies and the index above are asked of every lock; only the demo
+     * stamp is not asked of pins origin/main already has */
+    if (onlyMainsPins(git, repoRoot, lockText)) return null;
     const reason = undemoedReason(repoRoot, lockText);
     return reason && `${LOCK} is staged, but ${reason}: run \`yarn build && yarn ui:demo\` first`;
 }
