@@ -305,7 +305,7 @@ const CHATS_OWN = ['panels/ChatPanel.tsx'];
 function sources(dir: string): string[] {
     return readdirSync(dir).flatMap(name => {
         const file = path.join(dir, name);
-        if (statSync(file).isDirectory()) return name === 'manual' ? [] : sources(file);
+        if (statSync(file).isDirectory()) return sources(file);
         return /\.tsx$/.test(name) && !/\.test\./.test(name) ? [file] : [];
     });
 }
@@ -373,6 +373,17 @@ describe('CHAT-13: every button that asks the chat is gated, one by one', () => 
             expect(ungated.map(e => `line ${e.line}`)).toEqual([]);
         },
     );
+
+    it('scans the manual\u2019s pages too (REFMAN-51)', () => {
+        const names = files.map(f => path.relative(webSrc, f));
+        for (const n of ['manual/AskThis.tsx', 'manual/ItemsPage.tsx', 'widgets/PictureGrid.tsx'])
+            expect(names, n).toContain(n);
+    });
+
+    it('REFMAN-51: a manual card\u2019s asking row is drawn inside AskOnly', () => {
+        const text = readFileSync(path.join(webSrc, 'manual/AskThis.tsx'), 'utf8');
+        expect(text).toMatch(/<AskOnly>[\s\S]*className="guide-acts"[\s\S]*<\/AskOnly>/);
+    });
 
     it('sees an ungated button, and a gated one', () => {
         const bare = `const A = () => <button onClick={() => onAsk('x')}>Ask</button>;`;
