@@ -4,7 +4,25 @@
  * switching to a tag means changing this file, the one rule and nothing else.
  */
 
+import type { Box } from './label-box.js';
+
 export const NEXT_PIN_CLASS = 'is-next-pin';
+
+/* The ring round the pin (the one rule in styles.css, `.is-next-pin::after`, keeps to this): it
+ * reaches this far past the pin's box. */
+export const NEXT_RING_PAD_PX = 7;
+
+/** The box of the ring round a pin whose own box is `pin`: what every label treats as the pin (MAP-395). */
+export function nextRingBox(pin: Box): Box {
+    const width = pin.width + 2 * NEXT_RING_PAD_PX;
+    const height = pin.height + 2 * NEXT_RING_PAD_PX;
+    return {
+        width,
+        height,
+        left: pin.left + pin.width / 2 - width / 2,
+        top: pin.top + pin.height / 2 - height / 2,
+    };
+}
 
 /** The pin NEXT names: whether the level lets its name show (`named`) or draws it as a "?". */
 export type NextPin = 'named' | 'unnamed';

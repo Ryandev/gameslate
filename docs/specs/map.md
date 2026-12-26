@@ -1143,9 +1143,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   spread over the marks beside it. _(#635, decided by the maintainer 2026-12-26: "double stroke
   keeps your info without overloading the page")_
 - **MAP-389** The marked pin's name label reads "Next: <the name the pin has>", in the accent
-  colour (`nextLabel`). It is never hidden for want of room: the label pass places it before every
-  other pin label, and before the place names, which move round it or give way; no place name lies
-  over it. _(#635)_
+  colour (`nextLabel`). The label pass places it before every other pin label, and before the
+  place names, which move round it or give way; no place name lies over it. It is shown whenever a
+  side of the pin has room (MAP-396 says what happens when none has). _(#635)_
 - **MAP-390** The marked pin is never drawn inside a number (a group's count bubble), at any zoom or
   grouping setting: it stays out of every group, and a bubble that would cover it is drawn clear
   of it, as one is of a secret or a key (`layoutLandmarks`). _(#635)_
@@ -1166,3 +1166,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (MAP-372: solid white, dark edge) or a boss's red ring: it is the accent colour's, drawn as a
   second ring outside either, and `tools/ui-check-next-mark.mjs` draws all three on one map at 390
   and 1180 px and checks that. _(#635)_
+- **MAP-395** The ring is the pin's box as far as any label is concerned. The marked pin's label
+  hangs off the ring's edge (7 px past the pin, `NEXT_RING_PAD_PX`), not the pin's: above or below,
+  it never cuts through the ring; and every other label and place name keeps clear of the ring
+  as of a pin. _(#635; the lead's trial: the ring cut through its own label above and below)_
+- **MAP-396** When no side of the ring is free of every other pin, every number (a group's count
+  bubble) and the player's arrow, and inside the map, the ring stays and the label goes
+  (`data-label-side="hidden"`, hidden by the stylesheet whatever else shows it): it never covers a
+  number, the player or another pin. Other labels and place names, placed after it, move for it.
+  _(#635; changes MAP-389's "never hidden")_

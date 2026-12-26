@@ -7,7 +7,7 @@
 import { guard } from '@gameslate/sdk';
 import { labelBox, overlaps, type Box } from './label-box.js';
 import { layoutTags } from './floor-tag-layout.js';
-import { NEXT_PIN_CLASS } from './next-pin.js';
+import { NEXT_PIN_CLASS, nextRingBox } from './next-pin.js';
 
 export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
 
@@ -158,13 +158,20 @@ export function labelPriority(pin: HTMLElement): number {
     return done ? 3 : 2;
 }
 
-/** What every label keeps clear of: pin markers and group bubbles. */
+/** What every label keeps clear of: pin markers (the Next pin's is its ring, MAP-395) and group bubbles. */
 function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[] {
-    const markers = pins.flatMap(pin => (pin.firstElementChild ? [pin.firstElementChild] : []));
-    const partnerMarks = viewport.querySelectorAll('.partner-mark');
-    return [...markers, ...partnerMarks, ...viewport.querySelectorAll('.map-cluster')]
+    const pinMarks = pins.flatMap(pin => {
+        const marker = pin.firstElementChild;
+        if (!marker || !isShown(marker)) return [];
+        return [pin.classList.contains(NEXT_PIN_CLASS) ? nextRingBox(boxOf(pin)) : boxOf(marker)];
+    });
+    const others = [
+        ...viewport.querySelectorAll('.partner-mark'),
+        ...viewport.querySelectorAll('.map-cluster'),
+    ]
         .filter(isShown)
         .map(boxOf);
+    return [...pinMarks, ...others];
 }
 
 /* The player as drawn: pin labels keep clear of it, and place names where they can (they lie
@@ -175,8 +182,9 @@ function playerBoxes(viewport: HTMLElement): Box[] {
 }
 
 /* MAP-389: the label of the pin NEXT names is placed before the place names and every other label,
- * which then keep clear of it, and is never hidden: with no side clear of the pins it takes the first
- * side inside the map, else the right. Returns the boxes it took. */
+ * which then keep clear of it. It takes a side free of every pin, number and the player (the other
+ * labels and names are placed after it, so they move); with none free the ring stays and the label
+ * goes (`hidden`, MAP-396): it never covers a number, the player or another pin. Returns the boxes it took. */
 function arrangeNextLabels(
     pins: readonly HTMLElement[],
     obstacles: readonly Box[],
@@ -186,20 +194,11 @@ function arrangeNextLabels(
         const tag = pin.querySelector('.landmark-tag');
         if (!pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
         const { width, height } = boxOf(tag);
-        return [{ anchor: boxOf(pin), width, height, pin }];
+        return [{ anchor: nextRingBox(boxOf(pin)), width, height, pin }];
     });
-    const clear = placeLabels(labels, obstacles, bounds);
-    const crowded = placeLabels(
-        clear.flatMap(c => (c.side === 'hidden' ? [c.label] : [])),
-        [],
-        bounds,
-    );
-    return clear.map(({ label, side }) => {
-        const chosen =
-            side !== 'hidden' ? side : (crowded.find(c => c.label === label)?.side ?? 'hidden');
-        const kept = chosen === 'hidden' ? 'right' : chosen;
-        label.pin.dataset.labelSide = kept;
-        return labelBox(label.anchor, label, kept);
+    return placeLabels(labels, obstacles, bounds).flatMap(({ label, side }) => {
+        label.pin.dataset.labelSide = side;
+        return side === 'hidden' ? [] : [labelBox(label.anchor, label, side)];
     });
 }
 

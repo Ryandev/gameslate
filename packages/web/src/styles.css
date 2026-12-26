@@ -2035,6 +2035,33 @@ select {
     color: color-mix(in srgb, var(--accent) 55%, var(--ink-strong));
 }
 
+/* no side free of pins, numbers and the player: the ring stays, the label goes (MAP-396). Hidden,
+ * not removed: the label pass still measures it, so it comes back when a side is free. */
+.map-landmark.is-next-pin[data-label-side='hidden'] .landmark-tag {
+    visibility: hidden !important;
+}
+
+/* the label hangs off the ring, not the pin: its gap (5 px, 2 px above and below, as labelBox has
+ * it) is from the ring's edge, 7 px out (NEXT_RING_PAD_PX) (MAP-395) */
+.map-landmark.is-next-pin .landmark-tag {
+    margin-left: 12px;
+}
+
+.map-landmark.is-next-pin[data-label-side='left'] .landmark-tag {
+    margin-left: 0;
+    margin-right: 12px;
+}
+
+.map-landmark.is-next-pin[data-label-side='below'] .landmark-tag {
+    margin-left: 0;
+    margin-top: 9px;
+}
+
+.map-landmark.is-next-pin[data-label-side='above'] .landmark-tag {
+    margin-left: 0;
+    margin-bottom: 9px;
+}
+
 .map-landmark.is-spotlight .landmark-dot {
     width: 13px;
     height: 13px;
