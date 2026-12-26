@@ -275,3 +275,8 @@ views), so a manual's Controls page embeds it as it is.
   centre x), nothing else about them changed: an experiment the maintainer asked for. _(the maintainer, 2026-12-25)_
 - **PADREF-79** The offline check's set about a console is titled with that console's name, derived
   from the pad it draws ("On the PlayStation", "On the N64"), never another's.
+- **PADREF-84** A label's line ends at its words: the last point is no more than a pixel or two
+  from the words' panel on the side it runs to, so on an iPad no line stops short of its box and
+  each box reads as the end of its own button's line. The label's own box has no inset (the words
+  sit on its edge). The offline check measures the gap on every tap, on a phone and an iPad.
+  _(the lead's pictures of #641, ticket #639)_

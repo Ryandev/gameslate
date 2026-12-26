@@ -202,6 +202,39 @@ export function centreProblems(centres) {
         );
 }
 
+/**
+ * Runs in the page: how far each label's line ends from the words it leads to (PADREF-84). The
+ * line's last point and the nearest edge of the label's words panel, in screen pixels.
+ */
+export function measureLineEnds() {
+    const svg = document.querySelector('.pad-board .pad-svg');
+    if (!svg) return [];
+    const ctm = svg.getScreenCTM();
+    return [...svg.querySelectorAll('.pad-line[data-line]')].flatMap(line => {
+        const key = line.getAttribute('data-line');
+        const words = document.querySelector(`.pad-label[data-label="${key}"] .pad-label-words`);
+        if (!words || !ctm) return [];
+        const pts = line.points;
+        const last = pts.getItem(pts.numberOfItems - 1);
+        const before = pts.getItem(pts.numberOfItems - 2);
+        const x = last.x * ctm.a + ctm.e;
+        const y = last.y * ctm.d + ctm.f;
+        const r = words.getBoundingClientRect();
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        /* the gap along the way the line runs: words beside a vertical line keep a margin from it */
+        const vertical = Math.abs(last.x - before.x) < Math.abs(last.y - before.y);
+        return [{ key, gap: vertical ? dy : dx }];
+    });
+}
+
+/** A line that ends more than 4 px from its words (the iPad's lines stopped short). */
+export function lineEndProblems(ends) {
+    return ends
+        .filter(e => e.gap > 4)
+        .map(e => `the line to "${e.key}" ends ${e.gap.toFixed(0)} px short of its words`);
+}
+
 /** What is wrong with the box: chips and words under 14 px or 4.5:1, off the screen, a leak. */
 export function boxProblems(m) {
     const problems = [];

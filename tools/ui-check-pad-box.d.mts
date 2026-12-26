@@ -61,3 +61,5 @@ export function centreCountProblems(
     isPlayStation: boolean,
     centres: ReturnType<typeof measureCentres>,
 ): string[];
+export function measureLineEnds(): { key: string; gap: number }[];
+export function lineEndProblems(ends: ReturnType<typeof measureLineEnds>): string[];

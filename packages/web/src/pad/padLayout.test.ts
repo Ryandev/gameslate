@@ -365,3 +365,21 @@ describe('PADREF-29: the drawing never turns wide inside a narrow card', () => {
         expect(figureWidth(336, 12)).toBe(360);
     });
 });
+
+describe('PADREF-84: a label line ends at its words', () => {
+    for (const pad of PAD_IDS) {
+        it(`${pad}: each line's last point is within 2 units of its box, on the side it runs to`, () => {
+            const l = layoutOf(pad, WIDTHS.ipad);
+            expect(l.labels.length).toBeGreaterThan(0);
+            for (const place of l.labels) {
+                const [x = 0, y = 0] = place.line[place.line.length - 1] ?? [];
+                const { box } = place;
+                const along =
+                    place.side === 'left' || place.side === 'right'
+                        ? Math.max(box.x - x, 0, x - (box.x + box.w))
+                        : Math.max(box.y - y, 0, y - (box.y + box.h));
+                expect(along, `${pad} ${place.key}`).toBeLessThanOrEqual(2);
+            }
+        });
+    }
+});

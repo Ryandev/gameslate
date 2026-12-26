@@ -22,11 +22,13 @@ import {
     centreProblems,
     glyphProblems,
     labelProblems,
+    lineEndProblems,
     linesProblems,
     measureBox,
     measureCentres,
     measureGlyphs,
     measureLabels,
+    measureLineEnds,
     measureLines,
 } from './ui-check-pad-box.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
@@ -81,6 +83,7 @@ async function tapSet(page, where, failures) {
                   ...linesProblems(await page.evaluate(measureLines)),
                   ...labelProblems(await page.evaluate(measureLabels)),
                   ...(await centreResult(page)),
+                  ...lineEndProblems(await page.evaluate(measureLineEnds)),
               ]
             : ['no box'];
         for (const p of problems) failures.push(`${where} tap ${t + 1}: ${p}`);

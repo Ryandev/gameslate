@@ -6,6 +6,7 @@ import {
     centreCountProblems,
     centreProblems,
     labelProblems,
+    lineEndProblems,
     linesProblems,
     glyphProblems,
     shoulderProblems,
@@ -105,6 +106,13 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         expect(centreCountProblems(true, [])).toHaveLength(1);
         expect(centreCountProblems(true, [...one, { id: 'start', off: 0 }])).toEqual([]);
         expect(centreCountProblems(false, [])).toEqual([]);
+    });
+
+    it('PADREF-84: names a line that ends more than 4 px from its words', () => {
+        expect(lineEndProblems([{ key: 'A', gap: 3.9 }])).toEqual([]);
+        expect(lineEndProblems([{ key: 'Cross', gap: 17.2 }]).join('|')).toContain(
+            '"Cross" ends 17 px short',
+        );
     });
 
     it('PADREF-65: names a letter that sticks out of its outline', () => {
