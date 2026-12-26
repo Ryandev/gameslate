@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react';
 import { cellViewFor, guardNotNull, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
+import { pairedEnd, type Way } from '../nav/floorPair.js';
+import type { RoutePoint } from '../nav/navMap.js';
 import { floorTransition } from '../map/floorTransition.js';
 import { projectWorldToMap3D } from '../map/map-projection.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
@@ -11,6 +14,22 @@ import { useSpoilers } from '../widgets/Spoilers.js';
 
 /* Tapping a floor tag centres the map at least this zoomed in, as a tap on the route banner does. */
 export const FLOOR_TAG_FOCUS_ZOOM = 2.05;
+
+/* How long the far end of the way just taken stays lit (MAP-451). */
+export const LIT_END_MS = 1500;
+
+/** The far end of the way just taken: lit for `LIT_END_MS`, and gone at once when a floor other
+ * than the one it is on is shown (MAP-451), whatever shows it. */
+function useLitEnd(shown: string) {
+    const [lit, setLit] = useState<{ floor: string; back: string; at: RoutePoint } | null>(null);
+    useEffect(() => {
+        if (!lit) return undefined;
+        const t = setTimeout(() => setLit(null), LIT_END_MS);
+        return () => clearTimeout(t);
+    }, [lit]);
+    useEffect(() => setLit(now => (now && now.floor !== shown ? null : now)), [shown]);
+    return [lit, setLit] as const;
+}
 
 /**
  * The tags that lead to another floor: the ways off the shown floor, as the level lets the player
@@ -44,25 +63,43 @@ export function useFloorTags(
         const uv = projectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
         return [uv.u * pxPerUnit, uv.v * pxPerUnit];
     };
-    const exits =
+    /* the ways off a floor the level lets the player see (the shown floor's, or the one tapped) */
+    const exitsOn = (on: MapLayer, held: boolean) =>
         p.mapOptions.showFloorExits === false
             ? []
             : floorExitsToMark({
                   nav: routing.nav,
-                  layerId: activeLayer.id,
+                  layerId: on.id,
                   canPass: routing.canPass,
                   drawn: layer.floors.map((f: MapLayer) => f.id),
                   layers: p.mapConfig.layers,
                   toScreen,
                   routeChanges: routing.floorChanges,
-                  cellView: cellViewFor(activeLayer, p.gameState, scope.level),
-                  cellsHeld,
+                  cellView: cellViewFor(on, p.gameState, scope.level),
+                  cellsHeld: held,
               });
+    const exits = exitsOn(activeLayer, cellsHeld);
+    /* MAP-450: the way you came through lights up on the floor it leads to, for a moment */
+    const [lit, setLit] = useLitEnd(activeLayer.id);
+    const waysBackOn = (target: MapLayer): Way[] => [
+        ...exitsOn(target, scope.level === 'found' && layerHidesCells(target, scope.level)).map(
+            e => ({ to: e.to, points: e.members ?? [e.at] }),
+        ),
+        ...routing.floorChanges.flatMap((c): Way[] => [
+            ...(c.from === target.id ? [{ to: c.to, points: [c.at] }] : []),
+            ...(c.to === target.id ? [{ to: c.from, points: [c.arrive] }] : []),
+        ]),
+    ];
     /* back to following the player's floor when it's theirs */
     const onShowFloor = ({ floor, focus }: ShowFloor) => {
         const target = p.mapConfig.layers.find(l => l.id === floor);
         guardNotNull(target, `a floor tag names "${floor}", which the map doesn't have`);
         layer.setManualLayerId(floor === playerLayer.id ? null : floor);
+        const end = pairedEnd(
+            { from: activeLayer.id, to: floor, arrive: focus },
+            waysBackOn(target),
+        );
+        setLit(end ? { floor, back: activeLayer.id, at: end } : null);
         /* MAP-315: floors that fade into each other keep the view; the way's far end is moved to
          * only when it is off the screen, once the fade is over */
         const transition =
@@ -79,5 +116,6 @@ export function useFloorTags(
         changes: routing.floorChanges.map(c => directionByHeights(c, p.mapConfig.layers)),
         exits,
         onShowFloor,
+        lit: lit && lit.floor === activeLayer.id ? { at: lit.at, to: lit.back } : null,
     };
 }
