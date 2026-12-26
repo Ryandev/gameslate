@@ -14,8 +14,8 @@ const dev: DevWindows = {
 };
 
 const shipped = {
-    configDir: '/home/p/.config/gameslate',
-    pluginDirs: ['/app/plugins', '/home/p/plugins'],
+    configDir: '/user-config/gameslate',
+    pluginDirs: ['/app/plugins', '/user-plugins'],
 } as DaemonPaths;
 
 describe('WINGAME-20: what a start takes from the developer build', () => {

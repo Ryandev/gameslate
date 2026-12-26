@@ -11,6 +11,7 @@ import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { windowsHost } from '../game-folders/windows-rule.js';
 import { manifestOf } from '../testing/consent.js';
 import { fakeDisk } from '../testing/fake-windows-disk.js';
+import { fakePe } from '../../../sources/src/testing/fake-pe.js';
 import { gameRig, GAME_BUILD, GAME_FILE, HEAP } from '../testing/windows-game-rig.js';
 import { ConsentDesk } from './consent-desk.js';
 import { ProgramAttach, type ProgramAccess } from './program-attach.js';
@@ -46,13 +47,14 @@ const pc = gameFolderRoots(
 const manifest = (builds = [GAME_BUILD]): PluginManifest =>
     manifestOf({ id: 'a', builds: builds.map(id => ({ id, name: `Build ${id}` })) });
 
-function rig() {
+function rig(file: Buffer = GAME_FILE) {
     const game = gameRig();
     const loaded = { manifest: manifest(), blocked: new Set<string>() };
     const consents = new ReadingConsents(dir, () => {});
     const unread: string[] = [];
     const ingested: string[] = [];
     const notices: Array<string | null> = [];
+    const found: unknown[] = [];
     const sessions = { opened: 0, closed: 0, commandLines: [] as Array<readonly string[]> };
     let attach: ProgramAttach | null = null;
     const desk = new ConsentDesk({
@@ -83,7 +85,7 @@ function rig() {
                 identifying,
                 candidate,
                 { pc, ownNode: 'c:\\gs\\node.exe' },
-                () => GAME_FILE,
+                () => file,
             );
         },
         open: found => openIdentified(opening, found),
@@ -115,7 +117,10 @@ function rig() {
     let clock = 0;
     attach = new ProgramAttach(
         {
-            reportUnsupported: notice => void notices.push(notice),
+            reportUnsupported: (notice, _only, version) => {
+                notices.push(notice);
+                found.push(version);
+            },
             ingestGameState: gameId => void ingested.push(`state ${gameId}`),
             ingestGameStopped: gameId => void ingested.push(`stopped ${gameId}`),
             readingNow: { end: gameId => void ingested.push(`end ${gameId}`) },
@@ -144,6 +149,7 @@ function rig() {
         allow,
         unread,
         ingested,
+        found,
         notices,
         sessions,
         identifications: () => identifications,
@@ -222,6 +228,22 @@ describe('WINGAME-05, WINGAME-10: nothing is read before Allow, and a run is ide
         r.step();
         expect(rightsOf(r)).toEqual([LIMITED]);
         expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+});
+
+describe('WINGAME-06: a build the list does not have is the unchecked-version screen', () => {
+    it('WINGAME-06: the game and the build id are reported, once, and taken back when the program leaves', () => {
+        const other = 'c'.repeat(32);
+        const r = rig(fakePe(other));
+        r.step();
+        r.step();
+        expect(r.found).toEqual([{ gameId: 'g', buildId: other }]);
+        expect(r.notices).toEqual(["soh.exe: a version GameSlate hasn't checked"]);
+        expect(rightsOf(r)).toEqual([LIMITED]);
+        r.game.processes.splice(1, 1);
+        r.step();
+        expect(r.notices.at(-1)).toBeNull();
+        expect(r.attach.streaming).toBe(false);
     });
 });
 

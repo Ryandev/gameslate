@@ -9,6 +9,7 @@ import {
 import type { PluginSession } from '@gameslate/sdk/plugin';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { GameSlateDaemon } from '../server.js';
+import type { FoundVersion } from '../unsupported-version.js';
 import type { ConsentDesk } from './consent-desk.js';
 import type { RunIdentity } from './consent-view.js';
 import { PROCESS_LOOK_MS } from './process-attach.js';
@@ -83,6 +84,8 @@ export class ProgramAttach {
     private lookedAt = -Infinity;
     private notice: string | null = null;
     private lastLogged: string | null = null;
+    /* the process whose unchecked version is on the screen */
+    private unchecked: number | null = null;
 
     constructor(
         private readonly daemon: Daemon,
@@ -173,9 +176,7 @@ export class ProgramAttach {
         const result = this.host.access.identify(candidate);
         if (result === null) return undefined;
         if ('not' in result) {
-            this.host.log(
-                `${candidate.process.exeName} (PID ${pid}) is not read: ${result.not.kind}`,
-            );
+            this.notRead(candidate, result.not);
             this.runs.set(pid, null);
             return null;
         }
@@ -184,12 +185,30 @@ export class ProgramAttach {
         return known;
     }
 
+    /* a listed program that isn't read: logged by kind, never a path or a hash; a build the list
+     * doesn't have is the unchecked-version screen (SHELL-32 to 39, WINGAME-06) */
+    private notRead(candidate: Candidate, why: NotIdentified): void {
+        const { pid, exeName } = candidate.process;
+        this.host.log(`${exeName} (PID ${pid}) is not read: ${why.kind}`);
+        const gameId = candidate.entries[0]?.gameId;
+        if (why.kind !== 'build-unlisted' || gameId === undefined) return;
+        this.unchecked = pid;
+        this.say(`${exeName}: a version GameSlate hasn't checked`, {
+            gameId,
+            buildId: why.buildId,
+        });
+    }
+
     /* runs whose process has left the list: their handles are let go (never the streaming one's) */
     private forgetGone(listed: ReadonlySet<number>): void {
         for (const [pid, known] of this.runs) {
             if (listed.has(pid) || this.streamingNow?.run.pid === pid) continue;
             known?.found.program.close();
             this.runs.delete(pid);
+        }
+        if (this.unchecked !== null && !listed.has(this.unchecked)) {
+            this.unchecked = null;
+            this.say(null);
         }
     }
 
@@ -285,10 +304,11 @@ export class ProgramAttach {
     }
 
     /* Its own notice only: clearing never takes down another reader's. */
-    private say(detail: string | null): void {
+    private say(detail: string | null, found?: FoundVersion): void {
         if (detail === this.notice) return;
         this.notice = detail;
-        this.daemon.reportUnsupported(detail);
+        if (found) this.daemon.reportUnsupported(detail, undefined, found);
+        else this.daemon.reportUnsupported(detail);
     }
 
     private logOnce(line: string): void {
