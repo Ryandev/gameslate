@@ -306,7 +306,9 @@ export function Walkthrough(
     const reach = walkthroughReach(props.walkthrough, props.state, props.ctx);
     const viewOf = (c: WalkthroughChapter) => chapterView(scope, reach, c, props);
     /* MISSIONS-39: a chapter after the current one that is finished (done out of order, an
-     * optional one) goes with the finished chapters, newest first, never under "Still ahead" */
+     * optional one) goes with the finished chapters, newest first, never under "Still ahead". A
+     * finished chapter has a done step, so reach reads it met and every level shows its title:
+     * moving it reveals nothing the "Still ahead" row didn't */
     const finishedAhead = ordered.ahead
         .filter(c => isChapterFinished(c, props.state, props.ctx, pastNext(c)))
         .reverse();
