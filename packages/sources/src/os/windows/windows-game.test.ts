@@ -255,3 +255,55 @@ describe('WINGAME-17: what the reader gives and what it refuses', () => {
         expect(open(k32Of(layout())).running()).toBe(true);
     });
 });
+
+describe('review of #726: a failed read, a bad open, a region that does not move on', () => {
+    it('WINGAME-15: a read Windows cut short or failed gives the plugin nothing, never zeros', () => {
+        const rig = k32Of(layout());
+        const reader = open(rig);
+        rig.k32.readMemory = (_h, _a, target) => target.length - 1;
+        expect(reader.read(0x1000_0000n, 16)).toBeNull();
+        rig.k32.readMemory = () => 0;
+        expect(reader.read(0x1000_0000n, 16)).toBeNull();
+    });
+
+    it('WINGAME-07: a header read that fails at open finds no image', () => {
+        const rig = k32Of(layout());
+        rig.k32.readMemory = () => 0;
+        expect(openGame(rig.k32, run)).toEqual({ refused: 'no-image' });
+        expect(rig.log.closed).toEqual([0x42n]);
+    });
+
+    it('WINGAME-07: headers in memory that is not an image (a private region) are not the game', () => {
+        const rig = k32Of([
+            region({ base: LOAD, size: 0x2000n, type: PRIVATE, data: fakePeImage(BUILD) }),
+        ]);
+        expect(openGame(rig.k32, run)).toEqual({ refused: 'no-image' });
+    });
+
+    it('WINGAME-07: a start time Windows can’t give is a failed open, not a changed run', () => {
+        const rig = k32Of(layout());
+        rig.k32.startTime = () => null;
+        expect(openGame(rig.k32, run)).toEqual({ refused: 'failed' });
+        expect(rig.log.closed).toEqual([0x42n]);
+    });
+
+    it('WINGAME-07: the handle is closed when something throws while opening', () => {
+        const rig = k32Of(layout());
+        rig.k32.readMemory = () => {
+            throw new Error('koffi failed');
+        };
+        expect(() => openGame(rig.k32, run)).toThrow(/koffi failed/);
+        expect(rig.log.closed).toEqual([0x42n]);
+    });
+
+    it('WINGAME-16: a region that doesn’t move the walk on makes the range invalid, never a loop', () => {
+        const rig = k32Of(layout());
+        const reader = open(rig);
+        const asked = rig.k32.queryRegion.bind(rig.k32);
+        const STUCK = 0x6000_0000n;
+        rig.k32.queryRegion = (h, at) =>
+            at === STUCK ? region({ base: at, size: 0n, protect: RW }) : asked(h, at);
+        expect(reader.isValidRange(STUCK, 16)).toBe(false);
+        expect(reader.read(STUCK, 16)).toBeNull();
+    });
+});

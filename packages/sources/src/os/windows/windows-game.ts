@@ -109,7 +109,11 @@ export function openGame(k32: Kernel32, run: GameRun): MemoryReader | GameRefuse
         return { refused: code === 5 ? 'access-denied' : code === 87 ? 'gone' : 'failed', code };
     }
     try {
-        if (k32.startTime(handle) !== run.startTime) return closed(k32, handle, 'changed');
+        const started = k32.startTime(handle);
+        /* a start time Windows can't give is a failed open, not another run: the file isn't
+         * hashed again at every look for it */
+        if (started === null) return closed(k32, handle, { refused: 'failed' });
+        if (started !== run.startTime) return closed(k32, handle, 'changed');
         const load = loadAddress(k32, handle, run.buildId);
         if (typeof load !== 'bigint') return closed(k32, handle, load);
         return readerOf(k32, handle, load, run);
