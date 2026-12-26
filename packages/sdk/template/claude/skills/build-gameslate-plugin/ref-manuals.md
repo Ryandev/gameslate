@@ -329,6 +329,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
   "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
   on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
+- **An obstacle's `needs` opens its card by itself**, whatever `done` says: "Open to you" once every
+  item listed is held. Something only an adult, a form or a full magic bar can use goes in a row
+  that shows once held, and in `done` with its limit, never in `needs` (2026-12-26).
 - **What breaks, melts or opens a thing is its hit mask in the decomp, not its look.** Read the
   actor's collider flags and its check of what hit it before writing "needs": two item lines had Fire
   Arrows melting red ice, which asks for the blue flame's own actor, and a hammer breaking every
