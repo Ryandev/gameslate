@@ -220,3 +220,5 @@ Read before you write the plugin's tests.
   been removed (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
+- **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
+  `_lair`, and with them a throne room whose label still named its king (2026-12-26).

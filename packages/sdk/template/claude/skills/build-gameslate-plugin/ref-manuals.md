@@ -212,6 +212,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
     `guide/chips.ts`). Without the "begun" half, a zone shared by several chapters offers all
     their chips on the first visit, each prompt claiming relics the player doesn't hold. Test
     a new game's first zones offer none of the later chapters' chips.
+  - **A chip names the task, never its boss or its reward** ("Clear the Fire Temple"), for a chip whose
+    label holds a name not yet revealed is hidden until there is nothing left to ask. Test both halves
+    over story saves, in every place: nothing given away, and each chip offered before its task is
+    done. The Zeldas' first fix tested only the hiding, and hid all 14 dungeon chips (2026-12-26).
   - **The sdk counts a chapter behind once its last tracked step is done.** A chapter the player
     takes in any order (five guardians, a castle's optional finds) ends on a closing step whose
     `done` is the `all` of the steps above it, or the next-step card moves on when the last
