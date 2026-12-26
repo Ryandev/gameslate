@@ -32,7 +32,8 @@ export interface ProcStat {
 
 /**
  * Looking at other processes by pid. Each OS answers what it can: Linux everything through
- * `/proc`, Windows the process table and a known emulator's memory (kernel32, WINMEM-02). What an
+ * `/proc`, Windows the process table, a known emulator's memory (kernel32, WINMEM-02) and, through
+ * `Os.games`, a listed PC game's after the player's yes (WINGAME-05). What an
  * OS can't answer throws `OsUnsupportedError` (docs/specs/os-processes.md). GameSlate supports
  * Linux and Windows only (decided 2026-12-18, docs/plugin-architecture.md). Each method throws,
  * naming the process, when the kernel's answer isn't one it writes, unless it says otherwise.

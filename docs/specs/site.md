@@ -76,7 +76,8 @@ page answers them in this order: does it work with my game (the table), does it 
 - **The first session uses only what the release has, and promises no time.** The epic's goal of ten minutes (#308) is not yet measured with players, so the section is "What happens the first time" and says no number of minutes except what the app itself takes. The first-time "Read <game>?" question
   is in `main`, not in `v2.4.2`; the page says nothing of it. On Linux, starting the game through
   GameSlate is the player's yes to reading it (the README); on Windows GameSlate opens only
-  RetroArch and DuckStation (WINMEM-02).
+  RetroArch and DuckStation, and the PC games on its own list once the player has said yes
+  (WINMEM-02, WINGAME-01).
 - **Safety says what the code does, and what it tells the other end.** A fetch tells the server
   the PC's internet address, as any download does; the page says so once, and lists every fetch it
   knows of: plugins added and their zips, the hourly check (Linux only: the Windows build has no

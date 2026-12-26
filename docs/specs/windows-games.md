@@ -102,7 +102,7 @@ what waits is in italics, with why.
   goes when its program quits, and takes back only its own text, never another reader's. _(its
   process id, build and the rest of its detail wait)_
 
-## Still to build in #719 (not built)
+## The reader's own rules (built in #719, tested)
 
 - **WINGAME-02** An entry works only for the plugin code this GameSlate release pins, however it
   got there. The loaded manifest must equal this plugin's manifest in the release's own
