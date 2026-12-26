@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isEmulatorExecutable, PLATFORMS } from '@gameslate/sources';
 import { isNeverRead, PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
 import { KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
+import { isWindowsProgram } from './consent-decision.js';
 import listFile from './windows-programs.json' with { type: 'json' };
 
 /*
@@ -64,6 +65,27 @@ function twiceListed(list: readonly WindowsProgram[]): Set<string> {
     return twice;
 }
 
+/* what is wrong with the manifest's build an entry names */
+function buildProblems(
+    name: string,
+    p: WindowsProgram,
+    build: NonNullable<KnownEntry['manifest']['games'][number]['builds']>[number] | undefined,
+): string[] {
+    if (build === undefined)
+        return [`${name}: the pinned manifest lists no program build ${p.buildId}`];
+    const problems: string[] = [];
+    /* the rule that an update's Allow never covers a Windows program goes by the build's name
+     * ending .exe (consent-decision.ts), so a listed build must be named so (WINGAME-21) */
+    if (!isWindowsProgram(build))
+        problems.push(`${name}: the pinned manifest's build ${p.buildId} is not named *.exe`);
+    /* a Unity program is the same file in many games: its build is matched by its game code */
+    if (build.gameCodeSha1 !== undefined)
+        problems.push(
+            `${name}: build ${p.buildId} is a Unity program (it has game code beside it)`,
+        );
+    return problems;
+}
+
 /* what is wrong with one entry on its own, against the plugins the core pins */
 function ownProblems(p: WindowsProgram, known: readonly KnownEntry[]): string[] {
     const name = `${p.exeName} (${p.pluginId}, ${p.gameId})`;
@@ -75,14 +97,13 @@ function ownProblems(p: WindowsProgram, known: readonly KnownEntry[]): string[] 
     const game = entry?.manifest.games.find(g => g.id === p.gameId);
     if (entry === undefined || game === undefined)
         return [...problems, `${name}: the pinned plugins don't list that plugin and game`];
-    const build = game.builds?.find(b => b.id === p.buildId && b.kind === 'program');
-    if (build === undefined)
-        problems.push(`${name}: the pinned manifest lists no program build ${p.buildId}`);
-    /* a Unity program is the same file in many games: its build is matched by its game code */
-    if (build?.gameCodeSha1 !== undefined)
-        problems.push(
-            `${name}: build ${p.buildId} is a Unity program (it has game code beside it)`,
-        );
+    problems.push(
+        ...buildProblems(
+            name,
+            p,
+            game.builds?.find(b => b.id === p.buildId && b.kind === 'program'),
+        ),
+    );
     if (p.liveCodeSha256 !== entry.manifest.code.sha256)
         problems.push(`${name}: the live code differs from the one that was reviewed`);
     if (sorted(p.wasmSha256) !== sorted((entry.manifest.wasm ?? []).map(w => w.sha256)))

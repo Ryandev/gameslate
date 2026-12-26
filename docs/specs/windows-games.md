@@ -25,6 +25,11 @@ what waits is in italics, with why.
   `emulatorPrograms`), two entries for one build (by its build id, whatever the file name), an entry the pinned manifest doesn't list as a
   program build (or lists with game code beside it: a Unity program), or one that doesn't say `antiCheat: none`: an open handle can get a player
   banned. A change to the file takes `review-security`.
+- **WINGAME-21** An entry's build must be named `*.exe` in the pinned manifest (any letter case),
+  since the rule that an update's Allow never covers a Windows program (WINGAME-12) goes by that
+  name and nothing else checks it: a manifest that calls its Windows build "Ship of Harkinian
+  9.3.3" would be read with no first question. `windowsProgramProblems` refuses such an entry,
+  and a running GameSlate leaves it out and says so, as for the other problems (WINGAME-03).
 - **WINGAME-04** Refusals come in two steps, both before any right to read is asked for, with no
   prompt and no Allow. **By name**, from the process list, which opens nothing: the never-readable
   list, the emulators, the daemon's own pid; then only listed file names go on. **By path**, once
@@ -35,6 +40,26 @@ what waits is in italics, with why.
   the zip is unpacked there and no plugin is handed the file. The path is resolved once, a link followed, and that one
   path is judged and opened. The words of a refusal never hold the path, and a folder that can't
   be read is not called a network share.
+
+## Adding an entry (the steps)
+
+- **WINGAME-22** While the list has an entry, no page that tells a player what Windows reads says
+  that the PC ports are "read on Linux only": the site's front page, the README and the Windows
+  tester's README. `tests/windows-first-entry.test.ts` fails the first time an entry is added
+  with those words still in place, so the words and the first entry go in one change.
+- **WINGAME-23** The steps for adding an entry are these, in this order, and a reviewer records
+  each answer in the entry's `checked.source`:
+  1. Read the plugin's pinned manifest: the build is named `*.exe` (WINGAME-21), has no game code
+     beside it, and its build id is the one in the entry.
+  2. Run the developer build (WINGAME-20) on Windows with the exact exe and the plugin folder.
+  3. Record whether the program loads Steam's client library (`steamclient64.dll`, as
+     `steam_api64.dll` does when the game is started by Steam): if it does, that library's
+     private memory (the player's Steam session) is readable through the same handle, so the entry
+     says so and `review-security` decides before it is listed.
+  4. Record the anti-cheat finding (only `none` is listed, WINGAME-03).
+  5. Change the site's front page, the README and the tester's README so none says "read on Linux
+     only" (WINGAME-22).
+  `tests/windows-first-entry.test.ts` holds that these steps are in this file, in this order.
 
 ## Exactly this build, before its memory is opened
 
@@ -101,6 +126,18 @@ what waits is in italics, with why.
   declines to start is tried again at the next looks and said only after five. A notice about a run
   goes when its program quits, and takes back only its own text, never another reader's. _(its
   process id, build and the rest of its detail wait)_
+
+- **WINGAME-24** A run that ends while it is being opened for reading (Windows says it is `gone`,
+  or its start time `changed`) takes its question with it, as a run that leaves the process list
+  does (WINGAME-12), so none is left for a program that has gone. A copy that can't be read (run
+  as administrator, or any refusal that is not `gone`/`changed`) gives up the game's one question
+  slot, so a second copy of the game that can be read is asked about and read.
+- **WINGAME-25** One `failed` answer when the program is opened for reading is tried again at the
+  next look, as identifying a program is (WINGAME-06): after three in a row it is said. A plugin
+  that doesn't start is said after five looks and is still tried at every look after (the notice
+  goes when it starts).
+- **WINGAME-26** "You chose Never" goes when the program's run ends, like the other notices
+  (SHELL-33), and takes back only its own text.
 
 ## The reader's own rules (built in #719, tested)
 

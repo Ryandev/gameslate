@@ -29,7 +29,7 @@ const known: KnownEntry = {
             {
                 ...game,
                 id: 'fake-game',
-                builds: [{ id: BUILD, name: 'Fake build', kind: 'program' }],
+                builds: [{ id: BUILD, name: 'fake.exe', kind: 'program' }],
             },
         ],
     },
@@ -101,7 +101,7 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
                         builds: [
                             {
                                 id: BUILD,
-                                name: 'U',
+                                name: 'u.exe',
                                 kind: 'program',
                                 gameCodeSha1: ['e'.repeat(40)],
                             },
@@ -111,6 +111,44 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
             },
         };
         expect(windowsProgramProblems([entry()], [unity]).join()).toMatch(/Unity program/);
+    });
+
+    it.each(['Ship of Harkinian 9.3.3', 'fake', 'fake.exe.txt', ''])(
+        'WINGAME-21: a manifest build named %j is refused: the rule that an update’s Allow never covers a Windows program goes by the name ending .exe',
+        name => {
+            const named: KnownEntry = {
+                ...known,
+                manifest: {
+                    ...known.manifest,
+                    games: [
+                        {
+                            ...known.manifest.games[0]!,
+                            builds: [{ id: BUILD, name, kind: 'program' }],
+                        },
+                    ],
+                },
+            };
+            expect(windowsProgramProblems([entry()], [named]).join()).toMatch(/not named \*\.exe/);
+            const said: string[] = [];
+            expect(usableWindowsPrograms([entry()], [named], l => void said.push(l))).toEqual([]);
+            expect(said.join()).toMatch(/not named \*\.exe/);
+        },
+    );
+
+    it("WINGAME-21: a build named in capitals, FAKE.EXE, passes (Windows' own letter case)", () => {
+        const caps: KnownEntry = {
+            ...known,
+            manifest: {
+                ...known.manifest,
+                games: [
+                    {
+                        ...known.manifest.games[0]!,
+                        builds: [{ id: BUILD, name: 'FAKE.EXE', kind: 'program' }],
+                    },
+                ],
+            },
+        };
+        expect(windowsProgramProblems([entry()], [caps])).toEqual([]);
     });
 
     it('WINGAME-01: at run time an entry with a problem is left out and said, and the rest is used', () => {
@@ -179,6 +217,10 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
     it('WINGAME-01: a pinned release whose live code or WebAssembly differs from the reviewed one is refused', () => {
         expect(problems([entry({ liveCodeSha256: HASH('e') })]).join()).toMatch(
             /live code differs/,
+        );
+        /* one module, another hash: the same count as the reviewed one */
+        expect(problems([entry({ wasmSha256: [HASH('f')] })]).join()).toMatch(
+            /WebAssembly modules differ/,
         );
         expect(problems([entry({ wasmSha256: [] })]).join()).toMatch(/WebAssembly modules differ/);
         expect(problems([entry({ wasmSha256: [HASH('b'), HASH('f')] })]).join()).toMatch(/differ/);
