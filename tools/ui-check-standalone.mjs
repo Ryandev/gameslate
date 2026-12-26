@@ -18,6 +18,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-next-mark.mjs',
     'ui-check-pad-phone.mjs',
     'ui-check-ask-hidden.mjs',
+    'ui-check-settings-shell.mjs',
 ];
 
 /**
