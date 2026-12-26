@@ -72,6 +72,8 @@ function usePinsAsSeen(
     );
     return {
         landmarks,
+        /** what NEXT names for the goal pins, for the pins to be ringed (MAP-442) */
+        nextGoal: scope.nextGoal,
         /** how the level views a pin that passed the filters: shown, masked ("?") or withheld */
         viewOf: (lm: MapLandmark) =>
             isSpotlighted(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc),

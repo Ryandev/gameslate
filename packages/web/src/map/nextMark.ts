@@ -6,6 +6,7 @@ import {
     walkthroughReach,
     type EvaluationContext,
     type GameState,
+    type NextGoal,
     type VariantShuffling,
     type MapLandmark,
     type PlacedActor,
@@ -56,13 +57,34 @@ export function nextPinOfModel(
  * is in another place. Whether the pin is on the map, and whether its name shows, is the Map's.
  */
 export function nextPinId(ask: NextPinAsk): string | null {
+    const named = nextGoalStep(ask);
+    if (!named) return null;
+    const placeId = named.step.locationId ?? named.chapter.locationId;
+    if (placeId !== undefined && placeId !== ask.shownLocationId) return null;
+    return named.step.pinId ?? null;
+}
+
+/**
+ * What Next names for the pin rules (MAP-440): the goal `{ locationId, pinId }` of the step NEXT
+ * shows, asked as `nextPinId` asks and without the test of the place shown; null whenever NEXT
+ * shows nothing, as the rules of MAP-425 want.
+ */
+export function nextGoal(ask: NextPinAsk): NextGoal | null {
+    const named = nextGoalStep(ask);
+    if (!named) return null;
+    const { step, chapter } = named;
+    const locationId = step.locationId ?? chapter.locationId;
+    return step.pinId !== undefined && locationId !== undefined
+        ? { locationId, pinId: step.pinId }
+        : null;
+}
+
+/** The step NEXT shows when it has a pin and the level lets it be named, else null. */
+function nextGoalStep(ask: NextPinAsk) {
     const { walkthrough, state, ctx, scope } = ask;
     if (!walkthrough || !state || !ctx || ask.shuffling !== 'plain') return null;
     const next = findNextStep(walkthrough, state, ctx);
-    const pinId = next?.step.pinId;
-    if (!next || pinId === undefined) return null;
-    const placeId = next.step.locationId ?? next.chapter.locationId;
-    if (placeId !== undefined && placeId !== ask.shownLocationId) return null;
+    if (!next || next.step.pinId === undefined) return null;
     const { step } = next;
     const view = guideView(
         scope,
@@ -74,7 +96,7 @@ export function nextPinId(ask: NextPinAsk): string | null {
         },
         { state, ctx },
     );
-    return view === 'shown' ? pinId : null;
+    return view === 'shown' ? next : null;
 }
 
 /**

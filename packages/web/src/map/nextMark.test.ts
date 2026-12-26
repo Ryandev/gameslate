@@ -2,7 +2,7 @@ import { createEvaluationContext, type GameManifest, type Walkthrough } from '@g
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
-import { nextPinId, type NextPinAsk } from './nextMark.js';
+import { nextGoal, nextPinId, type NextPinAsk } from './nextMark.js';
 
 /* MAP-388, MAP-391, MAP-392, MAP-393: which pin NEXT's step marks on the Map. */
 
@@ -134,4 +134,34 @@ describe('MAP-393: a step with no pin marks nothing', () => {
         };
         expect(nextPinId(ask({ wt: bare }))).toBeNull();
     });
+});
+
+describe('MAP-440: what NEXT names for the goal pins', () => {
+    it('is the step’s place (its own, else its chapter’s) and pin, on any place shown', () => {
+        const a = ask({ inventory: ['sword', 'shield'], place: 'cellar' });
+        expect(nextGoal(a)).toEqual({ locationId: 'deku_tree', pinId: 'chest_1' });
+        expect(nextPinId(a)).toBeNull();
+    });
+
+    it('is nothing for a step with no pin or no place, and where NEXT shows nothing', () => {
+        /* the sword step has no pin; the forest chapter has no place of its own */
+        expect(nextGoal(ask({ inventory: [] }))).toBeNull();
+        expect(nextGoal(ask({ inventory: ['sword'] }))).toBeNull();
+        expect(nextGoal(ask({ inventory: ['sword', 'shield', 'slingshot'] }))).toBeNull();
+        expect(
+            nextGoal({ ...ask({ inventory: ['sword', 'shield'] }), walkthrough: undefined }),
+        ).toBeNull();
+        expect(
+            nextGoal({ ...ask({ inventory: ['sword', 'shield'] }), shuffling: 'shuffled' }),
+        ).toBeNull();
+    });
+
+    it.each(['masked', 'withheld'] as const)(
+        'is nothing where the level draws the step as %s',
+        view => {
+            const a = ask({ inventory: ['sword', 'shield'] });
+            expect(nextGoal({ ...a, scope: { ...a.scope, view: () => 'shown' } })).not.toBeNull();
+            expect(nextGoal({ ...a, scope: { ...a.scope, view: () => view } })).toBeNull();
+        },
+    );
 });

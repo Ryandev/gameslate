@@ -1,5 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
+import {
+    createEvaluationContext,
+    variantShuffling,
+    type PinCategory,
+    type PinRule,
+} from '@gameslate/sdk';
 
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { useCheckNotes } from '../notes/checkNotes.js';
@@ -21,6 +26,7 @@ import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
+import { nextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -59,19 +65,31 @@ export function useSpoilerScope(
     const { spoilers, updateSpoilers } = prefs;
     const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
-    const scope = useMemo(
-        () =>
-            buildSpoilerScope({
-                level,
-                reveals,
-                catalogue: pack?.catalogue,
-                state: gameState,
-                manifest,
-                visited,
-                here,
-            }),
-        [level, reveals, pack, gameState, manifest, visited, here],
-    );
+    const markNext = prefs.mapOptions.showNextMark !== false;
+    const scope = useMemo(() => {
+        const built = buildSpoilerScope({
+            level,
+            reveals,
+            catalogue: pack?.catalogue,
+            state: gameState,
+            manifest,
+            visited,
+            here,
+        });
+        /* MAP-440: what Next names, asked with this level's own view of the step */
+        const goal =
+            markNext && pack && gameState
+                ? nextGoal({
+                      walkthrough: pack.catalogue.walkthrough,
+                      shuffling: variantShuffling(gameState, pack.catalogue),
+                      state: gameState,
+                      ctx: createEvaluationContext(pack.catalogue, gameState),
+                      scope: built,
+                      shownLocationId: '',
+                  })
+                : null;
+        return { ...built, nextGoal: goal };
+    }, [level, reveals, pack, gameState, manifest, visited, here, markNext]);
     const reveal = (key: string) => {
         if (gameId) updateSpoilers(prev => withReveal(prev, gameId, key));
     };
