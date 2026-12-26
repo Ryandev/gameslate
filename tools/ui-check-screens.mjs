@@ -18,6 +18,7 @@ import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
 import { checkLanding } from './ui-check-landing.mjs';
+import { plateFailures } from './place-plate.mjs';
 import { checkReadingStopped } from './ui-check-reading-stopped.mjs';
 import { checkUnsupportedVersion } from './ui-check-unsupported-version.mjs';
 
@@ -77,6 +78,9 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         await checkUninstallCovers({ chrome: browser, webkit: safari }, port, expect);
         await checkPairingRefused({ chrome: browser, webkit: safari }, port, expect);
         await checkLanding({ chrome: browser.raw, webkit: safari.raw }, { expect, outDir });
+        /* Chromium's half runs by itself; a remote demo reaches WebKit only through this browser */
+        const plate = await plateFailures(safari.raw, 'webkit');
+        expect("a long place name's plate, webkit", plate.length === 0, plate.join('; '));
         for (const [engine, b] of [
             ['chrome', browser],
             ['webkit', safari],
