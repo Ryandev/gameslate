@@ -3090,14 +3090,15 @@ select {
     color: var(--muted);
 }
 
-/* MAP-377: over the top of the map stage, out of the way of taps, under the top bar (floors,
- * tools and the place caption, which is centred there): one bar row down, the bar's own offset
- * as it has it. A bar that wraps to a second row on a narrow screen still covers the plate. */
+/* MAP-377: in the middle of the empty grid, where nothing on the floor can lie over it and no
+ * bar, name plate or floor button reaches, at any width: on one row, and narrower than the Map */
 .map-floor-unvisited {
     position: absolute;
-    top: calc(max(14px, env(safe-area-inset-top, 14px)) + 56px);
+    top: 50%;
     left: 50%;
-    transform: translateX(-50%);
+    transform: translate(-50%, -50%);
+    width: max-content;
+    max-width: calc(100% - 28px);
     z-index: 3;
     padding: 4px 10px;
     border-radius: 6px;

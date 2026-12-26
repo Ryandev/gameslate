@@ -80,6 +80,16 @@ function measure() {
         plate: one('.map-place-caption:not(.is-ghost)'),
         backButton: one('.map-viewing'),
         levelText: one('.level-bar-text'),
+        unvisited: one('.map-floor-unvisited'),
+        /* the rows its text takes: the distinct tops of the text's own line boxes */
+        unvisitedRows: (() => {
+            const el = document.querySelector('.map-floor-unvisited');
+            if (!el) return 0;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
+        })(),
+        floorButtons: one('.map-floors'),
     };
 }
 
@@ -139,7 +149,36 @@ function judgeViewed(label, m, { name, plainBarH }, fail) {
     }
 }
 
-function judge(label, m, { bosses: expectBosses, level: expectLevel, viewed, plainBarH }, fail) {
+/* MAP-377: the line over a floor nobody has been on lies in the middle of the Map, on one row, and
+ * meets no other label: not the place's plate, the floor buttons, the tools, the level bar */
+function judgeUnvisited(label, m, fail) {
+    const line = m.unvisited;
+    fail(Boolean(line), `${label}: no "floor not visited" line drawn`);
+    if (!line) return;
+    fail(m.unvisitedRows === 1, `${label}: the line is ${m.unvisitedRows} rows, wanted one`);
+    fail(inside(line, m.stage), `${label}: the line leaves the Map`);
+    fail(
+        Math.abs((line.left + line.right) / 2 - (m.stage.left + m.stage.right) / 2) <= 1 &&
+            Math.abs((line.top + line.bottom) / 2 - (m.stage.top + m.stage.bottom) / 2) <= 1,
+        `${label}: the line is not in the middle of the Map`,
+    );
+    for (const [what, r] of [
+        ['place plate', m.caption],
+        ['floor buttons', m.floorButtons],
+        ['tools', m.tools],
+        ['level bar', m.level],
+        ['status bars', m.statusBars],
+    ])
+        if (r && r.w > 0) fail(!overlaps(line, r), `${label}: the line meets the ${what}`);
+}
+
+function judge(
+    label,
+    m,
+    { bosses: expectBosses, level: expectLevel, viewed, plainBarH, unvisited },
+    fail,
+) {
+    if (unvisited) judgeUnvisited(label, m, fail);
     if (viewed) judgeViewed(label, m, { name: viewed, plainBarH }, fail);
     fail(
         m.bossRows === 0,
@@ -239,9 +278,12 @@ async function main() {
                 { floors: true, bosses: 1, level: false },
                 { floors: false, bosses: 0, level: false, viewed: DEMO_LONGEST_NAME },
                 { floors: true, bosses: 0, level: false, viewed: LONG_NAME },
+                /* MAP-377: a floor nobody has been on, with a place plate and floor buttons */
+                { floors: true, bosses: 0, level: true, unvisited: true, title: 'Fire Temple' },
+                { floors: false, bosses: 0, level: false, unvisited: true, title: LONG_NAME },
             ];
             for (const v of variants) {
-                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.viewed ? ' + another place' : ''}`;
+                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.viewed ? ' + another place' : ''}${v.unvisited ? ' + floor not visited' : ''}`;
                 let plainBarH = null;
                 if (v.viewed) {
                     await page.setContent(html(bars({ ...v, viewed: undefined })));

@@ -22,6 +22,11 @@ export function MapFloorUnvisited(p: {
         drawnCells: plan ? plan.shapes.flatMap(s => (s.cell === undefined ? [] : [s.cell])) : null,
     });
     if (p.p.positionRef.current === null || p.playerLayer.name === '' || !unvisited) return null;
+    return <FloorUnvisitedLine />;
+}
+
+/** The line itself, in the middle of the empty floor (MAP-377); the offline layout check draws it too. */
+export function FloorUnvisitedLine() {
     return (
         <p className="empty-note map-floor-unvisited" role="status">
             You haven&apos;t been on this floor yet.
