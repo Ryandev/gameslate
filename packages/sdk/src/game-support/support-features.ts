@@ -118,7 +118,7 @@ export const FEATURE_LIST = [
     other('missions', 'requirements', 'What you need first'),
     other('missions', 'collectibles', 'Collectibles', true),
     other('missions', 'showOnMap', 'Show a mission on the map'),
-    other('missions', 'timeline', 'Timeline', true),
+    other('missions', 'timeline', 'Timeline or best results', true),
     other('ref', 'controls', 'Controls'),
     other('ref', 'controllerPicture', 'Controls on a picture of the controller'),
     other('ref', 'onScreen', "What's on screen"),

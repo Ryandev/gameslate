@@ -50,6 +50,11 @@ describe('the feature list', () => {
         expect(labels['map.outline']).toBe('Outline map');
     });
 
+    it('SUPPORT-29: one entry names both a timeline and a list of best results', () => {
+        const timelines = FEATURE_LIST.filter(f => f.id.startsWith('missions.timeline'));
+        expect(timelines.map(f => f.label)).toEqual(['Timeline or best results']);
+    });
+
     it('SUPPORT-22: says which ids no pack can tell: the rest are read from the built code', () => {
         expect(FEATURE_LIST.filter(f => f.readFromPack).map(f => f.id)).toEqual([
             'map.tilt3d',

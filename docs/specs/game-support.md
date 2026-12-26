@@ -111,3 +111,7 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
 - **SUPPORT-28** The map's `map.render` is labelled "Picture of the rooms", for what it is (the
   Render view: the rooms drawn as a picture), not "Map drawn", which a game with an outline map
   read as "Map drawn: not yet". Every list, block and check that names it uses that label.
+- **SUPPORT-29** `missions.timeline` is one entry, labelled "Timeline or best results", so it fits
+  both a game's timeline (Majora's Mask's three days) and a list of best results per level
+  (Doom). One entry, not two, because the record's 66 ids are fixed (SUPPORT-22) and the old
+  `panels.timelines` flag the code check compares is one flag.
