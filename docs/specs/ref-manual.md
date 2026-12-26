@@ -98,7 +98,10 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-29** `controls`: the page is the pad drawing of #537 (`PadPanel`) for the section's `ref`
   Reference section and its `pad` (or the section's own), with the moves under it as that panel
   draws them; the core draws no second pad. Which moves show follows the spoiler setting as the
-  pad panel's own rule does (PADREF-07). _(#540)_
+  pad panel's own rule does (PADREF-07). An entry of that
+  Reference section with no button (Hearts, Levels, Save rooms) is not lost: it is a folded card under the
+  pad, its title shut and a tap opening what Ref's entry says (summary, notes, Where, rows); held back
+  (REFMAN-15) it is a "?" card with its `area` and a Reveal, and none at the most hidden setting. _(#540)_
 - **REFMAN-30** `onScreen`: the game's own display, drawn by us from the pack's data: the section's
   `picture` (the pack's drawing, when the player's assets have built it, else a plain frame of ours)
   sized by the picture's own shape (never forced to a 16:9 box, so a number sits on what it points

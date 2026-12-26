@@ -68,6 +68,19 @@ const pack = (): PackData =>
                         title: 'Moves',
                         rows: [{ label: 'Jump', detail: 'Jump up', buttons: ['Cross'] }],
                     },
+                    {
+                        id: 'hearts',
+                        title: 'Hearts',
+                        summary: 'Spent on the sub-weapon.',
+                        notes: ['Small ones give 1.'],
+                    },
+                    {
+                        id: 'poison',
+                        title: 'Poison',
+                        summary: 'Drains life slowly.',
+                        area: 'The marsh',
+                        revealWhen: { flag: 'cellar' },
+                    },
                 ],
             },
         ],
@@ -168,6 +181,36 @@ describe('the controls page (REFMAN-29)', () => {
         const r = open('all');
         expect(r.container.querySelector('.ref-page .pad-set')).not.toBeNull();
         expect(r.container.querySelector('.ref-page .pad-figure')).not.toBeNull();
+    });
+
+    it('REFMAN-29: an entry with no button is a folded card under the pad, opened by a tap', () => {
+        const r = open('all');
+        const cards = [
+            ...r.container.querySelectorAll<HTMLDetailsElement>('.ref-page details.ctl-card'),
+        ];
+        expect(cards.map(c => c.querySelector('summary')?.textContent)).toEqual([
+            'Hearts',
+            'Poison',
+        ]);
+        expect(cards[0]?.open).toBe(false);
+        expect(cards[0]?.textContent).toContain('Spent on the sub-weapon.');
+        expect(cards[0]?.textContent).toContain('Small ones give 1.');
+        expect(r.container.querySelector('.ref-page .pad-set')?.textContent).not.toContain(
+            'Hearts',
+        );
+    });
+
+    it('REFMAN-29: a held-back one with no button is a "?" card with its area and a Reveal', () => {
+        const r = open('left');
+        const held = r.container.querySelector('.ref-page .ctl-card.is-held');
+        expect(held?.textContent).toContain('The marsh');
+        expect(held?.querySelector('button')?.textContent).toBe('Reveal');
+        expect(r.text()).not.toContain('Poison');
+    });
+
+    it('REFMAN-29: at the most hidden setting the held-back one has no card', () => {
+        const r = open('found');
+        expect(r.container.querySelectorAll('.ref-page .ctl-card')).toHaveLength(1);
     });
 
     it('REFMAN-36: the Controls page keeps margins small enough for the labelled pad on an iPad', () => {

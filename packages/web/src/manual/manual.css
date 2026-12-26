@@ -441,3 +441,24 @@
     font: 600 12px var(--font-heading);
     color: var(--paper-muted);
 }
+
+/* the Controls page's text with no button: a folded card each under the pad (REFMAN-29) */
+.ctl-card {
+    padding: 10px 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.ctl-card summary {
+    cursor: pointer;
+    font: 600 17px var(--font-heading);
+    letter-spacing: 0.04em;
+}
+
+.ctl-card p {
+    margin: 6px 0 0;
+}
+
+.ctl-card.is-held {
+    color: var(--paper-muted);
+}

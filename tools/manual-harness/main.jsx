@@ -190,6 +190,18 @@ const pack = packData({
                         { label: 'Guard', detail: 'Hold to raise the shield', buttons: ['R1'] },
                     ],
                 },
+                {
+                    id: 'hearts',
+                    title: 'Hearts',
+                    summary: 'Spent on the sub-weapon; small ones give one, large ones five.',
+                },
+                {
+                    id: 'poison',
+                    title: 'Poison',
+                    summary: 'Drains your life slowly until it wears off.',
+                    area: 'The marsh',
+                    revealWhen: { flag: 'cellar' },
+                },
             ],
         },
     ],

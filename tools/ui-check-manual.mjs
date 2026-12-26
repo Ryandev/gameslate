@@ -227,7 +227,16 @@ const KIND_CHECKS = {
             `REFMAN-28: ${where} names the held-back person`,
         );
     },
-    controls({ m, where, width }, ok) {
+    controls({ m, save, where, width }, ok) {
+        ok(m.ctl === 2, `REFMAN-29: ${where} has ${m.ctl} text cards under the pad, not 2`);
+        ok(
+            m.ctlHeld === (save === 'new' ? 1 : 0),
+            `REFMAN-29: ${where} has ${m.ctlHeld} held-back text cards`,
+        );
+        ok(
+            save === 'full' || !m.text.includes('Poison'),
+            `REFMAN-29: ${where} names the held-back text`,
+        );
         /* REFMAN-36: the iPad's page is wide enough for the labelled pad (696 px), a phone's draws it narrow */
         ok(
             m.lines > 0 === width >= 700,
@@ -322,6 +331,8 @@ async function pageChecks(page, ctx, ok) {
                     obstacles: pageEl.querySelectorAll('.obstacle-card').length,
                     obstaclesHeld: pageEl.querySelectorAll('.obstacle-card.is-held').length,
                     open: pageEl.querySelectorAll('.obstacle-card .move-cast').length,
+                    ctl: pageEl.querySelectorAll('.ctl-card').length,
+                    ctlHeld: pageEl.querySelectorAll('.ctl-card.is-held').length,
                     lines: pageEl.querySelectorAll('.pad-figure [data-line]').length,
                     pageWidth: pageEl.clientWidth,
                     pageHeight: pageEl.scrollHeight,
