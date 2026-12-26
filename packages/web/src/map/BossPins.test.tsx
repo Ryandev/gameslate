@@ -184,19 +184,17 @@ describe('MAP-366: a live boss and its pin say the name once', () => {
             />,
         );
         expect(container.querySelector('.map-landmark.is-boss-fought')).not.toBeNull();
-        expect(
-            rule('.map-stage.is-detail-zoom .map-landmark.is-boss-fought .landmark-tag'),
-        ).toMatch(/display:\s*none/);
+        expect(rule('.map-landmark.is-boss-fought .landmark-tag')).toMatch(/display:\s*none/);
         expect(rule('.map-landmark.is-boss-fought .landmark-token')).toMatch(/opacity/);
     });
 
-    /* The pin gives its name up only where the live boss's own name is drawn: enemy names wait
-     * for the detail zoom (styles.css, `.map-stage:not(.is-detail-zoom) … kind-enemy`). */
+    /* The live boss's name is drawn at every zoom (MAP-374), so the pin's never is. */
     describe.each([
-        ['at the opening zoom, where live names are not drawn', '', false],
-        ['at the detail zoom, where live names are drawn', 'is-detail-zoom', true],
-    ])('%s', (_where, zoomClass, liveNameDrawn) => {
-        it('names the boss once: the pin keeps its name unless the live name shows', () => {
+        ['at the opening zoom', ''],
+        ['at the detail zoom', 'is-detail-zoom'],
+    ])('%s', (_where, zoomClass) => {
+        const liveNameDrawn = true;
+        it('names the boss once: the live boss’s name shows and the pin’s does not', () => {
             const style = document.createElement('style');
             style.textContent = css;
             document.head.appendChild(style);
@@ -237,5 +235,59 @@ describe('MAP-366: a live boss and its pin say the name once', () => {
                 style.remove();
             }
         });
+    });
+});
+
+describe('MAP-374: a live boss is drawn at the boss pin’s size and keeps its name', () => {
+    const drawn = (actor: PlacedActor, zoomClass: string, tokenUrl: string | null = null) => {
+        const style = document.createElement('style');
+        style.textContent = css;
+        document.head.appendChild(style);
+        const { container } = render(
+            <div className={`map-stage ${zoomClass}`}>
+                <LiveActorPin
+                    actor={actor}
+                    kind="enemy"
+                    view={view}
+                    tokenUrl={tokenUrl}
+                    onOpen={() => undefined}
+                />
+            </div>,
+        );
+        const tag = container.querySelector('.landmark-tag');
+        const token = container.querySelector('.landmark-token');
+        guardNotNull(tag, 'the name is drawn');
+        guardNotNull(token, 'the token is drawn');
+        const out = {
+            nameShown: window.getComputedStyle(tag).display !== 'none',
+            tokenClass: token.className,
+        };
+        style.remove();
+        return out;
+    };
+
+    it.each(['', 'is-detail-zoom'])('a boss keeps its name at zoom “%s”', zoom => {
+        expect(drawn(live(), zoom).nameShown).toBe(true);
+    });
+
+    it('an ordinary enemy’s name still waits for the detail zoom', () => {
+        expect(drawn(live({ boss: undefined }), '').nameShown).toBe(false);
+        expect(drawn(live({ boss: undefined }), 'is-detail-zoom').nameShown).toBe(true);
+    });
+
+    it.each([null, 'token.png'])(
+        'a boss’s token (picture %s) wears the boss pin’s size class',
+        url => {
+            expect(drawn(live(), '', url).tokenClass).toContain('is-boss-ring');
+            expect(drawn(live({ boss: undefined }), '', url).tokenClass).not.toContain(
+                'is-boss-ring',
+            );
+        },
+    );
+
+    it('a boss named “?” reads as any “?” enemy: no boss size, its name waits', () => {
+        const held = live({ label: '?' });
+        expect(drawn(held, '').tokenClass).not.toContain('is-boss-ring');
+        expect(drawn(held, '').nameShown).toBe(false);
     });
 });

@@ -581,10 +581,14 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-366** While a live boss on the Map has the pin's name (every word of its name is among
   the pin's words, whole words only: "Slogra" and "Gaibon" on the pin "Slogra and Gaibon", not
   "Death" on "Deathstroke"), or, with another name, stands within 30 map units of it, the pin
-  steps back: its token is faint, and its name isn't drawn where the live bosses' names are
-  (the detail zoom, the one rule the enemy names follow), so the name shows once, on the live
-  boss. Where those names aren't drawn (the opening zoom) the pin keeps its name, so a fight
-  never names nobody. It all comes back when the boss is gone. _(#600)_
+  steps back: its token is faint and its name isn't drawn, at every zoom, for the live boss's
+  own name is drawn at every zoom (MAP-374), so the name shows once, on the live boss. It all
+  comes back when the boss is gone. _(#600; #568 item 7)_
+- **MAP-374** A live enemy the game marks as a boss, whose name isn't given as "?", is drawn at
+  the boss pin's size (MAP-364) and keeps its name at the opening zoom, where an ordinary live
+  enemy's name waits for the detail zoom. Nothing else about it changes, and an ordinary enemy is
+  as before. A boss whose name is "?" is drawn as any "?" enemy (MAP-302: nothing in the markup
+  may say it is a boss). _(#568 item 7: "Queen Gohma is the same small circle as a Skulltula")_
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_

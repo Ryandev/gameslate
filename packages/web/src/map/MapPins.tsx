@@ -115,6 +115,17 @@ const LIVE_ACTOR = {
     enemy: { className: 'kind-enemy is-live-enemy', ring: 'is-enemy-ring', title: 'Live' },
 } as const;
 
+/* A live boss wears the boss pin's ring and size (MAP-374). One named "?" is drawn as any "?"
+ * enemy: nothing in the markup may say it is a boss (MAP-302). */
+function liveBossLook(kind: 'npc' | 'enemy', actor: PlacedActor, ring: string) {
+    const isBoss = kind === 'enemy' && actor.boss === true && actor.label !== '?';
+    return {
+        isBoss,
+        ring: isBoss ? 'is-boss-ring' : ring,
+        glyphRole: isBoss ? ('boss' as const) : kind,
+    };
+}
+
 /** An NPC or enemy at its live position; enemies with a heading show which way they face. */
 export function LiveActorPin(props: {
     actor: PlacedActor;
@@ -136,11 +147,12 @@ export function LiveActorPin(props: {
     const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
     /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
     const fill = kind === 'enemy' ? barFill(actor.health) : null;
+    const { isBoss, ring, glyphRole } = liveBossLook(kind, actor, look.ring);
     return (
         <>
             <button
                 type="button"
-                className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}`}
+                className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}`}
                 style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
                 title={`${actor.label} (${look.title})`}
                 onClick={e =>
@@ -155,7 +167,7 @@ export function LiveActorPin(props: {
                 }
             >
                 {tokenUrl ? (
-                    <span className={`landmark-token ${look.ring}`}>
+                    <span className={`landmark-token ${ring}`}>
                         {showFacing && (
                             <span
                                 className="token-facing-ring"
@@ -165,10 +177,7 @@ export function LiveActorPin(props: {
                         <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
                     </span>
                 ) : (
-                    <GlyphToken
-                        glyph={kind === 'npc' ? 'npc' : 'enemy'}
-                        role={kind === 'npc' ? 'npc' : 'enemy'}
-                    >
+                    <GlyphToken glyph={kind === 'npc' ? 'npc' : 'enemy'} role={glyphRole}>
                         {showFacing && (
                             <span
                                 className="token-facing-ring"
