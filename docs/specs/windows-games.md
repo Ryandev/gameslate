@@ -48,15 +48,17 @@ what waits is in italics, with why.
   tester's README. `tests/windows-first-entry.test.ts` fails the first time an entry is added
   with those words still in place, so the words and the first entry go in one change.
 - **WINGAME-23** The steps for adding an entry are these, in this order, and a reviewer records
-  each answer in the entry's `checked.source`:
+  each answer in the entry (`antiCheat`, `loadsSteamClient`, and a short `checked.source`):
   1. Read the plugin's pinned manifest: the build is named `*.exe` (WINGAME-21), has no game code
      beside it, and its build id is the one in the entry.
-  2. Run the developer build (WINGAME-20) on Windows with the exact exe and the plugin folder.
-  3. Record whether the program loads Steam's client library (`steamclient64.dll`, as
-     `steam_api64.dll` does when the game is started by Steam): if it does, that library's
-     private memory (the player's Steam session) is readable through the same handle, so the entry
-     says so and `review-security` decides before it is listed.
-  4. Record the anti-cheat finding (only `none` is listed, WINGAME-03).
+  2. Record the anti-cheat finding, before the program is run by anything of ours (only `none`
+     is listed, WINGAME-03): an open handle on a game with anti-cheat can get a player banned.
+  3. Run the developer build (WINGAME-20) on Windows with the exact exe and the plugin folder.
+  4. Record whether the program loads Steam's client library (`steamclient64.dll`, as
+     `steam_api64.dll` does when the game is started by Steam), in the entry's
+     `loadsSteamClient`: if it does, that library's private memory (the player's Steam session)
+     is readable through the same handle, and `review-security` decides before it is listed.
+     `checked.source` is a short line on where the answers came from, not where they go.
   5. Change the site's front page, the README and the tester's README so none says "read on Linux
      only" (WINGAME-22).
   `tests/windows-first-entry.test.ts` holds that these steps are in this file, in this order.

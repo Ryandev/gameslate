@@ -32,8 +32,13 @@ export const WindowsProgramSchema = z
         /** what was found about anti-cheat and online play: only `none` is ever listed (an open
          * handle can get a player banned) */
         antiCheat: z.enum(['none', 'present', 'unknown']),
+        /** whether the program loads Steam's client library (`steamclient64.dll`): if it does, that
+         * library's private memory (the player's Steam session) is readable through the same handle,
+         * and `review-security` decides before it is listed (WINGAME-23) */
+        loadsSteamClient: z.boolean(),
         checked: z
             .object({
+                /** where the answers came from: a short line, the findings are fields of their own */
                 source: z.string().min(1).max(300),
                 date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date, YYYY-MM-DD'),
             })

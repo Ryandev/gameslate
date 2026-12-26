@@ -20,14 +20,22 @@ const PAGES = {
     "the Windows tester's README": () => read('deploy/windows/README-tester.md'),
 };
 
-/** The pages that still say PC ports are read on Linux only, when the list has an entry. */
+/* One sentence at a time. Stale once a game is listed: a sentence that says PC ports are read on
+ * Linux only without being about "the other PC ports" (a game on the list is read on Windows too),
+ * and the site's "no other kind of game yet". */
+const sentences = (text: string) => text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s/);
+const staleSentence = (s: string) =>
+    (/read on Linux only/i.test(s) && !/the other PC ports are read on Linux only/i.test(s)) ||
+    /no other kind of game yet/i.test(s);
+
+/** The pages that still say Windows reads no PC game, when the list has an entry. */
 export function stalePages(
     list: readonly WindowsProgram[],
     pages: Record<string, () => string> = PAGES,
 ): string[] {
     if (list.length === 0) return [];
     return Object.entries(pages)
-        .filter(([, text]) => /read on Linux only/i.test(text().replace(/\s+/g, ' ')))
+        .filter(([, text]) => sentences(text()).some(staleSentence))
         .map(([name]) => name);
 }
 
@@ -40,15 +48,26 @@ const madeUp = WindowsProgramSchema.parse({
     sha256: 'b'.repeat(64),
     liveCodeSha256: 'c'.repeat(64),
     antiCheat: 'none',
+    loadsSteamClient: false,
     checked: { source: 'made up', date: '2026-12-26' },
 });
 
 describe('WINGAME-22: the first list entry comes with the words that say Windows reads PC games', () => {
-    it('WINGAME-22: with a made-up entry, a page that says "read on Linux only" is found', () => {
-        expect(stalePages([madeUp], { page: () => 'the ports are read on Linux only.' })).toEqual([
-            'page',
-        ]);
-        expect(stalePages([madeUp], { page: () => 'Windows reads this game too.' })).toEqual([]);
+    /* fixed sample text, so the check keeps its teeth whatever the real pages say */
+    it.each([
+        'the ports are read on Linux only.',
+        'Ship of Harkinian (and Majora’s Mask) and the other PC ports don’t work on Windows yet: they are read on   Linux only.',
+        'On Windows it reads PlayStation games, and no other kind of game yet: the PC ports are read on Linux only.',
+        'It reads PlayStation games in RetroArch, and no other kind of game yet.',
+    ])('WINGAME-22: with a made-up entry, the sentence "%s" is found', text => {
+        expect(stalePages([madeUp], { page: () => `Hello. ${text} Bye.` })).toEqual(['page']);
+    });
+
+    it.each([
+        'Windows reads this game too.',
+        'Ship of Harkinian is read on Windows; the other PC ports are read on Linux only.',
+    ])('WINGAME-22: with a made-up entry, the true sentence "%s" is let through', text => {
+        expect(stalePages([madeUp], { page: () => text })).toEqual([]);
     });
 
     it('WINGAME-22: with an empty list nothing is stale, however the pages read', () => {
@@ -57,12 +76,6 @@ describe('WINGAME-22: the first list entry comes with the words that say Windows
 
     it('WINGAME-22: the shipped list, as it is now, leaves none of the real pages saying it', () => {
         expect(stalePages(WINDOWS_PROGRAMS)).toEqual([]);
-    });
-
-    it('WINGAME-22: the real pages still say it today, so the check above has teeth when an entry arrives', () => {
-        const saying = stalePages([madeUp]);
-        expect(saying).toContain('the README');
-        expect(saying).toContain("the Windows tester's README");
     });
 });
 
@@ -73,13 +86,15 @@ describe('WINGAME-23: the steps for adding an entry', () => {
         spec.indexOf('## Exactly this build'),
     );
 
-    it('WINGAME-23: record whether the program loads Steam’s client library, after the developer-build run and before anti-cheat', () => {
+    it('WINGAME-23: the anti-cheat finding comes before the program is run by the developer build, and the Steam library after it', () => {
         const at = (needle: string) => steps.indexOf(needle);
         expect(at('named `*.exe`')).toBeGreaterThan(0);
-        expect(at('developer build')).toBeGreaterThan(at('named `*.exe`'));
+        expect(at('anti-cheat')).toBeGreaterThan(at('named `*.exe`'));
+        expect(at('developer build')).toBeGreaterThan(at('anti-cheat'));
         expect(at("Steam's client library")).toBeGreaterThan(at('developer build'));
         expect(at('steamclient64.dll')).toBeGreaterThan(0);
-        expect(at('anti-cheat')).toBeGreaterThan(at("Steam's client library"));
-        expect(at('read on Linux')).toBeGreaterThan(at('anti-cheat'));
+        const field = steps.indexOf('`loadsSteamClient`: if it does');
+        expect(field).toBeGreaterThan(at("Steam's client library"));
+        expect(at('read on Linux')).toBeGreaterThan(field);
     });
 });

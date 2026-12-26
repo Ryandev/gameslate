@@ -45,6 +45,7 @@ const entry = (changes: Partial<WindowsProgram> = {}): WindowsProgram =>
         liveCodeSha256: HASH('a'),
         wasmSha256: [HASH('b')],
         antiCheat: 'none',
+        loadsSteamClient: false,
         checked: { source: 'the maintainer, by hand', date: '2026-12-26' },
         ...changes,
     });
@@ -212,6 +213,15 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
 
     it.each(['present', 'unknown'] as const)('WINGAME-03: antiCheat %s is refused', antiCheat => {
         expect(problems([entry({ antiCheat })]).join()).toMatch(/antiCheat: none/);
+    });
+
+    it('WINGAME-23: an entry that doesn’t say whether the program loads Steam’s client library is not valid', () => {
+        const { loadsSteamClient: _said, ...without } = entry();
+        expect(WindowsProgramSchema.safeParse(without).success).toBe(false);
+        expect(WindowsProgramSchema.safeParse({ ...without, loadsSteamClient: 'no' }).success).toBe(
+            false,
+        );
+        expect(entry({ loadsSteamClient: true }).loadsSteamClient).toBe(true);
     });
 
     it('WINGAME-01: a pinned release whose live code or WebAssembly differs from the reviewed one is refused', () => {
