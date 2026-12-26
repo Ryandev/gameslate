@@ -66,8 +66,13 @@ export function olderMapsProblem({ plugin, maps }: MapsBuiltResponse): string | 
         case 'unbuildable':
             return `This game's maps were built with ${code.builtWith ? `${code.builtWith.name} ${code.builtWith.version}` : 'an older version'}; the installed ${plugin.name} ${plugin.version} can't rebuild them.`;
         case 'older':
-            return `${olderOnMap(code.builtWith, plugin)}${maps.state === 'built' && maps.lastBuildFailed === true ? ` ${LAST_BUILD_FAILED}` : ''}`;
+            return olderOnMap(code.builtWith, plugin) + failedSuffix(maps);
     }
+}
+
+/** The cog's sentence after the line, when the PC says the last build failed (MAP-455). */
+function failedSuffix(maps: MapsBuilt): string {
+    return maps.state === 'built' && maps.lastBuildFailed === true ? ` ${LAST_BUILD_FAILED}` : '';
 }
 
 function olderOnMap(builtWith: MapsBuilder | null, plugin: MapsBuilder): string {

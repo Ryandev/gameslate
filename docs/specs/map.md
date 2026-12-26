@@ -1345,6 +1345,6 @@ Nothing is read from a game or a plugin.
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
 - **MAP-455** When the Map says a game's maps were built by other asset code (MAP-17) and the PC
-  also says the last rebuild failed, the line ends with the cog's sentence, "The last build
+  also says the last build failed, the line ends with the cog's sentence, "The last build
   failed." Nothing is added when the last build did not fail, or where MAP-17 says nothing
   (current maps, none built) or says no rebuild is possible. _(#505)_
