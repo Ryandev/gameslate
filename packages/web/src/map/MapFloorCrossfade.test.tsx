@@ -97,7 +97,7 @@ describe('MapPanel crossfades between floors', () => {
         await settle(0);
         expect(r.container.querySelector('.map-floor-layer.is-leaving')).not.toBeNull();
         const tags = [...r.container.querySelectorAll('.map-floor-exit')];
-        expect(tags.map(t => t.getAttribute('aria-label'))).toEqual(['Down to Floor 1']);
+        expect(tags.map(t => t.getAttribute('aria-label'))).toEqual(['To Floor 1']);
         expect(tags.every(t => t.closest('.map-floor-layer') === null)).toBe(true);
     });
 });
