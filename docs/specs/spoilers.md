@@ -171,6 +171,18 @@ the app would otherwise draw.
   has the card's "?" row with a Reveal for that line (SPOILERS-24), under its own key. A pack's
   `holdsRevealWhen` on a pin rule is checked for the ids it names like any condition. _(#520: the
   plugin drew a second pin in an opened chest's place)_
+- **SPOILERS-47** A "?" row in a list (`UnseenRow`: "Not seen yet" with its "?" and Reveal) stands on
+  a dark plate on a game's gold page too, never straight on the gold: its words and its "?" read at
+  4.5:1 or better against what is behind them, on every game's page, including a row that is also
+  a card (a chapter under "Still ahead" on Missions). _(#568 item 1: on Ship of Harkinian's gold
+  Missions page the ten rows were pale on gold, a column of blank bars)_
+- **SPOILERS-50** Placing a "?" row under its place adds no heading a level would not draw: level 1
+  draws no "?" row, level 3 names every row, and level 2 places a row only under a place it
+  already names (the test that names a row's heading, SPOILERS-07). _(#655 item 1)_
+- **SPOILERS-51** A placed "?" row keeps its Reveal and its key (`row:<set>/<entry>`), so a reveal a
+  device saved before the move still applies. _(#655)_
+- **SPOILERS-52** A "?" row in a place the level keeps back (SPOILERS-07) is never placed under that
+  place's name, however the row is drawn. _(#655)_
 - **SPOILERS-20** A pin can carry a `storyLayer` (a pack's name for a stretch of the story, such
   as who stands where before and after an event), and a pin rule can match it
   (`match.storyLayer`), so a pack hides another layer's pins with `hiddenWhen` on its live read of

@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { builderCount } from './builder-worker.js';
 import { rest, restMs, runAssetJob, type AssetBuilder } from './job.js';
+import { restPacer } from './job-rest.js';
 
 let quickJs: QuickJSWASMModule;
 beforeAll(async () => {
@@ -60,6 +61,31 @@ describe('the rests of a gentle build', () => {
     });
 });
 
+/* MAP-322: the rest a part owes is paid in short rests, the rest owed carried on */
+describe('the pacing of a gentle build’s rests', () => {
+    const CAP_MS = 5_000;
+
+    it('MAP-322: after a part of three minutes the rest is the cap, not three minutes', () => {
+        expect(restPacer(true)(5, 180_000)).toBe(CAP_MS);
+    });
+
+    it('MAP-322: the rests of a run add up to what its parts took, none past the cap, none after the last', () => {
+        const tooks = [180_000, ...Array.from({ length: 200 }, () => 40)];
+        const next = restPacer(true);
+        const rests = tooks.map((took, i) => next(tooks.length - 1 - i, took));
+        expect(Math.max(...rests)).toBeLessThanOrEqual(CAP_MS);
+        expect(rests.at(-1)).toBe(0);
+        const worked = tooks.slice(0, -1).reduce((a, b) => a + b, 0);
+        expect(rests.reduce((a, b) => a + b, 0)).toBe(worked);
+    });
+
+    it('MAP-322: an ordinary build rests not at all, a gentle one with parts under the cap as before', () => {
+        expect(restPacer(false)(3, 40)).toBe(0);
+        const next = restPacer(true);
+        expect([next(2, 40), next(1, 7), next(0, 40)]).toEqual([40, 7, 0]);
+    });
+});
+
 /* runAssetJob with a builder that takes PART_MS of the fake clock for each part */
 describe('the rests between the parts of a build (drain)', () => {
     const PART_MS = 40;
@@ -69,16 +95,21 @@ describe('the rests between the parts of a build (drain)', () => {
         buildAsset: () => '[]',
     };`;
 
-    async function parts(gentle: boolean) {
+    const parts = (gentle: boolean) => partsTaking([PART_MS, PART_MS, PART_MS], gentle);
+
+    /* one part per entry, each taking that long of the fake clock */
+    async function partsTaking(tooks: number[], gentle = true) {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-rest-'));
         try {
             const input = path.join(dir, 'input.bin');
             fs.writeFileSync(input, 'x');
             const starts: number[] = [];
+            const ids = tooks.map((_t, i) => `p${i}`);
+            const guest = GUEST.replace("['a', 'b', 'c']", JSON.stringify(ids));
             const spawn = (): AssetBuilder => ({
                 build: async id => {
                     starts.push(performance.now());
-                    await new Promise(r => setTimeout(r, PART_MS));
+                    await new Promise(r => setTimeout(r, tooks[ids.indexOf(id)] ?? PART_MS));
                     return {
                         outputs: [
                             { kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } },
@@ -97,7 +128,7 @@ describe('the rests between the parts of a build (drain)', () => {
                     assetCode: { pluginId: 'p', name: 'P', version: '1', sha256: 'c'.repeat(64) },
                     pinCategories: [],
                     gameId: 'g',
-                    code: GUEST,
+                    code: guest,
                     inputs: [input],
                     pick: 'files',
                     outDir: path.join(dir, 'out'),
@@ -120,6 +151,16 @@ describe('the rests between the parts of a build (drain)', () => {
         /* a part, then its rest, before the next; and nothing after the last */
         expect(starts.map(t => t - first)).toEqual([0, 2 * PART_MS, 4 * PART_MS]);
         expect(endedAt - first).toBe(5 * PART_MS);
+    });
+
+    it('MAP-322: after one part of three minutes the next starts a rest of the cap later, not three minutes', async () => {
+        const { starts } = await partsTaking([180_000, 40, 40]);
+        const first = starts[0] ?? NaN;
+        expect(starts.map(t => t - first)).toEqual([
+            0,
+            180_000 + 5_000,
+            180_000 + 5_000 + 40 + 5_000,
+        ]);
     });
 
     it('MAP-86: an ordinary build does not rest', async () => {

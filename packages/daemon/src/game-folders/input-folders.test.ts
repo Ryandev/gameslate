@@ -31,7 +31,7 @@ const touch = (dir: string, ...files: string[]) => {
 const rel = (dir: string, files: string[]) => files.map(f => path.relative(dir, f));
 
 describe('a * folder part (FILES-24)', () => {
-    it('FILES-24: reaches each plainly-named folder one level in, and only the files named', () => {
+    it('FILES-24: reaches each folder one level in whose name FILES-27 takes, and only the files named', () => {
         const dir = path.join(home, 'content');
         touch(
             dir,
@@ -44,14 +44,11 @@ describe('a * folder part (FILES-24)', () => {
             '.hidden/disc.gdi',
             'Odd Name/disc.gdi',
         );
-        /* a folder whose name no pattern could write (a space) is left out, a hidden one too */
+        /* a hidden folder is left out; a name with a space is reached (FILES-27) */
         expect(rel(dir, folderInputs(dir, ['*/*.gdi', '*/*.bin']))).toEqual([
-            path.join('Sonic_B', 'disc.gdi'),
-        ]);
-        touch(dir, 'Sonic_A/disc.gdi', 'Sonic_A/track03.bin');
-        expect(rel(dir, folderInputs(dir, ['*/*.gdi', '*/*.bin']))).toEqual([
-            path.join('Sonic_A', 'disc.gdi'),
-            path.join('Sonic_A', 'track03.bin'),
+            path.join('Odd Name', 'disc.gdi'),
+            path.join('Sonic Adventure', 'disc.gdi'),
+            path.join('Sonic Adventure', 'track03.bin'),
             path.join('Sonic_B', 'disc.gdi'),
         ]);
     });
@@ -62,6 +59,80 @@ describe('a * folder part (FILES-24)', () => {
         expect(rel(dir, folderInputs(dir, ['*/*.o2r', 'mods/*.o2r']))).toEqual([
             path.join('g1', 'a.o2r'),
             path.join('mods', 'a.o2r'),
+        ]);
+    });
+});
+
+describe('a disc folder named for its release (FILES-27, FILES-28)', () => {
+    it('FILES-27: "Sonic Adventure (USA)/disc.gdi" and its tracks are handed over', () => {
+        const dir = path.join(home, 'content');
+        touch(
+            dir,
+            'Sonic Adventure (USA)/disc.gdi',
+            'Sonic Adventure (USA)/track01.bin',
+            'Sonic Adventure (USA)/track02.raw',
+            "Director's Cut [Rev A], 1 & 2! +/disc.gdi",
+            'Pokémon Ünï/disc.gdi',
+        );
+        expect(rel(dir, folderInputs(dir, ['*/*.gdi', '*/*.bin']))).toEqual([
+            "Director's Cut [Rev A], 1 & 2! +/disc.gdi",
+            'Pokémon Ünï/disc.gdi',
+            'Sonic Adventure (USA)/disc.gdi',
+            'Sonic Adventure (USA)/track01.bin',
+        ]);
+    });
+
+    it('FILES-27: hidden, system-looking and odd-named folders are still left out', () => {
+        const dir = path.join(home, 'content');
+        const bad = [
+            '.hidden',
+            '-dash',
+            'with\nnewline',
+            'bidi‮evil',
+            'zero​width',
+            'tab\tname',
+            'nul',
+            'NUL.x',
+            'trailing.',
+            'trailing ',
+            'tilde~1',
+            'long'.padEnd(129, 'x'),
+        ];
+        touch(dir, 'ok (1)/disc.gdi');
+        for (const name of bad) touch(dir, `${name}/disc.gdi`);
+        expect(rel(dir, folderInputs(dir, ['*/*.gdi']))).toEqual([path.join('ok (1)', 'disc.gdi')]);
+    });
+
+    it('FILES-28: a link named like a disc is not followed, nor a name that tries to leave', () => {
+        const dir = path.join(home, 'content');
+        const elsewhere = path.join(home, 'elsewhere');
+        touch(dir, 'Real Disc (USA)/disc.gdi');
+        touch(elsewhere, 'disc.gdi');
+        fs.symlinkSync(elsewhere, path.join(dir, 'Linked Disc (USA)'));
+        /* a file named like a folder is no folder; a name with ".." inside it stays one name */
+        fs.writeFileSync(path.join(dir, 'File (USA)'), '');
+        touch(dir, 'a..b (USA)/disc.gdi');
+        const files = folderInputs(dir, ['*/*.gdi']);
+        expect(rel(dir, files)).toEqual([
+            path.join('Real Disc (USA)', 'disc.gdi'),
+            path.join('a..b (USA)', 'disc.gdi'),
+        ]);
+        for (const f of files) expect(path.relative(dir, f).startsWith('..')).toBe(false);
+    });
+
+    it('FILES-28: the folder limit counts folders with spaces too', () => {
+        const dir = path.join(home, 'content');
+        for (let i = 0; i <= MAX_ANY_SUBFOLDERS; i++)
+            fs.mkdirSync(path.join(dir, `Game ${i} (USA)`), { recursive: true });
+        expect(() => folderInputs(dir, ['*/*.gdi'])).toThrow(InputLimitError);
+    });
+
+    it('FILES-28: the folder rule still leaves one out', () => {
+        const dir = path.join(home, 'content');
+        touch(dir, 'Game A (USA)/disc.gdi', 'Game B (USA)/disc.gdi');
+        const keep = (d: string) => path.basename(d) !== 'Game B (USA)';
+        expect(rel(dir, folderInputs(dir, ['*/*.gdi'], keep))).toEqual([
+            path.join('Game A (USA)', 'disc.gdi'),
         ]);
     });
 });

@@ -751,6 +751,15 @@ not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing a
 4. Number at most 15 faults, worst first, a cropped picture each. Fix the top ones, then the next.
 5. Have a fresh agent read the fixes: that day every such read found a real fault in one.
 
+What made its pictures wrong on 2026-12-26:
+- **Between saves, restart your daemon with no saved state,** not only the browser: it tells a new page
+  which places were entered, so an exit was named by the save before.
+- **Tap the boss itself, at the start of its fight and in the middle.** Its pin's card and its own
+  differ, and a tap on the boss opened the pin's.
+- **A before and after sheet is cut from the build being released,** never from an earlier set. Have the
+  script refuse an identical pair and an after from another build: five of eight pairs were stale.
+- **Check something that moves** before calling a picture current: the same memory can sit under an old one.
+
 **Before filing a fault in a shared tool or test,** read the newest template and `main`'s history: it
 may be fixed there and only need a sync.
 

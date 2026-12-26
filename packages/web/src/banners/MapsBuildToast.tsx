@@ -18,7 +18,12 @@ export function MapsBuildToast({ job }: { job: JobStatus | null }) {
     if (!job) return null;
     if (job.state === 'running') {
         if (job.total === 0) return null;
-        const text = `Building maps: ${job.done} of ${job.total}`;
+        const count = `${job.done} of ${job.total}`;
+        /* MAP-320: a gentle build says so, and that it is resting between parts */
+        const text = job.gentle
+            ? `Building slowly while you play: ${count}`
+            : `Building maps: ${count}`;
+        const shown = job.gentle && job.resting ? `${text} · resting` : text;
         return (
             <div
                 className="maps-build-toast"
@@ -26,7 +31,7 @@ export function MapsBuildToast({ job }: { job: JobStatus | null }) {
                 data-done={job.done}
                 data-total={job.total}
             >
-                <p>{text}</p>
+                <p>{shown}</p>
                 <div
                     className="map-build-bar"
                     role="progressbar"

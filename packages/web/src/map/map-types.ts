@@ -35,8 +35,12 @@ export interface MapOptions {
     showWalkedTrail: boolean;
     /** the bars under a hurt enemy and the boss bars (MAP-194; absent: on) */
     showHealthBars?: boolean;
-    /** the Map's level bar (MAP-195; absent: on) */
+    /** the Map's level bar (MAP-195, MAP-360; absent: off) */
     showLevelBar?: boolean;
+    /** the player turned the level bar on or off themselves, so a saved `showLevelBar` is a choice, not a default saved beside another switch (MAP-361) */
+    levelBarChosen?: boolean;
+    /** the tags at each way to another floor (MAP-312, MAP-316; absent: on) */
+    showFloorExits?: boolean;
     /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
     showPlaceNames?: boolean;
     /** Pins group into count bubbles below this zoom (1: never). */
@@ -107,6 +111,8 @@ export interface MapPanelProps {
     roomId?: number;
     yCoord?: number;
     gameState: GameState | null;
+    /** whether the game's enemies carry health, learned from every state (MAP-344, MAP-376) */
+    givesHealth: boolean;
     /** the pack's catalogue, to resolve a floor's `revealWhen` as a counter's is (SPOILERS-40) */
     catalogue?: Catalogue;
     manualDoneForGame: Set<string>;
@@ -134,6 +140,14 @@ export interface MapPanelProps {
     onToggleOptions: () => void;
     /** the place shown, named in the map's corner */
     place: Place;
+    /** MAP-310: set while the map shows a place the player isn't in: where they are, and the way back */
+    viewing?: { hereName: string; onFollow: () => void; layerId?: string };
+    /** MAP-311: `now` is kept as whether Follow is on (while the player's own place shows); `resume`, when set on arrival, turns it on once */
+    followMemo?: {
+        now: { current: boolean };
+        resume: { current: boolean };
+        layer: { current: string | null };
+    };
     spotlight?: { target: SpotlightTarget | null; seq: number } | null;
     activeTrail?: { trail: MapTrail | null; seq: number } | null;
     nudgeCard?: NudgeCardState | null;

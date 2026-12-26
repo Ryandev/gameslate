@@ -47,6 +47,11 @@ describe('saved preferences', () => {
         },
     );
 
+    it('MAP-316: "Ways to other floors" starts on, and a saved choice is kept', () => {
+        expect(mapOptionsFromSaved({}).showFloorExits).toBe(true);
+        expect(mapOptionsFromSaved({ showFloorExits: false }).showFloorExits).toBe(false);
+    });
+
     it('falls back to the Map for an unknown saved panel', () => {
         expect(activePanelFromSaved('chat')).toBe('chat');
         expect(activePanelFromSaved('quests')).toBe('map');

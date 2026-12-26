@@ -1,6 +1,6 @@
 {
   "name": "@gameslate/sdk",
-  "version": "0.37.0",
+  "version": "0.41.0",
   "description": "Build plugins for GameSlate, the second-screen companion for PC games: the plugin contract, game-state and catalogue schemas, and the plugin builder.",
   "license": "MIT",
   "type": "module",
@@ -23,7 +23,8 @@
       "types": "./build/init-plugin.d.mts",
       "default": "./build/init-plugin.mjs"
     },
-    "./assets-core": "./src/host/assets-core.ts"
+    "./assets-core": "./src/host/assets-core.ts",
+    "./testing": "./src/plugin-testing/index.ts"
   },
   "bin": {
     "gameslate-plugin": "./bin/gameslate-plugin.mjs"
@@ -62,6 +63,10 @@
       "./assets-core": {
         "types": "./lib/host/assets-core.d.ts",
         "default": "./lib/host/assets-core.js"
+      },
+      "./testing": {
+        "types": "./lib/plugin-testing/index.d.ts",
+        "default": "./lib/plugin-testing/index.js"
       }
     }
   },

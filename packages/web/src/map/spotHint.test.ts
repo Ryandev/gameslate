@@ -50,26 +50,45 @@ describe('buildSpotHint', () => {
         const opened = ctx({ gameState: state({ flags: { opened: true } }), pinCategories: doors });
         expect(buildSpotHint(opened, door).tier1).toBe('Needs the Blue Keycard.');
         const bare = buildSpotHint(opened, pin('door', { ...door, context: undefined }));
-        expect(bare.tier1).toBe(
-            'door is opened in your live game progress. Mark route to go back to it.',
-        );
+        expect(bare.tier1).toBe('Opened.');
         /* a category that is no place keeps the done line, in its category's word (#144), and
          * its context follows (MAP-192) */
         expect(buildSpotHint(ctx({ gameState: opened.gameState }), door).tier1).toBe(
-            'door is already opened in your live game progress. Needs the Blue Keycard.',
+            'Opened. Needs the Blue Keycard.',
         );
+    });
+
+    it('MAP-305: the done line names the tick, never says the pin was "opened" or "collected"', () => {
+        const potion = pin('potion', { category: 'potions', collectedBy: { has: 'bow' } });
+        const state1 = state({ inventory: ['bow'] });
+        for (const word of ['Opened', 'Collected', 'Activated', 'Unlocked'] as const) {
+            const cats = [
+                { id: 'potions', label: 'Potions', shownByDefault: true, doneWord: word },
+            ];
+            const got = buildSpotHint(ctx({ gameState: state1, pinCategories: cats }), potion);
+            expect(got.tier1).toBe(`${word}.`);
+            const holding = buildSpotHint(
+                ctx({ gameState: state1, pinCategories: cats }),
+                pin('potion', {
+                    category: 'potions',
+                    collectedBy: { has: 'bow' },
+                    holds: 'Tonic.',
+                }),
+            );
+            expect(holding.tier1).toBe(`${word}. Tonic.`);
+        }
     });
 
     it('MAP-192: the card of a pin the game ticked says what it held, after that it is done', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' }, context: 'Holds Tonic.' });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);
-        expect(got.tier1).toBe('chest is already opened in your live game progress. Holds Tonic.');
+        expect(got.tier1).toBe('Opened. Holds Tonic.');
         /* context the level kept back is not on the pin it is handed */
         const held = buildSpotHint(
             ctx({ gameState: state({ inventory: ['bow'] }) }),
             pin('chest', { collectedBy: { has: 'bow' } }),
         );
-        expect(held.tier1).toBe('chest is already opened in your live game progress.');
+        expect(held.tier1).toBe('Opened.');
     });
 
     it("SPOILERS-45: the card says a pin's context and then its holds line", () => {
@@ -82,7 +101,7 @@ describe('buildSpotHint', () => {
         );
         const found = pin('chest', { ...sealed, collectedBy: { has: 'bow' } });
         expect(buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), found).tier1).toBe(
-            'chest is already opened in your live game progress. Read 600 / 1000 A.D. as the two eras. Holds Tonic.',
+            'Opened. Read 600 / 1000 A.D. as the two eras. Holds Tonic.',
         );
         const onlyHolds = pin('chest', { holds: 'Holds Tonic.' });
         expect(buildSpotHint(ctx(), onlyHolds).tier1).toBe('Holds Tonic.');
@@ -91,7 +110,7 @@ describe('buildSpotHint', () => {
     it('says a collected or hand-marked pin is done before anything else', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' } });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);
-        expect(got.tier1).toBe('chest is already opened in your live game progress.');
+        expect(got.tier1).toBe('Opened.');
         const marked = buildSpotHint(
             ctx({ manualDoneForGame: new Set(['temple:chest']) }),
             pin('chest'),
@@ -137,10 +156,15 @@ describe('buildSpotHint', () => {
                 doneWord: 'Collected' as const,
             },
         ];
-        expect(buildSpotHint(ctx({ pinCategories: categories }), emblem).tier1).toMatch(
-            /Mark as done once collected,/,
+        /* the stock line names no done word (MAP-354); the word is the tick's, once the game sets it */
+        const ticked = state({ flags: { e1: true } });
+        expect(
+            buildSpotHint(ctx({ gameState: ticked, pinCategories: categories }), emblem).tier1,
+        ).toBe('Collected.');
+        expect(buildSpotHint(ctx({ gameState: ticked }), emblem).tier1).toBe('Opened.');
+        expect(buildSpotHint(ctx({ pinCategories: categories }), emblem).tier1).toBe(
+            'In Forest Temple.',
         );
-        expect(buildSpotHint(ctx(), emblem).tier1).toMatch(/Mark as done once opened,/);
     });
 
     it("MAP-103: the done sentence uses the pin's category's word", () => {
@@ -152,7 +176,7 @@ describe('buildSpotHint', () => {
             ctx({ gameState: state({ inventory: ['bow'] }), pinCategories: categories }),
             boss,
         );
-        expect(got.tier1).toBe('boss is already beaten in your live game progress.');
+        expect(got.tier1).toBe('Beaten.');
     });
 
     it("MAP-103: a person's or enemy's own text wins over the stock line, which stays without one", () => {
@@ -165,6 +189,34 @@ describe('buildSpotHint', () => {
         expect(buildSpotHint(ctx({ checkNotes }), pin('sage', { kind: 'npc' })).tier1).toMatch(
             /^Needs: Bow/,
         );
+    });
+
+    it('MAP-354: the stock line of an enemy or a person says what and where, not what to tap', () => {
+        const enemy = buildSpotHint(ctx(), pin('x', { kind: 'enemy', label: 'Odolwa' })).tier1;
+        const npc = buildSpotHint(ctx(), pin('y', { kind: 'npc', label: 'Postman' })).tier1;
+        expect(enemy).toBe('Enemy in Forest Temple.');
+        expect(npc).toBe('NPC in Forest Temple.');
+        const away = ctx({ locName: undefined });
+        expect(buildSpotHint(away, pin('x', { kind: 'enemy' })).tier1).toBe('Enemy in this area.');
+        for (const line of [enemy, npc]) expect(line).not.toMatch(/Ask AI|Mark|tap/);
+    });
+
+    it('MAP-354: any other pin says only where it is, and an exit says it is one', () => {
+        const chest = buildSpotHint(ctx(), pin('c', { label: 'Chest' })).tier1;
+        const exit = buildSpotHint(ctx(), pin('e', { kind: 'exit', label: 'Stairs' })).tier1;
+        expect(chest).toBe('In Forest Temple.');
+        expect(exit).toBe('Exit in Forest Temple.');
+        const away = ctx({ locName: undefined });
+        expect(buildSpotHint(away, pin('c', { label: 'Chest' })).tier1).toBe('In this area.');
+        for (const line of [chest, exit]) expect(line).not.toMatch(/Ask AI|Mark|tap|Chest|Stairs/);
+    });
+
+    it('MAP-362: a need ends the line, for a pin, an exit and a goal pin', () => {
+        const checkNotes = { temple: { e: { name: 'Door', needs: [['Hookshot']] } } };
+        for (const kind of [undefined, 'exit', 'enemy'] as const) {
+            const line = buildSpotHint(ctx({ checkNotes }), pin('e', { kind })).tier1;
+            expect(line).toBe('Needs: Hookshot.');
+        }
     });
 
     it("MAP-103: an enemy's needs win over its own context and the stock line", () => {
@@ -190,9 +242,7 @@ describe('buildSpotHint', () => {
             ctx({ gameState: s, activeObjectives: active, checkNotes }),
             pin('ring', { requiresObjective: 'rings' }),
         );
-        expect(withNeeds.tier1).toBe(
-            `${goal} Needs: Bow. Ask AI for how to reach it, or Mark route to highlight it.`,
-        );
+        expect(withNeeds.tier1).toBe(`${goal} Needs: Bow.`);
     });
 
     it('MAP-46: a goal pin already collected keeps the collected line alone', () => {
@@ -214,9 +264,7 @@ describe('buildSpotHint', () => {
         const checkNotes = { temple: { chest_3: { name: 'Map Chest', needs: [['Bow']] } } };
         const res = buildSpotHint(ctx({ checkNotes }), pin('chest_3'));
         expect(res.title).toBe('Map Chest');
-        expect(res.tier1).toBe(
-            'Needs: Bow. Ask AI for how to reach it, or Mark route to highlight it.',
-        );
+        expect(res.tier1).toBe('Needs: Bow.');
     });
 });
 
@@ -338,11 +386,7 @@ describe('spot card text from the map data', () => {
 
     /* unknown pack: how much a category shows is unknown, so its pins' context may be a spoiler */
     it.each([
-        [
-            'a categorised pin shows no context',
-            'hidden_rooms',
-            'p in Forest Temple — tap Mark as done',
-        ],
+        ['a categorised pin shows no context', 'hidden_rooms', 'In Forest Temple.'],
         ['a pin with no category shows it all', undefined, CONTEXT],
     ])('while the pack is unknown, %s', (_, category, start) => {
         const lm = pin('p', { category, context: CONTEXT });

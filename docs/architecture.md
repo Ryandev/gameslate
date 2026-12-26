@@ -111,7 +111,8 @@ only** (SETTINGS-40..43), so a plugin installed from the network reaches game da
 player's files. Allowed: a game's folder in a Steam library (`<library>/steamapps/common/<game>`,
 for Steam's own libraries and every one its `libraryfolders.vdf` lists), ChimeraOS content
 (`~/.local/share/chimera/content`), and emulator, ROM and port folders (`~/Games`, `~/ROMs`,
-`~/roms`, `~/Emulation`, `~/retrodeck`). A folder the player chooses in the cog is promised
+`~/roms`, `~/Emulation`, `~/retrodeck`), and, decided 2026-12-24 (#341, SETTINGS-142), Ship of
+Harkinian's own `~/.local/share/soh` alone. A folder the player chooses in the cog is promised
 (SETTINGS-44) but not built. Never, even inside one of those: the home folder or anything
 holding it, Steam's settings and logins (`userdata`, `config`, and the Steam folder holding them
 with its `ssfn` files), keys and keyrings (`~/.ssh`, `~/.gnupg`, `~/.local/share/keyrings`,

@@ -5,6 +5,7 @@ import { postPageProblem, reportPageProblems } from './connection/page-problems.
 import './styles.css';
 import './widgets/guide.css';
 import './manual/manual.css';
+import './pad/pad.css';
 import { guard } from '@gameslate/sdk';
 
 /* the page's own failures, as numbers only, for the tester's problem report (REPORTS-18) */

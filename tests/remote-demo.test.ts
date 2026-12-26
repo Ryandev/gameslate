@@ -100,6 +100,7 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
     const stamps: string[] = [];
     const logs: string[] = [];
     const served: { closed: boolean }[] = [];
+    const guards: string[] = [];
     let fellBack = 0;
     const lockHash = sha256(LOCK_TEXT);
     let commit = '';
@@ -151,6 +152,10 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
         repo: 'x',
         runId: RUN,
         token: TOKEN,
+        guard: runId => {
+            guards.push(`guard ${runId}`);
+            return { done: () => void guards.push('done') };
+        },
         serveWebkit: () => {
             const server = { closed: false };
             served.push(server);
@@ -175,7 +180,19 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
     };
     const sentCommit = () => commit;
     const fell = () => fellBack;
-    return { repo, deps, calls, sent, stamps, logs, served, lockHash, sentCommit, fellBack: fell };
+    return {
+        repo,
+        deps,
+        calls,
+        sent,
+        stamps,
+        logs,
+        served,
+        guards,
+        lockHash,
+        sentCommit,
+        fellBack: fell,
+    };
 }
 
 /* the fake's PC answers its record with `change` made to it */
@@ -333,6 +350,37 @@ describe('the demo stamp from a remote demo', () => {
         writeRemoteDemoStamp(root, sha256(LOCK_TEXT));
         expect(undemoedReason(root, LOCK_TEXT)).toBeNull();
         expect(undemoedReason(root, HEAD_LOCK)).toBe('yarn ui:demo has not passed on these pins');
+    });
+});
+
+describe('a remote demo whose laptop vanishes', () => {
+    it('REMOTE-24: starts the watchdog before the run on the PC and ends it once the run has', async () => {
+        const { deps, guards } = demoLaptop();
+        let guardedAtRun: string[] = [];
+        const run = deps.ssh;
+        deps.ssh = (args, opts) => {
+            if (args[0] === 'run') guardedAtRun = [...guards];
+            return run(args, opts);
+        };
+        await remoteDemo(deps);
+        expect(guards).toEqual([`guard ${RUN}`, 'done']);
+        expect(guardedAtRun).toEqual([`guard ${RUN}`]);
+    });
+
+    it('REMOTE-24: the watchdog is ended when the run fails too', async () => {
+        const { deps, guards } = demoLaptop({ 'ssh run': { status: 1 } });
+        await remoteDemo(deps);
+        expect(guards).toEqual([`guard ${RUN}`, 'done']);
+    });
+
+    it('REMOTE-27: a demo the PC stopped for its lapsed lease says so, not that it failed', async () => {
+        const { deps } = demoLaptop({ 'ssh run': { status: 143 } });
+        withRecord(deps, was => ({ ...was, status: 143, ended: 'lease' }));
+        const verdict = await remoteDemo(deps);
+        const reason = verdict.passed === false ? verdict.reason : '';
+        expect(reason).toContain('heard nothing from this laptop for 90 s');
+        expect(reason).toContain('run it again');
+        expect(reason).not.toContain('exit 143');
     });
 });
 

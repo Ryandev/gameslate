@@ -6,8 +6,10 @@ import fs from 'node:fs';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import { createNodeResolver, importX } from 'eslint-plugin-import-x';
 import vitest from '@vitest/eslint-plugin';
 import gameslate from './tools/eslint-plugin-gameslate.mjs';
+import { DEBUG_SCOPE, SPREAD_SCOPE } from './tools/sdk-reach-scope.mjs';
 
 /* Game ids belong in the plugin repos (and tests): the core must stay game-agnostic. */
 const GAME_ID_LITERAL =
@@ -370,6 +372,42 @@ export default tseslint.config(
         },
     },
     {
+        /* What a plugin's bundle reaches in the sdk gets no `debug` (the sandbox has none: DEMO-20,
+         * tests/node-free.test.ts) and no spread of a call's arguments (the sandbox refuses past
+         * 65535: packages/sdk/src/host/spread-limit.test.ts). Both failed only in CI until
+         * SDKREACH-01 to 03; tools/sdk-reach-scope.mjs is the scope, tested against the import walk. */
+        ...SPREAD_SCOPE,
+        plugins: { gameslate },
+        rules: { 'gameslate/no-spread-call': 'error' },
+    },
+    ...DEBUG_SCOPE.map(scope => ({
+        ...scope,
+        plugins: { gameslate },
+        rules: {
+            'gameslate/no-debug-module': 'error',
+            'no-restricted-imports': [
+                'error',
+                {
+                    /* `debug/src/browser` and the like: the package's own files, not its name only */
+                    patterns: [
+                        {
+                            group: ['debug/*'],
+                            message:
+                                "A plugin's bundle runs where `debug` doesn't exist (docs/specs/sdk-reach-lint.md).",
+                        },
+                    ],
+                    paths: [
+                        {
+                            name: 'debug',
+                            message:
+                                "A plugin's bundle runs where `debug` doesn't exist: log in the daemon or the web app, not in sdk code a plugin reaches (docs/specs/sdk-reach-lint.md).",
+                        },
+                    ],
+                },
+            ],
+        },
+    })),
+    {
         /* How code reads (.claude/rules/code-quality.md): named guards, and catches that say what
          * they do. Errors everywhere: every package is at zero (lint-caps.md). */
         files: ['packages/*/src/**/*.{ts,tsx}'],
@@ -387,6 +425,27 @@ export default tseslint.config(
         ignores: ['**/*.test.ts', '**/*.test.tsx', 'tests/**', 'packages/sdk/template/**'],
         plugins: { gameslate },
         rules: { 'gameslate/no-ignored-result': 'warn' },
+    },
+    {
+        /* Circular imports (#227): they matter across the sdk -> sources -> daemon/web layers and
+         * complement the layer restrictions below. A capped warning until every area is at zero
+         * (lint-caps.md). */
+        files: ['packages/*/src/**/*.{ts,tsx}'],
+        ignores: ['**/*.test.ts', '**/*.test.tsx'],
+        plugins: { 'import-x': importX },
+        settings: {
+            /* The rule parses only files with these extensions (default: .js). */
+            'import-x/extensions': ['.ts', '.tsx', '.js', '.mjs'],
+            /* The sources write `./x.js` for `x.ts`; without the alias nothing resolves and the
+             * rule sees no import at all. */
+            'import-x/resolver-next': [
+                createNodeResolver({
+                    extensions: ['.ts', '.tsx', '.js', '.mjs'],
+                    extensionAlias: { '.js': ['.ts', '.tsx', '.js'] },
+                }),
+            ],
+        },
+        rules: { 'import-x/no-cycle': 'warn' },
     },
     {
         /* The web app and sdk are clean of game ids: keep them that way (lint-caps.md). */

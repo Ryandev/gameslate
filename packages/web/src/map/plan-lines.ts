@@ -20,9 +20,18 @@ export type PlanKind = 'loading' | 'absent' | 'fills' | 'lines';
 export const isLineShape = (s: VectorShape): boolean =>
     s.paint.stroke !== undefined && s.role !== 'ground' && !FILL_INKS.has(s.paint.stroke);
 
-/** The plan's lines of the cells the Outline draws whole (MAP-19, MAP-214). */
-export function planLines(plan: ParsedVectorFloorplan, cellView: CellView): VectorShape[] {
-    return plan.shapes.filter(s => isLineShape(s) && cellView(s.cell) === 'shown');
+/**
+ * The plan's lines of the cells the Outline draws whole (MAP-19, MAP-214). Without the `walls`
+ * strokes (`walls: false`) where the card draws the near walls from the heights instead (MAP-244).
+ */
+export function planLines(
+    plan: ParsedVectorFloorplan,
+    cellView: CellView,
+    walls = true,
+): VectorShape[] {
+    return plan.shapes.filter(
+        s => isLineShape(s) && (walls || s.role !== 'walls') && cellView(s.cell) === 'shown',
+    );
 }
 
 /**
@@ -31,6 +40,7 @@ export function planLines(plan: ParsedVectorFloorplan, cellView: CellView): Vect
  */
 export function planKind(plan: ParsedVectorFloorplan | null, settled: boolean): PlanKind {
     if (plan === null) return settled ? 'absent' : 'loading';
-    const drawn = drawnBox(plan.shapes);
+    /* the strokes' bounds, not the fills': a dark fill reaching past the frame is no wall (MAP-246) */
+    const drawn = drawnBox(plan.shapes.filter(s => s.paint.stroke !== undefined));
     return plan.shapes.some(s => isLineShape(s) && !isFrame(s, drawn)) ? 'lines' : 'fills';
 }

@@ -15,6 +15,7 @@ export function mapPanelProps(over: Partial<MapPanelProps> = {}): MapPanelProps 
         positionRef: { current: null },
         trailRef: { current: [] },
         gameState: state({ position: null }),
+        givesHealth: false,
         manualDoneForGame: new Set(),
         pinRules: [],
         pinCategories: [],

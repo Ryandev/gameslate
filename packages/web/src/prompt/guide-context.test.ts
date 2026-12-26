@@ -1,7 +1,7 @@
 import type { Catalogue, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { guideContext, type GuideContextDeps } from './guide-context.js';
-import { pin, state } from '../testing/fixtures.js';
+import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 
 const catalogue: Catalogue = {
     items: [
@@ -86,5 +86,38 @@ describe('guideContext', () => {
 
     it('names a location from the manifest', () => {
         expect(guideContext(deps()).locationName('deku_tree')).toBe('Inside the Deku Tree');
+    });
+
+    describe('ITEMS-75, ITEMS-76: a pin on another area the player may open', () => {
+        const lab = pin('lab_chest');
+        const shown: [string, MapLandmark, string][] = [];
+        const elsewhere = (over: Partial<GuideContextDeps> = {}) =>
+            guideContext(
+                deps({
+                    locationNames: {
+                        deku_tree: { name: 'Inside the Deku Tree' },
+                        lab: { name: 'Alchemy Laboratory', map: oneLayerMap([lab]) },
+                        crypt: { name: 'Crypt' },
+                    },
+                    showInArea: (id, lm, layerId) => shown.push([id, lm, layerId]),
+                    ...over,
+                }),
+            );
+
+        it('ITEMS-75: hands back the opener of that area, on the floor that holds its pin, whether or not the player has been there', () => {
+            shown.length = 0;
+            elsewhere().otherArea?.('lab_chest', 'lab')?.();
+            expect(shown).toEqual([['lab', lab, 'f1']]);
+        });
+
+        it.each<[string, Partial<GuideContextDeps>, string, string]>([
+            ['the area the player is in', {}, 'deku_tree', 'lab_chest'],
+            ['an area with no map built', {}, 'crypt', 'lab_chest'],
+            ['an area with no pin of that id', {}, 'lab', 'other_pin'],
+            ['an unknown area', {}, 'nowhere', 'lab_chest'],
+            ['no way to open an area', { showInArea: undefined }, 'lab', 'lab_chest'],
+        ])('none for %s', (_, over, locationId, pinId) => {
+            expect(elsewhere(over).otherArea?.(pinId, locationId) ?? null).toBeNull();
+        });
     });
 });

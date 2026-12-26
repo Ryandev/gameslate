@@ -1311,16 +1311,16 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.51",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.51/ps1-0.4.51.zip",
-            "sha256": "293b659dd29555639919505ec631d8118bdbfe4a399fedad628db0aa9991a2fc",
+            "version": "0.4.55",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.55/ps1-0.4.55.zip",
+            "sha256": "685a0b249ce15ff2a2d0d1453b184d19ff2b017ccb4a288216310949ef0b3145",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.51",
+                "version": "0.4.55",
                 "sdkApi": 5,
-                "minSdk": "0.36.0",
+                "minSdk": "0.39.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1631,11 +1631,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "fe19609f05def71d1b6263dd704e2889bfe9ff9511a1819f6498c4a187ab7b46"
+                    "sha256": "4bb959d678694eaa0ec83f5193a1dcac447abefa52cdbe25c6ae391794c1fea8"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "ddaeeecea6f5218c4f50afc8a36a5be89f17438282169d167b31d9fd9f6da540"
+                    "sha256": "6861a24ab423bfa014e71bd2619a25993774f6c812770c10b25af95e2d8ee3b7"
                 }
             }
         },
@@ -1830,14 +1830,14 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.28",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.28/shipofharkinian-0.8.28.zip",
-            "sha256": "aa66c80df1f18d6e072305dc91a36bd16d01a0a84be6d6183585b1695a6f09cd",
+            "version": "0.8.29",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.29/shipofharkinian-0.8.29.zip",
+            "sha256": "822637e92e7cfa465d496c08241b82b54c5c0b3bbee4a1ff2421560206dcb44a",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.28",
+                "version": "0.8.29",
                 "sdkApi": 5,
                 "minSdk": "0.36.0",
                 "games": [
@@ -2032,7 +2032,7 @@
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "5143d823d49d9636e105c698b74b043e565ae92d85b5a49ad4525ce56ecdf284"
+                    "sha256": "141366295aa43f5c799a5506db0b4dcff51ec3ea13f2baf4242e329ceaccd2f9"
                 }
             }
         },

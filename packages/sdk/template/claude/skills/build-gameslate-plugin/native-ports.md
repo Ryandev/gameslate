@@ -20,10 +20,8 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
   does: packs first, in name order, each preferring its `alt/` asset, then the base archive.
   Otherwise you overwrite HD output with vanilla.
 - **Zelda doors: a `Door_Shutter`'s type holds from `sides[1]` into `sides[0]`** (swapped in the
-  front room); a door's lock state needs the scene's switch flags streamed; a door between floors
-  is a link with `toLayer` (sdk 0.4.9). gameslate-shipofharkinian up to 0.6.0 had no way to say
-  so: MM's Woodfall Temple lost its only small-key door and both staircases, and the route crossed
-  floors in a straight line (#13, 2026-12-12).
+  front room); a door's lock state needs the scene's switch flags streamed. Ways between floors:
+  `maps.md`, "A nav graph is one map floor's".
 - **To place Link headless, warp through the respawn record;** writing his position gets clamped
   by wall checks. Get past a place's first-visit scene before counting exit runs
   (Zelda 0.8.19, 2026-12-23).
@@ -32,5 +30,9 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
 - **`gs-game headless --under` with its own save and home folders;** compare the player's files
   before and after.
 - **An enemy's full health may be the port's own note, not the actor's** (Ship of Harkinian and 2 Ship
-  keep `ActorMaximumHealth` in an object extension for their health bars). It has none for a boss, whose
-  code sets the number, and King Dodongo keeps his own count of what's left (2026-12-25).
+  keep `ActorMaximumHealth` in an object extension for their health bars). Ship of Harkinian has none
+  for a boss, whose code sets the number, and King Dodongo keeps his own count of what's left. The note
+  can also be taken before the enemy sets its own: list where each listed enemy's code sets its health,
+  in a table test that fails on one added unread, and look in play at one never touched, which must
+  read full. Why: a Skulltula sets 2 once its object has loaded, after 2 Ship noted the default 8, so
+  it showed 2 of 8 untouched; a run that took the note for the truth had passed it (2026-12-25).
