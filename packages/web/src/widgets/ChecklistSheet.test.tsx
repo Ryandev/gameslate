@@ -91,12 +91,11 @@ describe('ChecklistSheet', () => {
         expect(r.container.querySelector('.quickref-count-label')).toBeNull();
     });
 
-    it('SPOILERS-09, SPOILERS-13: at level 2, a row not found is a "?" row under "Not found yet" at the end, no name, no place, with its Reveal', () => {
+    it('SPOILERS-09, SPOILERS-13, ITEMS-82: at level 2, a row not found is a "?" row with no name, with its Reveal, under its place (safe to name here: no map holds it back)', () => {
         const revealed: string[] = [];
         const r = sheet({ level: 'left', onReveal: key => revealed.push(key) });
         expect(names(r)).toEqual(['Got it', 'Who knows']);
-        expect(r.text()).not.toContain('Not yet');
-        expect(headings(r).at(-1)).toBe('Not found yet');
+        expect(headings(r).at(-1)).toBe('Not yet place');
         const unseen = r.container.querySelectorAll('[data-unseen]');
         expect([...unseen].map(e => e.getAttribute('data-unseen'))).toEqual(['row:jars/gone']);
         const reveal = unseen[0]?.querySelector('button');
@@ -363,6 +362,96 @@ describe('ChecklistSheet', () => {
             '1 still to find',
         );
         expect(spoken(r, '.collect-sub')).toBe('1/2 collected · 1 [Not tracked]');
+    });
+});
+
+/* #655 item 1: a "?" row says its place, where the place is safe to name */
+describe('ITEMS-82, ITEMS-84, SPOILERS-50, SPOILERS-51: "?" rows under their place', () => {
+    const manifest: GameManifest = {
+        schemaVersion: 1,
+        gameId: 'test',
+        requiresStateSchema: 2,
+        title: 'Test',
+        capabilities: [],
+        items: {},
+        locations: { fire: { name: 'Fire Temple' }, ice: { name: 'Ice Cavern' } },
+    };
+    const keys: CollectibleEntry[] = [
+        ...[1, 2, 3, 4, 5].map(n => ({
+            id: `k${n}`,
+            name: `Fire Key ${n}`,
+            locationName: 'Fire Temple',
+            collectedBy: { flag: `k${n}` },
+        })),
+        { id: 'i1', name: 'Ice Key', locationName: 'Ice Cavern', collectedBy: { flag: 'i1' } },
+    ];
+    const keySheet = (level: SpoilerLevel, over: { rows?: 'left'; reveal?: (k: string) => void }) =>
+        render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={{ ...SET, id: 'keys', rows: over.rows }}
+                    entries={keys}
+                    state={state({
+                        flags: { k1: true, k2: false, k3: false, k4: false, k5: false, i1: false },
+                    })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName="Fire Temple"
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt(level, { manifest, visited: ['fire'], here: 'fire' }),
+                over.reveal,
+            ),
+        );
+    const group = (r: ReturnType<typeof keySheet>, title: string) =>
+        [...r.container.querySelectorAll('.collect-group')].find(
+            g => g.querySelector('.sec-kicker > span')?.textContent === title,
+        );
+
+    it('ITEMS-82, SPOILERS-51: at level 2, the player’s place holds its named key and four "?" rows, each Reveal on its own key', () => {
+        const revealed: string[] = [];
+        const r = keySheet('left', { reveal: k => revealed.push(k) });
+        const fire = group(r, 'Fire Temple');
+        expect(fire?.querySelector('.sec-kicker')?.textContent).toContain('You are here');
+        expect(fire?.querySelector('.sec-kicker')?.textContent).toContain('1/5');
+        expect(fire?.querySelectorAll('.collect-name')).toHaveLength(1);
+        const unseen = [...(fire?.querySelectorAll('[data-unseen]') ?? [])];
+        expect(unseen.map(e => e.getAttribute('data-unseen'))).toEqual([
+            'row:keys/k2',
+            'row:keys/k3',
+            'row:keys/k4',
+            'row:keys/k5',
+        ]);
+        unseen[0]?.querySelector('button')?.click();
+        expect(revealed).toEqual(['row:keys/k2']);
+        expect(r.container.querySelector('.collect-group')?.textContent).toContain('Fire Temple');
+    });
+    it('ITEMS-83, SPOILERS-52: the unvisited place’s "?" row stays in the bottom block, with no place named', () => {
+        const r = keySheet('left', {});
+        expect(r.text()).not.toContain('Ice');
+        const bottom = group(r, 'Not found yet');
+        expect(
+            [...(bottom?.querySelectorAll('[data-unseen]') ?? [])].map(e =>
+                e.getAttribute('data-unseen'),
+            ),
+        ).toEqual(['row:keys/i1']);
+    });
+    it('SPOILERS-50: at level 1 no "?" row is drawn, and at level 3 each is named', () => {
+        const one = keySheet('found', {});
+        expect(one.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        expect(one.text()).not.toContain('Ice');
+        const all = keySheet('all', {});
+        expect(all.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        /* the Missing filter leaves the found key out */
+        expect(all.container.querySelectorAll('.collect-name')).toHaveLength(5);
+    });
+    it('ITEMS-84: a list of what is left stays a count, with no "?" row', () => {
+        const r = keySheet('left', { rows: 'left' });
+        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        expect(group(r, 'Not found yet')?.textContent).toContain('5');
     });
 });
 

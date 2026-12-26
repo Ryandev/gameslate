@@ -1,3 +1,4 @@
+import { spoilerKey } from '@gameslate/sdk';
 import type { CollectibleEntry, CollectibleSet, GameState, CounterView } from '@gameslate/sdk';
 import type { SpoilerLevel } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
@@ -8,12 +9,13 @@ import {
     checklistRows,
     checklistRowsShown,
     groupRows,
+    splitUnseen,
     type ChecklistRow as Row,
 } from './checklist-rows.js';
 import { ChecklistRow } from './ChecklistRow.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { InlineUnknownCount, UnknownMark } from './GuideBits.js';
-import { useSpoilers } from './Spoilers.js';
+import { UnseenRow, useSpoilers } from './Spoilers.js';
 import { UnseenGroup } from './ChecklistUnseen.js';
 
 export interface ChecklistSheetProps {
@@ -186,6 +188,21 @@ function PlaceHeading(p: {
     );
 }
 
+/* a place's rows: the named ones, and the "?" rows its place can say (ITEMS-82, SPOILERS-51) */
+function PlaceRows(p: { list: readonly Row[]; props: ChecklistSheetProps; pictured: boolean }) {
+    return p.list.map(r =>
+        r.view === 'shown' ? (
+            <ChecklistRow key={r.entry.id} row={r} props={p.props} pictured={p.pictured} />
+        ) : (
+            <UnseenRow
+                key={r.entry.id}
+                className="collect-row"
+                revealKey={spoilerKey.row(p.props.set.id, r.entry.id)}
+            />
+        ),
+    );
+}
+
 export function ChecklistSheet(props: ChecklistSheetProps) {
     const [showAll, setShowAll] = useState(false);
     const { scope } = useSpoilers();
@@ -202,6 +219,8 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
         hideFound,
         leftOnly,
     });
+    /* a "?" row in a place the level names goes under it; the rest stay at the bottom (ITEMS-82) */
+    const { placed, rest } = splitUnseen(unseen, leftOnly);
     /* an untracked row isn't known to be missing (fail-loud.md): it's counted aside in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
     return (
@@ -233,28 +252,23 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     {shown.length === 0 && unseen.length === 0 && notFoundHidden === 0 && (
                         <p className="empty-note">Nothing left to find. Nice work!</p>
                     )}
-                    {groupRows(shown, props.locationName, props.currentLocationName).map(
-                        ([group, list]) => (
-                            <div key={group} className="collect-group">
-                                <PlaceHeading
-                                    place={group}
-                                    props={props}
-                                    rows={rows}
-                                    mapped={mapped}
-                                    level={scope.level}
-                                />
-                                {list.map(r => (
-                                    <ChecklistRow
-                                        key={r.entry.id}
-                                        row={r}
-                                        props={props}
-                                        pictured={pictured}
-                                    />
-                                ))}
-                            </div>
-                        ),
-                    )}
-                    <UnseenGroup setId={props.set.id} rows={unseen} counted={leftOnly} />
+                    {groupRows(
+                        [...shown, ...placed],
+                        props.locationName,
+                        props.currentLocationName,
+                    ).map(([group, list]) => (
+                        <div key={group} className="collect-group">
+                            <PlaceHeading
+                                place={group}
+                                props={props}
+                                rows={rows}
+                                mapped={mapped}
+                                level={scope.level}
+                            />
+                            <PlaceRows list={list} props={props} pictured={pictured} />
+                        </div>
+                    ))}
+                    <UnseenGroup setId={props.set.id} rows={rest} counted={leftOnly} />
                     {notFoundHidden > 0 && (
                         <p className="empty-note collect-hidden-note">More not found yet</p>
                     )}
