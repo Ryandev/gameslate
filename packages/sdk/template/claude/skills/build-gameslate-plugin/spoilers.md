@@ -124,6 +124,9 @@ Read before you name anything the player may not have met: missions, checklist r
   (gameslate-ps1, 2026-12-25).
 - **Gate a section's heading with the quests in it:** a quest held back by its title still showed
   its name as the heading over an empty list (gameslate-shipofharkinian, 2026-12-26).
+- **A chapter or step titled with a bare place name hides that place's exits** while it is held back:
+  "Dodongo's Cavern" became "Inside Dodongo's Cavern". Then build the registry again where the repo makes
+  it from the steps, or the map keeps the old names (gameslate-shipofharkinian, 2026-12-26).
 - **A gated title hides every text that contains it,** so never gate a bare word like "Woodfall" or
   "Piece of Heart": name the quest instead ("Woodfall's fountain") (gameslate-shipofharkinian,
   2026-12-26).

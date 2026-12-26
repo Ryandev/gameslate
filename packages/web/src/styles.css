@@ -1990,8 +1990,18 @@ select {
     color: var(--danger-text);
 }
 
-.map-landmark.is-spotlight {
+.map-landmark.is-spotlight,
+.map-landmark.is-open-pin {
     z-index: 6;
+}
+
+/* The pin whose card is open (MAP-372): a solid white ring with a gap to the pin and a thin dark
+ * edge outside it, so it reads on dark ground, near lava and on pale paper. Not the spotlight's
+ * red halo (an enemy's colour), and not blue (Next may glow blue, #635). */
+.map-landmark.is-open-pin :is(.landmark-token, .landmark-dot) {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
 }
 
 .map-landmark.is-spotlight .landmark-dot {
@@ -3098,6 +3108,22 @@ select {
     margin: 0;
     font-size: 13px;
     color: var(--muted);
+}
+
+/* MAP-377: in the middle of the empty grid, where nothing on the floor can lie over it and no
+ * bar, name plate or floor button reaches, at any width: on one row, and narrower than the Map */
+.map-floor-unvisited {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: max-content;
+    max-width: calc(100% - 28px);
+    z-index: 3;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--surface, rgba(0, 0, 0, 0.7));
+    pointer-events: none;
 }
 
 /* on a gold card an empty line gets a dark plate, as every item there does (THEME-02): straight

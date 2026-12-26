@@ -195,10 +195,31 @@
 - **SETTINGS-40** A plugin may ask to read only game folders: a game's folder in a Steam library
   (Steam's own and every library its `libraryfolders.vdf` lists), ChimeraOS content
   (`~/.local/share/chimera/content`), and emulator, ROM and port folders (`~/Games`, `~/ROMs`,
-  `~/roms`, `~/Emulation`, `~/retrodeck`). _(the maintainer, 2026-12-12, #17: "Narrow what a
+  `~/roms`, `~/Emulation`, `~/retrodeck`), and since 2026-12-24 Ship of Harkinian's own folder
+  (`~/.local/share/soh`, SETTINGS-142). _(the maintainer, 2026-12-12, #17: "Narrow what a
   plugin may ask to read to game folders: the Steam library, ChimeraOS content, emulator and
   port data. Never a bare home folder, Steam's config or the keyrings. This is worth doing even
   before HTTPS lands.")_
+- **SETTINGS-142** Ship of Harkinian's own folder, `~/.local/share/soh`, is a game folder too:
+  from 9.3 its Linux AppImage keeps a new install's files there (`oot.o2r`, `mods/`, saves,
+  settings) instead of beside the game. It is that folder alone and its named subfolders: not
+  `~/.local/share`, not `~/.local/share/soh2`, nothing else beside it. _(the maintainer,
+  2026-12-24, #341: yes, "Add `.local/share/soh` to the game folders"; a decision under SETTINGS-40)_
+- **SETTINGS-143** The rule around that folder is SETTINGS-41 and 42 unchanged: a link in it is
+  judged where it leads (one to `~/.ssh` is refused), the folder itself led by a link into
+  another hidden folder is left out, no hidden folder below it is offered, and a never-readable
+  place wins. A folder `$XDG_DATA_HOME` names is never read: it is a game folder only when it is
+  `~/.local/share/soh` itself. _(#341, the lead's limits)_
+- **SETTINGS-144** A plugin asking for that folder names the files it reads (`files`, FILES-01:
+  `*.o2r`, `*.otr`, `shipofharkinian.json`, `mods/*.o2r`) and not a type such as `.json`, which
+  would take in every `.json` file the game or a mod keeps there. A manifest can say so already,
+  so nothing is added: a location lists its `files`, or its `subfolders` and `extensions`, never
+  both, so a type of the same location can't widen a name. _(#341)_
+- **SETTINGS-145** The screen that asks the player (install, update, Review files) shows that
+  folder as written, `~/.local/share/soh`, with each file asked for in it, as for any folder
+  (FILES-06). _(#341)_
+- **SETTINGS-146** An update whose manifest adds that folder asks again, for its grants alone,
+  and does not install itself even with automatic updates on (FILES-10). _(#341)_
 - **SETTINGS-41** Never readable, even inside a game folder, and wherever a link has put it: the
   home folder or anything holding it; Steam's settings and logins (its `userdata` and `config`,
   and the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`,
@@ -784,7 +805,8 @@ change what is read.
   `reading-consents.json` can't be read, is damaged or can't be written, is refused, with
   the reason in fixed words naming the file. The plugin stays installed as it was, and nothing is
   read for a plugin that was not there; the folders agreement (GAMEDIR-15) may already be
-  forgotten, which only means asking again. _(#392)_
+  forgotten, and so may the Allows, if the file permissions' own record can't be read or written
+  after the folders agreement went; either only means asking again. _(#392, #440)_
 - **SETTINGS-129** Never answers stay when the plugin goes or is added again. Decided here
   (2026-12-24, from #392's suggestion): keeping one can only refuse, and the player undoes it with
   Forget answer (SETTINGS-119). _(#392)_

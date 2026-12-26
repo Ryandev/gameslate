@@ -945,6 +945,20 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   other rooms back, and a cell its floor names no condition for is drawn. A link naming no cell
   keeps MAP-350. Merging (MAP-313) joins only the ways that are drawn. The tag's words and arrow are
   as before (MAP-351, MAP-352). _(#604, #608)_
+- **MAP-377** A floor the player has not been on says so. Where the shown floor holds cells back
+  (MAP-19) and the level holds every one of them back (at "Only what I've found": nothing on it
+  found, so the grid is empty: a cell the floor's `exploredWhen` doesn't name is always drawn, so
+  a floor whose drawing has one is not empty, and nor is one whose drawing isn't read), and the
+  player is not on it, the Map says "You haven't been on this
+  floor yet." as a line in the middle of the Map (centred over the empty grid, on one row,
+  its own width, never wider than the Map less its edges, so no bar, name plate or floor button
+  reaches it at any width). A floor with one cell found, the floor the player is on, a
+  floor that holds no cells back, and every floor at "Everything" have no such line. With no state
+  read, or no position (the floor the player is "on" is then a guess, and may be one the floor
+  list hides, SPOILERS-42), it is not said (unknown is not "not been"). _(#568 item 10)_
+- **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
+  player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
+  #568 item 10). _(#568 item 10)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
@@ -964,6 +978,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   order was assumed lowest first and every arrow was reversed on Zelda's maps, which list highest
   first; the rule is the one the real maps bear out: Fire's 4F lies inside 2F/3F/5F, as do Forest
   and Woodfall's 1F)_
+- **MAP-383** A way whose two sides are level has no arrow (#629): the two heights the nav data
+  gives for a link, which are its two areas' own floor heights (`areas[i].floor`, one number for a
+  whole area: the data carries no height of the link itself), are compared before the floors'
+  height ranges (MAP-351), and a difference of no more than 25 world units is level, whatever the two floors' ranges say: the
+  number is the Zelda games' own, measured on all 192 ways between floors in their built maps (a
+  door's sill is 10 to 20 units; the smallest real stair is 29), so a door with a small step reads as
+  the level door it is to a player. Another game whose floors stand closer than that needs the
+  number from its pack: at a metre scale 25 would level every stair. A greater difference keeps the arrow MAP-351 gives. A drop
+  stays a drop. What it can't tell: an area that is a ramp or a stair has one floor number, so a
+  door at its low end and one at its high end read the same; the arrow there is the data's, as
+  coarse as the data. _(Forest, B1-2F: five doors to 2F level on both sides, three tagged "down")_
+- **MAP-384** A way whose two area heights aren't both given takes MAP-351 as it did, from the
+  floors' ranges and the stair's own direction; nothing is made up in their place; with a floor absent from
+  the map's layers the ranges can't be read, and the way keeps the direction it came with (equal
+  area heights still read level: they need no floor). _(#629)_
 - **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
   2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
   the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
@@ -1069,6 +1098,14 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+- **MAP-372** The pin whose card is open is ringed, and only that pin: four pins named "Small Key
+  Chest" can't be told apart by their card, so the one tapped stands out until the card is closed
+  or another pin is tapped. The ring is a mark of its own (`is-open-pin`, not the spotlight's red
+  halo that Show on map uses): a solid white ring with a gap to the pin and a thin dark edge outside
+  it, so it reads on dark ground, near lava and on pale ground; not red (an enemy's colour) and not
+  blue (Next's mark may glow blue). A live enemy or person whose card is open is ringed the same
+  way, the ring following it as it moves, and gone when the card closes (#647). It is a mark only:
+  the open pin's place in the spoiler levels and the labels' layout stays as it was. _(#568 item 6)_
 - **MAP-385** A boss's pin that has stepped back for a live boss (MAP-366) takes no tap, the live
   boss being what stands there: a tap goes to the nearest pin or live boss whose tap area (MAP-07)
   holds it, and, on the pin's own name or edge with none in reach, to the nearest of its live

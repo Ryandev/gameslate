@@ -20,6 +20,7 @@ import { MapStatusBars } from './packages/web/src/map/MapStatusBars.tsx';
 import { VitalsStrip } from './packages/web/src/widgets/VitalsStrip.tsx';
 import { levelProgressFor } from './packages/web/src/levelProgress.ts';
 import { oneLayerMap } from './packages/web/src/testing/fixtures.ts';
+import { FloorUnvisitedLine } from './packages/web/src/map/MapFloorUnvisited.tsx';
 
 const catalogue = { levelProgress: { toNext: 'next', step: 'step', level: 'lv' } };
 const boss = (id, label, left, full) => ({ id, label, x: 0, y: 0, z: 0, boss: true, health: { left, full } });
@@ -32,10 +33,11 @@ export function bars(variant) {
     const state = gameState(variant.bosses === 0 ? [] : variant.bosses === 1 ? bosses.slice(0, 1) : bosses);
     const p = { catalogue: variant.level ? catalogue : { }, gameState: state, actorNotes: null, mapConfig: oneLayerMap([]), mapOptions: { showLevelBar: true } };
     return renderToStaticMarkup(
-        <div className="fm-map-panel"><div className="map-stage">
+        <div className="fm-map-panel" style={{ height: 600 }}><div className="map-stage">
+            {variant.unvisited && <FloorUnvisitedLine />}
             <MapTopBar floors={variant.floors ? floors : []} activeFloorId="a" onSelectFloor={noop}
                 noteActive={false} onNote={noop} nudgeActive={false} onNudge={noop}
-                place={variant.viewed ? { title: variant.viewed, viewed: { tabs: variant.floors ? [{ id: 'w', label: 'Whole map' }, { id: 'l', label: 'Local map' }] : [{ id: '', label: 'Save Room' }], onPick: noop } } : { title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
+                place={variant.title ? { title: variant.title } : variant.viewed ? { title: variant.viewed, viewed: { tabs: variant.floors ? [{ id: 'w', label: 'Whole map' }, { id: 'l', label: 'Local map' }] : [{ id: '', label: 'Save Room' }], onPick: noop } } : { title: 'Outer Wall' }} optionsOpen={false} onToggleOptions={noop}>
                 <MapStatusBars p={p} />
             </MapTopBar>
         </div></div>,
