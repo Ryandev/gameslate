@@ -155,3 +155,14 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-41** A card that is about one thing has "Ask about this", asking what Ref's own entry
   asks: each card of Characters, of items and moves (opened in the grid, or as cards), and of
   Castle; not a held-back "?" card, and not Story, Controls or On screen. _(#540)_
+- **REFMAN-42** A bar that scrolls says what lies off its ends: a fade at the end that has more
+  sections (and at the start once it has scrolled), on an iPad as on a phone, never a bar cut clean
+  at a whole word. _(#540)_
+- **REFMAN-43** A name under a tile on a phone keeps its words whole: smaller letters (10 px) and a
+  hyphen where it must break, never a cut in the middle of a word. Checked in the browser at 390 px
+  over long single-word names. _(#540)_
+- **REFMAN-44** The Enemies page is as the others are: its intro large and in italics, and the chosen
+  filter chip in the paper's colours, as the Controls page's switch. _(#540)_
+- **REFMAN-45** A touch target on the pages is 44 px high: Reveal, "Ask about this", and the folded
+  cards of Controls, whose whole width and height answers a tap, not only the title. Checked in the
+  browser at 390 and 820 px. _(#540)_

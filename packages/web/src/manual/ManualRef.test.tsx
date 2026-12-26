@@ -178,6 +178,34 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
         },
     );
 
+    it('REFMAN-42: a bar that scrolls fades at the end that has more, and not at one that has none', () => {
+        const sizes = { scrollWidth: 900, clientWidth: 400 };
+        for (const [k, v] of Object.entries(sizes))
+            Object.defineProperty(HTMLElement.prototype, k, { configurable: true, get: () => v });
+        try {
+            const r = render(
+                <ManualBar
+                    sections={sections}
+                    current="story"
+                    onPick={() => undefined}
+                    logoSrc={null}
+                    onLogo={null}
+                />,
+            );
+            const strip = r.container.querySelector<HTMLElement>('.ref-bar-strip');
+            expect(strip?.classList.contains('has-after')).toBe(true);
+            expect(strip?.classList.contains('has-before')).toBe(false);
+            act(() => {
+                if (strip) strip.scrollLeft = 500;
+                strip?.dispatchEvent(new Event('scroll'));
+            });
+            expect(strip?.classList.contains('has-after')).toBe(false);
+            expect(strip?.classList.contains('has-before')).toBe(true);
+        } finally {
+            for (const k of Object.keys(sizes)) delete (HTMLElement.prototype as never)[k];
+        }
+    });
+
     it('REFMAN-23: the story is the backstory, then the story so far', () => {
         const text = panel(catalogue(true)).text();
         expect(text).toContain('A castle fell.');

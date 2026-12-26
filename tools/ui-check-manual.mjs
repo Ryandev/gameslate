@@ -184,6 +184,70 @@ const WAIT = {
     obstacles: '.obstacle-card',
 };
 
+/** What a page of the manual measures, run in the browser. */
+function pageMetrics() {
+    const pageEl = document.querySelector('.ref-page');
+    const fig = pageEl.querySelector('.pad-figure')?.getBoundingClientRect();
+    const box = pageEl.getBoundingClientRect();
+    return {
+        overflowX: document.documentElement.scrollWidth - window.innerWidth,
+        figureFits: fig ? fig.left >= box.left - 1 && fig.right <= box.right + 1 : true,
+        cards: pageEl.querySelectorAll('.person-card').length,
+        marks: [...pageEl.querySelectorAll('.screen-mark')].map(m => {
+            const r = m.getBoundingClientRect();
+            const f = pageEl.querySelector('.screen-picture').getBoundingClientRect();
+            return r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1;
+        }),
+        pictureShape: (() => {
+            const r = pageEl.querySelector('.screen-picture')?.getBoundingClientRect();
+            return r ? r.width / r.height : 0;
+        })(),
+        unnumbered: pageEl.querySelectorAll('.screen-callout.is-unplaced').length,
+        moves: pageEl.querySelectorAll('.move-card').length,
+        movesHeld: pageEl.querySelectorAll('.move-card.is-held').length,
+        obstacles: pageEl.querySelectorAll('.obstacle-card').length,
+        obstaclesHeld: pageEl.querySelectorAll('.obstacle-card.is-held').length,
+        open: pageEl.querySelectorAll('.obstacle-card .move-cast').length,
+        ctl: pageEl.querySelectorAll('.ctl-card').length,
+        ctlHeld: pageEl.querySelectorAll('.ctl-card.is-held').length,
+        lines: pageEl.querySelectorAll('.pad-figure [data-line]').length,
+        pageWidth: pageEl.clientWidth,
+        names: [...pageEl.querySelectorAll('.actor-tile-name')]
+            .filter(n => !/\s/.test(n.textContent))
+            .map(n => {
+                const range = document.createRange();
+                range.selectNodeContents(n);
+                return { word: n.textContent, lines: range.getClientRects().length };
+            }),
+        chip: (() => {
+            const c = pageEl.querySelector('.actor-chip[aria-pressed="true"]');
+            return c ? window.getComputedStyle(c).backgroundColor : null;
+        })(),
+        lede: (() => {
+            const l = pageEl.querySelector('.ref-lede');
+            return l ? window.getComputedStyle(l).fontStyle : null;
+        })(),
+        touch: [...pageEl.querySelectorAll('.reveal-btn, .guide-act, .ctl-card summary')].map(t => {
+            const r = t.getBoundingClientRect();
+            const card = t.matches('summary')
+                ? t.closest('.ctl-card')?.getBoundingClientRect()
+                : null;
+            return {
+                what: t.className || t.tagName,
+                h: Math.round(r.height),
+                fills: card ? r.width >= card.width - 2 : true,
+            };
+        }),
+        pageHeight: pageEl.scrollHeight,
+        tiles: pageEl.querySelectorAll('.actor-tile').length,
+        tilesHeld: pageEl.querySelectorAll('.actor-tile-blank.is-unseen').length,
+        arrows: pageEl.querySelectorAll('.move-card [aria-label="sequence"]').length,
+        held: pageEl.querySelectorAll('.person-card.is-held').length,
+        heldHasImage: pageEl.querySelectorAll('.person-card.is-held img').length,
+        text: pageEl.textContent,
+    };
+}
+
 /** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
  * finished one, fit the screen and keep the paper's text readable. */
 async function pageChecks(page, ctx, ok) {
@@ -203,45 +267,16 @@ async function pageChecks(page, ctx, ok) {
             await page.waitForSelector('.ref-page');
             await page.getByRole('button', { name: entry }).click();
             await page.waitForSelector(WAIT[kind]);
+            if (kind === 'bestiary') await page.locator('.actor-chip').first().click();
             await page.evaluate(() => document.fonts.ready);
-            const m = await page.evaluate(() => {
-                const pageEl = document.querySelector('.ref-page');
-                const fig = pageEl.querySelector('.pad-figure')?.getBoundingClientRect();
-                const box = pageEl.getBoundingClientRect();
-                return {
-                    overflowX: document.documentElement.scrollWidth - window.innerWidth,
-                    figureFits: fig ? fig.left >= box.left - 1 && fig.right <= box.right + 1 : true,
-                    cards: pageEl.querySelectorAll('.person-card').length,
-                    marks: [...pageEl.querySelectorAll('.screen-mark')].map(m => {
-                        const r = m.getBoundingClientRect();
-                        const f = pageEl.querySelector('.screen-picture').getBoundingClientRect();
-                        return r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1;
-                    }),
-                    pictureShape: (() => {
-                        const r = pageEl.querySelector('.screen-picture')?.getBoundingClientRect();
-                        return r ? r.width / r.height : 0;
-                    })(),
-                    unnumbered: pageEl.querySelectorAll('.screen-callout.is-unplaced').length,
-                    moves: pageEl.querySelectorAll('.move-card').length,
-                    movesHeld: pageEl.querySelectorAll('.move-card.is-held').length,
-                    obstacles: pageEl.querySelectorAll('.obstacle-card').length,
-                    obstaclesHeld: pageEl.querySelectorAll('.obstacle-card.is-held').length,
-                    open: pageEl.querySelectorAll('.obstacle-card .move-cast').length,
-                    ctl: pageEl.querySelectorAll('.ctl-card').length,
-                    ctlHeld: pageEl.querySelectorAll('.ctl-card.is-held').length,
-                    lines: pageEl.querySelectorAll('.pad-figure [data-line]').length,
-                    pageWidth: pageEl.clientWidth,
-                    pageHeight: pageEl.scrollHeight,
-                    tiles: pageEl.querySelectorAll('.actor-tile').length,
-                    tilesHeld: pageEl.querySelectorAll('.actor-tile-blank.is-unseen').length,
-                    arrows: pageEl.querySelectorAll('.move-card [aria-label="sequence"]').length,
-                    held: pageEl.querySelectorAll('.person-card.is-held').length,
-                    heldHasImage: pageEl.querySelectorAll('.person-card.is-held img').length,
-                    text: pageEl.textContent,
-                };
-            });
+            const m = await page.evaluate(pageMetrics);
             const where = `${kind}, ${save} save`;
             ok(m.overflowX <= 0, `REFMAN-24: ${where} is ${m.overflowX} px wider than the screen`);
+            const small = m.touch.filter(t => t.h < 44 || !t.fills);
+            ok(
+                small.length === 0,
+                `REFMAN-45: ${where}: ${small.length} touch targets under 44 px or short of their card (${small[0]?.what} ${small[0]?.h})`,
+            );
             ok(m.figureFits, `REFMAN-29: ${where}: the pad is wider than the page`);
             kindChecks({ kind, m, save, where, width: page.viewportSize().width }, ok);
             if (shots)
@@ -302,6 +337,23 @@ async function titleCheck(page, base, ok) {
     );
 }
 
+/** REFMAN-42: a bar that scrolls says so with a fade at the end that has more. */
+async function fadeCheck(page, base, ok) {
+    await page.goto(`${base}/?save=full`);
+    await page.waitForSelector('.ref-bar-strip');
+    await page.waitForTimeout(600);
+    const bar = await page.evaluate(() => {
+        const el = document.querySelector('.ref-bar-strip');
+        return {
+            scrolls: el.scrollWidth > el.clientWidth + 1,
+            mask: window.getComputedStyle(el).maskImage,
+            more: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+        };
+    });
+    ok(bar.scrolls, 'REFMAN-42: the harness bar is too short to scroll, so this proves nothing');
+    ok(!bar.more || bar.mask !== 'none', 'REFMAN-42: more sections lie off the bar, with no fade');
+}
+
 async function checkSize({ browser, base, shots, failures }, name, size) {
     const page = await browser.newPage({ viewport: size });
     await page.goto(`${base}/?save=full`);
@@ -322,6 +374,7 @@ async function checkSize({ browser, base, shots, failures }, name, size) {
     await pageChecks(page, { base, name, shots }, ok);
     await scrollCheck(page, base, ok);
     await titleCheck(page, base, ok);
+    await fadeCheck(page, base, ok);
     if (size.width < 500) await slideChecks(page, base, ok);
     await page.close();
 }

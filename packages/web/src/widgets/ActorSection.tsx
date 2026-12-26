@@ -156,6 +156,12 @@ function headFacts(rows: readonly ActorRow[], foundOnly: boolean) {
     return { badge: badgeText(rows, foundOnly), noRecords: rows.every(r => !r.facts.seenWhen) };
 }
 
+/* the manual's page has its intro large and in italics, as the other pages do (REFMAN-44) */
+function Intro({ text, bare }: { text: string | undefined; bare: boolean }) {
+    if (!text) return null;
+    return <p className={bare ? 'ref-lede' : 'guide-intro'}>{text}</p>;
+}
+
 const hasChips = (section: ActorNotesReference) => (section.filters?.length ?? 0) > 0;
 
 /* on the Ref page's own plate, as its other notes are: a bare kicker sits on the page's colour */
@@ -281,7 +287,7 @@ export function ActorSection({
     const { badge, noRecords } = headFacts(rows, scope.level === 'found');
     const body = (
         <>
-            {section.intro && <p className="guide-intro">{section.intro}</p>}
+            <Intro text={section.intro} bare={bare} />
             {hasChips(section) && (
                 <ActorFilterChips
                     filters={filters}

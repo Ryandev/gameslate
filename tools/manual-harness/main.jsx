@@ -21,6 +21,9 @@ const gem = `data:image/svg+xml,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3 28 13 16 29 4 13Z" fill="#7a2a2a" stroke="#f2e9d3" stroke-width="2"/></svg>',
 )}`;
 
+/* long single words, as the real weapons have: on a phone tile they must not break mid-word */
+const LONG = ['Broadsword', 'Pentagram', 'Crissaegrim', 'Hippogryph', 'Alucard Shield'];
+
 const pack = packData({
     items: [
         { id: 'lamp', label: 'Lamp' },
@@ -112,7 +115,7 @@ const pack = packData({
             title: 'Weapons',
             entries: Array.from({ length: 63 }, (_, i) => ({
                 id: `w${i}`,
-                title: `Weapon ${i + 1}`,
+                title: LONG[i] ?? `Weapon ${i + 1}`,
                 /* some have no picture, one has rows, as the real ones do */
                 ...(i % 9 === 4 ? {} : { icon: 'crest' }),
                 summary: 'Thrown or swung; it does what a weapon does.',
@@ -205,7 +208,24 @@ const pack = packData({
             ],
         },
     ],
-    actorNotes: { file: 'enemies.json', reference: { id: 'enemies', title: 'Enemies' } },
+    actorNotes: {
+        file: 'enemies.json',
+        reference: {
+            id: 'enemies',
+            title: 'Enemies',
+            intro: 'Everything you have met in the keep, and where.',
+            filters: [
+                {
+                    id: 'kind',
+                    label: 'Kind',
+                    choices: [
+                        { id: 'common', label: 'Common' },
+                        { id: 'boss', label: 'Bosses' },
+                    ],
+                },
+            ],
+        },
+    },
     manual: {
         logo: 'crest',
         sections: [
@@ -239,8 +259,20 @@ const pack = packData({
 });
 
 const actors = {
-    bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' }, picture: 'bat' },
-    ghoul: { name: 'Ghoul', hp: 9, seenWhen: { flag: 'ghoul' }, picture: 'ghoul' },
+    bat: {
+        name: 'Bat',
+        hp: 2,
+        seenWhen: { flag: 'bat' },
+        picture: 'bat',
+        filters: { kind: ['common'] },
+    },
+    ghoul: {
+        name: 'Ghoul',
+        hp: 9,
+        seenWhen: { flag: 'ghoul' },
+        picture: 'ghoul',
+        filters: { kind: ['boss'] },
+    },
     skeleton: { name: 'Skeleton', hp: 6, seenWhen: { flag: 'skeleton' }, picture: 'skeleton' },
 };
 

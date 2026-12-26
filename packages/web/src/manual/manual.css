@@ -483,3 +483,64 @@
     border-color: var(--paper-rule);
     color: var(--paper-ink);
 }
+
+/* the bar says what lies off its ends (REFMAN-42): a fade, where it scrolls */
+.ref-bar-strip.has-after {
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+
+.ref-bar-strip.has-before {
+    mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+
+.ref-bar-strip.has-before.has-after {
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 36px,
+        #000 calc(100% - 36px),
+        transparent
+    );
+}
+
+/* a name on a phone tile keeps its words whole: smaller letters, a hyphen if it must break (REFMAN-43) */
+.ref-page .actor-tile-name {
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+
+@media (max-width: 600px) {
+    .ref-page .actor-tile-name {
+        font-size: 10px;
+        letter-spacing: -0.01em;
+    }
+}
+
+/* the Enemies' chips: the chosen one in the paper's colours, as the Controls' switch (REFMAN-44) */
+.ref-manual .ref-page .actor-chip[aria-pressed='true'] {
+    background: #d9cba6;
+    border-color: var(--paper-rule);
+    color: var(--paper-ink);
+}
+
+/* a touch target is 44 px (REFMAN-45): Reveal, Ask about this, and the whole folded card */
+.ref-page .reveal-btn,
+.ref-page .guide-act {
+    min-height: 44px;
+}
+
+details.ctl-card {
+    padding: 0;
+}
+
+details.ctl-card > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+}
+
+details.ctl-card > :not(summary) {
+    margin: 0;
+    padding: 0 12px 10px;
+}

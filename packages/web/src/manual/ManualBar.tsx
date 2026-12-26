@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ManualSection } from '@gameslate/sdk';
 
 /** The game's logo over the moon; one wider than about 2:1 is a smear at 28 px, so the moon is
@@ -41,12 +41,27 @@ export interface ManualBarProps {
  * pack's order; the picked one stays in view as the bar slides. */
 export function ManualBar({ sections, current, onPick, logoSrc, onLogo }: ManualBarProps) {
     const strip = useRef<HTMLDivElement>(null);
+    /* REFMAN-42: what lies off either end is said by a fade, so a bar cut clean does not read as all */
+    const [off, setOff] = useState({ before: false, after: false });
+    const measure = useCallback(() => {
+        const bar = strip.current;
+        if (!bar) return;
+        const before = bar.scrollLeft > 1;
+        const after = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1;
+        setOff(o => (o.before === before && o.after === after ? o : { before, after }));
+    }, []);
+    useEffect(() => {
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, [measure, sections]);
     useEffect(() => {
         const bar = strip.current;
         const tab = bar?.querySelector<HTMLElement>('[aria-current="page"]');
         if (!bar || !tab) return;
         bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
-    }, [current]);
+        measure();
+    }, [current, measure]);
     return (
         <nav className="ref-bar" aria-label="Manual sections">
             {onLogo && (
@@ -60,7 +75,11 @@ export function ManualBar({ sections, current, onPick, logoSrc, onLogo }: Manual
                     {logoSrc && <LogoImg src={logoSrc} />}
                 </button>
             )}
-            <div className="ref-bar-strip" ref={strip}>
+            <div
+                className={`ref-bar-strip ${off.before ? 'has-before' : ''} ${off.after ? 'has-after' : ''}`}
+                ref={strip}
+                onScroll={measure}
+            >
                 {sections.map(s => (
                     <button
                         key={s.id}

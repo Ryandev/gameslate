@@ -22,6 +22,11 @@ const KIND_CHECKS = {
         );
     },
     bestiary({ m, save, where }, ok) {
+        ok(m.lede === 'italic', `REFMAN-44: ${where}: the intro is ${m.lede}, not italic`);
+        ok(
+            m.chip === 'rgb(217, 203, 166)',
+            `REFMAN-44: ${where}: the chosen chip is ${m.chip}, not the paper's`,
+        );
         ok(m.tiles === 3, `REFMAN-33: ${where} has ${m.tiles} tiles, not 3`);
         ok(
             m.tilesHeld === (save === 'new' ? 2 : 0),
@@ -83,6 +88,9 @@ const KIND_CHECKS = {
         );
     },
     weapons({ m, where }, ok) {
+        const broken = m.names.filter(n => n.lines > 1).map(n => n.word);
+        ok(m.names.length >= 4, `REFMAN-43: ${where}: only ${m.names.length} one-word names`);
+        ok(broken.length === 0, `REFMAN-43: ${where}: broken words ${broken.join(', ')}`);
         ok(m.tiles === 63, `REFMAN-31: ${where} has ${m.tiles} tiles, not 63`);
         ok(m.pageHeight < 3400, `REFMAN-31: ${where}: 63 weapons are ${m.pageHeight} px tall`);
     },
