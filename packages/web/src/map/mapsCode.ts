@@ -13,6 +13,9 @@ export const MAPS_BUILDER_UNLOADED =
 export const MAPS_BUILDER_UNREADABLE =
     "Can't tell which version built this game's maps: rebuild them in the cog (⚙).";
 
+/** The sentence for a rebuild that failed: the cog's (SETTINGS-140) and the Map's (MAP-455). */
+export const LAST_BUILD_FAILED = 'The last build failed.';
+
 /* "Plugin A 1.0.0, not the installed 1.1.0"; the installed plugin is named too when
  * another plugin built them */
 function versionsInWords(builtWith: MapsBuilder, installed: MapsBuilder): string {
@@ -63,8 +66,13 @@ export function olderMapsProblem({ plugin, maps }: MapsBuiltResponse): string | 
         case 'unbuildable':
             return `This game's maps were built with ${code.builtWith ? `${code.builtWith.name} ${code.builtWith.version}` : 'an older version'}; the installed ${plugin.name} ${plugin.version} can't rebuild them.`;
         case 'older':
-            return olderOnMap(code.builtWith, plugin);
+            return olderOnMap(code.builtWith, plugin) + failedSuffix(maps);
     }
+}
+
+/** The cog's sentence after the line, when the PC says the last build failed (MAP-455). */
+function failedSuffix(maps: MapsBuilt): string {
+    return maps.state === 'built' && maps.lastBuildFailed === true ? ` ${LAST_BUILD_FAILED}` : '';
 }
 
 function olderOnMap(builtWith: MapsBuilder | null, plugin: MapsBuilder): string {

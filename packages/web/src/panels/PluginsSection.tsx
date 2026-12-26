@@ -3,7 +3,7 @@ import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/s
 import { NotFoundNote } from './NotFoundNote.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
-import { mapsAreOlder, olderMapsNote } from '../map/mapsCode.js';
+import { LAST_BUILD_FAILED, mapsAreOlder, olderMapsNote } from '../map/mapsCode.js';
 import { OptionToggle } from './PanelChrome.js';
 import { CreditsDropdown } from './PluginCredits.js';
 import { FoundFolder, isRow, SourceRow, useBuildStarts, type BuildStarts } from './PluginBuilds.js';
@@ -142,7 +142,7 @@ const installedOf = (p: PluginView): MapsBuilder => ({
 
 function RecordedFailure(props: { maps: MapsBuilt; job: JobStatus | null }) {
     if (!lastBuildFailed(props.maps) || props.job?.state === 'failed') return null;
-    return <p className="plugin-job-note is-error">The last build failed.</p>;
+    return <p className="plugin-job-note is-error">{LAST_BUILD_FAILED}</p>;
 }
 
 function GameMaps(props: {

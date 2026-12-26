@@ -11,6 +11,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { LAST_BUILD_FAILED } from '../map/mapsCode.js';
 import { render } from '../testing/render.js';
 import { prompt } from '../testing/consent.js';
 import { consentState } from '../testing/consent.js';
@@ -120,6 +121,19 @@ describe('PluginsSection', () => {
                     job: running,
                 },
             });
+
+        it('MAP-455: the cog says it with the constant the Map’s line ends with, not a copy', () => {
+            const r = render(<PluginsSection mayChange api={withJob(null)} />);
+            expect(r.container.querySelector('.plugin-job-note.is-error')?.textContent).toBe(
+                LAST_BUILD_FAILED,
+            );
+            const source = fs.readFileSync(
+                path.join(import.meta.dirname, 'PluginsSection.tsx'),
+                'utf8',
+            );
+            expect(source).toContain('{LAST_BUILD_FAILED}');
+            expect(source).not.toContain('The last build failed.');
+        });
 
         it('says so with no job on screen, even with no folder found', () => {
             const r = render(<PluginsSection mayChange api={withJob(null)} />);
