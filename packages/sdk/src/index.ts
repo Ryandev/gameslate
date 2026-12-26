@@ -5,6 +5,7 @@ export * from './unsupported-version.js';
 export * from './state/state-diff.js';
 export * from './registry.js';
 export * from './map/levels.js';
+export * from './map/goal-pins.js';
 export * from './logic.js';
 export * from './condition.js';
 export * from './catalogue/catalogue.js';
