@@ -20,7 +20,21 @@ releases plugin repos and pins them. It checks its arguments, then re-runs itsel
   changed, every game of the plugin with asset code must have been declared by `--maps`, or the
   tool stops, says which games, and says the release was made but not pinned. Why: a raise nobody
   made leaves players with old maps and never says so; one nobody needed makes them rebuild for
-  nothing (#708).
+  nothing (#708). A flag is also checked against the manifest before the release (RELPLUG-06) whether
+  or not the code turns out to be the same: the new release's code is not known until it is made.
 - **RELPLUG-05** `changed` sets that game's `mapsSince` to the new version in
   `plugin/manifest.json`, in the release commit; `same` leaves it, and is refused for a game
-  whose `mapsSince` is missing, since the maps' last change is then unsaid. _(#708)_
+  whose `mapsSince` is missing, since the maps' last change is then unsaid. The manifest is edited in
+  place, as the version is: a release's diff there is the `version` line and one `mapsSince` line
+  per game said `changed`. _(#708)_
+- **RELPLUG-06** Before the first plugin is released, every `--maps` is held to its plugin's
+  `plugin/manifest.json` as it stands: the game is listed, `same` has a `mapsSince` to keep, and
+  `changed` has a `minSdk` of 0.44.0 or later (the schema refuses the pair only once the release
+  exists, which leaves an unusable release). A wrong flag for any plugin stops the run with nothing
+  released. _(#708)_
+- **RELPLUG-07** When a declaration turns out wrong after the release (RELPLUG-04), the tool puts
+  the pin files it wrote back as they were (the lock, the index and the plugins' manifest copies),
+  so no plugin of the run is left pinned, and its message says that the version stays released and
+  unpinned, which files were put back, and what to do next: for a game left unsaid, release again
+  with the flags it names; for a needless `changed`, put each game's `mapsSince` back in the repo's
+  manifest (to what it was, named) and release again without it. _(#708)_
