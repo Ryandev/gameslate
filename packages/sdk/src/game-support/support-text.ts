@@ -41,6 +41,7 @@ export const SPEC_PREFIXES = [
     'DEMO',
     'DISC',
     'FILES',
+    'FIRSTRUN',
     'FRESH',
     'FUZZ',
     'GAMEDIR',

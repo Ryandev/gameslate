@@ -32,6 +32,8 @@ export interface ConnectOutcome {
 export interface ConnectDeps {
     /** who the main device is (PAIRING-59) */
     main: () => 'none' | 'pc' | 'device';
+    /** whether other devices may connect now */
+    isOn: () => boolean;
     /** turns the network on as the PC's own act: null when on, else why not */
     turnOn: () => Promise<string | null>;
     now: () => number;
@@ -45,6 +47,8 @@ export const NO_MAIN_YET =
 
 export class ConnectPhone {
     private askedAt: number | null = null;
+    /* why the network was not turned on when the PC asked (the tray has no room to say it) */
+    private askedProblem: string | null = null;
 
     constructor(private readonly deps: ConnectDeps) {}
 
@@ -54,13 +58,15 @@ export class ConnectPhone {
     async fromPc(): Promise<ConnectOutcome> {
         const outcome = await this.turnOnWhenMain();
         this.askedAt = this.deps.now();
+        this.askedProblem = outcome.problem;
         return outcome;
     }
 
     private async turnOnWhenMain(): Promise<ConnectOutcome> {
         if (this.deps.main() === 'none') {
             this.deps.log(`[gameslate] connect a phone: ${NO_MAIN_YET}`);
-            return { network: 'left-off', problem: null };
+            /* nothing is turned on, but where it is on already that is said as it is */
+            return { network: this.deps.isOn() ? 'on' : 'left-off', problem: null };
         }
         try {
             const problem = await this.deps.turnOn();
@@ -78,9 +84,18 @@ export class ConnectPhone {
      * the PC's ask, and never again for that ask. Its caller has judged that the page is the
      * PC's own. */
     take(): boolean {
+        return this.told().asked;
+    }
+
+    /** `take`, and with it the reason the network was not turned on when the PC asked, so the
+     * page says it where the tray could not. Cleared with the ask. */
+    told(): { asked: boolean; problem: string | null } {
         const at = this.askedAt;
+        const problem = this.askedProblem;
         this.askedAt = null;
-        return at !== null && this.deps.now() - at <= CARD_ASKED_FOR_MS;
+        this.askedProblem = null;
+        const asked = at !== null && this.deps.now() - at <= CARD_ASKED_FOR_MS;
+        return { asked, problem: asked ? problem : null };
     }
 }
 
@@ -109,7 +124,7 @@ export function connectRoutes(connect: ConnectPhone, onlyPc: string): Route[] {
             method: 'POST',
             path: CONNECT_CARD_PATH,
             who: 'pc',
-            handle: pcOnly(res => send(res, 200, { asked: connect.take() })),
+            handle: pcOnly(res => send(res, 200, connect.told())),
         },
         {
             method: 'POST',
@@ -128,13 +143,14 @@ export function connectRoutes(connect: ConnectPhone, onlyPc: string): Route[] {
 /** The daemon's: who the main device is from its pairing, the switch from its network. */
 export function daemonConnect(
     pairing: { viewFor: (asker: { kind: 'pc' }) => PairingView },
-    network: () => { turnOnForPc: () => Promise<string | null> },
+    network: () => { turnOnForPc: () => Promise<string | null>; isOn: boolean },
 ): ConnectPhone {
     return new ConnectPhone({
         main: () => {
             const view = pairing.viewFor({ kind: 'pc' });
             return view.asker === 'pc' ? view.main : 'none';
         },
+        isOn: () => network().isOn,
         turnOn: () => network().turnOnForPc(),
         now: monotonicMs,
         log: line => console.warn(line),

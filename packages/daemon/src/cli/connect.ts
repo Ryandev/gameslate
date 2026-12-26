@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { askRunningCopy, NoAnswerError } from '../pairing/cli.js';
 import { pageFor, localPage } from './commands.js';
-import type { InstallOpenIo } from './install-open.js';
+import { elevatedOrOtherAccount, type InstallOpenIo } from './install-open.js';
 import { CONNECT_LABEL } from '../tray/menu.js';
 
 /*
@@ -49,7 +49,8 @@ export async function runConnect(port: number, io: InstallOpenIo): Promise<numbe
 async function openOrPrint(port: number, io: InstallOpenIo): Promise<void> {
     const link = localPage(port);
     const say = () => io.say(`${CONNECT_LABEL}: open ${link} on this computer.`);
-    if (!io.desktop.hasScreen(io.env)) return say();
+    /* never as root or another account's page (PAIRING-58): the link is printed instead */
+    if (!io.desktop.hasScreen(io.env) || elevatedOrOtherAccount(io)) return say();
     try {
         const page = pageFor(port, io.desktop, io.env);
         if (await io.open(page.program, page.url)) return;

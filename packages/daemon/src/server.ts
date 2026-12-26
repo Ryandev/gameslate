@@ -235,6 +235,7 @@ export class GameSlateDaemon {
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
             consent: this.consent,
+            networkOn: () => this.network.isOn,
             sockets: new SocketCounts(),
         };
         this.viewsTarget = {
@@ -248,6 +249,10 @@ export class GameSlateDaemon {
         this.network = daemonNetwork(opts, {
             serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
             mdnsFqdn: this.policy.mdnsFqdn,
+            hasMain: () => {
+                const view = this.pairing.viewFor({ kind: 'pc' });
+                return view.asker === 'pc' && view.main !== 'none';
+            },
         });
     }
 

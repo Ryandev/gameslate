@@ -89,6 +89,7 @@ function fullContext(): HttpContext {
         pairing: noPairing(tmp),
         connect: new ConnectPhone({
             main: () => 'pc',
+            isOn: () => false,
             turnOn: () => Promise.resolve(null),
             now: () => 0,
             log: () => {},

@@ -196,7 +196,7 @@ describe('gameslate connect (FIRSTRUN-05)', () => {
             appDir: undefined,
             configDir: dir,
             say: line => lines.push(line),
-            host: { env, desktop, open, uid: 1000 },
+            host: { env, desktop, open, uid: process.getuid?.() },
         });
         return { exit, lines, open };
     };

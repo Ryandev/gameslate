@@ -18,6 +18,7 @@ function connectWith(over: Partial<ConstructorParameters<typeof ConnectPhone>[0]
     const turnOn = vi.fn((): Promise<string | null> => Promise.resolve(null));
     const phone = new ConnectPhone({
         main: () => 'pc',
+        isOn: () => false,
         turnOn,
         now: () => now,
         log: () => {},
@@ -40,6 +41,21 @@ describe('the ask (FIRSTRUN-04)', () => {
         expect(await phone.fromPc()).toEqual({ network: 'left-off', problem: null });
         expect(turnOn).not.toHaveBeenCalled();
         expect(phone.take()).toBe(true);
+    });
+
+    it('FIRSTRUN-04: with no main device and the network on already, the answer says it is on and nothing is turned on', async () => {
+        const { phone, turnOn } = connectWith({ main: () => 'none', isOn: () => true });
+        expect(await phone.fromPc()).toEqual({ network: 'on', problem: null });
+        expect(turnOn).not.toHaveBeenCalled();
+    });
+
+    it('FIRSTRUN-04: the reason the network was not turned on is told with the ask, once, for the page to say', async () => {
+        const { phone } = connectWith({
+            turnOn: () => Promise.resolve('GameSlate could not listen'),
+        });
+        await phone.fromPc();
+        expect(phone.told()).toEqual({ asked: true, problem: 'GameSlate could not listen' });
+        expect(phone.told()).toEqual({ asked: false, problem: null });
     });
 
     it('FIRSTRUN-04: nobody asked, nobody is told', () => {
@@ -187,7 +203,7 @@ describe('against a daemon whose network is off (FIRSTRUN-04, 05, 06)', () => {
             expect(foreign.status).toBe(403);
         }
         expect(daemon.lanAccess).toBe(false);
-        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false });
+        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false, problem: null });
     });
 
     it('FIRSTRUN-04: with no main device, `gameslate connect` turns nothing on, and the PC’s page is told once', async () => {
@@ -197,16 +213,16 @@ describe('against a daemon whose network is off (FIRSTRUN-04, 05, 06)', () => {
             problem: null,
         });
         expect(daemon.lanAccess).toBe(false);
-        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: true });
-        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false });
+        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: true, problem: null });
+        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false, problem: null });
     });
 
     it('FIRSTRUN-04, 05: with a main device, `gameslate connect` turns the network on, and the PC’s page is told once', async () => {
         expect((await fromPc('/api/pairing/claim')).status).toBe(200);
         expect(parsed(await fromPc('/api/connect'))).toEqual({ network: 'on', problem: null });
         expect(daemon.lanAccess).toBe(true);
-        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: true });
-        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false });
+        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: true, problem: null });
+        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false, problem: null });
         authorityPem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');
     });
 
@@ -217,7 +233,7 @@ describe('against a daemon whose network is off (FIRSTRUN-04, 05, 06)', () => {
             expect(refused.status).toBe(403);
             expect(parsed(refused)).toEqual({ error: ONLY_PC });
         }
-        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: true });
+        expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: true, problem: null });
     });
 
     it('FIRSTRUN-04: a request that came through a proxy on the PC is not the PC', async () => {
