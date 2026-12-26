@@ -978,6 +978,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   order was assumed lowest first and every arrow was reversed on Zelda's maps, which list highest
   first; the rule is the one the real maps bear out: Fire's 4F lies inside 2F/3F/5F, as do Forest
   and Woodfall's 1F)_
+- **MAP-383** A way whose two sides are level has no arrow (#629): the two heights the nav data
+  gives for a link, which are its two areas' own floor heights (`areas[i].floor`, one number for a
+  whole area: the data carries no height of the link itself), are compared before the floors'
+  height ranges (MAP-351), and a difference of no more than 25 world units is level, whatever the two floors' ranges say: the
+  number is the Zelda games' own, measured on all 192 ways between floors in their built maps (a
+  door's sill is 10 to 20 units; the smallest real stair is 29), so a door with a small step reads as
+  the level door it is to a player. Another game whose floors stand closer than that needs the
+  number from its pack: at a metre scale 25 would level every stair. A greater difference keeps the arrow MAP-351 gives. A drop
+  stays a drop. What it can't tell: an area that is a ramp or a stair has one floor number, so a
+  door at its low end and one at its high end read the same; the arrow there is the data's, as
+  coarse as the data. _(Forest, B1-2F: five doors to 2F level on both sides, three tagged "down")_
+- **MAP-384** A way whose two area heights aren't both given takes MAP-351 as it did, from the
+  floors' ranges and the stair's own direction; nothing is made up in their place; with a floor absent from
+  the map's layers the ranges can't be read, and the way keeps the direction it came with (equal
+  area heights still read level: they need no floor). _(#629)_
 - **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
   2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
   the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
