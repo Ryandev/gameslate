@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { cellMap, oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
 import { makePinKey } from '../ai/llm.js';
+import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { LiveActorPin } from './MapPins.js';
@@ -203,6 +204,17 @@ describe('no pinned bar (MAP-300)', () => {
 const cells = cellMap([], ['a', 'b']);
 let games = 0;
 
+/* the Map panel's part: the game's health is learned from the state it is given (MAP-376) */
+function WithHealth({ gameId, props }: { gameId: string; props: SpotPopoverProps }) {
+    const givesHealth = useGameGaveHealth(gameId, props.gameState);
+    return (
+        <SpotPopover
+            {...props}
+            enemyBars={props.enemyBars ? { ...props.enemyBars, givesHealth } : undefined}
+        />
+    );
+}
+
 function card(
     enemies: EnemyActor[] | undefined,
     opts: {
@@ -235,7 +247,7 @@ function card(
         setNoteDraft: vi.fn(),
         noteTitleInputRef: { current: null },
         gameState: state({ enemies, flags }),
-        enemyBars: bars ? { layers: cells.layers, gameId: game } : undefined,
+        enemyBars: bars ? { layers: cells.layers, givesHealth: false } : undefined,
         manualDoneForGame: new Set(opts.done ? [makePinKey(state().locationId, id)] : []),
         pinRules: [],
         pinCategories: undefined,
@@ -255,7 +267,7 @@ function card(
             payload: { ...props.spotCard.payload, landmark: { ...landmark, label: tapped } },
         };
         return underSpoilers(
-            <SpotPopover {...props} spotCard={spotCard} gameState={gameState} />,
+            <WithHealth gameId={game} props={{ ...props, spotCard, gameState }} />,
             scopeAt(level, { state: gameState }),
         );
     };

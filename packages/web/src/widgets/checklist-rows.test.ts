@@ -8,7 +8,12 @@ import type {
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
-import { checklistRows, checklistRowsShown } from './checklist-rows.js';
+import {
+    checklistRows,
+    checklistRowsShown,
+    entryPlaceName,
+    splitUnseen,
+} from './checklist-rows.js';
 
 /* ITEMS-64 (#256): a set whose names are safe names every row at the default level */
 describe('checklistRows namesSafe (ITEMS-64)', () => {
@@ -187,4 +192,45 @@ it('SPOILERS-22: a kept-back row not read is never counted as not found', () => 
     expect(checklistRowsShown(rows, filter).notFoundHidden).toBe(0);
     const missing = { id: 'gone', status: 'missing' as const, view: 'withheld' as const };
     expect(checklistRowsShown([...rows, missing], filter).notFoundHidden).toBe(1);
+});
+
+/* ITEMS-82, ITEMS-83, ITEMS-84, SPOILERS-50, SPOILERS-52 (#655 item 1): which "?" rows can say
+ * their place */
+describe('a "?" row and its place (ITEMS-82, ITEMS-83, SPOILERS-50, SPOILERS-52)', () => {
+    const manifest = {
+        locations: { fire: { name: 'Fire Temple' }, ice: { name: 'Ice Cavern' } },
+    } as unknown as GameManifest;
+    const entries: CollectibleEntry[] = [
+        { id: 'k1', name: 'Key 1', locationName: 'Fire Temple', collectedBy: { flag: 'k1' } },
+        { id: 'k2', name: 'Key 2', locationName: 'Fire Temple', collectedBy: { flag: 'k2' } },
+        { id: 'i1', name: 'Ice Key', locationName: 'Ice Cavern', collectedBy: { flag: 'i1' } },
+        { id: 'n1', name: 'Loose', collectedBy: { flag: 'n1' } },
+        { id: 'same', name: 'Fire Temple', collectedBy: { flag: 'same' } },
+    ];
+    const rows = (level: SpoilerLevel) =>
+        checklistRows({
+            scope: scopeAt(level, { manifest, visited: ['fire'] }),
+            setId: 'keys',
+            entries,
+            state: state({ flags: { k1: true, k2: false, i1: false, n1: false, same: false } }),
+            placeName: entryPlaceName(null),
+        });
+    const masked = (level: SpoilerLevel) => rows(level).filter(r => r.view === 'masked');
+    const ids = (list: readonly { entry: CollectibleEntry }[]) => list.map(r => r.entry.id);
+
+    it('ITEMS-82: a "?" row in a visited place is placed under it', () => {
+        expect(ids(splitUnseen(masked('left'), false).placed)).toEqual(['k2']);
+    });
+    it('ITEMS-83, SPOILERS-52: a row in an unvisited place, with no place, or named as its place, stays in the bottom block', () => {
+        expect(ids(splitUnseen(masked('left'), false).rest)).toEqual(['i1', 'n1', 'same']);
+    });
+    it('SPOILERS-50: at level 1 nothing is masked, so nothing is placed; at level 3 every row is named', () => {
+        expect(ids(masked('found'))).toEqual([]);
+        expect(ids(masked('all'))).toEqual([]);
+    });
+    it('ITEMS-84: a set that lists only what is left places nothing: it stays a count', () => {
+        const split = splitUnseen(masked('left'), true);
+        expect(split.placed).toEqual([]);
+        expect(split.rest).toHaveLength(masked('left').length);
+    });
 });

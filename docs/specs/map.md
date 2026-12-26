@@ -279,7 +279,7 @@
   says the pin's category's done word ("Beaten.", MAP-305),
   `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
   enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
-  and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. That text is the
+  and the stock line ("NPC in …", MAP-354) stays only for a pin with none. That text is the
   pin as the level draws it (SPOILERS-19): a card a nudge opens (its banner, or a tap on its
   highlight) says no context the level holds back. _(#406, seen in Blasphemous)_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
@@ -840,6 +840,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   room with no live enemy still says it), the card of an enemy's pin that is not live (no live enemy has its id
   and name) says "Its health shows once you're near it" where the bar goes. _(#599, the
   maintainer, 2026-12-25: "no enemy health bar on tap still")_
+- **MAP-376** What MAP-344 learns, it learns from every state the app receives, whether or not the
+  Map is shown or a card is open, and keeps for the game for the session: health seen with no card open, then a card
+  opened in a room with no enemies, says the line. Learning is never a write during a render.
+  _(#620)_
 - **MAP-345** The line is not said with "Health bars" off, in a game whose live enemies carry no
   health, for a pin that is no enemy, for an enemy the level holds back (MAP-303), for a pin that is
   done (the game's tick or the player's own) and not live, which will never have a bar, or for a
@@ -1032,6 +1036,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   this level's map…" for a place with no map yet, and keeps showing an older map until the new one
   is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
   (#311 asks to leave it out unless cheap). _(#311)_
+- **MAP-354** The stock card line of any pin with no line from the pack (MAP-103) says what it is
+  and where, and nothing about the card's own buttons: "Enemy in Forest Temple.", "NPC in Forest
+  Temple.", "Exit in Forest Temple.", and for any other pin "In Forest Temple." (the place as the
+  manifest names it, else "this area": "In this area."). It names no Ask AI, Mark as done or Mark
+  route: Ask AI needs a key most players haven't set up, and the buttons are on the card. The
+  pin's name is the card's heading, so the line doesn't repeat it. A done word ("Opened.") stands
+  alone, with no "Mark route to go back to it" after it. _(#615, 1: two fresh reviewers put "tap
+  Ask AI for how to defeat …" at the top of what a first-time player trips over)_
+- **MAP-362** A pin that needs something says "Needs: the Hookshot." and nothing after it: the
+  card has the Ask AI and Mark route buttons, and the line doesn't name them (also after a goal
+  pin's line, MAP-46). An exit (a way through) never says Mark as done, there being no such button
+  on its card. A pin the pack marks as a boss has no flag on the pin yet (`boss` is on live
+  actors only, MAP-230), so "Boss in …" waits for a contract change. _(#615, lead 2026-12-25)_
+- **MAP-355** A pin's card has no "Dismiss" button: its X ("Close hint card") closes it, and
+  Escape and a tap outside do as before. Its buttons are Guided step, Mark route, Mark as done,
+  Ask AI and the like, never a second way to close. No recorded decision kept it (the "Dismiss"
+  of the build and pairing toasts, MAP-53, is another control). _(#615, 2: it wrapped onto a
+  line of its own, a third of a phone's screen)_
 - **MAP-367** `navReturnProblems(graphs, oneWay?)` lists, one line each naming the floor, a link
   with `toLayer` (to another floor) whose target floor has no link back to its floor, unless the
   link's `kind` is `drop` or the plugin names it in `oneWay` (`{ layer, link, why }`). A `oneWay`

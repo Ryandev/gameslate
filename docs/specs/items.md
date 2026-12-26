@@ -321,6 +321,15 @@
   and a row's own name never holds it back, even where it is the name of a place not yet visited (a
   planet checklist on a map of planets). A row's own `revealWhen` is ignored. A different place
   heading the row's group, not yet visited, still keeps it back. _(#256)_
+- **ITEMS-82** At level 2, a checklist's "?" row whose place the level does not keep back (the same test
+  that names a row's heading, SPOILERS-07: the place is not an unseen name, and not the row's own
+  name) is drawn under that place's heading, after the place's named rows, with the player's own
+  place first; its heading count is unchanged. _(#655 item 1:
+  "You are here · 1/5" held one key and the four missing sat in a block at the bottom)_
+- **ITEMS-83** A "?" row whose place the level keeps back (SPOILERS-07), that has no place, or whose place is its own
+  name stays in the "Not found yet" block at the bottom, with no place named for it. _(#655)_
+- **ITEMS-84** A set that lists only what is left (`rows: 'left'`) keeps its per-count form at level 2:
+  no "?" row is drawn for it, under a place or apart. _(#655, ITEMS-44)_
 
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own

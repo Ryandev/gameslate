@@ -52,6 +52,7 @@
     "@vitest/eslint-plugin": "^1.6.28",
     "esbuild": "^0.24.0",
     "eslint": "^9",
+    "eslint-plugin-import-x": "4.20.3",
     "eslint-plugin-react-hooks": "^5",
     "fast-check": "4.11.0",
     "jsdom": "^25",

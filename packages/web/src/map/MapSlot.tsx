@@ -4,6 +4,7 @@ import { REGISTRY_URL } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
 import { useLeaveViewedAreaOf, useViewedAreaOf } from '../hooks/useViewedArea.js';
+import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
@@ -25,10 +26,15 @@ function localAssetProps(a: AppModel['localAssets']) {
 /** The Map where it is shown; it also ends a visit to another place (MAP-310) once the Map is left. */
 export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown: boolean }) {
     useLeaveViewedAreaOf(shown, m);
-    return shown ? <MapSlot m={m} place={place} /> : null;
+    /* learned here, which is mounted whatever tab is shown: the Map panel is not, and would miss
+     * the states that arrive before it opens (MAP-376) */
+    const givesHealth = useGameGaveHealth(m.gameId, m.gameState);
+    return shown ? <MapSlot m={m} place={place} givesHealth={givesHealth} /> : null;
 }
 
-export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
+type SlotProps = { m: AppModel; place: Place; givesHealth?: boolean };
+
+export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
     const {
         prefs,
         live,
@@ -67,6 +73,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             roomId={gameState?.position?.roomId}
             yCoord={gameState?.position?.y}
             gameState={gameState}
+            givesHealth={givesHealth}
             catalogue={pack?.catalogue}
             manualDoneForGame={pins.manualDoneForGame}
             customPinsForLocation={pins.customPinsForLocation}

@@ -44,7 +44,7 @@ export interface SpotPopoverProps extends Pick<
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
     gameState: GameState | null;
     /** the live enemies the card's bar follows (MAP-303); absent with "Health bars" off */
-    enemyBars?: { layers: readonly MapLayer[]; gameId?: string | null | undefined };
+    enemyBars?: { layers: readonly MapLayer[]; givesHealth: boolean };
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     /** the pack's pin categories: one may name what the game's own tick is called (MAP-48) */
@@ -369,9 +369,6 @@ function SpotActions(props: SpotPopoverProps) {
                 onClick={() => void askAiAboutSpot(props)}
             >
                 {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
-            </button>
-            <button type="button" className="spot-action-btn" onClick={() => setSpotCard(null)}>
-                Dismiss
             </button>
         </div>
     );
