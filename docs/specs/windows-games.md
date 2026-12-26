@@ -46,8 +46,11 @@ what waits is in italics, with why.
   is closed on every refusal.
 - **WINGAME-06** A program with a listed file name that doesn't match is never opened for
   reading: a build id that isn't listed gets the unchecked-version screen (SHELL-32 to 39); a
-  listed build id with another sha256 is refused plainly. The hash is in no message, record or
-  report. _(its own sentence, "This copy of <game> isn't the one GameSlate checked", waits)_
+  listed build id with another sha256 is refused plainly, in one fixed sentence ("<program>: this
+  copy isn't the one GameSlate checked") that holds no path or hash, since the daemon runs hidden
+  in the tray. The hash is in no message, record or report. A file that can't be read for a moment
+  (a virus scanner holding it) or a program that won't open is looked at again, up to three
+  looks, before it is given up on for that run.
 
 - **WINGAME-07** After Allow the process is opened again with `PROCESS_VM_READ` and
   `PROCESS_QUERY_INFORMATION`, as WINMEM-01, never more. On that handle, before a plugin is given
@@ -92,8 +95,12 @@ what waits is in italics, with why.
   what it covers, though it stays in what it was shown, whether or not the core lists an entry for
   it yet, so `soh.exe` asks at its first start; a build the player had already allowed stays
   allowed.
-- **WINGAME-13** "Reading now" says "program's memory" for a PC game read this way, not "launch
-  wrapper". _(its process id, build and the rest of its detail wait)_
+- **WINGAME-13** "Reading now" lists a PC game once its program's memory is open and the plugin's
+  session is going, as "program's memory" (not "launch wrapper"), and not at the yes: a refused open
+  (run as administrator, no image) or a plugin that doesn't start is never listed. A plugin that
+  declines to start is tried again at the next looks and said only after five. A notice about a run
+  goes when its program quits, and takes back only its own text, never another reader's. _(its
+  process id, build and the rest of its detail wait)_
 
 ## Still to build in #719 (not built)
 

@@ -34,7 +34,7 @@ export interface GameRig {
     /** the process table: a test changes it */
     processes: ProcessEntry[];
     /** what a test changes about the game */
-    game: { exited: boolean; startTime: bigint; administrator: boolean };
+    game: { exited: boolean; startTime: bigint; administrator: boolean; pids: Set<number> };
     /** handles that opened for reading */
     readHandles: Set<bigint>;
 }
@@ -60,17 +60,20 @@ export function gameRig(): GameRig {
             { pid: 4, parentPid: 0, exeName: 'System' },
             { pid: GAME_PID, parentPid: 1, exeName: 'soh.exe' },
         ],
-        game: { exited: false, startTime: START, administrator: false },
+        game: { exited: false, startTime: START, administrator: false, pids: new Set([GAME_PID]) },
         readHandles: new Set(),
     };
     let next = 0x100n;
+    const owners = new Map<bigint, number>();
     const rig = state;
     const k32: Kernel32 = {
         listProcesses: () => rig.processes,
         openProcess: (access, pid) => {
             rig.log.opened.push({ access, pid });
-            if (pid !== GAME_PID || (access === READ_ACCESS && rig.game.administrator)) return 0n;
+            if (!rig.game.pids.has(pid) || (access === READ_ACCESS && rig.game.administrator))
+                return 0n;
             const handle = next++;
+            owners.set(handle, pid);
             if (access === READ_ACCESS) rig.readHandles.add(handle);
             return handle;
         },
@@ -102,7 +105,7 @@ export function gameRig(): GameRig {
         },
         exitCode: () => (rig.game.exited ? 0 : 259),
         imagePath: () => GAME_PATH,
-        startTime: () => rig.game.startTime,
+        startTime: h => rig.game.startTime + BigInt((owners.get(h) ?? GAME_PID) - GAME_PID),
         closeHandle: h => {
             rig.log.closed.push(h);
         },

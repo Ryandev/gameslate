@@ -28,6 +28,10 @@ import type { WindowsProgram } from './windows-programs.js';
 
 /* samples in a row that may fail before the game is taken as stopped (as the emulator reader) */
 const FAILED_SAMPLES = 3;
+/* times a program that couldn't be read is looked at again before it is given up on, and times a
+ * plugin that declines to start is tried again before that is said */
+const TRIES = 3;
+const DECLINES = 5;
 
 /** What the reader needs of Windows: the process list, identifying a candidate (which opens it
  * with the limited right only) and opening an identified run for reading. */
@@ -43,13 +47,15 @@ export interface ProgramAccess {
 type Daemon = Pick<
     GameSlateDaemon,
     'reportUnsupported' | 'ingestGameState' | 'ingestGameStopped'
-> & { readingNow: Pick<ReadingNow, 'end'> };
+> & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
 
 /* a run seen this long: identified, its handle held so its id can't be used again meanwhile */
 interface Known {
     found: Identified;
     /** why this run is not tried again (said once), until it ends */
     blocked: string | null;
+    /** times the plugin didn't start on it: a game just launched may not be ready (tried again) */
+    declined: number;
 }
 
 interface Streaming {
@@ -84,12 +90,16 @@ export class ProgramAttach {
     private lookedAt = -Infinity;
     private notice: string | null = null;
     private lastLogged: string | null = null;
-    /* the process whose unchecked version is on the screen */
-    private unchecked: number | null = null;
+    /* the process whose notice is on the screen: it goes when that program leaves */
+    private noticePid: number | null = null;
+    /* which process is the game's one question (two copies of one game ask once) */
+    private readonly asked = new Map<string, number>();
+    /* looks at a program that couldn't be identified, by process id (tried again, up to a limit) */
+    private readonly tries = new Map<number, number>();
 
     constructor(
         private readonly daemon: Daemon,
-        private readonly desk: Pick<ConsentDesk, 'fromProgram' | 'mayReadRun'>,
+        private readonly desk: Pick<ConsentDesk, 'fromProgram' | 'mayReadRun' | 'runEnded'>,
         private plugins: readonly PinnedSource[],
         private readonly host: {
             access: ProgramAccess;
@@ -140,13 +150,18 @@ export class ProgramAttach {
     private look(): void {
         const { access, programs, ownPid } = this.host;
         const processes = access.list();
-        this.forgetGone(new Set(processes.map(p => p.pid)));
+        const listed = new Set(processes.map(p => p.pid));
+        this.forgetGone(listed);
         for (const candidate of listedCandidates(processes, ownPid, programs)) {
             const known = this.knownRun(candidate);
             if (!known || known.blocked !== null) continue;
             const plugin = this.pluginFor(known.found.entry);
             if (!plugin) continue;
             const run = runOf(known.found);
+            /* one question per game: another copy waits until the first one's program quits */
+            const first = this.asked.get(run.gameId);
+            if (first !== undefined && first !== run.pid && listed.has(first)) continue;
+            this.asked.set(run.gameId, run.pid);
             /* the answer is asked for next, by `mayReadRun`: this only puts the run to the desk */
             void this.desk.fromProgram({
                 gameId: run.gameId,
@@ -176,13 +191,25 @@ export class ProgramAttach {
         const result = this.host.access.identify(candidate);
         if (result === null) return undefined;
         if ('not' in result) {
+            if (this.again(pid, result.not)) return undefined;
             this.notRead(candidate, result.not);
             this.runs.set(pid, null);
             return null;
         }
-        const known = { found: result.identified, blocked: null };
+        const known = { found: result.identified, blocked: null, declined: 0 };
         this.runs.set(pid, known);
         return known;
+    }
+
+    /* a file held for a moment (a virus scanner) or a program that wouldn't open is looked at
+     * again at the next look, up to TRIES; the rest is a no for this run */
+    private again(pid: number, why: NotIdentified): boolean {
+        const retry =
+            why.kind === 'file-unreadable' ||
+            (why.kind === 'not-opened' && why.refused === 'failed');
+        const tried = (this.tries.get(pid) ?? 0) + 1;
+        this.tries.set(pid, tried);
+        return retry && tried < TRIES;
     }
 
     /* a listed program that isn't read: logged by kind, never a path or a hash; a build the list
@@ -191,25 +218,35 @@ export class ProgramAttach {
         const { pid, exeName } = candidate.process;
         this.host.log(`${exeName} (PID ${pid}) is not read: ${why.kind}`);
         const gameId = candidate.entries[0]?.gameId;
-        if (why.kind !== 'build-unlisted' || gameId === undefined) return;
-        this.unchecked = pid;
-        this.say(`${exeName}: a version GameSlate hasn't checked`, {
-            gameId,
-            buildId: why.buildId,
-        });
+        if (gameId === undefined) return;
+        if (why.kind === 'file-differs')
+            return this.say(
+                `${exeName}: this copy isn't the one GameSlate checked`,
+                undefined,
+                pid,
+            );
+        if (why.kind !== 'build-unlisted') return;
+        this.say(
+            `${exeName}: a version GameSlate hasn't checked`,
+            { gameId, buildId: why.buildId },
+            pid,
+        );
     }
 
     /* runs whose process has left the list: their handles are let go (never the streaming one's) */
     private forgetGone(listed: ReadonlySet<number>): void {
         for (const [pid, known] of this.runs) {
             if (listed.has(pid) || this.streamingNow?.run.pid === pid) continue;
-            known?.found.program.close();
+            if (known) {
+                /* its question goes with it: an Allow can't be kept for a program that is gone */
+                this.desk.runEnded(runOf(known.found));
+                known.found.program.close();
+            }
             this.runs.delete(pid);
         }
-        if (this.unchecked !== null && !listed.has(this.unchecked)) {
-            this.unchecked = null;
-            this.say(null);
-        }
+        for (const [pid] of this.tries) if (!listed.has(pid)) this.tries.delete(pid);
+        for (const [gameId, pid] of this.asked) if (!listed.has(pid)) this.asked.delete(gameId);
+        if (this.noticePid !== null && !listed.has(this.noticePid)) this.say(null);
     }
 
     /* opens the allowed run for reading and starts the plugin's session on it */
@@ -226,20 +263,31 @@ export class ProgramAttach {
             session = openGameSession(plugin, reader);
         } catch (e) {
             /* Recovered: a plugin that can't start on this game (a lookup the core refuses, or its
-             * own failure) is said once and not tried again for this run; its reader is closed */
-            known.blocked = `${run.gameId}: ${messageOf(e)}`;
-            this.say(known.blocked);
-            return false;
+             * own failure) is tried again like a decline, and said after DECLINES; its reader is
+             * closed */
+            return this.declined(known, messageOf(e));
         }
-        if (!session) {
-            known.blocked = `${run.gameId}: the plugin did not start`;
-            this.say(known.blocked);
-            return false;
-        }
+        if (!session) return this.declined(known, 'the plugin did not start');
         this.streamingNow = { plugin, session, reader, run, exeName, failures: 0 };
         this.say(null);
+        /* listed as read now that the program's memory is open and its session is going */
+        this.daemon.readingNow.begin(run.gameId, {
+            program: exeName,
+            pid: run.pid,
+            buildId: run.buildId,
+            how: "program's memory",
+        });
         this.host.log(`Reading ${run.gameId} in ${exeName} (PID ${run.pid})`);
         return true;
+    }
+
+    /* a game just launched may not be ready: the plugin is tried again at the next looks, and said
+     * only after DECLINES of them */
+    private declined(known: Known, why: string): false {
+        if (++known.declined < DECLINES) return false;
+        known.blocked = `${known.found.entry.gameId}: ${why}`;
+        this.say(known.blocked, undefined, known.found.program.pid);
+        return false;
     }
 
     private refused(known: Known, refusal: GameRefused): void {
@@ -257,7 +305,7 @@ export class ProgramAttach {
                 ? OWN_REFUSALS[refusal.refused]
                 : this.host.access.refusalText(exeName, refusal);
         known.blocked = `${gameId}: ${text}`;
-        this.say(known.blocked);
+        this.say(known.blocked, undefined, pid);
     }
 
     private sample(s: Streaming): void {
@@ -304,10 +352,14 @@ export class ProgramAttach {
     }
 
     /* Its own notice only: clearing never takes down another reader's. */
-    private say(detail: string | null, found?: FoundVersion): void {
+    private say(detail: string | null, found?: FoundVersion, pid?: number): void {
         if (detail === this.notice) return;
+        const before = this.notice;
         this.notice = detail;
-        if (found) this.daemon.reportUnsupported(detail, undefined, found);
+        this.noticePid = detail === null ? null : (pid ?? null);
+        /* taking a notice back takes back that one only, never another reader's (onlyIf) */
+        if (detail === null) this.daemon.reportUnsupported(null, before ?? undefined);
+        else if (found) this.daemon.reportUnsupported(detail, undefined, found);
         else this.daemon.reportUnsupported(detail);
     }
 
