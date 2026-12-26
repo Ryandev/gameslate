@@ -129,7 +129,12 @@ describe('release.yml', () => {
         ]);
         for (const field of ['name', 'size', 'sha256'])
             expect(vouch).toContain(`test "$(jq -r .zip.${field} update-manifest.json)" = `);
-        expect(vouch).toContain('sha256sum "$zip" update-manifest.json >> "$GITHUB_STEP_SUMMARY"');
+        /* the Linux entry names the tarball, by the same three checks (LINUXINSTALL-20) */
+        for (const field of ['name', 'size', 'sha256'])
+            expect(vouch).toContain(`test "$(jq -r .tarball.${field} linux-manifest.json)" = `);
+        expect(vouch).toContain(
+            'sha256sum "$zip" "$tar" update-manifest.json linux-manifest.json >> "$GITHUB_STEP_SUMMARY"',
+        );
         expect(vouch.indexOf('test "$(jq')).toBeLessThan(vouch.indexOf('GITHUB_STEP_SUMMARY'));
     });
 
@@ -156,6 +161,15 @@ describe('release.yml', () => {
         expect(sign.indexOf('merge-base')).toBeLessThan(sign.indexOf('GAMESLATE_RELEASE_KEY'));
     });
 
+    it('LINUXINSTALL-20: the build hands the Linux entry on, the signed files carry its signature, and no key, secret or permission is added', () => {
+        expect(job('build')).toContain('release/linux-manifest.json');
+        expect(job('sign')).toContain('/release/linux-manifest.json.sig');
+        /* signed by the one signing step, which is the same command as before */
+        expect(job('sign').match(/release-manifest\.mjs sign/g)).toHaveLength(1);
+        expect(TEXT.match(/secrets\./g)).toHaveLength(1);
+        expect(TEXT.match(/^ {4}permissions:/gm)).toHaveLength(1);
+    });
+
     it('UPDATES-06: the release carries the zip, the manifest, the statement, their signatures and the tarball', () => {
         const publish = job('publish');
         /* and the installer, from the zip (INSTALLER-11) */
@@ -167,6 +181,8 @@ describe('release.yml', () => {
             '"GameSlate-$v-windows.zip.sha256"',
             'update-manifest.json',
             'update-manifest.json.sig',
+            'linux-manifest.json',
+            'linux-manifest.json.sig',
             'release-key.json',
             'release-key.json.sig',
         ])
@@ -342,6 +358,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             'tools/package-*.mjs',
             'tools/release-manifest.mjs',
             'tools/remove-after-exit.mjs',
+            'tools/reproducible-tar.mjs',
             'tools/update-signing.mjs',
             'tools/windows-exe.mjs',
             'deploy/windows/**',
@@ -515,6 +532,13 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
                 },
             });
         fs.writeFileSync(path.join(tmp, 'GameSlate-2.4.0-windows.zip'), zip);
+        const tar = Buffer.from('a tarball');
+        fs.writeFileSync(path.join(tmp, 'gameslate-2.4.0.tar.gz'), tar);
+        const linux = (
+            size = tar.length,
+            sha = crypto.createHash('sha256').update(tar).digest('hex'),
+        ) => JSON.stringify({ tarball: { name: 'gameslate-2.4.0.tar.gz', size, sha256: sha } });
+        fs.writeFileSync(path.join(tmp, 'linux-manifest.json'), linux());
         const summary = path.join(tmp, 'summary.md');
         const vouch = (release: string, ref: string) => {
             fs.writeFileSync(summary, '');
@@ -537,6 +561,18 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
         expect(rehearsal.summary).toMatch(/^Rehearsal: not a release\n/);
         fs.writeFileSync(path.join(tmp, 'update-manifest.json'), manifest('2.4.0', zip.length + 1));
         expect(vouch('false', 'main').status).not.toBe(0);
+        expect(vouch('true', 'v2.4.0').status).not.toBe(0);
+        /* and on a tarball the Linux entry doesn't name (LINUXINSTALL-20) */
+        fs.writeFileSync(path.join(tmp, 'update-manifest.json'), manifest('2.4.0'));
+        expect(vouch('true', 'v2.4.0').status).toBe(0);
+        fs.writeFileSync(path.join(tmp, 'linux-manifest.json'), linux(tar.length + 1));
+        expect(vouch('true', 'v2.4.0').status).not.toBe(0);
+        fs.writeFileSync(path.join(tmp, 'linux-manifest.json'), linux(tar.length, 'a'.repeat(64)));
+        expect(vouch('true', 'v2.4.0').status).not.toBe(0);
+        fs.writeFileSync(
+            path.join(tmp, 'linux-manifest.json'),
+            linux().replace('gameslate-2.4.0.tar.gz', 'gameslate-2.4.1.tar.gz'),
+        );
         expect(vouch('true', 'v2.4.0').status).not.toBe(0);
     });
 });
