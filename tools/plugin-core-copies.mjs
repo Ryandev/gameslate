@@ -8,6 +8,10 @@
  */
 export const CORE_COPIES = [
     ['plugin/tracked-documents.test.ts', 'tests/tracked-documents.test.ts'],
+    /* and the same by first bytes: a picture, sound, archive or ROM under any name (TEMPLATE-16) */
+    ['tools/tracked-binaries.mjs', 'tools/tracked-binaries.mjs'],
+    ['tools/tracked-binaries.d.mts', 'tools/tracked-binaries.d.mts'],
+    ['plugin/tracked-binaries.test.ts', 'tests/tracked-binaries.test.ts'],
     ['plugin/decomp-search.test.ts', 'tests/decomp-search.test.ts'],
     /* a commit can only follow a check that exited 0, in plugin repos as in the core */
     ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
@@ -36,6 +40,11 @@ export const CORE_COPIES = [
     ['tools/audit-deps.mjs', 'tools/audit-deps.mjs'],
     ['tools/audit-deps.d.mts', 'tools/audit-deps.d.mts'],
     ['plugin/audit-deps.test.ts', 'tests/audit-deps.test.ts'],
+    /* and its nightly run, which opens an issue for each failing advisory (#225, TEMPLATE-17) */
+    ['tools/audit-issues.mjs', 'tools/audit-issues.mjs'],
+    ['tools/audit-issues.d.mts', 'tools/audit-issues.d.mts'],
+    ['tools/audit-sync.mjs', 'tools/audit-sync.mjs'],
+    ['.github/workflows/audit.yml', '.github/workflows/audit.yml'],
     ['tools/spec-trace.d.mts', 'tools/spec-trace.d.mts'],
     ['plugin/spec-trace.test.ts', 'tests/spec-trace.test.ts'],
     /* the token check the hook and CI share (security audit 2026-12-12, L5) */

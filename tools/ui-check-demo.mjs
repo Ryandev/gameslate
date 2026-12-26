@@ -358,12 +358,13 @@ async function checkZeldaInventory(page, game) {
     // Inventory subscreen
     await openPanel(page, 'Inventory');
     await page.waitForTimeout(300);
-    const slots = await page.locator('.mm-mask-slot').count();
-    if (game === '2ship2harkinian')
-        expect(game, slots === 28, `expected 24 mask + 4 remains slots, got ${slots}`);
-    else {
+    const inv = t => page.locator(`div:has(> .sec-kicker:has-text('${t}')) .mm-mask-slot`);
+    if (game === '2ship2harkinian') {
+        /* by grid: Items and Equipment are slot grids too since 0.8.30 */
+        const got = `${await inv('Masks').count()}+${await inv('Boss Remains').count()}`;
+        expect(game, got === '24+4', `expected 24 mask + 4 remains slots, got ${got}`);
+    } else {
         /* on Inventory's own grids, or (packs from 0.5.2) on Quest's slot sections */
-        const inv = t => page.locator(`div:has(> .sec-kicker:has-text('${t}')) .mm-mask-slot`);
         let got = `${await inv('Spiritual Stones').count()}+${await inv('Medallions').count()}`;
         if (got === '0+0') got = await countQuestStones(page);
         expect(game, got === '3+6', `expected 3 stone + 6 medallion slots, got ${got}`);
