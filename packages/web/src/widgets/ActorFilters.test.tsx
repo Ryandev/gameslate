@@ -44,13 +44,25 @@ function list(
     level: SpoilerLevel = 'all',
     flags: Record<string, boolean> = {},
     locationId = 'cave',
+    unmet: Readonly<Record<string, string>> = {},
 ) {
-    const s = state({ flags, locationId });
+    const s = state({ flags: { ...flags, never: false }, locationId });
+    const notes = Object.fromEntries(
+        Object.entries(NOTES).map(([id, n]) => [
+            id,
+            unmet[id] ? { ...n, seenWhen: { flag: unmet[id] } } : n,
+        ]),
+    );
     return render(
         underSpoilers(
             <ActorSection
-                section={{ id: 'enemies', title: 'Enemies', filters: FILTERS, namesSafe: true }}
-                notes={NOTES}
+                section={{
+                    id: 'enemies',
+                    title: 'Enemies',
+                    filters: FILTERS,
+                    namesSafe: Object.keys(unmet).length === 0,
+                }}
+                notes={notes}
                 state={s}
                 open
                 onToggle={() => undefined}
@@ -62,58 +74,54 @@ function list(
 }
 const names = (r: { container: HTMLElement }) =>
     [...r.container.querySelectorAll('.guide-entry-title')].map(e => e.textContent);
-const chips = (r: ReturnType<typeof list>, row: string) =>
-    [...r.container.querySelectorAll(`[aria-label="${row}"] .actor-chip`)].map(e => [
+const chips = (r: ReturnType<typeof list>) =>
+    [...r.container.querySelectorAll('.actor-chip')].map(e => [
         e.textContent,
         e.getAttribute('aria-pressed'),
     ]);
 
 describe('the chips above the list (QUEST-23)', () => {
-    it('QUEST-23: offers All and each choice a row a kind, all held to begin with', () => {
+    it('QUEST-23: one row: All once, the places, then the other kinds', () => {
         const r = list();
-        expect(chips(r, 'Kind')).toEqual([
+        expect(r.container.querySelectorAll('.actor-filter-row')).toHaveLength(1);
+        expect(chips(r)).toEqual([
             ['All', 'true'],
+            ['Keep', 'false'],
+            ['Vault', 'false'],
             ['Bosses', 'false'],
             ['Common', 'false'],
         ]);
         expect(names(r)).toEqual(['Dracula', 'Bat', 'Zombie', 'Plain']);
     });
 
-    it('QUEST-23: a choice narrows the list, kinds combine, All clears the row', () => {
+    it('QUEST-23: a tap narrows the list and lets go of the chip before it; All lists everyone', () => {
         const r = list();
         r.click(r.button('Common'));
         expect(names(r)).toEqual(['Bat', 'Zombie']);
-        r.click(r.button('Keep'));
-        expect(names(r)).toEqual(['Bat', 'Zombie']);
         r.click(r.button('Vault'));
-        expect(names(r)).toEqual(['Bat']);
-        const kindAll = r.container.querySelector<HTMLElement>('[aria-label="Kind"] .actor-chip');
-        r.click(kindAll ?? undefined);
         expect(names(r)).toEqual(['Dracula', 'Bat']);
+        expect(chips(r).filter(c => c[1] === 'true')).toEqual([['Vault', 'true']]);
+        r.click(r.button('All'));
+        expect(names(r)).toHaveLength(4);
     });
 
     it('QUEST-23: an area that starts here opens on the area the player is in', () => {
         const r = list('all', {}, 'keep');
         expect(names(r)).toEqual(['Bat', 'Zombie']);
-        expect(chips(r, 'Area')[1]).toEqual(['Keep', 'true']);
+        expect(chips(r)[1]).toEqual(['Keep', 'true']);
         /* the player's own All stays All */
-        r.click(
-            r.container.querySelector<HTMLElement>('[aria-label="Area"] .actor-chip') ?? undefined,
-        );
+        r.click(r.button('All'));
         expect(names(r)).toHaveLength(4);
     });
 
-    it('QUEST-65: Bosses lets go of the place held on its own; a tapped place stays', () => {
+    it('QUEST-65: Bosses lists the bosses, in a place with none and after a tap on a place', () => {
         /* the player is in the Keep, where no boss is */
-        const auto = list('all', {}, 'keep');
-        auto.click(auto.button('Bosses'));
-        expect(names(auto)).toEqual(['Dracula']);
-        expect(chips(auto, 'Area')[0]).toEqual(['All', 'true']);
-        const tapped = list('all', {}, 'keep');
-        tapped.click(tapped.button('Keep'));
-        tapped.click(tapped.button('Bosses'));
-        expect(names(tapped)).toEqual([]);
-        expect(chips(tapped, 'Area')[1]).toEqual(['Keep', 'true']);
+        for (const tapped of [false, true]) {
+            const r = list('all', {}, 'keep');
+            if (tapped) r.click(r.button('Keep'));
+            r.click(r.button('Bosses'));
+            expect(names(r)).toEqual(['Dracula']);
+        }
     });
 
     it('QUEST-64: the row scrolls the held chip to the middle of it', () => {
@@ -126,7 +134,7 @@ describe('the chips above the list (QUEST-23)', () => {
         });
         try {
             const r = list('all', {}, 'keep');
-            const row = r.container.querySelector<HTMLElement>('[aria-label="Area"]');
+            const row = r.container.querySelector<HTMLElement>('.actor-filter-row');
             expect(row?.scrollLeft).toBe(400);
         } finally {
             restore.forEach(undo => undo());
@@ -138,12 +146,11 @@ describe('the chips above the list (QUEST-23)', () => {
     });
 
     it('QUEST-23: an empty result says what is on', () => {
-        const r = list('all', {}, 'keep');
-        r.click(r.button('Keep'));
-        r.click(r.button('Bosses'));
+        /* nobody met yet, so the Keep's two are held back */
+        const r = list('found', {}, 'keep', { bat: 'never', zombie: 'never' });
         expect(names(r)).toEqual([]);
         expect(r.container.querySelector('.actor-none')?.textContent).toBe(
-            'No enemies match Kind: Bosses, Area: Keep.',
+            'No enemies match Area: Keep.',
         );
     });
 
@@ -154,14 +161,11 @@ describe('the chips above the list (QUEST-23)', () => {
 
 describe('what is offered (QUEST-24)', () => {
     it('QUEST-24: below Everything, a choice whose condition is not met is not offered', () => {
-        const r = list('left', { vault_seen: false });
-        expect(chips(r, 'Area').map(c => c[0])).toEqual(['All', 'Keep']);
-        expect(chips(list('left', { vault_seen: true }), 'Area').map(c => c[0])).toEqual([
-            'All',
-            'Keep',
-            'Vault',
-        ]);
-        expect(chips(list('all', { vault_seen: false }), 'Area').map(c => c[0])).toContain('Vault');
+        const words = (r: ReturnType<typeof list>) => chips(r).map(c => c[0]);
+        const others = ['Bosses', 'Common'];
+        expect(words(list('left', { vault_seen: false }))).toEqual(['All', 'Keep', ...others]);
+        expect(words(list('left', { vault_seen: true }))).toContain('Vault');
+        expect(words(list('all', { vault_seen: false }))).toContain('Vault');
     });
 
     it('QUEST-24: a choice held that is no longer offered is let go', () => {
@@ -217,8 +221,11 @@ describe('a list built before the filters existed (QUEST-24)', () => {
             drac: { name: 'Dracula', filters: { kind: ['boss'] } },
             bat: { name: 'Bat', filters: { kind: ['common'] } },
         });
-        expect(chips(r, 'Kind')[0]).toEqual(['All', 'true']);
-        expect(chips(r, 'Area')).toEqual([]);
+        expect(chips(r)).toEqual([
+            ['All', 'true'],
+            ['Bosses', 'false'],
+            ['Common', 'false'],
+        ]);
         expect(names(r)).toEqual(['Dracula', 'Bat']);
         r.click(r.button('Bosses'));
         expect(names(r)).toEqual(['Dracula']);

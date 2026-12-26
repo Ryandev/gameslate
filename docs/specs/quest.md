@@ -103,9 +103,11 @@
 - **QUEST-22** A filter's choice may be held back by a condition (an area not reached), so below
   the "Everything" spoiler setting it is not offered before then; a condition naming something the
   pack doesn't declare is reported by the pack check. (QUEST-24 holds it back.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
-- **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All", then each
-  filter's choices, one row for each kind of filter. Choosing one narrows the list to the enemies in it;
-  choices of different kinds combine (both must hold), and "All" in a row clears that kind. The
+- **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All" once, then
+  every filter's choices in the same row, the places first and the other kinds (Bosses) after them. One
+  chip is held at a time: a tap narrows the list to the enemies in it and lets go of the one before,
+  and "All" lists everyone. _(the maintainer, 2026-12-26: "I just want 1 'All' … just All, Enemies by
+  location, Bossess"; it was a row for each kind, which combined)_ The
   choice is kept while the page is open, not after a reload. A filter whose area starts "here"
   (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
   There is no search box: buttons only (#523, the maintainer). When nothing is left the
@@ -157,14 +159,13 @@
 
 ## Filters on a phone, and a place held on its own (#523)
 
-- **QUEST-64** On a phone (600 px wide or less) each filter's choices take one line: the row
+- **QUEST-64** On a phone (600 px wide or less) the chips take one line: the row
   scrolls sideways instead of wrapping, and the choice held is scrolled into view. Tablets and
   wider screens wrap as before. Both the enemy list and a Ref section with filters. _(#523)_
-- **QUEST-65** A pick of a choice in one filter lets go of a place another filter held only
-  because it "starts here" (the player's own place, never tapped); a place the player tapped stays,
-  and the pick of "All" lets go of nothing. So tapping "Bosses" in a place with no boss lists the
-  bosses, not "Nothing matches". The enemy list and a Ref section with filters read the same
-  rule. _(#523)_
+- **QUEST-65** The place held because its filter "starts here" (the player's own place, never tapped)
+  is held only until the first tap of any chip, "All" included. So tapping "Bosses" in a place with
+  no boss lists the bosses, not "Nothing matches". The enemy list and a Ref section with filters read
+  the same rule. _(#523; one chip at a time since 2026-12-26: QUEST-23)_
 - **QUEST-66** The enemy list and a Ref section with filters draw no search box, only the chips
   (#523, the maintainer). This replaces the search the criteria QUEST-23, 24, 62 and 63 once
   named. _(#523)_
