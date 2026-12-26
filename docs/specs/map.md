@@ -1362,3 +1362,34 @@ Nothing is read from a game or a plugin.
   tag does ("Up to Floor 3", "Down to Floor 1", "To Floor 2"), its accessible name the same: never
   "· needs a small key". What the route needs is in the route's own line, which says "· needs <what>"
   after its distance as it did (MAP-13). _(#629 item 3)_
+
+### The Map says where Next is when it is on another floor or in the next area (#689)
+
+The ring (MAP-388) marks Next's pin on its own floor. Where Next is out of sight, the Map changes
+something it already draws and adds nothing: the floor's button gets the ring's double line, and
+the way out that leads straight to Next's place gets the ring and "Next: <its label>". What the
+level holds back (MAP-425) and the "Mark where Next is" switch rule these as they rule the ring:
+`nextGoal` is null then, and every criterion below marks nothing.
+
+- **MAP-460** `nextFloorId(goal, shownLocationId, layers)` is the id of the floor whose pins hold
+  the goal's pin, when the goal's place is the place shown; none when `goal` is null, the goal is in
+  another place, or no floor of the place holds the pin. Over a hand-made place of four floors and
+  every one of its pins as the goal, it names the floor of each.
+- **MAP-461** The floor button of that floor (tab, with the floors as buttons) carries the class
+  `is-next-floor`, and the floor control as a dropdown carries it, with the option of that floor
+  marked `data-next-floor`; no other button or option does, and the labels, tooltips and
+  accessible names are the same as without it.
+- **MAP-462** `nextExitPinId({ goal, shownLocationId, landmarks, from })` is the id of the shown
+  floor's pin of kind `exit` whose `area` is the goal's place, when that place is not the one shown;
+  of several, the nearest to `from` (the player's position, in the map's own world); with several
+  and no position, none. A pin of another kind, an exit to a place that is not Next's (a place
+  further on), and any exit when the goal is in the place shown give none.
+- **MAP-463** On the Map, with Next in another place, that exit is drawn as the ring marks a pin:
+  it carries `is-next-pin` and says "Next: <its label>" (a "?" exit says "Next" alone, MAP-392), no
+  other pin is marked, and nothing is added to the page. With Next's own pin on the shown floor, the
+  exit is not marked.
+- **MAP-464** With the "Mark where Next is" switch off, or Next held back by the level, no floor
+  button, dropdown option or exit is marked.
+- **MAP-465** The mark of a floor button is the ring's colour (the accent) as a double line, in the
+  stylesheet, for the buttons and for the dropdown. _(`packages/web/src/map/MapNextFloor.test.tsx`
+  reads the built rule; a picture on a real map waits for a browser)_

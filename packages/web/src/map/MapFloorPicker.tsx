@@ -15,6 +15,8 @@ export type MapFloorPickerProps = {
     placeTitle: string;
     /** how the buttons are judged to fit (MAP-16); tests inject an answer */
     watchFit?: FloorsFitWatcher;
+    /** the floor that holds the pin Next names: its button, or the dropdown, takes the ring's line (MAP-461) */
+    nextFloorId?: string | undefined;
 };
 
 /**
@@ -56,7 +58,7 @@ export function MapFloorPicker(props: MapFloorPickerProps) {
                             type="button"
                             role="tab"
                             aria-selected={layer.id === activeFloorId}
-                            className={`fl-btn ${layer.id === activeFloorId ? 'active' : ''}`}
+                            className={`fl-btn ${layer.id === activeFloorId ? 'active' : ''}${layer.id === props.nextFloorId ? ' is-next-floor' : ''}`}
                             title={fullName(i)}
                             onClick={() => props.onSelectFloor(layer.id)}
                         >
@@ -67,13 +69,19 @@ export function MapFloorPicker(props: MapFloorPickerProps) {
             ) : (
                 <div className="seg-floors fl-pick">
                     <select
-                        className="fl-select active"
+                        className={`fl-select active${props.nextFloorId === undefined ? '' : ' is-next-floor'}`}
                         aria-label="Map floor"
                         value={activeFloorId}
                         onChange={e => props.onSelectFloor(e.currentTarget.value)}
                     >
                         {floors.map((layer, i) => (
-                            <option key={layer.id} value={layer.id}>
+                            <option
+                                key={layer.id}
+                                value={layer.id}
+                                data-next-floor={
+                                    layer.id === props.nextFloorId ? 'true' : undefined
+                                }
+                            >
                                 {labels[i]}
                             </option>
                         ))}

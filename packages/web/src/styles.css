@@ -685,6 +685,15 @@ select {
     color: var(--active-ink);
 }
 
+/* The floor that holds the pin NEXT names (MAP-461): the ring's own double line, in its colour (the
+ * accent, a thin dark edge outside it), on the button or on the dropdown. Nothing is added. */
+.fl-btn.is-next-floor,
+.fl-select.is-next-floor {
+    box-shadow:
+        0 0 0 2px var(--accent),
+        0 0 0 3px rgba(24, 23, 21, 0.55);
+}
+
 /* MAP-16: the room the floors have, the width of the column beside the tools */
 .map-floors {
     position: relative;
