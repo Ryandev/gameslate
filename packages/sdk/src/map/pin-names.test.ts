@@ -111,6 +111,44 @@ describe('pinDisplay (MAP-432)', () => {
     });
 });
 
+describe('a pin with no stated kind (MAP-432)', () => {
+    const byKind = (kind: string, extra: Record<string, unknown> = {}): PinRule =>
+        rename({ match: { kind, labelContains: 'Chest' }, ...extra });
+    const named = (lm: MapLandmark, rule: PinRule) =>
+        firstPin(namePins(manifestOf([lm]), [rule], state))?.label;
+    it('MAP-432: a rule that matches on kind reads the effective kind, so a pin with none is a poi', () => {
+        expect(named(pin(), byKind('poi'))).toBe('Chest');
+    });
+    it('MAP-432: the effective kind wins over the stated one', () => {
+        const waiting = pin({ requiresObjective: 'o1' });
+        expect(named(waiting, byKind('objective'))).toBe('Chest');
+        expect(named(waiting, byKind('poi'))).toBe('Boss Key Chest');
+        expect(named(pin({ kind: 'entry', requiresObjective: 'o1' }), byKind('entry'))).toBe(
+            'Chest',
+        );
+    });
+});
+
+describe('what a sealed chest holds (MAP-434)', () => {
+    it('MAP-434: dropContext drops holds too, and a rename that keeps the context keeps holds', () => {
+        const sealed = pin({ holds: 'The Boss Key.', links: [{ label: 'Opens', to: 'p2' }] });
+        const dropped = firstPin(
+            namePins(manifestOf([sealed]), [rename({ dropContext: true })], state),
+        );
+        expect(dropped?.holds).toBeUndefined();
+        expect(dropped?.holdsRevealWhen).toBeUndefined();
+        expect(dropped?.links).toEqual([{ label: 'Opens', to: 'p2' }]);
+        const kept = firstPin(namePins(manifestOf([sealed]), [rename()], state));
+        expect(kept?.holds).toBe('The Boss Key.');
+    });
+    it('MAP-434: a pin with only holds is still renamed again as dropped, not left alone', () => {
+        const sealed = pin({ context: undefined, holds: 'The Boss Key.' });
+        const once = namePins(manifestOf([sealed]), [rename()], state);
+        const twice = namePins(once, [rename({ dropContext: true })], state);
+        expect(firstPin(twice)?.holds).toBeUndefined();
+    });
+});
+
 describe('matching on the own name (MAP-433)', () => {
     it('MAP-433: a rule that matches on the registry name goes on matching a renamed pin', () => {
         const tick: PinRule = {

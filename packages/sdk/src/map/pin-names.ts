@@ -1,6 +1,6 @@
 import type { PinRule } from '../catalogue/catalogue.js';
 import { evaluate } from '../condition.js';
-import type { GameManifest, MapLandmark } from '../registry.js';
+import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from '../registry.js';
 import type { GameState } from '../types.js';
 import { pinRuleMatchesAt, type PinRef } from './pins.js';
 
@@ -34,19 +34,25 @@ export function pinDisplay(
         : { label: rule.label, dropContext: rule.dropContext === true };
 }
 
+/* `links` labels stay: they say how pins relate ("Opens", "Opened by"), not what a chest holds */
 function namedPin(lm: MapLandmark, shown: PinDisplay): MapLandmark {
-    const { context, ...rest } = lm;
+    const { context, holds, holdsRevealWhen, ...rest } = lm;
+    const kept = shown.dropContext ? {} : { context, holds, holdsRevealWhen };
     return {
         ...rest,
         label: shown.label,
         ownLabel: lm.ownLabel ?? lm.label,
-        ...(shown.dropContext || context === undefined ? {} : { context }),
+        ...(kept.context === undefined ? {} : { context: kept.context }),
+        ...(kept.holds === undefined ? {} : { holds: kept.holds }),
+        ...(kept.holdsRevealWhen === undefined ? {} : { holdsRevealWhen: kept.holdsRevealWhen }),
     };
 }
 
 /** Whether `named` already says what `shown` would make of `lm` (naming it again changes nothing). */
 const alreadyShown = (lm: MapLandmark, shown: PinDisplay): boolean =>
-    lm.label === shown.label && lm.ownLabel !== undefined && !(shown.dropContext && lm.context);
+    lm.label === shown.label &&
+    lm.ownLabel !== undefined &&
+    !(shown.dropContext && (lm.context || lm.holds));
 
 /**
  * The manifest with every pin shown by `pinDisplay` (MAP-434), worked out when it is read so a map
@@ -68,7 +74,12 @@ export function namePins(
             const layers = map.layers.map(layer => {
                 let layerChanged = false;
                 const landmarks = layer.landmarks.map(lm => {
-                    const shown = pinDisplay(lm, rules, id, state);
+                    const shown = pinDisplay(
+                        { ...lm, kind: effectiveLandmarkKind(lm) },
+                        rules,
+                        id,
+                        state,
+                    );
                     if (!shown || alreadyShown(lm, shown)) return lm;
                     layerChanged = true;
                     return namedPin(lm, shown);

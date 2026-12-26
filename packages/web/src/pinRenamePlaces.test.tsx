@@ -30,6 +30,7 @@ import { renderHook } from './testing/renderHook.js';
 const PLAIN = 'Boss Key Chest';
 const SHOWN = 'Chest';
 const CONTEXT = 'It holds the Boss Key.';
+const HOLDS = 'A Hookshot lies inside.';
 const rules: PinRule[] = [
     {
         id: 'rando',
@@ -46,6 +47,7 @@ const chest = (): MapLandmark =>
         label: PLAIN,
         kind: 'poi',
         context: CONTEXT,
+        holds: HOLDS,
         category: 'chests',
         world: [10, 0, 10],
     });
@@ -157,6 +159,7 @@ describe('MAP-435: every place says the rule name', () => {
         const said = everything(hint.title, hint.tier1, hint.tier2, question);
         expect(said).not.toContain(PLAIN);
         expect(said).not.toContain('Boss Key');
+        expect(said).not.toContain('Hookshot');
     });
 
     it("MAP-435: the chat's list of pins and the focused pin say the rule name, with no context", () => {
@@ -174,6 +177,7 @@ describe('MAP-435: every place says the rule name', () => {
         expect(prompt).toContain(`"label":"${SHOWN}"`);
         expect(prompt).not.toContain(PLAIN);
         expect(prompt).not.toContain(CONTEXT);
+        expect(prompt).not.toContain('Hookshot');
         /* the plain game's pin is as it was */
         const plainPrompt = buildSpoilerSafeSystemPrompt({
             manifest: manifestOf(),
@@ -185,6 +189,7 @@ describe('MAP-435: every place says the rule name', () => {
             spoilers: EVERYTHING_SCOPE,
         });
         expect(plainPrompt).toContain(PLAIN);
+        expect(plainPrompt).toContain(HOLDS);
     });
 
     it('MAP-435: a chip about it says the rule name, and a rule on the plain name still counts it', () => {

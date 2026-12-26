@@ -1170,17 +1170,19 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 
 For a game played in a randomizer, where a chest can hold anything: the plain game's name for a pin
 ("Boss Key Chest") then says what isn't so. A pin rule may give a plainer name, under a condition,
-and say the card's `context` goes too. Worked out at read time from the pack's rules and the
+and say the card's `context` and `holds` go too. Worked out at read time from the pack's rules and the
 state, so a map players built already is renamed without a rebuild. This is not randomizer support
 (decided against on 2026-12-12), only no longer saying what isn't so.
 
 - **MAP-431** A pin rule (`PinRuleSchema`) may say `label` (plain text, at least one character; no
   picture) with `labelWhen` (a condition), and either both or neither: one without the other is
-  refused. It may also say `dropContext: true`, which only goes with a `label`. A rule with just
+  refused. It may also say `dropContext: true` (the pin's `context` and `holds`, both of which can name what a
+  chest holds, go), which only goes with a `label`. A rule with just
   these is a whole rule, like one with just an `icon`. _(sdk 0.43.0)_
 - **MAP-432** `pinDisplay(pin, rules, locationId, state)` is the one place a pin's shown name is
   worked out. The first rule, in order, that matches the pin and whose `labelWhen` is `met` gives
-  its `label`, and `dropContext` when it says so. A condition that is not met, or unknown (no save
+  its `label`, and `dropContext` when it says so. The pin's kind is read as `effectiveLandmarkKind` gives it,
+  as every other pin rule does, so a pin that states no kind is a point of interest. A condition that is not met, or unknown (no save
   read, a flag not streamed), or no `state`, leaves the pin's own name and its `context`, as before.
   _(sdk 0.43.0)_
 - **MAP-433** A rule matches a renamed pin by its **own** name: `match.label` and
@@ -1188,8 +1190,8 @@ state, so a map players built already is renamed without a rebuild. This is not 
   hide that matches on "Boss Key Chest" goes on matching once another rule has called the pin
   "Chest", and running the naming again over a named manifest changes nothing. _(sdk 0.43.0)_
 - **MAP-434** `namePins(manifest, rules, state)` gives the manifest with every pin shown by
-  `pinDisplay`: `label` is the shown name, `ownLabel` the registry's, `context` gone when the rule
-  drops it. A pin no rule renames is the same object, and a manifest no rule renames is returned
+  `pinDisplay`: `label` is the shown name, `ownLabel` the registry's, `context`, `holds` and `holdsRevealWhen` gone when
+  the rule drops it (`links` stay: they say how pins relate, not what is held). A pin no rule renames is the same object, and a manifest no rule renames is returned
   as it came. It reads nothing from a game or plugin and builds no map. _(sdk 0.43.0)_
 - **MAP-435** The app names the manifest once, where it is read, so every screen says the shown
   name and none keeps the old one: the pin's label on the Map, its card (title and what it asks
