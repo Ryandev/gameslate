@@ -62,9 +62,17 @@ function memoryPermissions(
         const pin = buildPin(b);
         return {
             key: `memory:${game.id}:${b.id}#${b.name}${pinKey(pin)}`,
-            label: `${memoryLabel(game.title, b, pin, context)}, when you launch it through GameSlate`,
+            label: `${memoryLabel(game.title, b, pin, context)}, ${when(b, pin)}`,
         };
     });
+}
+
+/* a Windows program (a build named *.exe, never an image) is found running, never launched through
+ * GameSlate (SETTINGS-173); every other build is read through the launch wrapper or an emulator */
+function when(b: GameBuild, pin: BuildPin): string {
+    return pin.kind !== 'image' && /\.exe$/i.test(b.name)
+        ? 'when you start it, and GameSlate asks'
+        : 'when you launch it through GameSlate';
 }
 
 function pinKey(pin: BuildPin): string {

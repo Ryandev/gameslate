@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
 import { SETUP_URL } from '../settings/appConfig.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 
@@ -104,6 +105,7 @@ export function NoGameBanner({
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
+    const found = startsByItself(usePcOs());
     if (stream !== 'not-streaming') return null;
     const noGame = noGameNow || (held && !pageStale);
     const unreachable = connStatus !== 'live' && !pageStale && !noGame;
@@ -112,7 +114,10 @@ export function NoGameBanner({
         <div className="no-game" role="status">
             {noGame && (
                 <p>
-                    No game streaming. Launch a game through GameSlate to start.{' '}
+                    No game streaming.{' '}
+                    {found
+                        ? 'Start your game, and GameSlate asks to read it.'
+                        : 'Launch a game through GameSlate to start.'}{' '}
                     <a href={SETUP_URL} target="_blank" rel="noreferrer">
                         How to set up GameSlate
                     </a>

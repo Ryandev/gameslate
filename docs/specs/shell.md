@@ -234,6 +234,11 @@
   Settings shows it again while the maps are still older and it was not dismissed; opening
   Settings is not a dismissal (SHELL-55 holds), and on every other page it shows as SHELL-53
   says. _(the maintainer, 2026-12-25)_
+- **SHELL-58** On a PC that says it is Windows (`/api/network`'s `pcOs`, read by one hook), the
+  no-game line says "No game streaming. Start your game, and GameSlate asks to read it." and the
+  first step "On your PC, start your game, and GameSlate asks to read it." (", such as <last
+  played>" after "your game"). While the PC has not answered, or says anything else, both keep the
+  words of SHELL-25 and SHELL-57: an unknown OS is never taken for Windows. _(#741 item 1)_
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
   page's body under the banner's message is not empty: "Nothing to show yet" and three short
   steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is

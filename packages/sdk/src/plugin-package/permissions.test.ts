@@ -108,6 +108,23 @@ describe('memory permissions', () => {
         ]);
     });
 
+    it('SETTINGS-173: a Windows program (a build named *.exe) is found running, so it says to start it and that GameSlate asks; Linux builds and images keep the launch words', () => {
+        const labels = withBuilds([
+            { id: 'a'.repeat(32), name: 'soh.exe' },
+            { id: 'b'.repeat(32), name: 'SOH.EXE' },
+            { id: 'c'.repeat(32), name: 'soh.exe.sh' },
+            pal,
+            { id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' },
+        ]).map(p => p.label.slice(p.label.indexOf('), ') + 3));
+        expect(labels).toEqual([
+            'when you start it, and GameSlate asks',
+            'when you start it, and GameSlate asks',
+            'when you launch it through GameSlate',
+            'when you launch it through GameSlate',
+            'when you launch it through GameSlate',
+        ]);
+    });
+
     it('SETTINGS-47: asks to read no memory of a game that lists no builds, which no code may read', () => {
         expect(withBuilds([])).toEqual([]);
     });

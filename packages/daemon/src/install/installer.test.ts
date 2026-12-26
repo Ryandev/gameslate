@@ -392,7 +392,7 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
         const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.wants.map(p => p.label)).toEqual([
-            'Read the memory of game.exe (Game new-game, build aaaa), when you launch it through GameSlate',
+            'Read the memory of game.exe (Game new-game, build aaaa), when you start it, and GameSlate asks',
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);

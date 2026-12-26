@@ -350,3 +350,50 @@ describe("the map's place caption", () => {
         expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Street');
     });
 });
+
+describe('SHELL-58: the no-game line on a Windows PC', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const line = async (pcOs: string | null) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    pcOs === null
+                        ? new Response('{}', { status: 500 })
+                        : new Response(
+                              JSON.stringify({
+                                  lan: false,
+                                  fixed: false,
+                                  link: null,
+                                  addressLink: null,
+                                  secureLink: null,
+                                  authority: null,
+                                  checkProblem: null,
+                                  pcOs,
+                                  here: true,
+                                  problem: null,
+                              }),
+                          ),
+                ),
+            ),
+        );
+        const r = render(banner({ lastPlayed: null }));
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        return r.text();
+    };
+
+    it('SHELL-58: windows says to start the game and that GameSlate asks', async () => {
+        expect(await line('windows')).toBe(
+            'No game streaming. Start your game, and GameSlate asks to read it. How to set up GameSlate',
+        );
+    });
+
+    it('SHELL-58: another OS, and a PC that does not say, keep the launch line', async () => {
+        const linux =
+            'No game streaming. Launch a game through GameSlate to start. How to set up GameSlate';
+        expect(await line('other')).toBe(linux);
+        expect(await line(null)).toBe(linux);
+    });
+});

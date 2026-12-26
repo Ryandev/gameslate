@@ -1069,3 +1069,8 @@ core: an older core carries older pins, and moving a PC to an older core is the 
    the same way. Why: SETTINGS-02 allows two levels at most, and the add-by-URL form is already
    at the foot of the section.
 4. **Not now** (SETTINGS-101): per game until Settings, as proposed.
+- **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read: a Windows
+  program (a program build named `*.exe`; never an image build) ends "when you start it, and
+  GameSlate asks", since on Windows a game is found running, never launched through GameSlate; every
+  other build ends "when you launch it through GameSlate". The words are not part of the permission's
+  key, so nothing asks again. _(#741 item 1)_
