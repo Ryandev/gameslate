@@ -166,7 +166,7 @@ async function checkGame(browser, game, demo) {
     await ctx.close();
 }
 
-/* Tapping a pin opens its card (hint, Mark as done, Ask AI, Dismiss); Dismiss closes it. */
+/* Tapping a pin opens its card (hint, Mark as done, Ask AI); its X closes it, and there is no Dismiss (MAP-355). */
 async function checkPinPopover(page, game) {
     await openPanel(page, 'Map');
     const pins = page.locator('.map-landmark');
@@ -187,13 +187,9 @@ async function checkPinPopover(page, game) {
     expect(game, opened, 'no map pin a player could tap opened its card');
     if (!opened) return;
     const card = page.locator('.spot-popover');
-    for (const label of ['Ask AI', 'Dismiss']) {
-        expect(
-            game,
-            (await card.locator('button', { hasText: label }).count()) > 0,
-            `pin card has no ${label}`,
-        );
-    }
+    const buttons = text => card.locator('button', { hasText: text }).count();
+    expect(game, (await buttons('Ask AI')) > 0, 'pin card has no Ask AI');
+    expect(game, (await buttons('Dismiss')) === 0, 'pin card has a Dismiss beside its X (MAP-355)');
     const guided = card.locator('button', { hasText: 'Guided step' });
     if (await guided.count()) {
         await guided.click();
@@ -203,11 +199,11 @@ async function checkPinPopover(page, game) {
             'Guided step showed nothing',
         );
     }
-    await card.locator('button', { hasText: 'Dismiss' }).click();
+    await card.locator('button[aria-label="Close hint card"]').click();
     expect(
         game,
         (await page.locator('.spot-popover').count()) === 0,
-        'Dismiss left the pin card open',
+        'the X left the pin card open',
     );
 }
 
