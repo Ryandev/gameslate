@@ -18,6 +18,19 @@ export const FLOOR_TAG_FOCUS_ZOOM = 2.05;
 /* How long the far end of the way just taken stays lit (MAP-451). */
 export const LIT_END_MS = 1500;
 
+/** The far end of the way just taken: lit for `LIT_END_MS`, and gone at once when a floor other
+ * than the one it is on is shown (MAP-451), whatever shows it. */
+function useLitEnd(shown: string) {
+    const [lit, setLit] = useState<{ floor: string; back: string; at: RoutePoint } | null>(null);
+    useEffect(() => {
+        if (!lit) return undefined;
+        const t = setTimeout(() => setLit(null), LIT_END_MS);
+        return () => clearTimeout(t);
+    }, [lit]);
+    useEffect(() => setLit(now => (now && now.floor !== shown ? null : now)), [shown]);
+    return [lit, setLit] as const;
+}
+
 /**
  * The tags that lead to another floor: the ways off the shown floor, as the level lets the player
  * see them and the switch allows (MAP-312 to MAP-314, MAP-316), and what tapping any tag does:
@@ -67,12 +80,7 @@ export function useFloorTags(
               });
     const exits = exitsOn(activeLayer, cellsHeld);
     /* MAP-450: the way you came through lights up on the floor it leads to, for a moment */
-    const [lit, setLit] = useState<{ floor: string; at: RoutePoint } | null>(null);
-    useEffect(() => {
-        if (!lit) return undefined;
-        const t = setTimeout(() => setLit(null), LIT_END_MS);
-        return () => clearTimeout(t);
-    }, [lit]);
+    const [lit, setLit] = useLitEnd(activeLayer.id);
     const waysBackOn = (target: MapLayer): Way[] => [
         ...exitsOn(target, scope.level === 'found' && layerHidesCells(target, scope.level)).map(
             e => ({ to: e.to, points: e.members ?? [e.at] }),
@@ -91,7 +99,7 @@ export function useFloorTags(
             { from: activeLayer.id, to: floor, arrive: focus },
             waysBackOn(target),
         );
-        setLit(end ? { floor, at: end } : null);
+        setLit(end ? { floor, back: activeLayer.id, at: end } : null);
         /* MAP-315: floors that fade into each other keep the view; the way's far end is moved to
          * only when it is off the screen, once the fade is over */
         const transition =
@@ -108,6 +116,6 @@ export function useFloorTags(
         changes: routing.floorChanges.map(c => directionByHeights(c, p.mapConfig.layers)),
         exits,
         onShowFloor,
-        lit: lit && lit.floor === activeLayer.id ? lit.at : null,
+        lit: lit && lit.floor === activeLayer.id ? { at: lit.at, to: lit.back } : null,
     };
 }

@@ -2,7 +2,7 @@
 /*
  * Offline check that the far end of the way just taken is gold for a moment (docs/specs/map.md,
  * MAP-451, MAP-452), in the real built CSS and a real browser. The real FloorExitTags is drawn over
- * two ways, one of them lit: its tag's edge and its dot's ring are the theme's accent (read from
+ * two ways, one of them lit: its tag's edge and its dot's ring are the theme's accent and its fill the tint of it (read from
  * the same token the map's dots use, no colour of its own), the other tag is as usual, and with
  * nothing lit both revert; with reduce motion asked for the colour applies all the same and nothing
  * animates. No screenshot is taken, so no baseline is touched.
@@ -36,6 +36,7 @@ function Stage() {
     return <div className="map-viewport" style={{ position: 'relative', width: 400, height: 300 }}>
         <FloorExitTags exits={exits} layers={layers} view={view} onShowFloor={() => undefined} lit={lit} />
         <i id="gold" style={{ background: 'var(--accent)', color: 'var(--accent)' }} />
+        <i id="tint" style={{ background: 'color-mix(in srgb, var(--accent) 35%, var(--surface))' }} />
     </div>;
 }
 window.mount = () => flushSync(() => createRoot(document.getElementById('app')).render(<Stage />));
@@ -63,10 +64,12 @@ function read() {
     const gold = style(document.getElementById('gold')).backgroundColor;
     return {
         gold,
+        tint: style(document.getElementById('tint')).backgroundColor,
         animations: document.getAnimations().length,
         tags: [...document.querySelectorAll('.map-floor-anchor')].map(a => ({
             lit: a.classList.contains('is-lit'),
             edge: style(a.querySelector('.map-floor-label')).borderTopColor,
+            fill: style(a.querySelector('.map-floor-label')).backgroundColor,
             ring: style(a.querySelector('.trail-dot')).boxShadow,
         })),
     };
@@ -81,6 +84,10 @@ function judge(at, m, litIndex, failures) {
         need(
             (t.edge === m.gold) === on,
             `tag ${i}'s edge is ${t.edge}, ${on ? 'not' : 'and not as usual, but'} the theme's gold ${m.gold}`,
+        );
+        need(
+            (t.fill === m.tint) === on,
+            `tag ${i}'s fill is ${t.fill}, ${on ? 'not' : 'and not as usual, but'} the tint of the theme's gold ${m.tint}`,
         );
         need(t.ring.includes(m.gold) === on, `tag ${i}'s dot ring is ${t.ring}`);
     });
@@ -105,7 +112,7 @@ async function main() {
             const at = reduce ? 'reduced motion' : 'motion';
             await page.evaluate(`window.__read = ${read.toString()}`);
             judge(`${at}, nothing lit`, await page.evaluate(() => window.__read()), -1, failures);
-            await page.evaluate(() => window.setLit([70, 0, 50]));
+            await page.evaluate(() => window.setLit({ at: [70, 0, 50], to: 'f1' }));
             const lit = await page.evaluate(() => window.__read());
             judge(`${at}, the second lit`, lit, 1, failures);
             if (lit.animations > 0) failures.push(`${at}: ${lit.animations} animations run`);
