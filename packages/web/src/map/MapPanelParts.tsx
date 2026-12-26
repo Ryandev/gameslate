@@ -19,7 +19,7 @@ import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
-import { actorFor, enemyBarsFor } from './cardActor.js';
+import { actorsOfCard, enemyBarsFor } from './cardActor.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
 import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
@@ -217,7 +217,7 @@ export function MapPopoverLayer({
                 <SpotPopover
                     spotCard={spotCard}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
-                    actor={actorFor(spotCard.payload.landmark, p)}
+                    actors={actorsOfCard(spotCard.payload.landmark, p, pins.unseen.ids)}
                     setSpotCard={pop.setSpotCard}
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}

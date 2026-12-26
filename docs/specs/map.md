@@ -1052,3 +1052,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   as any live enemy's), not the place's card of the pin: the stepped-back pin takes no tap, for the
   live boss is the thing standing there. With the boss gone the pin takes taps as before.
   _(#568 item 9: Queen Gohma, Goht and Odolwa opened "tap Mark as done once beaten")_
+- **MAP-386** The pin of a boss (category `bosses`) carries the actor notes of the bosses its name
+  holds, before the fight as in it: the card of "Queen Gohma" has her tip and picture as the live
+  boss's card has, and "Slogra and Gaibon", one pin of two notes, shows both. A note belongs to
+  the pin when every word of its key is among the pin's name (MAP-366's whole-word rule). Only a
+  pin whose name the level lets show has a card (a "?" pin opens none: SPOILERS-12, so no note
+  names a boss the level holds back), and a pin of another category gets no note, as before.
+  _(#568 item 9: "how do I beat it" is asked before going in)_
