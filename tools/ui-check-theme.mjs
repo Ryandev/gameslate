@@ -9,6 +9,7 @@ import {
     forEachSubtab,
     openFolds,
     openPanel,
+    openSettingsHome,
     openSettingsPage,
     panelTabs,
 } from './ui-check-nav.mjs';
@@ -67,13 +68,11 @@ async function checkTextOnPages(page, game, expect) {
             checkTextOnGold(page, game, name ? `${label} (${name})` : label, expect),
         );
     }
-    await page.locator('[data-panel-tab="settings"]').first().click();
+    await openSettingsHome(page);
     await checkTextOnGold(page, game, 'Settings', expect);
     /* every page the list offers (Updates only in the tester's build) */
     for (const id of SETTINGS_PAGE_IDS) {
-        await page.locator('[data-panel-tab="settings"]').first().click();
-        const home = page.locator('.settings-crumbs a', { hasText: 'Settings' });
-        if ((await home.count()) > 0) await home.first().click();
+        await openSettingsHome(page);
         if ((await page.locator(`.settings-row[data-page="${id}"]`).count()) === 0) continue;
         await openSettingsPage(page, id);
         await checkTextOnGold(page, game, `Settings (${id})`, expect);

@@ -9,7 +9,14 @@ import { checkNetworkSwitch } from './ui-check-network.mjs';
 import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
-import { forEachSubtab, openFolds, openPanel, panelTabs } from './ui-check-nav.mjs';
+import {
+    forEachSubtab,
+    openFolds,
+    openPanel,
+    openSettingsHome,
+    openSettingsPage,
+    panelTabs,
+} from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkGuides } from './ui-check-guides.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
@@ -396,7 +403,7 @@ export async function checkSpecs(page, game, expect) {
         await checkEachSubtab(page, game, label, expect);
         if (label === 'Chat') await checkNoAiNote(page, game, expect);
     }
-    await page.locator('[data-panel-tab="settings"]').first().click();
+    await openSettingsHome(page);
     await checkPage(page, { game, label: 'Settings', expect });
     await checkSettingsLevels(page, game, expect);
     await checkQrButton(page, game, expect);
@@ -436,7 +443,7 @@ async function checkSettingsLevels(page, game, expect) {
         (await page.locator('.settings-row').count()) >= 9,
         'Settings does not open at its list of pages',
     );
-    await page.locator('.settings-row', { hasText: 'Plugins' }).click();
+    await openSettingsPage(page, 'plugins');
     const s = await page.evaluate(() => ({
         nested: document.querySelectorAll('.settings-card .settings-card').length,
         crumbs: [...document.querySelectorAll('.settings-crumbs li')].map(li => li.textContent),

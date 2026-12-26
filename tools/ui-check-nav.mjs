@@ -42,14 +42,20 @@ export const SETTINGS_PAGE_IDS = [
     'uninstall',
 ];
 
+/** Settings' list of pages, from wherever Settings is: the bar's cog, then the first breadcrumb
+ * when a page is already shown (SETTINGS-157). The one way the checks reach the list. */
+export async function openSettingsHome(page) {
+    await page.locator('[data-panel-tab="settings"]').first().click();
+    const home = page.locator('.settings-crumbs a', { hasText: 'Settings' });
+    if ((await home.count()) > 0) await home.first().click();
+}
+
 /** The page shown by Settings (`.settings-card`), after opening it by `id`, from wherever Settings
  * is: the bar's cog, the list (through the first breadcrumb when a page is already shown), the
  * row (SETTINGS-157). The one way the checks open a Settings page. */
 export async function openSettingsPage(page, id) {
     if (!SETTINGS_PAGE_IDS.includes(id)) throw new Error(`Settings has no page called ${id}`);
-    await page.locator('[data-panel-tab="settings"]').first().click();
-    const home = page.locator('.settings-crumbs a', { hasText: 'Settings' });
-    if ((await home.count()) > 0) await home.first().click();
+    await openSettingsHome(page);
     await page.locator(`.settings-row[data-page="${id}"]`).click();
     const card = page.locator('.settings-card');
     await card.waitFor({ timeout: 5000 });
