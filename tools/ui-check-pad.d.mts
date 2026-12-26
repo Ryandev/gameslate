@@ -24,6 +24,11 @@ export function padUnseen(
     seen: ReadonlySet<string>,
     wanted: readonly string[],
 ): string[];
+export function padSeenNote(
+    onlyGames: string | undefined,
+    seen: ReadonlySet<string>,
+    wanted: readonly string[],
+): string;
 export const PAD_DEMO_GAMES: string[];
 export function padMissed(onlyGames: string | undefined): string[];
 export function measurePad(index: number): unknown;

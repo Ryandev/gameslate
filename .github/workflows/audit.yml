@@ -1,6 +1,6 @@
 name: Audit
 
-# The nightly dependency audit (docs/specs/audit.md, #225). `yarn audit:deps` runs in CI on a push,
+# The nightly dependency audit (docs/specs/audit.md (in the core repo), #225). `yarn audit:deps` runs in CI on a push,
 # so an advisory published on a quiet week would wait for the next commit; this run asks every
 # night, opens an issue for each failing advisory or licence (and for an expired allowlist entry),
 # and closes it when a later night no longer reports it. Exit 2, the audit couldn't tell, opens
@@ -31,7 +31,7 @@ jobs:
       contents: read
       issues: read
     steps:
-      - name: Checkout gameslate
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the job's token stays out of .git/config, where any install script could read it

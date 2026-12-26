@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { cellMap, oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
 import { makePinKey } from '../ai/llm.js';
+import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { LiveActorPin } from './MapPins.js';
@@ -164,9 +165,11 @@ describe('the bar is readable and above (MAP-302)', () => {
             ).container.querySelector('button')?.className;
         expect(classes({ boss: true })).toContain('has-health-bar');
         expect(classes({ boss: true })).toBe(classes({}));
-        expect(pinFor(enemy({ boss: true })).container.querySelector('button')?.className).toBe(
-            pinFor(enemy()).container.querySelector('button')?.className,
-        );
+        /* a named boss is drawn as one (MAP-374); only a "?" must read as any "?" */
+        expect(
+            pinFor(enemy({ label: '?', boss: true })).container.querySelector('.landmark-token')
+                ?.className,
+        ).toBe(pinFor(enemy({ label: '?' })).container.querySelector('.landmark-token')?.className);
         const plain = pinFor(enemy()).container.querySelector('button');
         expect(plain?.className).not.toContain('has-health-bar');
     });
@@ -201,6 +204,17 @@ describe('no pinned bar (MAP-300)', () => {
 const cells = cellMap([], ['a', 'b']);
 let games = 0;
 
+/* the Map panel's part: the game's health is learned from the state it is given (MAP-376) */
+function WithHealth({ gameId, props }: { gameId: string; props: SpotPopoverProps }) {
+    const givesHealth = useGameGaveHealth(gameId, props.gameState);
+    return (
+        <SpotPopover
+            {...props}
+            enemyBars={props.enemyBars ? { ...props.enemyBars, givesHealth } : undefined}
+        />
+    );
+}
+
 function card(
     enemies: EnemyActor[] | undefined,
     opts: {
@@ -233,7 +247,7 @@ function card(
         setNoteDraft: vi.fn(),
         noteTitleInputRef: { current: null },
         gameState: state({ enemies, flags }),
-        enemyBars: bars ? { layers: cells.layers, gameId: game } : undefined,
+        enemyBars: bars ? { layers: cells.layers, givesHealth: false } : undefined,
         manualDoneForGame: new Set(opts.done ? [makePinKey(state().locationId, id)] : []),
         pinRules: [],
         pinCategories: undefined,
@@ -253,7 +267,7 @@ function card(
             payload: { ...props.spotCard.payload, landmark: { ...landmark, label: tapped } },
         };
         return underSpoilers(
-            <SpotPopover {...props} spotCard={spotCard} gameState={gameState} />,
+            <WithHealth gameId={game} props={{ ...props, spotCard, gameState }} />,
             scopeAt(level, { state: gameState }),
         );
     };

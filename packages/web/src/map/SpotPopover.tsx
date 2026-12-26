@@ -44,7 +44,7 @@ export interface SpotPopoverProps extends Pick<
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
     gameState: GameState | null;
     /** the live enemies the card's bar follows (MAP-303); absent with "Health bars" off */
-    enemyBars?: { layers: readonly MapLayer[]; gameId?: string | null | undefined };
+    enemyBars?: { layers: readonly MapLayer[]; givesHealth: boolean };
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     /** the pack's pin categories: one may name what the game's own tick is called (MAP-48) */
@@ -58,7 +58,7 @@ export interface SpotPopoverProps extends Pick<
     /** the pin's context is held back (SPOILERS-24): its own Reveal, and what follows it */
     heldContext?: { revealKey: string; onRevealed: () => void } | null;
     /** what the game's data says of the actor this pin is (MAP-20), by its actor key */
-    actor?: { key: string; facts: ActorFacts; picture: string | null } | null;
+    actors?: readonly { key: string; facts: ActorFacts; picture: string | null }[];
 }
 
 function spotPin(p: SpotPopoverProps) {
@@ -218,14 +218,16 @@ function SpotBody(props: SpotPopoverProps) {
                     />
                 </div>
             )}
-            {!spotCard.aiReply && props.actor && (
-                <ActorFactsCard
-                    actor={props.actor.key}
-                    facts={props.actor.facts}
-                    picture={props.actor.picture}
-                    state={props.gameState}
-                />
-            )}
+            {!spotCard.aiReply &&
+                props.actors?.map(a => (
+                    <ActorFactsCard
+                        key={a.key}
+                        actor={a.key}
+                        facts={a.facts}
+                        picture={a.picture}
+                        state={props.gameState}
+                    />
+                ))}
             {!spotCard.aiReply && <PinLinks {...props} />}
             {spotCard.step2Open && spotCard.payload.tier2 && !spotCard.aiReply && (
                 <p className="spot-hint-copy step2">{spotCard.payload.tier2}</p>
@@ -367,9 +369,6 @@ function SpotActions(props: SpotPopoverProps) {
                 onClick={() => void askAiAboutSpot(props)}
             >
                 {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
-            </button>
-            <button type="button" className="spot-action-btn" onClick={() => setSpotCard(null)}>
-                Dismiss
             </button>
         </div>
     );

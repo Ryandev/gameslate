@@ -187,3 +187,59 @@ describe('fileGrantPermissions', () => {
         ]);
     });
 });
+
+/* Ship of Harkinian's own folder (SETTINGS-142..146, #341): a plugin may offer it, the player is
+ * shown it with exactly the files asked for, and an update adding it asks again. */
+describe('~/.local/share/soh', () => {
+    const SOH = '~/.local/share/soh';
+    const named = {
+        label: 'Ship',
+        folders: [SOH],
+        files: ['*.o2r', '*.otr', 'shipofharkinian.json', 'mods/*.o2r'],
+    };
+
+    it('SETTINGS-142: a manifest may offer it, with its mods folder', () => {
+        expect(() => manifest([{ ...named, folders: [SOH, `${SOH}/mods`] }])).not.toThrow();
+        expect(() => manifest([{ ...named, folders: [`${SOH}/.cache`] }])).toThrow(/hidden/);
+        expect(() => manifest([{ ...named, folders: ['~/.local/share/other'] }])).toThrow(
+            /not a game folder/,
+        );
+    });
+
+    it('SETTINGS-144: it names the one settings file, and a type of the same location does not widen it', () => {
+        expect(pluginFileGrants(manifest([named])).map(g => g.pattern)).toEqual([
+            '*.o2r',
+            '*.otr',
+            'shipofharkinian.json',
+            'mods/*.o2r',
+        ]);
+        expect(() => manifest([{ ...named, extensions: ['.json'] }])).toThrow(/not both/);
+        expect(() =>
+            manifest([{ label: 'Ship', folders: [SOH], files: ['/etc/passwd'] }]),
+        ).toThrow();
+    });
+
+    it('SETTINGS-145, FILES-31: the player is shown the folder and what is asked in it', () => {
+        expect(fileLines(pluginFileGrants(manifest([named])))).toEqual([
+            {
+                folder: SOH,
+                files: 'every .o2r file, every .otr file, shipofharkinian.json; in its mods folder: every .o2r file',
+            },
+        ]);
+    });
+
+    it('SETTINGS-146, FILES-31: an update adding the folder asks for its grants alone', () => {
+        const before = pluginFileGrants(
+            manifest([{ label: 'Ship', folders: ['~/Games/ShipOfHarkinan'], files: ['*.o2r'] }]),
+        );
+        const after = pluginFileGrants(
+            manifest([
+                { label: 'Ship', folders: ['~/Games/ShipOfHarkinan', SOH], files: ['*.o2r'] },
+            ]),
+        );
+        expect(unacceptedGrants(after, before)).toEqual([{ folder: SOH, pattern: '*.o2r' }]);
+        expect(fileGrantPermissions(unacceptedGrants(after, before)).map(p => p.label)).toEqual([
+            `Read every .o2r file in ${SOH} to build maps`,
+        ]);
+    });
+});

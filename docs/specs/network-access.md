@@ -214,6 +214,11 @@ address.
   screen shows the edit and must get the kept note back; a refused done mark is too. The page
   drops nothing for a note it doesn't hold, and a skipped screen is answered nothing (NETWORK-26).
   _(#377: 36 ms and 0.94 MB per refusal.)_
+- **NETWORK-32** When the page drops a note the daemon refused (NETWORK-31), it says so on the
+  screen with a toast, "That note wasn't kept", so the note doesn't vanish unexplained. The
+  refusal always drops that save, even before the page has rendered it; the toast is said only
+  when the page was showing the note as that save: a refusal of a note saved again since, or not
+  held, says nothing. _(#508; wording proposed, the maintainer to confirm.)_
 - **NETWORK-40** A pins file the write bound (NETWORK-25) accepted, even at its JSON limit, is read
   back whole at the next start: the cut when reading counts the JSON length exactly as it is
   written (braces, commas and all), not a few characters more. _(#464: a file at the limit lost its

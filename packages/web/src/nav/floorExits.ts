@@ -83,6 +83,13 @@ export function unmarkedByRoute(
     );
 }
 
+/** Two areas' floor heights this close are one (MAP-383), in the Zelda games' world units: measured
+ * on all 192 ways between floors in both games' built maps, doors with a sill of 10 to 20 units are
+ * level to a player, and the smallest real stair is 29 (Gerudo Training Ground), so 25 separates
+ * them. Another game whose floors stand closer than that needs the number from its pack, not this
+ * one (a metre-scale game would lose a real step's arrow). */
+export const DOOR_LEVEL_TOLERANCE = 25;
+
 /** A floor's height range, as the map's layers give it (`yRange`). */
 type Floor = { id: string; yRange?: readonly [number, number] | undefined };
 
@@ -96,11 +103,21 @@ const contains = (a: readonly [number, number], b: readonly [number, number]) =>
  * other (or they are equal, or one is not given) the stair's own direction, from the heights at it,
  * stands, and a level one has no arrow. A drop stays a drop.
  */
-export function directionByHeights<T extends { from: string; to: string; direction: string }>(
-    way: T,
-    floors: readonly Floor[],
-): T {
+export function directionByHeights<
+    T extends {
+        from: string;
+        to: string;
+        direction: string;
+        at?: RoutePoint;
+        arrive?: RoutePoint;
+    },
+>(way: T, floors: readonly Floor[]): T {
     if (way.direction === 'drop') return way;
+    /* MAP-383: the two areas' floor heights (what the nav data gives for each side, not a height at
+     * the door) beat the floors' ranges; MAP-384: none given, none made up */
+    if (way.at && way.arrive && Math.abs(way.arrive[1] - way.at[1]) <= DOOR_LEVEL_TOLERANCE) {
+        return { ...way, direction: 'level' };
+    }
     const [from, to] = [floors.find(f => f.id === way.from), floors.find(f => f.id === way.to)];
     const [a, b] = [from?.yRange, to?.yRange];
     if (!a || !b || contains(a, b) || contains(b, a)) return way;

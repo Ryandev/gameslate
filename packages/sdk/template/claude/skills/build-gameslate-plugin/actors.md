@@ -17,6 +17,9 @@ Read before you read the game's actor list, or put enemies or people on a map or
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (gameslate-ps1 `enemies.ts`, SOTN-16).
+- **A built picture shows on a card only if the actor's note names it** (`picture`): the map finds the
+  token by itself, the card doesn't. Test the notes file the build makes: all 15 Zelda bosses had a
+  picture and no card showed one (gameslate-shipofharkinian, 2026-12-26).
 - **An actor's picture is its map token too:** the map draws a live dot or an actor pin as
   `actors/<actorLabelToSlug(label)>` when that `purpose: 'actor'` image is built, no contract
   needed. A bestiary that keys its pictures by entry (`enemy-list-001`) draws none on the map:

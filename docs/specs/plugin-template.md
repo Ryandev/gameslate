@@ -29,3 +29,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   sync never overwrites it: a repo that tracks test archives lists them there, a repo with no such
   file has an empty list, the template ships an empty one, and an entry matching no file fails the
   test.
+- **TEMPLATE-17** A new plugin repo runs the core's nightly dependency audit (#225): it has
+  `.github/workflows/audit.yml`, the core's, unchanged (nightly and by hand, `contents: read` and
+  `issues: write` only, every action pinned to the commit the core pins, no secrets), the
+  `tools/audit-issues.mjs` and `tools/audit-sync.mjs` it runs, as the core's copies, and its
+  README shows the Audit badge beside the CI and Release badges, linking to its own runs.

@@ -83,10 +83,11 @@ function LandmarkPin(props: {
     art: LocalPinArt;
     categories: readonly PinCategory[];
     isSpotlighted: boolean;
+    isOpen: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a boss pin whose boss is live (MAP-366) */
-    fought: boolean;
+    fought: readonly string[] | undefined;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
 }) {
@@ -107,12 +108,13 @@ function LandmarkPin(props: {
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
             tokenUrl={unseen ? null : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
             isSpotlighted={props.isSpotlighted}
+            isOpen={props.isOpen}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
             stillAPlace={isStillAPlace(props.categories, lm)}
             onOpen={props.onOpen}
             glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
-            fought={props.fought && !unseen}
+            fought={unseen ? undefined : props.fought}
         />
     );
 }
@@ -225,6 +227,7 @@ function LiveActors(props: {
     view: MapView3D;
     token: (id: string, kind: string, label: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
+    openId?: string;
 }) {
     const { view, token, onOpen } = props;
     return (
@@ -237,6 +240,7 @@ function LiveActors(props: {
                     view={view}
                     tokenUrl={token(np.id, 'npc', np.label)}
                     onOpen={onOpen}
+                    isOpen={np.id === props.openId}
                 />
             ))}
             {drawOrder(props.enemies).map(en => (
@@ -247,18 +251,44 @@ function LiveActors(props: {
                     view={view}
                     tokenUrl={token(en.id, 'enemy', en.label)}
                     onOpen={onOpen}
+                    isOpen={en.id === props.openId}
                 />
             ))}
         </>
     );
 }
 
+/** The player's own notes on this floor. */
+function NotePins(props: {
+    notes: readonly CustomMapPin[];
+    view: MapView3D;
+    isSpotlit: (lm: MapLandmark) => boolean;
+    openId?: string;
+    doneState: (lm: MapLandmark) => { done: boolean };
+    onOpen: (lm: MapLandmark, note: CustomMapPin) => void;
+}) {
+    return props.notes.map(cp => {
+        const lm = noteLandmark(cp);
+        return (
+            <NotePin
+                key={cp.id}
+                note={cp}
+                view={props.view}
+                isSpotlighted={props.isSpotlit(lm)}
+                isOpen={cp.id === props.openId}
+                done={props.doneState(lm).done}
+                onOpen={props.onOpen}
+            />
+        );
+    });
+}
+
 /** The pins drawn one by one, each knowing whether its boss is live (MAP-366). */
 function LandmarkPins(
     props: Pick<
         Parameters<typeof MapMarkers>[0],
-        'view' | 'art' | 'categories' | 'isSpotlit' | 'doneState' | 'onOpen' | 'unseen'
-    > & { singles: readonly MapLandmark[]; fought: ReadonlySet<string> },
+        'view' | 'art' | 'categories' | 'isSpotlit' | 'openId' | 'doneState' | 'onOpen' | 'unseen'
+    > & { singles: readonly MapLandmark[]; fought: ReadonlyMap<string, readonly string[]> },
 ) {
     return props.singles.map(lm => (
         <LandmarkPin
@@ -268,9 +298,10 @@ function LandmarkPins(
             art={props.art}
             categories={props.categories}
             isSpotlighted={props.isSpotlit(lm)}
+            isOpen={lm.id === props.openId}
             done={props.doneState(lm)}
             onOpen={props.onOpen}
-            fought={props.fought.has(lm.id)}
+            fought={props.fought.get(lm.id)}
             unseen={props.unseen.has(lm.id)}
         />
     ));
@@ -290,6 +321,8 @@ export function MapMarkers(props: {
     /** the pack's pin categories (their glyphs) */
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
+    /** the id of the pin whose card is open, if any (MAP-372) */
+    openId?: string;
     doneState: (lm: MapLandmark) => { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark, note?: CustomMapPin) => void;
     playerPinRef: RefObject<HTMLDivElement | null>;
@@ -314,6 +347,7 @@ export function MapMarkers(props: {
                 view={view}
                 token={token}
                 onOpen={onOpen}
+                openId={props.openId}
             />
             {grouping &&
                 clusters.map(c => (
@@ -333,20 +367,14 @@ export function MapMarkers(props: {
                 onOpen={onOpen}
             />
 
-            {/* The player's own notes on this floor */}
-            {props.notes.map(cp => {
-                const lm = noteLandmark(cp);
-                return (
-                    <NotePin
-                        key={cp.id}
-                        note={cp}
-                        view={view}
-                        isSpotlighted={props.isSpotlit(lm)}
-                        done={props.doneState(lm).done}
-                        onOpen={onOpen}
-                    />
-                );
-            })}
+            <NotePins
+                notes={props.notes}
+                view={view}
+                isSpotlit={props.isSpotlit}
+                openId={props.openId}
+                doneState={props.doneState}
+                onOpen={onOpen}
+            />
 
             {/* Where the note being written will go */}
             {noteDraft && (

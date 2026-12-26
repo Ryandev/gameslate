@@ -122,6 +122,13 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   the demo there stamped the lock that tree holds (a full demo on plugins built from exactly those
   pins). A failure, a dropped connection, a record of another tree or of a check, or a demo that
   stamped nothing or another lock, writes nothing.
+- **REMOTE-22** During a merge (the hook sees `MERGE_HEAD`, also in a worktree), a staged
+  `plugins.lock.json` whose every pin (entry for entry) is in `origin/main`'s lock needs no demo
+  stamp: those pins were checked and demoed on main, so taking main in costs no second demo. Only
+  the demo stamp is skipped: the manifest copies and the known-plugins index of the staged lock are
+  checked as ever (a merge that takes main's lock and keeps this side's copy or index is refused,
+  naming it). A lock with a pin `origin/main` doesn't have, a merge when there is no `origin/main`,
+  and every staged lock outside a merge are checked in full, demo stamp included.
 - **REMOTE-10** A remote demo's screenshots come back into the laptop's `.harness/`, passed or
   failed; only plain PNG files at the top of the run's `.harness/`, within a size limit, are sent,
   and the laptop keeps only those again.

@@ -45,13 +45,10 @@ export function conditionOf(pad: PadId, use: PadUse): string {
 /** The press's names: a D-pad the row gives a direction is said with it ("D-pad down", PADREF-82). */
 const pressNames = (pad: PadId, use: PadUse): string[] =>
     namesOf(pad, use.buttons).map(n =>
-        n === 'D-pad' && use.withDirection !== undefined && use.with.length === 0
+        n === 'D-pad' && use.withDirection !== undefined
             ? `${n} ${sayDirection(use.withDirection)}`
             : n,
     );
-
-/** The button(s) of the press itself, which a motion leads up to (PADREF-44). */
-export const pressOf = (pad: PadId, use: PadUse): string => namesOf(pad, use.buttons).join(' or ');
 
 /** Buttons that are leaned on, not tapped: no "single tap" beside them (PADREF-61). */
 const DIRECTIONAL = ['dpad', 'stick', 'cstick'];

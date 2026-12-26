@@ -129,6 +129,15 @@ describe('the Map bars check draws its page offline (#499)', () => {
         expect(strip()).toContain('vitals-strip');
     }, 60_000);
 
+    it('MAP-387: the page the check measures draws the floor-not-visited line as the last row of the top bar', async () => {
+        const { bars } = await drawn();
+        const page = bars({ floors: true, bosses: 0, level: false, unvisited: true });
+        expect(page).toMatch(/map-bar-top[\s\S]*map-floor-unvisited-row/);
+        expect(bars({ floors: true, bosses: 0, level: false })).not.toContain(
+            'map-floor-unvisited',
+        );
+    }, 60_000);
+
     it('DEMO-61: each call bundles into a file of its own and leaves none behind', async () => {
         const harness = path.resolve(import.meta.dirname, '../.harness');
         const bundles = () =>
