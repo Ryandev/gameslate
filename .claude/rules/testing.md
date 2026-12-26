@@ -161,6 +161,12 @@ see if the code were wrong.
   battle unit), give them different values, so the test tells which was read.
 - **Not null first.** A row asserting a field is `undefined` first asserts the state isn't
   `null`: `null?.flags.x` is `undefined` too.
+- **A rule that changes what Next shows runs over every released walkthrough first,** step by step.
+  Two made-up steps passed one that would have hidden 19 ordinary directions and no twist (#636,
+  2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
+  and one floor of 73 changed (2026-12-26).
+- **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
+  clock (#637, 2026-12-26).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
@@ -265,9 +271,13 @@ with no code, spec or README to explain them:
 
 - What is each thing, at a glance? A boss that looks like a chest fails, though its pin exists.
 - What does each thing do when tapped? One that opens nothing, beside one that does, fails.
-- What would I ask next, and does the screen answer it ("how do I get to that floor")?
+- What would I ask next, and does the screen answer it ("how do I get to that floor")? Is the place
+  Missions sends me to on the Map, by name, on the phone too?
 - Is any number wrong on something untouched (an enemy never hit, a count never started)?
 - Did anyone ask for this? What nobody asked for is off, or isn't there.
+
+Take the pictures at about six points from the first minutes to the last fight: at two points nobody saw
+that the Map hides where Next is (#635, 2026-12-25).
 
 One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
 picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save

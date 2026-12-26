@@ -3,6 +3,7 @@ import {
     NavGraphSchema,
     navGraphFaults,
     navGraphProblems,
+    navReturnProblems,
     type NavGraph,
     type NavLink,
 } from './navigation.js';
@@ -76,5 +77,45 @@ describe('navGraphProblems', () => {
             false,
         );
         expect(NavGraphSchema.safeParse(graph(1, [link({ cell: '' })])).success).toBe(false);
+    });
+});
+
+describe('navReturnProblems (MAP-367)', () => {
+    const there = (extra: Partial<NavLink> = {}) =>
+        link({ to: 0, toLayer: 'f2', kind: 'walk', ...extra });
+    const back = link({ to: 0, toLayer: 'f1', kind: 'walk' });
+
+    it('finds nothing when every way to another floor has a way back, or is a drop', () => {
+        expect(
+            navReturnProblems({
+                f1: graph(1, [there(), link({ toLayer: 'f3', kind: 'drop' })]),
+                f2: graph(1, [back]),
+                f3: graph(1, []),
+            }),
+        ).toEqual([]);
+    });
+
+    it('names a floor link with no way back, and ignores same-floor links', () => {
+        expect(
+            navReturnProblems({
+                f1: graph(1, [link({ kind: 'walk' }), there()]),
+                f2: graph(1, [link({ kind: 'walk' })]),
+            }),
+        ).toEqual(['floor "f1" link 1 leads to floor "f2", which has no link back']);
+    });
+
+    it('lets the plugin name a one-way door with why, and refuses a stale or unexplained entry', () => {
+        const both = { f1: graph(1, [there()]), f2: graph(1, [back]) };
+        const lone = { f1: graph(1, [there()]), f2: graph(1, []) };
+        expect(navReturnProblems(lone, [{ layer: 'f1', link: 0, why: 'a one-way chute' }])).toEqual(
+            [],
+        );
+        expect(navReturnProblems(lone, [{ layer: 'f1', link: 0, why: ' ' }])).toEqual([
+            'floor "f1" link 0 is named one-way with no reason',
+            'floor "f1" link 0 leads to floor "f2", which has no link back',
+        ]);
+        expect(navReturnProblems(both, [{ layer: 'f1', link: 0, why: 'x' }])).toEqual([
+            'floor "f1" link 0 is named one-way but has a way back, so drop it from the list',
+        ]);
     });
 });

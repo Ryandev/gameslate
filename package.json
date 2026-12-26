@@ -24,6 +24,7 @@
     "ui:demo": "node tools/ui-demo.mjs",
     "lint": "eslint .",
     "lint:caps": "node tools/lint-caps.mjs",
+    "spec:next-id": "node tools/spec-next-id.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:coverage": "vitest run --coverage",

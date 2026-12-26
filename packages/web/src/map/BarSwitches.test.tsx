@@ -84,25 +84,66 @@ function bars(mapOptions: MapOptions) {
 }
 
 describe('MAP-194, MAP-195: the switches', () => {
-    it('MAP-194: both are on for a device that never saved them, and saved as given', () => {
-        const fresh = mapOptionsFromSaved({});
-        expect([fresh.showHealthBars, fresh.showLevelBar]).toEqual([true, true]);
-        const off = mapOptionsFromSaved({ showHealthBars: false, showLevelBar: false });
-        expect([off.showHealthBars, off.showLevelBar]).toEqual([false, false]);
+    it('MAP-194: health bars are on for a device that never saved them, and saved as given', () => {
+        expect(mapOptionsFromSaved({}).showHealthBars).toBe(true);
+        expect(mapOptionsFromSaved({ showHealthBars: false }).showHealthBars).toBe(false);
         expect(mapOptionsFromSaved({ showHealthBars: 'no' }).showHealthBars).toBe(true);
     });
 
-    it('MAP-194, MAP-195: the rows sit under "Map view", on, and a tap saves each off', () => {
+    it('MAP-195, MAP-360: the level bar is off for a device that never saved it', () => {
+        expect(mapOptionsFromSaved({}).showLevelBar).toBe(false);
+        const junk = mapOptionsFromSaved({ showLevelBar: 'yes', levelBarChosen: 'yes' });
+        expect(junk.showLevelBar).toBe(false);
+    });
+
+    it.each([
+        [
+            'a saved "on" with no choice recorded (a default another switch saved)',
+            { showLevelBar: true },
+        ],
+        ['a choice recorded as not made', { showLevelBar: true, levelBarChosen: false }],
+        ['a choice of off', { showLevelBar: false, levelBarChosen: true }],
+    ])('MAP-361: %s reads as off', (_why, saved) => {
+        expect(mapOptionsFromSaved(saved).showLevelBar).toBe(false);
+    });
+
+    it('MAP-361: an "on" the player chose is kept', () => {
+        const on = mapOptionsFromSaved({ showLevelBar: true, levelBarChosen: true });
+        expect([on.showLevelBar, on.levelBarChosen]).toEqual([true, true]);
+    });
+
+    it('MAP-194, MAP-195, MAP-360: health bars start on, the level bar off, and a tap flips each', () => {
         const { ui, changes } = popover();
-        for (const label of ['Health bars', 'Level bar']) {
-            const row = ui.button(label);
-            if (!row) throw new Error(`no "${label}" row`);
-            expect(row.querySelector('.chk.on')).not.toBeNull();
-            ui.click(row);
-        }
+        const row = (label: string) => {
+            const found = ui.button(label);
+            if (!found) throw new Error(`no "${label}" row`);
+            return found;
+        };
+        expect(row('Health bars').querySelector('.chk.on')).not.toBeNull();
+        expect(row('Level bar').querySelector('.chk.on')).toBeNull();
+        ui.click(row('Health bars'));
+        ui.click(row('Level bar'));
         expect(changes.map(c => [c.showHealthBars, c.showLevelBar])).toEqual([
-            [false, true],
-            [true, false],
+            [false, false],
+            [true, true],
+        ]);
+    });
+
+    it('MAP-361: a tap on "Level bar" records the choice, and a tap on another row keeps it', () => {
+        const { ui, changes } = popover();
+        const row = ui.button('Level bar');
+        if (!row) throw new Error('no "Level bar" row');
+        ui.click(row);
+        expect(changes[0]?.levelBarChosen).toBe(true);
+        const chosen = popover({
+            options: mapOptionsFromSaved({ showLevelBar: true, levelBarChosen: true }),
+        });
+        const health = chosen.ui.button('Health bars');
+        if (!health) throw new Error('no "Health bars" row');
+        chosen.ui.click(health);
+        expect([chosen.changes[0]?.showLevelBar, chosen.changes[0]?.levelBarChosen]).toEqual([
+            true,
+            true,
         ]);
     });
 
@@ -122,7 +163,7 @@ describe('MAP-194, MAP-195: the switches', () => {
     });
 
     it('MAP-194: off, the level bar stays; a boss has no pinned bar either way (MAP-300)', () => {
-        const c = bars({ ...mapOptionsFromSaved({}), showHealthBars: false });
+        const c = bars({ ...mapOptionsFromSaved({}), showHealthBars: false, showLevelBar: true });
         expect(c.querySelector('.boss-bar')).toBeNull();
         expect(c.querySelector('.level-bar-text')).not.toBeNull();
         expect(bars(mapOptionsFromSaved({})).querySelector('.boss-bar')).toBeNull();
@@ -134,7 +175,12 @@ describe('MAP-194, MAP-195: the switches', () => {
         expect(c.innerHTML).toBe('');
     });
 
+    it('MAP-360: a device that never chose it draws no level bar', () => {
+        expect(bars(mapOptionsFromSaved({})).querySelector('.level-bar-text')).toBeNull();
+    });
+
     it('MAP-195: on, the level bar is drawn', () => {
-        expect(bars(mapOptionsFromSaved({})).querySelector('.level-bar-text')).not.toBeNull();
+        const on = mapOptionsFromSaved({ showLevelBar: true, levelBarChosen: true });
+        expect(bars(on).querySelector('.level-bar-text')).not.toBeNull();
     });
 });

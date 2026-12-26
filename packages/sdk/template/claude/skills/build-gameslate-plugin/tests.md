@@ -85,6 +85,8 @@ Read before you write the plugin's tests.
 - **A test on real files looks its own way,** not through the code's helpers: one that asked the code's
   own grid passed on the fault, as slivers narrower than a cell were missing from both
   (gameslate-shipofharkinian `8705d81`, 2026-12-25).
+- **When a fix makes an old test fail, ask first what the test protects.** One was loosened as "out of
+  date" when it was right: Next prints a step's title whatever its `revealWhen` (2026-12-25).
 - **That an entry has a `revealWhen` proves nothing.** Evaluate it in the state just before, and
   expect it unmet.
 - **A headless recipe presses one button at a time.** Anything needing two at once (Wind Waker's
@@ -168,7 +170,10 @@ Read before you write the plugin's tests.
   after reading a disc dump tends to be the dump's, which commits game data in a test: a review
   found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
 - **Run all of `plugin/`, not only the game's folder:** `plugin/live.test.ts` lists every counter
-  (gameslate-ps3 0.2.12, 2026-12-23).
+  (gameslate-ps3 0.2.12, 2026-12-23), and builds the asset code, where the bundler refuses what the
+  focused tests pass (a spread argument, `Math.max(...xs)`; 2026-12-26).
+- **An expected value read off the game's own menu or notebook is a claim:** check it in the code that
+  acts on it. Sakon's hour in Majora's Mask was settled by his actor (2026-12-26).
 - **Look at the whole page in a picture, not only the new block.** World Tendency's picture also
   showed hundreds of weapon cards and two counters drawn twice, and the report didn't mention
   them (2026-12-23).
@@ -178,3 +183,12 @@ Read before you write the plugin's tests.
 - **A test over a run checks that the run finished,** or a replay that lost its way passes. Compare
   with the game's own totals, and note when a menu shows only its first page.
 - **A mutation run on a loaded machine needs a long test timeout,** or timeouts count as caught.
+- **"Another X near here" needs the case where the only X near is the thing itself,** and "leads to
+  another floor" the case that lands on the same floor. A pit beside its own start read "Way through",
+  and the test asked for that (gameslate-shipofharkinian, 2026-12-25).
+- **When one game's lists learn to step back, hold its sister to the same test.** In a randomizer
+  Ocarina's lists stopped naming places and Majora's went on, one saying 0/15 under a card's 15/15.
+  Open the sheet behind each card: the two disagreed only after a tap (2026-12-25).
+- **Compare a game's lists by id, not name:** Castlevania has two enemies called "Minotaur".
+- **A longer label can pass every test and still break a line.** Look at it on a phone with the game's
+  longest place name (Castlevania's strip, 2026-12-25).
