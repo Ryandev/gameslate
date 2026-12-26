@@ -195,3 +195,16 @@ Read before you write the plugin's tests.
 - **Try a rule that places labels on a real map's boxes.** On made-up ones it named more areas; on two
   real castles it named none more (2026-12-26). A threshold on distances is measured there too.
 - **A bound that mirrors another check gets a test at exactly the limit,** and one past it (2026-12-26).
+- **Entries that stand in for each other through `when` are all drawn when their condition can't be
+  read.** Test every section and list with no state, a state without the flag, and the title screen: no
+  two drawn rows share a title. Zelda listed every medallion twice, and Castlevania 13 shields three
+  times (2026-12-26). In Ref, use one entry whose rows have a `revealWhen` each.
+- **A second playable character gets a pass over every tab.** Castlevania hands Richter every relic in
+  memory, so Relics read as complete and Next sent him into Alucard's story (2026-12-26).
+- **"The last snapshot" of a run may hold no save:** take the last one in play, and pass over a run that
+  never leaves the title (2026-12-26).
+- **Count the walkthrough's steps that name a pin.** The Map can only ring Next where a step has one: 50
+  of the two Zeldas' 128 did. A step without one is on the test's list, with its reason (2026-12-26).
+- **A step's pin is on the map the player stands on when the step opens.** "Leave by the south gate"
+  named a statue in the swamp beyond it. A person's pin has the live person's label, or both are drawn
+  (2026-12-26).

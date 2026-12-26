@@ -195,12 +195,12 @@
   and the build id with nothing running off the side, the link and the build id's row at least 44 px
   tall to touch, in readable colours. _(#317; held by `tools/ui-check-unsupported-version.mjs`)_
 - **SHELL-42** The UI checks' `openPanel` returns only once the tab it clicked is the current one
-  (`aria-current="page"`), and throws "<name> tab didn't open" when that doesn't happen within 30 s, the message
+  (`aria-current="page"`), and throws "<name> tab didn't open" when that doesn't happen within its deadline, the message
   also naming the current tab (or none), the tabs shown and whether the pack had loaded
-  (`Inventory tab didn't open (current tab: map; tabs shown: map, inventory; pack loaded: yes)`),
+  (`Inventory tab didn't open (current tab: map; tabs shown: map, inventory; tab live: yes; pack loaded: yes)`),
   with the wait's error as its cause, so a check never measures the Map where Inventory should be. A
-  click that doesn't take (a bar redrawn under it, a tab not yet live) is made again inside the same
-  30 s, never after a fixed pause, and said on the console.
+  click that doesn't take (a bar redrawn under it) is made again inside the same deadline, only
+  once the tab is live again (DEMO-64), never after a fixed pause, and said on the console.
   _(#169; held by `tests/ui-check-nav.test.ts`)_
 - **SHELL-43** A plugin's `reason` for an executable it can't read is cleaned by the core before
   anything holds it: white space made one space, control, bidirectional and zero-width characters

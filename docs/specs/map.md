@@ -1128,3 +1128,32 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin whose name the level lets show has a card (a "?" pin opens none: SPOILERS-12, so no note
   names a boss the level holds back), and a pin of another category gets no note, as before.
   _(#568 item 9: "how do I beat it" is asked before going in)_
+- **MAP-381** A guide's "here" (`pinHere`, the Reference and Walkthrough rows' pin and the checklist's
+  Ask) names no pin its pack hides now with `hiddenWhen` (an NPC on another day, a secret until
+  found): the pin the Map leaves off is not offered, shown, described or handed to the chat prompt
+  from a guide, at any spoiler level, since `hiddenWhen` says the thing is not there and is no
+  spoiler rule. _(#387)_
+- **MAP-382** A pin whose `hiddenWhen` does not hold (or that has none) is still found by a guide's
+  "here" as before, so the rule above hides nothing else. _(#387)_
+
+### A pin that stands for a goal (the sdk half of the Whole map's Next mark, #635)
+
+- **MAP-420** A registry pin may carry `goal: { locationId, pinId }`, both non-empty text: the
+  place and the pin id a walkthrough step's goal names. The field is optional, and a pin without it
+  is read as before. _(sdk 0.42.0)_
+- **MAP-421** A pin with a `goal` is drawn only while Next is that goal (`goalPinVisible`); while
+  Next names another goal or nothing, it is not there, so the Whole map gains one mark and not
+  forty. A pin without a `goal` is not affected by this rule: its own rules decide.
+- **MAP-422** A goal pin matches only when both its `locationId` and its `pinId` equal what Next
+  names: the same pin id in another place, or another pin in the same place, does not show it, and
+  a Next that names no pin does not either.
+- **MAP-423** A goal pin whose `goal` names no goal pin that the game's walkthrough knows (a
+  `pinId` missing from that place's goal pins, a typo) is a problem the pack's checks list in
+  plain words (`goalPinProblems`), since it would never be drawn.
+- _Release convention, not a criterion:_ a plugin that uses `goal` declares `minSdk` 0.42.0 or
+  later, since a core older than that drops the field when it reads the registry. Nothing ties a
+  field to a version (`minSdkProblem` only compares what a plugin declares), so no test holds it;
+  MAP-420's test holds that the field is kept.
+- **MAP-425** The caller of `goalPinVisible` passes `null` whenever Next shows nothing: no
+  walkthrough, a shuffled or unknown run, every step done, or the level or spoiler level holding the
+  step back. A goal pin therefore never shows where a held-back goal is.

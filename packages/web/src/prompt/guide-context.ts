@@ -1,6 +1,7 @@
 import type { Catalogue, GameState, MapLandmark, ReferenceEntry } from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
+import { isLandmarkHidden } from '../ai/llm.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
@@ -49,7 +50,12 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         pinHere: (pinId, locationId) => {
             const here = deps.gameState?.locationId;
             if (!deps.locMap || (locationId !== undefined && locationId !== here)) return null;
-            return findPinOnMap(deps.locMap, lm => lm.id === pinId)?.lm ?? null;
+            const lm = findPinOnMap(deps.locMap, m => m.id === pinId)?.lm;
+            /* MAP-381: a pin the pack hides now is not there, as on the Map */
+            if (!lm || isLandmarkHidden(lm, deps.gameState, deps.catalogue?.pinRules ?? [])) {
+                return null;
+            }
+            return lm;
         },
         otherArea: (pinId, locationId) => {
             const area = deps.locationNames?.[locationId];
