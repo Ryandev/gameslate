@@ -478,3 +478,11 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 - **Filters must earn their height on a phone:** compare the chips' height with the list's (under about
   7 rows a filter loses). Gate each choice on something that guarantees one named row, or it opens an
   empty list (2026-12-25).
+- **What a thing needs, or where it is, has one source for the pin, the list and the guide,** and a test
+  that compares every row, not only the empty ones: most of 66 chests said one thing on the Map and
+  another on Items, and looking for "nothing special" had found 13 (2026-12-26).
+- **When a counter changes meaning, search for everything that reads it in the same change.** A count of
+  spiders beaten went on ticking six quests that pay by tokens held (2026-12-26).
+- **A list under a counter adds up to it at every spoiler level.** Hearts said 9 over five ticked rows;
+  "2 hearts: made from Pieces of Heart so far" was the missing one (2026-12-26).
+- **In a randomizer only a place's own flag ticks it,** never an item held or a count (2026-12-26).

@@ -425,3 +425,16 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   not only across it (gameslate-perfectdark, 2026-12-23). Points two bones share may be stored second
   bone first, and the wrong order looks almost right: measure the gap at the joints (Chrono Cross,
   2026-12-24).
+- **A surface is see-through when its render mode blends, not when it uses the decal's depth mode.**
+  Both Zelda games painted water, mist and light solid from the first renderer on, and a boss's floor
+  was a white slab. Take its colour and alpha from the list's own combiner, and measure every room for
+  near-white or one flat colour: 159 of 240 pictures had the fault and one was noticed. Test the same
+  surface in every renderer with a texel that isn't white: white hid each combiner mistake in Tilt
+  (2026-12-26).
+- **Split a sloping edge into short lines, one above the other.** The app draws a line whole when any
+  of it is near the player, so a hillside's edge crossed the map from its foot (2026-12-26).
+- **Try a better way to measure a height on both its uses before keeping it:** "by the floor's area"
+  sounded right and doubled the wrong up and down arrows (2026-12-25).
+- **Measure a mesh's texture room at an HD pack's size, not the game's:** every map fitted with the
+  game's textures, and 17 of 240 lost some with a pack's 128 px ones, one of them half (2026-12-26).
+- **Count over the real files how many surfaces a finding touches before fixing it** (2026-12-26).
