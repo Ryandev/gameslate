@@ -39,9 +39,10 @@ import {
     makeRunnerFolders,
     prepareWorkdir,
     pruneRunRefs,
-    removeWorkdir,
+    cleanUp,
     resetWorkdir,
 } from './remote-check-workdir.mjs';
+import { endedOf, silenceOptions } from './remote-check-silence.mjs';
 import { ensureMarkerDir, fileMarkers, markerIsLive, procStartOf } from './wait-for-quiet.mjs';
 
 /* running time, pauses left out: a core check took about 2 min on the PC (2026-12-23) */
@@ -139,6 +140,8 @@ export function runnerLayout(root) {
         cancelled: runId => at('pids', `${runId}.cancelled`),
         lease: runId => at('pids', `${runId}.lease`),
         log: runId => at('logs', `${runId}.log`),
+        /* the files a silent check was stopped on, per repo (REMOTE-30); not pruned: it's small */
+        hangs: repo => at('hangs', `${repo}.json`),
         logs: at('logs'),
         /* the demo's: Chromium (yarn runner:setup), the laptop's WebKit socket, the plugin
          * releases fetched for builds, and the screenshots kept for the laptop */
@@ -243,7 +246,9 @@ export async function checkOnceMoreAfterPause(
 ) {
     const first = await step(command);
     /* a pause can run a test past its timeout, so the failure may be the pause's */
-    if (first.status === 0 || !first.wasPaused || abandoned()) return [first];
+    /* a silent check isn't the pause's doing: it is stopped and reported, not run again */
+    if (first.status === 0 || !first.wasPaused || first.ended === 'silence' || abandoned())
+        return [first];
     const notReset = reset();
     if (notReset !== undefined) {
         say(`remote check: it failed after a pause, and can't run again: ${notReset}`);
@@ -264,21 +269,6 @@ async function waitForTurn(slots, { gameNow, limit }, io) {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-/* cleanup that can't change the result: a failure is said, and the next run's orphan sweep
- * removes what it left */
-function cleanUp(layout, args, env, say) {
-    try {
-        removeWorkdir(layout, args, env);
-        fs.rmSync(layout.home(args.runId), { recursive: true, force: true });
-        fs.rmSync(layout.tmp(args.runId), { recursive: true, force: true });
-        fs.rmSync(layout.socket(args.runId), { force: true });
-        fs.rmSync(layout.runPresets(args.runId), { recursive: true, force: true });
-    } catch (e) {
-        /* Reported: said in the run's log; the run's result stands */
-        say(`remote check: cleaning up failed (${e.message}); the next run removes what is left`);
-    }
-}
 
 /**
  * A demo runs once, paused or not: the laptop's WebKit takes one connection, which the first
@@ -319,8 +309,16 @@ async function runCheck(layout, args, io) {
         abandoned: io.abandoned,
         budgetMs: CHECK_BUDGET_MS,
     };
+    /* only the repo's check is held to the silence limit: an install may be quiet for long */
+    const silent = {
+        ...opts,
+        ...silenceOptions({ cwd: opts.cwd, hangsFile: layout.hangs(args.repo) }),
+    };
     const step = (command, { network = false } = {}) =>
-        runGroup(sandboxed(layout, args, command, { network }), opts);
+        runGroup(
+            sandboxed(layout, args, command, { network }),
+            command === CHECK_COMMAND ? silent : opts,
+        );
     /* the demo's own step: the socket, browsers and releases bound in, the token in its env */
     const demoStep = command =>
         runGroup(sandboxed(layout, args, command, { demo: true }), {
@@ -487,7 +485,7 @@ async function main(argv) {
     const started = performance.now();
     const result = await runCheck(layout, args, io);
     const { status } = result;
-    const ended = abandoned.lapsed() ? 'lease' : undefined;
+    const ended = endedOf(result, abandoned.lapsed());
     fs.writeFileSync(layout.result(args.runId), resultRecord(args, { ...result, ended }), {
         mode: 0o600,
     });
