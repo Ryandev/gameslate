@@ -16,6 +16,7 @@ function missionSites(cat: Catalogue): Site[] {
             [`mission ${m.id}.done`, m.done],
             ...siteIf(`mission ${m.id}.failed`, m.failed),
             ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
+            ...siteIf(`mission ${m.id}.when`, m.when),
             ...siteIf(`mission ${m.id}.revealWhen`, m.revealWhen),
             ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
         ])

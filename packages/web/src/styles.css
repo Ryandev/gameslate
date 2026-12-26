@@ -4608,6 +4608,14 @@ select {
     letter-spacing: 0;
 }
 
+/* ITEMS-86: a row that opens another list, its arrow on the right as a counter card's */
+.collect-opens-go {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 10px;
+    padding-right: 3px;
+}
+
 .collect-place-go {
     width: 100%;
     min-height: 44px;
