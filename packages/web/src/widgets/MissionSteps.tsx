@@ -1,33 +1,42 @@
-import type { CatalogueMission, GameState } from '@gameslate/sdk';
+import type { CatalogueMission, ConditionResult, GameState } from '@gameslate/sdk';
 import { getMissionProgress } from '@gameslate/sdk';
 
 /** A mission's own counter where the pack gives it one (7/15 fairies), else the steps done over the
- * steps listed (MISSIONS-40). */
+ * steps listed; with any step the game can't answer, no count at all (MISSIONS-40). */
 export function missionProgress(
     mission: CatalogueMission,
-    stepsDone: readonly boolean[] | undefined,
+    steps: readonly ConditionResult[] | undefined,
     state: GameState,
 ): { current: number; target: number } | null {
     const own = getMissionProgress(mission, state);
-    if (mission.progress || !stepsDone?.length) return own;
-    return { current: stepsDone.filter(Boolean).length, target: stepsDone.length };
+    if (mission.progress || !steps?.length) return own;
+    if (steps.includes('unknown')) return null;
+    return { current: steps.filter(s => s === 'met').length, target: steps.length };
 }
 
-/** A mission's steps, the done ones struck out and the first not done marked "Next" (MISSIONS-40). */
+/* The step marked "Next" (MISSIONS-40): the first not done, once one is done, and never at or after
+ * a step the game can't answer. -1 for none. */
+function nextStep(steps: readonly ConditionResult[]): number {
+    if (!steps.includes('met')) return -1;
+    const next = steps.findIndex(s => s !== 'met');
+    return steps[next] === 'unmet' ? next : -1;
+}
+
+/** A mission's steps, the done ones struck out and the next marked "Next" (MISSIONS-40). */
 export function MissionSteps({
     steps,
     done,
 }: {
     steps: NonNullable<CatalogueMission['steps']>;
-    done: readonly boolean[];
+    done: readonly ConditionResult[];
 }) {
-    const next = done.indexOf(false);
+    const next = nextStep(done);
     return (
         <ol className="mission-steps">
             {steps.map((step, i) => (
                 <li
                     key={step.id}
-                    className={done[i] ? 'is-done' : ''}
+                    className={done[i] === 'met' ? 'is-done' : ''}
                     aria-current={i === next ? 'step' : undefined}
                 >
                     {step.label}

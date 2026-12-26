@@ -668,6 +668,51 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
         expect([...marked].map(li => li.textContent)).toEqual(['Step cNext']);
     });
 
+    it('marks no step as Next while nothing is done yet (the page has one Next of its own)', () => {
+        const { container } = draw(trade, {});
+        expect(container.querySelector('[aria-current="step"]')).toBeNull();
+        expect(container.querySelector('.mission-step-next')).toBeNull();
+    });
+
+    it('a step the game cannot answer: no steps count, and no Next at or after it', () => {
+        /* step c is unread: b is done, d is not, and neither is a Next */
+        const s = state({
+            flags: { trade_done: false, trade_a: true, trade_b: true, trade_d: false },
+        });
+        const catalogue = packData({ missions: [trade] }).catalogue;
+        const { container } = render(
+            <MissionList
+                missions={catalogue.missions}
+                group="side"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+        expect(pill(container)).toBeUndefined();
+        expect(container.querySelector('.mission-step-next')).toBeNull();
+        expect(container.querySelectorAll('.mission-steps li.is-done')).toHaveLength(2);
+    });
+
+    it('a Next before the first unread step is kept, but the count is not drawn', () => {
+        const s = state({ flags: { trade_done: false, trade_a: true, trade_b: false } });
+        const catalogue = packData({ missions: [trade] }).catalogue;
+        const { container } = render(
+            <MissionList
+                missions={catalogue.missions}
+                group="side"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+        const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
+        expect([...marked].map(li => li.textContent)).toEqual(['Step bNext']);
+        expect(pill(container)).toBeUndefined();
+    });
+
     it('marks no step when every step is done, and none can be a Next', () => {
         const all = draw(trade, { trade_a: true, trade_b: true, trade_c: true, trade_d: true });
         expect(all.container.querySelector('[aria-current="step"]')).toBeNull();
