@@ -1039,7 +1039,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-379** A place name whose nearest spots (MAP-31) are all taken tries spots further out, in the
   same eight directions, at five rings of half a name's width more sideways and a line more
   vertically each, nearest first, never one of the nearest spots again, before it
-  fades out: on a phone's crowded map at "Everything" a name is hidden only when none of them is
+  fades out, none further than two widths sideways or three heights up or down from its point (two
+  lines clear above or below; past two widths a name reads as the next place's, and a name that
+  cannot sit near its own place fades rather than mislead): on a phone's crowded map at "Everything" a name is hidden only when none of them is
   free (inside the map, off pins, bubbles and other names), and no two names ever overlap. A name
   doesn't learn which area's rooms it lands on: the drawing doesn't say which area a cell
   belongs to, so keeping a name off another area's rooms needs that data from the pack. _(#565

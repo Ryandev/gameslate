@@ -19,11 +19,15 @@ const crowd = Array.from({ length: 14 }, (_, i) => ({
 }));
 
 describe('placeNames on a crowded phone map', () => {
-    it('MAP-379: every name of a crowd with room on the map gets a spot, none over another', () => {
+    it('MAP-379: 12 of the 14 names of the crowd get a spot within reach, none over another, the other two fade', () => {
         const placed = placeNames(crowd, [], PHONE);
-        expect(placed.filter(p => p.spot === 'hidden').map(p => p.name.id)).toEqual([]);
+        /* five of 14 faded before MAP-379; the reach (two widths, three heights) costs these two */
+        expect(placed.filter(p => p.spot === 'hidden').map(p => p.name.id)).toEqual([
+            'area-6',
+            'area-10',
+        ]);
         const boxes = placed.flatMap(p => (p.box ? [p.box] : []));
-        expect(boxes).toHaveLength(14);
+        expect(boxes).toHaveLength(12);
         boxes.forEach((a, i) =>
             boxes.slice(i + 1).forEach((b, j) => {
                 expect(overlaps(a, b), `${i} and ${i + 1 + j}`).toBe(false);
@@ -76,6 +80,33 @@ describe('far spots (MAP-379)', () => {
         { width: 40, height: 12 },
         { width: 150, height: 24 },
     ];
+    it('MAP-379: no far spot is further from the point than two widths sideways or three heights up or down', () => {
+        for (const size of sizes) {
+            const far = farNameSpots(size, NEAR_GAP, nameSpots(size));
+            expect(far.length).toBeGreaterThan(0);
+            for (const s of far) {
+                expect(Math.abs(s.dx)).toBeLessThanOrEqual(2 * size.width);
+                expect(Math.abs(s.dy)).toBeLessThanOrEqual(3 * size.height);
+            }
+        }
+    });
+
+    it('MAP-379: a name that cannot sit within the reach fades rather than land beside another place', () => {
+        const pile = Array.from({ length: 40 }, (_, i) => ({
+            id: `p${i}`,
+            at: { x: 195, y: 350 },
+            width: WIDTH,
+            height: HEIGHT,
+        }));
+        const placed = placeNames(pile, [], PHONE);
+        expect(placed.some(p => p.spot === 'hidden')).toBe(true);
+        for (const p of placed) {
+            if (p.spot === 'hidden') continue;
+            expect(Math.abs(p.spot.dx)).toBeLessThanOrEqual(2 * WIDTH);
+            expect(Math.abs(p.spot.dy)).toBeLessThanOrEqual(3 * HEIGHT);
+        }
+    });
+
     it('MAP-379: no far spot is one of the near spots of the same name, and none repeats', () => {
         for (const size of sizes) {
             const near = nameSpots(size).map(s => `${s.dx},${s.dy}`);
