@@ -4,6 +4,7 @@ import type { AppModel } from '../hooks/useAppModel.js';
 import { showCellsOnMap } from '../map/map-cell-lists.js';
 import { ChecklistStack } from '../widgets/ChecklistStack.js';
 import { makeIconUrl } from '../widgets/common.js';
+import { checklistSetOpenable } from '../widgets/inventory-spoilers.js';
 import { loadedChecklistSets } from '../widgets/useCollectibleEntries.js';
 import { CollectiblesSheet } from './CollectiblesSheet.js';
 
@@ -32,7 +33,10 @@ export function CollectibleSheetSlot({ m }: { m: AppModel }) {
         <ChecklistStack
             key={shell.collectSheet}
             root={shell.collectSheet}
-            canOpen={id => loadedChecklistSets(collectibleLoad).has(id)}
+            canOpen={id =>
+                loadedChecklistSets(collectibleLoad).has(id) &&
+                checklistSetOpenable(m.spoilers.scope, pack.catalogue, gameState, id)
+            }
             renderSheet={(id, nav) => {
                 const sheetSet = pack.catalogue.collectibles.find(c => c.id === id);
                 return sheetSet && collectibleLoad.status === 'ready' ? (
