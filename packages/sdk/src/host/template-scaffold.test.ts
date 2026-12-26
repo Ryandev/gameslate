@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { initPlugin } from '../../build/init-plugin.mjs';
+import { CORE_COPIES } from '../../../../tools/plugin-core-copies.mjs';
 import { SDK_API } from '../index.js';
 
 /*
@@ -290,10 +291,11 @@ describe("a new plugin's machine settings", () => {
         expect(ignored('coverage/index.html')).toBe(true);
     });
 
-    it.each([
-        ['tools/local-env.mjs', 'tools/local-env.mjs'],
-        ['tools/local-env.d.mts', 'tools/local-env.d.mts'],
-    ])("carries the core's %s, unchanged", (file, core) => {
+    it.each(
+        CORE_COPIES.filter(([file]) => file.startsWith('tools/local-env.')).map(
+            ([file, core]): [string, string] => [file, core],
+        ),
+    )("carries the core's %s, unchanged", (file, core) => {
         expect(fs.readFileSync(path.join(scaffold(), file), 'utf8')).toBe(
             fs.readFileSync(path.join(ROOT, core), 'utf8'),
         );
