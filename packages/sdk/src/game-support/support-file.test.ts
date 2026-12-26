@@ -43,6 +43,18 @@ describe('the feature list', () => {
         for (const f of FEATURE_LIST) expect(f.label.length, f.id).toBeGreaterThan(0);
     });
 
+    it('SUPPORT-28: the Render view is labelled for what it is, "Picture of the rooms"', () => {
+        const labels = Object.fromEntries(FEATURE_LIST.map(f => [f.id, f.label]));
+        expect(labels['map.render']).toBe('Picture of the rooms');
+        expect(Object.values(labels)).not.toContain('Map drawn');
+        expect(labels['map.outline']).toBe('Outline map');
+    });
+
+    it('SUPPORT-29: one entry names both a timeline and a list of best results', () => {
+        const timelines = FEATURE_LIST.filter(f => f.id.startsWith('missions.timeline'));
+        expect(timelines.map(f => f.label)).toEqual(['Timeline or best results']);
+    });
+
     it('SUPPORT-22: says which ids no pack can tell: the rest are read from the built code', () => {
         expect(FEATURE_LIST.filter(f => f.readFromPack).map(f => f.id)).toEqual([
             'map.tilt3d',

@@ -109,15 +109,34 @@ export function openPluginSession(
     emulated?: ConsoleImage,
     os?: Os,
 ): PluginSession | null {
-    let session: PluginSession | null = null;
-    try {
+    return startSession(plugin, reader, () => {
         const processes = processesOf(os ?? currentOs());
         const commandLine = processes.commandLine(reader.pid);
-        const memory = emulated
+        return emulated
             ? emulated.attach(processMemoryOf(reader), commandLine, {
                   memPath: processes.memoryFile(reader.pid),
               })
             : gameMemoryOf(reader, commandLine);
+    });
+}
+
+/**
+ * The plugin's session on a PC game's reader on Windows (WINGAME-19): the program's own memory
+ * with no command line, which the OS can't give for a process opened only for reading and which
+ * the plugin is never told by guess. The core owns the reader as `openPluginSession` says.
+ */
+export function openGameSession(plugin: GamePlugin, reader: MemoryReader): PluginSession | null {
+    return startSession(plugin, reader, () => gameMemoryOf(reader, []));
+}
+
+function startSession(
+    plugin: GamePlugin,
+    reader: MemoryReader,
+    memoryOf: () => GameMemory | null,
+): PluginSession | null {
+    let session: PluginSession | null = null;
+    try {
+        const memory = memoryOf();
         session = memory ? plugin.createSession(memory) : null;
     } finally {
         if (!session) reader.close();

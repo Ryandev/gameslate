@@ -70,7 +70,7 @@ describe('moving a README’s YAML into support.json', () => {
             read(dir, 'plugin/sample-game/support.json'),
         ];
         const again = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
-        expect(again).toEqual({ moved: [], kept: [], skipped: [], problems: [] });
+        expect(again).toEqual({ moved: [], kept: [], skipped: [], toFill: [], problems: [] });
         expect([
             read(dir, 'plugin/sample-game/README.md'),
             read(dir, 'plugin/sample-game/support.json'),
@@ -83,9 +83,34 @@ describe('moving a README’s YAML into support.json', () => {
             'plugin/sample-game/support.json': '{"hand":"edited"}\n',
         });
         const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
-        expect(result).toEqual({ moved: [], kept: ['sample-game'], skipped: [], problems: [] });
+        expect(result).toEqual({
+            moved: [],
+            kept: ['sample-game'],
+            skipped: [],
+            toFill: [],
+            problems: [],
+        });
         expect(read(dir, 'plugin/sample-game/support.json')).toBe('{"hand":"edited"}\n');
         expect(read(dir, 'plugin/sample-game/README.md')).toBe(SAMPLE_README);
+    });
+
+    it('SUPPORT-26: a YAML with `items: partial` is written with an empty note and listed as to be filled in', () => {
+        const dir = plugin({
+            'plugin/sample-game/README.md': SAMPLE_README.replace('items: full', 'items: partial'),
+        });
+        const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        expect(result.problems).toEqual([]);
+        expect(result.moved).toEqual(['sample-game']);
+        expect(result.toFill).toEqual(['sample-game: items.carried']);
+        const json = JSON.parse(read(dir, 'plugin/sample-game/support.json')) as {
+            features: Record<string, unknown>;
+        };
+        expect(json.features['items.carried']).toEqual({ state: 'partial', note: '' });
+        /* the README is moved too, and the check refuses the record until the note is written */
+        expect(read(dir, 'plugin/sample-game/README.md')).toContain(GAME_SUPPORT_START);
+        expect(() => parseSupportFile(read(dir, 'plugin/sample-game/support.json'))).toThrow(
+            /items\.carried\.note/,
+        );
     });
 
     it('SUPPORT-09: reports a README whose YAML is wrong and writes nothing for it', () => {
@@ -135,7 +160,13 @@ describe('moving a README’s YAML into support.json', () => {
     it('SUPPORT-09: leaves a README with no YAML and no file alone, and says it skipped it', () => {
         const dir = plugin({ 'plugin/sample-game/README.md': SAMPLE_BODY });
         const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
-        expect(result).toEqual({ moved: [], kept: [], skipped: ['sample-game'], problems: [] });
+        expect(result).toEqual({
+            moved: [],
+            kept: [],
+            skipped: ['sample-game'],
+            toFill: [],
+            problems: [],
+        });
         expect(read(dir, 'plugin/sample-game/README.md')).toBe(SAMPLE_BODY);
     });
 

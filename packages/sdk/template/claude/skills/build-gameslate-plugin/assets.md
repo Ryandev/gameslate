@@ -405,4 +405,7 @@ bundles; a package without a licence file fails the build) and copies the repo's
 - **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of
   7.8 GB, 2026-12-23). `extract-assets` saying "No plugin builds assets" can be the sandbox's time
   budget on a loaded machine: `DEBUG='gameslate:*'` shows the real reason.
-- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one.
+- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one. Any text
+  that reaches it (a note's wording, an enemy's rule) changes it, so gather such fixes into one
+  release rather than ask players to rebuild for each. Say what you found with
+  `yarn release-plugins --maps <id>/<game>=changed|same`: only `changed` asks them to.

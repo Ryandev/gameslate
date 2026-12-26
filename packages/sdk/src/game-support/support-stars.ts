@@ -178,5 +178,7 @@ export const supportGroupCount = (g: SupportGroup): string => `${g.label} ${g.ha
 export function supportEntryText(e: SupportGroupEntry): string {
     if (e.state === 'yes') return e.label;
     if (e.state === 'no') return `${e.label}: not yet`;
-    return `${e.label}: partial${e.note !== undefined ? `, ${e.note}` : ''}`;
+    /* an empty note is one `move-support` left for a person to write (SUPPORT-26) */
+    const note = e.note === '' ? 'to be filled in' : e.note;
+    return `${e.label}: partial${note !== undefined ? `, ${note}` : ''}`;
 }

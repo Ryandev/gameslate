@@ -33,7 +33,7 @@ export function actorsFor(lm: MapLandmark | undefined, p: CardProps, hidden: boo
         picture: pictureSrc(facts.picture),
     });
     const own = findActorFacts(notes, lm);
-    if (own) return [card(actorLabelToSlug(lm.label), own)];
+    if (own) return [card(own.key, own.facts)];
     if (!isBossPin(lm)) return [];
     /* the keys are `actorLabelToSlug`'s, so the pin's name is slugged the same way, and a key
      * belongs to it when its words are a run of the name's (MAP-386) */

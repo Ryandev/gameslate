@@ -62,10 +62,20 @@ function pinnedFile(
     return sha === code.sha256 ? bytes : `${code.file} doesn't match its hash`;
 }
 
-function codeProblem(dir: string, code: { file: string; sha256: string }): string | null {
-    const pinned = pinnedFile(dir, code);
-    return typeof pinned === 'string' ? pinned : null;
+/* The live code's bytes, and the asset code's when there is some, each as it was hashed. */
+function pinnedCode(
+    dir: string,
+    manifest: PluginManifest,
+): { live: Uint8Array; assetBytes: Uint8Array | null } | string {
+    const live = pinnedFile(dir, manifest.code);
+    if (typeof live === 'string') return live;
+    const assetBytes = manifest.assets ? pinnedFile(dir, manifest.assets) : null;
+    return typeof assetBytes === 'string' ? assetBytes : { live, assetBytes };
 }
+
+/* The text of a code file whose bytes were hashed: the bytes that run are the bytes that were
+ * hashed (WINGAME-02), never a second read of the file. */
+const textOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('utf8');
 
 /* What the plugin's modules may import and how much memory they may start with: asset code's
  * allow-list when it has asset code (live code's is empty), checked again per sandbox when a
@@ -161,16 +171,18 @@ export interface InspectOptions {
 
 function loadLive(
     quickJs: QuickJSWASMModule,
-    dir: string,
     manifest: PluginManifest,
     {
+        code,
         wasm,
         log,
         now,
         onProblem,
-    }: { wasm: readonly WasmFile[] } & Pick<InspectOptions, 'log' | 'now' | 'onProblem'>,
+    }: { code: string; wasm: readonly WasmFile[] } & Pick<
+        InspectOptions,
+        'log' | 'now' | 'onProblem'
+    >,
 ) {
-    const code = fs.readFileSync(path.join(dir, manifest.code.file), 'utf8');
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
     const sandbox = new PluginSandbox(quickJs, code, manifest.id, {
         log,
@@ -197,12 +209,15 @@ function loadLive(
 
 function loadAssets(
     quickJs: QuickJSWASMModule,
-    dir: string,
     manifest: PluginManifest,
-    { wasm, log, now }: { wasm: WasmFile[] } & Pick<InspectOptions, 'log' | 'now'>,
+    {
+        code,
+        wasm,
+        log,
+        now,
+    }: { code: string | null; wasm: WasmFile[] } & Pick<InspectOptions, 'log' | 'now'>,
 ) {
-    if (!manifest.assets) return null;
-    const code = fs.readFileSync(path.join(dir, manifest.assets.file), 'utf8');
+    if (!manifest.assets || code === null) return null;
     const inputs = new InputSet([]);
     const sandbox = new AssetSandbox(quickJs, {
         name: manifest.id,
@@ -235,10 +250,9 @@ export function inspectPlugin(
     if (manifest.sdkApi !== SDK_API && manifest.sdkApi !== PREVIOUS_SDK_API) {
         return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API} (and still loads ${PREVIOUS_SDK_API})`;
     }
-    const bad = [manifest.code, manifest.assets]
-        .flatMap(code => (code ? [codeProblem(dir, code)] : []))
-        .find(reason => reason !== null);
-    if (bad) return bad;
+    const pinned = pinnedCode(dir, manifest);
+    if (typeof pinned === 'string') return pinned;
+    const { live, assetBytes } = pinned;
     const wasm = loadWasm(dir, manifest);
     if (typeof wasm === 'string') return wasm;
     const registry = inspectPluginRegistry(dir, manifest);
@@ -249,31 +263,37 @@ export function inspectPlugin(
               `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
           ];
     const clock = opts.now ? { now: opts.now } : {};
-    const live = loadLive(quickJs, dir, manifest, {
+    const loadedLive = loadLive(quickJs, manifest, {
+        code: textOf(live),
         wasm,
         log: opts.log,
         ...clock,
         ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
     });
-    if (typeof live === 'string') return live;
+    if (typeof loadedLive === 'string') return loadedLive;
     let assets: ReturnType<typeof loadAssets>;
     try {
-        assets = loadAssets(quickJs, dir, manifest, { wasm, log: opts.log, ...clock });
+        assets = loadAssets(quickJs, manifest, {
+            code: assetBytes === null ? null : textOf(assetBytes),
+            wasm,
+            log: opts.log,
+            ...clock,
+        });
     } catch (e) {
-        live.sandbox.dispose();
+        loadedLive.sandbox.dispose();
         throw e;
     }
     if (typeof assets === 'string') {
-        live.sandbox.dispose();
+        loadedLive.sandbox.dispose();
         return assets;
     }
     return {
         manifest,
-        live: live.module,
+        live: loadedLive.module,
         assets,
         registryGames: registry.games,
         registryManifests: registry.manifests,
         warnings,
-        dispose: () => live.sandbox.dispose(),
+        dispose: () => loadedLive.sandbox.dispose(),
     };
 }

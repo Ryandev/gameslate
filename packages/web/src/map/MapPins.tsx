@@ -235,6 +235,7 @@ export function LiveActorPin(props: {
                             label: actor.label,
                             world: [actor.x, actor.y, actor.z],
                             kind,
+                            ...(actor.notes === undefined ? {} : { notes: actor.notes }),
                         }),
                     )
                 }

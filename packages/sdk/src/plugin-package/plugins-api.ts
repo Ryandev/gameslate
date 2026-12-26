@@ -113,7 +113,12 @@ export const ReadingEntrySchema = z.object({
     /** the matched build: its manifest name, else its id's first characters */
     build: plainText(CREDIT_NAME_MAX).nullable(),
     how: z
-        .enum(['launch wrapper', "emulator's memory", "through RetroArch's network commands"])
+        .enum([
+            'launch wrapper',
+            "emulator's memory",
+            "program's memory",
+            "through RetroArch's network commands",
+        ])
         .nullable(),
     plugin: z.object({ name: plainText(CREDIT_NAME_MAX), version: z.string() }).nullable(),
     /** ISO 8601 */

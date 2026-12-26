@@ -57,14 +57,27 @@ export function makeActorPictureSrc(
             : null;
 }
 
-/** A live actor's or an actor pin's facts, by its label's actor key; only an enemy or NPC has any. */
+/** A live actor's or an actor pin's entry: its key and facts, by the entry it names or else its
+ * label's actor key; only an enemy or NPC has any. */
 export function findActorFacts(
     notes: ActorNotes | null,
     lm: MapLandmark | null | undefined,
-): ActorFacts | undefined {
+): { key: string; facts: ActorFacts } | undefined {
     if (!notes || !lm) return undefined;
     const kind = effectiveLandmarkKind(lm);
     if (kind !== 'enemy' && kind !== 'npc') return undefined;
+    const key = actorNotesKey(notes, lm);
+    const facts = key === undefined ? undefined : notes[key];
+    return key === undefined || facts === undefined ? undefined : { key, facts };
+}
+
+/** The notes entry of an actor: the one it names, else its label's key; none when the file lacks
+ * both. The one place the key is worked out: the card's facts and the token's picture use it. */
+export function actorNotesKey(
+    notes: ActorNotes,
+    lm: Pick<MapLandmark, 'label' | 'notes'>,
+): string | undefined {
+    if (lm.notes !== undefined && Object.hasOwn(notes, lm.notes)) return lm.notes;
     const key = actorLabelToSlug(lm.label);
-    return Object.hasOwn(notes, key) ? notes[key] : undefined;
+    return Object.hasOwn(notes, key) ? key : undefined;
 }

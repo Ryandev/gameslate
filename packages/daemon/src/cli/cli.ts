@@ -42,15 +42,17 @@ import { loadOrCreateDaemonConfig } from '../config/daemon-config.js';
 import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
-import { commandOf, directAttachOn, pageToOpen, startupNotices, statusLines } from './commands.js';
+import { commandOf, directAttachOn } from './commands.js';
 import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
-import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
+import type { DaemonPaths } from '../config/daemon-paths.js';
+import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
+import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
-import { openPage, startWindowsTray } from '../tray/windows-tray.js';
+import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
@@ -227,7 +229,7 @@ async function pluginInstaller(
     paths: Paths,
     daemon: GameSlateDaemon,
     control: () => PluginControl,
-    onProblem: NonNullable<LoadOptions['onProblem']>,
+    loading: Pick<LoadOptions, 'onProblem' | 'known' | 'only'>,
 ): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
@@ -254,10 +256,10 @@ async function pluginInstaller(
             const loaded = await loadPlugins(paths.pluginDirs, {
                 coreVersion: CORE_VERSION,
                 log,
-                onProblem,
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
+                ...loading,
             });
             daemon.setPacks(packCatalogOf(loaded, paths));
             daemon.setRegistry(loaded.registry, loaded.registryManifests);
@@ -269,6 +271,19 @@ async function pluginInstaller(
         },
     });
     return { installer, routes: new InstallRoutes(installer) };
+}
+
+function daemonOptionsOf(
+    paths: Paths,
+    config: ReturnType<typeof loadOrCreateDaemonConfig>['config'],
+    dev?: DevWindows,
+) {
+    return {
+        ...paths,
+        extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
+        network: networkOf(config.lanAccess ?? false, fixedOnByEnv(process.env), dev),
+        guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
+    };
 }
 
 /** `gameslate run -- <game>`: the game's exit code. */
@@ -297,24 +312,6 @@ async function runWrapped(
         hashes: imageHashes(paths),
         problems,
     });
-}
-
-/* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
-function announceStart(
-    port: number,
-    daemon: GameSlateDaemon,
-    plugins: LoadedPlugins,
-    firstRun: boolean,
-): void {
-    console.log(`GameSlate daemon listening on port ${port}`);
-    const { network, pairing } = daemon.standing();
-    const links = statusLines(network, pairing, port);
-    for (const line of [...links, ...startupNotices(process.env)]) console.log(line);
-    console.log(
-        `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
-    );
-    const page = pageToOpen(process.env, port, currentOs().desktop, firstRun);
-    if (page) openPage(page, line => console.log(line));
 }
 
 function warnIfIpChanged(from: string | null, now: string | undefined): void {
@@ -374,15 +371,9 @@ function stopForSocketPath(paths: Paths): void {
     process.exit(1);
 }
 
-export async function main(given: Os | undefined) {
+export async function main(given: Os | undefined, dev?: DevWindows) {
     pickOs(given);
-    const paths = daemonPaths({
-        env: process.env,
-        home: os.homedir(),
-        uid: process.getuid?.(),
-        dirs: currentOs().dirs,
-        here: path.dirname(fileURLToPath(import.meta.url)),
-    });
+    const paths = startPaths(dev);
     const args = process.argv.slice(2);
     const sub = commandOf(args);
     if (typeof sub !== 'string') {
@@ -401,6 +392,7 @@ export async function main(given: Os | undefined) {
         onProblem: problems.add,
         isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
         gameFolders: await startingFolders(sub),
+        ...devLoad(dev),
     });
 
     stopForSocketPath(paths);
@@ -409,12 +401,7 @@ export async function main(given: Os | undefined) {
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
     const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
-    const daemonOptions = {
-        ...paths,
-        extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
-        network: { saved: config.lanAccess ?? false, fixed: fixedOnByEnv(process.env) },
-        guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
-    };
+    const daemonOptions = daemonOptionsOf(paths, config, dev);
 
     const daemon = new GameSlateDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems, paths.webDistDir, CORE_VERSION);
@@ -423,14 +410,23 @@ export async function main(given: Os | undefined) {
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
     await daemon.start();
-    announceStart(paths.port, daemon, plugins, firstRun);
+    announceStart({ port: paths.port, daemon, plugins, firstRun }, line => console.log(line));
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
     const log = console.log;
-    const deps = ownReaderDeps({ hashes, problems: problemLog, log, control: () => control });
+    const deps = ownReaderDeps({
+        hashes,
+        problems: problemLog,
+        log,
+        control: () => control,
+        programs: dev?.programs,
+    });
     const own = startOwnReaders(daemon, deps, currentOs());
-    const install = await pluginInstaller(paths, daemon, () => control, problems.add);
+    const install = await pluginInstaller(paths, daemon, () => control, {
+        onProblem: problems.add,
+        ...devLoad(dev),
+    });
     const control = pluginControl(paths, plugins, daemon.consent, {
         onLiveSources: readerSources(direct, own),
         onAssetsUpdated: coalescedAssetsUpdated(gameId => daemon.announceAssetsUpdated(gameId)),

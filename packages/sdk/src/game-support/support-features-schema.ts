@@ -6,7 +6,7 @@ import {
     type FeatureDef,
     type FeatureValue,
 } from './support-features.js';
-import { NAME_MAX_CHARS, REASON_MAX_CHARS, textField } from './support-text.js';
+import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS } from './support-text.js';
 
 /*
  * The `features` of a support record (docs/specs/game-support.md, SUPPORT-22): one entry for each
@@ -29,9 +29,9 @@ export const FeatureEntrySchema = z
     .object({
         state: FeatureSchema,
         /** for a partial: what is there and what is not, in words for players */
-        note: textField(NAME_MAX_CHARS).optional(),
+        note: playerText(NAME_MAX_CHARS).optional(),
         /** for a `yes` no pack can show: the test or the run that showed it */
-        seen: textField(REASON_MAX_CHARS).optional(),
+        seen: playerText(REASON_MAX_CHARS).optional(),
     })
     .strict();
 export type FeatureEntryRecord = z.infer<typeof FeatureEntrySchema>;
@@ -63,7 +63,7 @@ function entryProblems(def: FeatureDef, entry: Features[string]): Problem[] {
     if (entry.state === 'yes' && !def.readFromPack && !given && entry.seen === undefined) {
         problems.push([
             [...at, 'seen'],
-            'a yes the pack cannot show needs a "seen" naming the test or run that showed it',
+            'a yes the pack cannot show needs a "seen" saying where it was looked at, in words for players',
         ]);
     }
     return problems;

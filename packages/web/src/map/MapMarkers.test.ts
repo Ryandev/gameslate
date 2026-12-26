@@ -12,7 +12,40 @@ const art = (over: Partial<LocalPinArt> = {}): LocalPinArt => ({
     gameState: {} as GameState,
     pinRules: rules,
     activeObjectives: [],
+    actorNotes: null,
     ...over,
+});
+
+describe('pinTokenUrl, an actor naming its own entry (MAP-457)', () => {
+    const notes = { axe_knight: { tip: 'a' }, axe_knight_2: { tip: 'b' } };
+    const two = art({
+        actors: new Set(['axe_knight', 'axe_knight_2']),
+        actorNotes: notes,
+    });
+    const knight = { id: 'e1', kind: 'enemy', label: 'Axe Knight' };
+    it('MAP-457: two of one name each draw the picture of the entry they name', () => {
+        expect(pinTokenUrl(two, { ...knight, notes: 'axe_knight_2' })).toBe(
+            '/local-assets/g/actors/axe_knight_2.webp',
+        );
+        expect(pinTokenUrl(two, knight)).toBe('/local-assets/g/actors/axe_knight.webp');
+    });
+    it('MAP-457: a key the file lacks, or the file missing, falls back to the name', () => {
+        expect(pinTokenUrl(two, { ...knight, notes: 'no_such_key' })).toBe(
+            '/local-assets/g/actors/axe_knight.webp',
+        );
+        expect(
+            pinTokenUrl(art({ ...two, actorNotes: null }), { ...knight, notes: 'axe_knight_2' }),
+        ).toBe('/local-assets/g/actors/axe_knight.webp');
+    });
+    it('MAP-457: a notes on a pin that is not an enemy or NPC is ignored', () => {
+        const poi = { id: 'o1', kind: 'poi', label: 'Axe Knight', notes: 'axe_knight_2' };
+        expect(pinTokenUrl(two, poi)).toBe('/local-assets/g/actors/axe_knight.webp');
+    });
+    it('MAP-457: __proto__ and the like are no key of the file', () => {
+        expect(pinTokenUrl(two, { ...knight, notes: '__proto__' })).toBe(
+            '/local-assets/g/actors/axe_knight.webp',
+        );
+    });
 });
 
 describe('pinTokenUrl', () => {
@@ -44,6 +77,7 @@ describe('pinTokenUrl', () => {
                 localImageExt: 'png',
                 pinRules: rules,
                 activeObjectives: [],
+                actorNotes: null,
             },
             null,
         );

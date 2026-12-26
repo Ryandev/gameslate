@@ -10,7 +10,7 @@ export function LiveActors(props: {
     /** the live actor carrying the Next mark for the goal pin it stands in for (MAP-399) */
     nextActorId?: string;
     view: MapView3D;
-    token: (id: string, kind: string, label: string) => string | null;
+    token: (id: string, kind: string, label: string, notes?: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
     openId?: string;
 }) {
@@ -23,7 +23,7 @@ export function LiveActors(props: {
                     actor={np}
                     kind="npc"
                     view={view}
-                    tokenUrl={token(np.id, 'npc', np.label)}
+                    tokenUrl={token(np.id, 'npc', np.label, np.notes)}
                     onOpen={onOpen}
                     isOpen={np.id === props.openId}
                     next={np.id === props.nextActorId ? 'named' : undefined}
@@ -35,7 +35,7 @@ export function LiveActors(props: {
                     actor={en}
                     kind="enemy"
                     view={view}
-                    tokenUrl={token(en.id, 'enemy', en.label)}
+                    tokenUrl={token(en.id, 'enemy', en.label, en.notes)}
                     onOpen={onOpen}
                     isOpen={en.id === props.openId}
                     next={en.id === props.nextActorId ? 'named' : undefined}

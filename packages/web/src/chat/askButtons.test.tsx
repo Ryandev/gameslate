@@ -80,7 +80,6 @@ const missionsPanel = () => (
         gameState={state()}
         manifest={null}
         locationTitle="Here"
-        contextLabel=""
         options={{
             hideCompletedSideQuests: false,
             showPersonalNotes: false,

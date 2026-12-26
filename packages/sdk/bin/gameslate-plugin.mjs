@@ -262,13 +262,17 @@ if (command === 'overlap' && dir && positionals.length > 2) {
     process.exit(problems.length ? 1 : 0);
 } else if (command === 'move-support' && dir) {
     const { moveSupportToFiles } = await import('../lib/host/index.js');
-    const { moved, kept, skipped, problems } = moveSupportToFiles({ gamesDir: path.resolve(dir) });
+    const { moved, kept, skipped, toFill, problems } = moveSupportToFiles({
+        gamesDir: path.resolve(dir),
+    });
     for (const id of moved)
         console.log(`moved ${id}: support.json written, README's YAML replaced`);
     for (const id of kept)
         console.log(`kept ${id}: support.json already exists, README left alone`);
     for (const id of skipped)
         console.log(`skipped ${id}: its README has no YAML at the top, nothing to move`);
+    for (const id of toFill)
+        console.log(`to be filled in: ${id} is partial, with an empty note for players`);
     for (const p of problems) console.error(`refused: ${p}`);
     process.exit(problems.length ? 1 : 0);
 } else if (command === 'names' && dir) {

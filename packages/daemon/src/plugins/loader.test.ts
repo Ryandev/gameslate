@@ -20,6 +20,7 @@ import {
     inspectForInstall,
     loadPlugins,
     packProvidersOf,
+    sameFolder,
 } from './loader.js';
 import { posixHost } from '../game-folders/folder-host.js';
 
@@ -180,6 +181,43 @@ describe('loadPlugins', () => {
         expect(packProvidersOf(loaded.plugins)).toEqual(
             new Map([['demo-game', { id: 'demo', version: '1.0.0' }]]),
         );
+    });
+
+    it('WINGAME-20: with a folder named, only that plugin loads, and its pin is the given index', async () => {
+        const root = tmp();
+        writePlugin(root, { id: 'one', games: ['game-one'], sourceGames: ['game-one'] });
+        writePlugin(root, { id: 'two', games: ['game-two'], sourceGames: ['game-two'] });
+        expect((await load([root])).ids.sort()).toEqual(['one', 'two']);
+        const dirs = fs.readdirSync(root).map(d => path.join(root, d));
+        const only = dirs.find(d => path.basename(d).startsWith('one-')) ?? '';
+        const loaded = await loadPlugins([root], {
+            coreVersion: '9.9.9',
+            log: () => {},
+            gameFolders: GAME_FOLDERS,
+            only,
+        });
+        expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['one']);
+        const manifest = loaded.plugins[0]?.manifest;
+        if (!manifest) throw new Error('not loaded');
+        const known = [
+            {
+                id: 'one',
+                repo: 'developer/local',
+                version: manifest.version,
+                url: `https://github.com/developer/local/releases/download/v${manifest.version}/one-${manifest.version}.zip`,
+                sha256: '0'.repeat(64),
+                manifest,
+            },
+        ];
+        const pinned = await loadPlugins([root], {
+            coreVersion: '9.9.9',
+            log: () => {},
+            gameFolders: GAME_FOLDERS,
+            only,
+            known,
+        });
+        expect(loaded.sources.map(s => s.releasePinned)).toEqual([false]);
+        expect(pinned.sources.map(s => s.releasePinned)).toEqual([true]);
     });
 
     it('refuses code that does not match its hash', async () => {
@@ -743,5 +781,13 @@ describe('loadPlugins', () => {
         } finally {
             dispose.mockRestore();
         }
+    });
+});
+
+describe('WINGAME-20: which folder `only` names', () => {
+    it('WINGAME-20: on Windows a folder differing by letter case alone is the same one; elsewhere not', () => {
+        expect(sameFolder('C:\\Dev\\SoH', 'c:\\dev\\soh', true)).toBe(true);
+        expect(sameFolder('/dev/SoH', '/dev/soh', false)).toBe(false);
+        expect(sameFolder('/dev/soh/', '/dev/soh', false)).toBe(true);
     });
 });

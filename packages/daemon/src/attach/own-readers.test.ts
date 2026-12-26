@@ -31,11 +31,27 @@ vi.mock('./process-attach.js', async importOriginal => ({
     osEmulators: vi.fn(() => ({ list: () => [], open: () => null })),
 }));
 
+/* koffi isn't loaded: the PC-game reader's access is a stand-in on an OS that has one */
+vi.mock('./program-access.js', () => ({
+    osPrograms: vi.fn((os: { games?: unknown }) =>
+        os.games === undefined
+            ? null
+            : { list: () => [], identify: () => null, open: () => ({ refused: 'gone' }) },
+    ),
+}));
+
 const DISC = '/home/user/Games/PSX/game.cue';
 
 function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
     const setDiscStatus = vi.fn();
-    const daemon = { onWrapperMessage: vi.fn(), setDiscStatus } as unknown as GameSlateDaemon;
+    const onUnread = vi.fn();
+    const daemon = {
+        onWrapperMessage: vi.fn(),
+        setDiscStatus,
+        onUnread,
+        consent: {},
+        readingNow: {},
+    } as unknown as GameSlateDaemon;
     const log = vi.fn();
     const pc = vi.fn((): PcGameFolders => {
         throw new Error('searched');
@@ -51,7 +67,7 @@ function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
         },
         os,
     );
-    return { readers, log: log.mock.calls.flat().join('\n'), setDiscStatus, pc };
+    return { readers, log: log.mock.calls.flat().join('\n'), setDiscStatus, pc, onUnread };
 }
 
 describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
@@ -70,14 +86,16 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         expect(ownReaderFor(osFor(platform))).toBe(reader);
     });
 
-    it("on Windows, only the emulator's memory: RetroArch's network commands never start", () => {
+    it("on Windows, the emulator's memory and a listed PC game's: RetroArch's network commands never start", () => {
         const given = osFor('win32');
-        const { readers, log } = start('win32', given);
-        expect(readers).toHaveLength(1);
+        const { readers, log, onUnread } = start('win32', given);
+        /* the emulator's reader, and the PC-game reader the consent desk tells when an answer goes */
+        expect(readers).toHaveLength(2);
+        expect(onUnread).toHaveBeenCalledTimes(1);
         expect(osEmulators).toHaveBeenCalledTimes(1);
         /* the OS it was given, not whichever the process would pick (and with no koffi path) */
         expect(osEmulators).toHaveBeenCalledWith(given);
-        expect(runProcessAttach).toHaveBeenCalledTimes(1);
+        expect(runProcessAttach).toHaveBeenCalledTimes(2);
         expect(runNetcmdAttach).not.toHaveBeenCalled();
         expect(log).not.toMatch(/network commands|UDP/);
     });
@@ -94,7 +112,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
 
     it('on Windows, a port setting means nothing: one that is no port stops nothing', () => {
         vi.stubEnv('GAMESLATE_NETCMD_PORT', 'abc');
-        expect(start('win32').readers).toHaveLength(1);
+        expect(start('win32').readers).toHaveLength(2);
         expect(() => start('linux')).toThrow("GAMESLATE_NETCMD_PORT=abc isn't a port");
     });
 
@@ -103,6 +121,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         expect(readers).toHaveLength(1);
         expect(runNetcmdAttach).toHaveBeenCalledTimes(1);
         expect(runProcessAttach).not.toHaveBeenCalled();
+        /* Linux has no PC-game reader: a PC game there is read through the launch wrapper */
         expect(osEmulators).not.toHaveBeenCalled();
         expect(log).toMatch(/through RetroArch's network commands \(UDP 55355\)/);
     });
@@ -112,8 +131,8 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         expect(start('linux').readers).toEqual([]);
         expect(runNetcmdAttach).not.toHaveBeenCalled();
         const win = start('win32');
-        expect(win.readers).toHaveLength(1);
-        expect(runProcessAttach).toHaveBeenCalledTimes(1);
+        expect(win.readers).toHaveLength(2);
+        expect(runProcessAttach).toHaveBeenCalledTimes(2);
         /* the screens' status comes from the search, once the plugins have loaded: before, the
          * screens are told nothing and nothing is searched (the plugin control isn't there yet) */
         const read = win.setDiscStatus.mock.calls[0]?.[0] as () => unknown;

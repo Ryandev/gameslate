@@ -136,6 +136,16 @@ export const ReferenceSectionSchema = z
     });
 export type ReferenceSection = z.infer<typeof ReferenceSectionSchema>;
 
+/** What a step is about, drawn in front of its picture (MISSIONS-43): an actor of the pack's
+ * actor notes, an item of its catalogue, or one of the pack's own icons (a person who is neither),
+ * one kind to an entry. */
+export const StepShowSchema = z.union([
+    z.object({ actor: Id }).strict(),
+    z.object({ item: Id }).strict(),
+    z.object({ icon: z.string().min(1) }).strict(),
+]);
+export type StepShow = z.infer<typeof StepShowSchema>;
+
 export const WalkthroughStepSchema = z
     .object({
         id: Id,
@@ -149,6 +159,8 @@ export const WalkthroughStepSchema = z
         locationId: z.string().min(1).optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: PackConditionSchema.optional(),
+        /** who or what it is about, one or two pictures the pack already has (MISSIONS-43, sdk 0.45.0) */
+        shows: z.array(StepShowSchema).min(1).max(2).optional(),
     })
     .strict();
 export type WalkthroughStep = z.infer<typeof WalkthroughStepSchema>;
@@ -417,6 +429,10 @@ export function guideConditionSites(
 }
 
 /** Every item id the guide names outside conditions, with where. */
+/** The items a step shows, for the pack check (MISSIONS-43). */
+const stepShownItems = (step: WalkthroughStep): string[] =>
+    (step.shows ?? []).flatMap(sh => ('item' in sh ? [sh.item] : []));
+
 export function guideItemReferences(
     reference: ReferenceSection[],
     walkthrough: Walkthrough | undefined,
@@ -433,6 +449,8 @@ export function guideItemReferences(
     for (const ch of walkthrough?.chapters ?? []) {
         for (const st of ch.steps) {
             for (const n of st.needs ?? []) refs.push([`walkthrough ${ch.id}/${st.id}.needs`, n]);
+            for (const item of stepShownItems(st))
+                refs.push([`walkthrough ${ch.id}/${st.id}.shows`, item]);
         }
     }
     return refs;

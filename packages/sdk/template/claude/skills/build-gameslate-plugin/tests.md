@@ -59,6 +59,12 @@ Read before you write the plugin's tests.
 
 ## Pitfalls seen in real plugins: Tests
 
+- **A check that watches some of what the plugin reads is tied to the list of all of it.** Its test takes
+  the list from the manifest and compares the ids themselves, so one left out fails. Try it with a made-up
+  third: a test that mapped ids to two folders passed without it. Why: the daily check for new releases
+  named Ship of Harkinian alone, and nobody was told of 2 Ship 5.0.1 (2026-12-26).
+- **Run the plugin's whole check before calling a release ready,** not only the game's own tests: the pad
+  list and the README's table are checked elsewhere, and stopped one release three times (2026-12-26).
 - **An address tested only against its own constant is not tested.** A fake memory written at
   `A.bossesBeaten` and read at `A.bossesBeaten` passes with any number there: Kirby 64's boss
   byte moved by one and every test stayed green. Where the decomp has only asm for the function
@@ -205,12 +211,24 @@ Read before you write the plugin's tests.
   never leaves the title (2026-12-26).
 - **Count the walkthrough's steps that name a pin.** The Map can only ring Next where a step has one: 50
   of the two Zeldas' 128 did. A step without one is on the test's list, with its reason (2026-12-26).
+  That list goes stale: try each step on it against the pins the map has now. Nine of Castlevania's
+  already had one to name (2026-12-26).
+- **One picture in a wrong colour: draw every picture with the general fix and compare.** The Bombers'
+  white caps had one cause with 75 other Zelda pictures; it took seconds to see (2026-12-26).
 - **A step's pin is on the map the player stands on when the step opens.** "Leave by the south gate"
   named a statue in the swamp beyond it. A person's pin has the live person's label, or both are drawn
   (2026-12-26).
 - **A promise about "every" gets a sweep over every one.** Four chosen scenes kept their names under the
   Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
+- **After moving to a new sdk, run `yarn support --write` before the full check:** the sdk words the
+  features, so a new one can put every README's support table out of date. It stopped a release at its
+  last step (0.45.0, 2026-12-26).
+- **A made-up spawn or flag in a test is packed as the game's file packs it.** Tests that gave a hole its
+  plain number passed while no hole of the real game was named: its archive keeps the turn above seven
+  other bits. Run new marks on the real archive before calling them done (2026-12-26).
 - **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
   been removed (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
+- **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
+  `_lair`, and with them a throne room whose label still named its king (2026-12-26).

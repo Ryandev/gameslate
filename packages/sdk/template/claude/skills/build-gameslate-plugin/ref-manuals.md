@@ -212,6 +212,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
     `guide/chips.ts`). Without the "begun" half, a zone shared by several chapters offers all
     their chips on the first visit, each prompt claiming relics the player doesn't hold. Test
     a new game's first zones offer none of the later chapters' chips.
+  - **A chip names the task, never its boss or its reward** ("Clear the Fire Temple"), for a chip whose
+    label holds a name not yet revealed is hidden until there is nothing left to ask. Test both halves
+    over story saves, in every place: nothing given away, and each chip offered before its task is
+    done. The Zeldas' first fix tested only the hiding, and hid all 14 dungeon chips (2026-12-26).
   - **The sdk counts a chapter behind once its last tracked step is done.** A chapter the player
     takes in any order (five guardians, a castle's optional finds) ends on a closing step whose
     `done` is the `all` of the steps above it, or the next-step card moves on when the last
@@ -353,6 +357,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
     learnt) and `sequence` (the motion before the press, written for facing right).
 - **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
   0.37.0 entry): name only sections that have something to show, in the order a player needs them.
+  - **The same tabs, words and order in every manual:** Story, Characters, Controls, On screen, then
+    what the player collects in the game's own words (Relics, Songs), Enemies, and last the pages only this
+    game has. Leave out one with nothing to show, never rename or move it. A test in the plugin holds the
+    order. Why: three manuals matched only because they were built side by side (2026-12-26).
   - Look at a new player's save first: one relic in a grid looked broken where 27 looked fine.
     Look again after each new gate: holding back one name left a page of eleven "?" cards.
   - Set it beside the last game's manual, page by page, and look over maps built by the last release.

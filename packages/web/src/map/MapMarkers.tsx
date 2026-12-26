@@ -17,6 +17,7 @@ import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NextPin } from './next-pin.js';
 import { LiveActors } from './MapLiveActors.js';
+import { actorNotesKey } from '../notes/actorNotes.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { foughtBossPins } from './bossPins.js';
@@ -44,13 +45,21 @@ export interface LocalPinArt {
     pinRules: readonly PinRule[];
     /** the objectives active here: a pin that needs one is called by its numbered label (MAP-108) */
     activeObjectives: MapPanelProps['activeObjectives'];
+    /** the player's actor notes: an actor that names its own entry draws that entry's picture (MAP-457) */
+    actorNotes: MapPanelProps['actorNotes'];
 }
 
 /** The map panel's extracted art, for the pins */
 export const localPinArt = (
     p: Pick<
         MapPanelProps,
-        'gameId' | 'localActors' | 'localIcons' | 'localImageExt' | 'pinRules' | 'activeObjectives'
+        | 'gameId'
+        | 'localActors'
+        | 'localIcons'
+        | 'localImageExt'
+        | 'pinRules'
+        | 'activeObjectives'
+        | 'actorNotes'
     >,
     gameState: GameState | null,
 ): LocalPinArt => ({
@@ -61,15 +70,20 @@ export const localPinArt = (
     gameState,
     pinRules: p.pinRules,
     activeObjectives: p.activeObjectives,
+    actorNotes: p.actorNotes,
 });
 
 /** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
 export function pinTokenUrl(
     art: LocalPinArt,
-    pin: { id: string; kind: string; label: string },
+    pin: { id: string; kind: string; label: string; notes?: string },
 ): string | null {
     if (!art.gameId) return null;
-    const slug = actorLabelToSlug(pin.label);
+    /* an enemy or NPC that names its own entry draws that entry's picture, as its card draws its
+     * facts (MAP-457); else its label's */
+    const isActor = pin.kind === 'enemy' || pin.kind === 'npc';
+    const key = isActor && art.actorNotes ? actorNotesKey(art.actorNotes, pin) : undefined;
+    const slug = key ?? actorLabelToSlug(pin.label);
     if (art.actors?.has(slug)) return `/local-assets/${art.gameId}/actors/${slug}.${art.imageExt}`;
     const icon = art.gameState ? findPinIcon(pin, art.pinRules, art.gameState) : undefined;
     if (icon && art.icons?.has(icon))
@@ -111,7 +125,11 @@ function LandmarkPin(props: {
             kind={kind}
             left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
-            tokenUrl={unseen ? null : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
+            tokenUrl={
+                unseen
+                    ? null
+                    : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label, notes: lm.notes })
+            }
             isSpotlighted={props.isSpotlighted}
             isOpen={props.isOpen}
             next={props.next}
@@ -336,8 +354,8 @@ export function MapMarkers(props: {
     const { view, art, onOpen, noteDraft, grouping } = props;
     const { singles, clusters } = layoutLandmarks({ ...props, nextId: props.nextPinId, view });
     const fought = foughtBossPins(singles, props.enemies, view);
-    const token = (id: string, kind: string, label: string) =>
-        pinTokenUrl(art, { id, kind, label });
+    const token = (id: string, kind: string, label: string, notes?: string) =>
+        pinTokenUrl(art, { id, kind, label, notes });
     return (
         <>
             {props.placeNames && <MapPlaceNames view={view} />}
