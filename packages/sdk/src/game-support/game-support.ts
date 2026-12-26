@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { checkLimitationsSection } from './limitations.js';
 import { parseSupportYaml } from './yaml.js';
+import { supportShape } from './support-shape.js';
 import type { GameCapability } from '../types.js';
 import type { GamePack } from '../pack/pack.js';
 import { checkIconsAgainstCode } from './icons.js';
@@ -25,90 +26,31 @@ export const REQUIRED_SUPPORT_HEADINGS = [
     '## Verification',
 ] as const;
 
-export const SupportBuildSchema = z.object({
-    id: z.string().min(1),
-    label: z.string().min(1),
-    verification: z.enum([
-        'live_played',
-        'live_route',
-        'tas_verified',
-        /* runs of memory-card saves shared online (memory-offsets.md, "What each verification
-         * label means"): the GameCube's and the PS3's route, sdk 0.5.9 */
-        'shared_save',
-        'attract_only',
-        'unit_only',
-    ]),
-});
+export { SupportBuildSchema } from './support-shape.js';
 
-export const GameSupportSchema = z.object({
-    gameId: z.string().min(1),
-    title: z.string().min(1),
-    builds: z.array(SupportBuildSchema).min(1),
-    map: z.object({
-        status: z.enum(['done', 'partial', 'puzzle_panel', 'open']),
-        assetSource: z.enum(['local_rom', 'local_files', 'registry', 'none']),
-        geometry: z.enum([
-            '3d_mesh',
-            'textured_2d',
-            'vector_surfaces',
-            'vector_walls',
-            'route_lanes',
-            'none',
-        ]),
-        layers: z.enum(['multi_floor', 'per_room', 'mode_switched', 'single', 'none']),
-        controls: z.object({
-            panZoom: z.boolean(),
-            rotate2d: z.boolean(),
-            tilt3d: z.boolean(),
-        }),
-        player: z.object({
-            position: z.boolean(),
-            heading: z.boolean(),
-            roomOrFloor: z.boolean(),
-        }),
-        actors: z.object({
-            enemies: z.enum(['tokens', 'dots', 'none']),
-            npcs: z.enum(['tokens', 'dots', 'none']),
-            rivalsOrPlayers: z.enum(['dots', 'none']),
-        }),
-        pins: z.object({
-            exits: z.boolean(),
-            collectiblesOrItems: z.boolean(),
-            objectives: z.boolean(),
-            /* plain `kind: 'poi'` pins with no done state (vehicles, signposts, shops): required, so
-             * a pack upgrading the sdk says whether it has them rather than reading as "no" */
-            pointsOfInterest: z.boolean(),
-            autoHideCollected: z.boolean(),
-            customNotes: z.boolean(),
-            wayfinding: z.boolean(),
-        }),
-    }),
-    panels: z.object({
-        vitals: z.array(z.string().min(1)),
-        inventory: z.object({
-            items: z.enum(['full', 'partial', 'none']),
-            equipment: z.boolean(),
-            counters: z.boolean(),
-            /** extracted_hd: a port's HD pack; rom: decoded from the game's own files (a cartridge
-             * ROM's HUD and menu pictures); glyphs: drawn by the app; none */
-            icons: z.enum(['extracted_hd', 'rom', 'glyphs', 'none']),
-        }),
-        missions: z.object({
-            main: z.boolean(),
-            side: z.boolean(),
-            collectibles: z.boolean(),
-        }),
-        reference: z.array(z.string().min(1)),
-        timelines: z.boolean(),
-        ai: z.object({
-            stateFacts: z.boolean(),
-            chips: z.boolean(),
-            curatedHints: z.boolean(),
-            wayfindNudges: z.boolean(),
-        }),
-    }),
-});
+/* the README YAML's shape: each feature a plain true or false (support.json says it in three words) */
+export const GameSupportSchema = supportShape(z.boolean());
 export type GameSupport = z.infer<typeof GameSupportSchema>;
+
+/** The five required sections in order and the Limitations rules: what a game's README body
+ * must hold, whether its record is the YAML above it or a support.json beside it. */
+export function checkSupportBody(body: string): string[] {
+    const problems: string[] = [];
+    let lastPos = -1;
+    for (const heading of REQUIRED_SUPPORT_HEADINGS) {
+        const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const hm = new RegExp(`^${escaped}\\s*$`, 'm').exec(body);
+        if (!hm || hm.index === undefined) {
+            problems.push(`missing required section "${heading}"`);
+        } else if (hm.index < lastPos) {
+            problems.push(`section "${heading}" is out of order`);
+        } else {
+            lastPos = hm.index;
+        }
+    }
+    checkLimitationsSection(body, problems);
+    return problems;
+}
 
 /** Parses a per-game `<game>/README.md` into its validated `GameSupport` spec and checks required headings. */
 export function parseGameSupportReadme(markdown: string): {
@@ -125,21 +67,7 @@ export function parseGameSupportReadme(markdown: string): {
         const issues = parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ');
         throw new Error(`invalid support frontmatter: ${issues}`);
     }
-    const problems: string[] = [];
-    let lastPos = -1;
-    for (const heading of REQUIRED_SUPPORT_HEADINGS) {
-        const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const hm = new RegExp(`^${escaped}\\s*$`, 'm').exec(body);
-        if (!hm || hm.index === undefined) {
-            problems.push(`missing required section "${heading}"`);
-        } else if (hm.index < lastPos) {
-            problems.push(`section "${heading}" is out of order`);
-        } else {
-            lastPos = hm.index;
-        }
-    }
-    checkLimitationsSection(body, problems);
-    return { support: parsed.data, body, problems };
+    return { support: parsed.data, body, problems: checkSupportBody(body) };
 }
 
 export interface SupportCodeContext {

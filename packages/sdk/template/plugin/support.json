@@ -1,0 +1,66 @@
+{
+  "gameId": "{{id}}-game",
+  "title": "{{name}}",
+  "displayName": "{{name}}",
+  "builds": [
+    {
+      "id": "0000000000000000000000000000000000000000",
+      "label": "example build",
+      "verification": "unit_only"
+    }
+  ],
+  "map": {
+    "status": "open",
+    "assetSource": "local_files",
+    "geometry": "none",
+    "layers": "none",
+    "controls": {
+      "panZoom": "not_yet",
+      "rotate2d": "not_yet",
+      "tilt3d": "not_yet"
+    },
+    "player": {
+      "position": "not_yet",
+      "heading": "not_yet",
+      "roomOrFloor": "not_yet"
+    },
+    "actors": {
+      "enemies": "none",
+      "npcs": "none",
+      "rivalsOrPlayers": "none"
+    },
+    "pins": {
+      "exits": "not_yet",
+      "collectiblesOrItems": "not_yet",
+      "objectives": "not_yet",
+      "pointsOfInterest": "not_yet",
+      "autoHideCollected": "not_yet",
+      "customNotes": "not_yet",
+      "wayfinding": "not_yet"
+    }
+  },
+  "panels": {
+    "vitals": ["health"],
+    "inventory": {
+      "items": "none",
+      "equipment": "not_yet",
+      "counters": "yes",
+      "icons": "rom"
+    },
+    "missions": {
+      "main": "not_yet",
+      "side": "not_yet",
+      "collectibles": "not_yet"
+    },
+    "reference": [],
+    "timelines": "not_yet",
+    "ai": {
+      "stateFacts": "yes",
+      "chips": "not_yet",
+      "curatedHints": "not_yet",
+      "wayfindNudges": "not_yet"
+    }
+  },
+  "links": [],
+  "pictures": []
+}

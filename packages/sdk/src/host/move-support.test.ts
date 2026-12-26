@@ -1,0 +1,137 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { format } from 'prettier';
+import { afterEach, describe, expect, it } from 'vitest';
+import { GameSupportSchema } from '../game-support/game-support.js';
+import { parseSupportFile, supportFromFile } from '../game-support/support-file.js';
+import { GAME_SUPPORT_START } from '../game-support/support-render.js';
+import { SAMPLE_BODY, SAMPLE_README, SAMPLE_YAML } from '../game-support/testing/sample-game.js';
+import { parseSupportYaml } from '../game-support/yaml.js';
+import { moveSupportToFiles } from './move-support.js';
+
+const dirs: string[] = [];
+afterEach(() => {
+    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function plugin(files: Record<string, string>): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-move-support-'));
+    dirs.push(dir);
+    for (const [name, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+        fs.writeFileSync(path.join(dir, name), text);
+    }
+    return dir;
+}
+
+const read = (dir: string, name: string): string => fs.readFileSync(path.join(dir, name), 'utf8');
+
+describe('moving a README’s YAML into support.json', () => {
+    it('SUPPORT-09: writes the file from the YAML: true is yes, false is not_yet, the rest as it was', () => {
+        const dir = plugin({ 'plugin/sample-game/README.md': SAMPLE_README });
+        const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        expect(result.problems).toEqual([]);
+        expect(result.moved).toEqual(['sample-game']);
+        const file = parseSupportFile(read(dir, 'plugin/sample-game/support.json'));
+        expect(file.map.controls).toEqual({ panZoom: 'yes', rotate2d: 'yes', tilt3d: 'not_yet' });
+        expect(file.pictures).toEqual([]);
+        expect(file.links).toEqual([]);
+        /* nothing it can't know is made up */
+        expect(file.tested).toBeUndefined();
+        expect(file.mapType).toBeUndefined();
+        expect(file.fogOfWar).toBeUndefined();
+        expect(supportFromFile(file)).toEqual(
+            GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML)),
+        );
+    });
+
+    it('SUPPORT-09: takes the YAML off the README and puts the generated block under its title', () => {
+        const dir = plugin({ 'plugin/sample-game/README.md': SAMPLE_README });
+        moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        const readme = read(dir, 'plugin/sample-game/README.md');
+        expect(readme.startsWith('# Sample Game\n')).toBe(true);
+        expect(readme).not.toContain('gameId:');
+        expect(readme).toContain(GAME_SUPPORT_START);
+        expect(readme).toContain('| [Sample Game](README.md) |');
+        expect(readme).toContain('## Limitations');
+        expect(readme.indexOf(GAME_SUPPORT_START)).toBeLessThan(readme.indexOf('## Builds'));
+    });
+
+    it('SUPPORT-09: run again changes nothing, byte for byte', () => {
+        const dir = plugin({ 'plugin/sample-game/README.md': SAMPLE_README });
+        moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        const before = [
+            read(dir, 'plugin/sample-game/README.md'),
+            read(dir, 'plugin/sample-game/support.json'),
+        ];
+        const again = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        expect(again).toEqual({ moved: [], kept: [], problems: [] });
+        expect([
+            read(dir, 'plugin/sample-game/README.md'),
+            read(dir, 'plugin/sample-game/support.json'),
+        ]).toEqual(before);
+    });
+
+    it('SUPPORT-09: never overwrites a support.json that exists, and leaves that README alone', () => {
+        const dir = plugin({
+            'plugin/sample-game/README.md': SAMPLE_README,
+            'plugin/sample-game/support.json': '{"hand":"edited"}\n',
+        });
+        const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        expect(result).toEqual({ moved: [], kept: ['sample-game'], problems: [] });
+        expect(read(dir, 'plugin/sample-game/support.json')).toBe('{"hand":"edited"}\n');
+        expect(read(dir, 'plugin/sample-game/README.md')).toBe(SAMPLE_README);
+    });
+
+    it('SUPPORT-09: reports a README whose YAML is wrong and writes nothing for it', () => {
+        const dir = plugin({
+            'plugin/sample-game/README.md': SAMPLE_README.replace(
+                'status: done',
+                'status: finished',
+            ),
+        });
+        const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        expect(result.moved).toEqual([]);
+        expect(result.problems).toEqual([
+            expect.stringMatching(
+                /sample-game\/README\.md: invalid support frontmatter: map\.status/,
+            ),
+        ]);
+        expect(fs.existsSync(path.join(dir, 'plugin/sample-game/support.json'))).toBe(false);
+        expect(read(dir, 'plugin/sample-game/README.md')).toContain('status: finished');
+    });
+
+    it('SUPPORT-09: moves a one-game plugin whose README sits in the games folder, and every game of several', () => {
+        const one = plugin({ 'plugin/README.md': SAMPLE_README });
+        expect(moveSupportToFiles({ gamesDir: path.join(one, 'plugin') }).moved).toEqual([
+            'sample-game',
+        ]);
+        expect(fs.existsSync(path.join(one, 'plugin/support.json'))).toBe(true);
+        const two = plugin({
+            'plugin/sample-game/README.md': SAMPLE_README,
+            'plugin/second-game/README.md': SAMPLE_README.replaceAll(
+                'sample-game',
+                'second-game',
+            ).replace('title: Sample Game', 'title: Second Game'),
+        });
+        expect(moveSupportToFiles({ gamesDir: path.join(two, 'plugin') }).moved).toEqual([
+            'sample-game',
+            'second-game',
+        ]);
+    });
+
+    it('SUPPORT-09: writes the file as prettier would, so a repo that formats its JSON stays clean', async () => {
+        const dir = plugin({ 'plugin/sample-game/README.md': SAMPLE_README });
+        moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        const text = read(dir, 'plugin/sample-game/support.json');
+        expect(await format(text, { parser: 'json', tabWidth: 2, printWidth: 100 })).toBe(text);
+    });
+
+    it('SUPPORT-09: leaves a README with no YAML and no file alone', () => {
+        const dir = plugin({ 'plugin/sample-game/README.md': SAMPLE_BODY });
+        const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
+        expect(result).toEqual({ moved: [], kept: [], problems: [] });
+        expect(read(dir, 'plugin/sample-game/README.md')).toBe(SAMPLE_BODY);
+    });
+});

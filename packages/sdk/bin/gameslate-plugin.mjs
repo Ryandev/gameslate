@@ -55,6 +55,7 @@ const USAGE = [
     '       gameslate-plugin verify <verify.json>',
     '       gameslate-plugin addresses <spec.json> [--out <file.ts>]',
     '       gameslate-plugin support <gamesDir> [--readme README.md] [--built <builtDir>] [--write]',
+    "       gameslate-plugin move-support <gamesDir>   moves each README's support YAML into its support.json",
     '       gameslate-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
     '       gameslate-plugin overlap <sourcesDir> <file> … [--words 6]   shared runs to reword (sources from 3+ sites)',
     '       gameslate-plugin overlap <sourcesDir> <file> … --paraphrase   sentences that follow a source sentence, to read',
@@ -243,7 +244,7 @@ if (command === 'overlap' && dir && positionals.length > 2) {
 } else if (command === 'support' && dir) {
     const { checkPluginSupport } = await import('../lib/host/index.js');
     const topReadmePath = path.resolve(values.readme ?? 'README.md');
-    const { entries, problems } = await checkPluginSupport({
+    const { entries, problems, reads } = await checkPluginSupport({
         gamesDir: path.resolve(dir),
         topReadmePath,
         builtDir: values.built ? path.resolve(values.built) : undefined,
@@ -251,12 +252,22 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         write: Boolean(values.write),
         log: line => console.error(line),
     });
+    for (const line of reads) console.error(line);
     for (const p of problems) console.error(`refused: ${p}`);
     if (problems.length === 0) {
         console.log(
             `support docs OK (${entries.length} games -> ${path.relative(process.cwd(), topReadmePath) || path.basename(topReadmePath)})`,
         );
     }
+    process.exit(problems.length ? 1 : 0);
+} else if (command === 'move-support' && dir) {
+    const { moveSupportToFiles } = await import('../lib/host/index.js');
+    const { moved, kept, problems } = moveSupportToFiles({ gamesDir: path.resolve(dir) });
+    for (const id of moved)
+        console.log(`moved ${id}: support.json written, README's YAML replaced`);
+    for (const id of kept)
+        console.log(`kept ${id}: support.json already exists, README left alone`);
+    for (const p of problems) console.error(`refused: ${p}`);
     process.exit(problems.length ? 1 : 0);
 } else if (command === 'names' && dir) {
     const { parseSymbolFile, triageNames } = await import('../lib/host/index.js');

@@ -2,9 +2,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+    GameSupportSchema,
+    SUPPORT_TABLE_END,
+    SUPPORT_TABLE_START,
+} from '../game-support/game-support.js';
+import { fileFromSupport, type SupportFile } from '../game-support/support-file.js';
+import { insertGameSupportBlock } from '../game-support/support-render.js';
+import {
+    SAMPLE_BODY,
+    SAMPLE_CONTEXT,
+    SAMPLE_README,
+    SAMPLE_YAML,
+} from '../game-support/testing/sample-game.js';
+import { parseSupportYaml } from '../game-support/yaml.js';
 import type { GamePack } from '../pack/pack.js';
 import type { GameManifest } from '../registry.js';
-import { supportContextsFromPlugin } from './game-support.js';
+import { supportContextsFromPlugin, verifyOrWriteSupportDocs } from './game-support.js';
 import type { InspectedPlugin } from './inspect.js';
 
 const pack = (id: string) => ({ id, catalogue: { pinRules: [] } }) as unknown as GamePack;
@@ -43,5 +57,157 @@ describe('supportContextsFromPlugin', () => {
         const contexts = supportContextsFromPlugin(inspected, builtDir('g', locations));
         expect(contexts.get('g')?.registryLocations).toEqual(locations);
         expect(contexts.get('h')).not.toHaveProperty('registryLocations');
+    });
+});
+
+/* ---- support.json (#427, docs/specs/game-support.md) ---- */
+
+interface Folder {
+    games: string;
+    top: string;
+}
+
+function gamesFolder(files: Record<string, string>): Folder {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-support-file-'));
+    dirs.push(dir);
+    for (const [name, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+        fs.writeFileSync(path.join(dir, name), text);
+    }
+    return { games: path.join(dir, 'plugin'), top: path.join(dir, 'README.md') };
+}
+
+const TOP = `# Games\n\n${SUPPORT_TABLE_START}\n${SUPPORT_TABLE_END}\n`;
+const sampleFile = (): SupportFile =>
+    fileFromSupport(GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML)));
+const recordText = (file: SupportFile): string => `${JSON.stringify(file, null, 2)}\n`;
+const readmeWithBlock = (file: SupportFile): string => insertGameSupportBlock(SAMPLE_BODY, file);
+const verify = (folder: Folder, write = false) =>
+    verifyOrWriteSupportDocs({
+        gamesDir: folder.games,
+        topReadmePath: folder.top,
+        codeByGame: new Map([['sample-game', SAMPLE_CONTEXT]]),
+        write,
+    });
+
+describe('a game read from its support.json', () => {
+    const fileFolder = (file = sampleFile(), readme = readmeWithBlock(file)): Folder =>
+        gamesFolder({
+            'plugin/sample-game/support.json': recordText(file),
+            'plugin/sample-game/README.md': readme,
+            'README.md': TOP,
+        });
+
+    it('SUPPORT-01: needs no YAML on the README, and agrees with the code it is checked against', () => {
+        const folder = fileFolder();
+        const { problems, entries } = verify(folder, true);
+        expect(problems).toEqual([]);
+        expect(entries.map(e => e.support.gameId)).toEqual(['sample-game']);
+        expect(fs.readFileSync(folder.top, 'utf8')).toContain(
+            '[Sample Game](plugin/sample-game/README.md)',
+        );
+    });
+
+    it('SUPPORT-01: fails a feature marked yes that the code does not have', () => {
+        const file = sampleFile();
+        const lying = {
+            ...file,
+            panels: { ...file.panels, missions: { ...file.panels.missions, side: 'yes' as const } },
+        };
+        const { problems } = verify(fileFolder(lying));
+        expect(problems).toEqual([
+            expect.stringMatching(
+                /support\.json: panels\.missions\.side \(true\) disagrees with side missions/,
+            ),
+        ]);
+    });
+
+    it('SUPPORT-01: still holds the README to its five sections and its Limitations', () => {
+        const folder = fileFolder(
+            sampleFile(),
+            insertGameSupportBlock('# Sample Game\n\n## Map\n', sampleFile()),
+        );
+        const { problems } = verify(folder);
+        expect(problems.some(p => p.includes('missing required section "## Limitations"'))).toBe(
+            true,
+        );
+    });
+
+    it('SUPPORT-01: fails a file whose game is not the folder it is in, and one that is not valid', () => {
+        const wrongId = { ...sampleFile(), gameId: 'other-game' };
+        expect(verify(fileFolder(wrongId)).problems).toEqual(
+            expect.arrayContaining([
+                expect.stringMatching(/support\.json: gameId "other-game" != folder "sample-game"/),
+            ]),
+        );
+        const broken = gamesFolder({
+            'plugin/sample-game/support.json': '{"gameId":"sample-game"}',
+            'plugin/sample-game/README.md': SAMPLE_BODY,
+            'README.md': TOP,
+        });
+        expect(verify(broken).problems).toEqual([
+            expect.stringMatching(/support\.json: invalid support\.json: /),
+        ]);
+    });
+
+    it('SUPPORT-02: reads the README YAML while there is no file, and says so', () => {
+        const folder = gamesFolder({
+            'plugin/sample-game/README.md': SAMPLE_README,
+            'README.md': TOP,
+        });
+        const { problems, entries, reads } = verify(folder, true);
+        expect(problems).toEqual([]);
+        expect(entries[0]?.source).toBe('readme');
+        expect(reads).toEqual(['sample-game: read the YAML in plugin/sample-game/README.md']);
+    });
+
+    it('SUPPORT-02: reads the file when both exist, ignores the YAML, and says so', () => {
+        const file = sampleFile();
+        /* the YAML here would fail the check (side missions it claims the pack lacks) */
+        const lyingYaml = SAMPLE_YAML.replace('side: false', 'side: true');
+        const readme = insertGameSupportBlock(`---\n${lyingYaml}\n---\n\n${SAMPLE_BODY}`, file);
+        const { problems, entries, reads } = verify(fileFolder(file, readme), true);
+        expect(problems).toEqual([]);
+        expect(entries[0]?.source).toBe('support.json');
+        expect(reads).toEqual([
+            'sample-game: read plugin/sample-game/support.json (the YAML in plugin/sample-game/README.md is ignored)',
+        ]);
+    });
+
+    it('SUPPORT-08: fails a README block that is out of date, and --write brings it up to date', () => {
+        const file = sampleFile();
+        const stale = readmeWithBlock({ ...file, displayName: 'Old Name' });
+        const folder = fileFolder(file, stale);
+        expect(verify(folder).problems).toEqual([
+            expect.stringMatching(
+                /plugin\/sample-game\/README\.md: support block is out of date \(rerun with --write/,
+            ),
+        ]);
+        expect(verify(folder, true).problems).toEqual([]);
+        expect(
+            fs.readFileSync(path.join(folder.games, 'sample-game/README.md'), 'utf8'),
+        ).not.toContain('Old Name');
+        expect(verify(folder).problems).toEqual([]);
+    });
+
+    it('SUPPORT-08: fails a README with no block, naming the command that makes one', () => {
+        const folder = fileFolder(sampleFile(), SAMPLE_BODY);
+        expect(verify(folder, true).problems).toEqual([
+            expect.stringMatching(
+                /README\.md: missing .*game-support:start.*gameslate-plugin move-support/,
+            ),
+        ]);
+    });
+
+    it('SUPPORT-08: finds a one-game plugin whose file and README sit in the games folder itself', () => {
+        const file = sampleFile();
+        const folder = gamesFolder({
+            'plugin/support.json': recordText(file),
+            'plugin/README.md': readmeWithBlock(file),
+            'README.md': TOP,
+        });
+        const { problems, entries } = verify(folder, true);
+        expect(problems).toEqual([]);
+        expect(entries.map(e => e.gameId)).toEqual(['sample-game']);
     });
 });
