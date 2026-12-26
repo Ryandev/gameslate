@@ -3,13 +3,16 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     boxProblems,
+    centreCountProblems,
+    centreProblems,
     labelProblems,
+    lineEndProblems,
     linesProblems,
     glyphProblems,
     shoulderProblems,
     type BoxMeasure,
 } from '../tools/ui-check-pad-box.mjs';
-import { bundle } from '../tools/ui-check-pad-phone-entry.mjs';
+import { CONSOLE, ENTRY, bundle, onConsole } from '../tools/ui-check-pad-phone-entry.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
 
@@ -55,7 +58,14 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
     });
 
     it('PADREF-68: names an icon alone on a line in a long motion, and a line that starts with "+"', () => {
-        const l = { name: 'Wing Smash', long: true, alone: 1, count: 9, plusFirst: false };
+        const l = {
+            name: 'Wing Smash',
+            long: true,
+            alone: 1,
+            count: 9,
+            plusFirst: false,
+            plusLast: false,
+        };
         expect(linesProblems([l]).join('|')).toContain('alone on its line');
         expect(linesProblems([{ ...l, plusFirst: true }]).join('|')).toContain('starts with "+"');
         expect(linesProblems([{ ...l, alone: 0 }])).toEqual([]);
@@ -70,6 +80,59 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
             labelProblems([{ ...ok, lit: true, outerFrame: true, innerFrame: true }]).join('|'),
         ).toContain('whole box');
         expect(labelProblems([{ ...ok, lit: true }]).join('|')).toContain('no frame');
+    });
+
+    it('PADREF-76: names Start or Select more than a pixel off the middle of the band', () => {
+        expect(
+            centreProblems([
+                { id: 'select', off: 0.6 },
+                { id: 'start', off: -1 },
+            ]),
+        ).toEqual([]);
+        expect(centreProblems([{ id: 'start', off: 57 }]).join('|')).toContain(
+            'start is 57.0 px above',
+        );
+        expect(centreProblems([{ id: 'select', off: -2 }]).join('|')).toContain('below');
+    });
+
+    it("PADREF-79: a set titled for a console draws that console's pad", () => {
+        expect(onConsole('ps')).toBe('On the PlayStation');
+        expect(onConsole('n64')).toBe('On the N64');
+        /* a pad with no console name is a mistake in the fixture, not "On the undefined" */
+        expect(() => onConsole('xbox')).toThrow(/no console name for pad xbox/);
+        const sets = [...ENTRY.matchAll(/title: "(On the [^"]+)",\s*pad: '(\w+)'/g)];
+        expect(sets.length).toBeGreaterThan(0);
+        for (const [, title, pad] of sets)
+            expect(title, `the ${pad} set`).toBe(`On the ${CONSOLE[pad ?? '']}`);
+        expect(Object.keys(CONSOLE).sort()).toEqual(['n64', 'ps']);
+    });
+
+    it('PADREF-76: a PlayStation pad with fewer than two centres measured is a failure', () => {
+        const one = [{ id: 'select', off: 0 }];
+        expect(centreCountProblems(true, one).join('|')).toContain('only 1 of Start and Select');
+        expect(centreCountProblems(true, [])).toHaveLength(1);
+        expect(centreCountProblems(true, [...one, { id: 'start', off: 0 }])).toEqual([]);
+        expect(centreCountProblems(false, [])).toEqual([]);
+    });
+
+    it('PADREF-85: names a line that ends with "+", its picture on the next', () => {
+        const l = {
+            name: 'Throw',
+            long: false,
+            alone: 0,
+            count: 4,
+            plusFirst: false,
+            plusLast: true,
+        };
+        expect(linesProblems([l]).join('|')).toContain('ends with "+"');
+        expect(linesProblems([{ ...l, plusLast: false }])).toEqual([]);
+    });
+
+    it('PADREF-84: names a line that ends more than 4 px from its words', () => {
+        expect(lineEndProblems([{ key: 'A', gap: 3.9 }])).toEqual([]);
+        expect(lineEndProblems([{ key: 'Cross', gap: 17.2 }]).join('|')).toContain(
+            '"Cross" ends 17 px short',
+        );
     });
 
     it('PADREF-65: names a letter that sticks out of its outline', () => {

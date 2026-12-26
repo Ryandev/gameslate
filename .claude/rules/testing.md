@@ -163,7 +163,10 @@ see if the code were wrong.
   `null`: `null?.flags.x` is `undefined` too.
 - **A rule that changes what Next shows runs over every released walkthrough first,** step by step.
   Two made-up steps passed one that would have hidden 19 ordinary directions and no twist (#636,
-  2026-12-25).
+  2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
+  and one floor of 73 changed (2026-12-26).
+- **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
+  clock (#637, 2026-12-26).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not

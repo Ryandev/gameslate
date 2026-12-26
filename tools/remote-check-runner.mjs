@@ -30,11 +30,13 @@ import {
 } from './remote-check-games.mjs';
 import { GAME_POLL_MS, runGroup } from './remote-check-group.mjs';
 import { checkEnv, demoEnv, probeSandbox, sandboxed } from './remote-check-sandbox.mjs';
+import { beatRun, withLease } from './remote-check-lease.mjs';
 import { cancelRun, forgetRun, recordRun, startMarked } from './remote-check-cancel.mjs';
 import { claimSlot, liveSlots, slotLimit } from './remote-check-slots.mjs';
 import { firstLine, guardForwarded, runDemo, sendShots } from './remote-check-demo.mjs';
 import {
     mtimeOf,
+    makeRunnerFolders,
     prepareWorkdir,
     pruneRunRefs,
     removeWorkdir,
@@ -60,7 +62,7 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 /* the path the laptop's WebKit server answers on, its token */
 const WS_PATH = /^\/[0-9a-f]{32}$/;
 const USAGE =
-    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> [demo] | result <run> | cancel <run> | shots <run> | socket <run>';
+    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> [demo] | result <run> | cancel <run> | beat <run> | shots <run> | socket <run>';
 
 /** The command, its arguments checked; the problem as a string. */
 export function parseRunnerArgs(argv) {
@@ -69,10 +71,7 @@ export function parseRunnerArgs(argv) {
     if (kind === 'ping' && rest.length === 0) return { kind };
     if (kind === 'prepare' && rest.length === 1)
         return REPO.test(rest[0]) ? { kind, repo: rest[0] } : bad('repo', rest[0]);
-    if (
-        (kind === 'result' || kind === 'shots' || kind === 'socket' || kind === 'cancel') &&
-        rest.length === 1
-    )
+    if (['result', 'shots', 'socket', 'cancel', 'beat'].includes(kind) && rest.length === 1)
         return RUN_ID.test(rest[0]) ? { kind, runId: rest[0] } : bad('run', rest[0]);
     if (kind !== 'run' || (rest.length !== 6 && rest.length !== 7)) return USAGE;
     return parseRun(rest, bad);
@@ -138,6 +137,7 @@ export function runnerLayout(root) {
         pids: at('pids'),
         pid: runId => at('pids', `${runId}.json`),
         cancelled: runId => at('pids', `${runId}.cancelled`),
+        lease: runId => at('pids', `${runId}.lease`),
         log: runId => at('logs', `${runId}.log`),
         logs: at('logs'),
         /* the demo's: Chromium (yarn runner:setup), the laptop's WebKit socket, the plugin
@@ -364,12 +364,13 @@ async function runCheck(layout, args, io) {
  * What `result <run>` answers: the run, its job, the tree it checked, how it ended, and for a demo
  * the lock its stamp holds and the screenshots kept. The laptop stamps only a demo of its tree.
  */
-export function resultRecord(args, { status, tree, attempts, demo, shots }) {
+export function resultRecord(args, { status, tree, attempts, demo, shots, ended }) {
     return JSON.stringify({
         run: args.runId,
         job: args.job,
         tree,
         status,
+        ended,
         attempts: attempts.map(({ status, signal, ended, pausedMs }) => ({
             status,
             signal,
@@ -428,8 +429,8 @@ function answer(layout, args) {
         process.stdout.write(result);
         return;
     }
-    if (args.kind === 'cancel') {
-        console.log(cancelRun(layout, args.runId).kind);
+    if (args.kind === 'cancel' || args.kind === 'beat') {
+        console.log((args.kind === 'cancel' ? cancelRun : beatRun)(layout, args.runId).kind);
         return;
     }
     if (args.kind === 'socket') {
@@ -451,21 +452,13 @@ async function main(argv) {
     }
     const layout = runnerLayout(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
     if (args.kind !== 'run') return answer(layout, args);
-    for (const dir of [
-        layout.results,
-        layout.logs,
-        layout.runs,
-        layout.homes,
-        layout.tmps,
-        layout.sockets,
-        layout.runsPresets,
-        layout.pids,
-    ])
-        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    makeRunnerFolders(layout);
     /* sockets too: one whose runner exited before its cleanup (a bad token, a crash) */
     pruneOld([layout.results, layout.logs, layout.sockets, layout.pids], Date.now());
     const log = fs.openSync(layout.log(args.runId), 'a', 0o600);
-    const abandoned = watchForAbandon(process, process.stdout, line => fs.writeSync(log, line));
+    const say = line => fs.writeSync(log, line);
+    const gone = watchForAbandon(process, process.stdout, say);
+    const abandoned = withLease(gone, layout, args.runId, { log: say });
     /* recorded after the signal handlers, so a cancel's SIGTERM is noticed, not fatal; then the
      * mark is read, so a cancel that came first is seen (REMOTE-19) */
     recordRun(layout, {
@@ -494,7 +487,10 @@ async function main(argv) {
     const started = performance.now();
     const result = await runCheck(layout, args, io);
     const { status } = result;
-    fs.writeFileSync(layout.result(args.runId), resultRecord(args, result), { mode: 0o600 });
+    const ended = abandoned.lapsed() ? 'lease' : undefined;
+    fs.writeFileSync(layout.result(args.runId), resultRecord(args, { ...result, ended }), {
+        mode: 0o600,
+    });
     forgetRun(layout, args.runId);
     io.say(
         `remote check: exited ${status} after ${Math.round((performance.now() - started) / 1000)} s`,

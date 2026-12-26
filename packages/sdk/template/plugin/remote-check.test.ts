@@ -105,6 +105,39 @@ describe('remoteCheck', () => {
     });
 
     it.each([
+        ['the check was stopped', { 'ssh run': { status: 143 } }],
+        ['the connection came back dead', { 'ssh run': { status: SSH_FAILED } }],
+    ])(
+        'REMOTE-27: says the PC heard nothing and to run it again, not a failing check, when %s after a lapsed lease',
+        (_, answers) => {
+            const { deps, local } = laptop({
+                ...answers,
+                'ssh result': {
+                    status: 0,
+                    stdout: JSON.stringify({ tree: TREE, status: 143, ended: 'lease' }),
+                },
+            });
+            const verdict = remoteCheck(deps)(target);
+            expect(verdict.passed).toBe(false);
+            const reason = verdict.passed === false ? verdict.reason : '';
+            expect(reason).toContain('heard nothing from this laptop for 90 s');
+            expect(reason).toContain('run it again');
+            expect(reason).toContain('nothing committed');
+            expect(reason).not.toContain('exit 143');
+            expect(local).toEqual([]);
+        },
+    );
+
+    it('REMOTE-27: a failed run whose record says nothing of a lease reads as before', () => {
+        const { deps } = laptop({
+            'ssh run': { status: 143 },
+            'ssh result': { status: 0, stdout: JSON.stringify({ tree: TREE, status: 143 }) },
+        });
+        const verdict = remoteCheck(deps)(target);
+        expect(verdict.passed === false && verdict.reason).toContain('(exit 143)');
+    });
+
+    it.each([
         [
             'the check fails there',
             { 'ssh run': { status: 1 } },

@@ -169,7 +169,7 @@ function placeTop(f: Frame, tops: readonly PadLabel[], tiers: readonly number[])
         return {
             key: l.key,
             box: bandBox(span, align, bottom - TOP_H, TOP_H - 4),
-            line: [startOf(f, l), [span.x, bottom - 2]],
+            line: [startOf(f, l), [span.x, bottom - 3]],
             align,
             side: 'top',
         };
@@ -186,7 +186,7 @@ function placeBottom(f: Frame, bottoms: readonly PadLabel[]): LabelPlace[] {
         return {
             key: l.key,
             box: bandBox(spanOf(f, l), align, belowY + 6, BOTTOM_H - 6),
-            line: [startOf(f, l), ...route, [last[0], belowY + 4]],
+            line: [startOf(f, l), ...route, [last[0], belowY + 5]],
             align,
             side: 'bottom',
         };
@@ -201,7 +201,7 @@ function placeSide(f: Frame, side: 'left' | 'right', col: readonly PadLabel[]) {
     );
     const boxW = f.left - COL_GAP;
     const boxX = side === 'left' ? 0 : f.left + f.drawW + COL_GAP;
-    const innerX = side === 'left' ? boxW + 4 : boxX - 4;
+    const innerX = side === 'left' ? boxW + 1 : boxX - 1;
     const places: LabelPlace[] = col.map(l => {
         const top = ys.get(l.key) ?? 0;
         return {

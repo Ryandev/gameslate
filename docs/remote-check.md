@@ -78,6 +78,17 @@ using about 2 s of the laptop's CPU. A local `yarn check` of the same tree took 
 about 8 of them queued behind two other agents' checks, and 775 s of CPU. A plugin repo's check
 takes 11-35 s on the PC. The PC runs three at once.
 
+## When the laptop vanishes
+
+A check or a demo whose laptop loses power or its Wi-Fi closes nothing the PC can see, so a
+watchdog on the laptop (started before the run, in a process group of its own) sends
+`gs-check beat <run>` at once and every 15 s, which touches a lease file for the run. A run whose
+lease file's time has not changed for 90 s (six beats, counted on the PC's monotonic clock, so a
+step of its wall clock can't end a healthy run) stops its check and gives its slot back. A run
+that never had a beat (no watchdog) is left alone. When the laptop wakes it reads the PC's
+record, which says `ended: lease`, and tells you the PC heard nothing for 90 s: run it again
+(REMOTE-24 to REMOTE-27).
+
 ## Games come first
 
 Before a check starts, and every 5 s while it runs, the runner looks for a game: RetroArch,

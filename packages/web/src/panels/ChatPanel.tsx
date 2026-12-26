@@ -270,6 +270,7 @@ export function ChatPanel(props: ChatPanelProps) {
                             key={chip.id}
                             type="button"
                             className="pr-btn"
+                            title={chip.label}
                             disabled={props.streaming}
                             onClick={() =>
                                 void props.askCompanion(chip.prompt, {
@@ -278,7 +279,7 @@ export function ChatPanel(props: ChatPanelProps) {
                                 })
                             }
                         >
-                            {chip.label}
+                            <span className="pr-btn-text">{chip.label}</span>
                         </button>
                     ))}
                 </div>

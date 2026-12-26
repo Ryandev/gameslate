@@ -40,6 +40,7 @@ export function measureLines(): {
     alone: number;
     count: number;
     plusFirst: boolean;
+    plusLast: boolean;
 }[];
 export function linesProblems(lines: ReturnType<typeof measureLines>): string[];
 
@@ -53,3 +54,13 @@ export function measureLabels(): {
 export function labelProblems(labels: ReturnType<typeof measureLabels>): string[];
 
 export function boxInView(): boolean;
+
+export function measureCentres(): { id: string; off: number }[];
+export function centreProblems(centres: ReturnType<typeof measureCentres>): string[];
+
+export function centreCountProblems(
+    isPlayStation: boolean,
+    centres: ReturnType<typeof measureCentres>,
+): string[];
+export function measureLineEnds(): { key: string; gap: number }[];
+export function lineEndProblems(ends: ReturnType<typeof measureLineEnds>): string[];

@@ -1,3 +1,4 @@
+import { crossPath } from './cross.js';
 import type { Pad } from './types.js';
 
 /** Our own drawing of a xbox pad (PADREF-11, PADREF-15). */
@@ -133,7 +134,7 @@ export const XBOX_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M139 158h14v15h15v14h-15v15h-14v-15h-15v-14h15Z' },
+                    attrs: { d: crossPath(139, 158, 14, 15) },
                 },
             ],
         },
