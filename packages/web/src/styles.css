@@ -1282,6 +1282,50 @@ select {
 .connect-joined {
     font-weight: 700;
 }
+.connect-scan {
+    font-weight: 700;
+    font-size: 16px;
+}
+/* the code with its address and buttons beside it where there is room (FIRSTRUN-01) */
+.connect-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+}
+.connect-card .share-qr {
+    width: min(70vw, 220px);
+}
+.connect-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.connect-about > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+}
+.connect-about {
+    width: 100%;
+}
+.connect-about > summary::after {
+    content: '\25BE';
+    margin-left: 8px;
+}
+.connect-about p {
+    margin-top: 6px;
+}
+.connect-small {
+    align-self: flex-start;
+    margin: 12px 0 0;
+    min-height: 44px;
+}
 /* over a running game the card is the share sheet's scrolling pop-up (FIRSTRUN-01) */
 .connect-modal .connect-card {
     max-width: none;

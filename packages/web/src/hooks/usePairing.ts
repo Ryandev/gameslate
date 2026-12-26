@@ -32,6 +32,9 @@ export interface PairingApi {
     cancel: (id: string) => void;
     remove: (id: string) => void;
     reset: () => void;
+    /** reads who this page is again, and claims if GameSlate has since lost its main device (a
+     * reset under an open page) */
+    recheck: () => void;
 }
 
 /** Whether this page manages devices (PAIRING-60): the PC's own page or the main device. */
@@ -81,6 +84,31 @@ async function ask(url: string, body?: object): Promise<unknown> {
     guard(res.ok, () => failure);
     const json: unknown = await res.json();
     return json;
+}
+
+/* when the page asks the PC who it is: on opening, each time the live connection comes back, each
+ * time a link pairs this page, and while it manages devices, on a timer */
+function usePairingReads(
+    read: () => Promise<unknown>,
+    when: { connStatus: ConnStatus; paired: number; polling: boolean },
+): void {
+    const { paired, polling } = when;
+    const live = when.connStatus === 'live';
+    const wasLive = useRef<boolean | null>(null);
+    useEffect(() => {
+        const opening = wasLive.current === null;
+        const cameBack = live && wasLive.current === false;
+        wasLive.current = live;
+        if (opening || cameBack) void read();
+    }, [read, live]);
+    useEffect(() => {
+        if (paired > 0) void read();
+    }, [read, paired]);
+    useEffect(() => {
+        if (!polling) return undefined;
+        const timer = window.setInterval(() => void read(), PC_POLL_MS);
+        return () => window.clearInterval(timer);
+    }, [read, polling]);
 }
 
 /** Asks the PC on opening, and again each time the page's live connection comes back (Remove
@@ -135,23 +163,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
                 }),
         [show, fail, claim],
     );
-    const polling = managesDevices(view) && polls;
-    const live = connStatus === 'live';
-    const wasLive = useRef<boolean | null>(null);
-    useEffect(() => {
-        const opening = wasLive.current === null;
-        const cameBack = live && wasLive.current === false;
-        wasLive.current = live;
-        if (opening || cameBack) void read();
-    }, [read, live]);
-    useEffect(() => {
-        if (paired > 0) void read();
-    }, [read, paired]);
-    useEffect(() => {
-        if (!polling) return undefined;
-        const timer = window.setInterval(() => void read(), PC_POLL_MS);
-        return () => window.clearInterval(timer);
-    }, [read, polling]);
+    usePairingReads(read, { connStatus, paired, polling: managesDevices(view) && polls });
     const change = (route: string, body: object) =>
         void ask(`/api/pairing/${route}`, body).then(show).catch(fail);
     return {
@@ -170,6 +182,11 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
         reset: () => change('reset', {}),
+        recheck: () => {
+            claimed.current = false;
+            /* `read` shows its own failure in the page's pairing error: nothing is left to await */
+            void read();
+        },
     };
 }
 

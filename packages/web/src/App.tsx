@@ -33,6 +33,7 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
+import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 import { NoGameSteps } from './banners/NoGameSteps.js';
@@ -238,7 +239,8 @@ function PageBody(props: {
                         <NoGameSteps
                             lastPlayed={lastPlayedOf(m, m.live.stream)}
                             pairing={pairing.view}
-                            screens={m.live.connectedClients}
+                            away={m.live.screensAway}
+                            recheck={pairing.recheck}
                         />
                     )
                 ) : page === 'settings' ? (
@@ -289,6 +291,15 @@ function TitleStrip({ m, page, live }: { m: AppModel; page: Page | null; live: b
 
 export function App() {
     const m = useAppModel();
+    /* one read of the network's switch for the whole page (FIRSTRUN-06) */
+    return (
+        <NetworkProvider told={m.live.networkOn}>
+            <Shell m={m} />
+        </NetworkProvider>
+    );
+}
+
+function Shell({ m }: { m: AppModel }) {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     const hostSwitch = useHostSwitch();
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
@@ -350,6 +361,7 @@ export function App() {
                 lastPlayed={lastPlayed}
                 mayChange={mayChangeOf(pairing.view) === true}
                 pairing={pairing.view}
+                recheck={pairing.recheck}
             />
 
             <PageBody

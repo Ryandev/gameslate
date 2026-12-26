@@ -1,7 +1,15 @@
 /* Settings → Share with another device's "Let other devices on this network connect"
  * (docs/specs/network-access.md, NETWORK-09..14). Off, the PC answers only itself, so Share
  * offers this switch instead of a QR code no phone could open. */
-import { useCallback, useEffect, useState } from 'react';
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import {
     NetworkAccessResponseSchema,
     type AuthorityCheck,
@@ -51,9 +59,20 @@ export function problemsOf(network: NetworkRead): string[] {
     return [said, check].filter(line => line !== null);
 }
 
-/** The switch, asked of the PC when Settings opens; `set` sends a change and takes the answer
- * (a refusal's reason is the PC's own words). */
-export function useNetwork(): { network: NetworkRead; set: (lan: boolean) => void } {
+/** The page's one read of the switch (FIRSTRUN-06): the Connect card and Settings say the same
+ * thing, from the same answer. `refresh` asks the PC again. */
+export interface NetworkShared {
+    network: NetworkRead;
+    set: (lan: boolean) => void;
+    refresh: () => void;
+}
+
+const UNSHARED = createContext<NetworkShared | null>(null);
+
+/** Asks the PC when it opens, again when the window gets focus, and again when the PC says in its
+ * heartbeat that the switch is not what this page last read (`told`: the tray, another device or
+ * Settings changed it). `active` false reads nothing (a provider above reads for this one). */
+function useNetworkRead(active: boolean, told: boolean | null): NetworkShared {
     const [view, setView] = useState<NetworkAccessResponse | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const take = useCallback(async (r: Response) => {
@@ -69,30 +88,60 @@ export function useNetwork(): { network: NetworkRead; set: (lan: boolean) => voi
         console.warn('[network]', e);
         setError(e instanceof Error ? e.message : UNREAD);
     }, []);
-    useEffect(() => {
-        let stopped = false;
+    const stopped = useRef(false);
+    const refresh = useCallback(() => {
         fetch('/api/network', { cache: 'no-store' })
-            .then(r => (stopped ? undefined : take(r)))
+            .then(r => (stopped.current ? undefined : take(r)))
             .catch((e: unknown) => {
-                if (!stopped) fail(new Error(UNREAD, { cause: e }));
+                if (!stopped.current) fail(new Error(UNREAD, { cause: e }));
             });
-        return () => {
-            stopped = true;
-        };
     }, [take, fail]);
+    useEffect(() => {
+        if (!active) return undefined;
+        stopped.current = false;
+        refresh();
+        window.addEventListener('focus', refresh);
+        return () => {
+            stopped.current = true;
+            window.removeEventListener('focus', refresh);
+        };
+    }, [active, refresh]);
+    /* the PC says it changed: read it again (once for each change it tells) */
+    const seen = useRef<boolean | null>(null);
+    const lan = view?.lan;
+    useEffect(() => {
+        /* nothing to compare with until the first read is in */
+        if (!active || told === null || lan === undefined || told === seen.current) return;
+        seen.current = told;
+        if (lan !== told) refresh();
+    }, [active, told, lan, refresh]);
     const set = useCallback(
-        (lan: boolean) => {
+        (next: boolean) => {
             void fetch('/api/network', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ lan }),
+                body: JSON.stringify({ lan: next }),
             })
                 .then(take)
                 .catch(fail);
         },
         [take, fail],
     );
-    return { network: { view, error }, set };
+    return { network: { view, error }, set, refresh };
+}
+
+/** Gives the page's one read of the switch to everything below it. */
+export function NetworkProvider(props: { told: boolean | null; children: ReactNode }) {
+    const shared = useNetworkRead(true, props.told);
+    return <UNSHARED.Provider value={shared}>{props.children}</UNSHARED.Provider>;
+}
+
+/** The switch, from the page's one read when there is one, else read on its own (Settings in a
+ * test); `set` sends a change and takes the answer (a refusal's reason is the PC's own words). */
+export function useNetwork(): NetworkShared {
+    const shared = useContext(UNSHARED);
+    const own = useNetworkRead(shared === null, null);
+    return shared ?? own;
 }
 
 /** What turning it on means, said before and after (NETWORK-13): Windows' own question, and

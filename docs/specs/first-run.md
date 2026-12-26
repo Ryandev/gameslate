@@ -105,9 +105,20 @@ player's yes to reading, the build question is the only one.
   says what it does: "Devices on your network will be able to see your game." and NETWORK-13's
   line about public Wi-Fi ("anyone on that network could open GameSlate: turn this off there"), and
   where to turn it off. One press lets other devices connect (the switch of NETWORK-03) and shows
-  the code (the QR code and link of NETWORK-10), and the card then says: "Devices on your network
-  can now see your game. Turn this off in Settings." with a way to turn it off there and then. The
-  button is offered only once the page's claim (PAIRING-59) has been answered (FIRSTRUN-04).
+  the code (the QR code and link of NETWORK-10). The code screen is kept simple (the maintainer:
+  "reading our instructions is not" the way to sell it): "Scan this with your phone's camera", the
+  code, its address, and **Turn off** (and **Close**, over a game) beside the code on a wide
+  screen, one short line about public Wi-Fi and, on Windows, that Windows may ask (choose Allow),
+  and the rest, "Devices on your network can now see your game. Turn this off in Settings." and
+  what the connection means, behind **About this connection**, closed. Over a running game the card
+  is drawn as the scrolling pop-up the share sheet uses, so on a short screen its buttons are
+  reached by scrolling and never lie off it. The button is offered only once the page's claim
+  (PAIRING-59) has been answered (FIRSTRUN-04), and a press within half a second of the window
+  getting focus is ignored (a page of another site cannot get it pressed by a double-click). Once a
+  device has been paired the empty page offers a small button that opens the card instead of the
+  whole card. The page reads the network's state once for everything on it, and again when the PC
+  says in its heartbeat that it changed and when the window gets focus, so the card never says "will
+  be" of a network that is on.
 - **FIRSTRUN-02** The install ends by opening that page on the PC, on Windows
   (the installer's Finish) and on Linux with a desktop (`install-open`, #194), since the website
   says "GameSlate opens on your PC when it's installed". It opens the page and nothing more: no
@@ -127,8 +138,13 @@ player's yes to reading, the build question is the only one.
   fragment, shows the card with its button and changes nothing. There is no address that asks for
   the card: the daemon remembers that the PC just asked for it (the tray's choice, or `gameslate
   connect`) and tells only a page on this computer (`here`), once, for a minute, so the page shows
-  the card; a page on another device is never told. This also covers a network that is already
-  on. Tests: no main device, choose the tray entry, the network is still off; the page at every
+  the card; a page on another device is never told. The ask is spent when the empty page has
+  shown the card and at the end of the minute, so a game started later does not bring the card back
+  over it, and a refusal the PC met when it was asked (the tray has no room to say it) is shown on
+  the page. This also covers a network that is already on. The daemon refuses to turn the network on
+  while there is no main device, inside the queued change and again just before it listens, so a
+  Factory reset that lands between the press and the listening leaves it off, and a page left open
+  across a reset has its press refused, reads pairing again and claims. Tests: no main device, choose the tray entry, the network is still off; the page at every
   address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;
   a page on another device is told nothing, and the PC's page is told once and not again after
   the minute. With a game showing, the card comes up over it, with a Close button, only when the
@@ -142,13 +158,15 @@ player's yes to reading, the build question is the only one.
 - **FIRSTRUN-06** Only the PC's own page can press the button, as with the switch
   today (NETWORK-03). The switch stays in Settings → Share with another device, under its own
   name ("Let other devices on this network connect"), and turns it off again. On another device
-  the card has no button and says the PC does it.
+  the card is not drawn.
 - **FIRSTRUN-07** Where the service keeps the network on (the gaming PC,
   NETWORK-08), the button only shows the code: it turns nothing on and says nothing that is
   false about being able to turn it off (NETWORK-14).
 - **FIRSTRUN-08** The code card says when a device has connected: "A device connected." It is
-  told by the PC's count of open screens rising while the code is up (a screen open before the code
-  came up is not a new device). It stays open, with a **Done** button, because scanning only
+  told by the PC's count of open screens that are not on the PC itself (a second tab on the PC is
+  not a device) rising while the code is up: the baseline is the first count told after the code
+  came up and falls with the count, so a device leaving and another joining is seen, and once said
+  the line stays until the card is closed or the network turned off. It stays open, with a **Done** button, because scanning only
   connects (it does not pair, so there is no core-made name yet) and any device on the network can
   load the page. It names no device: a name a device sent is never shown, and the paired name
   (PAIRING-13) is not given to a card that appears before pairing.

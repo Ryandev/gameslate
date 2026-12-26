@@ -1,8 +1,7 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import type { PairingView } from '@gameslate/sdk';
-import { useState } from 'react';
-import { ConnectPopup, useCardAsked } from '../panels/ConnectCard.js';
+import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
@@ -16,25 +15,6 @@ import { unsupportedSentence, versionToSay } from './UnsupportedVersionScreen.js
 
 const NONE: ConsentState['paused'] = [];
 
-/** The Connect card where a game is showing, when the PC just asked for it (the tray's choice or
- * `gameslate connect`: FIRSTRUN-03, 04). With no game the empty page holds the card already. */
-function ConnectBanner(props: {
-    pairing: PairingView | undefined;
-    screens: number;
-    streaming: boolean;
-}) {
-    const asked = useCardAsked();
-    const [closed, setClosed] = useState(false);
-    if (!asked || closed || !props.streaming) return null;
-    return (
-        <ConnectPopup
-            pairing={props.pairing}
-            screens={props.screens}
-            onClose={() => setClosed(true)}
-        />
-    );
-}
-
 /** The banners under the bar, on every page: what the page, the PC or the game needs said. */
 export function ShellBanners({
     m,
@@ -42,6 +22,7 @@ export function ShellBanners({
     lastPlayed,
     mayChange,
     pairing,
+    recheck,
 }: {
     m: AppModel;
     stream: StreamStatus;
@@ -50,6 +31,8 @@ export function ShellBanners({
     mayChange: boolean;
     /** who this page is to the PC: the Connect card is offered by it (FIRSTRUN-01) */
     pairing: PairingView | undefined;
+    /** reads who this page is again (a press the PC refused for want of a main device) */
+    recheck?: () => void;
 }) {
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
@@ -67,8 +50,9 @@ export function ShellBanners({
             <FirstBootBanner />
             <ConnectBanner
                 pairing={pairing}
-                screens={m.live.connectedClients}
-                streaming={stream === 'streaming'}
+                away={m.live.screensAway}
+                stream={stream}
+                {...(recheck ? { recheck } : {})}
             />
             <PairingRefusedBanner
                 reason={m.pairingLink.refused}

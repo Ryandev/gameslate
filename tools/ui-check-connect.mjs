@@ -25,6 +25,8 @@ const WINDOWS = [
 ];
 /* a laptop with its browser's bars: the card's buttons must stay reachable on a short window */
 const SHORT = { name: 'short laptop', width: 1280, height: 480 };
+/* set to a folder to keep a picture of each look, for the maintainer's eye */
+const SHOTS = process.env.GAMESLATE_CONNECT_SHOTS ?? null;
 const FINGER_PX = 44;
 const QR_MIN_PX = 150;
 
@@ -40,7 +42,7 @@ const ON = { lan: true, fixed: false, link: 'https://a-gaming-pc-with-a-long-nam
     authority: null, checkProblem: null, pcOs: 'windows', here: true, problem: null };
 const PC = { asker: 'pc', devices: [], pending: [], main: 'pc' };
 let root = null;
-window.mount = async (network, screens) => {
+window.mount = async (network, away) => {
     window.fetch = () => Promise.resolve(new Response(JSON.stringify(network)));
     document.body.replaceChildren();
     const host = document.createElement('div');
@@ -48,11 +50,11 @@ window.mount = async (network, screens) => {
     root = createRoot(host);
     const draw = n => flushSync(() => root.render(
         <div id="scene" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-            <NoGameSteps lastPlayed={null} pairing={PC} screens={n} />
+            <NoGameSteps lastPlayed={null} pairing={PC} away={n} />
         </div>));
-    draw(1);
+    draw(0);
     await new Promise(r => setTimeout(r, 50));
-    draw(screens);
+    draw(away);
     await new Promise(r => setTimeout(r, 50));
 };
 window.popup = async network => {
@@ -60,12 +62,16 @@ window.popup = async network => {
     document.body.replaceChildren();
     const host = document.createElement('div');
     document.body.append(host);
-    flushSync(() => createRoot(host).render(
+    const root = createRoot(host);
+    const draw = n => flushSync(() => root.render(
         <div style={{ minHeight: '100vh' }}>
             <p>A running game's page</p>
-            <ConnectPopup pairing={PC} screens={2} onClose={() => {}} />
+            <ConnectPopup pairing={PC} away={n} onClose={() => {}} />
         </div>));
+    draw(0);
     await new Promise(r => setTimeout(r, 100));
+    draw(1);
+    await new Promise(r => setTimeout(r, 50));
 };
 window.states = { OFF, ON };
 `;
@@ -101,8 +107,11 @@ function measure() {
             name: b.textContent.trim(),
             ...box(b),
         })),
-        qr: qr ? box(qr) : null,
+        qr: qr ? { ...box(qr), top: qr.getBoundingClientRect().top } : null,
         status: card.querySelector('[role="status"]')?.textContent ?? null,
+        statusTop: card.querySelector('[role="status"]')?.getBoundingClientRect().top ?? null,
+        aboutOpen: card.querySelector('details.connect-about')?.open ?? null,
+        scan: card.querySelector('.connect-scan')?.textContent ?? null,
         wider: [...card.querySelectorAll('*')]
             .filter(el => el.getBoundingClientRect().right > card.getBoundingClientRect().right + 1)
             .map(el => el.className || el.tagName),
@@ -115,6 +124,24 @@ const WANT = {
     code: { qr: true, buttons: ['Turn off'], status: false },
     joined: { qr: true, buttons: ['Turn off', 'Done'], status: true },
 };
+/* the card is wide enough for the buttons to sit beside the code from here (FIRSTRUN-01) */
+const WIDE_PX = 640;
+
+/* what is wrong with the code screen's layout (FIRSTRUN-01), as a list of lines */
+function judgeCode(at, want, m) {
+    const bad = [];
+    if (want.qr && m.aboutOpen !== false) bad.push(`${at}: "About this connection" is not closed`);
+    if (want.qr && m.scan !== "Scan this with your phone's camera")
+        bad.push(`${at}: the scan line is "${m.scan}"`);
+    if (want.status && m.qr && m.statusTop !== null && m.statusTop > m.qr.top)
+        bad.push(`${at}: "A device connected." is not above the code`);
+    if (want.qr && m.view >= WIDE_PX) {
+        const turnOff = m.buttons.find(b => b.name === 'Turn off');
+        if (turnOff && m.qr && turnOff.left < m.qr.right - 1)
+            bad.push(`${at}: Turn off is under the code, not beside it`);
+    }
+    return bad;
+}
 
 /* what is wrong with one look, as a list of lines */
 function judge(at, want, m) {
@@ -134,6 +161,7 @@ function judge(at, want, m) {
     if (want.qr !== (m.qr !== null)) bad.push(`${at}: the code is ${m.qr ? 'drawn' : 'missing'}`);
     if (m.qr && (m.qr.w < QR_MIN_PX || Math.abs(m.qr.w - m.qr.h) > 1))
         bad.push(`${at}: the code is ${m.qr.w} x ${m.qr.h}, wanted square and over ${QR_MIN_PX}`);
+    bad.push(...judgeCode(at, want, m));
     if (want.status !== (m.status !== null))
         bad.push(`${at}: "A device connected." ${m.status ? 'shown' : 'missing'}`);
     return bad;
@@ -187,9 +215,9 @@ async function main() {
             );
             await page.addScriptTag({ content: live });
             for (const [look, state, screens] of [
-                ['before', 'OFF', 1],
-                ['code', 'ON', 1],
-                ['joined', 'ON', 2],
+                ['before', 'OFF', 0],
+                ['code', 'ON', 0],
+                ['joined', 'ON', 1],
             ]) {
                 await page.evaluate(
                     ([s, n]) => window.mount(window.states[s], n),
@@ -197,6 +225,8 @@ async function main() {
                 );
                 const m = await page.evaluate(measure);
                 measured++;
+                if (SHOTS)
+                    await page.screenshot({ path: path.join(SHOTS, `${win.name}-${look}.png`) });
                 failures.push(...judge(`${win.name}, ${look}`, WANT[look], m));
             }
             await page.close();
@@ -211,6 +241,7 @@ async function main() {
             await page.addScriptTag({ content: live });
             await page.evaluate(s => window.popup(window.states[s]), 'ON');
             measured++;
+            if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${win.name}-popup.png`) });
             failures.push(
                 ...judgePopup(`${win.name}, pop-up over a game`, await page.evaluate(measurePopup)),
             );

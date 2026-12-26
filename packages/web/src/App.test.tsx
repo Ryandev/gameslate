@@ -177,6 +177,8 @@ function modelFor(link: Link): AppModel {
             unsupportedVersion: link.unsupportedVersion ?? null,
             readingStopped: link.readingStopped ?? null,
             consent: null,
+            screensAway: 0,
+            networkOn: null,
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
@@ -468,6 +470,60 @@ describe('the first load claims from any page (PAIRING-59)', () => {
         r.rerender(<App />);
         await act(async () => {});
         expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
+        r.unmount();
+    });
+});
+
+/* FIRSTRUN-01 through the shell: what the App hands the empty page decides whether the button is there */
+describe('the PC’s own page offers the Connect button (FIRSTRUN-01)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    function stubPc(asker: 'pc' | 'unpaired') {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) => {
+                const body =
+                    url === '/api/pairing'
+                        ? asker === 'pc'
+                            ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
+                            : { asker: 'unpaired', hasMain: true }
+                        : url === '/api/connect-card'
+                          ? { asked: false, problem: null }
+                          : {
+                                lan: false,
+                                fixed: false,
+                                link: null,
+                                pcOs: 'windows',
+                                here: asker === 'pc',
+                                problem: null,
+                            };
+                return Promise.resolve(new Response(JSON.stringify(body)));
+            }),
+        );
+    }
+
+    it('FIRSTRUN-01: with no game the PC’s page shows the button, once the claim is answered', async () => {
+        stubPc('pc');
+        model.current = modelFor(NO_GAME);
+        const r = render(<App />);
+        await act(async () => {});
+        const button = [...r.container.querySelectorAll('.no-game-steps button')].find(
+            b => b.textContent === 'Connect a phone or tablet',
+        );
+        expect(button).toBeDefined();
+        r.unmount();
+    });
+
+    it('FIRSTRUN-06: another device is shown no button', async () => {
+        stubPc('unpaired');
+        model.current = modelFor(NO_GAME);
+        const r = render(<App />);
+        await act(async () => {});
+        expect(r.container.querySelector('.connect-card')).toBeNull();
         r.unmount();
     });
 });

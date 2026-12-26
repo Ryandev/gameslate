@@ -9,7 +9,9 @@ import { ConnectCard } from '../panels/ConnectCard.js';
 export function NoGameSteps(props: {
     lastPlayed: string | null;
     pairing: PairingView | undefined;
-    screens: number;
+    /** the screens that are not on the PC (`null` until the PC says) */
+    away: number | null;
+    recheck?: () => void;
 }) {
     const { lastPlayed } = props;
     return (
@@ -24,7 +26,11 @@ export function NoGameSteps(props: {
                 <li>The Map then shows where you are, with the other pages beside it.</li>
             </ol>
             {/* FIRSTRUN-01: where a first-time player sees it, before any game */}
-            <ConnectCard pairing={props.pairing} screens={props.screens} />
+            <ConnectCard
+                pairing={props.pairing}
+                away={props.away}
+                {...(props.recheck ? { recheck: props.recheck } : {})}
+            />
         </main>
     );
 }
