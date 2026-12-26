@@ -365,7 +365,32 @@ export class NetworkAccess {
     }
 
     private async turnOn(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-        /* https first: the network is never let in over http alone (PAIRING-01) */
+        const refused = await this.enable();
+        if (refused !== null) return reply(res, 500, { error: refused });
+        reply(res, 200, this.view(req));
+    }
+
+    /** The PC's own act of letting other devices in without a page's request: the tray's
+     * Connect a phone or tablet and `gameslate connect` (FIRSTRUN-04, 05). The caller has
+     * judged who is asking (a call inside the daemon, or the loopback route's PC check); this
+     * only refuses what the page's own press would be refused: a build that listens on this
+     * computer only, a PC whose service keeps it on already. Null when it is on now, else the
+     * PC's words. */
+    async turnOnForPc(): Promise<string | null> {
+        if (this.opts.loopbackOnly === true)
+            return 'this developer build listens on this computer only';
+        if (this.opts.fixed) return null;
+        const change = this.changing.then(() => (this.lan ? null : this.enable()));
+        this.changing = change.then(
+            () => undefined,
+            () => undefined,
+        );
+        return change;
+    }
+
+    /* Turns it on, https first: the network is never let in over http alone (PAIRING-01). Null
+     * when on, else why not, in words for the player. */
+    private async enable(): Promise<string | null> {
         try {
             await this.opts.https.start();
         } catch (e) {
@@ -373,9 +398,7 @@ export class NetworkAccess {
              * the network is not let in over http */
             const why = e instanceof Error ? e.message : String(e);
             this.opts.log(`[gameslate] couldn't make the https certificate: ${why}`);
-            return reply(res, 500, {
-                error: `GameSlate couldn't make its https certificate: ${why}`,
-            });
+            return `GameSlate couldn't make its https certificate: ${why}`;
         }
         this.opts.save(true);
         try {
@@ -390,12 +413,12 @@ export class NetworkAccess {
             await this.listenOrSay(false);
             this.opts.save(false);
             this.opts.log(`[gameslate] couldn't listen on the network: ${why}`);
-            return reply(res, 500, { error: `GameSlate couldn't listen on the network: ${why}` });
+            return `GameSlate couldn't listen on the network: ${why}`;
         }
         this.lan = true;
         this.stopMdns = this.opts.startMdns();
         this.opts.log('[gameslate] other devices on this network may connect now');
-        reply(res, 200, this.view(req));
+        return null;
     }
 
     /* Off first, saved after: a settings folder that can't be written never keeps the network

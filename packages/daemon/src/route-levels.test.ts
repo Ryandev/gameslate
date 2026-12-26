@@ -20,6 +20,7 @@ import { newLiveSession } from './live-session.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { NetworkAccess } from './network/network-access.js';
 import { PackCatalog } from './pack/pack-views.js';
+import { ConnectPhone } from './pairing/connect-phone.js';
 import { ONLY_PAIRED, ONLY_PC } from './pairing/pairing.js';
 import { ProblemLog } from './problems/problem-log.js';
 import { ProblemRoutes } from './problems/problem-routes.js';
@@ -86,6 +87,12 @@ function fullContext(): HttpContext {
         network: networkAccess(),
         https: { httpsName: null, authority: null, hostname: 'testhost' },
         pairing: noPairing(tmp),
+        connect: new ConnectPhone({
+            main: () => 'pc',
+            turnOn: () => Promise.resolve(null),
+            now: () => 0,
+            log: () => {},
+        }),
         guides: new GuideRoutes(new PlayerStore(tmp)),
     };
 }
@@ -193,6 +200,9 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'GET /reset-pairing': 'pc',
             /* PAIRING-65: the PC's page asks once whether GameSlate was just reset */
             'POST /api/first-boot': 'pc',
+            /* FIRSTRUN-04, 05: the PC's page asks whether the PC just asked for the Connect card; `gameslate connect` asks */
+            'POST /api/connect-card': 'pc',
+            'POST /api/connect': 'pc',
             'OPTIONS /api/ping': 'anyone',
             'GET /api/guides': 'anyone',
             'POST /api/guides': 'paired',

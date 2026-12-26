@@ -54,8 +54,9 @@ other PC ports don't work on Windows yet: they are read on Linux only.
 `gameslate daemon`, and launch your games through `gameslate run`. A one-step installer is being
 built (#23) and is not finished.
 
-Then, on either system, open GameSlate in a browser on the PC, turn on "Let other devices on this
-network connect" in Settings, Share with another device, and open the link it shows on your phone.
+Then, on either system, open GameSlate in a browser on the PC, press "Connect a phone or tablet"
+(on Linux without a tray, `gameslate connect` opens the same page), or turn on "Let other devices on
+this network connect" in Settings, Share with another device, and open the link it shows on your phone.
 
 ## Is it safe?
 

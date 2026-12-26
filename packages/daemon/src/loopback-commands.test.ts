@@ -2,9 +2,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as Sources from '@gameslate/sources';
 import type { OsDesktop } from '@gameslate/sources';
 import { GameSlateDaemon } from './server.js';
 import { runLoopbackCommand, type Host } from './loopback-commands.js';
+
+/* the daemon asks the current OS what the PC is: Linux where the tests run on a Mac, which
+ * GameSlate doesn't support */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return {
+        ...actual,
+        currentOs: () => actual.osFor(process.platform === 'win32' ? 'win32' : 'linux'),
+    };
+});
 
 /* Which commands ask the GameSlate running on this computer, and which start one (cli.ts goes
  * on to start a daemon on null). */
@@ -146,5 +157,91 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
             'xdg-open',
             `http://localhost:${daemon.port}/`,
         );
+    });
+});
+
+/* `gameslate connect` is the tray's choice for a PC with no tray (FIRSTRUN-05): the same ask of the
+ * running GameSlate, then the PC's page. The OS's opener is the test's own. */
+describe('gameslate connect (FIRSTRUN-05)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-connect-cmd-'));
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: dir,
+        configDir: dir,
+        ipcSocketPath: null,
+        network: { saved: false, fixed: false },
+    });
+    beforeAll(() => daemon.start());
+    afterAll(async () => {
+        await daemon.stop();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    const desktop: OsDesktop = {
+        platformName: 'linux',
+        pageOpener: () => 'xdg-open',
+        directAttach: true,
+        tray: false,
+        uninstallsFromPage: false,
+        installFolderOf: () => null,
+        findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
+        pathSeparator: '/',
+        hasScreen: env => env.DISPLAY !== undefined,
+        elevated: () => false,
+    };
+    const run = async (env: NodeJS.ProcessEnv, opens = true) => {
+        const lines: string[] = [];
+        const open = vi.fn((_program: string, _url: string) => Promise.resolve(opens));
+        const exit = await runLoopbackCommand('connect', [], daemon.port, {
+            appDir: undefined,
+            configDir: dir,
+            say: line => lines.push(line),
+            host: { env, desktop, open, uid: 1000 },
+        });
+        return { exit, lines, open };
+    };
+    const claim = () =>
+        fetch(`http://localhost:${daemon.port}/api/pairing/claim`, { method: 'POST', body: '{}' });
+
+    it('FIRSTRUN-04, 05: with no main device it turns nothing on, says so, and opens the PC’s page', async () => {
+        const { exit, lines, open } = await run({ DISPLAY: ':0' });
+        expect(exit).toBe(0);
+        expect(daemon.lanAccess).toBe(false);
+        expect(lines.join('\n')).toContain('nothing was turned on');
+        expect(open).toHaveBeenCalledExactlyOnceWith(
+            'xdg-open',
+            `http://localhost:${daemon.port}/`,
+        );
+    });
+
+    it('FIRSTRUN-05: with a main device it turns the network on, and the page it opens has no query or fragment', async () => {
+        expect((await claim()).status).toBe(200);
+        const { exit, open } = await run({ DISPLAY: ':0' });
+        expect(exit).toBe(0);
+        expect(daemon.lanAccess).toBe(true);
+        expect(open.mock.calls[0]?.[1]).toBe(`http://localhost:${daemon.port}/`);
+    });
+
+    it('FIRSTRUN-05: with no screen, or an opener that will not start, it prints the link and opens nothing', async () => {
+        const over = await run({});
+        expect(over.open).not.toHaveBeenCalled();
+        expect(over.lines.at(-1)).toBe(
+            `Connect a phone or tablet: open http://localhost:${daemon.port}/ on this computer.`,
+        );
+        const stuck = await run({ DISPLAY: ':0' }, false);
+        expect(stuck.lines.at(-1)).toContain('open http://localhost:');
+        expect(stuck.exit).toBe(0);
+    });
+
+    it('FIRSTRUN-05: nothing answering is said, and exits 1', async () => {
+        const lines: string[] = [];
+        const exit = await runLoopbackCommand('connect', [], 1, {
+            appDir: undefined,
+            configDir: dir,
+            say: line => lines.push(line),
+            host: { env: { DISPLAY: ':0' }, desktop, open: () => Promise.resolve(true), uid: 1000 },
+        });
+        expect(exit).toBe(1);
+        expect(lines[0]).toMatch(/isn't running on this computer/);
     });
 });

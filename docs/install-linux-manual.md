@@ -18,8 +18,9 @@ finished, so this is still how it is done. The phone must be on the same network
    `bin/ngc-gameslate`, `bin/dreamcast-gameslate`, `bin/ps3-gameslate`,
    `bin/xbox360-gameslate`) into `~/.local/bin`.
 4. Start it: `~/.local/bin/gameslate daemon`. At first it answers only this PC
-   (`http://localhost:4310/`): to open it on your phone, turn on "Let other devices on this
-   network connect" in its Settings → Share with another device, in a browser on this PC.
+   (`http://localhost:4310/`): to open it on your phone, run `gameslate connect` (it opens that page with a
+   code to scan), or turn on "Let other devices on this network connect" in its Settings → Share
+   with another device, in a browser on this PC.
    `gameslate status` then prints the link to open on your phone (`http://gameslate-<pc>.local:4310/`),
    GameSlate's certificate's fingerprint (to compare, if you like, with the one your phone
    installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
