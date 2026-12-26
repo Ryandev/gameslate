@@ -1,0 +1,1 @@
+- **NEXT** (REFMAN-46, #540): a manual section takes `revealWhen`, a condition beside `when`: until it holds the section is left out of the bar and drawn nowhere, unless the spoiler level shows everything; unknown counts as unmet. `manualSectionRevealed` says which. A pack that uses it sets `minSdk` to the version that ships this (an older core refuses the key).

@@ -68,6 +68,14 @@ function revealSites(cat: Catalogue): Site[] {
     ];
 }
 
+/* REFMAN-47: a manual section's own `when` and `revealWhen` */
+function manualSites(cat: Catalogue): Site[] {
+    return (cat.manual?.sections ?? []).flatMap((s): Site[] => [
+        ...siteIf(`manual section ${s.id}.when`, s.when),
+        ...siteIf(`manual section ${s.id}.revealWhen`, s.revealWhen),
+    ]);
+}
+
 /** Every place a condition appears, labelled for error messages. */
 export function conditionSites(cat: Catalogue): Site[] {
     return [
@@ -80,6 +88,7 @@ export function conditionSites(cat: Catalogue): Site[] {
             cell.kind === 'held' ? [[`counter row ${cell.id}`, cell.held]] : [],
         ),
         ...revealSites(cat),
+        ...manualSites(cat),
         ...slotSites(cat),
         ...Object.entries(cat.conditions ?? {}).map(([name, cond]): Site => [
             `condition ${name}`,
