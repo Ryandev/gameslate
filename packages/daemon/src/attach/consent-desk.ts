@@ -11,6 +11,7 @@ import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
 import { factsOf, shownText, type Facts } from './consent-facts.js';
 import {
     firstPrompt,
+    sameRun,
     slotsOf,
     updatePrompt,
     type Attach,
@@ -19,7 +20,6 @@ import {
     type Session,
 } from './consent-view.js';
 import { UpdatePauses } from './consent-pauses.js';
-import { WINDOWS_PROGRAMS, type WindowsProgram } from './windows-programs.js';
 import type {
     ConsentAnswer,
     ConsentEntry,
@@ -68,15 +68,9 @@ export interface ConsentDeskDeps {
     programSeen?: (gameId: string, pid: number) => void;
     /** a game stopped: the folder its run found is no longer offered (GAMEDIR-02) */
     programGone?: (gameId: string) => void;
-    /** the core's list of Windows PC games (a test gives its own): their builds are left out of
-     * what an update's Allow covers (WINGAME-12) */
-    windowsPrograms?: readonly WindowsProgram[];
 }
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
-
-const sameRun = (a: Run | undefined, b: Run | undefined): boolean =>
-    a?.startTime === b?.startTime && a?.path === b?.path;
 
 export class ConsentDesk {
     private readonly sessions = new Map<string, Session>();
@@ -172,6 +166,18 @@ export class ConsentDesk {
         const same =
             attach.pid === run.pid && attach.buildId === run.buildId && sameRun(attach.run, run);
         return same && this.settle(session).kind === 'read';
+    }
+
+    /** The run's program has left (WINGAME-12): its question is withdrawn with it, so an Allow
+     * can't be stored for a program that is gone. Only that exact run (process id and start time):
+     * a second run of the game keeps its own question. */
+    runEnded(run: RunIdentity): void {
+        const session = this.sessions.get(run.gameId);
+        if (!session || session.attach.pid !== run.pid || !sameRun(session.attach.run, run)) return;
+        this.sessions.delete(run.gameId);
+        if (session.last === 'read') this.deps.unreadable(run.gameId);
+        this.frame = null;
+        this.broadcast();
     }
 
     /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). A state with no attach
@@ -386,10 +392,8 @@ export class ConsentDesk {
             const covered =
                 answer === 'allow'
                     ? coveredByUpdate(
-                          listed,
+                          found.game.builds ?? [],
                           this.entriesFor(found.owner, found.game.id),
-                          { pluginId: found.owner.id, gameId: found.game.id },
-                          this.deps.windowsPrograms ?? WINDOWS_PROGRAMS,
                       )
                     : listed;
             const problem = this.deps.consents.record(

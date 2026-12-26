@@ -282,7 +282,6 @@ function daemonOptionsOf(
         ...paths,
         extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
         network: networkOf(config.lanAccess ?? false, fixedOnByEnv(process.env), dev),
-        windowsPrograms: dev?.programs,
         guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
     };
 }

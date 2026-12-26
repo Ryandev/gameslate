@@ -56,8 +56,8 @@ and 0.2 ms for 2 MB, none failed in 400.
   GameSlate's own process. The running processes are listed from a Toolhelp snapshot, which
   opens none; asked to open any other executable, the reader refuses before calling Windows.
   This reader is the emulators' only. A PC game on the core's own list is opened by its own
-  reader, after the daemon has identified it and the player has said yes to that run
-  (`windows-games.md`, WINGAME-05, 07, 10); a name alone never opens one.
+  reader, after the daemon has identified it and the player has said yes (asked for the exact run, and remembered for that game's exact
+  build: `windows-games.md`, WINGAME-05, 07, 10); a name alone never opens one.
 - **WINMEM-03** The reader's regions are the process's committed, readable pages (not guard or
   no-access pages), walked afresh each time it's asked, as an emulator maps and frees memory as
   it runs; a walk that doesn't move on fails rather than loop, and so does a query that fails

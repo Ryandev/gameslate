@@ -1,5 +1,4 @@
 import type { FetchFn } from './install/fetch-plugin.js';
-import type { WindowsProgram } from './attach/windows-programs.js';
 import type { PcNames } from './tls/https-service.js';
 
 /* What a daemon is started with (`GameSlateDaemon`'s constructor). */
@@ -22,9 +21,6 @@ export interface DaemonOptions {
         /** the developer build: listens on this computer only, and the switch can't turn it on */
         loopbackOnly?: boolean;
     };
-    /** the PC games the consent desk knows of (the developer build's own list); absent, the
-     * core's (`windows-programs.json`) */
-    windowsPrograms?: readonly WindowsProgram[];
     /** the mDNS responder (a test's stand-in records its starts and stops) */
     startMdns?: (fqdn: string, getIp: () => string | null) => () => void;
     /** the PC's https name and address (a test's stand-in for `daemonHttps`'s) */

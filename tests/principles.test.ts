@@ -91,6 +91,18 @@ describe('WINGAME-18: the words that enforced "only emulators" say the new rule'
         expect(first).toContain('docs/specs/windows-games.md');
     });
 
+    it("WINGAME-10: the words say the question is for the exact run and the yes is remembered for the game's exact build", () => {
+        for (const file of [
+            'PRINCIPLES.md',
+            'docs/specs/windows-games.md',
+            'docs/specs/windows-memory.md',
+        ])
+            expect(read(file).replace(/\s+/g, ' '), file).toMatch(
+                /remembered for that game's exact build/,
+            );
+        expect(read('PRINCIPLES.md')).not.toMatch(/your yes for that run/);
+    });
+
     it.each([
         'docs/specs/windows-memory.md',
         'docs/specs/os-processes.md',

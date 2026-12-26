@@ -9,7 +9,6 @@ import { manifestOf } from '../testing/consent.js';
 import { ConsentDesk, type Attach } from './consent-desk.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
-import type { WindowsProgram } from './windows-programs.js';
 
 /* A PC game on Windows, as the desk is asked about it (WINGAME-10, 11, 12): the program's own
  * identity travels with the attach, and an answer covers that one run. */
@@ -32,13 +31,12 @@ const pc = (): PcGameFolders => ({
     buildFoldersProblem: null,
 });
 
-const PC_BUILD = { id: 'pcbuild', name: 'The PC build' };
+const PC_BUILD = { id: 'pcbuild', name: 'soh.exe' };
 const EMU_BUILD = { id: 'n64rom', name: 'The N64 image' };
 const manifest = (): PluginManifest =>
     manifestOf({ id: 'a', name: 'Plugin A', version: '1.0.0', builds: [PC_BUILD, EMU_BUILD] });
-const listedForWindows = [{ pluginId: 'a', gameId: 'g', buildId: 'pcbuild' } as WindowsProgram];
 
-function rig(windowsPrograms: readonly WindowsProgram[] = listedForWindows) {
+function rig() {
     const seen: Array<[string, number]> = [];
     const read: Attach[] = [];
     const stopped: string[] = [];
@@ -59,7 +57,6 @@ function rig(windowsPrograms: readonly WindowsProgram[] = listedForWindows) {
         readable: a => read.push(a),
         unreadable: g => stopped.push(g),
         programSeen: (gameId, pid) => seen.push([gameId, pid]),
-        windowsPrograms,
     });
     return { desk, consents, seen, read, stopped, exeLooked };
 }
@@ -181,7 +178,7 @@ describe('WINGAME-12: a question belongs to one run', () => {
         );
     });
 
-    it('WINGAME-12: an update’s Allow does not cover the Windows program the player was never shown', () => {
+    it('WINGAME-12: an update’s Allow does not cover a Windows program the player was never shown, though the core lists no entry for it yet', () => {
         const r = rig();
         /* an earlier Allow for the N64 image, then an update that lists more: Allow to the update */
         r.consents.record(
@@ -218,6 +215,34 @@ describe('WINGAME-12: a question belongs to one run', () => {
         r.desk.answer(update?.promptId ?? '', 'allow');
         const entry = r.consents.now().entries.find(e => e.gameId === 'g');
         expect(entry?.builds).toContain('pcbuild');
+    });
+});
+
+describe('WINGAME-12: a question belongs to its run', () => {
+    const run = { gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN };
+
+    it('WINGAME-12: when the program quits unanswered its question goes, and no Allow is kept for it', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+        r.desk.runEnded(run);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        expect(r.desk.mayReadRun(run)).toBe(false);
+    });
+
+    it('WINGAME-12: another run keeps its own question when an earlier run ends', () => {
+        const r = rig();
+        r.desk.fromProgram(program({ pid: 701, run: { ...RUN, startTime: '133000000000000009' } }));
+        r.desk.runEnded(run);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('WINGAME-12: a run that was being read stops being read when it ends', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.runEnded(run);
+        expect(r.stopped).toEqual(['g']);
     });
 });
 

@@ -72,7 +72,6 @@ function rig(file: Buffer = GAME_FILE) {
             unread.push(gameId);
             attach?.unread(gameId);
         },
-        windowsPrograms: [entry],
     });
     const identifying = programOpener(game.k32);
     const opening = gameOpener(game.k32);

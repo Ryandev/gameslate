@@ -73,20 +73,25 @@ what waits is in italics, with why.
 
 - **WINGAME-10** Nothing is opened for reading until the player answers Allow in the question of
   SETTINGS-107 to 118: the same words, warnings and answers file. Block always wins, and with no
-  screen open nothing is read. An answer covers one run of one program, by process id, start time,
-  build and path, and the reader asks `mayReadRun` for that run, never `mayRead(gameId)`: an
+  screen open nothing is read. The question, and the check before every read, are for the exact run
+  (process id, start time, build and path); the reader asks `mayReadRun` for that run, never `mayRead(gameId)`: an
   emulator's image and `soh.exe` share a game id, so an Allow for `soh.exe` leaves an emulator
   with the same game id unread, and the reverse.
+  An Allow is remembered for that game's exact build until the player takes it back (SETTINGS-108,
+  119), like any other: the same build asks no more at its next start, and another build asks
+  again.
 - **WINGAME-11** The question for a program found running shows the program, its file (to a
   screen that may change settings) and its warnings, with "found running" among them. The path is
   the one WINGAME-05 found, handed to the desk with the run: the desk never asks the OS for it. A
   path that isn't known means no question and no read. The program's folder is not offered for map
   builds (its own design), and `exePath` stays refused on Windows.
-- **WINGAME-12** A question belongs to one run of the program (process id and start time) and is
-  withdrawn when another run takes its place; "Not now" does not carry over. An Allow given to a
-  plugin update (SETTINGS-112) leaves the Windows list's builds out of what it covers, though they
-  stay in what it was shown, so `soh.exe` asks at its first start; a build the player had already
-  allowed stays allowed.
+- **WINGAME-12** A question belongs to one run of the program (process id and start time), is
+  withdrawn when that program quits or another run takes its place, and "Not now" does not carry
+  over. Two copies of one game running put one question at a time. An Allow given to a plugin
+  update (SETTINGS-112) leaves a Windows program's build (a program build named `*.exe`) out of
+  what it covers, though it stays in what it was shown, whether or not the core lists an entry for
+  it yet, so `soh.exe` asks at its first start; a build the player had already allowed stays
+  allowed.
 - **WINGAME-13** "Reading now" says "program's memory" for a PC game read this way, not "launch
   wrapper". _(its process id, build and the rest of its detail wait)_
 

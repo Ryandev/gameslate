@@ -26,6 +26,9 @@ export interface Run {
     path: string;
 }
 
+export const sameRun = (a: Run | undefined, b: Run | undefined): boolean =>
+    a?.startTime === b?.startTime && a?.path === b?.path;
+
 /** What a reader asks the desk about: exactly one run of one program (WINGAME-10). */
 export interface RunIdentity extends Run {
     gameId: string;

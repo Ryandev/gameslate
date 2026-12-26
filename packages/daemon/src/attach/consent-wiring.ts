@@ -6,7 +6,6 @@ import { ConsentDesk } from './consent-desk.js';
 import type { ReadingNow } from './reading-now.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
-import type { WindowsProgram } from './windows-programs.js';
 
 /* the program's real path, read by the daemon itself; null when the process is gone */
 function exePathOrNull(pid: number): string | null {
@@ -39,11 +38,9 @@ export function daemonConsent(
         reading: ReadingNow;
         /** a game that was read is read no more while it runs (SETTINGS-121) */
         unread: (gameId: string) => void;
-        /** the PC games the desk knows of: the core's list unless the developer build gives its own */
-        windowsPrograms?: readonly WindowsProgram[];
     },
 ): ConsentDesk {
-    const { control, say, reading, unread, windowsPrograms } = hooks;
+    const { control, say, reading, unread } = hooks;
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),
@@ -59,7 +56,6 @@ export function daemonConsent(
             if (c) programGone(c, gameId);
         },
         log: line => console.error(line),
-        windowsPrograms,
         say,
         readable: ({ gameId, program, pid, buildId, run }) =>
             reading.begin(gameId, {

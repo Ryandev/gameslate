@@ -1,5 +1,4 @@
 import type { ConsentEntry } from './reading-consents.js';
-import type { WindowsProgram } from './windows-programs.js';
 
 /*
  * Whether a plugin may read a program now (docs/specs/settings.md, SETTINGS-107, 108, 112, 113,
@@ -53,21 +52,21 @@ export function addedPrograms(
     return listed.filter(id => allows.some(e => !e.listed.includes(id)));
 }
 
-/** What an update's Allow covers of the builds it was shown: not a Windows PC game's, which the
+/** A build the manifest names as a Windows program: a program build whose name ends `.exe`. The
+ * core's list of PC games isn't asked: a plugin's release comes before its entry in the list
+ * (WINGAME-12). */
+export const isWindowsProgram = (build: { name?: string; kind?: string }): boolean =>
+    (build.kind === undefined || build.kind === 'program') && /\.exe$/i.test(build.name ?? '');
+
+/** What an update's Allow covers of the builds it was shown: not a Windows program's, which the
  * player was never asked about and so asks at its first start (WINGAME-12), unless an earlier
  * Allow already covered it. */
 export function coveredByUpdate(
-    listed: readonly string[],
+    builds: ReadonlyArray<{ id: string; name?: string; kind?: string }>,
     entries: readonly ConsentEntry[],
-    game: { pluginId: string; gameId: string },
-    windows: readonly WindowsProgram[],
 ): string[] {
     const had = new Set(entries.filter(e => e.answer === 'allow').flatMap(e => e.builds));
-    const isWindows = (id: string) =>
-        windows.some(
-            w => w.pluginId === game.pluginId && w.gameId === game.gameId && w.buildId === id,
-        );
-    return listed.filter(id => had.has(id) || !isWindows(id));
+    return builds.filter(b => had.has(b.id) || !isWindowsProgram(b)).map(b => b.id);
 }
 
 export function decide(input: DecisionInput): Decision {
