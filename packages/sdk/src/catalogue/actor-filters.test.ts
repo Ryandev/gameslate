@@ -218,3 +218,24 @@ describe('QUEST-60: a Ref section filter choice is held to the same check', () =
         expect([...catalogueFlagRefs(section({ flag: 'seen' }))]).toEqual(['seen']);
     });
 });
+
+describe('QUEST-98: a choice may stand for several places', () => {
+    const several = {
+        id: 'area',
+        label: 'Area',
+        startsOnHere: true as const,
+        choices: [{ id: 'tower', label: 'Tower', locationIds: ['tower', 'tower_top'] }],
+    };
+
+    it('QUEST-98: a choice with locationIds is a place for a filter that starts on here', () => {
+        expect(checkCatalogue(withFilters([several]))).toEqual([]);
+        expect(CatalogueSchema.safeParse(withFilters([several])).success).toBe(true);
+    });
+
+    it('QUEST-98: a choice naming both locationId and locationIds, or an empty list, is refused', () => {
+        const both = { ...several, choices: [{ ...several.choices[0], locationId: 'tower' }] };
+        const empty = { ...several, choices: [{ id: 'tower', label: 'Tower', locationIds: [] }] };
+        expect(CatalogueSchema.safeParse(withFilters([both])).success).toBe(false);
+        expect(CatalogueSchema.safeParse(withFilters([empty])).success).toBe(false);
+    });
+});
