@@ -33,6 +33,21 @@ const TOOL = path.resolve(import.meta.dirname, '../tools/release-plugins.mjs');
 const pkg = (v: string) => `{\n  "name": "x",\n  "version": "${v}",\n  "private": true\n}\n`;
 const manifest = (v: string) => `{\n    "id": "x",\n    "version": "${v}",\n    "sdkApi": 5\n}\n`;
 
+/* a pinned release's manifest as the core keeps it: its asset code's hash and the games it covers */
+const pinnedCopy = (v: string, assetsSha: string) =>
+    `${JSON.stringify({ version: v, assets: { sha256: assetsSha }, games: [{ id: 'one' }, { id: 'two' }] })}\n`;
+/* the plugin repo's own manifest, which says its games and, once raised, each one's mapsSince */
+const gamesManifest = (v: string, mapsSince: Record<string, string> = {}) =>
+    `{\n    "id": "x",\n    "version": "${v}",\n    "minSdk": "0.44.0",\n    "games": [\n${[
+        'one',
+        'two',
+    ]
+        .map(
+            g =>
+                `        { "id": "${g}"${mapsSince[g] ? `, "mapsSince": "${mapsSince[g]}"` : ''} }`,
+        )
+        .join(',\n')}\n    ]\n}\n`;
+
 interface Call {
     cmd: string;
     args: string[];
@@ -46,6 +61,12 @@ function world(answer: (call: Call) => Partial<RunResult> | undefined = () => un
         ['/home/user/src/gameslate-gamecube/plugin/manifest.json', manifest('0.8.18')],
         ['/home/user/src/gameslate-ps1/package.json', pkg('0.4.2')],
         ['/home/user/src/gameslate-ps1/plugin/manifest.json', manifest('0.4.2')],
+        /* the core's copies of the pinned releases' manifests, which pinning rewrites */
+        [`${CORE}/tests/fixtures/plugin-manifests/gamecube.json`, pinnedCopy('0.8.18', 'a')],
+        [`${CORE}/tests/fixtures/plugin-manifests/ps1.json`, pinnedCopy('0.4.2', 'a')],
+        /* the lock and the index, which pinning rewrites and a stopped run puts back */
+        [`${CORE}/plugins.lock.json`, '{ "before": true }\n'],
+        [`${CORE}/packages/daemon/src/install/known-plugins.json`, '[]\n'],
     ]);
     const calls: Call[] = [];
     const logs: string[] = [];
@@ -113,6 +134,7 @@ describe('release-plugins', () => {
             ],
             summary: 'rewards apart',
             trailers: ['Co-Authored-By: A <a@example.com>'],
+            maps: [],
             remote: false,
         });
     });
@@ -207,6 +229,165 @@ describe('release-plugins', () => {
         }, 30_000);
     });
 
+    describe('what a release says of its maps (#708)', () => {
+        const GC = '/home/user/src/gameslate-gamecube/plugin/manifest.json';
+        const copy = `${CORE}/tests/fixtures/plugin-manifests/gamecube.json`;
+        const only = (...extra: string[]) =>
+            parseArgs(['--summary', 'maps', ...extra, 'gamecube=a release']);
+        /* a release of gamecube whose pin writes a copy with `assetsSha` */
+        const releaseWith = (assetsSha: string, extra: string[], mapsSince = {}) => {
+            const w: ReturnType<typeof world> = world(c => {
+                if (c.args[0] === 'tools/pin-plugin.mjs')
+                    w.files.set(copy, pinnedCopy('0.8.19', assetsSha));
+                return undefined;
+            });
+            w.files.set(GC, gamesManifest('0.8.18', mapsSince));
+            const run = () => releasePlugins(only(...extra), w.deps);
+            return { w, run };
+        };
+        const committedPins = (w: ReturnType<typeof world>) =>
+            w.calls.some(c => c.args.includes('check-and-commit') && c.cwd === CORE);
+
+        it('RELPLUG-03: reads --maps <id>/<game>=changed|same, and refuses the rest at once', () => {
+            expect(
+                only('--maps', 'gamecube/one=changed', '--maps', 'gamecube/two=same').maps,
+            ).toEqual([
+                { id: 'gamecube', game: 'one', changed: true },
+                { id: 'gamecube', game: 'two', changed: false },
+            ]);
+            expect(parseArgs(['--summary', 's', 'ps1=x']).maps).toEqual([]);
+            for (const bad of [
+                'gamecube=changed',
+                'gamecube/one=maybe',
+                'gamecube/one',
+                'x/y/z=same',
+            ])
+                expect(() => only('--maps', bad)).toThrow(/is not <id>\/<game>=changed\|same/);
+            expect(() => only('--maps')).toThrow(/is not <id>\/<game>=changed\|same/);
+            expect(() => only('--maps', 'ps1/one=same')).toThrow(/"ps1", which is not released/);
+            expect(() =>
+                only('--maps', 'gamecube/one=same', '--maps', 'gamecube/one=changed'),
+            ).toThrow(/twice/);
+        });
+
+        it("RELPLUG-05: changed sets the game's mapsSince to the new version, the other game's untouched", async () => {
+            const { w, run } = releaseWith(
+                'b',
+                ['--maps', 'gamecube/one=changed', '--maps', 'gamecube/two=same'],
+                { two: '0.8.10' },
+            );
+            await run();
+            const text = w.files.get(GC) ?? '';
+            expect(JSON.parse(text)).toEqual(
+                JSON.parse(gamesManifest('0.8.19', { one: '0.8.19', two: '0.8.10' })),
+            );
+            /* RELPLUG-07: the release's diff is the version line and the one mapsSince line */
+            const was = gamesManifest('0.8.18', { two: '0.8.10' }).split('\n');
+            const now = text.split('\n');
+            expect(now.filter(l => !was.includes(l))).toEqual([
+                '    "version": "0.8.19",',
+                '        { "id": "one", "mapsSince": "0.8.19" },',
+            ]);
+            /* its indent and final newline are kept */
+            expect(text.startsWith('{\n    "id": "x"')).toBe(true);
+            expect(text.endsWith('}\n')).toBe(true);
+        });
+
+        it('RELPLUG-05: same is refused for a game whose maps have no version to keep, before anything is committed', async () => {
+            const { w, run } = releaseWith('a', ['--maps', 'gamecube/one=same']);
+            await expect(run()).rejects.toThrow(/one has no mapsSince/);
+            expect(w.calls.some(c => c.args.includes('tag'))).toBe(false);
+        });
+
+        it('RELPLUG-04: changed asset code with a game left unsaid is not committed, naming the game', async () => {
+            const { w, run } = releaseWith('b', ['--maps', 'gamecube/one=same'], { one: '0.8.1' });
+            await expect(run()).rejects.toThrow(
+                /asset code changed since 0\.8\.18.*maps of two.*--maps gamecube\/two=changed\|same/,
+            );
+            expect(committedPins(w)).toBe(false);
+            expect(w.logs.join('\n')).toMatch(/put back/);
+        });
+
+        it('RELPLUG-04: changed asset code with none of the games said is refused too', async () => {
+            const { w, run } = releaseWith('b', []);
+            await expect(run()).rejects.toThrow(/maps of one, two/);
+            expect(committedPins(w)).toBe(false);
+        });
+
+        it('RELPLUG-04: changed asset code with every game said goes on to the pin commit', async () => {
+            const { w, run } = releaseWith(
+                'b',
+                ['--maps', 'gamecube/one=changed', '--maps', 'gamecube/two=same'],
+                {
+                    two: '0.8.1',
+                },
+            );
+            await run();
+            expect(committedPins(w)).toBe(true);
+        });
+
+        it('RELPLUG-06: a wrong flag for any plugin stops the run before anything is released', async () => {
+            const w: ReturnType<typeof world> = world();
+            w.files.set(GC, gamesManifest('0.8.18'));
+            const bad = parseArgs([
+                '--summary',
+                'maps',
+                '--maps',
+                'ps1/one=changed',
+                'gamecube=a release',
+                'ps1=another',
+            ]);
+            w.files.set(
+                '/home/user/src/gameslate-ps1/plugin/manifest.json',
+                gamesManifest('0.4.2').replace('    "minSdk": "0.44.0",\n', ''),
+            );
+            await expect(releasePlugins(bad, w.deps)).rejects.toThrow(/raise minSdk to 0\.44\.0/);
+            /* gamecube comes first and is fine, yet nothing of it was pulled, committed or tagged */
+            expect(w.calls.some(c => c.args.includes('pull') || c.args.includes('tag'))).toBe(
+                false,
+            );
+        });
+
+        it('RELPLUG-06: an unknown game is refused before anything is released', async () => {
+            const { w, run } = releaseWith('b', ['--maps', 'gamecube/nine=changed']);
+            await expect(run()).rejects.toThrow(/lists no game "nine"/);
+            expect(w.calls.some(c => c.args.includes('pull'))).toBe(false);
+        });
+
+        it('RELPLUG-07: a wrong declaration puts every pin file back, and says what stays released and what to do', async () => {
+            const { w, run } = releaseWith('b', ['--maps', 'gamecube/one=same'], { one: '0.8.1' });
+            const lock = '{ "before": true }\n';
+            const err = await run().catch((e: unknown) => (e instanceof Error ? e.message : ''));
+            expect(w.files.get(`${CORE}/plugins.lock.json`)).toBe(lock);
+            expect(w.files.get(copy)).toBe(pinnedCopy('0.8.18', 'a'));
+            expect(err).toContain('gamecube 0.8.19 stays released and is not pinned');
+            expect(err).toContain('plugins.lock.json');
+            expect(err).toContain('tests/fixtures/plugin-manifests/gamecube.json');
+            expect(err).toContain('Release gamecube again with the flags above');
+        });
+
+        it('RELPLUG-07: a needless "changed" tells what to put back in the repo before releasing again', async () => {
+            const { w, run } = releaseWith('a', ['--maps', 'gamecube/one=changed']);
+            const err = await run().catch((e: unknown) => (e instanceof Error ? e.message : ''));
+            expect(err).toContain('gamecube 0.8.19 stays released and is not pinned');
+            expect(err).toContain('sets mapsSince 0.8.19 for one');
+            expect(err).toContain('one (remove it)');
+            expect(err).toContain(
+                'then release gamecube again without --maps gamecube/one=changed',
+            );
+            expect(w.files.get(copy)).toBe(pinnedCopy('0.8.18', 'a'));
+        });
+
+        it('RELPLUG-04: the same asset code asks nothing, and a "changed" over it is refused', async () => {
+            const quiet = releaseWith('a', []);
+            await quiet.run();
+            expect(committedPins(quiet.w)).toBe(true);
+            const wrong = releaseWith('a', ['--maps', 'gamecube/one=changed']);
+            await expect(wrong.run()).rejects.toThrow(/asset code is the same as 0\.8\.18's.*one/);
+            expect(committedPins(wrong.w)).toBe(false);
+        });
+    });
+
     it('bumps the patch version, keeping the file as written', () => {
         expect(nextPatch('0.8.18')).toBe('0.8.19');
         expect(nextPatch('1.9.9')).toBe('1.9.10');
@@ -224,8 +405,8 @@ describe('release-plugins', () => {
         const w = world();
         const released = await releasePlugins(args, w.deps);
         expect(released).toEqual([
-            { id: 'gamecube', version: '0.8.19' },
-            { id: 'ps1', version: '0.4.3' },
+            { id: 'gamecube', version: '0.8.19', raised: [] },
+            { id: 'ps1', version: '0.4.3', raised: [] },
         ]);
         const auth = '-c credential.helper= -c credential.helper=!gh auth git-credential';
         const message = (s: string) => `${s}\n\nCo-Authored-By: A <a@example.com>`;
