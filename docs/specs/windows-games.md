@@ -14,12 +14,13 @@ what waits is in italics, with why.
   `packages/daemon/src/attach/windows-programs.json`: a file a person edits by hand. An entry
   holds the plugin id, game id, the exe's file name, its build id, the file's sha256, the sha256
   of the live code (and each WebAssembly module) that was reviewed for it, and what was checked
-  about anti-cheat, with a source and a date. No plugin, pin or release tool writes it. The file is
-  refused at load when an entry's plugin, game or build isn't in the pinned manifest, or when the
-  pinned manifest's code or WebAssembly hashes differ from the reviewed ones, so a taken-over
+  about anti-cheat, with a source and a date. No plugin, pin or release tool writes it. An entry is
+  left out of a running GameSlate, and said once in its log, when its plugin, game or build isn't in
+  the pinned manifest, or when the pinned manifest's code or WebAssembly hashes differ from the reviewed ones, so a taken-over
   plugin repository can't reach a game already allowed through a routine pin. What a manifest or
   a plugin's code names (`executableHints`) never adds a program or a file name.
-- **WINGAME-03** The file is refused, and a test fails, when it holds a never-readable name
+- **WINGAME-03** A test fails, and a running GameSlate leaves the entry out and says so (it never
+  stops: on Linux there is no list to use), when the file holds a never-readable name
   (SETTINGS-104), an emulator's name (`EMULATOR_EXECUTABLES`, every platform's
   `emulatorPrograms`), two entries for one build (by its build id, whatever the file name), an entry the pinned manifest doesn't list as a
   program build (or lists with game code beside it: a Unity program), or one that doesn't say `antiCheat: none`: an open handle can get a player

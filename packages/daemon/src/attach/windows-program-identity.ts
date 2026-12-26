@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 import {
     checkProgramFile,
     type OpenedProgram,
@@ -27,11 +28,25 @@ export type NotIdentified =
     | { kind: 'file-differs' }
     | { kind: 'file-unreadable' };
 
+const MADE = Symbol('identified');
+let make: (program: OpenedProgram, entry: WindowsProgram) => Identified;
+
 /** A program that is the listed build: who it is, the file's path (for the consent question,
- * WINGAME-11) and the entry. */
-export interface Identified {
-    program: OpenedProgram;
-    entry: WindowsProgram;
+ * WINGAME-11) and the entry. Only this file's identification makes one (WINGAME-05): what opens
+ * a game for reading takes this and nothing else, so no pid or path of its own choosing reaches
+ * it. */
+export class Identified {
+    static {
+        make = (program, entry) => new Identified(MADE, program, entry);
+    }
+
+    private constructor(
+        made: symbol,
+        readonly program: OpenedProgram,
+        readonly entry: WindowsProgram,
+    ) {
+        guard(made === MADE, 'an Identified is made by identifyProgram only');
+    }
 }
 
 export function identifyProgram(
@@ -76,7 +91,7 @@ function judge(
         return done({ kind: 'name-differs' });
     const verdict = checkProgramFile(where.real, candidate.entries, read);
     if (verdict.success)
-        return { identified: { program: { ...program, path: where.real }, entry: verdict.value } };
+        return { identified: make({ ...program, path: where.real }, verdict.value) };
     switch (verdict.kind) {
         case 'build-unlisted':
             return done({ kind: 'build-unlisted', buildId: verdict.buildId });

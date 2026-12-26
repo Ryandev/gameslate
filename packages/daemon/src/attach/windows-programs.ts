@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isEmulatorExecutable, PLATFORMS } from '@gameslate/sources';
-import { guard, isNeverRead, PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
+import { isNeverRead, PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
 import { KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
 import listFile from './windows-programs.json' with { type: 'json' };
 
@@ -52,65 +52,91 @@ export function isEmulatorName(exeName: string): boolean {
     );
 }
 
-function duplicates(list: readonly WindowsProgram[]): string[] {
+/* the build ids listed more than once: none of those entries is used, as which is meant is unknown */
+function twiceListed(list: readonly WindowsProgram[]): Set<string> {
     const seen = new Set<string>();
-    const twice: string[] = [];
+    const twice = new Set<string>();
     for (const p of list) {
         /* by the build id alone: the same program under two file names is still one build */
-        if (seen.has(p.buildId)) twice.push(`${p.exeName} build ${p.buildId} is listed twice`);
+        if (seen.has(p.buildId)) twice.add(p.buildId);
         seen.add(p.buildId);
     }
     return twice;
 }
 
+/* what is wrong with one entry on its own, against the plugins the core pins */
+function ownProblems(p: WindowsProgram, known: readonly KnownEntry[]): string[] {
+    const name = `${p.exeName} (${p.pluginId}, ${p.gameId})`;
+    const problems: string[] = [];
+    if (isNeverRead(p.exeName)) problems.push(`${name} is on the never-readable list`);
+    if (isEmulatorName(p.exeName)) problems.push(`${name} is an emulator's name`);
+    if (p.antiCheat !== 'none') problems.push(`${name} doesn't say antiCheat: none`);
+    const entry = known.find(k => k.id === p.pluginId);
+    const game = entry?.manifest.games.find(g => g.id === p.gameId);
+    if (entry === undefined || game === undefined)
+        return [...problems, `${name}: the pinned plugins don't list that plugin and game`];
+    const build = game.builds?.find(b => b.id === p.buildId && b.kind === 'program');
+    if (build === undefined)
+        problems.push(`${name}: the pinned manifest lists no program build ${p.buildId}`);
+    /* a Unity program is the same file in many games: its build is matched by its game code */
+    if (build?.gameCodeSha1 !== undefined)
+        problems.push(
+            `${name}: build ${p.buildId} is a Unity program (it has game code beside it)`,
+        );
+    if (p.liveCodeSha256 !== entry.manifest.code.sha256)
+        problems.push(`${name}: the live code differs from the one that was reviewed`);
+    if (sorted(p.wasmSha256) !== sorted((entry.manifest.wasm ?? []).map(w => w.sha256)))
+        problems.push(`${name}: the WebAssembly modules differ from the ones reviewed`);
+    return problems;
+}
+
 /** What is wrong with the list against the plugins the core pins; empty when it may be used
  * (WINGAME-03, and WINGAME-01's "the pinned manifest lists the same build" and WINGAME-02's
- * reviewed code). Asked at load, and by a test. */
+ * reviewed code). Asked by a test, which fails on any problem. */
 export function windowsProgramProblems(
     list: readonly WindowsProgram[],
     known: readonly KnownEntry[] = KNOWN_PLUGINS,
 ): string[] {
-    const own = list.flatMap(p => {
-        const name = `${p.exeName} (${p.pluginId}, ${p.gameId})`;
-        const problems: string[] = [];
-        if (isNeverRead(p.exeName)) problems.push(`${name} is on the never-readable list`);
-        if (isEmulatorName(p.exeName)) problems.push(`${name} is an emulator's name`);
-        if (p.antiCheat !== 'none') problems.push(`${name} doesn't say antiCheat: none`);
-        const entry = known.find(k => k.id === p.pluginId);
-        const game = entry?.manifest.games.find(g => g.id === p.gameId);
-        if (entry === undefined || game === undefined)
-            return [...problems, `${name}: the pinned plugins don't list that plugin and game`];
-        const build = game.builds?.find(b => b.id === p.buildId && b.kind === 'program');
-        if (build === undefined)
-            problems.push(`${name}: the pinned manifest lists no program build ${p.buildId}`);
-        /* a Unity program is the same file in many games: its build is matched by its game code */
-        if (build?.gameCodeSha1 !== undefined)
-            problems.push(
-                `${name}: build ${p.buildId} is a Unity program (it has game code beside it)`,
-            );
-        if (p.liveCodeSha256 !== entry.manifest.code.sha256)
-            problems.push(`${name}: the live code differs from the one that was reviewed`);
-        if (sorted(p.wasmSha256) !== sorted((entry.manifest.wasm ?? []).map(w => w.sha256)))
-            problems.push(`${name}: the WebAssembly modules differ from the ones reviewed`);
-        return problems;
-    });
-    return [...own, ...duplicates(list)];
+    const twice = twiceListed(list);
+    const duplicated = list
+        .filter(p => twice.has(p.buildId))
+        .map(p => `${p.exeName} build ${p.buildId} is listed twice`);
+    return [...list.flatMap(p => ownProblems(p, known)), ...duplicated];
 }
 
-/** The list as the file holds it, or a throw when it can't be used (the daemon refuses to start
- * on a bad list in a test; see the module's note on what a running GameSlate does). */
-export function checkedWindowsPrograms(
+/** What a running GameSlate does with the list file (WINGAME-03): an entry that is not sound (not
+ * the plugin's pinned build any more, or a line that isn't an entry) is left out and said, once,
+ * and the daemon goes on without it. It never stops GameSlate: on Linux there is no list to use at
+ * all. The test of the shipped file fails on the same problems (`windowsProgramProblems`). */
+export function usableWindowsPrograms(
     file: unknown,
     known: readonly KnownEntry[] = KNOWN_PLUGINS,
+    say: (line: string) => void = line => console.error(`[windows-games] ${line}`),
 ): readonly WindowsProgram[] {
-    const list = z.array(WindowsProgramSchema).parse(file);
-    const problems = windowsProgramProblems(list, known);
-    guard(problems.length === 0, () => `windows-programs.json: ${problems.join('; ')}`);
-    return list;
+    const lines = z.array(z.unknown()).safeParse(file);
+    if (!lines.success) {
+        say('windows-programs.json is not a list: no PC game is read');
+        return [];
+    }
+    const parsed = lines.data.flatMap((line, index) => {
+        const entry = WindowsProgramSchema.safeParse(line);
+        if (entry.success) return [entry.data];
+        say(`windows-programs.json entry ${index + 1} is left out: not an entry`);
+        return [];
+    });
+    const twice = twiceListed(parsed);
+    return parsed.filter(p => {
+        const problems = [
+            ...ownProblems(p, known),
+            ...(twice.has(p.buildId) ? [`build ${p.buildId} is listed twice`] : []),
+        ];
+        if (problems.length > 0) say(`${p.exeName} is left out: ${problems.join('; ')}`);
+        return problems.length === 0;
+    });
 }
 
-/** The core's list (empty until a reviewer adds an entry). */
-export const WINDOWS_PROGRAMS: readonly WindowsProgram[] = checkedWindowsPrograms(listFile);
+/** The core's list as it is used (empty until a reviewer adds an entry). */
+export const WINDOWS_PROGRAMS: readonly WindowsProgram[] = usableWindowsPrograms(listFile);
 
 /** The entries whose file name is `exeName`, in any letter case (Windows' own). */
 export const programsNamed = (
