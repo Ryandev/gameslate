@@ -578,6 +578,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   waits for a closer one, and when the labels can't all fit, a boss's is placed ahead of the other
   pins' (only a spotlit pin's is before it). A boss ticked done has the ordinary done pin's
   quieter look and label (MAP-180's rules), and loses that place. _(#600)_
+- **MAP-373** When the labels can't all fit, a pin still to be found chooses its place before one
+  the game has ticked done: the order is a spotlit pin, a boss not yet beaten (MAP-365), a pin not
+  done, then the done ones; within a group the order is unchanged. Which pins and labels are
+  drawn doesn't change: only who keeps a name where two collide. _(#568)_
 - **MAP-366** While a live boss on the Map has the pin's name (every word of its name is among
   the pin's words, whole words only: "Slogra" and "Gaibon" on the pin "Slogra and Gaibon", not
   "Death" on "Deathstroke"), or, with another name, stands within 30 map units of it, the pin
