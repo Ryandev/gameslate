@@ -14,7 +14,7 @@ yourself with `yarn build && yarn build:demo && yarn site:shots`.
 ## Plugins
 
 Games come in plugins. Each is its own repository, released separately and installed by the core
-(`plugins.lock.json` pins the ones a build bundles; the README's games table is made from them).
+(`plugins.lock.json` pins the ones a build bundles).
 
 Nothing from a game is committed to any of these repositories. Maps, icons and anything else
 taken from a game are built on your PC from your own files: use the build button in the app's
@@ -48,9 +48,3 @@ yarn build:demo # the site in packages/web/dist-demo, the demo in its demo/ (aft
 
 `CLAUDE.md` and `.claude/rules/` hold the project's working rules. The design is in
 [architecture-v3.md](architecture-v3.md).
-
-## The README's games table
-
-It is made from the manifests of the pinned plugin releases (`tests/fixtures/plugin-manifests/`)
-by `tools/readme-games.mjs`. After a plugin is pinned, run `node tools/readme-games.mjs` and commit
-the README; `tests/readme.test.ts` fails until you do (README-02, `specs/readme-players.md`).
