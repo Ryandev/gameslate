@@ -66,9 +66,10 @@ export const localPinArt = (
 /** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
 export function pinTokenUrl(
     art: LocalPinArt,
-    pin: { id: string; kind: string; label: string },
+    pin: { id: string; kind: string; label: string; ownLabel?: string },
 ): string | null {
-    if (!art.gameId) return null;
+    /* MAP-436: a pin a rule has renamed is no longer what its picture shows (an item in a chest) */
+    if (!art.gameId || pin.ownLabel !== undefined) return null;
     const slug = actorLabelToSlug(pin.label);
     if (art.actors?.has(slug)) return `/local-assets/${art.gameId}/actors/${slug}.${art.imageExt}`;
     const icon = art.gameState ? findPinIcon(pin, art.pinRules, art.gameState) : undefined;
@@ -111,7 +112,16 @@ function LandmarkPin(props: {
             kind={kind}
             left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
-            tokenUrl={unseen ? null : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
+            tokenUrl={
+                unseen
+                    ? null
+                    : pinTokenUrl(props.art, {
+                          id: lm.id,
+                          kind,
+                          label: lm.label,
+                          ownLabel: lm.ownLabel,
+                      })
+            }
             isSpotlighted={props.isSpotlighted}
             isOpen={props.isOpen}
             next={props.next}

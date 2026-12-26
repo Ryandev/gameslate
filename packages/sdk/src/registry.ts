@@ -45,6 +45,9 @@ const retiredPinField = (name: string) =>
 export const LandmarkSchema = z.object({
     id: z.string(),
     label: z.string(),
+    /** set by the app, never by a pack: the registry's name for a pin a pin rule has renamed, which
+     * `label` then no longer is (MAP-433, sdk 0.43.0) */
+    ownLabel: z.string().optional(),
     world: z.tuple([z.number(), z.number(), z.number()]),
     kind: LandmarkKindSchema.optional(),
     spoilerFree: z.boolean().optional(),

@@ -16,6 +16,7 @@ import { usePackData } from './usePackData.js';
 import { spotCard, useNudge } from './useMapAssist.js';
 import { useMapPins } from './useMapPins.js';
 import { usePanelNav } from './usePanelNav.js';
+import { useNamedManifest } from './useNamedManifest.js';
 import { useRegistryData } from './useRegistryData.js';
 import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
@@ -95,7 +96,9 @@ function useCore() {
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
     const registry = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
-    const { manifest, hintGraph, localAssets, mapsProblem, status: registryStatus } = registry;
+    const { hintGraph, localAssets, mapsProblem, status: registryStatus } = registry;
+    /* MAP-435: the pins a pack's rules rename, named once here for every screen below */
+    const manifest = useNamedManifest(registry.manifest, pinRules, gameState);
     const loc = useLocationInfo(manifest, gameState, pack?.title);
     const locMap = loc.locMeta?.map;
     const pins = useMapPins(live, flashToast);

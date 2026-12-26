@@ -301,6 +301,20 @@ describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back',
         expect(named(replyAt('left', ['pin:temple/shrine']))).toContain('Hidden Shrine');
     });
 
+    it('MAP-435: a pin a rule renamed is kept back by its own name too, which a model may know', () => {
+        const renamed = { ...shrine, label: 'Chest', ownLabel: 'Hidden Shrine' };
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: reply,
+            userQuery: 'Where next?',
+            manifest: manifest([...palacePins, renamed]),
+            state: here,
+            maxTier: 3,
+            categoryShown: showAll,
+            spoilers: scopeAt('left', { state: here }),
+        });
+        expect(named(r).join('\n')).not.toContain('Hidden Shrine');
+    });
+
     it('MAP-99: offers no button naming a pin in a cell the level leaves out', () => {
         const vault = pin('vault', {
             label: 'Hidden Vault',

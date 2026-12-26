@@ -102,6 +102,45 @@ describe('chips from counters declared by role', () => {
     });
 });
 
+describe('chips for a pin a rule renamed (MAP-435)', () => {
+    const renamedChips = (counters: Record<string, number>, landmark: Partial<MapLandmark>) => {
+        const m = manifest('t_dungeon', 'Dungeon');
+        const layer = m.locations.t_dungeon?.map?.layers[0];
+        if (!layer) throw new Error('no layer');
+        layer.landmarks = [
+            {
+                id: 'key_chest',
+                label: 'Chest',
+                ownLabel: 'Small Key Chest',
+                kind: 'objective',
+                world: [0, 0, 0],
+                ...landmark,
+            },
+        ];
+        return buildContextualChatPrompts({
+            pack,
+            manifest: m,
+            state: state('t_dungeon', counters),
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+    };
+    it('MAP-435: a progression chest called just "Chest" still gets a chip that says something', () => {
+        const chip = renamedChips({ keys: 1 }, {}).find(c => c.id === 'chest-key_chest');
+        expect(chip?.label).toBe('Get Chest');
+    });
+    it('MAP-435: a renamed Small Key Chest no longer counts as one: in a randomizer it may hold anything', () => {
+        expect(renamedChips({ keys: 0 }, {}).map(c => c.id)).not.toContain('dungeon-small-key');
+        expect(
+            renamedChips({ keys: 0 }, { label: 'Small Key Chest', ownLabel: undefined }).map(
+                c => c.id,
+            ),
+        ).toContain('dungeon-small-key');
+    });
+});
+
 describe('chips name the place by the levels of the floor the player is on', () => {
     it('MAP-39: a chip says "Termina › Woodfall › Gallows", not the place alone', () => {
         const [floor] = oneLayerMap([]).layers;

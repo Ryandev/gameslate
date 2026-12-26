@@ -170,12 +170,15 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
         lm =>
             effectiveLandmarkKind(lm) === 'objective' &&
             !lm.requiresObjective &&
+            /* these test the shown name on purpose: a chest renamed by a pin rule (a randomizer) may
+             * hold anything, so it is no longer "the Small Key Chest" */
             lm.label !== 'Small Key Chest',
     );
     for (const ch of progression.slice(0, 2)) {
         list.push({
             id: `chest-${ch.id}`,
-            label: `Get ${ch.label.replace(/\s*Chest$/i, '')}`,
+            /* a pin called just "Chest" keeps the word, as the poi chip below does */
+            label: `Get ${ch.label.replace(/\s*Chest$/i, '') || ch.label}`,
             prompt: `How do I reach ${ch.label} in ${locName} from where I am right now?`,
             landmark: ch,
         });
@@ -212,6 +215,7 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
 function packChips(list: ChipList, pack: PackData, scene: Scene, diffLabel?: string): void {
     const { state, locName, uncollected } = scene;
     for (const set of pack.catalogue.collectibles) {
+        /* the shown name, so a pin a rule renamed (it may hold anything) is not counted in a set */
         if (!uncollected.some(lm => lm.label === set.noun)) continue;
         list.push({
             id: `collectible-${set.id}`,
