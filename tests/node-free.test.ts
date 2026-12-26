@@ -59,4 +59,43 @@ describe('the node-free extraction core', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+
+    /* a one-file tree for the walk, removed after `check` */
+    const walkText = (text: string): { files: string[]; packages: string[] } => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-walk-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'a.ts'), text);
+            return walk('a.ts', dir);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    };
+
+    it('DEMO-20: the walk finds a dynamic import written with backticks', () => {
+        const { packages } = walkText('export const c = () => import(`node:vm`);\n');
+        expect(packages).toEqual(['node:vm']);
+    });
+
+    it('DEMO-20: a backtick require with a template hole is skipped, not read as a path', () => {
+        /* a hole is not a literal specifier: reading it as './${name}' made readFileSync throw */
+        const { files, packages } = walkText(
+            'export const a = (name: string) => require(`./${name}`);\nexport const b = require(`node:fs`);\n',
+        );
+        expect(files).toEqual(['a.ts']);
+        expect(packages).toEqual(['node:fs']);
+    });
+
+    it('DEMO-20: a backtick import with a template hole adds no package', () => {
+        const { packages } = walkText(
+            'export const a = (p: string) => import(`${p}`);\nexport const b = () => import(`pre-${1}`);\n',
+        );
+        expect(packages).toEqual([]);
+    });
+
+    it('DEMO-20: a method named require or import, or a longer name ending in one, is not an import', () => {
+        const { packages } = walkText(
+            "obj.require('x');\nreimport('y');\nfoo.import(\"z\");\n$require('w');\nexport const k = require('node:fs');\n",
+        );
+        expect(packages).toEqual(['node:fs']);
+    });
 });
