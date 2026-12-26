@@ -329,6 +329,13 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
   "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
   on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
+- **An obstacle's `needs` opens its card by itself**, whatever `done` says: "Open to you" once every
+  item listed is held. Something only an adult, a form or a full magic bar can use goes in a row
+  that shows once held, and in `done` with its limit, never in `needs` (2026-12-26).
+- **What breaks, melts or opens a thing is its hit mask in the decomp, not its look.** Read the
+  actor's collider flags and its check of what hit it before writing "needs": two item lines had Fire
+  Arrows melting red ice, which asks for the blue flame's own actor, and a hammer breaking every
+  cracked floor (2026-12-26).
 - **Before "no source says", read what the port itself adds.** Ocarina's side-hop and back-flip
   buttons are in the port's `z_player.c`, and Ship of Harkinian saves a beaten count per enemy, a
   record of what the player has met that the original game doesn't keep (2026-12-25).
@@ -346,7 +353,17 @@ Read when you write a walkthrough, a Ref manual or hint text.
     learnt) and `sequence` (the motion before the press, written for facing right).
 - **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
   0.37.0 entry): name only sections that have something to show, in the order a player needs them.
+  - **The same tabs, words and order in every manual:** Story, Characters, Controls, On screen, then
+    what the player collects in the game's own words (Relics, Songs), Enemies, and last the pages only this
+    game has. Leave out one with nothing to show, never rename or move it. A test in the plugin holds the
+    order. Why: three manuals matched only because they were built side by side (2026-12-26).
   - Look at a new player's save first: one relic in a grid looked broken where 27 looked fine.
+    Look again after each new gate: holding back one name left a page of eleven "?" cards.
+  - Set it beside the last game's manual, page by page, and look over maps built by the last release.
+    That found pages with no opening line, and an Enemies page that is empty until a rebuild. A test
+    holds the opening line (`ref-pages.test.ts` in gameslate-shipofharkinian).
+  - A page's `revealWhen` counts what is held, not only what the story did, or an item found out of
+    order leaves its page hidden (2026-12-26).
   - A held-back title blanks any text that contains it: "Bat form" hid the bat's moves, and a place
     called Menus hid "In the menus". Name the sets, then run `spoilerProblems` at once.
   - Run the repo's whole test suite before the first commit: the pad, registry and live tests that

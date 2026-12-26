@@ -59,6 +59,12 @@ Read before you write the plugin's tests.
 
 ## Pitfalls seen in real plugins: Tests
 
+- **A check that watches some of what the plugin reads is tied to the list of all of it.** Its test takes
+  the list from the manifest and compares the ids themselves, so one left out fails. Try it with a made-up
+  third: a test that mapped ids to two folders passed without it. Why: the daily check for new releases
+  named Ship of Harkinian alone, and nobody was told of 2 Ship 5.0.1 (2026-12-26).
+- **Run the plugin's whole check before calling a release ready,** not only the game's own tests: the pad
+  list and the README's table are checked elsewhere, and stopped one release three times (2026-12-26).
 - **An address tested only against its own constant is not tested.** A fake memory written at
   `A.bossesBeaten` and read at `A.bossesBeaten` passes with any number there: Kirby 64's boss
   byte moved by one and every test stayed green. Where the decomp has only asm for the function

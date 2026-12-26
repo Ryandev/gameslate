@@ -8,6 +8,7 @@ import {
     SDK_API,
     type PluginManifest,
 } from '../plugin-package/manifest.js';
+import { minSdkProblemOfRaw } from '../plugin-package/min-sdk.js';
 import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
@@ -39,6 +40,9 @@ export function readPluginManifest(dir: string): ManifestResult {
             problem: `unreadable manifest.json (${e instanceof Error ? e.message : String(e)})`,
         };
     }
+    /* before the schema: an older core can't read a newer manifest's shape (SETTINGS-147) */
+    const tooNew = minSdkProblemOfRaw(raw);
+    if (tooNew) return { problem: tooNew };
     const parsed = PluginManifestSchema.safeParse(raw);
     if (parsed.success) return { manifest: parsed.data };
     const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');

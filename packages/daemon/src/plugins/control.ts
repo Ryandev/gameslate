@@ -15,9 +15,9 @@ import {
 import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
-import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
+import type { AssetJob, JobEvent } from '../assets/job.js';
 import { hasMaps } from '../assets/job-format.js';
-import { applyJobEvent, endRunningFields } from './job-status.js';
+import { applyJobEvent, endStatus, jobFailureWords } from './job-status.js';
 import { startAssetJob } from '../assets/job-worker.js';
 import type { ActiveJob } from './active-job.js';
 import { startingAt, tellPlace } from '../assets/job-priority.js';
@@ -288,11 +288,11 @@ export class PluginControl {
         /* beside a running game, the build takes one thread's half (MAP-86) */
         if (how === 'launch' || this.liveLocation(gameId) !== null) spec.gentle = true;
         status.gentle = spec.gentle;
-        void this.runJob(job, game.downloads, spec)
+        void this.runJob(job, game.downloads, spec, game.title)
             .catch((e: unknown) => {
                 /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
                 status.state = job.cancelled ? 'cancelled' : 'failed';
-                status.error = e instanceof Error ? e.message : String(e);
+                status.error = jobFailureWords(e, game.title);
             })
             .finally(() => {
                 if (keepOutcome(spec, status.state, this.opts.log) === 'not kept')
@@ -307,6 +307,7 @@ export class PluginControl {
         job: ActiveJob,
         downloads: PluginManifest['games'][number]['downloads'],
         spec: AssetJob,
+        title: string,
     ): Promise<void> {
         const { status } = job;
         const fetched = await downloadInputs(this.opts.downloads, downloads, () => job.cancelled);
@@ -322,14 +323,13 @@ export class PluginControl {
             { onEvent: e => this.onEvent(status, e), log: this.opts.log },
         );
         const result = await job.running.done;
-        endRunningFields(status);
         /* a run that built nothing may still rewrite the locations (a dropped asset's leave), or
          * record the code that built the maps (all up to date, after an older record) */
         if (result.built > 0 || mapsShown(spec.outDir) !== shownBefore)
             this.opts.onAssetsUpdated(spec.gameId);
         /* the plugin author's to fix, not the player's: the map is written and the pins draw */
         for (const u of result.undeclaredPinCategories) this.opts.log(`pin category: ${u.line}`);
-        status.state = runOutcome(result);
+        endStatus(status, result, title);
     }
 
     /** Whether the last end of `gameId`'s build with this asset code was kept only in memory. */

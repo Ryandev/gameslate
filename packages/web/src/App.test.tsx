@@ -283,6 +283,21 @@ describe('the shell with no game live', () => {
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
     });
 
+    it('SHELL-57: with no game live the Map is not an empty page: the body gives the next steps, and a streaming game or Settings has none', () => {
+        const s = shell(NO_GAME);
+        const body = s.r.container.querySelector('main.no-game-steps');
+        expect(body?.textContent).toContain(
+            'On your PC, start a game through GameSlate, such as The Game.',
+        );
+        expect(body?.textContent).toContain('it switches to the game by itself');
+        /* beside, not instead of, the banner's message */
+        expect(s.text()).toContain('No game streaming. Launch a game through GameSlate to start.');
+        const inSettings = shell({ ...NO_GAME, settingsOpen: true });
+        expect(inSettings.r.container.querySelector('main.no-game-steps')).toBeNull();
+        s.show(STREAMING);
+        expect(s.r.container.querySelector('main.no-game-steps')).toBeNull();
+    });
+
     it('SHELL-33: a found game in an unchecked version is said in the body, in place of the empty Map, and on Settings only as the line under the bar', () => {
         const unsupportedVersion = {
             game: 'Ship of Harkinian',
@@ -298,6 +313,8 @@ describe('the shell with no game live', () => {
         expect(body?.textContent).toContain('Works with: 9.1.2');
         /* said once: the developer's line is not shown, and the sentence is not under the bar too */
         expect(s.text()).not.toContain('soh.elf (buildId');
+        /* the one screen in the body: the steps wait while a known game's version is said (SHELL-57) */
+        expect(s.r.container.querySelector('main.no-game-steps')).toBeNull();
         expect(s.r.container.querySelectorAll('.unsupported-game')).toHaveLength(0);
         expect(s.text()).not.toContain('No game streaming');
 
