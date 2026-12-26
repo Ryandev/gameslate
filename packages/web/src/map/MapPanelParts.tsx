@@ -16,7 +16,6 @@ import { cellListOptions } from './map-cell-lists.js';
 import { localPinArt, MapMarkers, type PinGrouping } from './MapMarkers.js';
 import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
-import { nextFloorId, nextPinOnFloor } from './nextWhere.js';
 import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapFloorUnvisited } from './MapFloorUnvisited.js';
@@ -92,11 +91,6 @@ export function MapChromeLayer({
                 floors={floors}
                 activeFloorId={activeLayer.id}
                 onSelectFloor={id => setManualLayerId(manualLayerId === id ? null : id)}
-                nextFloorId={
-                    mapOptions.showNextMark === false
-                        ? undefined
-                        : nextFloorId(pins.nextGoal, p.locationId, floors)
-                }
                 noteActive={Boolean(pop.noteDraft)}
                 onNote={pop.toggleNewNote}
                 nudgeActive={Boolean(p.nudgeCard || p.activeTrail?.trail?.nudgeOnly)}
@@ -333,7 +327,9 @@ export function MapViewport({
                 unseen={pins.unseen.ids}
                 nextActorId={pins.nextActorId}
                 nextGoal={pins.nextGoal}
-                nextPinId={nextPinOnFloor(p, activeLayer, pins)}
+                nextPinId={
+                    p.mapOptions.showNextMark === false ? undefined : (p.nextPinId ?? undefined)
+                }
             />
             {/* after the pins, so a tag is over them and takes its own tap (MAP-353) */}
             <FloorChangeTags

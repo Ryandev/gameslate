@@ -2,8 +2,6 @@
 /*
  * Offline check, in the real built CSS and a real browser, at a phone (390 x 844) and an iPad
  * (820 x 1180), of the Map first-impression group (docs/specs/map.md):
- *  - MAP-461: the floor button of the floor holding Next's pin (and the dropdown) wears the
- *    ring's double line in the accent; the other buttons wear none.
  *  - MAP-468: a boss pin whose live boss got no name keeps its own, with a side, among ordinary
  *    labels that wanted every side of the spot (the real label pass runs in the page).
  *  - MAP-469: a route's floor tag reads only "Up to 2F", never "needs a small key".
@@ -38,7 +36,6 @@ const SLOW_MS = 800;
 const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { MapFloorPicker } from './packages/web/src/map/MapFloorPicker.tsx';
 import { MapPinButton } from './packages/web/src/map/MapPins.tsx';
 import { arrangeMapLabels } from './packages/web/src/map/map-labels.ts';
 import { FloorChangeTags } from './packages/web/src/map/MapFloorTags.tsx';
@@ -52,9 +49,6 @@ const mount = ui => {
     document.body.innerHTML = '<div id="root" style="padding:12px;width:' + (innerWidth - 24) + 'px"></div>';
     flushSync(() => createRoot(document.getElementById('root')).render(ui));
 };
-window.mountFloors = fits =>
-    mount(<MapFloorPicker floors={FLOORS} activeFloorId="f1" onSelectFloor={noop} placeTitle="Temple"
-        watchFit={(_els, set) => { set(fits); return noop; }} nextFloorId="f2" />);
 const done = { done: false, auto: false, manual: false };
 const Pin = ({ id, label, fought, boss }) => (
     <MapPinButton lm={{ id, label, world: [0, 0, 0] }} label={label} kind={boss ? 'enemy' : 'item'}
@@ -127,35 +121,6 @@ async function checkWindow(browser, win, { sheet, live, ok }) {
     await page.addScriptTag({ content: live });
     const shot = name =>
         page.screenshot({ path: path.join(OUT, `map-group-${name}-${win.name}.png`) });
-
-    /* MAP-461 */
-    for (const [fits, what] of [
-        [true, 'tabs'],
-        [false, 'dropdown'],
-    ]) {
-        await page.evaluate(f => window.mountFloors(f), fits);
-        await page.waitForTimeout(50);
-        const shadows = await page.evaluate(() =>
-            [
-                ...document.querySelectorAll('.seg-floors:not(.floor-measure) .fl-btn, .fl-select'),
-            ].map(el => ({
-                next: el.classList.contains('is-next-floor'),
-                shadow: window.getComputedStyle(el).boxShadow,
-            })),
-        );
-        measured++;
-        const ringed = shadows.filter(s => s.next);
-        ok(ringed.length === 1, `MAP-461 (${win.name} ${what}): ${ringed.length} ringed, wanted 1`);
-        ok(
-            ringed.every(s => s.shadow !== 'none' && /2px/.test(s.shadow)),
-            `MAP-461 (${win.name} ${what}): the ring is not drawn: ${ringed[0]?.shadow}`,
-        );
-        ok(
-            shadows.filter(s => !s.next).every(s => !/2px/.test(s.shadow)),
-            `MAP-461 (${win.name} ${what}): a button without Next is ringed`,
-        );
-        await shot(`next-floor-${what}`);
-    }
 
     /* MAP-468 */
     await page.evaluate(() => window.mountFight());

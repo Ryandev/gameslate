@@ -173,8 +173,6 @@ export function MapTopBar(props: {
     floors: readonly MapLayer[];
     activeFloorId: string;
     onSelectFloor: (layerId: string) => void;
-    /** the floor that holds Next's pin, when Next is on a floor of this place (MAP-461) */
-    nextFloorId?: string | undefined;
     noteActive: boolean;
     onNote: () => void;
     nudgeActive: boolean;
@@ -202,7 +200,6 @@ export function MapTopBar(props: {
                         floors={props.floors}
                         activeFloorId={props.activeFloorId}
                         onSelectFloor={props.onSelectFloor}
-                        nextFloorId={props.nextFloorId}
                         placeTitle={props.place.title}
                     />
                 )}
