@@ -227,6 +227,13 @@ const KIND_CHECKS = {
             `REFMAN-28: ${where} names the held-back person`,
         );
     },
+    controls({ m, where, width }, ok) {
+        /* REFMAN-36: the iPad's page is wide enough for the labelled pad (696 px), a phone's draws it narrow */
+        ok(
+            m.lines > 0 === width >= 700,
+            `REFMAN-36: ${where}: ${m.lines} label lines on a ${m.pageWidth} px page`,
+        );
+    },
     onScreen({ m, where }, ok) {
         ok(
             m.marks.length === 4 && m.marks.every(Boolean),
@@ -315,6 +322,8 @@ async function pageChecks(page, ctx, ok) {
                     obstacles: pageEl.querySelectorAll('.obstacle-card').length,
                     obstaclesHeld: pageEl.querySelectorAll('.obstacle-card.is-held').length,
                     open: pageEl.querySelectorAll('.obstacle-card .move-cast').length,
+                    lines: pageEl.querySelectorAll('.pad-figure [data-line]').length,
+                    pageWidth: pageEl.clientWidth,
                     pageHeight: pageEl.scrollHeight,
                     tiles: pageEl.querySelectorAll('.actor-tile').length,
                     tilesHeld: pageEl.querySelectorAll('.actor-tile-blank.is-unseen').length,
@@ -327,7 +336,7 @@ async function pageChecks(page, ctx, ok) {
             const where = `${kind}, ${save} save`;
             ok(m.overflowX <= 0, `REFMAN-24: ${where} is ${m.overflowX} px wider than the screen`);
             ok(m.figureFits, `REFMAN-29: ${where}: the pad is wider than the page`);
-            kindChecks({ kind, m, save, where }, ok);
+            kindChecks({ kind, m, save, where, width: page.viewportSize().width }, ok);
             if (shots)
                 await page.screenshot({
                     path: path.join(shots, `i540-${kind}-${name}-${save}-save.png`),

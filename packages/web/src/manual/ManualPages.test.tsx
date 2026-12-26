@@ -170,6 +170,14 @@ describe('the controls page (REFMAN-29)', () => {
         expect(r.container.querySelector('.ref-page .pad-figure')).not.toBeNull();
     });
 
+    it('REFMAN-36: the Controls page keeps margins small enough for the labelled pad on an iPad', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, 'manual.css'), 'utf8');
+        const rule = /\.ref-page:has\(\.pad-set\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        const side = Number(/padding-left:\s*(\d+)px/.exec(rule)?.[1] ?? 99);
+        /* the iPad's 820 px leaves a 742 px page, less its 2 px border each side: 696 px is wide */
+        expect(742 - 4 - 2 * side).toBeGreaterThanOrEqual(696);
+    });
+
     it('REFMAN-29: the bar offers both kinds', () => {
         const names = [...panel('all').container.querySelectorAll('.ref-bar-entry')].map(
             e => e.textContent,

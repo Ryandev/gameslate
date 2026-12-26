@@ -207,6 +207,12 @@
     .ref-page {
         padding: 30px 40px 34px;
     }
+
+    /* the labelled pad needs 696 px (PADREF-29): the Controls page keeps its margins small */
+    .ref-page:has(.pad-set) {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
 }
 
 /* the people page: a card each, a portrait and a few lines (REFMAN-28) */

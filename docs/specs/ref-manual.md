@@ -129,3 +129,6 @@ bar; each kind is its own small component, registered by `kind`.
   needs; at the most hidden setting it has no card. _(#540)_
 - **REFMAN-35** A new page opens at its top: choosing another section in the bar scrolls the panel
   back to the top, and nothing else (a tap inside a page, a spoiler change) moves the scroll. _(#540)_
+- **REFMAN-36** `controls`: on an iPad (820 px) the page is wide enough for the pad's labelled drawing
+  (696 px, PADREF-29): the Controls page's side margins are small, so the labels are drawn beside
+  the pad as in Ref today, and on a phone the pad is drawn narrow. _(#540)_
