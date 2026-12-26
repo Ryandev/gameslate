@@ -383,7 +383,7 @@ function pcTools(without: string[]): string {
                 '  *restart*) if [ -f "$FAKE_STATE/restart-fails" ]; then rm -f "$FAKE_STATE/active"; exit 1; fi; if [ -f "$FAKE_STATE/restart-fails-once" ]; then rm -f "$FAKE_STATE/restart-fails-once" "$FAKE_STATE/active"; exit 1; fi; touch "$FAKE_STATE/active" ;;',
                 '  *restart*|*start*) [ ! -f "$FAKE_STATE/restart-fails" ] || exit 1; touch "$FAKE_STATE/active" ;;',
                 /* int-on-stop: Ctrl-C reaches the installer while it waits for the stop */
-                '  *stop*) [ ! -f "$FAKE_STATE/int-on-stop" ] || kill -INT "$PPID"; rm -f "$FAKE_STATE/active" ;;',
+                '  *stop*) [ ! -f "$FAKE_STATE/stop-fails" ] || exit 1; [ ! -f "$FAKE_STATE/int-on-stop" ] || kill -INT "$PPID"; rm -f "$FAKE_STATE/active" ;;',
                 'esac',
             ].join('\n'),
         );
@@ -1218,17 +1218,65 @@ describe('updates, reruns and what they leave behind', () => {
             const data = dataOf(pc);
             const installer = path.join(built.dirs.stage, 'gameslate-1.3.0/install-release.sh');
             const sha = read(data, 'node/.gameslate-node-sha256').toString().trim();
-            /* SIGPIPE ignored and the reader gone after one line: the next echo fails, as on a closed terminal */
+            /* the reader gone after one line: the installer's next echo meets SIGPIPE, as on a closed terminal (it ignores the signal itself after the stop) */
             const run = await pc.run(
                 {},
                 [],
-                `trap '' PIPE\nsh "${installer}" --node "${path.join(data, 'node')}" --node-sha256 ${sha} < /dev/null | { read -r _; }\n`,
+                `sh "${installer}" --node "${path.join(data, 'node')}" --node-sha256 ${sha} < /dev/null | { read -r _; }\n`,
             );
             expect(run.err).toContain('The old install is put back');
             expect(installed(pc)).toBe('1.2.3');
             expect(read(data, 'web/index.html').toString()).toContain('1.2.3');
             expect(active(pc)).toBe(true);
             expect(leftovers(pc)).toEqual([]);
+        });
+
+        it('LINUXINSTALL-33: a service that was not running and a new release that does not answer keep the old install, and say where', async () => {
+            const pc = await installedTwo();
+            fs.rmSync(path.join(pc.state, 'active'));
+            server.publish(
+                build('1.3.0', { daemon: '// fake daemon 1.3.0 crashes\nprocess.exit(1)\n' }),
+            );
+            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' });
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("didn't answer within 1 seconds");
+            const kept = fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'));
+            expect(kept).toHaveLength(1);
+            expect(read(dataOf(pc), kept[0] ?? '', 'web/index.html').toString()).toContain('1.2.3');
+            expect(run.err).toContain(kept[0] ?? 'no folder');
+        });
+
+        it('LINUXINSTALL-33: a stop that fails, with the service still running, never says GameSlate is stopped', async () => {
+            const pc = await installedTwo();
+            write(path.join(pc.state, 'stop-fails'), '');
+            write(path.join(pc.state, 'restart-fails'), '');
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't stop GameSlate");
+            expect(run.err).not.toContain('STOPPED');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(active(pc)).toBe(true);
+        });
+
+        it('LINUXINSTALL-33: a version record that cannot be moved aside is still there afterwards', async () => {
+            const pc = await installedTwo();
+            server.publish(build('1.3.0'));
+            const run = await pc.run({ FAKE_FAIL_MV: '.gameslate-version' });
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't move the old version record");
+            expect(installed(pc)).toBe('1.2.3');
+            expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+        });
+
+        it('LINUXINSTALL-33: a folder that cannot be made (a read-only parent) ends with "Nothing was changed"', async () => {
+            const pc = newPc(server);
+            fs.chmodSync(pc.home, 0o555);
+            server.publish(build('1.2.3'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain('Nothing was changed');
+            expect(pc.calls().some(c => /stop|restart/.test(c))).toBe(false);
         });
 
         it('LINUXINSTALL-33: a restart mark that cannot be written puts the old install back', async () => {

@@ -165,7 +165,7 @@ echo "Installing GameSlate $VERSION into $DATA"
 
 # --- the folders, including the three the service's sandbox needs to exist before it starts ----------
 for dir in "$DATA" "$DATA/installed" "$DATA/local-assets" "$DATA/downloads" "$BIN" "$UNIT_DIR"; do
-  if [ -d "$dir" ]; then : ; else mkdir -p "$dir"; did "made $dir"; fi
+  if [ -d "$dir" ]; then : ; else mkdir -p "$dir" || die "couldn't make $dir (is its parent read-only?). Nothing was changed."; did "made $dir"; fi
 done
 
 # --- what differs: every file of the program and of Node, compared with this release ------------------
@@ -270,7 +270,7 @@ put_back() {
 BACK_NOTE=''
 back_out() {
   SWAP_OPEN=''
-  trap '' INT TERM HUP
+  trap '' INT TERM HUP PIPE QUIT
   if ! put_back; then
     KEEP_OLD=yes
     BACK_NOTE="The old install could NOT be fully put back: what is left of it is in $OLD.${STOPPED:+ GameSlate is STOPPED.}"
@@ -322,22 +322,22 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
   # everything is in place beside the old: only now does it stop the service. Not interrupted from
   # here: not until the new install has answered, or the old one is back (the stop may be what a
   # Ctrl-C would cut, leaving it stopped), and the end of the run puts the old one back.
-  trap '' INT TERM HUP
+  trap '' INT TERM HUP PIPE QUIT
   SWAP_OPEN=yes
   if service_active; then WAS_ACTIVE=yes; fi
   if [ -n "$NEW_PROGRAM$NEW_NODE" ] && [ -n "$WAS_ACTIVE" ]; then
-    STOPPED=yes
     systemctl --user stop "$SERVICE" || back_to_old "couldn't stop GameSlate to replace it"
+    STOPPED=yes
     did "stopped GameSlate to replace it"
   fi
 
   # swap: the old of each item goes aside, the new goes in; the version record is out first and in
   # last, so a swap that stopped half way is never taken for a finished install
   if [ -n "$NEW_PROGRAM" ]; then
-    RECORD_OUT=yes
     if [ -e "$DATA/.gameslate-version" ]; then
       mv "$DATA/.gameslate-version" "$OLD/.gameslate-version" || swap_failed "move the old version record"
     fi
+    RECORD_OUT=yes
   fi
   for item in $ITEMS; do
     if [ -e "$DATA/$item" ] || [ -L "$DATA/$item" ]; then
@@ -403,13 +403,19 @@ if [ -z "$answered" ] && [ -n "$SWAP_OPEN" ] && [ -n "$WAS_ACTIVE" ]; then
   back_to_old "the new GameSlate started but didn't answer within $WAIT_SECONDS seconds"
 fi
 SWAP_OPEN=''
-clear_stage
-remove_stale "$DATA"/.old-*
 trap 'exit 1' INT TERM HUP
 if [ -z "$answered" ]; then
-  echo "GameSlate was installed but didn't answer within $WAIT_SECONDS seconds: see 'journalctl --user -u gameslate'." >&2
+  # the old install may be the only working copy (a run killed half way leaves the service off, so
+  # the next run is this case): it is kept, with whatever older ones are, until a release has answered
+  kept=''
+  for held in "$OLD"/* "$OLD"/.[!.]*; do
+    if [ -e "$held" ]; then KEEP_OLD=yes; kept=" The old install is kept in $OLD."; break; fi
+  done
+  echo "GameSlate was installed but didn't answer within $WAIT_SECONDS seconds: see 'journalctl --user -u gameslate'.$kept" >&2
   exit 1
 fi
+clear_stage
+remove_stale "$DATA"/.old-*
 
 echo
 if [ -n "$DID" ]; then echo "GameSlate $VERSION is installed and running."; else echo "Nothing to change: GameSlate $VERSION was already installed and is running."; fi
