@@ -204,7 +204,9 @@ async function checkCrowd(ctx, name, size) {
     await page.waitForSelector('.map-floor-label');
     const goTo4F = async () => {
         await page.getByRole('tab', { name: '4F' }).click();
-        await page.waitForTimeout(500); /* the label pass runs after the walk data lands */
+        await page.waitForTimeout(
+            1500,
+        ); /* the camera settles, the label pass runs after the walk data lands */
     };
     await goTo4F();
     const names = await page
@@ -214,23 +216,57 @@ async function checkCrowd(ctx, name, size) {
         );
     /* ten ways, of which those to one floor needing the same thing join (MAP-313) */
     ok(names.length >= 7, `MAP-312: ${names.length} tags, expected at least seven`);
-    const boxes = await page.locator('.map-floor-label').evaluateAll(els =>
+    /* each sign's tap area (the label and what its ::after reaches past it; a mark's label is the
+     * square), its dot's box, and its form */
+    const signs = await page.locator('.map-floor-anchor').evaluateAll(els =>
         els.map(el => {
-            const r = el.getBoundingClientRect();
-            const dot = el.parentElement.dataset.labelSide === 'dot';
-            const pad = dot ? 0 : 8;
-            return { l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad };
+            const r = el.querySelector('.map-floor-label').getBoundingClientRect();
+            const a = el.getBoundingClientRect();
+            const [t, rt, bt, l] = (
+                el.style.getPropertyValue('--tag-inset') || '-8px -8px -8px -8px'
+            )
+                .split(' ')
+                .map(v => -parseFloat(v));
+            const mark = el.dataset.labelForm === 'mark';
+            const tap = mark
+                ? { l: r.left, t: r.top, r: r.right, b: r.bottom }
+                : { l: r.left - l, t: r.top - t, r: r.right + rt, b: r.bottom + bt };
+            const cx = a.left + a.width / 2;
+            const cy = a.top + a.height / 2;
+            return {
+                form: el.dataset.labelForm,
+                tap,
+                dot: { l: cx - 4, t: cy - 4, r: cx + 4, b: cy + 4 },
+                want: { l: cx - 12, t: cy - 12, r: cx + 12, b: cy + 12 },
+            };
         }),
     );
-    boxes.forEach((a, i) =>
-        boxes.forEach((b, j) => {
-            const hit = a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    signs.forEach((a, i) =>
+        signs.forEach((b, j) => {
             ok(
-                !(i < j && hit),
-                `MAP-369: the tap areas of tags ${i} and ${j} overlap ${JSON.stringify([a, b])}`,
+                !(i < j && hit(a.tap, b.tap)),
+                `MAP-369: the tap areas of signs ${i} and ${j} overlap`,
             );
         }),
     );
+    /* MAP-369: a mark's tap square is 24 px unless a neighbour's box (its tap area or dot) stops it */
+    let smallest = Infinity;
+    signs.forEach((a, i) => {
+        if (a.form !== 'mark') return;
+        const side = Math.min(a.tap.r - a.tap.l, a.tap.b - a.tap.t);
+        smallest = Math.min(smallest, side);
+        const stopped = signs.some((o, j) => j !== i && (hit(a.want, o.tap) || hit(a.want, o.dot)));
+        ok(
+            side >= 24 || stopped,
+            `MAP-369: sign ${i} is a mark with a ${Math.round(side)} px tap square and nothing stops it`,
+        );
+    });
+    const count = f => signs.filter(a => a.form === f).length;
+    console.log(
+        `${name} ${size.width}px, 4F: ${signs.length} signs: ${count('full')} as words, ${count('short')} in the short form, ${count('mark')} as arrows; smallest mark tap square ${smallest === Infinity ? 'none' : Math.round(smallest) + ' px'}`,
+    );
+    if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i629-tags-${name}.png`) });
     for (let i = 0; i < names.length; i++) {
         const at = await page.locator('.map-floor-label').nth(i).boundingBox();
         await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
@@ -239,7 +275,6 @@ async function checkCrowd(ctx, name, size) {
         ok(now === names[i], `MAP-369: tag ${i} ("${names[i]}") opened ${now}`);
         await goTo4F();
     }
-    if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i629-tags-${name}.png`) });
     await page.close();
 }
 
