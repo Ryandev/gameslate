@@ -3,6 +3,7 @@ import {
     createEvaluationContext,
     evaluate,
     listedManualSections,
+    manualSectionRevealed,
     referenceNow,
     type GameState,
     type ManualSection,
@@ -13,11 +14,13 @@ import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { ManualBar } from './ManualBar.js';
 import { drawPage, hasPage } from './pages.js';
 
-/** The sections the bar offers now: the pack's listed ones (REFMAN-04) that have a page (REFMAN-26). */
+/** The sections the bar offers now: the pack's listed ones (REFMAN-04) that have a page (REFMAN-26)
+ * and whose own `revealWhen` lets them be seen (REFMAN-46). */
 export function offeredSections(
     pack: PackData,
     state: GameState | null,
     actorCount: number,
+    showsAll = false,
 ): ManualSection[] {
     const { manual, reference } = pack.catalogue;
     if (!manual) return [];
@@ -27,7 +30,15 @@ export function offeredSections(
         shown: e => drawn.has(e),
         actorCount,
         whenHolds: c => !c || !state || evaluate(c, state, ctx) !== 'unmet',
-    }).filter(hasPage);
+    })
+        .filter(hasPage)
+        .filter(s =>
+            manualSectionRevealed(s, {
+                /* a title can be a spoiler: nothing read is unmet, not shown */
+                result: s.revealWhen && state ? evaluate(s.revealWhen, state, ctx) : 'unknown',
+                showsAll,
+            }),
+        );
 }
 
 /** The nearest ancestor that scrolls, or null when the page itself does. */

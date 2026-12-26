@@ -7,6 +7,7 @@ import type { GuideContext } from '../prompt/guide-context.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { ActorSection } from '../widgets/ActorSection.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
 import { PackPending } from '../widgets/PackPending.js';
 import { ManualRef, offeredSections } from '../manual/ManualRef.js';
 
@@ -29,6 +30,7 @@ interface ReferencePanelProps extends PanelChromeProps {
 
 /** Quick Reference: the pack's catalogue reference sections, as accordions. */
 export function ReferencePanel(props: ReferencePanelProps) {
+    const { scope } = useSpoilers();
     const { pack, gameState, refOpen } = props;
     if (!pack && props.packLoading)
         return (
@@ -47,6 +49,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
         pack,
         gameState,
         props.actorNotes ? Object.keys(props.actorNotes).length : 0,
+        scope.level === 'all',
     );
     if (manual.length > 0)
         return (

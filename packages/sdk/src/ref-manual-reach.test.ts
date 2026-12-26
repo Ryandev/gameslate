@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkCatalogue } from './catalogue/catalogue.js';
 import { ReferenceSectionSchema } from './guide.js';
-import { ManualSchema, manualReachProblems } from './ref-manual.js';
+import { ManualSchema, manualReachProblems, manualSectionRevealed } from './ref-manual.js';
 import type { ManualRefs } from './ref-manual.js';
 
 const sec = (id: string) =>
@@ -64,5 +64,29 @@ describe('REFMAN-39: every Reference section is on a manual page', () => {
             manual: { sections: [story] },
         });
         expect(out.join('\n')).toContain('is on no manual page');
+    });
+});
+
+describe('REFMAN-46: a manual section may hold itself back with revealWhen', () => {
+    const withReveal = { ...story, revealWhen: { flag: 'seen' } };
+    it('is an optional condition beside `when`, and a bad one is refused', () => {
+        expect(ManualSchema.safeParse({ sections: [story] }).success).toBe(true);
+        expect(ManualSchema.safeParse({ sections: [withReveal] }).success).toBe(true);
+        expect(ManualSchema.safeParse({ sections: [{ ...story, revealWhen: 3 }] }).success).toBe(
+            false,
+        );
+    });
+    it.each([
+        ['met', 'met', false, true],
+        ['unmet', 'unmet', false, false],
+        ['unknown (a title can be a spoiler)', 'unknown', false, false],
+        ['unmet, the level shows everything', 'unmet', true, true],
+        ['unknown, the level shows everything', 'unknown', true, true],
+    ] as const)('%s', (_name, result, showsAll, shown) => {
+        expect(manualSectionRevealed(withReveal, { result, showsAll })).toBe(shown);
+    });
+    it('no revealWhen: always shown', () => {
+        for (const showsAll of [true, false])
+            expect(manualSectionRevealed(story, { result: 'unmet', showsAll })).toBe(true);
     });
 });

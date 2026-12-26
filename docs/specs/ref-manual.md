@@ -11,7 +11,7 @@ the schemas are strict, so an older core refuses the whole pack.
   before and Ref is drawn as today (stacked sections). `manual` takes `logo` (optional) and
   `sections` (1 to 12); any other key is refused.
 - **REFMAN-02** A section has `id`, `title` (1 to 24 characters: the bar's label), `kind`, and
-  optionally `when` and `totals`. A section is one of the kinds `story`, `people`, `controls`,
+  optionally `when`, `revealWhen` (REFMAN-46) and `totals`. A section is one of the kinds `story`, `people`, `controls`,
   `onScreen`, `items`, `moves`, `bestiary`, `obstacles`; another kind or a key its kind does not
   take is refused. More than 12 sections is refused.
 - **REFMAN-03** The bar lists sections in the order the pack gives them; the check reads the
@@ -166,3 +166,7 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-45** A touch target on the pages is 44 px high: Reveal, "Ask about this", and the folded
   cards of Controls, whose whole width and height answers a tap, not only the title. Checked in the
   browser at 390 and 820 px. _(#540)_
+- **REFMAN-46** A manual section takes `revealWhen`, a condition, beside `when` (as a map floor does):
+  until it holds the section is left out of the bar and drawn nowhere, its title too, unless the
+  spoiler level shows everything. Unknown (the game's state not read) counts as unmet, as a title can
+  be a spoiler. `manualSectionRevealed` says which; the web's `offeredSections` applies it. _(#540)_

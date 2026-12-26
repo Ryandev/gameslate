@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
-import { PackConditionSchema, type Condition } from './condition.js';
+import { PackConditionSchema, type Condition, type ConditionResult } from './condition.js';
 import type { ReferenceEntry, ReferenceSection } from './guide.js';
 import { entryPad } from './ref-pad.js';
 import { PadIdSchema } from './pads/index.js';
@@ -68,6 +68,9 @@ const base = {
     title: z.string().min(1).max(MANUAL_TITLE_MAX),
     /** the section is listed only while this holds (as a Reference section's `when`) */
     when: PackConditionSchema.optional(),
+    /** the section is left out until this holds, unless the spoiler level shows everything; unknown
+     * counts as unmet, as a title can be a spoiler (REFMAN-46) */
+    revealWhen: PackConditionSchema.optional(),
     /** Totals: `found` says "13 found" and never how many there are; `ofAll` says "13 of 28".
      * Absent: `found` (REFMAN-17) */
     totals: ManualTotalsSchema.optional(),
@@ -216,6 +219,15 @@ export function manualReachProblems(refs: ManualRefs): string[] {
               ]
             : []),
     ];
+}
+
+/** Whether a manual section's own `revealWhen` lets it be drawn: no `revealWhen`, or the level
+ * shows everything, or it is met. Unknown is unmet (REFMAN-46). */
+export function manualSectionRevealed(
+    section: { id: string; revealWhen?: Condition | undefined },
+    now: { result: ConditionResult; showsAll: boolean },
+): boolean {
+    return section.revealWhen === undefined || now.showsAll || now.result === 'met';
 }
 
 /** What `listedManualSections` needs of the web: which entries are shown now, how many actors. */
