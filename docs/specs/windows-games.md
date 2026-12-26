@@ -25,6 +25,11 @@ what waits is in italics, with why.
   `emulatorPrograms`), two entries for one build (by its build id, whatever the file name), an entry the pinned manifest doesn't list as a
   program build (or lists with game code beside it: a Unity program), or one that doesn't say `antiCheat: none`: an open handle can get a player
   banned. A change to the file takes `review-security`.
+- **WINGAME-21** An entry's build must be named `*.exe` in the pinned manifest (any letter case),
+  since the rule that an update's Allow never covers a Windows program (WINGAME-12) goes by that
+  name and nothing else checks it: a manifest that calls its Windows build "Ship of Harkinian
+  9.3.3" would be read with no first question. `windowsProgramProblems` refuses such an entry,
+  and a running GameSlate leaves it out and says so, as for the other problems (WINGAME-03).
 - **WINGAME-04** Refusals come in two steps, both before any right to read is asked for, with no
   prompt and no Allow. **By name**, from the process list, which opens nothing: the never-readable
   list, the emulators, the daemon's own pid; then only listed file names go on. **By path**, once
