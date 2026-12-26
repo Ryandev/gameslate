@@ -219,3 +219,12 @@
   reached (`walkthroughReach`) and every level draws its title, as it did under "Still ahead"; a
   veiled chapter that is not finished stays a "?" or counted there, as before. _(#626 item 2: a
   finished optional chapter sat under "Still ahead" with its tick)_
+- **MISSIONS-40** A mission that lists steps and has no `progress` counter of its own counts its
+  steps: its pill reads the steps done over the steps listed ("2/11"). The first step not done is
+  marked "Next" in the list, so a long quest says where it stands, but only once one of its steps
+  is done (the page has its own Next), and never at or after a step the game's state can't answer
+  (ITEMS-30: an unread step is not a "not done"). With any step unread, no steps count is drawn. A
+  mission with a `progress` counter keeps it (Stray Fairies 7/15), whatever its steps say; one with
+  neither draws no pill. With every step done, none is marked. A section's count (MISSIONS-19)
+  counts quests, as before, and is drawn in the section's title line, never in a quest's row.
+  _(#568 item 3; #655 item 3; #659 review)_

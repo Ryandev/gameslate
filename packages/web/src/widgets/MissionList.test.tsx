@@ -611,3 +611,130 @@ describe('MISSIONS-31: a timeline entry finished with more to get', () => {
         expect(draw('done').querySelector('.bomber-ask-btn')).toBeNull();
     });
 });
+
+describe('MISSIONS-40: a mission of many steps counts its steps and marks the next', () => {
+    const trade: CatalogueMission = {
+        id: 'trade',
+        title: 'Biggoron trade',
+        group: 'side',
+        done: { flag: 'trade_done' },
+        steps: ['a', 'b', 'c', 'd'].map(id => ({
+            id,
+            label: `Step ${id}`,
+            done: { flag: `trade_${id}` },
+        })),
+    };
+    const own = { ...trade, progress: { counter: 'trade', target: 15 } };
+    /* every flag is read: a step missing from `flags` is one the game can't answer */
+    const FLAGS = {
+        trade_done: false,
+        trade_a: false,
+        trade_b: false,
+        trade_c: false,
+        trade_d: false,
+    };
+    const draw = (
+        mission: CatalogueMission,
+        flags: Record<string, boolean>,
+        over: { section?: string } = {},
+    ) => {
+        const s = state({ flags: { ...FLAGS, ...flags }, counters: { trade: 7 } });
+        const m = over.section ? { ...mission, section: over.section } : mission;
+        const catalogue = packData({ missions: [m] }).catalogue;
+        return render(
+            <MissionList
+                missions={catalogue.missions}
+                group="side"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+    };
+    const pill = (c: HTMLElement) => c.querySelector('.goal-prog-pill')?.textContent;
+
+    it('reads the steps done over the steps listed where the mission has no counter of its own', () => {
+        expect(pill(draw(trade, { trade_a: true, trade_b: true }).container)).toBe('2/4');
+    });
+
+    it("keeps the mission's own progress counter where it has one, whatever its steps say", () => {
+        expect(pill(draw(own, { trade_a: true, trade_b: true }).container)).toBe('7/15');
+    });
+
+    it('marks the first step not done as Next, and only it, once one step is done', () => {
+        const { container } = draw(trade, { trade_a: true, trade_b: true });
+        const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
+        expect([...marked].map(li => li.textContent)).toEqual(['Step cNext']);
+    });
+
+    it('marks no step as Next while nothing is done yet (the page has one Next of its own)', () => {
+        const { container } = draw(trade, {});
+        expect(container.querySelector('[aria-current="step"]')).toBeNull();
+        expect(container.querySelector('.mission-step-next')).toBeNull();
+    });
+
+    it('a step the game cannot answer: no steps count, and no Next at or after it', () => {
+        /* step c is unread: b is done, d is not, and neither is a Next */
+        const s = state({
+            flags: { trade_done: false, trade_a: true, trade_b: true, trade_d: false },
+        });
+        const catalogue = packData({ missions: [trade] }).catalogue;
+        const { container } = render(
+            <MissionList
+                missions={catalogue.missions}
+                group="side"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+        expect(pill(container)).toBeUndefined();
+        expect(container.querySelector('.mission-step-next')).toBeNull();
+        expect(container.querySelectorAll('.mission-steps li.is-done')).toHaveLength(2);
+    });
+
+    it('a Next before the first unread step is kept, but the count is not drawn', () => {
+        const s = state({ flags: { trade_done: false, trade_a: true, trade_b: false } });
+        const catalogue = packData({ missions: [trade] }).catalogue;
+        const { container } = render(
+            <MissionList
+                missions={catalogue.missions}
+                group="side"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+        const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
+        expect([...marked].map(li => li.textContent)).toEqual(['Step bNext']);
+        expect(pill(container)).toBeUndefined();
+    });
+
+    it('marks no step when every step is done, and none can be a Next', () => {
+        const all = draw(trade, { trade_a: true, trade_b: true, trade_c: true, trade_d: true });
+        expect(all.container.querySelector('[aria-current="step"]')).toBeNull();
+    });
+
+    it('a section of several quests still draws its count', () => {
+        const s = state({ flags: FLAGS });
+        const two = [
+            { ...trade, section: 'Quests' },
+            { ...trade, id: 'other', title: 'Other', section: 'Quests' },
+        ];
+        const catalogue = packData({ missions: two }).catalogue;
+        const { container } = render(
+            <MissionList
+                missions={catalogue.missions}
+                group="side"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+        expect(container.querySelector('.sec-kicker')?.textContent).toContain('0/2');
+    });
+});

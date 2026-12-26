@@ -430,7 +430,11 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   was a white slab. Take its colour and alpha from the list's own combiner, and measure every room for
   near-white or one flat colour: 159 of 240 pictures had the fault and one was noticed. Test the same
   surface in every renderer with a texel that isn't white: white hid each combiner mistake in Tilt
-  (2026-12-26).
+  (2026-12-26). Keep water painted: seen through, a pond is its bed. Tell it by the scene's own water
+  boxes and a texture with no clear texels, since a path beside a pond lies at its height too.
+- **List every texture a drawing rule catches, on one sheet, before the maps are built.** A look at only
+  the maps that changed by a twentieth passed a white path across the first village, under 1% of its
+  picture; the sheet showed it at once, beside a carpet and lamp glare (2026-12-26).
 - **Split a sloping edge into short lines, one above the other.** The app draws a line whole when any
   of it is near the player, so a hillside's edge crossed the map from its foot (2026-12-26).
 - **Try a better way to measure a height on both its uses before keeping it:** "by the floor's area"

@@ -354,6 +354,21 @@ describe('InventoryLayouts', () => {
             expect(onAsk).toHaveBeenCalledExactlyOnceWith(asked);
         });
 
+        it('ITEMS-81: a grid that says count: false has no total, its slots drawn as they are', () => {
+            const counted = renderLayouts(pouch, {}, ['sword']);
+            expect(counted.text()).toMatch(/\d\/\d/);
+            const held = {
+                ...pouch,
+                inventoryLayouts: [{ ...pouchGrid, count: false as const }],
+            };
+            const r = renderLayouts(held, {}, ['sword']);
+            expect(r.text()).not.toMatch(/\d\/\d/);
+            expect(r.container.querySelectorAll('.mm-mask-slot')).toHaveLength(2);
+            expect(r.container.querySelectorAll('.mm-mask-slot.is-missing')).toHaveLength(
+                counted.container.querySelectorAll('.mm-mask-slot.is-missing').length,
+            );
+        });
+
         it('ITEMS-19: a pick-one grid has no count, draws the others plain, and marks the one chosen', () => {
             const tee = {
                 ...pouch,
