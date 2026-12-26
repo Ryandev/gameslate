@@ -43,6 +43,8 @@ export interface MapOptions {
     showFloorExits?: boolean;
     /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
     showPlaceNames?: boolean;
+    /** the second ring and "Next: <name>" label on the pin NEXT names (MAP-388, MAP-394; absent: on) */
+    showNextMark?: boolean;
     /** Pins group into count bubbles below this zoom (1: never). */
     groupPinsBelowZoom: number;
     /** The player's choice per pin category, keyed `<gameId>:<categoryId>` (absent: the pack's default). */
@@ -115,6 +117,8 @@ export interface MapPanelProps {
     givesHealth: boolean;
     /** the pack's catalogue, to resolve a floor's `revealWhen` as a counter's is (SPOILERS-40) */
     catalogue?: Catalogue;
+    /** the pin Missions' NEXT names on the place shown (`nextPinId`, MAP-388); none: nothing to mark */
+    nextPinId?: string | null;
     manualDoneForGame: Set<string>;
     /** the game pack's pin rules (status + presence); empty for games without a pack */
     pinRules: readonly PinRule[];

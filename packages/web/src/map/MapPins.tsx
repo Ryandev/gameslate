@@ -7,6 +7,7 @@ import { barFill } from './enemyHealth.js';
 import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
+import { NEXT_PIN_CLASS, nextLabel, type NextPin } from './next-pin.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
 
@@ -66,12 +67,13 @@ function pinButtonClasses(
         fought?: readonly string[];
         isSpotlighted: boolean;
         isOpen?: boolean;
+        next?: NextPin;
         glyph?: { role: PinRole } | null;
     },
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}`;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`;
 }
 
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
@@ -86,6 +88,8 @@ export function MapPinButton(props: {
     isSpotlighted: boolean;
     /** the pin whose card is open: its own ring, not the spotlight's (MAP-372) */
     isOpen?: boolean;
+    /** the pin NEXT names (MAP-388): ringed, and labelled "Next: <name>" */
+    next?: NextPin;
     done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
@@ -126,7 +130,9 @@ export function MapPinButton(props: {
             ) : (
                 <span className="landmark-dot">{tick}</span>
             )}
-            <span className="landmark-tag">{props.label}</span>
+            <span className="landmark-tag">
+                {props.next ? nextLabel(props.label, props.next) : props.label}
+            </span>
         </button>
     );
 }

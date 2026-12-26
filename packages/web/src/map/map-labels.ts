@@ -7,6 +7,7 @@
 import { guard } from '@gameslate/sdk';
 import { labelBox, overlaps, type Box } from './label-box.js';
 import { layoutTags } from './floor-tag-layout.js';
+import { NEXT_PIN_CLASS } from './next-pin.js';
 
 export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
 
@@ -150,6 +151,7 @@ const isShown = (el: Element) => el.getClientRects().length > 0;
  */
 export function labelPriority(pin: HTMLElement): number {
     const done = pin.classList.contains('is-done');
+    if (pin.classList.contains(NEXT_PIN_CLASS)) return -1;
     if (pin.classList.contains('is-spotlight')) return 0;
     if (pin.classList.contains('is-live-boss')) return 1;
     if (pin.classList.contains('role-boss') && !done) return 1;
@@ -170,6 +172,35 @@ function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[]
 function playerBoxes(viewport: HTMLElement): Box[] {
     const player = viewport.querySelector<HTMLElement>('.player-pin');
     return player && player.style.opacity !== '0' && isShown(player) ? [boxOf(player)] : [];
+}
+
+/* MAP-389: the label of the pin NEXT names is placed before the place names and every other label,
+ * which then keep clear of it, and is never hidden: with no side clear of the pins it takes the first
+ * side inside the map, else the right. Returns the boxes it took. */
+function arrangeNextLabels(
+    pins: readonly HTMLElement[],
+    obstacles: readonly Box[],
+    bounds: Box,
+): Box[] {
+    const labels = pins.flatMap(pin => {
+        const tag = pin.querySelector('.landmark-tag');
+        if (!pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
+        const { width, height } = boxOf(tag);
+        return [{ anchor: boxOf(pin), width, height, pin }];
+    });
+    const clear = placeLabels(labels, obstacles, bounds);
+    const crowded = placeLabels(
+        clear.flatMap(c => (c.side === 'hidden' ? [c.label] : [])),
+        [],
+        bounds,
+    );
+    return clear.map(({ label, side }) => {
+        const chosen =
+            side !== 'hidden' ? side : (crowded.find(c => c.label === label)?.side ?? 'hidden');
+        const kept = chosen === 'hidden' ? 'right' : chosen;
+        label.pin.dataset.labelSide = kept;
+        return labelBox(label.anchor, label, kept);
+    });
 }
 
 /* Places the names (`.map-place-name`, a point holding its text) in the order drawn: each one's
@@ -248,7 +279,8 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     const pins = [...viewport.querySelectorAll<HTMLElement>('.map-landmark')];
     const markers = markerBoxes(pins, viewport);
     const player = playerBoxes(viewport);
-    const names = arrangePlaceNames(viewport, markers, player);
+    const next = arrangeNextLabels(pins, [...markers, ...player], boxOf(viewport));
+    const names = arrangePlaceNames(viewport, [...markers, ...next], player);
     /* partner tags (COOP-07) choose first, after the floor tags: each is the legend of a mark the player must tell apart */
     const partners = [...viewport.querySelectorAll<HTMLElement>('.partner-pin')].flatMap(pin => {
         const mark = pin.querySelector('.partner-mark');
@@ -261,12 +293,12 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     const ordered = [...pins].reverse().sort((a, b) => labelPriority(a) - labelPriority(b));
     const labels = ordered.flatMap(pin => {
         const tag = pin.querySelector('.landmark-tag');
-        if (!tag || !isShown(tag)) return [];
+        if (pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
         const { width, height } = boxOf(tag);
         return [{ anchor: boxOf(pin), width, height, pin }];
     });
-    const tagBoxes = arrangeFloorTags(viewport, [...markers, ...player, ...names]);
-    const obstacles = [...markers, ...player, ...names, ...tagBoxes];
+    const tagBoxes = arrangeFloorTags(viewport, [...markers, ...player, ...names, ...next]);
+    const obstacles = [...markers, ...player, ...names, ...next, ...tagBoxes];
     const bounds = boxOf(viewport);
     const first = placeLabels([...partners, ...labels], obstacles, bounds);
     for (const { label, side } of first) {

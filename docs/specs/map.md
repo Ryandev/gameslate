@@ -1128,3 +1128,34 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin whose name the level lets show has a card (a "?" pin opens none: SPOILERS-12, so no note
   names a boss the level holds back), and a pin of another category gets no note, as before.
   _(#568 item 9: "how do I beat it" is asked before going in)_
+- **MAP-388** The pin of the step NEXT shows (Missions' Next card: the walkthrough's `findNextStep`)
+  is marked on the Map by a second ring round the pin's own, in the accent colour, with the pin's
+  picture untouched (`is-next-pin`, drawn by `NEXT_PIN_CLASS` in `MapPins.tsx` and its rule in the
+  stylesheet: the one place the mark is drawn). A boss keeps its red ring inside it. The mark adds
+  no tag, arrow or other element, and its glow stays within a few pixels of the ring so it doesn't
+  spread over the marks beside it. _(#635, decided by the maintainer 2026-12-26: "double stroke
+  keeps your info without overloading the page")_
+- **MAP-389** The marked pin's name label reads "Next: <the name the pin has>", in the accent
+  colour (`nextLabel`). It is never hidden for want of room: the label pass places it before every
+  other pin label, and before the place names, which move round it or give way; no place name lies
+  over it. _(#635)_
+- **MAP-390** The marked pin is never drawn inside a number (a group's count bubble), at any zoom or
+  grouping setting: it stays out of every group, and a bubble that would cover it is drawn clear
+  of it, as one is of a secret or a key (`layoutLandmarks`). _(#635)_
+- **MAP-391** The mark is the same on every floor of the place the step is in: the pin is marked
+  on the Whole map as on the Local map, on whichever floors draw it. A step whose `locationId` (or
+  its chapter's) names another place than the one the Map shows marks nothing there; shown on its
+  own place's map (ITEMS-76), it is marked. Nothing draws a way to it (#315). _(#635)_
+- **MAP-392** The mark says no more than NEXT does. Nothing is marked while NEXT shows nothing (no
+  walkthrough, a shuffled or unknown run, every step done, no game state), nor when the level holds
+  the step back (its title is masked or withheld: the step's own words keep the place back). A pin
+  the level draws as "?" is marked with the label "Next" alone; a pin the level leaves out is not
+  drawn, so not marked. _(#635, SPOILERS-10, SPOILERS-12)_
+- **MAP-393** A step with no `pinId`, or one that names no pin of the place's map, marks nothing.
+  _(#635)_
+- **MAP-394** Map Options has a switch, "Mark where Next is" (under the Map view rows), on for a
+  device that never saved it, saved per device as the other switches are; off, nothing is marked
+  and the pin is placed as any other. The mark can't be taken for the ring of a tapped pin
+  (MAP-372: solid white, dark edge) or a boss's red ring: it is the accent colour's, drawn as a
+  second ring outside either, and `tools/ui-check-next-mark.mjs` draws all three on one map at 390
+  and 1180 px and checks that. _(#635)_

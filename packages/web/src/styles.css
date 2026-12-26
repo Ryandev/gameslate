@@ -2004,6 +2004,37 @@ select {
     box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
 }
 
+/* The pin NEXT names (MAP-388): a second ring outside the pin's own, the accent's, with a thin dark
+ * edge and a small glow (a few pixels, so it doesn't spread over the marks beside it). It lies
+ * outside the open pin's white ring (MAP-372, 7 px out) and a boss's red one (the token's own),
+ * so all three can be on one pin. The pin's picture is untouched; this is the only rule that draws
+ * the mark (`NEXT_PIN_CLASS`, map/next-pin.ts). */
+.map-landmark.is-next-pin {
+    z-index: 5;
+}
+
+.map-landmark.is-next-pin::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    box-shadow:
+        0 0 0 1px rgba(24, 23, 21, 0.55),
+        0 0 5px 1px color-mix(in srgb, var(--accent) 60%, transparent);
+    pointer-events: none;
+}
+
+/* "Next: <name>" in the accent, shown at every zoom (the pin's name never waits for one) and
+ * placed before every other label (map-labels.ts) */
+.map-landmark.is-next-pin .landmark-tag {
+    display: block !important;
+    visibility: visible !important;
+    font-weight: 700;
+    border-color: var(--accent);
+    color: color-mix(in srgb, var(--accent) 55%, var(--ink-strong));
+}
+
 .map-landmark.is-spotlight .landmark-dot {
     width: 13px;
     height: 13px;
