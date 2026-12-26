@@ -237,3 +237,100 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
         );
     });
 });
+
+describe('REMOTE-22: a merge of main brings in pins main already has checked', () => {
+    const env = {
+        ...outsideGit,
+        GIT_AUTHOR_NAME: 't',
+        GIT_AUTHOR_EMAIL: 't@t',
+        GIT_COMMITTER_NAME: 't',
+        GIT_COMMITTER_EMAIL: 't@t',
+    };
+    /* a side branch that pinned 0.8.7, the first branch one commit on, and the side merged in;
+     * `inMain`: origin/main is the side's tip (the side is main), else the first branch's tip */
+    function merging(mainPins: string | null, inMain: boolean | null = true) {
+        const r = repo('0.8.6');
+        const run = (...args: string[]) => {
+            try {
+                return execFileSync('git', ['-C', r.dir, ...args], { env, encoding: 'utf8' });
+            } catch (e) {
+                return String(e);
+            }
+        };
+        const home = run('rev-parse', '--abbrev-ref', 'HEAD').trim();
+        run('checkout', '-q', '-b', 'side');
+        r.pin('0.8.7');
+        run('commit', '-qm', 'side pin');
+        const sideTip = run('rev-parse', 'HEAD').trim();
+        run('checkout', '-q', home);
+        if (mainPins) {
+            r.pin(mainPins);
+            run('commit', '-qm', 'main pin');
+        } else {
+            fs.writeFileSync(path.join(r.dir, 'other.txt'), 'x\n');
+            run('add', 'other.txt');
+            run('commit', '-qm', 'main other');
+        }
+        if (inMain !== null)
+            run(
+                'update-ref',
+                'refs/remotes/origin/main',
+                inMain ? sideTip : run('rev-parse', 'HEAD').trim(),
+            );
+        run('merge', '--no-ff', '--no-commit', 'side');
+        return { ...r, run };
+    }
+    const NOT_DEMOED = /plugins.lock.json is staged, but yarn ui:demo has not passed/;
+
+    it('(a) passes a merge of main: the lock holds only pins origin/main has', () => {
+        const m = merging(null);
+        expect(fs.existsSync(path.join(m.dir, '.git', 'MERGE_HEAD'))).toBe(true);
+        expect(m.run('diff', '--cached', '--name-only')).toContain('plugins.lock.json');
+        expect(m.staged()).toBeNull();
+    });
+
+    it('(b) refuses a merged lock with a pin origin/main does not have', () => {
+        const m = merging('0.8.8');
+        m.writeLock('0.8.9');
+        m.writeCopy('0.8.9');
+        m.writeIndex('0.8.9');
+        m.run('add', 'plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json', INDEX);
+        expect(m.staged()).toMatch(NOT_DEMOED);
+    });
+
+    it('(c) refuses a changed lock outside a merge, as before', () => {
+        const r = repo('0.8.6');
+        r.pin('0.8.7');
+        expect(fs.existsSync(path.join(r.dir, '.git', 'MERGE_HEAD'))).toBe(false);
+        expect(r.staged()).toMatch(NOT_DEMOED);
+    });
+
+    it("(d) passes a merge whose lock is the first side's own, as before", () => {
+        const m = merging(null);
+        m.run('checkout', '-q', 'HEAD', '--', 'plugins.lock.json');
+        expect(m.run('diff', '--cached', '--name-only')).not.toContain('plugins.lock.json');
+        expect(m.staged()).toBeNull();
+    });
+
+    it('(e) refuses a merge of a branch that is not main: its pin is not in origin/main', () => {
+        expect(merging(null, false).staged()).toMatch(NOT_DEMOED);
+    });
+
+    it('(f) refuses it all the same with no origin/main to ask', () => {
+        expect(merging(null, null).staged()).toMatch(NOT_DEMOED);
+    });
+
+    it("(g) a merge of main that leaves the first side's manifest copy is refused, naming it", () => {
+        const m = merging(null);
+        m.run('checkout', '-q', 'HEAD', '--', 'tests/fixtures/plugin-manifests/soh.json');
+        expect(m.staged()).toMatch(
+            /manifest copies aren't: soh 0.8.7 \(its staged manifest copy is 0.8.6\)/,
+        );
+    });
+
+    it("(h) a merge of main that leaves the first side's known-plugins index is refused, naming it", () => {
+        const m = merging(null);
+        m.run('checkout', '-q', 'HEAD', '--', INDEX);
+        expect(m.staged()).toMatch(/staged without the index its pins make/);
+    });
+});
