@@ -87,16 +87,17 @@ import { SpoilersProvider } from './packages/web/src/widgets/Spoilers.tsx';
 import { buildSpoilerScope } from './packages/web/src/spoilers/spoiler-scope.ts';
 
 const PICS = ${JSON.stringify(PICTURES)};
-/* light and dark pictures; the first four are seen (a tick), the last two are not tracked */
+/* light and dark pictures; the first four are seen (a tick), Owl is tracked and not yet seen (the ring), the last two are not tracked (the unknown mark) */
 const NOTES = {
     ant: { name: 'Ant', hp: 3, picture: 'light', seenWhen: { flag: 'ant' } },
     bee: { name: 'Bee', hp: 3, picture: 'dark', seenWhen: { flag: 'bee' } },
     merman: { name: 'Merman', hp: 3, picture: 'light', seenWhen: { flag: 'merman' } },
     imp: { name: 'Long Named Imp', hp: 3, picture: 'dark', seenWhen: { flag: 'imp' } },
+    owl: { name: 'Owl', hp: 3, picture: 'light', seenWhen: { flag: 'owl' } },
     cat: { name: 'Cat', hp: 3, picture: 'light' },
     dog: { name: 'Dog', hp: 3, picture: 'dark' },
 };
-const state = { flags: { ant: true, bee: true, merman: true, imp: true } };
+const state = { flags: { ant: true, bee: true, merman: true, imp: true, owl: false } };
 window.mount = () => {
     const scope = buildSpoilerScope({ level: 'all', reveals: [], catalogue: undefined, state: null, manifest: null, visited: new Set(), here: undefined });
     document.body.innerHTML = '<div id="root" style="padding:12px"></div>';
@@ -159,7 +160,7 @@ const alphaOf = rgb => {
 };
 
 function judge(win, tiles, ok) {
-    ok(tiles.length === 6, `${win.name}: ${tiles.length} tiles drawn, wanted 6`);
+    ok(tiles.length === 7, `${win.name}: ${tiles.length} tiles drawn, wanted 7`);
     for (const t of tiles) {
         const { mark, tile, name } = t;
         if (!mark || !name) {
@@ -195,7 +196,12 @@ function judge(win, tiles, ok) {
             win.scale === 1 ? full.mark.width >= 20 : full.mark.width < 20,
             `${win.name}: the tick is ${full.mark.width}px wide, wanted ${win.scale === 1 ? 'full size (22)' : 'small'}`,
         );
-    /* a fill of its own, so it reads over a light picture and a dark one */
+    /* a fill of its own, so it reads over a light picture and a dark one: the tick, the not-done
+     * ring and the unknown mark alike */
+    ok(
+        tiles.some(t => t.kind?.includes('is-not_done')),
+        `${win.name}: no not-done ring was drawn, so the ring's fill is not measured`,
+    );
     for (const t of tiles)
         ok(
             alphaOf(t.fill) === 1,

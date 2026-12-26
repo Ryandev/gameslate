@@ -6232,7 +6232,9 @@ select {
     top: 8px;
     right: 8px;
 }
-/* a ring with no fill of its own gets the page's, so it reads over a light picture too */
+/* a ring with no fill of its own (the not-done ring, the unknown mark) gets the page's, so it
+ * reads over a light picture too */
+.actor-tile-label .guide-mark.is-not_done,
 .actor-tile-label .unknown-mark {
     background: var(--surface);
     border-radius: 50%;

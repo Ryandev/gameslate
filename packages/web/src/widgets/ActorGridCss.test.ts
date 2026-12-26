@@ -43,8 +43,10 @@ describe('the enemy grid’s stylesheet', () => {
         expect(mark).not.toContain('scale');
     });
 
-    it('QUEST-93: the unknown mark has a fill of its own, to read over a light picture', () => {
-        const own = css.indexOf('\n.actor-tile-label .unknown-mark {\n    background');
+    it('QUEST-93: the not-done ring and the unknown mark have a fill of their own, to read over a light picture', () => {
+        const own = css.indexOf(
+            '\n.actor-tile-label .guide-mark.is-not_done,\n.actor-tile-label .unknown-mark {\n    background',
+        );
         expect(own).toBeGreaterThan(0);
         expect(css.slice(own, css.indexOf('}', own))).toContain('background: var(--surface)');
     });
