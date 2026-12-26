@@ -360,17 +360,21 @@ export function runProcessAttach(
     attach: Pick<ProcessAttach, 'tick' | 'close'>,
     intervalMs: number,
     log: (line: string) => void = line => console.error(line),
+    what: { said: string; label: string } = {
+        said: "the emulator's memory",
+        label: 'emulator memory read',
+    },
 ): () => void {
     /* the same failure recurs at every look: said once, and again only when it changes */
     let last: string | null = null;
     const timer = setInterval(() => {
         try {
-            daemonLoop.run('emulator memory read', () => attach.tick());
+            daemonLoop.run(what.label, () => attach.tick());
             last = null;
         } catch (e) {
             /* Reported: any failure of the whole tick (a memory read, or a bug in it) is logged once
              * per distinct message; the next tick tries again */
-            const line = `Reading the emulator's memory: ${messageOf(e)}`;
+            const line = `Reading ${what.said}: ${messageOf(e)}`;
             if (line !== last) log(line);
             last = line;
         }

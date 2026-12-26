@@ -19,6 +19,8 @@ import {
     type NetcmdSettings,
 } from './netcmd-attach.js';
 import type { ProblemLog } from '../problems/problem-log.js';
+import { osPrograms } from './program-access.js';
+import { ProgramAttach } from './program-attach.js';
 import { ProcessAttach, osEmulators, runProcessAttach } from './process-attach.js';
 import type { GameSlateDaemon } from '../server.js';
 
@@ -174,6 +176,25 @@ function newProcessAttach(
     };
 }
 
+/* A listed PC game's memory, read only after the player's yes for that run (docs/specs/windows-games.md):
+ * none on a system that has no such reader. */
+function newProgramAttach(daemon: GameSlateDaemon, deps: ReaderDeps, os: Os): OwnReader[] {
+    const access = osPrograms(os, () => ({ pc: deps.pc(), ownNode: process.execPath }));
+    if (access === null) return [];
+    const attach = new ProgramAttach(daemon, daemon.consent, [], {
+        access,
+        ownPid: process.pid,
+        log: deps.log,
+    });
+    daemon.onUnread(gameId => attach.unread(gameId));
+    const stop = runProcessAttach(attach, DIRECT_POLL_MS, undefined, {
+        said: "a PC game's memory",
+        label: 'PC game memory read',
+    });
+    deps.log("  Reading a listed PC game's memory, once it is allowed");
+    return [{ setPlugins: sources => attach.setPlugins(sources), stop }];
+}
+
 /** How the daemon reads the named disc's game on a system (WINMEM-12). */
 export function ownReaderFor(os: Os): 'process-memory' | 'network-commands' {
     return os.ownReader;
@@ -211,7 +232,10 @@ export function startOwnReaders(daemon: GameSlateDaemon, deps: ReaderDeps, os: O
             const discs = named
                 ? namedDiscSource(named)
                 : searchedDiscSource(deps, new DiscSearch({ platforms: PLATFORMS, log: deps.log }));
-            return [newProcessAttach(daemon, discs, deps, os)];
+            return [
+                newProcessAttach(daemon, discs, deps, os),
+                ...newProgramAttach(daemon, deps, os),
+            ];
         }
         case 'network-commands': {
             const settings = netcmdSettings(process.env);

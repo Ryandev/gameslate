@@ -84,6 +84,7 @@ export class GameSlateDaemon {
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
+    private unreadListener: ((gameId: string) => void) | null = null;
     private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
     private keptUnder: KeptUnder = { notKept: 'no game has streamed' };
     private registry: ReadonlyMap<string, string> = new Map();
@@ -191,6 +192,12 @@ export class GameSlateDaemon {
         this.wrapperListener = fn;
     }
 
+    /** Told when the consent desk takes a game's answer away, in that step (WINGAME-08): a reader
+     * that holds a handle on the program closes it then, not at its next sample. */
+    onUnread(fn: ((gameId: string) => void) | null): void {
+        this.unreadListener = fn;
+    }
+
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
         this.bridgeStateEnricher = fn;
     }
@@ -202,7 +209,10 @@ export class GameSlateDaemon {
             control: () => this.pluginControl,
             say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
             reading: this.readingNow,
-            unread: gameId => this.endLiveSession(gameId),
+            unread: gameId => {
+                this.endLiveSession(gameId);
+                this.unreadListener?.(gameId);
+            },
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);

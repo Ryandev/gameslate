@@ -12,6 +12,8 @@ const IDENTIFICATION = [
     'packages/daemon/src/attach/windows-program-gate.ts',
     'packages/daemon/src/attach/windows-program-identity.ts',
     'packages/daemon/src/attach/windows-game-open.ts',
+    'packages/daemon/src/attach/program-attach.ts',
+    'packages/daemon/src/attach/program-access.ts',
     'packages/daemon/src/attach/windows-programs.ts',
 ];
 const FORBIDDEN = [

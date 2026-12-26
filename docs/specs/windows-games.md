@@ -110,5 +110,10 @@ what waits is in italics, with why.
   gets an empty one, and the OS isn't asked for it (it can't be had from a process opened only
   for reading).
 
-- _WINGAME-08 (not built: the next commit of #719) Stopping: the handle and session close
-  in the step that takes the answer away, and the answer is checked before every sample._
+- **WINGAME-08** Stopping: the desk is asked for the exact run (`mayReadRun`) before every sample,
+  and when it takes the answer away (Forget, Never, Block, a pause for an update) the plugin's
+  session and the read handle close in that step (the daemon tells the reader through
+  `onUnread`), not at the next sample. A plugin switched off closes them too. The identification's
+  handle stays until the program leaves, so its process id can't be used again meanwhile. The
+  reader runs only on Windows, one run at a time; on Linux a PC game is read through the launch
+  wrapper.
