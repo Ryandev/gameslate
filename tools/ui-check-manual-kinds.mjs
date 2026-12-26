@@ -1,8 +1,20 @@
 /* The checks of tools/ui-check-manual.mjs that belong to one page kind. */
 
+/** REFMAN-48, REFMAN-50: a note's size and colour, and the Castle row's words on a phone. */
+function notesAndWords({ m, save, where, width }, ok) {
+    ok(m.note?.size === '15px', `REFMAN-48: ${where}: a note is ${m.note?.size}, not 15px`);
+    ok(m.note?.color === 'rgb(42, 35, 22)', `REFMAN-48: ${where}: a note is ${m.note?.color}`);
+    if (save === 'full' && width < 600)
+        ok(
+            m.openWords && m.openWords.w <= 1 && m.openWords.titleH < 30,
+            `REFMAN-50: ${where}: "Open to you" is drawn beside the title (${m.openWords?.w} px, title ${m.openWords?.titleH} px)`,
+        );
+}
+
 /** The checks that are one kind's own: its cards, what is held back, what it never names. */
 const KIND_CHECKS = {
-    obstacles({ m, save, where }, ok) {
+    obstacles({ m, save, where, width }, ok) {
+        notesAndWords({ m, save, where, width }, ok);
         ok(m.obstacles === 4, `REFMAN-34: ${where} has ${m.obstacles} cards, not 4`);
         ok(
             m.obstaclesHeld === (save === 'new' ? 1 : 0),
@@ -37,6 +49,12 @@ const KIND_CHECKS = {
             `REFMAN-33: ${where} names a held-back enemy`,
         );
     },
+    story({ m, where }, ok) {
+        ok(
+            m.note && m.note.size === m.note.paragraph,
+            `REFMAN-48: ${where}: a note is ${m.note?.size}, the paragraph ${m.note?.paragraph}`,
+        );
+    },
     people({ m, save, where }, ok) {
         ok(m.cards === 2, `REFMAN-28: ${where} has ${m.cards} cards, not 2`);
         ok(
@@ -50,6 +68,10 @@ const KIND_CHECKS = {
         );
     },
     controls({ m, save, where, width }, ok) {
+        ok(
+            m.arrow && m.arrow.content !== 'none' && m.arrow.closed !== m.arrow.open,
+            `REFMAN-49: ${where}: the folded card has no indicator that turns when open`,
+        );
         ok(m.ctl === 2, `REFMAN-29: ${where} has ${m.ctl} text cards under the pad, not 2`);
         ok(
             m.ctlHeld === (save === 'new' ? 1 : 0),

@@ -544,3 +544,51 @@ details.ctl-card > :not(summary) {
     margin: 0;
     padding: 0 12px 10px;
 }
+
+/* notes are as readable as the page: 15 px in the ink, and the paragraph's own size on Story (REFMAN-48) */
+.ref-page .mm-song-effect {
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--paper-ink);
+}
+
+.ref-page .ref-note .mm-song-effect {
+    font-size: inherit;
+}
+
+/* a folded card says it opens: an arrow at the right that turns (REFMAN-49) */
+details.ctl-card > summary {
+    list-style: none;
+}
+
+details.ctl-card > summary::-webkit-details-marker {
+    display: none;
+}
+
+details.ctl-card > summary::after {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: 0 4px 0 auto;
+    border-right: 2px solid var(--paper-muted);
+    border-bottom: 2px solid var(--paper-muted);
+    transform: rotate(45deg);
+    transition: transform 0.15s;
+}
+
+details.ctl-card[open] > summary::after {
+    transform: rotate(225deg);
+}
+
+/* "Open to you" is the tick alone on a phone, its words kept for a screen reader (REFMAN-50) */
+@media (max-width: 600px) {
+    .obstacle-card .open-words {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

@@ -1,7 +1,6 @@
 import type { EvaluationContext, GameState, ManualSection, ReferenceEntry } from '@gameslate/sdk';
 import { evaluate, spoilerKey } from '@gameslate/sdk';
 import { EntryDetails } from '../widgets/EntryDetails.js';
-import { DoneMark } from '../widgets/GuideBits.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
 import { padNeedName } from '../pad/padSpoilers.js';
@@ -62,8 +61,10 @@ export function ObstaclesPage({
                                 <h4 className="ref-note-title">{entry.title}</h4>
                                 {isOpenToYou(entry, state, ctx) && (
                                     <span className="move-cast">
-                                        <DoneMark label="Open to you" />
-                                        Open to you
+                                        <span className="guide-mark is-done" aria-hidden="true">
+                                            ✓
+                                        </span>
+                                        <span className="open-words">Open to you</span>
                                     </span>
                                 )}
                             </div>

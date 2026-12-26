@@ -1,0 +1,1 @@
+- **NEXT** (REFMAN-47, #540): the pack check reads a manual section's own `when` and `revealWhen` like any other condition: an unknown item or counter in either is a problem naming the section and the key (`conditionSites`).

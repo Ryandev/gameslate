@@ -90,3 +90,24 @@ describe('REFMAN-46: a manual section may hold itself back with revealWhen', () 
             expect(manualSectionRevealed(story, { result: 'unmet', showsAll })).toBe(true);
     });
 });
+
+describe('REFMAN-47: a manual section’s when and revealWhen are checked like any condition', () => {
+    const lore = { ...full, reference: [sec('lore')] };
+    const problemsOf = (extra: object) =>
+        checkCatalogue({ ...lore, manual: { sections: [{ ...story, ...extra }] } });
+
+    it.each(['when', 'revealWhen'])('an unknown item in %s is a problem naming it', key => {
+        expect(problemsOf({ [key]: { has: 'nope' } })).toEqual([
+            `manual section story.${key}: unknown item "nope"`,
+        ]);
+    });
+    it.each(['when', 'revealWhen'])('an unknown counter in %s is a problem naming it', key => {
+        expect(problemsOf({ [key]: { counter: 'nope', gte: 1 } })).toEqual([
+            `manual section story.${key}: unknown counter "nope"`,
+        ]);
+    });
+    it('a known flag, and a section with neither, are fine', () => {
+        expect(problemsOf({ when: { flag: 'seen' }, revealWhen: { flag: 'seen' } })).toEqual([]);
+        expect(problemsOf({})).toEqual([]);
+    });
+});

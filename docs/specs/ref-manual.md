@@ -170,3 +170,15 @@ bar; each kind is its own small component, registered by `kind`.
   until it holds the section is left out of the bar and drawn nowhere, its title too, unless the
   spoiler level shows everything. Unknown (the game's state not read) counts as unmet, as a title can
   be a spoiler. `manualSectionRevealed` says which; the web's `offeredSections` applies it. _(#540)_
+- **REFMAN-47** A manual section's own `when` and `revealWhen` are read like any condition in the
+  catalogue (`conditionSites`): an unknown item or counter in either is a catalogue problem naming
+  the section and the key. _(#540)_
+- **REFMAN-48** A note on a page is as readable as the page: 15 px in the paper's ink (the page's
+  own 16 px on Story, as the paragraph above it), not the 11.5 px of Ref's stacked list. Checked in
+  the browser. _(#540)_
+- **REFMAN-49** A folded card on Controls says it opens: an arrow at its right that turns when it is
+  open. It is decorative: the whole card still answers a tap (REFMAN-45) and the summary's name is
+  the title. Checked in the browser. _(#540)_
+- **REFMAN-50** "Open to you" on Castle is the tick alone on a phone, so it does not squeeze the
+  title; its words are kept for a screen reader (visually hidden), and are shown beside the tick from
+  601 px. Checked in the browser at 390 px. _(#540)_

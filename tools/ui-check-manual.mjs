@@ -19,6 +19,7 @@ import { build } from 'vite';
 import { chromium } from 'playwright';
 import { contrast, luminance } from './css-colour.mjs';
 import { kindChecks } from './ui-check-manual-kinds.mjs';
+import { noteMetrics, pageMetrics } from './ui-check-manual-metrics.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HARNESS = path.join(ROOT, 'tools/manual-harness');
@@ -182,71 +183,8 @@ const WAIT = {
     moves: '.move-card',
     bestiary: '.actor-tile',
     obstacles: '.obstacle-card',
+    story: '.ref-note',
 };
-
-/** What a page of the manual measures, run in the browser. */
-function pageMetrics() {
-    const pageEl = document.querySelector('.ref-page');
-    const fig = pageEl.querySelector('.pad-figure')?.getBoundingClientRect();
-    const box = pageEl.getBoundingClientRect();
-    return {
-        overflowX: document.documentElement.scrollWidth - window.innerWidth,
-        figureFits: fig ? fig.left >= box.left - 1 && fig.right <= box.right + 1 : true,
-        cards: pageEl.querySelectorAll('.person-card').length,
-        marks: [...pageEl.querySelectorAll('.screen-mark')].map(m => {
-            const r = m.getBoundingClientRect();
-            const f = pageEl.querySelector('.screen-picture').getBoundingClientRect();
-            return r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1;
-        }),
-        pictureShape: (() => {
-            const r = pageEl.querySelector('.screen-picture')?.getBoundingClientRect();
-            return r ? r.width / r.height : 0;
-        })(),
-        unnumbered: pageEl.querySelectorAll('.screen-callout.is-unplaced').length,
-        moves: pageEl.querySelectorAll('.move-card').length,
-        movesHeld: pageEl.querySelectorAll('.move-card.is-held').length,
-        obstacles: pageEl.querySelectorAll('.obstacle-card').length,
-        obstaclesHeld: pageEl.querySelectorAll('.obstacle-card.is-held').length,
-        open: pageEl.querySelectorAll('.obstacle-card .move-cast').length,
-        ctl: pageEl.querySelectorAll('.ctl-card').length,
-        ctlHeld: pageEl.querySelectorAll('.ctl-card.is-held').length,
-        lines: pageEl.querySelectorAll('.pad-figure [data-line]').length,
-        pageWidth: pageEl.clientWidth,
-        names: [...pageEl.querySelectorAll('.actor-tile-name')]
-            .filter(n => !/\s/.test(n.textContent))
-            .map(n => {
-                const range = document.createRange();
-                range.selectNodeContents(n);
-                return { word: n.textContent, lines: range.getClientRects().length };
-            }),
-        chip: (() => {
-            const c = pageEl.querySelector('.actor-chip[aria-pressed="true"]');
-            return c ? window.getComputedStyle(c).backgroundColor : null;
-        })(),
-        lede: (() => {
-            const l = pageEl.querySelector('.ref-lede');
-            return l ? window.getComputedStyle(l).fontStyle : null;
-        })(),
-        touch: [...pageEl.querySelectorAll('.reveal-btn, .guide-act, .ctl-card summary')].map(t => {
-            const r = t.getBoundingClientRect();
-            const card = t.matches('summary')
-                ? t.closest('.ctl-card')?.getBoundingClientRect()
-                : null;
-            return {
-                what: t.className || t.tagName,
-                h: Math.round(r.height),
-                fills: card ? r.width >= card.width - 2 : true,
-            };
-        }),
-        pageHeight: pageEl.scrollHeight,
-        tiles: pageEl.querySelectorAll('.actor-tile').length,
-        tilesHeld: pageEl.querySelectorAll('.actor-tile-blank.is-unseen').length,
-        arrows: pageEl.querySelectorAll('.move-card [aria-label="sequence"]').length,
-        held: pageEl.querySelectorAll('.person-card.is-held').length,
-        heldHasImage: pageEl.querySelectorAll('.person-card.is-held img').length,
-        text: pageEl.textContent,
-    };
-}
 
 /** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
  * finished one, fit the screen and keep the paper's text readable. */
@@ -254,6 +192,7 @@ async function pageChecks(page, ctx, ok) {
     const { base, name, shots } = ctx;
     for (const save of ['new', 'full']) {
         for (const [entry, kind] of [
+            ['Story', 'story'],
             ['Characters', 'people'],
             ['Controls', 'controls'],
             ['On screen', 'onScreen'],
@@ -265,11 +204,14 @@ async function pageChecks(page, ctx, ok) {
         ]) {
             await page.goto(`${base}/?save=${save}`);
             await page.waitForSelector('.ref-page');
-            await page.getByRole('button', { name: entry }).click();
+            await page.getByRole('button', { name: entry, exact: true }).click();
             await page.waitForSelector(WAIT[kind]);
             if (kind === 'bestiary') await page.locator('.actor-chip').first().click();
             await page.evaluate(() => document.fonts.ready);
-            const m = await page.evaluate(pageMetrics);
+            const m = {
+                ...(await page.evaluate(pageMetrics)),
+                ...(await page.evaluate(noteMetrics)),
+            };
             const where = `${kind}, ${save} save`;
             ok(m.overflowX <= 0, `REFMAN-24: ${where} is ${m.overflowX} px wider than the screen`);
             const small = m.touch.filter(t => t.h < 44 || !t.fills);

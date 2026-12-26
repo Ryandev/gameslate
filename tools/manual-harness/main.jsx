@@ -159,6 +159,7 @@ const pack = packData({
                     id: 'gate',
                     title: 'The Iron Gate',
                     summary: 'Barred from within, and rusted shut.',
+                    notes: ['The key turns the second lock first, then the first.'],
                     needs: ['key', 'lamp'],
                 },
                 {
