@@ -86,7 +86,12 @@ bar; each kind is its own small component, registered by `kind`.
 
 - _REFMAN-24 (not built) Checked on a phone and an iPad, with a new save and a nearly finished
   one._
-- _REFMAN-27 (not built, web) The other kinds' pages: `people`: portrait and a few lines, a late
-  one held back. `controls`: the pad of #537. `onScreen`: the picture with the callouts' numbers
-  drawn at their `at`. `items`: icon, name, what it does, on finding it. `moves`: arrows, name,
-  once cast. `bestiary`: the grid of #533. `obstacles`: what each needs, "Open to you" when held._
+- **REFMAN-28** `people`: a page of the section's entries, each a card with a portrait (the entry's
+  `icon`, when the player's assets have built it) and its title, summary and notes, a few lines. At
+  the setting that holds an entry back (REFMAN-15) its card is a silhouette and a "?" with the
+  entry's `area` where it has one, never its name, portrait or text; at the setting that hides it
+  entirely there is no card. An entry's own `when` and `revealWhen` decide as everywhere. _(#540)_
+- _REFMAN-27 (not built, web) The other kinds' pages, one criterion each as they are built:
+  `onScreen`: the picture with the callouts' numbers drawn at their `at`. `items`: icon, name, what
+  it does, on finding it. `moves`: arrows, name, once cast. `bestiary`: the grid of #533.
+  `obstacles`: what each needs, "Open to you" when held._

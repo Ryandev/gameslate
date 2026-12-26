@@ -135,7 +135,7 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
 
     it('REFMAN-26: a kind the core does not draw yet is not offered in the bar', () => {
         const entries = [...panel(catalogue(true)).container.querySelectorAll('.ref-bar-entry')];
-        expect(entries.map(e => e.textContent)).toEqual(['Story']);
+        expect(entries.map(e => e.textContent)).toEqual(['Story', 'Characters']);
         const undrawn = MANUAL_KINDS.filter(k => !DRAWN_KINDS.includes(k));
         const pages = undrawn.map(kind => {
             const s = { id: 'x', title: 'X', kind, ref: 'lore' } as unknown as ManualSection;
@@ -173,7 +173,7 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
 
     it('REFMAN-25: a manual with no page the core draws falls back to the stacked Ref', () => {
         const pack = catalogue(true);
-        const only = { sections: sections.filter(s => s.kind !== 'story') };
+        const only = { sections: sections.filter(s => !DRAWN_KINDS.includes(s.kind)) };
         const r = panel({ ...pack, catalogue: { ...pack.catalogue, manual: only } });
         expect(r.container.querySelector('.ref-bar')).toBeNull();
         expect(r.container.querySelector('.ref-acc')).not.toBeNull();

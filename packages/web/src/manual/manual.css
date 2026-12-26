@@ -208,3 +208,49 @@
         padding: 30px 40px 34px;
     }
 }
+
+/* the people page: a card each, a portrait and a few lines (REFMAN-28) */
+.person-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.person-card {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.person-portrait,
+.person-silhouette {
+    flex: none;
+    width: 64px;
+    height: 80px;
+    object-fit: contain;
+}
+
+.person-silhouette {
+    fill: var(--paper-muted);
+    padding: 4px 8px;
+}
+
+.person-text {
+    min-width: 0;
+}
+
+.person-text p {
+    margin: 0 0 6px;
+}
+
+.person-card.is-held .ref-note-title {
+    color: var(--paper-muted);
+}
+
+.person-area {
+    font-style: italic;
+    color: var(--paper-muted);
+}
