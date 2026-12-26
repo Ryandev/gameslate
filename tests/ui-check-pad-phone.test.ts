@@ -145,6 +145,18 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         ).toContain('sticks out');
     });
 
+    it("PADREF-89: names a shoulder picture's letter that is not in the middle of its shape", () => {
+        const g = { vb: [0, 0, 80, 60], bb: [2, 2, 70, 50], outline: [4, 8, 60, 40] };
+        const middle = { ...g, shoulder: true, letter: [24, 18, 20, 20], capitals: 28 };
+        expect(glyphProblems([middle])).toEqual([]);
+        expect(glyphProblems([{ ...middle, capitals: 20 }]).join('|')).toContain(
+            'not in the middle',
+        );
+        expect(glyphProblems([{ ...middle, letter: [28, 18, 20, 20] }]).join('|')).toContain(
+            'not in the middle',
+        );
+    });
+
     it('PADREF-56: names a button written out in the box', () => {
         expect(boxProblems({ ...clean, cells: ['Cross + D-pad'] }).join('|')).toContain('in words');
     });

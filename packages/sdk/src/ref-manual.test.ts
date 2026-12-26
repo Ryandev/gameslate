@@ -41,12 +41,13 @@ describe('REFMAN-01: manual is optional and strict', () => {
         expect(manualProblems(refs)).toEqual([]);
         expect(listedManualSections(undefined, reference, shownAll)).toEqual([]);
     });
-    it('takes logo and sections only, 1 to 12 sections', () => {
+    it('REFMAN-01: takes logo and sections only, 1 to 16 sections', () => {
         expect(parses({ sections: [story] })).toBe(true);
         expect(parses({ sections: [story], extra: 1 })).toBe(false);
         expect(parses({ sections: [] })).toBe(false);
-        const many = Array.from({ length: 13 }, (_, i) => ({ ...story, id: `s${i}` }));
+        const many = Array.from({ length: 17 }, (_, i) => ({ ...story, id: `s${i}` }));
         expect(parses({ sections: many })).toBe(false);
+        expect(parses({ sections: many.slice(1) })).toBe(true);
     });
     it('a catalogue without it checks as before', () => {
         expect(checkCatalogue(full)).toEqual([]);

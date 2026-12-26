@@ -1,5 +1,7 @@
 /* The checks of tools/ui-check-manual.mjs that belong to one page kind. */
 
+import { contrast } from './css-colour.mjs';
+
 /** REFMAN-48, REFMAN-50: a note's size and colour, and the Castle row's words on a phone. */
 function notesAndWords({ m, save, where, width }, ok) {
     ok(m.note?.size === '15px', `REFMAN-48: ${where}: a note is ${m.note?.size}, not 15px`);
@@ -91,6 +93,11 @@ const KIND_CHECKS = {
         ok(
             m.marks.length === 4 && m.marks.every(Boolean),
             `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
+        );
+        const { disc, ring, figure } = m.markColours;
+        ok(
+            contrast(disc, ring) >= 3 && contrast(disc, figure) >= 4.5,
+            `REFMAN-30: ${where}: a mark is ${figure} on ${disc} in a ring of ${ring}: too little contrast`,
         );
         ok(
             Math.abs(m.pictureShape - 1024 / 960) < 0.02,

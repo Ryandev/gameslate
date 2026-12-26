@@ -80,15 +80,7 @@ const sections: ManualSection[] = manual().sections;
 
 describe('the manual bar (REFMAN-20)', () => {
     const bar = (current: string, picked: string[] = []) =>
-        render(
-            <ManualBar
-                sections={sections}
-                current={current}
-                onPick={id => picked.push(id)}
-                logoSrc={null}
-                onLogo={null}
-            />,
-        );
+        render(<ManualBar sections={sections} current={current} onPick={id => picked.push(id)} />);
 
     it('REFMAN-20: one entry per section, labelled by its title, in the pack order', () => {
         const entries = [...bar('story').container.querySelectorAll('.ref-bar-entry')];
@@ -101,28 +93,6 @@ describe('the manual bar (REFMAN-20)', () => {
         expect(r.container.querySelector('[aria-current="page"]')?.textContent).toBe('Characters');
         r.click(r.button('Controls'));
         expect(picked).toEqual(['pad']);
-    });
-
-    it('REFMAN-21: the logo button opens the story; there are no previous or next links', () => {
-        let opened = 0;
-        const r = render(
-            <ManualBar
-                sections={sections}
-                current="cast"
-                onPick={() => undefined}
-                logoSrc="/icons/logo.png"
-                onLogo={() => opened++}
-            />,
-        );
-        r.click(
-            r.container.querySelector<HTMLElement>('[aria-label="Open the story"]') ?? undefined,
-        );
-        expect(opened).toBe(1);
-        expect(r.container.querySelector('.ref-logo .ref-moon')).not.toBeNull();
-        expect(r.container.querySelector('.ref-logo img')?.getAttribute('src')).toBe(
-            '/icons/logo.png',
-        );
-        expect(r.text()).not.toMatch(/previous|next|contents/i);
     });
 });
 
@@ -144,39 +114,15 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
         expect([hasPage(s), drawPage(s, props)]).toEqual([false, null]);
     });
 
-    it('REFMAN-21: the game logo is over the moon in the bar', () => {
-        const r = panel(catalogue(true, 'castle'));
-        expect(r.container.querySelector('.ref-logo img')?.getAttribute('src')).toBe(
-            '/icons/castle.png',
-        );
+    it('REFMAN-21: the bar is its entries alone: no logo or moon, no previous, next or contents', () => {
+        const bar = panel(catalogue(true, 'castle')).container.querySelector('.ref-bar');
+        expect(bar?.querySelector('img, svg')).toBeNull();
+        expect([...(bar?.querySelectorAll('button') ?? [])].map(b => b.textContent)).toEqual([
+            'Story',
+            'Characters',
+            'Controls',
+        ]);
     });
-
-    it.each([
-        [64, 64, true],
-        [100, 60, true],
-        [400, 100, false],
-    ])(
-        'REFMAN-37: a %i x %i logo is %s on the moon (wider than 2:1 leaves it alone)',
-        (w, h, shown) => {
-            const r = render(
-                <ManualBar
-                    sections={sections}
-                    current="cast"
-                    onPick={() => undefined}
-                    logoSrc="/icons/logo.png"
-                    onLogo={() => undefined}
-                />,
-            );
-            const img = r.container.querySelector('.ref-logo-img');
-            Object.defineProperty(img, 'naturalWidth', { value: w });
-            Object.defineProperty(img, 'naturalHeight', { value: h });
-            act(() => {
-                img?.dispatchEvent(new Event('load'));
-            });
-            expect(r.container.querySelector('.ref-logo-img') !== null).toBe(shown);
-            expect(r.container.querySelector('.ref-moon')).not.toBeNull();
-        },
-    );
 
     it('REFMAN-42: a bar that scrolls fades at the end that has more, and not at one that has none', () => {
         const sizes = { scrollWidth: 900, clientWidth: 400 };
@@ -184,13 +130,7 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
             Object.defineProperty(HTMLElement.prototype, k, { configurable: true, get: () => v });
         try {
             const r = render(
-                <ManualBar
-                    sections={sections}
-                    current="story"
-                    onPick={() => undefined}
-                    logoSrc={null}
-                    onLogo={null}
-                />,
+                <ManualBar sections={sections} current="story" onPick={() => undefined} />,
             );
             const strip = r.container.querySelector<HTMLElement>('.ref-bar-strip');
             expect(strip?.classList.contains('has-after')).toBe(true);

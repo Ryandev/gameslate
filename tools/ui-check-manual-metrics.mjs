@@ -14,6 +14,12 @@ export function pageMetrics() {
             const f = pageEl.querySelector('.screen-picture').getBoundingClientRect();
             return r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1;
         }),
+        markColours: (() => {
+            const m = pageEl.querySelector('.screen-mark');
+            if (!m) return null;
+            const st = window.getComputedStyle(m);
+            return { disc: st.backgroundColor, ring: st.borderTopColor, figure: st.color };
+        })(),
         pictureShape: (() => {
             const r = pageEl.querySelector('.screen-picture')?.getBoundingClientRect();
             return r ? r.width / r.height : 0;

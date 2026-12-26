@@ -73,8 +73,6 @@ export function ManualRef(props: {
     }, [section?.id]);
     if (!section) return null;
     const ctx = state ? createEvaluationContext(pack.catalogue, state) : {};
-    const story = sections.find(s => s.kind === 'story');
-    const logo = pack.catalogue.manual?.logo;
     const actorSection = pack.catalogue.actorNotes?.reference;
     const actors =
         actorNotes && actorSection
@@ -82,13 +80,7 @@ export function ManualRef(props: {
             : null;
     return (
         <div ref={top}>
-            <ManualBar
-                sections={sections}
-                current={section.id}
-                onPick={setPicked}
-                logoSrc={logo ? guide.iconSrc(logo) : null}
-                onLogo={story ? () => setPicked(story.id) : null}
-            />
+            <ManualBar sections={sections} current={section.id} onPick={setPicked} />
             <div className="ref-page" role="region" aria-label={section.title}>
                 {drawPage(section, {
                     reference: referenceNow(pack.catalogue.reference, state, ctx),

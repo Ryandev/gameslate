@@ -4965,18 +4965,12 @@ select {
     background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 
-/* The chips above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
-.actor-filters {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-
+/* The chips above Ref's list of enemies (QUEST-23): one row, touch-sized */
 .actor-filter-row {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    margin-bottom: 10px;
     position: relative;
 }
 
@@ -4988,7 +4982,7 @@ select {
         scrollbar-width: none;
         /* the scroll box clips: room for a chip's focus ring, taken back so nothing moves */
         padding: 4px;
-        margin: -4px;
+        margin: -4px -4px 6px;
     }
     .actor-chip {
         flex: none;

@@ -7,6 +7,8 @@
 
 .ref-manual {
     --paper: #f2e9d3;
+    /* a number's disc on a picture: brighter than the paper */
+    --paper-mark: #fffdf6;
     --paper-ink: #2a2316;
     --paper-muted: #574c37;
     --paper-rule: #7a6a47;
@@ -61,45 +63,6 @@
 .ref-bar-entry[aria-current='page'] {
     color: var(--accent-text);
     border-bottom-color: var(--accent);
-}
-
-.ref-logo {
-    flex: none;
-    position: relative;
-    width: 52px;
-    min-height: 44px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-}
-
-.ref-moon {
-    position: absolute;
-    inset: 2px 6px;
-    width: 40px;
-    height: 40px;
-}
-
-.ref-moon-disc {
-    fill: #d9cfae;
-}
-
-.ref-moon-bite {
-    fill: var(--panel-bg);
-}
-
-.ref-moon-crater {
-    fill: #b3a782;
-}
-
-.ref-logo-img {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 28px;
-    height: 28px;
-    transform: translate(-50%, -50%);
-    object-fit: contain;
 }
 
 /* the page: pale paper in a frame, a heading face (REFMAN-22). Text 4.5:1 on the paper. */
@@ -285,15 +248,19 @@
     background: var(--surface);
 }
 
+/* a pale disc in a dark ring: the picture under it may be dark or pale (REFMAN-30) */
 .screen-mark {
     position: absolute;
     transform: translate(-50%, -50%);
-    min-width: 24px;
-    height: 24px;
-    border-radius: 12px;
-    background: var(--paper-ink);
-    color: var(--paper);
-    font: 600 14px/24px var(--font-heading);
+    box-sizing: border-box;
+    min-width: 28px;
+    height: 28px;
+    border: 2px solid var(--paper-ink);
+    border-radius: 14px;
+    background: var(--paper-mark);
+    color: var(--paper-ink);
+    font: 700 15px/24px var(--font-body);
+    font-variant-numeric: lining-nums;
     text-align: center;
 }
 
@@ -317,12 +284,15 @@
     content: counter(callout);
     counter-increment: callout;
     flex: none;
-    min-width: 24px;
-    height: 24px;
-    border-radius: 12px;
-    background: var(--paper-ink);
-    color: var(--paper);
-    font: 600 14px/24px var(--font-heading);
+    box-sizing: border-box;
+    min-width: 28px;
+    height: 28px;
+    border: 2px solid var(--paper-ink);
+    border-radius: 14px;
+    background: var(--paper-mark);
+    color: var(--paper-ink);
+    font: 700 15px/24px var(--font-body);
+    font-variant-numeric: lining-nums;
     text-align: center;
 }
 
@@ -331,7 +301,7 @@
 }
 
 .screen-callout.is-unplaced {
-    padding-left: 34px;
+    padding-left: 38px;
 }
 
 .screen-callout p {

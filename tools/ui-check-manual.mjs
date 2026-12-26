@@ -135,7 +135,7 @@ const measure = () => {
         topBarBg: style(document.querySelector('.fm-topbar'), 'backgroundColor'),
         bodyBg: style(document.body, 'backgroundColor'),
         heading: style(page.querySelector('.ref-page-heading'), 'fontFamily'),
-        logo: Boolean(document.querySelector('.ref-logo .ref-moon')),
+        picture: Boolean(bar.querySelector('svg, img')),
     };
 };
 
@@ -168,7 +168,7 @@ function barChecks(m, ok) {
         m.entries.length > 0 && m.entries.every(e => e.height >= TOUCH_PX && e.width >= TOUCH_PX),
         `REFMAN-20: a bar entry is under ${TOUCH_PX} px (${sizes})`,
     );
-    ok(m.logo, 'REFMAN-21: no moon under the logo');
+    ok(!m.picture, 'REFMAN-21: a picture is in the bar of pages');
     ok(m.overflowX <= 0, `the page is ${m.overflowX} px wider than the screen`);
 }
 

@@ -37,7 +37,9 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-10** A screen reader gets the same list of buttons and uses, and the keyboard reaches
   each button: each label (or, on a phone, row) is a button named by its button, plain use and
   count, the drawing is hidden from it, and the box is a polite live region.
-- **PADREF-11** The drawings are ours: nothing traced, no logo, no maker's name or colours (the
+- **PADREF-11** The drawings are ours or, for the N64's outline and where its buttons
+  sit, traced from a scan whose licence allows it, credited in `THIRD_PARTY_NOTICES.md` (the
+  maintainer, 2026-12-26; it was "nothing traced"): no logo, no maker's name or colours (the
   drawing's colours are the app's tokens, none of its own; its text is only button letters). The
   four PlayStation shapes only label buttons, never decorate.
 ## The contract (an sdk minor)
@@ -275,10 +277,13 @@ views), so a manual's Controls page embeds it as it is.
   band (the body between the two sides), found from the body's own shape, not a fixed offset: the
   offline check measures each one's centre against the body's fill at its x, within a pixel, on a
   phone and an iPad. The tap areas stay 56 units across and clear of each other and of the sticks'. _(the maintainer, 2026-12-26)_
+  **On the PlayStation pad they are level with Square instead,** and closer to each other than one
+  of them is wide; the check measures them against Square's centre. _(the maintainer, later that day,
+  on the PC)_
 - **PADREF-77** The D-pad's cross has a touch of corner radius on its eight outer corners, an eighth
   of the arm's width, the four joins where the arms meet kept sharp. _(the maintainer, 2026-12-26)_
 - **PADREF-78** On the PlayStation pad, L2 and R2 are centred horizontally on L1 and R1 (the same
-  centre x), nothing else about them changed: an experiment the maintainer asked for. _(the maintainer, 2026-12-26)_
+  centre x), and each of the four's letters is on that centre too, nothing else about them changed: an experiment the maintainer asked for. _(the maintainer, 2026-12-26)_
 - **PADREF-79** The offline check's set about a console is titled with that console's name, derived
   from the pad it draws ("On the PlayStation", "On the N64"), never another's.
 - **PADREF-84** A label's line ends at its words: the last point is no more than a pixel or two
@@ -290,3 +295,9 @@ views), so a manual's Controls page embeds it as it is.
   with it is one group that never wraps, so on a phone no line ends with a "+" and its picture
   starts the next (nor does one start with it; this amends PADREF-69). The offline check names a
   line that ends or starts with "+". _(the lead's pictures of #641, ticket #639, 2026-12-26: "Throw your sub-weapon")_
+- **PADREF-88** A label's line leaves the controller's outline whole where it crosses it: the halo
+  (PADREF-64) is drawn only over the body, and the body's edge again over the halo. _(the maintainer,
+  2026-12-26: "missing the stroke in the center part around the controller")_
+- **PADREF-89** In a small button picture (the moves list), a shoulder button's letter (L1, L2, R1,
+  R2) is in the middle of its shape, across and down: on the whole pad it sits higher, where the
+  button in front leaves room. _(the maintainer, 2026-12-26)_

@@ -93,6 +93,9 @@
     stroke-width: 2.2;
     stroke-linejoin: round;
 }
+.pad-body.is-edge {
+    fill: none;
+}
 .pad-k-outline {
     fill: var(--surface);
     stroke: currentColor;
