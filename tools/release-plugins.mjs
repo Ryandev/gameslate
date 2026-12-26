@@ -115,12 +115,7 @@ export function findRepo(lock, id, reposDir) {
 
 /* what pinning writes: anything uncommitted here before a release starts is someone else's pin */
 export const INDEX_PATH = 'packages/daemon/src/install/known-plugins.json';
-export const PIN_PATHS = [
-    'plugins.lock.json',
-    'tests/fixtures/plugin-manifests',
-    INDEX_PATH,
-    'README.md',
-];
+export const PIN_PATHS = ['plugins.lock.json', 'tests/fixtures/plugin-manifests', INDEX_PATH];
 
 /**
  * Why the core's pins can't be touched now, or null: `git status` lines for PIN_PATHS. The pin
@@ -219,7 +214,6 @@ export async function releasePlugins({ releases, summary, trailers, remote = fal
     const paths = [
         'plugins.lock.json',
         INDEX_PATH,
-        'README.md',
         ...released.map(p => `tests/fixtures/plugin-manifests/${p.id}.json`),
     ];
     const subject = `chore(plugins): pin ${released.map(p => `${p.id} ${p.version}`).join(', ')} (${summary})`;
