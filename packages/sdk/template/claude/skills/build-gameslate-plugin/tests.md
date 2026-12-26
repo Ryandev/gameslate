@@ -211,6 +211,10 @@ Read before you write the plugin's tests.
   never leaves the title (2026-12-26).
 - **Count the walkthrough's steps that name a pin.** The Map can only ring Next where a step has one: 50
   of the two Zeldas' 128 did. A step without one is on the test's list, with its reason (2026-12-26).
+  That list goes stale: try each step on it against the pins the map has now. Nine of Castlevania's
+  already had one to name (2026-12-26).
+- **One picture in a wrong colour: draw every picture with the general fix and compare.** The Bombers'
+  white caps had one cause with 75 other Zelda pictures; it took seconds to see (2026-12-26).
 - **A step's pin is on the map the player stands on when the step opens.** "Leave by the south gate"
   named a statue in the swamp beyond it. A person's pin has the live person's label, or both are drawn
   (2026-12-26).
