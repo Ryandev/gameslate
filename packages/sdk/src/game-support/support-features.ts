@@ -70,7 +70,7 @@ const other = (
 
 /** All 66 features, in the order a list or table shows them. */
 export const FEATURE_LIST = [
-    map('looks', 'render', 'Map drawn'),
+    map('looks', 'render', 'Picture of the rooms'),
     map('looks', 'outline', 'Outline map'),
     map('looks', 'hybrid', 'Outline over the picture'),
     map('looks', 'tilt3d', '3D tilt', true),
