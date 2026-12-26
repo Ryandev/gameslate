@@ -1,6 +1,6 @@
 # Reading a PC game on Windows
 
-GameSlate on Windows opens only the emulators it knows by name (`windows-memory.md`, WINMEM-02).
+GameSlate on Windows opened only the emulators it knows by name (`windows-memory.md`, WINMEM-02).
 This lets the daemon also read a PC game, read-only, after the player says yes to that game and
 only once the exact build is known: Ship of Harkinian first (#719, the core half of
 gameslate-shipofharkinian#11). **Decided (the maintainer, 2026-12-26): "yes read soh on windows
@@ -129,3 +129,13 @@ what waits is in italics, with why.
   read are the shipped ones. No release package, installer, tester zip or launcher lists the file,
   and the shipped entry has no way to take a list: no option, no environment variable, no file in
   the config folder.
+
+- **WINGAME-18** The words that enforced the old rule say the new one. `PRINCIPLES.md` 1 says
+  GameSlate asks Windows for read-only access "only to emulators it knows, and to the PC games on
+  its own list, once you've said yes to that game", linking WINGAME-01, 07 and 10. WINMEM-02 and its
+  security table, OSPROC-04 to 06, `os-processes.md`, `docs/os.md`, the launch decision in
+  `docs/plugin-architecture.md`, the Windows tester's README, the website's "It only reads the game
+  you play" and the comments in `windows-memory.ts`, `windows-processes.ts` and `process-attach.ts`
+  say it too. The security table says what state reaches: any device on the home network, paired or
+  not (PAIRING-16), and the AI when Chat is on, not "nothing leaves the PC". _(The memory-reader
+  line of `.claude/agents/review-security.md` is the maintainer's to change.)_

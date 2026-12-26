@@ -6,7 +6,8 @@ import { guard } from '@gameslate/sdk';
  * Reading an emulator's memory on Windows, as /proc/<pid>/mem is read on Linux
  * (docs/specs/windows-memory.md): OpenProcess with read and query rights only, VirtualQueryEx for
  * its regions, ReadProcessMemory for its bytes. Only a process whose executable is a known
- * emulator is ever opened (WINMEM-02). The kernel32 calls come in as parameters (Kernel32), bound
+ * emulator is ever opened here (WINMEM-02); a listed PC game has its own opener (windows-game.ts,
+ * WINGAME-07), after the player's yes. The kernel32 calls come in as parameters (Kernel32), bound
  * through koffi in windows-kernel32.ts, so everything here is tested on Linux with fakes.
  */
 
@@ -63,7 +64,7 @@ const USER_SPACE_END = 0x8000_0000_0000n;
 
 /**
  * The emulators GameSlate reads, by executable name: no per-emulator code, only which programs
- * may be opened (WINMEM-02). RetroArch runs a console's emulator as a core inside itself.
+ * may be opened as an emulator (WINMEM-02). RetroArch runs a console's emulator as a core inside itself.
  */
 export const EMULATOR_EXECUTABLES: readonly RegExp[] = [
     /^retroarch\.exe$/i,

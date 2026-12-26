@@ -55,6 +55,9 @@ and 0.2 ms for 2 MB, none failed in 400.
   (`retroarch.exe`, DuckStation's `duckstation-<frontend>-x64-Release[LTCG].exe`), never
   GameSlate's own process. The running processes are listed from a Toolhelp snapshot, which
   opens none; asked to open any other executable, the reader refuses before calling Windows.
+  This reader is the emulators' only. A PC game on the core's own list is opened by its own
+  reader, after the daemon has identified it and the player has said yes to that run
+  (`windows-games.md`, WINGAME-05, 07, 10); a name alone never opens one.
 - **WINMEM-03** The reader's regions are the process's committed, readable pages (not guard or
   no-access pages), walked afresh each time it's asked, as an emulator maps and frees memory as
   it runs; a walk that doesn't move on fails rather than loop, and so does a query that fails
@@ -130,11 +133,13 @@ and 0.2 ms for 2 MB, none failed in 400.
 
 ## Security design (`.claude/rules/security-design.md`)
 
-Nothing leaves the PC. What crosses a boundary:
+Decoded state reaches any device on the home network, paired or not (PAIRING-16), and the AI when
+Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC game's, for which
+`windows-games.md` has its own table) bytes go to the plugin's sandbox only. What crosses a boundary:
 
 | What | Controlled by | Goes to, through |
 |---|---|---|
-| Which processes are opened | the core (a fixed list of executable names, WINMEM-02) | Windows, `OpenProcess` |
+| Which processes are opened | the core (a fixed list of executable names, WINMEM-02; for a PC game, the core's own list and the player's yes, WINGAME-01, 10) | Windows, `OpenProcess` |
 | The rights asked for | the core (`PROCESS_VM_READ` and `PROCESS_QUERY_INFORMATION`, WINMEM-01) | Windows |
 | The addresses read during the search | the core (the regions Windows lists) | the emulator's process, `ReadProcessMemory` |
 | The addresses read while streaming | the plugin chooses them; the platform bounds them to the console's RAM (`PsxMemory`: 2 MB from the base the search found) | same |
@@ -147,11 +152,13 @@ Nothing leaves the PC. What crosses a boundary:
   outside it, so a plugin can't name an emulator address: not RetroArch's settings (its
   RetroAchievements token), not Steam's client library in the process, not another region. It
   can't choose which process is opened, nor the rights. What it reads goes where every state
-  goes: to the screens and, with chat on, the AI prompt.
+  goes: to the screens, any device on the home network (paired or not, PAIRING-16) and, with Chat
+  on, the AI prompt.
 - **The receiver may be the plugin's author**: no report or link leaves in this slice.
 - **The reach, compared with Linux.** On Linux the wrapper reads only the game it launched (ptrace
   rights from being the parent). On Windows any process of the player's own account can open
-  another of that account with these rights; GameSlate keeps to its list of emulators by name. A
+  another of that account with these rights; GameSlate keeps to its list of emulators by name, and
+  to the PC games on its own list that the player has said yes to. A
   program named `retroarch.exe` that isn't RetroArch is opened and searched for the disc's code;
   the search's bytes go nowhere but the search, and only the 2 MB found to hold the game reach a
   plugin. It reads; it never writes, so it can't change the game or the emulator (unlike the GDB

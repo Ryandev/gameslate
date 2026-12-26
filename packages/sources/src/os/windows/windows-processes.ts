@@ -27,7 +27,7 @@ const refuse = (operation: string, why: string): never => {
 };
 
 const NEEDS_OPEN =
-    "it needs the process opened, and GameSlate opens known emulators' memory only (WINMEM-02)";
+    "it needs the process opened, and GameSlate opens known emulators' memory, and a listed PC game's after the player's yes through `Os.games` only (WINMEM-02, WINGAME-07)";
 
 /* Windows' codes for why a process won't open, in terms every OS shares */
 function refusal(code: number): OpenRefused {

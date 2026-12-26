@@ -26,8 +26,9 @@ import type { GameSlateDaemon } from '../server.js';
 /*
  * The daemon's own reader on Windows (docs/specs/windows-memory.md): the named disc's game read
  * straight from a running emulator's memory, as the launch wrapper reads /proc/<pid>/mem on Linux.
- * Only known emulators are opened, with read and query rights (WINMEM-02); the console's RAM is
- * found by its platform's own search (WINMEM-04). It is the only reader the daemon runs there:
+ * Only known emulators are opened here, with read and query rights (WINMEM-02; a listed PC game
+ * is read by program-attach.ts, after the player's yes); the console's RAM is
+ * found by its platform's own search (WINMEM-04). It is the only emulator reader the daemon runs there:
  * RetroArch's network commands don't start on Windows (WINMEM-12).
  */
 
