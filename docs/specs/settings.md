@@ -784,7 +784,8 @@ change what is read.
   `reading-consents.json` can't be read, is damaged or can't be written, is refused, with
   the reason in fixed words naming the file. The plugin stays installed as it was, and nothing is
   read for a plugin that was not there; the folders agreement (GAMEDIR-15) may already be
-  forgotten, which only means asking again. _(#392)_
+  forgotten, and so may the Allows, if the file permissions' own record can't be read or written
+  after the folders agreement went; either only means asking again. _(#392, #440)_
 - **SETTINGS-129** Never answers stay when the plugin goes or is added again. Decided here
   (2026-12-24, from #392's suggestion): keeping one can only refuse, and the player undoes it with
   Forget answer (SETTINGS-119). _(#392)_
