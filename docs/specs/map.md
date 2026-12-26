@@ -1393,3 +1393,14 @@ level holds back (MAP-425) and the "Mark where Next is" switch rule these as the
 - **MAP-465** The mark of a floor button is the ring's colour (the accent) as a double line, in the
   stylesheet, for the buttons and for the dropdown. _(`packages/web/src/map/MapNextFloor.test.tsx`
   reads the built rule; a picture on a real map waits for a browser)_
+
+### A plan with heights has no stroke Hybrid draws at every height (#584)
+
+- **MAP-453** The sdk's `strokesAtEveryHeight(drawing)` lists the layers of a drawing with `heights`
+  whose stroke Hybrid would draw at every height (MAP-240): a stroked layer that is not marked
+  `ground` or `walls`, draws paths, is no cell-areas layer, and is in an ink that is not one the app
+  keeps for fills. It lists nothing for a drawing with no `heights`, and a layer in a fill ink
+  (`#090d16`, `#131c2e`, `#0a192f`, `#0e1624`, `#1c2a42`, `#13263e`) is never listed. _(#584, the lead:
+  Zelda's temples drew every storey's edges at once)_
+- **MAP-454** The template's height-shading notes say the one quiet outline goes in a fill's ink, or
+  Hybrid draws it at every height, and name the check. _(#584)_

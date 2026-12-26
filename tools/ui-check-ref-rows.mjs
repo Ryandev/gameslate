@@ -1,11 +1,12 @@
 /*
  * Ref's sections at iPad landscape, in Chrome and WebKit: every entry of a section that isn't a
- * slot grid starts at the same x and spans the section's width (QUEST-19). Before 2026-12-22 the
+ * slot grid starts at the same x and spans the section's width (QUEST-19), and so does every card of a
+ * manual's page (REFMAN-24). Before 2026-12-22 the
  * sections drew in an auto-fill grid, three columns wide on an iPad.
  */
 
 import { IPAD_LANDSCAPE } from './ui-check-slots.mjs';
-import { openPanel } from './ui-check-nav.mjs';
+import { forEachSubtab, openFolds, openPanel } from './ui-check-nav.mjs';
 
 /* sub-pixel layout rounding */
 const SLACK_PX = 1;
@@ -26,17 +27,21 @@ export function rowProblems(sections) {
     return problems;
 }
 
-/** Measured in the page: each open non-slot Ref section's list and its entries. */
+/** Measured in the page: each open non-slot Ref section's list, or a manual page's, and its entries. */
 function measureSections() {
     const box = el => {
         const r = el.getBoundingClientRect();
         return { left: r.left, width: r.width };
     };
-    return [...document.querySelectorAll('.quickref-panel .ref-acc')]
-        .map(sec => ({
-            title: sec.querySelector('.ref-acc-title')?.textContent?.trim() ?? '',
-            list: sec.querySelector('.mm-song-list'),
-        }))
+    const folds = [...document.querySelectorAll('.quickref-panel .ref-acc')].map(sec => ({
+        title: sec.querySelector('.ref-acc-title')?.textContent?.trim() ?? '',
+        list: sec.querySelector('.mm-song-list'),
+    }));
+    const pages = [...document.querySelectorAll('.ref-page')].map(sec => ({
+        title: sec.getAttribute('aria-label') ?? '',
+        list: sec.querySelector('.person-list'),
+    }));
+    return [...folds, ...pages]
         .filter(s => s.list)
         .map(s => ({
             title: s.title,
@@ -45,6 +50,19 @@ function measureSections() {
         }));
 }
 
+/* settled when no section is closed and every open section's list is attached */
+const sectionsSettled = page =>
+    page.waitForFunction(
+        () =>
+            document.querySelectorAll('.ref-acc-head[aria-expanded="false"]').length === 0 &&
+            [...document.querySelectorAll('.quickref-panel .ref-acc')].every(
+                sec =>
+                    sec.querySelector('.ref-acc-body') === null ||
+                    sec.querySelector('.mm-song-list, .mm-mask-slot') !== null ||
+                    sec.querySelector('.empty-note') !== null,
+            ),
+    );
+
 export async function checkRefRows({ browser, engine, game, url, ready, expect }) {
     const ctx = await browser.newContext({ viewport: IPAD_LANDSCAPE });
     try {
@@ -52,20 +70,12 @@ export async function checkRefRows({ browser, engine, game, url, ready, expect }
         await page.goto(url);
         await ready(page);
         await openPanel(page, 'Ref');
-        const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
-        while ((await heads.count()) > 0) await heads.first().click();
-        /* settled when no section is closed and every open section's list is attached */
-        await page.waitForFunction(
-            () =>
-                document.querySelectorAll('.ref-acc-head[aria-expanded="false"]').length === 0 &&
-                [...document.querySelectorAll('.quickref-panel .ref-acc')].every(
-                    sec =>
-                        sec.querySelector('.ref-acc-body') === null ||
-                        sec.querySelector('.mm-song-list, .mm-mask-slot') !== null ||
-                        sec.querySelector('.empty-note') !== null,
-                ),
-        );
-        const sections = await page.evaluate(measureSections);
+        const sections = [];
+        await forEachSubtab(page, async () => {
+            await openFolds(page);
+            await sectionsSettled(page);
+            sections.push(...(await page.evaluate(measureSections)));
+        });
         const rows = sections.reduce((n, s) => n + s.rows.length, 0);
         /* the check measured something: a demo game's Ref has sections of entries */
         expect(game, rows > 1, `${engine} iPad Ref: no entries measured`);
