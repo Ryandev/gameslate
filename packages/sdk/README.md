@@ -95,8 +95,79 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.32.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
+`0.5.x` to `0.39.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+
+- **0.39.1** (PADREF-76 to PADREF-79, #540): the PlayStation pad's Start and Select sit in the middle of the pad's centre band, its L2 and R2 are centred on L1 and R1, and every pad's D-pad cross has rounded outer corners. Drawing data only.
+- **0.39.1** (ITEMS-80, MAP-367, #610): `progressCountProblems` now covers a counter with
+  `role: 'keys'` (health, magic and armor stay passed over); `gameslate-plugin validate` makes the
+  warning a problem once `PROGRESS_COUNTS_REFUSED` is switched on (off for now); new
+  `navReturnProblems(graphs, oneWay?)` lists a way to another floor with no way back, a `drop`
+  excepted, a real one-way door named in `oneWay` with why.
+- **0.39.1** (OVERLAP-12, #633): `gameslate-plugin overlap` names every file it cannot read (missing, a directory, no permission) one line each and exits 2 before checking any, in place of a stack trace.
+- **0.39.1** (REMOTE-24 to REMOTE-27, #632): the plugin template's remote check keeps a lease on its run, so
+  a laptop that vanishes frees its slot on the checking PC after about 90 seconds and says why.
+- **0.39.0** (MAP-340, MAP-341, #604): a walk link may name the map `cell` its near side is in, as a
+  pin does; the Map side of it follows. Optional: walk
+  data without it reads as before. New exports `cellWithheld` and `navLinkCellProblems(gameId, graphs,
+  layers)`, which a plugin's extractor test asks whether a link names a cell its floor's `exploredWhen`
+  doesn't. A plugin naming a cell on a link requires `@gameslate/sdk` ^0.39.0, since an older core strips it.
+- **0.39.0** (PADREF-66, PADREF-67, #540): a pad row's `withDirection` also goes on a row whose `buttons` hold the D-pad (a move that presses the D-pad by itself, Castlevania's Duck), not only on one whose `with` does. A pack that uses it sets `minSdk` to `0.39.0`: an older core refuses the row.
+- **0.39.0** (PADREF-75): the PS pad's L2 and R2 and the Xbox pad's LT and RT run their sides down under L1 and R1 (LB and RB), which cover them, so the picture shows their side curves and top with no loose corner. Their outline paths changed; a pack's `buttons` ids did not.
+- **0.39.0** (MISSIONS-37, #568): `findNextStep` also returns `passedOver`, the steps with no done condition between the furthest step done and the next step. Additive: which step is next is unchanged; no `minSdk` needed.
+- **0.39.0** (FILES-27 to FILES-29, #551): a `files` pattern with `*` as its folder part
+  (`*/*.gdi`) now reaches folders named for a release, with spaces, brackets, apostrophes,
+  commas, `&`, `!` and `+` ("Sonic Adventure (USA)"), as well as plain ones. `.`-hidden folders,
+  links, control, bidi and zero-width characters and Windows device names stay out, and the
+  names a manifest may write are as strict as before. A player who accepted such a pattern
+  earlier is asked again, since it reaches more. A plugin needs nothing changed, but one that relies on
+  the wider reach (a disc folder with a space in its name) sets `minSdk` to `0.39.0`: an older
+  core reaches only plain names and would leave that folder out. A plugin that
+  worked round it by listing the folder's own name can drop that.
+- **0.39.0** (OUTLIM-01, OUTLIM-02, #539): a map build past the 256 MB output limit fails naming the
+  asset, the bytes it had written and the limit, and the sandbox is switched off even if the asset
+  caught the refusal. `AssetSandbox` takes an optional `maxOutputBytes`.
+- **0.39.0** (REMOTE-17): the plugin template's `tools/remote-check.mjs` (and its `.d.mts` and test) is the
+  core's again, and the template gains `tools/remote-check-watch.mjs` (+ `.d.mts`, test): stopping a
+  `check-and-commit --remote` stops its run on the PC. An existing plugin repo copies the four tool files
+  and the two tests by hand; no `minSdk` needed.
+- **0.38.0** (PADREF-53 to PADREF-55, #540): a pad row takes `withDirection`, the way a held D-pad is
+  held (`up`, `down`, `left`, `right`, `forward`, `back` and the diagonals), and a `PadUse` carries
+  it. A pack that uses it sets `minSdk` to `0.38.0`: the row schema is strict.
+- **0.38.0** (TEMPLATE-15): `@gameslate/sdk/testing` exports `playAsNext`, the walk that plays a
+  pack's walkthrough as the Next step and lists each held-back name a step's title gives away, for a
+  plugin's own tests (the template's next-step test uses it). Never import it from `live.ts`. A new
+  entry; a plugin whose tests import it needs this sdk version in its devDependency.
+- **0.38.0** (ITEMS-78, #565): `formatDuration`, and so a `duration` counter's card, row and chip text,
+  shows an hour or more as `7h 29m 03s` (no milliseconds), not `449'03"200`; under an hour keeps
+  `1'23"456`. A display change plugins will notice; no `minSdk` needed.
+- **0.38.0** (TEMPLATE-13): the plugin template's `lint:caps` also lints new files git doesn't ignore.
+- **0.38.0** (TEMPLATE-14): the plugin template ships a `vitest.config.ts` with 30 s test and hook timeouts.
+- **0.37.0** (REFMAN-01 to REFMAN-18, #540): a catalogue may carry `manual`: the sections of Ref as a
+  game manual, in order, each a layout kind the core draws (`story`, `people`, `controls`,
+  `onScreen` (a picture and callouts placed by `at`), `items`, `moves`, `bestiary`, `obstacles`), a `logo` that opens the story, and
+  `totals: 'found' | 'ofAll'`; a Reference entry takes `area` (all a nudge says of a held-back
+  entry). A catalogue without `manual` is unchanged. **A pack that uses
+  `manual` or `area` sets `minSdk` to `0.37.0`** (the schemas are strict, an older core
+  refuses the whole pack).
+- **0.37.0** (PADREF-33 to PADREF-38, #540): a pad row takes `needs` (1 to 6 item ids, all of them),
+  `revealWhen` (the row is withheld until it holds), `also` (1 to 4 plain needs, always shown) and
+  `sequence` (the motion before the press: `a`, `up`, `down`, `left`, `right`, `forward`, `back`,
+  `up-forward`, `down-forward`, `up-back`, `down-back`; another word is refused for a row), and
+  `when` takes "pressed again". `padUses` takes an optional view of each row; a `PadUse` carries
+  `needs`, `also` and `sequence`; a row with `needs` or `also` is never a button's plain use.
+  **A pack that uses any of them sets `minSdk` to `0.37.0`**: the schemas are
+  strict, so an older core refuses the whole pack.
+- **0.37.0** (MISSIONS-36, #565): a Walkthrough chapter takes an optional `optional: true`. `findNextStep`
+  passes over such a chapter while any other chapter has a step to do, and falls back to it only then.
+  The chapter stays where it sits in the list. **A plugin that uses `optional` sets `minSdk` to
+  `0.37.0`**: the schema is strict, so an older core refuses the whole pack.
+- **0.37.0** (SPOILERS-46, #565): a location (`locations.<id>`) takes an optional `reachedWhen`, a condition
+  saying the save has reached it. `reachedAreas(locations, state, ctx)` lists those it meets; the app counts them as
+  visited beside what the device has seen (SPOILERS-12), so an existing save on a new device names its
+  areas. Unmet or unknown adds nothing. **A plugin that uses `reachedWhen` sets `minSdk` to
+  `0.37.0`**: an older core drops the field and reads the area as unvisited.
 - **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
   id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
   below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
@@ -155,6 +226,28 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.36.0** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
+  id) draws a cell as nothing, at every level but Everything, until its condition holds. Its
+  enemies and people are left out too (MAP-220). A secret cell belongs in no list of map cells
+  (the "Areas not explored" switch, MAP-29): the app does not check this, and would mark it. **Use it for the outline only for now**: a layer has one picture, shown
+  only inside the cells drawn, so a shut secret cell is a hole in it, and the picture cannot change
+  once the wall is broken until #412's second picture of the opened state exists.
+- **0.36.0** (MAP-230 to MAP-232, #501): a boss (`boss: true`) may be sent without `x`, `y` and
+  `z`, all three or none (many float or stand fixed, so the game holds no position): it gets its
+  named bar on the Map and no marker. Anything else, and every NPC, still needs all three.
+  **A pack that sends a boss with no position sets `minSdk` to `0.36.0`**: an older core refuses
+  the whole state, not only the boss. `EnemyActor`'s `x`, `y` and `z` are now possibly missing, so
+  code that reads them asks `isPlaced(actor)` first (exported, with the `PlacedActor` type it
+  narrows to); `NpcActor` still has them.
+- **0.37.0** (SPOILERS-45, #520): a map pin (`Landmark`) takes `holds`, a line held back apart
+  from its `context` (what a sealed chest holds, while the context says how a pair like "600 /
+  1000 A.D." works), and `holdsRevealWhen`; a pin rule takes `holdsRevealWhen` too. The line is
+  drawn on the card and given to the AI once the pin is found, its reveal holds or the player
+  reveals it. `findPinHoldsRevealWhen` reads the pin's own field, else the first matching rule's,
+  and `spoilerKey.pinHolds` is the key of its Reveal. **A plugin that sets any of them sets `minSdk`
+  to `0.37.0`**: the pin rule's schema is strict, so an older core refuses the pack.
+  A pin that is ticked done now says what it held: its card shows its context after "already
+  opened" (MAP-192).
 - **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
   `filters`, by the same schema and limits as the enemy list's, and each of its entries which
   choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
@@ -163,6 +256,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `0.35.0`**: an older core refuses it.
 - **0.35.0** (MAP-191, #517): a live enemy or person that stands still reaches the app when its
   `cell`, its `label` or its facing changes; before, a new `cell` alone did not.
+- **0.36.0** (PADREF-12 to 27, #537): a Ref entry's rows take optional `buttons`, `with` (the buttons held
+  meanwhile), `when` (a list of 1 to 3 of `ROW_WHEN_WORDS`) and `short`, and an entry or section takes `pad` (`n64`, `ps`, `xbox`,
+  `gamecube`, `dreamcast`). The five pads are core data (`PADS`, `PAD_IDS`: button ids, the
+  drawing, a route for each line, the label's side; no game id); `padSets`, `padUses`, `buttonSummary`
+  and `padTapTargets` join rows to buttons, count and pick the plain use, and say which buttons can be
+  tapped, by the entry's spoiler view. The pack check refuses a button its pad doesn't have, and a label that only names its button.
+  Without `pad` an entry draws as before.
+  **A plugin that uses `pad`, `buttons`, `with`, `when` or `short` sets `minSdk` to `0.36.0`**: the
+  schemas are strict, so an older core refuses the whole pack.
 - **0.34.0** (MAP-150 to MAP-153, #484): a live enemy or NPC takes `cell` (a cell id of a layer's
   `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
   not drawn on the Map or named to the chat (an enemy the player has hurt still is).
@@ -342,7 +444,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   (`AuthorityCheckSchema`, `authorityText`), `foldersError` and the disc status `cant-tell`.
 - **0.15.0**: an input location may list the files its asset code reads, `files`: patterns
   relative to the folder the player picks (`*.z64`, `shipofharkinian.json`, `mods/*.o2r`), one
-  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each plainly-named folder inside, FILES-24..26) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
+  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each folder inside whose name FILES-27 allows (spaces and brackets too), FILES-24..29) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
   FILES-01..03). A build hands the asset code only the files that match, never a hidden one;
   `subfolders` and `extensions` still say the same thing (`*.z64`, `mods/*.z64`) and can't be
   given beside `files`. A manifest using `files` must declare `minSdk: "0.15.0"`. Don't move a

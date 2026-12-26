@@ -9,10 +9,11 @@ import {
 } from './catalogue/catalogue.js';
 import type { Condition } from './condition.js';
 import { WalkthroughChapterSchema, WalkthroughStepSchema } from './guide.js';
-import { LandmarkSchema, MapLayerSchema } from './registry.js';
+import { LandmarkSchema, LocationMetaSchema, MapLayerSchema } from './registry.js';
 import {
     findPinArea,
     findPinContextRevealWhen,
+    findPinHoldsRevealWhen,
     findPinRevealWhen,
     isPinFindable,
     isPinHidden,
@@ -24,6 +25,7 @@ import {
     isFloorWithheld,
     isMissionSectionWithheld,
     namesMatcher,
+    reachedAreas,
     spoilerKey,
     spoilerProblems,
     spoilerView,
@@ -421,6 +423,41 @@ describe('the rest of the contract (SPOILERS-18, SPOILERS-19, SPOILERS-20)', () 
         const problems = checkCatalogue(cat).join('\n');
         expect(problems).toContain('collectibles figs/zelda.revealWhen');
         expect(problems).toContain('layout c.revealWhen');
+    });
+
+    it("SPOILERS-45: a pin's holds line has its own reveal, its own first, else the first matching rule's", () => {
+        const rule = PinRuleSchema.parse({
+            id: 'r',
+            match: { labelContains: 'Chest' },
+            holdsRevealWhen: UNMET,
+        });
+        const pin = { id: 'p', label: 'Big Chest' };
+        expect(findPinHoldsRevealWhen(pin, [rule], state)).toEqual(UNMET);
+        expect(findPinHoldsRevealWhen({ ...pin, holdsRevealWhen: MET }, [rule], state)).toEqual(
+            MET,
+        );
+        expect(findPinHoldsRevealWhen({ id: 'd', label: 'Door' }, [rule], state)).toBeUndefined();
+        /* the holds line is not the context's reveal */
+        expect(findPinContextRevealWhen(pin, [rule], state)).toBeUndefined();
+        expect(
+            LandmarkSchema.parse({
+                id: 'p',
+                label: 'P',
+                world: [0, 0, 0],
+                context: 'Read 600 / 1000 A.D. as the two eras.',
+                holds: 'Holds Tonic.',
+                holdsRevealWhen: MET,
+            }),
+        ).toMatchObject({ holds: 'Holds Tonic.', holdsRevealWhen: MET });
+        /* a rule that only gates holds is a rule, and its condition is checked like the others */
+        expect(
+            PinRuleSchema.safeParse({ id: 'r', match: { at: 'x' }, holdsRevealWhen: MET }).success,
+        ).toBe(true);
+        const cat = {
+            ...empty,
+            pinRules: [{ id: 'r', match: { at: 'x' }, holdsRevealWhen: { has: 'nope' } }],
+        };
+        expect(checkCatalogue(cat).join('\n')).toContain('pin rule r.holdsRevealWhen');
     });
 
     it("SPOILERS-19: a pin's context reveal and area, its own first, else the first matching rule's", () => {
@@ -939,5 +976,35 @@ describe('SPOILERS-38: spoilerProblems reads mission details, counter labels and
             'reference section fighters: "Unlock Zorblax first." names item zorblax',
         );
         expect(problemsOf({ reference: [section('Who fights.')] })).toEqual([]);
+    });
+});
+
+describe('SPOILERS-46: reachedAreas', () => {
+    const save: GameState = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'a',
+        position: null,
+        inventory: ['key'],
+        objectives: {},
+        flags: { seen: false },
+        counters: {},
+    };
+    const locations = {
+        met: { reachedWhen: { has: 'key' } },
+        unmet: { reachedWhen: { flag: 'seen' } },
+        unread: { reachedWhen: { flag: 'never_read' } },
+        none: {},
+    } satisfies Record<string, { reachedWhen?: Condition }>;
+
+    it('lists a location whose reachedWhen is met, and none unmet, unknown or without one', () => {
+        expect(reachedAreas(locations, save, {})).toEqual(['met']);
+    });
+
+    it('takes reachedWhen in a location, and refuses a malformed one', () => {
+        expect(
+            LocationMetaSchema.parse({ name: 'A', reachedWhen: { has: 'key' } }).reachedWhen,
+        ).toEqual({ has: 'key' });
+        expect(LocationMetaSchema.safeParse({ name: 'A', reachedWhen: 5 }).success).toBe(false);
     });
 });

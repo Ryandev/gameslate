@@ -8,6 +8,8 @@ import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import { PackConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
+import { PadIdSchema } from './pads/index.js';
+import { padProblems, ReferenceRowSchema, rowNeedRefs, rowRevealSites } from './ref-pad.js';
 import type { GameState } from './types.js';
 
 /*
@@ -46,7 +48,12 @@ export const ReferenceEntrySchema = z
         reward: RewardSchema.optional(),
         /** what it's for, one use a bullet, under the Where, Needs and Reward lines */
         uses: z.array(z.string().min(1)).min(1).optional(),
-        rows: z.array(z.object({ label: z.string(), detail: z.string() }).strict()).optional(),
+        rows: z.array(ReferenceRowSchema).optional(),
+        /** the area it lives in, a few words: all a nudge says of a held-back entry, beside its
+         * silhouette (REFMAN-13, REFMAN-15) */
+        area: z.string().min(1).max(40).optional(),
+        /** the pad the rows' `buttons` are on: drawn first, a line to each use (PADREF-12) */
+        pad: PadIdSchema.optional(),
         /** items needed first, shown on the Needs line with their icons and owned state */
         needs: z.array(Id).optional(),
         /** the map pin to show (on the map of `locationId`) */
@@ -103,6 +110,8 @@ export const ReferenceSectionSchema = z
         filters: ActorFiltersSchema.optional(),
         /** the whole section is drawn only while this holds (QUEST-40, QUEST-41) */
         when: PackConditionSchema.optional(),
+        /** the pad of every entry that names none (PADREF-12) */
+        pad: PadIdSchema.optional(),
         entries: z.array(ReferenceEntrySchema).min(1),
     })
     .strict()
@@ -149,6 +158,9 @@ export const WalkthroughChapterSchema = z
         id: Id,
         title: z.string().min(1),
         locationId: z.string().min(1).optional(),
+        /** an errand the player may leave: the next step is taken from another chapter while any
+         * has a step to do, and from this one only after (MISSIONS-36, sdk 0.37.0) */
+        optional: z.boolean().optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: PackConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
@@ -209,6 +221,12 @@ export interface NextStep {
     step: WalkthroughStep;
     /** false: the save can't show when this step is done (a final boss the game never saves) */
     tracked: boolean;
+    /**
+     * MISSIONS-37: steps the game doesn't record that sit between the furthest step done and this
+     * one, in the walkthrough's order. The order of next steps doesn't change; this says what it
+     * went past.
+     */
+    passedOver: WalkthroughStep[];
 }
 
 /* A chapter is behind the player once its last tracked step (its boss, its milestone) is done. */
@@ -225,6 +243,8 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
  * anything earlier in it even when the save no longer shows it (a burnt shield, an item swapped
  * for its upgrade), and one early item from a later chapter doesn't make the chapter behind.
  * Chapters done out of order (one temple before another) leave the earlier one still to do.
+ * An `optional` chapter is passed over while any other chapter has a step to do, tracked or
+ * untracked (MISSIONS-36).
  * Untracked steps are passed over while a tracked one is open: nothing says the player still has
  * them to do. With none open, the first step with no done condition after the furthest one done
  * (the game's last fights, which it never saves), marked untracked. null: nothing left after that either.
@@ -234,19 +254,44 @@ export function findNextStep(
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    for (const chapter of walkthrough.chapters) {
-        if (chapterBehind(chapter, state, ctx)) continue;
-        const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
-        if (step) return { chapter, step, tracked: true };
-    }
-    return firstUntrackedAfterFurthestDone(walkthrough, state, ctx);
+    const found = pickNextStep(walkthrough, state, ctx);
+    return found
+        ? { ...found, passedOver: passedOverBefore(walkthrough, state, ctx, found) }
+        : null;
+}
+
+type NextPick = Omit<NextStep, 'passedOver'>;
+
+function pickNextStep(
+    walkthrough: Walkthrough,
+    state: GameState,
+    ctx: EvaluationContext,
+): NextPick | null {
+    const tracked = (optional: boolean): NextPick | null => {
+        for (const chapter of walkthrough.chapters) {
+            if ((chapter.optional === true) !== optional) continue;
+            if (chapterBehind(chapter, state, ctx)) continue;
+            const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
+            if (step) return { chapter, step, tracked: true };
+        }
+        return null;
+    };
+    /* MISSIONS-36: a tracked step, then an untracked one, in a chapter that is not optional; then
+     * the same in the optional ones */
+    return (
+        tracked(false) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, false) ??
+        tracked(true) ??
+        firstUntrackedAfterFurthestDone(walkthrough, state, ctx, true)
+    );
 }
 
 function firstUntrackedAfterFurthestDone(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
-): NextStep | null {
+    optional: boolean,
+): NextPick | null {
     const all = walkthrough.chapters.flatMap(chapter =>
         chapter.steps.map(step => ({ chapter, step })),
     );
@@ -254,9 +299,39 @@ function firstUntrackedAfterFurthestDone(
     const furthest = status.lastIndexOf('done');
     if (furthest < 0) return null;
     /* only a step with nothing to read: one whose flag is just unread now may be done already */
-    const at = all.findIndex(({ step }, i) => i > furthest && step.done === undefined);
-    const found = all[at];
+    const found = all.find(
+        ({ chapter, step }, i) =>
+            i > furthest && step.done === undefined && (chapter.optional === true) === optional,
+    );
     return found ? { ...found, tracked: false } : null;
+}
+
+/* MISSIONS-37: unrecorded steps after the furthest done and before `next`; an optional chapter's
+ * only when it holds `next`; none while nothing is done */
+function passedOverBefore(
+    walkthrough: Walkthrough,
+    state: GameState,
+    ctx: EvaluationContext,
+    next: NextPick,
+): WalkthroughStep[] {
+    const all = walkthrough.chapters.flatMap(chapter =>
+        chapter.steps.map(step => ({ chapter, step })),
+    );
+    const furthest = all.reduce(
+        (at, { step }, i) => (getStepStatus(step, state, ctx) === 'done' ? i : at),
+        -1,
+    );
+    if (furthest < 0) return [];
+    const nextAt = all.findIndex(({ step }) => step === next.step);
+    return all
+        .filter(
+            ({ chapter, step }, i) =>
+                i > furthest &&
+                i < nextAt &&
+                step.done === undefined &&
+                (chapter.optional !== true || chapter === next.chapter),
+        )
+        .map(({ step }) => step);
 }
 
 /** Whether a thing with this `when` is drawn now (QUEST-43, QUEST-47). A `when` leaves its thing out only when it reads unmet: no state, or unknown, draws it. */
@@ -309,6 +384,16 @@ function filterChoiceSites(sec: ReferenceSection): Site[] {
     );
 }
 
+/* the conditions an entry holds, rows included */
+function entrySites(where: string, e: ReferenceEntry): Site[] {
+    const own: Array<[string, Condition | undefined]> = [
+        [`${where}.when`, e.when],
+        [where, e.revealWhen],
+        [`${where}.done`, e.done],
+    ];
+    return [...own.flatMap(([w, c]): Site[] => (c ? [[w, c]] : [])), ...rowRevealSites(where, e)];
+}
+
 export function guideConditionSites(
     reference: ReferenceSection[],
     walkthrough: Walkthrough | undefined,
@@ -316,11 +401,8 @@ export function guideConditionSites(
     const sites: Site[] = [];
     for (const sec of reference) {
         if (sec.when) sites.push([`reference ${sec.id}.when`, sec.when]);
-        for (const e of sec.entries) {
-            if (e.when) sites.push([`reference ${sec.id}/${e.id}.when`, e.when]);
-            if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
-            if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
-        }
+        for (const e of sec.entries)
+            for (const site of entrySites(`reference ${sec.id}/${e.id}`, e)) sites.push(site);
         for (const site of filterChoiceSites(sec)) sites.push(site);
     }
     for (const ch of walkthrough?.chapters ?? []) {
@@ -345,6 +427,7 @@ export function guideItemReferences(
             const where = `reference ${sec.id}/${e.id}`;
             if (e.item) refs.push([`${where}.item`, e.item]);
             for (const n of e.needs ?? []) refs.push([`${where}.needs`, n]);
+            for (const ref of rowNeedRefs(where, e)) refs.push(ref);
         }
     }
     for (const ch of walkthrough?.chapters ?? []) {
@@ -355,11 +438,15 @@ export function guideItemReferences(
     return refs;
 }
 
-/** Every guide entry's blank facts and reward tiers out of order (ITEMS-34, ITEMS-35, QUEST-07). */
+/** Every guide entry's blank facts and reward tiers out of order (ITEMS-34, ITEMS-35, QUEST-07),
+ * and a row's button its pad hasn't (PADREF-17). */
 export function guideFactProblems(reference: ReferenceSection[]): string[] {
-    return reference.flatMap(sec =>
-        sec.entries.flatMap(e => entryFactProblems(`reference ${sec.id}/${e.id}`, e)),
-    );
+    return [
+        ...reference.flatMap(sec =>
+            sec.entries.flatMap(e => entryFactProblems(`reference ${sec.id}/${e.id}`, e)),
+        ),
+        ...padProblems(reference),
+    ];
 }
 
 /** Ids that must be unique: walkthrough chapters, and steps across the whole walkthrough. */

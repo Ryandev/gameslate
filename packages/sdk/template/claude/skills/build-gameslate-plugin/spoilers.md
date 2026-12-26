@@ -13,6 +13,9 @@ Read before you name anything the player may not have met: missions, checklist r
   by an unmet `availableWhen` is counted among the hidden. Check it in a test with
   `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one the player is
   on, and a mission ahead is `'ahead'`, not `'unknown'`.
+- **`availableWhen` isn't a filter: its holding counts as reaching the mission.** One mission per
+  player character, each with its own `availableWhen`, named Castlevania's hidden bosses at once, with
+  every unit test green. After any change to missions, look at pictures of an early save (2026-12-25).
 - **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
   (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
   "Everything", and every page, the map and the chat draw by it. Found and reached things are
@@ -29,6 +32,9 @@ Read before you name anything the player may not have met: missions, checklist r
     player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
     `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the
     pack's live read of the layer, shows only the current layer's characters.
+  - **When a pack starts holding something back, the core demo's save must meet it,** or the core's
+    browser check finds nothing to look at. Say in the release which state the demo needs
+    (`tools/demo-session.mjs`, in the core).
   - **Always-shown text names places, not bosses or twists.** A chapter title, a step that
     isn't gated, a chip, a section note and a counter label are drawn at every level: "The
     temple in the volcano", never the boss inside it. A name that names a gated thing is held
@@ -116,3 +122,13 @@ Read before you name anything the player may not have met: missions, checklist r
   came in by another door had the area's quests held back. Test it on every shared save, and look for
   what the game keeps of every way in; places worked out from the disc follow `data-licensing.md`
   (gameslate-ps1, 2026-12-25).
+- **Gate a section's heading with the quests in it:** a quest held back by its title still showed
+  its name as the heading over an empty list (gameslate-shipofharkinian, 2026-12-26).
+- **A gated title hides every text that contains it,** so never gate a bare word like "Woodfall" or
+  "Piece of Heart": name the quest instead ("Woodfall's fountain") (gameslate-shipofharkinian,
+  2026-12-26).
+- **A record can be set by the mode, not the player.** Boss Rush starts with every fight marked begun,
+  and a randomizer hands out a boss's remains, so both named bosses nobody had met. Test each reveal
+  on a file of every kind the game has, made by the decoder (2026-12-25).
+- **Test "Only what I've found" without the dungeon's map:** holding it counts every room as found, so
+  everything shows and the test proves nothing (gameslate-shipofharkinian, 2026-12-26).

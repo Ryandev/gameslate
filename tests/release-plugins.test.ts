@@ -99,6 +99,9 @@ const args = parseArgs([
     'gamecube=the guide states amounts',
     'ps1=tiers',
 ]);
+/* PCSYNC-11: the report on the repos about to be released, before the first release */
+const syncReport =
+    'gameslate: node tools/plugin-claude-sync.mjs --repo /home/user/src/gameslate-gamecube --repo /home/user/src/gameslate-ps1';
 const line = (c: Call) => `${c.cwd.split('/').pop()}: ${c.cmd} ${c.args.join(' ')}`;
 
 describe('release-plugins', () => {
@@ -240,6 +243,7 @@ describe('release-plugins', () => {
             'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json';
         expect(w.calls.map(line)).toEqual([
             pinStatus,
+            syncReport,
             ...release('gamecube', '0.8.19', 'the guide states amounts'),
             gh('gamecube'),
             gh('gamecube'),
@@ -275,6 +279,7 @@ describe('release-plugins', () => {
         expect(after.some(c => c.args.includes('tag') || c.args.includes('push'))).toBe(false);
         expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
             'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
+            syncReport,
         ]);
         expect(w.logs).toContain(
             'released before the failure, not pinned: node tools/pin-plugin.mjs gamecube@0.8.19',
@@ -325,6 +330,7 @@ describe('release-plugins', () => {
         );
         expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
             'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
+            syncReport,
         ]);
     });
 

@@ -4,6 +4,7 @@
  * `tests/eslint-plugin-gameslate.test.ts`.
  */
 import ts from 'typescript';
+import { spreadProblems } from '../packages/sdk/build/spread-limit.mjs';
 
 /**
  * `throw new Error(message)` with the message alone: `guard` can't carry a `{ cause }` (or any
@@ -329,11 +330,84 @@ const makeNoIgnoredResult = ts => ({
     },
 });
 
+/**
+ * A call that passes an array's length of arguments, in code the sandbox runs (SDKREACH-02). It
+ * is the build's own check (`spreadProblems`, which refuses the same in a plugin's bundle), so the
+ * spread-ok marker comment is read exactly as the build reads it.
+ */
+const noSpreadCall = {
+    meta: {
+        type: 'problem',
+        schema: [],
+        messages: { unbounded: '{{ problem }}' },
+    },
+    create(context) {
+        return {
+            Program() {
+                const file = context.filename;
+                for (const problem of spreadProblems(file, context.sourceCode.text)) {
+                    /* each problem is `<file>:<line>: <what>` */
+                    const rest = problem.slice(file.length + 1);
+                    const line = Number(rest.slice(0, rest.indexOf(': ')));
+                    context.report({
+                        loc: { line, column: 0 },
+                        messageId: 'unbounded',
+                        data: { problem: rest.slice(rest.indexOf(': ') + 2) },
+                    });
+                }
+            },
+        };
+    },
+};
+
+/**
+ * `require('debug')`, `import('debug')` and their subpaths (`debug/src/browser`), in code a plugin's
+ * bundle reaches (SDKREACH-04). `no-restricted-imports` covers only the static `import` forms, so
+ * this is its other half; a computed specifier can't be read, and the build's walk catches what
+ * such a line loads.
+ */
+const DEBUG_MODULE = /^debug(?:\/|$)/;
+const noDebugModule = {
+    meta: {
+        type: 'problem',
+        schema: [],
+        messages: {
+            debug: "A plugin's bundle runs where `debug` doesn't exist: log in the daemon or the web app, not in sdk code a plugin reaches (docs/specs/sdk-reach-lint.md).",
+        },
+    },
+    create(context) {
+        const check = (node, specifier) => {
+            if (!specifier) return;
+            const text =
+                specifier.type === 'Literal' && typeof specifier.value === 'string'
+                    ? specifier.value
+                    : specifier.type === 'TemplateLiteral' &&
+                        specifier.expressions.length === 0 &&
+                        specifier.quasis.length === 1
+                      ? specifier.quasis[0].value.cooked
+                      : undefined;
+            if (text !== undefined && DEBUG_MODULE.test(text))
+                context.report({ node, messageId: 'debug' });
+        };
+        return {
+            ImportExpression(node) {
+                check(node, node.source);
+            },
+            CallExpression(node) {
+                if (node.callee.type === 'Identifier' && node.callee.name === 'require')
+                    check(node, node.arguments[0]);
+            },
+        };
+    },
+};
+
 export default {
     meta: { name: 'eslint-plugin-gameslate' },
     rules: {
         'no-manual-guard': noManualGuard,
         'catch-recovers': catchRecovers,
         'no-ignored-result': makeNoIgnoredResult(ts),
+        'no-spread-call': noSpreadCall,
+        'no-debug-module': noDebugModule,
     },
 };

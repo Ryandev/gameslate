@@ -54,6 +54,14 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   `yarn plugins:claude --write`) or into `gameslate drive` /
   `gameslate-plugin`, in the same change. A build-skill lesson goes in the side file it belongs to
   (`SKILL.md` lists them). Brief agents to do the same (`game-packs.md`).
+- **Get better without being asked.** Nobody should have to ask "what did we learn?". Every agent's
+  brief asks for its lessons, and every hand-back gives them: what went wrong or took long, and what
+  would have stopped it. The lead puts them in before that work's release, as a test first, then a
+  rule or skill line, and the release commit names where they went (`Lessons: tests.md`, or
+  `Lessons: none, <why>`). Before a brief, read the lessons for that kind of work and give the ones
+  that apply. A fault seen a second time means its lesson failed: replace it with a check. Lessons
+  replace old lines rather than pile up. Why (the maintainer, 2026-12-25): "I dont want to have to
+  keep nudging you"; that day's lessons were waiting for a batch the next day until they asked.
 - **`PRINCIPLES.md` is the promise to players.** A change that breaks one is refused and raised with the maintainer, never worked around; a game's memory, files and saves are never written to in anything a player runs (`.claude/rules/principles.md`).
 - No `any`, no type assertions (`as`) outside tests. Validate untrusted input once, at the
   boundary, with zod.

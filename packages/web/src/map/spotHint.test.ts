@@ -50,19 +50,67 @@ describe('buildSpotHint', () => {
         const opened = ctx({ gameState: state({ flags: { opened: true } }), pinCategories: doors });
         expect(buildSpotHint(opened, door).tier1).toBe('Needs the Blue Keycard.');
         const bare = buildSpotHint(opened, pin('door', { ...door, context: undefined }));
-        expect(bare.tier1).toBe(
-            'door is opened in your live game progress. Mark route to go back to it.',
-        );
-        /* a category that is no place keeps the done line, in its category's word (#144) */
+        expect(bare.tier1).toBe('Opened. Mark route to go back to it.');
+        /* a category that is no place keeps the done line, in its category's word (#144), and
+         * its context follows (MAP-192) */
         expect(buildSpotHint(ctx({ gameState: opened.gameState }), door).tier1).toBe(
-            'door is already opened in your live game progress.',
+            'Opened. Needs the Blue Keycard.',
         );
+    });
+
+    it('MAP-305: the done line names the tick, never says the pin was "opened" or "collected"', () => {
+        const potion = pin('potion', { category: 'potions', collectedBy: { has: 'bow' } });
+        const state1 = state({ inventory: ['bow'] });
+        for (const word of ['Opened', 'Collected', 'Activated', 'Unlocked'] as const) {
+            const cats = [
+                { id: 'potions', label: 'Potions', shownByDefault: true, doneWord: word },
+            ];
+            const got = buildSpotHint(ctx({ gameState: state1, pinCategories: cats }), potion);
+            expect(got.tier1).toBe(`${word}.`);
+            const holding = buildSpotHint(
+                ctx({ gameState: state1, pinCategories: cats }),
+                pin('potion', {
+                    category: 'potions',
+                    collectedBy: { has: 'bow' },
+                    holds: 'Tonic.',
+                }),
+            );
+            expect(holding.tier1).toBe(`${word}. Tonic.`);
+        }
+    });
+
+    it('MAP-192: the card of a pin the game ticked says what it held, after that it is done', () => {
+        const chest = pin('chest', { collectedBy: { has: 'bow' }, context: 'Holds Tonic.' });
+        const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);
+        expect(got.tier1).toBe('Opened. Holds Tonic.');
+        /* context the level kept back is not on the pin it is handed */
+        const held = buildSpotHint(
+            ctx({ gameState: state({ inventory: ['bow'] }) }),
+            pin('chest', { collectedBy: { has: 'bow' } }),
+        );
+        expect(held.tier1).toBe('Opened.');
+    });
+
+    it("SPOILERS-45: the card says a pin's context and then its holds line", () => {
+        const sealed = pin('chest', {
+            context: 'Read 600 / 1000 A.D. as the two eras.',
+            holds: 'Holds Tonic.',
+        });
+        expect(buildSpotHint(ctx(), sealed).tier1).toBe(
+            'Read 600 / 1000 A.D. as the two eras. Holds Tonic.',
+        );
+        const found = pin('chest', { ...sealed, collectedBy: { has: 'bow' } });
+        expect(buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), found).tier1).toBe(
+            'Opened. Read 600 / 1000 A.D. as the two eras. Holds Tonic.',
+        );
+        const onlyHolds = pin('chest', { holds: 'Holds Tonic.' });
+        expect(buildSpotHint(ctx(), onlyHolds).tier1).toBe('Holds Tonic.');
     });
 
     it('says a collected or hand-marked pin is done before anything else', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' } });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);
-        expect(got.tier1).toBe('chest is already opened in your live game progress.');
+        expect(got.tier1).toBe('Opened.');
         const marked = buildSpotHint(
             ctx({ manualDoneForGame: new Set(['temple:chest']) }),
             pin('chest'),
@@ -123,7 +171,7 @@ describe('buildSpotHint', () => {
             ctx({ gameState: state({ inventory: ['bow'] }), pinCategories: categories }),
             boss,
         );
-        expect(got.tier1).toBe('boss is already beaten in your live game progress.');
+        expect(got.tier1).toBe('Beaten.');
     });
 
     it("MAP-103: a person's or enemy's own text wins over the stock line, which stays without one", () => {

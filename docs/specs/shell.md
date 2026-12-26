@@ -198,10 +198,38 @@
   (`aria-current="page"`), and throws "<name> tab didn't open" when that doesn't happen within 30 s, the message
   also naming the current tab (or none), the tabs shown and whether the pack had loaded
   (`Inventory tab didn't open (current tab: map; tabs shown: map, inventory; pack loaded: yes)`),
-  with the wait's error as its cause, so a check never measures the Map where Inventory should be.
+  with the wait's error as its cause, so a check never measures the Map where Inventory should be. A
+  click that doesn't take (a bar redrawn under it, a tab not yet live) is made again inside the same
+  30 s, never after a fixed pause, and said on the console.
   _(#169; held by `tests/ui-check-nav.test.ts`)_
 - **SHELL-43** A plugin's `reason` for an executable it can't read is cleaned by the core before
   anything holds it: white space made one space, control, bidirectional and zero-width characters
   removed, at most 300 characters. A reason with nothing left shows the core's own sentence. It
   stays the developer's line only: it is never a problem record's code, a report, a link or an AI
   prompt. _(#348; `security-design.md`)_
+- **SHELL-53** When the game shown has maps built by older asset code than its installed plugin's
+  (`mapsOlderBy`, MAP-17, MAP-101), a strip says "<the game's title> has an update. Rebuild its
+  maps to see what's new.": the title as the pack declares it ("This game" without one), no
+  version number and no other plugin text. The strip is in the page flow, in the shell's banners
+  above the page, on every tab where the build's own progress shows (MAP-53): it pushes the page
+  down and is never fixed or floating, so at 360px it covers no control on any tab. Its
+  **Rebuild** opens the cog on the installed plugin's card, where the game's build button is, and
+  builds nothing itself (MAP-80); its **×** dismisses it. Both are at least 44px square and
+  reached by the keyboard, and the strip is a polite status notice. A page that may not change
+  plugins (PAIRING-17) is shown it without Rebuild, saying the main device can do it. It shows
+  only while the stream is up, as the build's progress does (MAP-53). Nothing when the maps are
+  current, none were ever built, or the plugin has no code to rebuild them with (the same fact
+  as MAP-101, not a second one). _(#535, the maintainer, 2026-12-25: "a dismissable
+  toast/notification, telling the user that they need to rebuild the maps"; as a strip in the
+  page flow, 2026-12-25: "covering buttons isn't acceptable, on any page")_
+- **SHELL-54** The strip goes while a build of the game is under way (the progress toast takes
+  its place, MAP-53) and once the maps are current; it never starts a build.
+- **SHELL-55** A dismissed strip stays dismissed for that game and that installed plugin version,
+  on this device, a reload included (`gameslate.rebuildDismissed.<game>`); another game's is
+  unaffected, and a plugin update that needs a rebuild shows it again. The quiet line (MAP-101)
+  stays after a dismissal.
+- **SHELL-56** The rebuild strip (SHELL-53) is not shown while Settings is open: its **Rebuild**
+  only takes the player there, where the game's card already has the build button. Closing
+  Settings shows it again while the maps are still older and it was not dismissed; opening
+  Settings is not a dismissal (SHELL-55 holds), and on every other page it shows as SHELL-53
+  says. _(the maintainer, 2026-12-25)_

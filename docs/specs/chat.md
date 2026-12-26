@@ -7,6 +7,13 @@
 - **CHAT-02** The place is named once: the empty feed's heading names it, and the question box
   doesn't repeat it ("Ask a question…"). _(the UI checklist the maintainer approved, 2026-12-09:
   "say a thing once"; found by the review of Chat)_
+- **CHAT-11** A suggested question doesn't repeat the place: Chat's title strip above it already
+  names it, so the general chips read "Next step here" and "Secrets here". The question sent
+  still names the place. _(#568 item 8: "Next step in Kokiri Forest (Ko…" on an iPad)_
+- **CHAT-12** A suggested question's words are cut by the room the chip has, never by a fixed
+  count of letters: its label holds the whole text, the chip draws it on one line and shows an
+  ellipsis only where it doesn't fit, and its title and accessible name are the whole text.
+  _(#568 item 8)_
 - **CHAT-03** Chat goes straight from the device to the chosen AI; the gaming PC relays nothing.
   _(the maintainer, 2026-12-12)_
 - **CHAT-04** A model that can't produce the suggested replies or quick actions still chats: those

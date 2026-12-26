@@ -4,7 +4,7 @@ import {
     effectiveLandmarkKind,
     findPinIcon,
     type CustomMapPin,
-    type EnemyActor,
+    type PlacedActor,
     type GameState,
     type MapLandmark,
     type PinCategory,
@@ -12,9 +12,11 @@ import {
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
+import { drawOrder } from './enemyHealth.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
+import { foughtBossPins } from './bossPins.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
 import { PartnerPins } from '../MapPartners.js';
@@ -83,6 +85,8 @@ function LandmarkPin(props: {
     isSpotlighted: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
+    /** a boss pin whose boss is live (MAP-366) */
+    fought: boolean;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
 }) {
@@ -108,6 +112,7 @@ function LandmarkPin(props: {
             stillAPlace={isStillAPlace(props.categories, lm)}
             onOpen={props.onOpen}
             glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
+            fought={props.fought && !unseen}
         />
     );
 }
@@ -215,8 +220,8 @@ function PlayerPin({ pinRef }: { pinRef: RefObject<HTMLDivElement | null> }) {
 
 /** Live actors streamed from the game's memory. */
 function LiveActors(props: {
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     view: MapView3D;
     token: (id: string, kind: string, label: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
@@ -234,7 +239,7 @@ function LiveActors(props: {
                     onOpen={onOpen}
                 />
             ))}
-            {props.enemies.map(en => (
+            {drawOrder(props.enemies).map(en => (
                 <LiveActorPin
                     key={en.id}
                     actor={en}
@@ -248,14 +253,38 @@ function LiveActors(props: {
     );
 }
 
+/** The pins drawn one by one, each knowing whether its boss is live (MAP-366). */
+function LandmarkPins(
+    props: Pick<
+        Parameters<typeof MapMarkers>[0],
+        'view' | 'art' | 'categories' | 'isSpotlit' | 'doneState' | 'onOpen' | 'unseen'
+    > & { singles: readonly MapLandmark[]; fought: ReadonlySet<string> },
+) {
+    return props.singles.map(lm => (
+        <LandmarkPin
+            key={lm.id}
+            lm={lm}
+            view={props.view}
+            art={props.art}
+            categories={props.categories}
+            isSpotlighted={props.isSpotlit(lm)}
+            done={props.doneState(lm)}
+            onOpen={props.onOpen}
+            fought={props.fought.has(lm.id)}
+            unseen={props.unseen.has(lm.id)}
+        />
+    ));
+}
+
 export function MapMarkers(props: {
     view: MapView3D;
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     /** co-op partners on this floor (COOP-05) */
     partners: readonly PartnerOnMap[];
     landmarks: readonly MapLandmark[];
     notes: readonly CustomMapPin[];
+    /** the note being written, when it is on this floor (`draftOnFloor`) */
     noteDraft: NoteDraft | null;
     art: LocalPinArt;
     /** the pack's pin categories (their glyphs) */
@@ -273,6 +302,7 @@ export function MapMarkers(props: {
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
     const { singles, clusters } = layoutLandmarks({ ...props, view });
+    const fought = foughtBossPins(singles, props.enemies, view);
     const token = (id: string, kind: string, label: string) =>
         pinTokenUrl(art, { id, kind, label });
     return (
@@ -294,19 +324,14 @@ export function MapMarkers(props: {
                         onZoomTo={grouping.onZoomTo}
                     />
                 ))}
-            {singles.map(lm => (
-                <LandmarkPin
-                    key={lm.id}
-                    lm={lm}
-                    view={view}
-                    art={art}
-                    categories={props.categories}
-                    isSpotlighted={props.isSpotlit(lm)}
-                    done={props.doneState(lm)}
-                    onOpen={onOpen}
-                    unseen={props.unseen.has(lm.id)}
-                />
-            ))}
+            <LandmarkPins
+                {...props}
+                singles={singles}
+                view={view}
+                art={art}
+                fought={fought}
+                onOpen={onOpen}
+            />
 
             {/* The player's own notes on this floor */}
             {props.notes.map(cp => {
@@ -324,7 +349,7 @@ export function MapMarkers(props: {
             })}
 
             {/* Where the note being written will go */}
-            {noteDraft && noteDraft.layerId === view.layer.id && (
+            {noteDraft && (
                 <div
                     className="custom-pin-preview"
                     style={{ left: pct(noteDraft.u, view.vbW), top: pct(noteDraft.v, view.vbH) }}

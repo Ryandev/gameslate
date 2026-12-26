@@ -3,6 +3,7 @@ import type { GameManifest, MapLayer } from '../registry.js';
 import { spoilerView, type SpoilerLevel, type SpoilerView } from '../spoilers.js';
 import type { CollectibleEntry } from '../catalogue/catalogue.js';
 import type { CollectibleStatus } from '../status.js';
+import type { NavGraph } from '../navigation.js';
 import type { GameState } from '../types.js';
 
 /*
@@ -20,14 +21,20 @@ export type CellView = (cell: string | undefined) => SpoilerView;
 const DRAWN: CellView = () => 'shown';
 
 export function cellViewFor(
-    layer: Pick<MapLayer, 'exploredWhen'>,
+    layer: Pick<MapLayer, 'exploredWhen' | 'secretWhen'>,
     state: GameState | null,
     level: SpoilerLevel,
 ): CellView {
     const when = layer.exploredWhen;
-    if (!when || level === 'all') return DRAWN;
+    const secret = layer.secretWhen;
+    if ((!when && !secret) || level === 'all') return DRAWN;
     return cell => {
-        const explored = cell !== undefined && Object.hasOwn(when, cell) ? when[cell] : undefined;
+        /* MAP-170: a shut secret cell is nothing, never a fog, and an unread one stays shut */
+        const shut =
+            cell !== undefined && secret && Object.hasOwn(secret, cell) ? secret[cell] : undefined;
+        if (shut && (!state || evaluate(shut, state) !== 'met')) return 'withheld';
+        const explored =
+            cell !== undefined && when && Object.hasOwn(when, cell) ? when[cell] : undefined;
         if (!explored) return 'shown';
         return spoilerView(level, {
             found: state ? evaluate(explored, state) : 'unknown',
@@ -37,8 +44,11 @@ export function cellViewFor(
 }
 
 /** Whether the layer hides cells now: then only the vector drawing, which can, may draw it. */
-export function layerHidesCells(layer: Pick<MapLayer, 'exploredWhen'>, level: SpoilerLevel) {
-    return layer.exploredWhen !== undefined && level !== 'all';
+export function layerHidesCells(
+    layer: Pick<MapLayer, 'exploredWhen' | 'secretWhen'>,
+    level: SpoilerLevel,
+) {
+    return (layer.exploredWhen !== undefined || layer.secretWhen !== undefined) && level !== 'all';
 }
 
 /** A row of a list whose rows are map cells, as its checklist reads it. */
@@ -104,5 +114,36 @@ export function pinCellProblems(gameId: string, locations: GameManifest['locatio
     if (first === undefined) return [];
     return [
         `${gameId}: ${found.length} pin(s) name a cell their layer's exploredWhen doesn't, so the map draws them whatever the level; first: ${first}`,
+    ];
+}
+
+/** Whether the level holds a cell back (MAP-99): a pin's and a walk link's shared test. No view, or
+ * no cell, holds nothing back (unknown is never "not explored"). */
+export function cellWithheld(view: CellView | undefined, cell: string | undefined): boolean {
+    return cell !== undefined && view?.(cell) === 'withheld';
+}
+
+/**
+ * MAP-341: walk links naming a cell their own floor's `exploredWhen` doesn't, as `pinCellProblems`
+ * does for pins. One line for the game naming how many links and the first; none when every named
+ * cell is declared. `graphs` are keyed by layer id, as `navGraphProblems`' are.
+ */
+export function navLinkCellProblems(
+    gameId: string,
+    graphs: Readonly<Record<string, NavGraph>>,
+    layers: ReadonlyArray<Pick<MapLayer, 'id' | 'exploredWhen'>>,
+): string[] {
+    const found: string[] = [];
+    for (const [layerId, graph] of Object.entries(graphs)) {
+        const when = layers.find(l => l.id === layerId)?.exploredWhen;
+        graph.links.forEach((l, i) => {
+            if (l.cell === undefined || (when && Object.hasOwn(when, l.cell))) return;
+            found.push(`link ${i} names cell "${l.cell}" on ${layerId}`);
+        });
+    }
+    const [first] = found;
+    if (first === undefined) return [];
+    return [
+        `${gameId}: ${found.length} walk link(s) name a cell their floor's exploredWhen doesn't, so the map draws their tags whatever the level; first: ${first}`,
     ];
 }

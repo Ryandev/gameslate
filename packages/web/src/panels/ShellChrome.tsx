@@ -244,7 +244,9 @@ function placeholderText(p: MapPlaceholderProps): string {
     if (p.mapsJob?.state === 'running')
         return p.mapsJob.total === 0
             ? "Getting the game's files ready…"
-            : "Building this level's map…";
+            : p.mapsJob.gentle
+              ? "Building this level's map slowly while you play…"
+              : "Building this level's map…";
     if (p.mapsJob?.state === 'failed') {
         const why = p.mapsJob.error ?? `${p.mapsJob.failed} of ${p.mapsJob.total} parts failed`;
         return `The map could not be built: ${why}`;

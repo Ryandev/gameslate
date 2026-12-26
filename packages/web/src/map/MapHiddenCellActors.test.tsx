@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EnemyActor, SpoilerLevel } from '@gameslate/sdk';
+import type { EnemyActor, PlacedActor, SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
@@ -10,14 +10,14 @@ import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 /* MAP-151: a live enemy or NPC the pack put in a cell the level leaves out is left out with it. */
 
 const at = { x: 0, y: 0, z: 0 };
-const actor = (id: string, over: Partial<EnemyActor> = {}): EnemyActor => ({
+const actor = (id: string, over: Partial<PlacedActor> = {}): PlacedActor => ({
     id,
     label: id,
     ...at,
     ...over,
 });
 
-function drawnActors(level: SpoilerLevel, enemies: EnemyActor[], npcs: EnemyActor[] = []) {
+function drawnActors(level: SpoilerLevel, enemies: EnemyActor[], npcs: PlacedActor[] = []) {
     const gameState = state({ position: null, flags: { a: true, b: false }, enemies, npcs });
     const r = render(
         underSpoilers(
@@ -83,7 +83,7 @@ describe('MAP-151: the Map draws a live actor by its cell', () => {
     });
 });
 
-describe('MAP-153: the boss bar follows MAP-151', () => {
+describe('MAP-153, MAP-300: no boss bar along the top, whatever its cell; the level bar stays', () => {
     const bossIn = (cell: string, health = { left: 900, full: 900 }) =>
         actor('boss', { label: 'Dracula', boss: true, cell, health });
     const bars = (level: SpoilerLevel, enemies: EnemyActor[]) => {
@@ -99,8 +99,7 @@ describe('MAP-153: the boss bar follows MAP-151', () => {
                             levelProgress: { toNext: 'next', step: 'step', level: 'lv' },
                         }).catalogue,
                         gameState,
-                        actorNotes: null,
-                        mapConfig: cellMap([], ['a', 'b']),
+                        mapOptions: { showLevelBar: true },
                     }}
                 />,
                 scopeAt(level, { state: gameState }),
@@ -109,18 +108,34 @@ describe('MAP-153: the boss bar follows MAP-151', () => {
         return r.container;
     };
 
-    it('gives a full-health boss in a cell not explored no bar, and the level bar stays', () => {
-        const c = bars('found', [bossIn('b')]);
-        expect(c.querySelector('.boss-bar')).toBeNull();
-        expect(c.querySelector('.level-bar')).not.toBeNull();
+    it('draws no named row for a boss in an explored, hidden or hurt state, nor names it', () => {
+        for (const level of ['found', 'left', 'all'] as const)
+            for (const cell of ['a', 'b']) {
+                const c = bars(level, [bossIn(cell), bossIn(cell, { left: 5, full: 900 })]);
+                expect(c.querySelector('.boss-bar, .boss-bars')).toBeNull();
+                expect(c.textContent).not.toContain('Dracula');
+                expect(c.querySelector('.level-bar')).not.toBeNull();
+            }
+    });
+});
+
+describe('MAP-232: an enemy with no position has no marker', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
     });
 
-    it('gives one a bar when explored, hurt, or at the other two levels', () => {
-        expect(bars('found', [bossIn('a')]).querySelector('.boss-bar')).not.toBeNull();
-        expect(
-            bars('found', [bossIn('b', { left: 5, full: 900 })]).querySelector('.boss-bar'),
-        ).not.toBeNull();
-        for (const level of ['left', 'all'] as const)
-            expect(bars(level, [bossIn('b')]).querySelector('.boss-bar')).not.toBeNull();
+    it('draws the placed enemy and not the boss that has none', () => {
+        const titles = drawnActors('all', [
+            actor('ghoul'),
+            { id: 'boss', label: 'Dracula', boss: true, health: { left: 5, full: 9 } },
+        ]);
+        expect(titles.some(t => t.includes('ghoul'))).toBe(true);
+        expect(titles.some(t => t.includes('Dracula'))).toBe(false);
     });
 });

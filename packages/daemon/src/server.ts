@@ -406,6 +406,9 @@ export class GameSlateDaemon {
         live.activeGameId = gameId;
         // buildOnLaunch never rejects (a failure is logged inside it), so the drop is safe (MAP-80)
         if (isNewGame && this.pluginControl) void buildOnLaunch(this.pluginControl, gameId);
+        /* a place entered while a build runs: its parts go first (MAP-330) */
+        if (!isNewGame)
+            this.pluginControl?.placeEntered(gameId, stabilizedState.locationId ?? null);
         live.activeSchemaVersion = stateSchemaVersion;
         live.activeCapabilities = capabilities;
         clearUnsupported(live);

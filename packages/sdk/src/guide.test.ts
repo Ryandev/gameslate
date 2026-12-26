@@ -11,6 +11,7 @@ import {
     ReferenceEntrySchema,
     ReferenceSectionSchema,
     referenceNow,
+    WalkthroughChapterSchema,
 } from './guide.js';
 import type { GameState } from './types.js';
 
@@ -227,6 +228,161 @@ describe('findNextStep', () => {
         };
         const next = findNextStep(ahead, state, ctx);
         expect([next?.step.id, next?.tracked]).toEqual(['x', false]);
+    });
+
+    it('MISSIONS-36: passes over an optional chapter while another has a step to do', () => {
+        const errand: Walkthrough = {
+            chapters: [
+                chapter('forest', step('sword', MET)),
+                { ...chapter('errand', step('card', UNMET)), optional: true },
+                chapter('castle', step('letter', UNMET)),
+            ],
+        };
+        const next = findNextStep(errand, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual([
+            'castle',
+            'letter',
+            true,
+        ]);
+    });
+
+    it('MISSIONS-36: falls back to the optional chapter once no other has a step to do', () => {
+        const errand: Walkthrough = {
+            chapters: [
+                chapter('forest', step('sword', MET)),
+                { ...chapter('errand', step('card', UNMET)), optional: true },
+                chapter('castle', step('letter', MET)),
+            ],
+        };
+        const next = findNextStep(errand, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual(['errand', 'card', true]);
+    });
+
+    it('MISSIONS-36: with only optional chapters left it takes the first of them', () => {
+        const left: Walkthrough = {
+            chapters: [
+                chapter('forest', step('sword', MET)),
+                { ...chapter('a', step('x', UNMET)), optional: true },
+                { ...chapter('b', step('y', UNMET)), optional: true },
+            ],
+        };
+        expect(findNextStep(left, state, ctx)?.chapter.id).toBe('a');
+    });
+
+    it('MISSIONS-36: an optional chapter whose last tracked step is done is behind', () => {
+        const left: Walkthrough = {
+            chapters: [
+                { ...chapter('a', step('x', UNMET), step('y', MET)), optional: true },
+                chapter('forest', step('sword', MET)),
+            ],
+        };
+        expect(findNextStep(left, state, ctx)?.tracked).not.toBe(true);
+    });
+
+    it('MISSIONS-36: NEXT does not stay in a half-done optional chapter', () => {
+        const half: Walkthrough = {
+            chapters: [
+                { ...chapter('errand', step('one', MET), step('two', UNMET)), optional: true },
+                chapter('castle', step('letter', UNMET)),
+            ],
+        };
+        const next = findNextStep(half, state, ctx);
+        expect([next?.chapter.id, next?.step.id]).toEqual(['castle', 'letter']);
+    });
+
+    it('MISSIONS-36: the untracked fallback prefers a chapter that is not optional', () => {
+        const end: Walkthrough = {
+            chapters: [
+                chapter('temple', step('arrows', MET)),
+                { ...chapter('errand', step('card')), optional: true },
+                chapter('castle', step('tower')),
+            ],
+        };
+        const next = findNextStep(end, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual([
+            'castle',
+            'tower',
+            false,
+        ]);
+    });
+
+    it('MISSIONS-36: an unsaved ending beats an optional errand still to do', () => {
+        const end: Walkthrough = {
+            chapters: [
+                chapter('temple', step('arrows', MET)),
+                { ...chapter('errand', step('card', UNMET)), optional: true },
+                chapter('castle', step('tower')),
+            ],
+        };
+        const next = findNextStep(end, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual([
+            'castle',
+            'tower',
+            false,
+        ]);
+    });
+
+    it('MISSIONS-36: a chapter takes optional, and a non-boolean is refused', () => {
+        const c = { id: 'a', title: 'A', steps: [{ id: 's', title: 'S', text: 't' }] };
+        expect(WalkthroughChapterSchema.parse({ ...c, optional: true }).optional).toBe(true);
+        expect(WalkthroughChapterSchema.safeParse({ ...c, optional: 'yes' }).success).toBe(false);
+    });
+
+    it('MISSIONS-37: lists the unrecorded steps passed over between the furthest done and the next', () => {
+        const gohma: Walkthrough = {
+            chapters: [
+                chapter(
+                    'deku',
+                    step('sling', MET),
+                    step('web'),
+                    step('way', UNKNOWN),
+                    step('gohma'),
+                ),
+            ],
+        };
+        const next = findNextStep(gohma, state, ctx);
+        expect(next?.step.id).toBe('web');
+        expect(next?.passedOver).toEqual([]);
+        const further: Walkthrough = {
+            chapters: [
+                chapter('deku', step('sling', MET), step('web', UNMET), step('way')),
+                chapter('b', step('x')),
+            ],
+        };
+        /* a tracked step is open: it is next, and nothing is passed over before it */
+        expect(findNextStep(further, state, ctx)?.passedOver).toEqual([]);
+        const passed: Walkthrough = {
+            chapters: [
+                chapter('deku', step('sling', MET), step('web'), step('way'), step('gohma')),
+            ],
+        };
+        /* the untracked after the furthest done: the first is next, none before it */
+        expect(findNextStep(passed, state, ctx)?.passedOver).toEqual([]);
+    });
+
+    it('MISSIONS-37: nothing passed over while nothing is done', () => {
+        const fresh: Walkthrough = {
+            chapters: [chapter('a', step('intro'), step('s2', UNMET))],
+        };
+        const next = findNextStep(fresh, state, ctx);
+        expect(next?.step.id).toBe('s2');
+        expect(next?.passedOver).toEqual([]);
+    });
+
+    it('MISSIONS-37: a tracked next step after untracked ones lists them, in order, optional chapters left out', () => {
+        const wt: Walkthrough = {
+            chapters: [
+                chapter('a', step('sling', MET), step('web'), step('way')),
+                { ...chapter('errand', step('card')), optional: true },
+                chapter('b', step('door', UNMET)),
+            ],
+        };
+        const next = findNextStep(wt, state, ctx);
+        expect(next?.step.id).toBe('door');
+        expect(next?.passedOver.map(s => s.id)).toEqual(['web', 'way']);
+        /* the game's last fights: the first untracked is next itself, not passed over */
+        const end: Walkthrough = { chapters: [chapter('a', step('sling', MET), step('web'))] };
+        expect(findNextStep(end, state, ctx)?.passedOver).toEqual([]);
     });
 
     it('is null when every tracked step is done and nothing follows', () => {

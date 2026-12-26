@@ -24,6 +24,14 @@ Read when you write a walkthrough, a Ref manual or hint text.
     2026-12-21). A booklet's short captions (a character's line beside their picture) are where
     the OCR misreads most ("fo" for "to"), so a copied run there passes `overlap`: read them
     against your text by eye (Paper Mario's Twink line, 2026-12-21).
+  - **Read the game's own booklet first, the US one where there are several.** It gives the page
+    order, the topics a new player needs and what needn't be held back; the code then settles each
+    fact. Symphony of the Night's Ref was written from guides, and the booklet, read last, still
+    added what each sub-weapon does and what ends poison, a curse and stone (gameslate-ps1
+    SOTN-103 to SOTN-105, 2026-12-25).
+  - **Two playable characters: check each item fact in both characters' code**, and say whose it is
+    on any card both can see. Alucard's Holy Water card described Richter's flames, and a cost was
+    given for one where the other's differs (gameslate-ps1, 2026-12-25).
   - **Read which release a guide walks before counting it.** A guide site files a guide under
     every platform the game came out on; the guide's own header says which it covers ("Platform:
     Wii"). Sonic Unleashed's three GameFAQs walkthroughs, filed under PlayStation 3, all cover the
@@ -194,7 +202,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     shows as 196.0%, while `include/game.h`'s comment beside the ending names reads the other
     way. Derive the text's figure from the constant in code (`roomsToTenthsOfPercent(1847)`), so
     a test holds it.
-  - **A walkthrough step's title is a name `spoilerProblems` guards.** A boss step titled with
+  - **A walkthrough step's title is a name `spoilerProblems` guards,** and Next shows it before its
+    own `revealWhen` is met: `next-step.test.ts` (every scaffold) plays the guide as Next. A boss step titled with
     the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
     title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
   - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
@@ -208,7 +217,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     `done` is the `all` of the steps above it, or the next-step card moves on when the last
     *listed* step falls first. Put a step the route can skip (a ring before or after a boss)
     after the step it is often skipped for. Test it with `findNextStep` on "everything done but
-    these" states. (gameslate-ps1 SotN, 2026-12-17's correctness review.)
+    these" states.
   - **A time-attack or event flag's place comes from the code that sets it**, not the step it
     sounds like: SotN's "final save point" record is set on one cell of the Black Marble
     Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
@@ -223,8 +232,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     whose counter opens it from the inventory.
   - Where an item is comes from the game's data where there is any (SoH's randomizer location
     table names every vanilla check's item, scene and chest flag), not from a guide or memory:
-    on 2026-12-08 it placed the Spirit Temple's Silver Gauntlets and Mirror Shield chests on the
-    Desert Colossus map (the statue's hands), which no walkthrough said.
+    it put two Spirit Temple chests on the Desert Colossus map, which no walkthrough said.
   - A step done by an item accepts its upgrades: a save shows only the newest (the Ocarina of
     Time replaces the Fairy Ocarina, gauntlets the bracelet), and a shield can burn. Give such a
     step `done: { any: [...] }`, or the next-step card sends an adult back to the forest.
@@ -235,6 +243,12 @@ Read when you write a walkthrough, a Ref manual or hint text.
     open until their own last step, so the card goes back for one skipped.
   - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
     one: a dungeon's chest in a chapter named for the town outside needs its own.
+  - **In a game with days or cycles, check each person and object on every day,** and write each
+    step for a player who has just reset the cycle: what is shut again, what they keep. A `done`
+    marks what a reset wipes apart from what the save keeps (`thisCycle` in
+    gameslate-shipofharkinian's Majora's Mask `walkthrough.ts`), or a finished step comes back.
+  - **Before calling a step untracked, look at the scene switch flags the pack already streams:**
+    a door opened or a web burnt is often one of them (2026-12-25).
   - The guide describes the plain game: a run whose variant is `shuffled` (or undeclared) gets
     a note in its place, so declare every variant the decoder emits.
 
@@ -296,7 +310,13 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **When a hint correction disagrees with the game's code, the code wins.** A reviewer said MM's
   barn defence starts at 2 AM; the invasion actor runs from `CLOCK_TIME(2, 30)`. Check timings and
   rewards in the decomp (the Oceanside Spider House's wallet is chosen by the day it's paid out),
-  then name a walkthrough that agrees (2026-12-05).
+  then name a walkthrough that agrees (2026-12-05). A giver's hours are the door's as well as theirs:
+  read the door's own schedule too. Majora's Mask's Madame Aroma is in the Milk Bar until late, but
+  from 10 PM its door wants Romani's Mask (2026-12-25).
+- **Check a text that places something against the room it is in,** read from the game's files (its
+  chest, enemy or pin), never by searching your texts for floor words. Why: such a search passed
+  "in the deepest pit" for the Lens of Truth, whose chest is level with the well's way in
+  (2026-12-25).
 - **Write a Ref panel's rules from the game's code, and check the instructions in the ROM.** With
   the guides behind bot walls, Bomberman Hero's pickup panel came from its pickup routine instead:
   one `switch` on the touched object's type (a jump table of 25 cases) says what every pickup
@@ -309,3 +329,30 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
   "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
   on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
+- **Before "no source says", read what the port itself adds.** Ocarina's side-hop and back-flip
+  buttons are in the port's `z_player.c`, and Ship of Harkinian saves a beaten count per enemy, a
+  record of what the player has met that the original game doesn't keep (2026-12-25).
+- **Name each How to Play row's buttons for the pad picture** (`minSdk` 0.36.0; the fields are in the
+  sdk README's 0.36.0 entry).
+  - `pad` is the pad the game's own text talks about; keyboard and mouse text gets none.
+  - One row a use, its gate kept, so a button never tells of a move the player hasn't got.
+  - Take each form's buttons from its own step function in the decomp, one proof a row (copy
+    gameslate-ps1's `controls-decomp.test.ts`), else from the repo's record. Unknown: leave the row
+    without, never guess.
+  - A row for one form or one place needs a `when` that says so, or it reads as the button's main use.
+  - Characters or forms with their own moves are an entry each with its own `pad`.
+  - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
+    row), `also` (what isn't an item: "a shield in that hand"), `revealWhen` (not shown until
+    learnt) and `sequence` (the motion before the press, written for facing right).
+- **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
+  0.37.0 entry): name only sections that have something to show, in the order a player needs them.
+  - Look at a new player's save first: one relic in a grid looked broken where 27 looked fine.
+  - A held-back title blanks any text that contains it: "Bat form" hid the bat's moves, and a place
+    called Menus hid "In the menus". Name the sets, then run `spoilerProblems` at once.
+  - Run the repo's whole test suite before the first commit: the pad, registry and live tests that
+    a manual breaks sit outside the pack's folder.
+- **Mark an optional chapter `optional: true` and give areas `reachedWhen`** (`minSdk` 0.37.0): Next
+  passes over an errand while the story has a step left, and an existing save on a new device
+  knows the areas it has been to. Put optional chapters after the story, and test what each story step
+  reveals, not only which is Next: every step before Next counts as reached. Take both from flags the save keeps, and check in the decomp what
+  *sets* each: Majora's "entered the moon" flag has a name and no code that sets it.

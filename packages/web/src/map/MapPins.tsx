@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import type { CustomMapPin, EnemyActor, MapLandmark, PinDoneWord } from '@gameslate/sdk';
+import type { CustomMapPin, MapLandmark, PinDoneWord, PlacedActor } from '@gameslate/sdk';
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
-import { hurtFill } from './enemyHealth.js';
+import { barFill } from './enemyHealth.js';
+import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
@@ -74,13 +75,16 @@ export function MapPinButton(props: {
     onOpen: (lm: MapLandmark) => void;
     /** the glyph and ring when there's no token image */
     glyph?: { glyph: GlyphId; role: PinRole } | null;
+    /** a boss pin whose boss is live on the Map: it steps back (MAP-366) */
+    fought?: boolean;
 }) {
     const { lm, kind, tokenUrl, done, glyph } = props;
+    const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
     const tick = done.done ? <IconCheck size={8} /> : null;
     return (
         <button
             type="button"
-            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
@@ -90,7 +94,7 @@ export function MapPinButton(props: {
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
             {tokenUrl ? (
-                <span className={`landmark-token ${PIN_RING_CLASS[kind] ?? 'is-item-ring'}`}>
+                <span className={`landmark-token ${ring}`}>
                     <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
                     {tick && <span className="token-done-pip">{tick}</span>}
                 </span>
@@ -113,7 +117,7 @@ const LIVE_ACTOR = {
 
 /** An NPC or enemy at its live position; enemies with a heading show which way they face. */
 export function LiveActorPin(props: {
-    actor: EnemyActor;
+    actor: PlacedActor;
     kind: 'npc' | 'enemy';
     view: MapView3D;
     tokenUrl: string | null | undefined;
@@ -130,55 +134,63 @@ export function LiveActorPin(props: {
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
     const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
-    /* only an enemy's health is drawn: an NPC carries none (MAP-120) */
-    const fill = kind === 'enemy' ? hurtFill(actor.health) : null;
+    /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
+    const fill = kind === 'enemy' ? barFill(actor.health) : null;
     return (
-        <button
-            type="button"
-            className={`map-landmark ${look.className} has-token`}
-            style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
-            title={`${actor.label} (${look.title})`}
-            onClick={e =>
-                openNearestPin(e, () =>
-                    props.onOpen({
-                        id: actor.id,
-                        label: actor.label,
-                        world: [actor.x, actor.y, actor.z],
-                        kind,
-                    }),
-                )
-            }
-        >
-            {tokenUrl ? (
-                <span className={`landmark-token ${look.ring}`}>
-                    {showFacing && (
-                        <span
-                            className="token-facing-ring"
-                            style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
-                        />
-                    )}
-                    <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+        <>
+            <button
+                type="button"
+                className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}`}
+                style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+                title={`${actor.label} (${look.title})`}
+                onClick={e =>
+                    openNearestPin(e, () =>
+                        props.onOpen({
+                            id: actor.id,
+                            label: actor.label,
+                            world: [actor.x, actor.y, actor.z],
+                            kind,
+                        }),
+                    )
+                }
+            >
+                {tokenUrl ? (
+                    <span className={`landmark-token ${look.ring}`}>
+                        {showFacing && (
+                            <span
+                                className="token-facing-ring"
+                                style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
+                            />
+                        )}
+                        <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+                    </span>
+                ) : (
+                    <GlyphToken
+                        glyph={kind === 'npc' ? 'npc' : 'enemy'}
+                        role={kind === 'npc' ? 'npc' : 'enemy'}
+                    >
+                        {showFacing && (
+                            <span
+                                className="token-facing-ring"
+                                style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
+                            />
+                        )}
+                    </GlyphToken>
+                )}
+                <span className="landmark-tag">
+                    {actor.label}
+                    {fill !== null && <EnemyBar fill={fill} />}
                 </span>
-            ) : (
-                <GlyphToken
-                    glyph={kind === 'npc' ? 'npc' : 'enemy'}
-                    role={kind === 'npc' ? 'npc' : 'enemy'}
-                >
-                    {showFacing && (
-                        <span
-                            className="token-facing-ring"
-                            style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
-                        />
-                    )}
-                </GlyphToken>
-            )}
+            </button>
             {fill !== null && (
-                <span className="enemy-health" aria-hidden="true" data-testid="enemy-health">
-                    <span className="enemy-health-fill" style={{ width: `${fill * 100}%` }} />
+                <span
+                    className="enemy-bar-layer"
+                    style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+                >
+                    <EnemyBar fill={fill} className="is-under-pin" />
                 </span>
             )}
-            <span className="landmark-tag">{actor.label}</span>
-        </button>
+        </>
     );
 }
 

@@ -20,6 +20,7 @@ export interface PinRef {
     /** registry-declared reveal: safe to name before it's collected once this holds */
     revealWhen?: Condition;
     contextRevealWhen?: Condition;
+    holdsRevealWhen?: Condition;
     area?: string;
     storyLayer?: string;
 }
@@ -102,6 +103,19 @@ export function findPinContextRevealWhen(
     return (
         pin.contextRevealWhen ??
         rules.find(r => r.contextRevealWhen && ruleMatches(r, pin, state))?.contextRevealWhen
+    );
+}
+
+/** When a pin's `holds` line is safe to show before it's found (SPOILERS-45): its own
+ * `holdsRevealWhen`, else the first matching rule's. */
+export function findPinHoldsRevealWhen(
+    pin: PinRef,
+    rules: readonly PinRule[],
+    state: GameState,
+): Condition | undefined {
+    return (
+        pin.holdsRevealWhen ??
+        rules.find(r => r.holdsRevealWhen && ruleMatches(r, pin, state))?.holdsRevealWhen
     );
 }
 

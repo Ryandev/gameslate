@@ -70,6 +70,8 @@ function rig(
     const starts: string[] = [];
     const specs: AssetJob[] = [];
     const ends: Array<() => void> = [];
+    /* the places the running build was told of (MAP-332) */
+    const entered: Array<string | null> = [];
     const world = loaded();
     const game = world.plugins[0]?.manifest.games[0];
     if (game && opts.inputs) game.inputs = opts.inputs as typeof game.inputs;
@@ -92,7 +94,7 @@ function rig(
             const done = opts.hold
                 ? new Promise<JobResult>(resolve => ends.push(() => resolve(result)))
                 : Promise.resolve(result);
-            return { done, cancel: () => {} };
+            return { done, cancel: () => {}, enterPlace: place => entered.push(place) };
         },
         downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
         settings: new PluginSettings(configDir),
@@ -112,7 +114,7 @@ function rig(
             return Promise.resolve();
         },
     });
-    return { control, lines, starts, specs, ends, refreshes: () => refreshes };
+    return { control, lines, starts, specs, ends, entered, refreshes: () => refreshes };
 }
 
 describe('building a game by itself when it launches', () => {
@@ -484,5 +486,24 @@ describe('building a game by itself when it launches', () => {
             .map(r => r.path);
         expect(posts).toContain('/api/jobs/start');
         expect(posts.filter(p => /launch|auto|seen/.test(p))).toEqual([]);
+    });
+});
+
+describe('the player entering a place while a build runs', () => {
+    it("MAP-332: the running build of that game is told the place; another game's build, or none, is not", async () => {
+        const { control, entered, ends } = rig({ hold: true });
+        control.placeEntered('g', 'nobody-building-yet');
+        await buildOnLaunch(control, 'g');
+        await settle();
+        await settle();
+        expect(entered).toEqual([]);
+        control.placeEntered('h', 'elsewhere');
+        control.placeEntered('g', 'temple');
+        control.placeEntered('g', 'town');
+        expect(entered).toEqual(['temple', 'town']);
+        for (const end of ends) end();
+        await settle();
+        control.placeEntered('g', 'after');
+        expect(entered).toEqual(['temple', 'town']);
     });
 });

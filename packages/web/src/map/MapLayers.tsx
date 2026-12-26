@@ -1,5 +1,5 @@
 import { MapRouteLine } from './MapRouteLine.js';
-import { useId, type CSSProperties, type RefObject } from 'react';
+import { type CSSProperties, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
@@ -9,6 +9,8 @@ import {
 } from './floorplan.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
 import type { BaseMapKind } from './base-map-kind.js';
+import { HybridOverlay, linesAlone, linesOverKind } from './MapHybridLines.js';
+import { RenderedCells } from './MapRenderedCells.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
 import { splitAtGround, type GroundShading } from './height-shade.js';
@@ -145,79 +147,30 @@ function PlanSvg({
     );
 }
 
-/* shapes with an area: a line or an open polyline cuts nothing out of a picture */
-const CLIP_KINDS = new Set<VectorShape['kind']>(['rect', 'polygon', 'path', 'circle']);
-
-/**
- * MAP-27: the render, cut to the shapes of the cells the level draws whole; a cell not explored
- * at level 2 is the fog the vector plan draws it as (MAP-19); a withheld cell is nothing. A shape naming no cell is drawn as the plan draws it and cuts nothing: it claims no
- * room, so it can't uncover the picture of one.
- */
-function RenderedCells({
-    url,
-    plan,
-    view,
-    cellView,
-}: {
-    url: string;
-    plan: ParsedVectorFloorplan;
-    view: MapView3D;
-    cellView: CellView;
-}) {
-    const clipId = `map-cells-${useId().replace(/:/g, '')}`;
-    const shown = plan.shapes.filter(
-        s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
+/** The base map, and over a picture in Hybrid the Outline's lines (MAP-213). */
+export function BaseMap(props: BaseMapProps) {
+    const { kind, plan } = props;
+    const lines = props.hybridLines && plan && (
+        <HybridOverlay
+            plan={plan}
+            cellView={props.cellView}
+            shading={props.shading ?? null}
+            vbW={props.view.vbW}
+            vbH={props.view.vbH}
+        />
     );
-    const untagged = plan.shapes.filter(s => s.cell === undefined);
-    const fog = plan.shapes.filter(s => cellView(s.cell) === 'masked');
+    /* no picture to go over (a plan still loading its picture's cells): the lines alone, never the
+     * Outline's fills and height shading under a button that says Hybrid */
+    if (lines && linesAlone(kind)) return lines;
     return (
-        <svg
-            className="map-vector-svg map-rendered-cells"
-            viewBox={`0 0 ${view.vbW} ${view.vbH}`}
-            preserveAspectRatio="none"
-        >
-            {untagged.map((s, idx) => (
-                <VectorShapeEl key={`u${idx}`} shape={s} unexplored={false} />
-            ))}
-            <defs>
-                <clipPath id={clipId}>
-                    {shown.map((s, idx) => (
-                        <ClipShape key={idx} shape={s} />
-                    ))}
-                </clipPath>
-            </defs>
-            <image
-                href={url}
-                x="0"
-                y="0"
-                width={view.vbW}
-                height={view.vbH}
-                preserveAspectRatio="none"
-                clipPath={`url(#${clipId})`}
-            />
-            <UnexploredFog shapes={fog} />
-        </svg>
+        <>
+            <BaseMapPicture {...props} />
+            {lines && linesOverKind(kind) && lines}
+        </>
     );
 }
 
-function ClipShape({ shape: s }: { shape: VectorShape }) {
-    const props = { ...s.attrs, ...(s.cell !== undefined ? { 'data-cell': s.cell } : {}) };
-    switch (s.kind) {
-        case 'rect':
-            return <rect {...props} />;
-        case 'polygon':
-            return <polygon {...props} />;
-        case 'circle':
-            return <circle {...props} />;
-        case 'path':
-            return <path {...props} />;
-        case 'line':
-        case 'polyline':
-            return null;
-    }
-}
-
-export function BaseMap(props: {
+type BaseMapProps = {
     kind: BaseMapKind;
     view: MapView3D;
     gameId: string | null | undefined;
@@ -231,8 +184,14 @@ export function BaseMap(props: {
     cellView: CellView;
     /** the ground drawn by height relative to the player, when the plan has heights (MAP-65) */
     shading?: GroundShading | null;
+    /** Hybrid, flat: the Outline's lines go over the picture; off when tilted, where they could not follow the floor */
+    hybridLines?: boolean;
+    /** a flat textured mesh with no picture of its own, in Render or Hybrid: lighter and sharp (MAP-216) */
+    lifted?: boolean;
     onCenterYLoaded: (y: number) => void;
-}) {
+};
+
+function BaseMapPicture(props: BaseMapProps) {
     const { kind, view } = props;
     /* flat images rotate with the camera's yaw (the mesh projects itself) */
     const rotate = props.tilted ? `rotate(${(-view.angles.yawDeg).toFixed(1)}deg)` : undefined;
@@ -247,6 +206,7 @@ export function BaseMap(props: {
                 vbH={view.vbH}
                 angles={view.angles}
                 pivotY={view.pivotY ?? 0}
+                lifted={props.lifted}
                 cellView={props.cellView}
                 onCenterYLoaded={props.onCenterYLoaded}
             />

@@ -21,6 +21,7 @@ import {
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
+import { noteLayer } from '../map/map-focus.js';
 import { autoDoneWord } from '../map/pinDone.js';
 import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import {
@@ -115,6 +116,7 @@ function promptLandmark(lm: MapLandmark, kind: string, floor: string): PromptLan
         coords: lm.world,
         ...(lm.requiresObjective ? { objectiveId: lm.requiresObjective } : {}),
         ...(lm.context ? { context: lm.context } : {}),
+        ...(lm.holds ? { holds: lm.holds } : {}),
         ...(lm.links?.length ? { links: lm.links } : {}),
     };
 }
@@ -238,7 +240,7 @@ function addPlayerNotes(
             const doneKey = makePinKey(cp.locationId, cp.id);
             if (manualDoneForGame?.has(doneKey)) continue;
             if (cp.locationId === state.locationId) {
-                const layerMeta = loc?.map?.layers.find(l => l.id === cp.layerId);
+                const layerMeta = loc?.map ? noteLayer(cp, loc.map.layers) : undefined;
                 /* SPOILERS-36: a note on a floor the Map leaves out doesn't name it */
                 const floor = layerMeta ? floorNameFor(p, layerMeta) : cp.layerId;
                 mapLandmarks.push({
@@ -295,6 +297,7 @@ function focusedPinData(focused: MapLandmark) {
         label: promptPinLabel(focused),
         coords: focused.world,
         ...(focused.context ? { context: focused.context } : {}),
+        ...(focused.holds ? { holds: focused.holds } : {}),
         ...(focused.links?.length ? { links: focused.links } : {}),
     };
 }

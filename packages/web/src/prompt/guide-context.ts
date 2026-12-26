@@ -16,6 +16,9 @@ export interface GuideContext {
     locationName: (locationId: string) => string | undefined;
     /** whether the player is in this location now */
     isHere: (locationId: string) => boolean;
+    /** ITEMS-75: how to open the pin on another area's map, wherever the grey text would name the
+     * area, when its map has the pin; null (grey text only) otherwise */
+    otherArea?: (pinId: string, locationId: string) => (() => void) | null;
     ask: (prompt: string) => void;
     /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
     keyNames: readonly string[];
@@ -28,7 +31,10 @@ export interface GuideContextDeps {
     imageExt: ImageExt;
     gameState: GameState | null;
     locMap: LocationMap | undefined;
-    locationNames: Readonly<Record<string, { name?: string } | undefined>> | undefined;
+    locationNames:
+        Readonly<Record<string, { name?: string; map?: LocationMap } | undefined>> | undefined;
+    /** opens the Map on that area's pin (ITEMS-76); absent: no area is opened */
+    showInArea?: (locationId: string, lm: MapLandmark, layerId: string) => void;
     routeTo: (lm: MapLandmark) => void;
     ask: (prompt: string) => void;
 }
@@ -44,6 +50,14 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
             const here = deps.gameState?.locationId;
             if (!deps.locMap || (locationId !== undefined && locationId !== here)) return null;
             return findPinOnMap(deps.locMap, lm => lm.id === pinId)?.lm ?? null;
+        },
+        otherArea: (pinId, locationId) => {
+            const area = deps.locationNames?.[locationId];
+            const { showInArea } = deps;
+            if (!showInArea || !area?.map || !area.name) return null;
+            if (deps.gameState?.locationId === locationId) return null;
+            const found = findPinOnMap(area.map, m => m.id === pinId);
+            return found ? () => showInArea(locationId, found.lm, found.layerId) : null;
         },
         routeTo: deps.routeTo,
         locationName: id => deps.locationNames?.[id]?.name,

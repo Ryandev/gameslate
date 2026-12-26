@@ -19,9 +19,14 @@ Read before you shade a map's ground by height, relative to the player.
     walls that run down a hill.
   - Mark the flat drawing's fills **and its outlines** `ground: true`, and its wall lines
     `walls: true`: they are what an older app, or a device without WebGL, still shows.
-  - Draw one quiet outline, not white, before the first marked layer: it goes under the ground
-    and keeps the darkest ground apart from the page. Take it from the triangles' own edges; a
+  - Draw one quiet outline before the first marked layer, in an ink the app keeps for fills
+    (`#13263e`, a room's): it goes under the ground and keeps the darkest ground apart from the page.
+    In any other ink Hybrid takes it for a line and draws it at every height (MAP-240), so a temple
+    shows every storey's edges at once (Zelda, 2026-12-25). Take it from the triangles' own edges; a
     grid's outline is a staircase that doesn't match the smooth ground.
+  - A line marked `walls: true` promises that the heights file holds it: the app draws the file's
+    walls in its place, so one missing there is lost. Test that each is in both (floors under water,
+    left out of the shaded ground, are easily left out of its lines too).
   - On an act split into floors, leave the ground above a floor out of that floor's heights and
     draw it as an outline, so it can't hide the player.
   - Leave invisible barriers out of an open level's walls (solid, but not drawn by the game): as a
@@ -41,7 +46,7 @@ The rest is what the first fourteen games taught on 2026-12-23 and 24.
 - **Know which floor is the player's.** The app follows their height on that floor only; a picked
   floor is shaded around its own ground, and needs a finite `yRange`. Where a place opens on a wider
   map listing the same room (The Wind Waker's Great Sea), its close-up counts as picked (#345).
-- **Check which view the Map opens on.** A game with a mesh opens on Drawn, where no shading shows.
+- **Check which view the Map opens on.** A game with a mesh opens on Render, where no shading shows.
 - **Never take a map's cells off to get the shading;** name them in the heights (above). Without them
   every hidden room's ground showed (Ocarina of Time's Forest Temple, 2026-12-24).
 

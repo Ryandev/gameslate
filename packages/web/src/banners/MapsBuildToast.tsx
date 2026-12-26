@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapsJob } from '../hooks/useMapsJob.js';
+import { RebuildStripSlot } from './RebuildStrip.js';
 import { buildFailureWhy, failureAfterWhy } from './buildFailure.js';
 
 /**
@@ -17,7 +18,12 @@ export function MapsBuildToast({ job }: { job: JobStatus | null }) {
     if (!job) return null;
     if (job.state === 'running') {
         if (job.total === 0) return null;
-        const text = `Building maps: ${job.done} of ${job.total}`;
+        const count = `${job.done} of ${job.total}`;
+        /* MAP-320: a gentle build says so, and that it is resting between parts */
+        const text = job.gentle
+            ? `Building slowly while you play: ${count}`
+            : `Building maps: ${count}`;
+        const shown = job.gentle && job.resting ? `${text} · resting` : text;
         return (
             <div
                 className="maps-build-toast"
@@ -25,7 +31,7 @@ export function MapsBuildToast({ job }: { job: JobStatus | null }) {
                 data-done={job.done}
                 data-total={job.total}
             >
-                <p>{text}</p>
+                <p>{shown}</p>
                 <div
                     className="map-build-bar"
                     role="progressbar"
@@ -60,6 +66,15 @@ export function MapsBuildToast({ job }: { job: JobStatus | null }) {
 }
 
 /** The toast over the app's model: the build of the game on screen, when its maps are built here. */
-export function MapsBuildToastSlot({ m }: { m: Pick<AppModel, 'gameId' | 'pack'> }) {
-    return <MapsBuildToast job={useMapsJob(m.gameId, m.pack?.buildsAssets === true)} />;
+export function MapsBuildToastSlot({
+    m,
+    mayChange,
+}: {
+    m: Pick<AppModel, 'gameId' | 'pack' | 'mapsOlderBy' | 'mapsOlderVersion' | 'shell'>;
+    mayChange: boolean;
+}) {
+    const job = useMapsJob(m.gameId, m.pack?.buildsAssets === true);
+    /* SHELL-54: the progress toast takes the rebuild one's place once a build is under way */
+    if (job) return <MapsBuildToast job={job} />;
+    return <RebuildStripSlot m={m} mayChange={mayChange} />;
 }
