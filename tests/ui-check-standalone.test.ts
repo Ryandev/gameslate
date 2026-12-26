@@ -127,6 +127,13 @@ describe('the Map bars check draws its page offline (#499)', () => {
         expect(page).toContain('level-bar');
         expect(bars({ floors: true, bosses: 2, level: false })).not.toContain('map-status-bars');
         expect(strip()).toContain('vitals-strip');
+        /* MAP-377: the floor-not-visited line is drawn into the page the check measures */
+        expect(bars({ floors: true, bosses: 0, level: false, unvisited: true })).toContain(
+            'map-floor-unvisited',
+        );
+        expect(bars({ floors: true, bosses: 0, level: false })).not.toContain(
+            'map-floor-unvisited',
+        );
     }, 60_000);
 
     it('DEMO-61: each call bundles into a file of its own and leaves none behind', async () => {
