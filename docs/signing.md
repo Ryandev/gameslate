@@ -75,7 +75,7 @@ serial with other bytes, so commit a replacement before releasing with it.
 A revoked or replaced release key still works for the Linux install through an older tag's own
 statement, until that statement runs out (the install line takes the tag's statement as its floor,
 LINUXINSTALL-30): to stop an older tag, take it down or let its statement end. A follow-up
-ticket is for this.
+ticket is for this (#740).
 
 If the root key leaks or is lost, laptops can't be moved to a new one by an update: each tester
 unpacks a new zip by hand.

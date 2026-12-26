@@ -83,6 +83,9 @@ interface Tamper {
     notAfter?: string;
     manifestVersion?: string;
     tarballSha?: string;
+    /** a tarball of the test's own making in place of the packed tree: the entry, the `.sha256` and
+     * the download all describe these bytes, so a later check is the one that refuses it */
+    tarballBytes?: Buffer;
     /** changes the Linux entry's fields after it was made from the tarball */
     linuxEntry?: (entry: Record<string, unknown>) => Record<string, unknown>;
     linuxSignedBy?: crypto.KeyObject;
@@ -227,7 +230,7 @@ function build(version: string, changes: Tamper = {}): Built {
     execFileSync('tar', ['-czf', tarball, '-C', stage, `gameslate-${version}`], {
         env: { ...process.env, COPYFILE_DISABLE: '1' },
     });
-    const tarballBytes = read(tarball);
+    const tarballBytes = tamper.tarballBytes ?? read(tarball);
     const downloads = new Map<string, Buffer>([
         [`gameslate-${version}.tar.gz`, tarballBytes],
         [
@@ -831,13 +834,8 @@ describe('what the stub refuses', () => {
     });
 
     it('LINUXINSTALL-04: a tarball that does not match its sha256 is refused before it is opened', async () => {
+        /* the honest tarball and entry: only the `.sha256` file is wrong */
         const built = build(VERSION, { tarballSha: sha256('something else') });
-        /* not even an archive: only a check that runs first can say it is the sha256 that is wrong */
-        built.downloads.set(`gameslate-${VERSION}.tar.gz`, Buffer.from('not a tarball'));
-        built.downloads.set(
-            `gameslate-${VERSION}.tar.gz.sha256`,
-            Buffer.from(`${sha256('something else')}  gameslate-${VERSION}.tar.gz\n`),
-        );
         server.publish(built);
         const pc = newPc(server);
         const run = await pc.run();
@@ -901,13 +899,7 @@ describe('what the stub refuses', () => {
             absolute: [tarEntry('/tmp/gameslate-linux-test-evil', 'file', 'x')],
         };
         for (const [kind, entries] of Object.entries(kinds)) {
-            const built = build(VERSION);
-            const bytes = tarGz(entries);
-            built.downloads.set(`gameslate-${VERSION}.tar.gz`, bytes);
-            built.downloads.set(
-                `gameslate-${VERSION}.tar.gz.sha256`,
-                Buffer.from(`${sha256(bytes)}  gameslate-${VERSION}.tar.gz\n`),
-            );
+            const built = build(VERSION, { tarballBytes: tarGz(entries) });
             server.publish(built);
             const pc = newPc(server);
             const run = await pc.run();
