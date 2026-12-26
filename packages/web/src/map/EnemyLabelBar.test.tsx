@@ -164,9 +164,11 @@ describe('the bar is readable and above (MAP-302)', () => {
             ).container.querySelector('button')?.className;
         expect(classes({ boss: true })).toContain('has-health-bar');
         expect(classes({ boss: true })).toBe(classes({}));
-        expect(pinFor(enemy({ boss: true })).container.querySelector('button')?.className).toBe(
-            pinFor(enemy()).container.querySelector('button')?.className,
-        );
+        /* a named boss is drawn as one (MAP-374); only a "?" must read as any "?" */
+        expect(
+            pinFor(enemy({ label: '?', boss: true })).container.querySelector('.landmark-token')
+                ?.className,
+        ).toBe(pinFor(enemy({ label: '?' })).container.querySelector('.landmark-token')?.className);
         const plain = pinFor(enemy()).container.querySelector('button');
         expect(plain?.className).not.toContain('has-health-bar');
     });
@@ -185,6 +187,7 @@ describe('no pinned bar (MAP-300)', () => {
                         p={{
                             catalogue,
                             gameState: state({ counters, enemies: [boss] }),
+                            mapOptions: { showLevelBar: true },
                         }}
                     />,
                     scopeAt('all'),

@@ -18,14 +18,20 @@ import { chromium } from 'playwright';
 import {
     boxProblems,
     boxInView,
+    centreCountProblems,
+    centreProblems,
     glyphProblems,
     labelProblems,
+    lineEndProblems,
     linesProblems,
     measureBox,
+    measureCentres,
     measureGlyphs,
     measureLabels,
+    measureLineEnds,
     measureLines,
 } from './ui-check-pad-box.mjs';
+import { builtStylesheet } from './ui-check-built-css.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
 import { measureWholePad, padPageProblems } from './ui-check-pad.mjs';
 import { bundle } from './ui-check-pad-phone-entry.mjs';
@@ -49,6 +55,13 @@ const SIZES = [
     { name: 'ipad', width: 1180, height: 820, card: 760 },
 ];
 
+/** Start and Select's centres, and that a PlayStation pad gave both. */
+async function centreResult(page) {
+    const centres = await page.evaluate(measureCentres);
+    const ps = (await page.locator('.pad-board .pad-svg [data-button="L3"]').count()) > 0;
+    return [...centreCountProblems(ps, centres), ...centreProblems(centres)];
+}
+
 /** One set: each label or row tapped in turn, the page measured with its box open. */
 async function tapSet(page, where, failures) {
     const taps = page.locator('.pad-label, .pad-row');
@@ -70,6 +83,8 @@ async function tapSet(page, where, failures) {
                   ...glyphProblems(await page.evaluate(measureGlyphs)),
                   ...linesProblems(await page.evaluate(measureLines)),
                   ...labelProblems(await page.evaluate(measureLabels)),
+                  ...(await centreResult(page)),
+                  ...lineEndProblems(await page.evaluate(measureLineEnds)),
               ]
             : ['no box'];
         for (const p of problems) failures.push(`${where} tap ${t + 1}: ${p}`);
@@ -145,13 +160,7 @@ async function checkSize({ browser, size, theme, sheet, script, shots }, failure
 }
 
 async function main() {
-    const css = fs.readdirSync(ASSETS).find(f => f.endsWith('.css'));
-    if (!css) throw new Error('no built stylesheet: run `yarn build:web` first');
-    if (fs.statSync(path.join(ASSETS, css)).mtimeMs < fs.statSync(SRC_CSS).mtimeMs)
-        throw new Error('the built stylesheet is older than pad.css: run `yarn build:web` first');
-    const sheet =
-        fs.readFileSync(path.join(ASSETS, css), 'utf8') +
-        (process.env.GAMESLATE_PAD_PHONE_CSS ?? '');
+    const sheet = builtStylesheet(ASSETS, SRC_CSS) + (process.env.GAMESLATE_PAD_PHONE_CSS ?? '');
     const shots = process.argv.find(a => a.startsWith('--shots='))?.slice('--shots='.length);
     const script = await bundle();
     const failures = [];

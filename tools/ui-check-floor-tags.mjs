@@ -129,7 +129,7 @@ const measure = () => {
             [0.5, 0.75],
         ].map(([fx, fy]) => {
             const hit = document.elementFromPoint(b.left + b.w * fx, b.top + b.h * fy);
-            return Boolean(hit && label.contains(hit));
+            return Boolean(hit && (label.contains(hit) || hit.closest('.map-cluster')));
         });
         return { text: label.textContent.trim(), box: b, tapped: probes.every(Boolean) };
     });
@@ -192,6 +192,155 @@ async function checkSize(ctx, name, size) {
     await page.close();
 }
 
+/** #651, MAP-375: each round mark that overlaps the player's arrow or a group's count: the layer
+ * order of the two and who takes a tap on the part the mark's own tap square shares with it. Read in
+ * the browser. */
+const measureLayers = () => {
+    const box = el => {
+        const r = el.getBoundingClientRect();
+        return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    };
+    const z = (el, pseudo) => Number(window.getComputedStyle(el, pseudo).zIndex);
+    const over = [...document.querySelectorAll('.player-pin, .map-cluster')].filter(
+        e => e.getClientRects().length > 0,
+    );
+    return [...document.querySelectorAll('.map-floor-anchor[data-label-side="mark"]')].flatMap(
+        a => {
+            const at = a.getBoundingClientRect();
+            const [cx, cy] = [at.left + at.width / 2, at.top + at.height / 2];
+            const circle = { l: cx - 9, t: cy - 9, r: cx + 9, b: cy + 9 };
+            return over.flatMap(o => {
+                const ob = box(o);
+                const hit =
+                    circle.l < ob.r && ob.l < circle.r && circle.t < ob.b && ob.t < circle.b;
+                if (!hit) return [];
+                /* where the mark's own tap square and the other overlap: whose tap is it? */
+                const sq = box(a.querySelector('.map-floor-label'));
+                const [l, t] = [Math.max(sq.l, ob.l), Math.max(sq.t, ob.t)];
+                const [r, bt] = [Math.min(sq.r, ob.r), Math.min(sq.b, ob.b)];
+                const top =
+                    l < r && t < bt ? document.elementFromPoint((l + r) / 2, (t + bt) / 2) : null;
+                return [
+                    {
+                        what: o.className.split(' ')[0],
+                        markZ: z(a, '::before'),
+                        otherZ: z(o),
+                        /* the arrow takes no tap, so the mark does; a count does take its own */
+                        /* the arrow takes no tap; a count takes its own; a sign's label may too */
+                        takesTap:
+                            top === null ||
+                            Boolean(top.closest('.map-floor-label')) ||
+                            (!o.matches('.player-pin') && o.contains(top)),
+                        top: top ? String(top.className) : 'nothing',
+                    },
+                ];
+            });
+        },
+    );
+};
+
+/** The floor each sign names, from its accessible name ("Up to 2F"). Read in the browser. */
+const floorNamesOf = els =>
+    els.map(el => /to (\S+)$/i.exec(el.getAttribute('aria-label') ?? '')?.[1] ?? '');
+
+function reportLayers(layers, ok, where) {
+    for (const o of layers) {
+        ok(
+            o.markZ < o.otherZ,
+            `MAP-375: a mark is drawn over the ${o.what} (z ${o.markZ} over ${o.otherZ})`,
+        );
+        ok(
+            o.takesTap,
+            `MAP-375: the tap where a mark overlaps the ${o.what} goes to ${o.top}, not to ${o.what === 'player-pin' ? 'the mark' : 'the count'}`,
+        );
+    }
+    console.log(`${where}: ${layers.length} marks overlap the player or a count`);
+}
+
+/** #629, MAP-369: on 4F, ten ways close together; a real tap at the middle of each tag opens ITS
+ * floor (named by the tag's accessible name), and no two tap areas overlap. */
+async function checkCrowd(ctx, name, size) {
+    const page = await ctx.browser.newPage({ viewport: size });
+    page.setDefaultTimeout(5000);
+    const ok = (cond, why) => {
+        if (!cond) ctx.failures.push(`${name} ${size.width}px, 4F: ${why}`);
+    };
+    await page.goto(`${ctx.base}#crowd`);
+    await page.waitForSelector('.map-floor-label');
+    const goTo4F = async () => {
+        await page.getByRole('tab', { name: '4F' }).click();
+        await page.waitForTimeout(
+            1500,
+        ); /* the camera settles, the label pass runs after the walk data lands */
+    };
+    await goTo4F();
+    const names = await page.locator('.map-floor-anchor').evaluateAll(floorNamesOf);
+    /* ten ways, of which those to one floor needing the same thing join (MAP-313) */
+    ok(names.length >= 7, `MAP-312: ${names.length} tags, expected at least seven`);
+    /* each sign's tap area (the label and what its ::after reaches past it; a mark's label is the
+     * square), its dot's box, and its form */
+    const signs = await page.locator('.map-floor-anchor').evaluateAll(els =>
+        els.map(el => {
+            const r = el.querySelector('.map-floor-label').getBoundingClientRect();
+            const a = el.getBoundingClientRect();
+            const [t, rt, bt, l] = (
+                el.style.getPropertyValue('--tag-inset') || '-8px -8px -8px -8px'
+            )
+                .split(' ')
+                .map(v => -parseFloat(v));
+            const mark = el.dataset.labelForm === 'mark';
+            const tap = mark
+                ? { l: r.left, t: r.top, r: r.right, b: r.bottom }
+                : { l: r.left - l, t: r.top - t, r: r.right + rt, b: r.bottom + bt };
+            const cx = a.left + a.width / 2;
+            const cy = a.top + a.height / 2;
+            return {
+                form: el.dataset.labelForm,
+                tap,
+                dot: { l: cx - 4, t: cy - 4, r: cx + 4, b: cy + 4 },
+                want: { l: cx - 12, t: cy - 12, r: cx + 12, b: cy + 12 },
+            };
+        }),
+    );
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    signs.forEach((a, i) =>
+        signs.forEach((b, j) => {
+            ok(
+                !(i < j && hit(a.tap, b.tap)),
+                `MAP-369: the tap areas of signs ${i} and ${j} overlap`,
+            );
+        }),
+    );
+    /* MAP-369: a mark's tap square is 24 px unless a neighbour's box (its tap area or dot) stops it */
+    let smallest = Infinity;
+    signs.forEach((a, i) => {
+        if (a.form !== 'mark') return;
+        const side = Math.min(a.tap.r - a.tap.l, a.tap.b - a.tap.t);
+        smallest = Math.min(smallest, side);
+        const stopped = signs.some((o, j) => j !== i && (hit(a.want, o.tap) || hit(a.want, o.dot)));
+        ok(
+            side >= 24 || stopped,
+            `MAP-369: sign ${i} is a mark with a ${Math.round(side)} px tap square and nothing stops it`,
+        );
+    });
+    const count = f => signs.filter(a => a.form === f).length;
+    console.log(
+        `${name} ${size.width}px, 4F: ${signs.length} signs: ${count('full')} as words, ${count('short')} in the short form, ${count('mark')} as arrows; smallest mark tap square ${smallest === Infinity ? 'none' : Math.round(smallest) + ' px'}`,
+    );
+    if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i629-${name}.png`) });
+    const layers = await page.evaluate(measureLayers);
+    reportLayers(layers, ok, `${name} ${size.width}px, 4F`);
+    for (let i = 0; i < names.length; i++) {
+        const at = await page.locator('.map-floor-label').nth(i).boundingBox();
+        await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+        await page.waitForTimeout(300);
+        const now = await page.locator('.fl-btn.active').innerText();
+        ok(now === names[i], `MAP-369: tag ${i} ("${names[i]}") opened ${now}`);
+        await goTo4F();
+    }
+    await page.close();
+}
+
 const args = process.argv.slice(2);
 const shots = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -202,7 +351,12 @@ const browser = await chromium.launch();
 const failures = [];
 try {
     const ctx = { browser, base: `http://127.0.0.1:${server.address().port}/`, shots, failures };
-    for (const [name, size] of Object.entries(SIZES)) await checkSize(ctx, name, size);
+    for (const [name, size] of Object.entries(SIZES)) {
+        await checkSize(ctx, name, size);
+        await checkCrowd(ctx, name, size).catch(e =>
+            failures.push(`${name} 4F: the check could not run (${String(e).split('\n')[0]})`),
+        );
+    }
 } finally {
     await browser.close();
     server.close();

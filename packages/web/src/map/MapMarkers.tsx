@@ -87,7 +87,7 @@ function LandmarkPin(props: {
     done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a boss pin whose boss is live (MAP-366) */
-    fought: boolean;
+    fought: readonly string[] | undefined;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
 }) {
@@ -114,7 +114,7 @@ function LandmarkPin(props: {
             stillAPlace={isStillAPlace(props.categories, lm)}
             onOpen={props.onOpen}
             glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
-            fought={props.fought && !unseen}
+            fought={unseen ? undefined : props.fought}
         />
     );
 }
@@ -288,7 +288,7 @@ function LandmarkPins(
     props: Pick<
         Parameters<typeof MapMarkers>[0],
         'view' | 'art' | 'categories' | 'isSpotlit' | 'openId' | 'doneState' | 'onOpen' | 'unseen'
-    > & { singles: readonly MapLandmark[]; fought: ReadonlySet<string> },
+    > & { singles: readonly MapLandmark[]; fought: ReadonlyMap<string, readonly string[]> },
 ) {
     return props.singles.map(lm => (
         <LandmarkPin
@@ -301,7 +301,7 @@ function LandmarkPins(
             isOpen={lm.id === props.openId}
             done={props.doneState(lm)}
             onOpen={props.onOpen}
-            fought={props.fought.has(lm.id)}
+            fought={props.fought.get(lm.id)}
             unseen={props.unseen.has(lm.id)}
         />
     ));

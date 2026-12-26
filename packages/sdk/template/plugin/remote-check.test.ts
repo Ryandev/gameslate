@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     checkAndCommit,
     parseArgs,
@@ -102,6 +102,39 @@ describe('remoteCheck', () => {
             `ssh run x ${RUN} ${HEAD} ${COMMIT} ${TREE} ${Buffer.from('a.ts').toString('base64')}`,
             `ssh result ${RUN}`,
         ]);
+    });
+
+    it.each([
+        ['the check was stopped', { 'ssh run': { status: 143 } }],
+        ['the connection came back dead', { 'ssh run': { status: SSH_FAILED } }],
+    ])(
+        'REMOTE-27: says the PC heard nothing and to run it again, not a failing check, when %s after a lapsed lease',
+        (_, answers) => {
+            const { deps, local } = laptop({
+                ...answers,
+                'ssh result': {
+                    status: 0,
+                    stdout: JSON.stringify({ tree: TREE, status: 143, ended: 'lease' }),
+                },
+            });
+            const verdict = remoteCheck(deps)(target);
+            expect(verdict.passed).toBe(false);
+            const reason = verdict.passed === false ? verdict.reason : '';
+            expect(reason).toContain('heard nothing from this laptop for 90 s');
+            expect(reason).toContain('run it again');
+            expect(reason).toContain('nothing committed');
+            expect(reason).not.toContain('exit 143');
+            expect(local).toEqual([]);
+        },
+    );
+
+    it('REMOTE-27: a failed run whose record says nothing of a lease reads as before', () => {
+        const { deps } = laptop({
+            'ssh run': { status: 143 },
+            'ssh result': { status: 0, stdout: JSON.stringify({ tree: TREE, status: 143 }) },
+        });
+        const verdict = remoteCheck(deps)(target);
+        expect(verdict.passed === false && verdict.reason).toContain('(exit 143)');
     });
 
     it.each([
@@ -518,7 +551,7 @@ describe('the tree sent is the tree committed', () => {
         return { dir, pc, git, spawn };
     }
 
-    it('REMOTE-01: sends HEAD plus the named paths: not an untracked file, nor a staged one left unnamed', () => {
+    function sendsHeadPlusNamedPaths() {
         const { pc, git, spawn } = setup();
         const sent: string[] = [];
         const deps: RemoteDeps = {
@@ -577,5 +610,22 @@ describe('the tree sent is the tree committed', () => {
         /* the staged-but-unnamed file went as HEAD had it, not as staged */
         expect(git(['show', `${runRef(RUN)}:staged-unnamed.txt`], pc).stdout).toBe('old\n');
         expect(git(['show', `${runRef(RUN)}:named.txt`], pc).stdout).toBe('new\n');
+        return result;
+    }
+
+    it('REMOTE-01: sends HEAD plus the named paths: not an untracked file, nor a staged one left unnamed', () => {
+        expect(sendsHeadPlusNamedPaths()).toEqual({ committed: true });
+    });
+
+    it("REMOTE-01: the same when the hook's GIT_DIR, GIT_INDEX_FILE and GIT_WORK_TREE name another repo (a merge commit in a linked worktree)", () => {
+        const bogus = path.join(os.tmpdir(), 'gs-remote-no-such-repo');
+        vi.stubEnv('GIT_DIR', path.join(bogus, '.git'));
+        vi.stubEnv('GIT_INDEX_FILE', path.join(bogus, 'index'));
+        vi.stubEnv('GIT_WORK_TREE', bogus);
+        try {
+            expect(sendsHeadPlusNamedPaths()).toEqual({ committed: true });
+        } finally {
+            vi.unstubAllEnvs();
+        }
     });
 });

@@ -857,6 +857,63 @@ select {
     margin-bottom: 2px;
 }
 
+/* MAP-369: the shorter form drops the "To " */
+.map-floor-anchor[data-label-form='short'] .map-floor-to {
+    display: none;
+}
+
+/* MAP-369: no room for either: the arrow alone in a small round mark on the way. The label is the
+ * tap square, as large as the neighbours leave (up to 24 px), and drawn as nothing */
+.map-floor-anchor[data-label-side='mark'] .map-floor-label {
+    /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
+     * it never takes */
+    z-index: 4;
+    left: 50%;
+    top: 50%;
+    margin: 0;
+    transform: translate(-50%, -50%);
+    width: var(--tag-tap, 24px);
+    height: var(--tag-tap, 24px);
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    font-size: 0;
+    opacity: 0;
+}
+
+.map-floor-anchor[data-label-side='mark'] .map-floor-label::after {
+    display: none;
+}
+
+.map-floor-anchor[data-label-side='mark']::before {
+    content: attr(data-arrow);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 4;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--elev-shadow);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.map-floor-anchor[data-label-side='mark'] .trail-dot {
+    display: none;
+}
+
 /* a way to another floor with no route (MAP-312): smaller and quieter than the route's tag */
 .map-floor-exit .map-floor-label {
     padding: 3px 8px;
@@ -876,7 +933,8 @@ select {
 .map-floor-label::after {
     content: '';
     position: absolute;
-    inset: -8px;
+    /* how far the tap area reaches past the label: 8 px, less where a neighbour stops it (MAP-369) */
+    inset: var(--tag-inset, -8px);
 }
 
 .map-nav-problem {
@@ -1622,7 +1680,7 @@ select {
 
 /* Keep 1x overview floorplans & 3D renders uncluttered: show enemy/NPC portrait tokens or markers at 1x, reveal name pills on zoom/hover/spotlight */
 .map-stage:not(.is-detail-zoom)
-    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .map-landmark.kind-enemy:not(.is-live-boss):not(.is-spotlight):not(:hover)
     .landmark-tag,
 .map-stage:not(.is-detail-zoom)
     .map-landmark.has-token.kind-npc:not(.is-spotlight):not(:hover)
@@ -1805,9 +1863,9 @@ select {
     color: color-mix(in srgb, #c83e2b 55%, var(--ink));
 }
 
-/* the boss is live on the Map: its own marker names it, so the pin steps back, but its name goes
- * only where the live names are drawn (the detail zoom, as for .kind-enemy above) */
-.map-stage.is-detail-zoom .map-landmark.is-boss-fought .landmark-tag {
+/* the boss is live on the Map: its own marker names it at every zoom (MAP-374), so the pin
+ * steps back and gives its name up, unless no live boss got a label (data-name-kept) */
+.map-landmark.is-boss-fought:not([data-name-kept]) .landmark-tag {
     display: none;
 }
 
@@ -2042,7 +2100,7 @@ select {
 .map-cluster {
     position: absolute;
     transform: translate(-50%, -50%);
-    z-index: 4;
+    z-index: 5; /* over a floor sign's round mark (MAP-375) */
     min-width: 26px;
     height: 26px;
     padding: 0 7px;
@@ -2928,6 +2986,13 @@ select {
     color: var(--ink);
 }
 
+.mission-steps .mission-step-next {
+    margin-left: 6px;
+    font-size: 0.75em;
+    font-weight: 600;
+    color: var(--accent, var(--ink));
+}
+
 .mission-steps li.is-done {
     color: var(--muted);
     text-decoration: line-through;
@@ -3682,7 +3747,16 @@ select {
     color: var(--muted);
     white-space: nowrap;
     cursor: pointer;
-    flex-shrink: 0;
+    /* a chip is as wide as its words up to the row; past that its text ends in an ellipsis (CHAT-12).
+       The clip is on the inner text: the button's own touch area (the ::after) must not be cut. */
+    display: inline-flex;
+    max-width: 100%;
+}
+
+.pr-btn-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .pr-btn:hover {
@@ -4863,7 +4937,7 @@ select {
 
 .map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) + .enemy-bar-layer,
 .map-stage:not(.is-detail-zoom)
-    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .map-landmark.kind-enemy:not(.is-live-boss):not(.is-spotlight):not(:hover)
     + .enemy-bar-layer {
     display: block;
 }

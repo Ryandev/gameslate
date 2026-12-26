@@ -16,6 +16,7 @@ export function recordRun(layout, { runId, pid, procStart }) {
 /** The run's record goes when it ends. */
 export function forgetRun(layout, runId) {
     fs.rmSync(layout.pid(runId), { force: true });
+    fs.rmSync(layout.lease(runId), { force: true });
 }
 
 /** Whether a cancel reached the PC before this run started. */

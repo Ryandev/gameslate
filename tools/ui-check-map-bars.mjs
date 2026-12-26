@@ -11,10 +11,10 @@
  * baseline is touched.
  * Run `yarn build:web` first, then `node tools/ui-check-map-bars.mjs`.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { builtStylesheet } from './ui-check-built-css.mjs';
 import { drawn, liveScript } from './ui-check-map-bars-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -219,13 +219,7 @@ function measureStrip() {
 }
 
 async function main() {
-    const css = fs.readdirSync(ASSETS).find(f => f.endsWith('.css'));
-    if (!css) throw new Error('no built stylesheet: run `yarn build:web` first');
-    if (fs.statSync(path.join(ASSETS, css)).mtimeMs < fs.statSync(SRC_CSS).mtimeMs)
-        throw new Error(
-            'the built stylesheet is older than styles.css: run `yarn build:web` first',
-        );
-    const sheet = fs.readFileSync(path.join(ASSETS, css), 'utf8');
+    const sheet = builtStylesheet(ASSETS, SRC_CSS);
     const { bars, strip } = await drawn();
     const live = await liveScript();
     const failures = [];

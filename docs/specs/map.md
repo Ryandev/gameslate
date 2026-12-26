@@ -578,13 +578,23 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   waits for a closer one, and when the labels can't all fit, a boss's is placed ahead of the other
   pins' (only a spotlit pin's is before it). A boss ticked done has the ordinary done pin's
   quieter look and label (MAP-180's rules), and loses that place. _(#600)_
+- **MAP-373** When the labels can't all fit, a pin still to be found chooses its place before one
+  the game has ticked done: the order is a spotlit pin, a boss not yet beaten (MAP-365), a pin not
+  done, then the done ones; within a group the order is unchanged. Which pins and labels are
+  drawn doesn't change: only who keeps a name where two collide. _(#568)_
 - **MAP-366** While a live boss on the Map has the pin's name (every word of its name is among
   the pin's words, whole words only: "Slogra" and "Gaibon" on the pin "Slogra and Gaibon", not
   "Death" on "Deathstroke"), or, with another name, stands within 30 map units of it, the pin
-  steps back: its token is faint, and its name isn't drawn where the live bosses' names are
-  (the detail zoom, the one rule the enemy names follow), so the name shows once, on the live
-  boss. Where those names aren't drawn (the opening zoom) the pin keeps its name, so a fight
-  never names nobody. It all comes back when the boss is gone. _(#600)_
+  steps back: its token is faint and its name isn't drawn, at every zoom, for the live boss's
+  own name is drawn at every zoom (MAP-374), so the name shows once, on the live boss. If none
+  of the fight's live bosses got a place for its name (the labels compete, and a live boss's is
+  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own. It all
+  comes back when the boss is gone. _(#600; #568 item 7)_
+- **MAP-374** A live enemy the game marks as a boss, whose name isn't given as "?", is drawn at
+  the boss pin's size (MAP-364) and keeps its name at the opening zoom, where an ordinary live
+  enemy's name waits for the detail zoom. Nothing else about it changes, and an ordinary enemy is
+  as before. Its name is placed ahead of the ordinary pins' names, as a boss pin's is (MAP-365). Its health bar is drawn once, in its name, never again under it at the opening zoom. A boss whose name is "?" is drawn as any "?" enemy (MAP-302: nothing in the markup
+  may say it is a boss). _(#568 item 7: "Queen Gohma is the same small circle as a Skulltula")_
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
@@ -707,7 +717,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   counter); with 0 left and no step (not named, or not reported), the cap: "Top level" (with the level counter:
   "Level 14, top level") and no bar. A counter the state doesn't
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
-  _(#458)_
+  The Map draws it only once the player has turned "Level bar" on (MAP-195, MAP-360). _(#458)_
 - **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
   problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
   pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
@@ -720,10 +730,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   on the Map (MAP-33's "Enemies" turns them) and the chat's facts are as before. The row is
   offered only while a live enemy carries `health`. _(#522, the maintainer, 2026-12-25: "the
   health bars I assume is a toggle under the map settings?")_
-- **MAP-195** Map Options has a "Level bar" switch, beside "Health bars", on until turned off and
-  saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
+- **MAP-195** Map Options has a "Level bar" switch, beside "Health bars", **off until turned on**
+  and saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
   ITEMS-55, is as before). The row is offered only where the pack names `levelProgress`
-  (MAP-116). _(#522)_
+  (MAP-116). _(#522; the default changed by #601, MAP-360)_
+- **MAP-360** A device that never turned the "Level bar" on draws no level bar on the Map, whatever
+  the pack and the game report; Items' own (ITEMS-55) is unchanged. _(#601, the maintainer,
+  2026-12-25: "why is it show exp on the map page '160 to level 5'? never asked for this?")_
+- **MAP-361** A saved "Level bar" counts as on only when the player set it: a tap on the row
+  records the choice (`levelBarChosen`) beside the value, and the saved value is read as on only
+  with that record. Map Options saves every option together, so a saved `showLevelBar: true`
+  without it may be the old default saved by a tap on another row: it reads as off, as does a
+  record of a choice that isn't `true`. A tap on another row keeps the record. _(#601)_
 - **MAP-130** The Map's bars (the level bar, MAP-123; a boss's, MAP-121, is gone with MAP-300) sit in the top bar's own column, under the area
   name and the floor and tool buttons, never over them: the area name first, then each boss on a
   row of its own with a small gap between two, then the level bar. No bar lies over the area name
@@ -910,11 +928,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
   withheld). _(#596)_
-- **MAP-350** A link names no map cell yet, and a tag could hang in the empty space of a room not
-  drawn, which gives the room away. So at "Only what I've found", where the shown floor holds rooms
-  back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag is drawn; at the other levels, and
-  where no room is held back, the tags are as MAP-312 says. A route's own tags (MAP-13) stay. Once
-  a link can name its cell, the tag follows that cell as a pin does (MAP-99). _(#596, review)_
+- **MAP-350** A link that names no map cell (older plugins; MAP-340) could hang its tag in the empty
+  space of a room not drawn, which gives the room away. So at "Only what I've found", where the shown
+  floor holds rooms back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag of a link naming no
+  cell is drawn; at the other levels, and where no room is held back, the tags are as MAP-312 says. A
+  route's own tags (MAP-13) stay. This floor-wide rule is the fallback only: a link that names its
+  cell follows that cell (MAP-370). _(#596, review)_
+- **MAP-370** A MAP-312 tag whose link names a cell (MAP-340) follows that cell alone, as a pin does
+  (MAP-99, `cellWithheld`): not drawn while the level holds the cell back (it isn't explored at "Only
+  what I've found"), drawn once it is, and drawn at the other levels. The link's cell wins over the
+  floor-wide rule (MAP-350), so a named cell the level shows has its tag even where the floor holds
+  other rooms back, and a cell its floor names no condition for is drawn. A link naming no cell
+  keeps MAP-350. Merging (MAP-313) joins only the ways that are drawn. The tag's words and arrow are
+  as before (MAP-351, MAP-352). _(#604, #608)_
+- **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
+  floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
   comes out as near the middle as the map's edges allow (the camera never pans past the map, so
   that point is always in view, though at an edge not exactly centred), at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
@@ -946,6 +974,27 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   so a tap on a tag is the tag's and never the pin under it. Route tags (MAP-13) are laid out the
   same way. _(#596, review: on Woodfall's middle floor 2 of 3 tags lay under a pin, and a tap on
   the middle of one opened the pin's card)_
+- **MAP-369** No sign lies over another so that a tap reaches the wrong floor (#629). A sign's tap
+  area is its label's box and up to 8 px round it (a finger's reach), and no two signs' tap areas
+  overlap on the screen, nor does one cover another sign's dot, at any zoom or screen size: a tap on
+  a sign, at its middle, is that sign's, so it shows the floor it names (MAP-315). The signs choose
+  in order, each taking the first form and spot that is free. First its words (MAP-352, "To 4F"):
+  its label to the right of its dot, then left, below, above. Then the same arrow and floor name
+  without the "To" ("↑ 4F": the same words shortened, the arrow MAP-351 gives, never other words),
+  on those sides. Where neither fits, the arrow alone in a small round mark on the way (a way with
+  no arrow shows "⇄"), never a bare dot. The labels clear the pins, place names and the player
+  (MAP-353), and a label never sits away from its dot. A sign's tap area grows a pixel at a time, in
+  turn, as far as the other signs' dots and tap areas leave room: a mark's is a square of 24 px
+  unless a neighbour's box stops it, and then as large as it leaves, down to its own dot; the
+  sign's accessible name always names the floor. Two ways to the same floor that need the same
+  thing stay one (MAP-313). Zoomed in, the words come back as there is room. _(#629, #603's review:
+  on Fire Temple's phone map 2 of 10 tags opened the wrong floor; #638's review: 14 of 32 signs
+  were a bare dot with a tap square of 8 to 24 px)_
+- **MAP-375** A floor sign's round mark (MAP-369) is drawn over the pins and under the player's arrow
+  and the groups' counts, at any zoom: nothing the Map draws for a floor sign covers the player or
+  a count. Where a mark and the player's arrow overlap, a tap goes to the mark (the arrow takes
+  none); where a mark and a count overlap, the count takes the tap, as it does anywhere else.
+  _(#651, #638's review: on a phone a mark hid part of Link's arrow and half of a "4")_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with

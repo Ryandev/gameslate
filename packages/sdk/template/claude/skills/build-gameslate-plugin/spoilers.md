@@ -122,3 +122,13 @@ Read before you name anything the player may not have met: missions, checklist r
   came in by another door had the area's quests held back. Test it on every shared save, and look for
   what the game keeps of every way in; places worked out from the disc follow `data-licensing.md`
   (gameslate-ps1, 2026-12-25).
+- **Gate a section's heading with the quests in it:** a quest held back by its title still showed
+  its name as the heading over an empty list (gameslate-shipofharkinian, 2026-12-26).
+- **A gated title hides every text that contains it,** so never gate a bare word like "Woodfall" or
+  "Piece of Heart": name the quest instead ("Woodfall's fountain") (gameslate-shipofharkinian,
+  2026-12-26).
+- **A record can be set by the mode, not the player.** Boss Rush starts with every fight marked begun,
+  and a randomizer hands out a boss's remains, so both named bosses nobody had met. Test each reveal
+  on a file of every kind the game has, made by the decoder (2026-12-25).
+- **Test "Only what I've found" without the dungeon's map:** holding it counts every room as found, so
+  everything shows and the test proves nothing (gameslate-shipofharkinian, 2026-12-26).

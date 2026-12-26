@@ -26,6 +26,7 @@ export const RUNNER_FILES = [
     'tools/remote-check-demo.mjs',
     'tools/remote-check-games.mjs',
     'tools/remote-check-group.mjs',
+    'tools/remote-check-lease.mjs',
     'tools/remote-check-sandbox.mjs',
     'tools/remote-check-slots.mjs',
     'tools/remote-check-workdir.mjs',

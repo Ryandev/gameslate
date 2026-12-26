@@ -47,16 +47,19 @@ export function runGroup(command, { cwd, env, out, watchFor, abandoned, budgetMs
         const started = now();
         let ending;
         let killTimer;
-        const end = why => {
+        const end = (why, recorded = why) => {
             if (ending) return;
-            ending = why;
+            ending = recorded;
             out(`remote check: stopping the check: ${why}\n`);
             signalGroup('SIGCONT');
             signalGroup('SIGTERM');
             killTimer = setTimeout(() => signalGroup('SIGKILL'), deps.graceMs ?? KILL_GRACE_MS);
         };
         const timer = setInterval(() => {
-            if (abandoned()) return end('the laptop closed the connection');
+            if (abandoned())
+                return abandoned.lapsed?.()
+                    ? end('the laptop stopped sending its lease', 'lease')
+                    : end('the laptop closed the connection');
             watch.tick();
             if (now() - started - watch.pausedMs() > budgetMs)
                 end(`it ran past its ${Math.round(budgetMs / 1000)} s budget`);

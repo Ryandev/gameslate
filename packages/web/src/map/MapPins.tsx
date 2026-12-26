@@ -63,7 +63,7 @@ function pinButtonClasses(
         kind: string;
         done: { done: boolean; auto: boolean; manual: boolean };
         stillAPlace?: boolean;
-        fought?: boolean;
+        fought?: readonly string[];
         isSpotlighted: boolean;
         isOpen?: boolean;
         glyph?: { role: PinRole } | null;
@@ -95,14 +95,16 @@ export function MapPinButton(props: {
     /** the glyph and ring when there's no token image */
     glyph?: { glyph: GlyphId; role: PinRole } | null;
     /** a boss pin whose boss is live on the Map: it steps back (MAP-366) */
-    fought?: boolean;
+    fought?: readonly string[];
 }) {
     const { lm, kind, tokenUrl, done, glyph } = props;
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
+    const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
     return (
         <button
             type="button"
+            data-fought-by={fought.by}
             className={pinButtonClasses(props, !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
             title={
@@ -129,10 +131,28 @@ export function MapPinButton(props: {
     );
 }
 
+/* A boss pin whose boss is live: its class, and the live bosses of the fight, which the label
+ * placer reads to see whether any of them got a name (MAP-366). */
+const foughtLook = (by: readonly string[] | undefined) => ({
+    cls: by ? 'is-boss-fought' : '',
+    by: by?.join(' '),
+});
+
 const LIVE_ACTOR = {
     npc: { className: 'kind-npc is-live-npc', ring: 'is-npc-ring', title: 'Live NPC' },
     enemy: { className: 'kind-enemy is-live-enemy', ring: 'is-enemy-ring', title: 'Live' },
 } as const;
+
+/* A live boss wears the boss pin's ring and size (MAP-374). One named "?" is drawn as any "?"
+ * enemy: nothing in the markup may say it is a boss (MAP-302). */
+function liveBossLook(kind: 'npc' | 'enemy', actor: PlacedActor, ring: string) {
+    const isBoss = kind === 'enemy' && actor.boss === true && actor.label !== '?';
+    return {
+        isBoss,
+        ring: isBoss ? 'is-boss-ring' : ring,
+        glyphRole: isBoss ? ('boss' as const) : kind,
+    };
+}
 
 /** An NPC or enemy at its live position; enemies with a heading show which way they face. */
 export function LiveActorPin(props: {
@@ -157,12 +177,14 @@ export function LiveActorPin(props: {
     const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
     /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
     const fill = kind === 'enemy' ? barFill(actor.health) : null;
+    const { isBoss, ring, glyphRole } = liveBossLook(kind, actor, look.ring);
     return (
         <>
             <button
                 type="button"
-                className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}`}
+                className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}`}
                 style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+                data-actor-id={actor.id}
                 title={`${actor.label} (${look.title})`}
                 onClick={e =>
                     openNearestPin(e, () =>
@@ -176,7 +198,7 @@ export function LiveActorPin(props: {
                 }
             >
                 {tokenUrl ? (
-                    <span className={`landmark-token ${look.ring}`}>
+                    <span className={`landmark-token ${ring}`}>
                         {showFacing && (
                             <span
                                 className="token-facing-ring"
@@ -186,10 +208,7 @@ export function LiveActorPin(props: {
                         <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
                     </span>
                 ) : (
-                    <GlyphToken
-                        glyph={kind === 'npc' ? 'npc' : 'enemy'}
-                        role={kind === 'npc' ? 'npc' : 'enemy'}
-                    >
+                    <GlyphToken glyph={kind === 'npc' ? 'npc' : 'enemy'} role={glyphRole}>
                         {showFacing && (
                             <span
                                 className="token-facing-ring"

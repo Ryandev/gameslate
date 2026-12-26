@@ -170,7 +170,10 @@ Read before you write the plugin's tests.
   after reading a disc dump tends to be the dump's, which commits game data in a test: a review
   found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
 - **Run all of `plugin/`, not only the game's folder:** `plugin/live.test.ts` lists every counter
-  (gameslate-ps3 0.2.12, 2026-12-23).
+  (gameslate-ps3 0.2.12, 2026-12-23), and builds the asset code, where the bundler refuses what the
+  focused tests pass (a spread argument, `Math.max(...xs)`; 2026-12-26).
+- **An expected value read off the game's own menu or notebook is a claim:** check it in the code that
+  acts on it. Sakon's hour in Majora's Mask was settled by his actor (2026-12-26).
 - **Look at the whole page in a picture, not only the new block.** World Tendency's picture also
   showed hundreds of weapon cards and two counters drawn twice, and the report didn't mention
   them (2026-12-23).

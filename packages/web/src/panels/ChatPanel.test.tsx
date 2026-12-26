@@ -83,6 +83,17 @@ describe('a suggested question', () => {
     });
 });
 
+describe('a long suggested question', () => {
+    it('CHAT-12: carries its whole text as its title and name, drawn in a box that clips', () => {
+        const label = 'Get to the old mill past the Kokiri Forest training grounds';
+        const chip = { id: 'c', label, prompt: 'How do I reach the Mill?' };
+        const r = render(<ChatPanel {...props} contextualPrompts={[chip]} />);
+        const button = r.button(label);
+        expect(button?.getAttribute('title')).toBe(label);
+        expect(button?.querySelector('.pr-btn-text')?.textContent).toBe(label);
+    });
+});
+
 describe('Chat with no usage limit chosen', () => {
     it('SETTINGS-36: says to set a limit, with a way to Settings, instead of the question box', () => {
         const onOpenSettings = vi.fn();
