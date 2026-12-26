@@ -9,7 +9,7 @@ import { checkNetworkSwitch } from './ui-check-network.mjs';
 import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
-import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
+import { forEachSubtab, openFolds, openPanel, panelTabs } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkGuides } from './ui-check-guides.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
@@ -30,9 +30,7 @@ const TOUCH_PX = 44;
 
 /** Opens every closed section on the page shown, so its whole content is measured. */
 async function openAllSections(page) {
-    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
-    for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
-        await closed.first().click();
+    await openFolds(page);
     await page.waitForTimeout(200);
 }
 
@@ -76,7 +74,8 @@ function measureTouch() {
     )) {
         /* map pins keep their drawn size: close ones group into a "zoom in" cluster instead */
         if (!el.getClientRects().length || el.closest('.map-landmark, .map-cluster')) continue;
-        el.scrollIntoView({ block: 'center', inline: 'center' });
+        /* at once: a manual's bar glides, and a probe mid-glide lands on another entry */
+        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
         /* A stretched link (an absolute ::after over its row, SETTINGS-53's credits) is touched
          * over the row: probe around the row's centre, not the text's. */
         const after = window.getComputedStyle(el, '::after');
@@ -133,14 +132,26 @@ function measurePicked(shown) {
     );
     const picked =
         '[aria-current="page"], [aria-selected="true"], [aria-pressed="true"], .active, .is-selected';
+    /* on a manual's paper a picked one takes the paper's colours, not the accent (REFMAN-38): it
+     * must still stand out from the ones beside it that aren't picked */
+    const fill = el => window.getComputedStyle(el).backgroundColor;
+    const standsOut = el => {
+        const others = [...el.parentElement.children].filter(
+            o => o.tagName === el.tagName && !o.matches(picked),
+        );
+        return others.length > 0 && others.every(o => fill(o) !== fill(el));
+    };
     return shown
         .filter(el => el.matches(picked))
         .map(el => {
             const s = window.getComputedStyle(el);
             const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+            /* a manual's bar underlines the page shown (REFMAN-20) */
+            if (parseFloat(s.borderBottomWidth) > 0) paints.push(s.borderBottomColor);
             return {
                 name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
                 accent:
+                    (el.closest('.ref-page') !== null && standsOut(el)) ||
                     paints.includes(accent) ||
                     paints.includes(active) ||
                     s.boxShadow.includes(accent),
@@ -367,7 +378,7 @@ async function checkPage(page, { game, label, expect, where = label }) {
     await checkRebuildStrip(page, { game, at, expect });
 }
 
-/* A page with sub-tabs (Missions' Main and Side Quests) is checked on each (forEachSubtab). */
+/* A page with sub-tabs (Missions' Main and Side Quests, a manual's pages) is checked on each (forEachSubtab). */
 function checkEachSubtab(page, game, label, expect) {
     return forEachSubtab(page, name =>
         checkPage(page, { game, label, expect, where: name ? `${label} (${name})` : undefined }),

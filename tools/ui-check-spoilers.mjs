@@ -7,6 +7,7 @@
  *     slot not found, level 3 every slot by its picture or name
  *   - SPOILERS-13: a "?" slot's Reveal draws that one thing, and only that
  *   - SPOILERS-47: a "?" row on the gold page stands on a plate and reads at 4.5:1
+ *   - SPOILERS-11, 13: Ref's songs, stones and medallions below level 3 (ui-check-ref.mjs)
  *   - MAP-19: the map's unexplored cell at each level (ui-check-fog.mjs)
  * Screenshots of each level land in the out folder as demo-<game>-spoilers-*.png, for the
  * design-call sheet.
@@ -14,7 +15,9 @@
 
 import path from 'node:path';
 import { SPOILERS_KEY, seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
-import { openPanel } from './ui-check-nav.mjs';
+import { forEachSubtab, openPanel } from './ui-check-nav.mjs';
+import { checkRefHeldBack } from './ui-check-ref.mjs';
+import { servePlaceholderIcons } from './ui-check-slots.mjs';
 import { checkFog } from './ui-check-fog.mjs';
 import { contrast } from './css-colour.mjs';
 
@@ -23,12 +26,19 @@ export const SPOILER_GAMES = new Set(['ship-of-harkinian']);
 
 const LEVELS = ['found', 'left', 'all'];
 
-async function openGame(browser, { game, port }, prefs, viewport = { width: 360, height: 780 }) {
+async function openGame(
+    browser,
+    { game, port, icons },
+    prefs,
+    viewport = { width: 360, height: 780 },
+) {
     const ctx = await browser.newContext({
         viewport,
         deviceScaleFactor: 2,
     });
     if (prefs) await seedSpoilers(ctx, prefs);
+    /* a list with its pictures built draws each thing's mark, held or not */
+    if (icons) await servePlaceholderIcons(ctx, `http://localhost:${port}`, game);
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/`);
     await page.waitForFunction(gid => localStorage.getItem('gameslate.lastGameId') === gid, game, {
@@ -262,6 +272,13 @@ async function checkReveal(browser, opts) {
     }
 }
 
+/* every "?" row of the page shown, read by `read` in the page: a manual's on each of its pages */
+async function unseenRows(page, read) {
+    const rows = [];
+    await forEachSubtab(page, async () => rows.push(...(await page.$$eval('.unseen-row', read))));
+    return rows;
+}
+
 /* SPOILERS-47: a "?" row's words and mark stand on a plate, not on the page's gold gradient, and
  * read at 4.5:1 against it. A row that is also a card (a chapter under "Still ahead") is the case
  * that went pale on gold. */
@@ -273,7 +290,7 @@ async function checkUnseenRows(browser, opts) {
         for (const label of ['Missions', 'Ref']) {
             await openPanel(page, label);
             await page.waitForTimeout(300);
-            const read = await page.$$eval('.unseen-row', els =>
+            const read = await unseenRows(page, els =>
                 els
                     .filter(el => el.getClientRects().length > 0)
                     .map(el => {
@@ -324,4 +341,9 @@ export async function checkSpoilers(browser, opts) {
     );
     await checkReveal(browser, opts);
     await checkUnseenRows(browser, opts);
+    const pictured = { ...opts, icons: true };
+    await checkRefHeldBack(
+        level => openGame(browser, pictured, spoilerPrefs([opts.game], level)),
+        opts,
+    );
 }
