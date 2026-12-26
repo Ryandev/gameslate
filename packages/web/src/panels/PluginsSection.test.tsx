@@ -668,6 +668,53 @@ describe('PluginsSection: building maps', () => {
             expect(warnings(u)).toContain("Can't tell whether maps are built: EACCES");
         });
 
+        it('FILES-32: a game that can build maps but has no folder says which files it looked for and where', () => {
+            const none = {
+                sources: [],
+                unoffered: [],
+                lookedFor: [
+                    { folder: '~/Games/ShipOfHarkinian', files: 'oot.o2r' },
+                    { folder: '~/Downloads/soh', files: 'oot.o2r' },
+                ],
+            };
+            const r = render(<PluginsSection mayChange api={withGames([game(none)])} />);
+            const note = [...r.container.querySelectorAll('.plugin-job-note')].find(n =>
+                n.textContent?.startsWith("We couldn't find"),
+            );
+            expect(note?.textContent).toContain(
+                "We couldn't find oot.o2r. Looked in ~/Games/ShipOfHarkinian, ~/Downloads/soh; put it in one of these.",
+            );
+            /* each folder in an element of its own, so a folder's text can't read as our words */
+            expect([...(note?.querySelectorAll('.plugin-files-folder') ?? [])].length).toBe(2);
+            /* not said while the PC can't tell where it may look (FILES-19) */
+            const cantTell = render(
+                <PluginsSection
+                    mayChange
+                    api={withGames([game(none)], { foldersError: 'Can’t tell' })}
+                />,
+            );
+            expect(cantTell.text()).not.toContain("We couldn't find");
+        });
+
+        it('FILES-33: the row of a game that can build maps shows with no folder found; one that cannot stays out', () => {
+            const none = { sources: [], unoffered: [] };
+            const without = render(<PluginsSection mayChange api={withGames([game(none)])} />);
+            expect(without.container.querySelector('.plugin-game')).toBeNull();
+            const withFiles = render(
+                <PluginsSection
+                    mayChange
+                    api={withGames([
+                        game({
+                            ...none,
+                            lookedFor: [{ folder: '~/Games/g', files: 'every .wad file' }],
+                        }),
+                    ])}
+                />,
+            );
+            expect(withFiles.container.querySelector('.plugin-game')).not.toBeNull();
+            expect(withFiles.text()).toContain("We couldn't find every .wad file.");
+        });
+
         it('says nothing more when the maps are current, none are built, or nothing can rebuild them', () => {
             for (const maps of [
                 {

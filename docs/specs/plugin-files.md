@@ -323,6 +323,19 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   file"), and an update that adds it lists its grants under "wants" and waits for "Allow and
   update" (FILES-10), as any new folder does. _(#341)_
 
+### A first build that finds no game file says what it looked for (#707)
+
+- **FILES-32** A game that can build maps, with no folder offered to build from, says in
+  Settings → Plugins: "We couldn't find <the files>. Looked in <the folders>; put it in one of
+  these." The files and folders are the manifest's own declarations for that game, as the lines
+  of FILES-06 give them (`~/…` names, never a path found on this PC), each folder in an element
+  of its own; the file names and folders come from the plugin's data, never a game id in shared
+  code. It is not said while the PC can't tell where it may look (FILES-19) or while a running
+  game's folder is offered (GAMEDIR-07). The command line for building on the PC follows it.
+- **FILES-33** The game's row shows with no folder offered whenever the game can build maps (the
+  daemon sends `lookedFor` for it), so that "Build maps" then "Allow" never ends on a screen
+  with no button and no words. A game that can't build maps has no such row.
+
 ## Tests
 
 - **FILES-01..03, 05, the schema:** table rows for each pattern form that passes (`*.z64`,

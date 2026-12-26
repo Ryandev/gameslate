@@ -145,6 +145,16 @@ describe('PluginControl', () => {
         });
     });
 
+    it('FILES-32: lists the files and folders the manifest looks in for a game that can build maps, even when none exists', () => {
+        const [view] = control().list();
+        const lines = view?.games[0]?.lookedFor;
+        expect(lines?.map(l => l.folder).sort()).toEqual(
+            ['~/Games/g', '~/ROMs/g', '~/roms/missing'].sort(),
+        );
+        expect(lines?.every(l => l.files.length > 0)).toBe(true);
+        expect(view?.games[0]?.sources).toEqual([]);
+    });
+
     it("SETTINGS-53: lists the manifest's author and credits, and none for a manifest without them", () => {
         const credits = [
             {
