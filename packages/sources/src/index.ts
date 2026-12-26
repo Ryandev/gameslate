@@ -13,6 +13,12 @@ export * from './os/windows/windows-kernel32.js';
  * rest of kernel32, and every access right, stay in the OS layer: OSPROC-06) */
 export { isEmulatorExecutable } from './os/windows/windows-memory.js';
 export {
+    gameOpener,
+    type GameOpener,
+    type GameRefused,
+    type GameRun,
+} from './os/windows/windows-game.js';
+export {
     checkProgramFile,
     programOpener,
     type ListedProgram,

@@ -48,6 +48,25 @@ what waits is in italics, with why.
   listed build id with another sha256 is refused plainly. The hash is in no message, record or
   report. _(its own sentence, "This copy of <game> isn't the one GameSlate checked", waits)_
 
+- **WINGAME-07** After Allow the process is opened again with `PROCESS_VM_READ` and
+  `PROCESS_QUERY_INFORMATION`, as WINMEM-01, never more. On that handle, before a plugin is given
+  anything, the start time must be the identification's, and exactly one image region
+  (`MEM_IMAGE`) must start with PE headers holding the listed build id; that allocation's base is
+  the load address. None, or two, is refused and said. A process running with more rights than
+  GameSlate (as administrator) is said from this open, as for an emulator (WINMEM-07). Reading
+  the headers in memory is new code on hostile input: every length is bounded first.
+- **WINGAME-15** A plugin reads through the same `GameMemory` as on Linux, with the same limits,
+  and there is no call to write. A read succeeds only when every byte lies in the game's own
+  image (an image region whose allocation base is the load address) or in private memory
+  (`MEM_PRIVATE`: heaps, stacks), committed and readable. Another library's image, a mapped file,
+  a guard page and memory that isn't there are refused. The check is inside the core's `read` and
+  `isValidRange`, against the regions Windows gives for that range before the read and again
+  after it; it never rests on the plugin calling `refreshMappings`. It narrows the reach; it is
+  not a wall around what else a game's heap holds.
+- **WINGAME-16** A range is valid when unbroken permitted regions cover it, even with different
+  protections: Windows splits a program's data where a written page turns from write-copy to
+  read-write.
+
 ## The player's yes
 
 - **WINGAME-10** Nothing is opened for reading until the player answers Allow in the question of
@@ -81,5 +100,10 @@ what waits is in italics, with why.
   `GAMESLATE_LOCAL_PLUGINS` holding another build, and an edited preset get nothing, with no
   prompt. (A folder holding the pinned manifest and the pinned code is the pinned plugin.)
 
-- _WINGAME-07, 08, 15, 16, 17 (not built: the later commits of #719) The read handle and what is
-  checked on it; stopping; the reader's limits; no command line._
+- **WINGAME-17** `moduleBase` is WINGAME-07's load address. `resolveSymbol` answers "none":
+  `soh.exe` exports neither global, and the pack pins distances from the load address. `scan` and
+  Mono lookups are refused, loudly, not answered with nothing.
+
+- _WINGAME-08, 19 (not built: the next commits of #719) Stopping: the handle and session close
+  in the step that takes the answer away, and the answer is checked before every sample.
+  WINGAME-19: GameSlate doesn't hand a plugin the program's command line._

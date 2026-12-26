@@ -18,6 +18,10 @@ export interface RegionInfo {
     state: number;
     /** the PAGE_* protection of its pages */
     protect: number;
+    /** MEM_IMAGE, MEM_MAPPED or MEM_PRIVATE: what the pages belong to */
+    type: number;
+    /** where the allocation this region is part of begins: for an image, its load address */
+    allocationBase: bigint;
 }
 
 /** The kernel32 calls the reader makes. Handles and addresses are bigints. */
@@ -76,7 +80,7 @@ export function emulatorProcesses(k32: Kernel32, ownPid: number): ProcessEntry[]
 }
 
 /* Readable means committed, not a guard page, and one of the readable protections. */
-function isReadable(region: RegionInfo): boolean {
+export function isReadable(region: RegionInfo): boolean {
     return (
         region.state === MEM_COMMIT &&
         (region.protect & (PAGE_GUARD | PAGE_NOACCESS)) === 0 &&
@@ -95,6 +99,30 @@ export const ERROR_ACCESS_DENIED = 5;
 /** GetLastError's code for a process that exited before it was opened, and for a query past the
  * end of the address space. */
 export const ERROR_INVALID_PARAMETER = 87;
+
+/** Every region of the process's address space, walked fresh; throws on a failure that would leave
+ * a part of it unseen, where a second copy of the game could hide (WINMEM-04). */
+export function allRegions(k32: Kernel32, handle: bigint): RegionInfo[] {
+    const regions: RegionInfo[] = [];
+    for (let at = 0n; at < USER_SPACE_END;) {
+        const region = k32.queryRegion(handle, at);
+        if (!region) {
+            /* past the last region; any other failure would leave the search a part of the memory */
+            const code = k32.lastError();
+            if (code === ERROR_INVALID_PARAMETER) break;
+            throw new Error(`VirtualQueryEx failed at 0x${at.toString(16)} (error ${code})`);
+        }
+        const end = region.base + region.size;
+        /* a region that doesn't move the walk on would loop for ever */
+        guard(
+            !(end <= at),
+            `VirtualQueryEx described 0x${at.toString(16)} as a region ending at 0x${end.toString(16)}`,
+        );
+        regions.push(region);
+        at = end;
+    }
+    return regions;
+}
 
 /** An emulator process's memory on Windows, read through an open handle. */
 export class WindowsProcessMemory implements ProcessMemory {
@@ -126,27 +154,9 @@ export class WindowsProcessMemory implements ProcessMemory {
 
     /** Every readable region, walked fresh: an emulator maps and frees memory as it runs. */
     regions(): MemoryRegion[] {
-        const handle = this.openHandle();
-        const regions: MemoryRegion[] = [];
-        for (let at = 0n; at < USER_SPACE_END;) {
-            const region = this.k32.queryRegion(handle, at);
-            if (!region) {
-                /* past the last region; any other failure would leave the search a part of the
-                 * memory, where a second copy of the game could hide (WINMEM-04) */
-                const code = this.k32.lastError();
-                if (code === ERROR_INVALID_PARAMETER) break;
-                throw new Error(`VirtualQueryEx failed at 0x${at.toString(16)} (error ${code})`);
-            }
-            const end = region.base + region.size;
-            /* a region that doesn't move the walk on would loop for ever */
-            guard(
-                !(end <= at),
-                `VirtualQueryEx described 0x${at.toString(16)} as a region ending at 0x${end.toString(16)}`,
-            );
-            if (isReadable(region)) regions.push({ start: region.base, end });
-            at = end;
-        }
-        return regions;
+        return allRegions(this.k32, this.openHandle())
+            .filter(isReadable)
+            .map(region => ({ start: region.base, end: region.base + region.size }));
     }
 
     /** `byteLength` bytes at `address`, or null unless every one was read. */

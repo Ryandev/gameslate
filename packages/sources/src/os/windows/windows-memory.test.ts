@@ -136,6 +136,8 @@ describe('opening and reading (WINMEM-01, 03)', () => {
             size,
             state,
             protect,
+            type: 0x20000,
+            allocationBase: base,
         });
         const { k32 } = fakeKernel32({
             regions: [
@@ -166,6 +168,8 @@ describe('opening and reading (WINMEM-01, 03)', () => {
             size: 0n,
             state: MEM_COMMIT,
             protect: PAGE_READWRITE,
+            type: 0x20000,
+            allocationBase: 0n,
         });
         const mem = WindowsProcessMemory.open(k32, RETROARCH);
         if (!(mem instanceof WindowsProcessMemory)) throw new Error('not opened');
