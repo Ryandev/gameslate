@@ -50,11 +50,16 @@ what waits is in italics, with why.
 
 ## Still to build in #719 (not built)
 
-- _WINGAME-02 (not built: its own commit) An entry works only for the plugin code this release
-  pins: the loaded manifest equals the release's own `known-plugins.json` manifest, the bytes
-  hashed are the bytes that run, and the result is on the loaded source. A URL plugin, an older or
-  newer install, a folder from `GAMESLATE_PLUGINS_DIR` or `GAMESLATE_LOCAL_PLUGINS` and an edited
-  preset get nothing, with no prompt._
+- **WINGAME-02** An entry works only for the plugin code this GameSlate release pins, however it
+  got there. The loaded manifest must equal this plugin's manifest in the release's own
+  `known-plugins.json`, whose hashes cover the live code and the WebAssembly; never an install
+  record, which a save that fails after the swap would leave beside another plugin's code. The
+  bytes that were hashed are the bytes that run (the file is read once). A loaded source carries
+  its plugin id and whether it is the pinned one. A plugin added by URL (under a listed plugin's
+  id too), an older or newer install, a folder of `GAMESLATE_PLUGINS_DIR` or
+  `GAMESLATE_LOCAL_PLUGINS` holding another build, and an edited preset get nothing, with no
+  prompt. (A folder holding the pinned manifest and the pinned code is the pinned plugin.)
+
 - _WINGAME-07, 08, 10, 11, 12, 15, 16, 17 (not built: the later commits of #719) The read handle
   and what is checked on it; stopping; the player's yes for one run; the reader's limits; no
   command line._
