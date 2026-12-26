@@ -223,3 +223,13 @@
 - **QUEST-95** On a phone (under 700 px) the tick or ring is small and on the picture's corner, out
   of the name's line, so an ordinary name stays whole ("Merman" with its tick on one line); on a
   wider screen it stays beside the name (QUEST-93).
+
+## A choice that stands for several places (#523)
+
+- **QUEST-98** An actor filter's choice may name `locationIds`, several of the state's
+  `locationId`s, besides the one `locationId`; the catalogue is refused when a choice names both,
+  or an empty list. A filter that `startsOnHere` is valid when any choice names either. _(#523; sdk,
+  with the drawing of QUEST-99 in the same version)_
+- **QUEST-99** The list opens on the choice whose `locationId` or any of whose `locationIds` is
+  where the player is, and Ref draws the filter among the places as it does a one-place choice.
+  _(#523)_
