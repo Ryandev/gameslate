@@ -1182,3 +1182,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   7 px each side, `NEXT_RING_MIN_PX`), so the ring round a small "?" dot is as easy to find as
   one round a token. It stays centred on the pin, and the label pass measures the same box
   (`nextRingBox`). _(#635; the lead's trial: a 30 px ring on a "?" dot was easy to miss)_
+- **MAP-399** Where the goal's own pin is a person's or an enemy's and is left out because a live
+  one is drawn in its room instead (MAP-05), the mark goes to the live person or enemy of the
+  pin's name that stands nearest to where the pin is: the same ring, "Next: <name>", and the
+  pin stays out, so exactly one is marked. With none of that name on the floor, the fixed pin is
+  drawn and marked. The held-back rule is the pin's: where the level draws the pin "?" or
+  leaves it out, no live actor is marked. A pin left out for any other reason (its category
+  off, "Hide completed", the level) gets no stand-in. _(#635; the lead's trial: "Show Mido
+  you're ready" never got its ring in Kokiri Forest)_

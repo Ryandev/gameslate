@@ -168,6 +168,8 @@ export function LiveActorPin(props: {
     tokenUrl: string | null | undefined;
     /** its card is open: the open mark (MAP-372, #647), following it as it moves */
     isOpen?: boolean;
+    /** it stands in for the goal pin NEXT names (MAP-399): ringed and labelled "Next: <name>" */
+    next?: NextPin;
     onOpen: (lm: MapLandmark) => void;
 }) {
     const { actor, kind, view, tokenUrl } = props;
@@ -188,7 +190,7 @@ export function LiveActorPin(props: {
         <>
             <button
                 type="button"
-                className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}`}
+                className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`}
                 style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
                 data-actor-id={actor.id}
                 title={`${actor.label} (${look.title})`}
@@ -224,7 +226,7 @@ export function LiveActorPin(props: {
                     </GlyphToken>
                 )}
                 <span className="landmark-tag">
-                    {actor.label}
+                    {props.next ? nextLabel(actor.label, props.next) : actor.label}
                     {fill !== null && <EnemyBar fill={fill} />}
                 </span>
             </button>

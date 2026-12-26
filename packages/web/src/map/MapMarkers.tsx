@@ -12,9 +12,9 @@ import {
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
-import { drawOrder } from './enemyHealth.js';
-import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
+import { MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NextPin } from './next-pin.js';
+import { LiveActors } from './MapLiveActors.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { foughtBossPins } from './bossPins.js';
@@ -228,44 +228,6 @@ function PlayerPin({ pinRef }: { pinRef: RefObject<HTMLDivElement | null> }) {
     );
 }
 
-/** Live actors streamed from the game's memory. */
-function LiveActors(props: {
-    npcs: readonly PlacedActor[];
-    enemies: readonly PlacedActor[];
-    view: MapView3D;
-    token: (id: string, kind: string, label: string) => string | null;
-    onOpen: (lm: MapLandmark) => void;
-    openId?: string;
-}) {
-    const { view, token, onOpen } = props;
-    return (
-        <>
-            {props.npcs.map(np => (
-                <LiveActorPin
-                    key={np.id}
-                    actor={np}
-                    kind="npc"
-                    view={view}
-                    tokenUrl={token(np.id, 'npc', np.label)}
-                    onOpen={onOpen}
-                    isOpen={np.id === props.openId}
-                />
-            ))}
-            {drawOrder(props.enemies).map(en => (
-                <LiveActorPin
-                    key={en.id}
-                    actor={en}
-                    kind="enemy"
-                    view={view}
-                    tokenUrl={token(en.id, 'enemy', en.label)}
-                    onOpen={onOpen}
-                    isOpen={en.id === props.openId}
-                />
-            ))}
-        </>
-    );
-}
-
 /** The player's own notes on this floor. */
 function NotePins(props: {
     notes: readonly CustomMapPin[];
@@ -354,6 +316,8 @@ export function MapMarkers(props: {
     placeNames: boolean;
     /** the pin NEXT names, where the Map is to mark it (MAP-388): none when the switch is off */
     nextPinId?: string;
+    /** the live actor that carries the mark where the goal's own pin is left out for it (MAP-399) */
+    nextActorId?: string;
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
     const { singles, clusters } = layoutLandmarks({ ...props, nextId: props.nextPinId, view });
@@ -366,6 +330,7 @@ export function MapMarkers(props: {
             <LiveActors
                 npcs={props.npcs}
                 enemies={props.enemies}
+                nextActorId={props.nextActorId}
                 view={view}
                 token={token}
                 onOpen={onOpen}

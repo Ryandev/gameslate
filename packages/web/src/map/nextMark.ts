@@ -7,6 +7,8 @@ import {
     type EvaluationContext,
     type GameState,
     type VariantShuffling,
+    type MapLandmark,
+    type PlacedActor,
     type Walkthrough,
 } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
@@ -73,4 +75,21 @@ export function nextPinId(ask: NextPinAsk): string | null {
         { state, ctx },
     );
     return view === 'shown' ? pinId : null;
+}
+
+/**
+ * The live actor to carry the mark when the goal's own pin is left out for it (MAP-399): the one
+ * named as the pin is that stands nearest to where the pin is; none when nobody of that name is on
+ * the floor, and the pin keeps the mark itself.
+ */
+export function nextLiveActor(
+    pin: MapLandmark,
+    actors: readonly PlacedActor[],
+): PlacedActor | undefined {
+    const name = pin.label.trim().toLowerCase();
+    const [px, py, pz] = pin.world;
+    const away = (a: PlacedActor) => (a.x - px) ** 2 + (a.y - py) ** 2 + (a.z - pz) ** 2;
+    return actors
+        .filter(a => a.label.trim().toLowerCase() === name)
+        .sort((a, b) => away(a) - away(b))[0];
 }
