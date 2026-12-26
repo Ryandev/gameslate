@@ -169,7 +169,9 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   runner names the test files vitest has not reported (a file's line is printed when it ends, so
   a started file can't be told from one still queued; with the other workers done, what is left
   is the hung one), at most 20. The limit is ~8 times the longest single file in a healthy
-  local run (36 s, the 2026-12-26 run of 154 files in 48 s); it was not measured on the PC.
+  local run (36 s, the 2026-12-26 run of 154 files in 48 s), and on the PC healthy checks take 28
+  to 134 s in all, a healthy core run reading 767 of 767 test files (the hung run read 766 of
+  767, so the stop names exactly the one): five minutes has plenty of room.
   The stop is a `ended: silence` record and "stopped: no output", not a failing test: the
   laptop says to run it again and commits nothing, as for a lapsed lease (REMOTE-27). The group
   is ended first and the files named after: an error in naming them (`git ls-files` failing, a

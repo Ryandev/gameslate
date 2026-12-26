@@ -10,8 +10,9 @@ import path from 'node:path';
 
 /*
  * Running time without a line of output. The longest single test file of a healthy local run of
- * the core was 36 s (2026-12-26: 154 files in 48 s), so this is about 8 times that. Not measured
- * on the PC, whose runs take about 2 min.
+ * the core was 36 s (2026-12-26: 154 files in 48 s), so this is about 8 times that. On the PC healthy
+ * checks take 28 to 134 s in all, a healthy core run reads 767 of 767 test files and the hung run
+ * 766 of 767: five minutes has plenty of room.
  */
 export const SILENCE_LIMIT_MS = 5 * 60_000;
 /* the files a stop names, so a run that never got going doesn't print the whole suite */

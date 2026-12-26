@@ -107,7 +107,7 @@ don't count, and a paused check is never stopped for this) is stopped, long befo
 hours (REMOTE-29, #668). A vitest worker that never yields can't be interrupted by vitest's own
 30 s timeout: on 2026-12-26 one sat 16 minutes at 100% of a core with every file but one
 reported. The limit is about 8 times the longest single file in a healthy local run (36 s; 154
-files in 48 s); it was not measured on the PC. The runner says `stopped: no output …` and names
+files in 48 s). On the PC healthy checks take 28 to 134 s in all and a healthy core run reads 767 of 767 test files; the run that hung read 766 of 767, so the stop names exactly the one. Five minutes has plenty of room. The runner says `stopped: no output …` and names
 the test files vitest hadn't reported (at most 20: vitest prints a file's line when it ends, so
 a started file can't be told from a queued one, but with the other workers done only the hung
 file is left). The run's record says `ended: silence`, and the laptop reports "stopped: no
