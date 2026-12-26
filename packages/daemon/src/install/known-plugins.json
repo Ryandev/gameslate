@@ -1830,16 +1830,16 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.31",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.31/shipofharkinian-0.8.31.zip",
-            "sha256": "7bb9e758337c4de30f76c1cd153e4c24200046b0ab7f5e41abfdd760613bc79c",
+            "version": "0.8.32",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.32/shipofharkinian-0.8.32.zip",
+            "sha256": "d0594f3edc03639ce7c4029771f50bc155a8d0cfb57f035e0c8d9f23f0b64623",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.31",
+                "version": "0.8.32",
                 "sdkApi": 5,
-                "minSdk": "0.40.0",
+                "minSdk": "0.41.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
@@ -1849,15 +1849,15 @@
                                 "label": "Ship of Harkinian's oot.o2r",
                                 "folders": [
                                     "~/Games/ShipOfHarkinan",
-                                    "~/Games/ShipOfHarkinian"
+                                    "~/Games/ShipOfHarkinian",
+                                    "~/.local/share/soh"
                                 ],
-                                "subfolders": [
-                                    "mods"
-                                ],
-                                "extensions": [
-                                    ".o2r",
-                                    ".otr",
-                                    ".json"
+                                "files": [
+                                    "*.o2r",
+                                    "*.otr",
+                                    "shipofharkinian.json",
+                                    "mods/*.o2r",
+                                    "mods/*.otr"
                                 ]
                             },
                             {
@@ -1916,13 +1916,12 @@
                                     "~/Games/2Ship2Harkinan",
                                     "~/Games/2Ship2Harkinian"
                                 ],
-                                "subfolders": [
-                                    "mods"
-                                ],
-                                "extensions": [
-                                    ".o2r",
-                                    ".otr",
-                                    ".json"
+                                "files": [
+                                    "*.o2r",
+                                    "*.otr",
+                                    "2ship2harkinian.json",
+                                    "mods/*.o2r",
+                                    "mods/*.otr"
                                 ]
                             },
                             {
@@ -2028,11 +2027,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "9fcafabeefa1481ae5a235162b91b714798774ef803921f3cb544724ff349339"
+                    "sha256": "b67311645fe9cb2c8c50bcd24d152dfb243adf6e9377988134aa07444ebf1276"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "dc4db012ad9ce11d9a3508f61a49ef1f42e50d9999ac0099d14ee4954928af05"
+                    "sha256": "ef26e4fd1d40a856c3f2fc46bd69c0595e00a880a20d4dd77169b198d69ab184"
                 }
             }
         },

@@ -4,6 +4,7 @@ import { App } from './App.js';
 import { postPageProblem, reportPageProblems } from './connection/page-problems.js';
 import './styles.css';
 import './widgets/guide.css';
+import './manual/manual.css';
 import './pad/pad.css';
 import { guard } from '@gameslate/sdk';
 

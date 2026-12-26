@@ -17,8 +17,12 @@ export const STANDALONE_CHECKS = [
     'ui-check-ask-hidden.mjs',
 ];
 
-/** A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)` at its top level), not a library. */
-export const runsItself = source => /^(?:await |void )?main\(\)(?:\.catch\(|;?\s*$)/m.test(source);
+/**
+ * A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)`,
+ * `.then(`, `.finally(` at its top level, a trailing `// note` allowed), not a library.
+ */
+export const runsItself = source =>
+    /^(?:await |void )?main\(\)(?:\.(?:catch|then|finally)\(|;?\s*(?:\/\/.*)?$)/m.test(source);
 
 /**
  * What the full demo adds from the standalone checks (DEMO-63): nothing with a game subset

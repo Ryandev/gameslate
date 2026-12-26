@@ -2,6 +2,7 @@ import { act, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_GRACE_MS, useStreamStatus } from './banners/NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
+import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
 import { render } from './testing/render.js';
 import { state } from './testing/fixtures.js';
 import { scopeAt } from './testing/spoilers.js';
@@ -139,7 +140,11 @@ function modelFor(link: Link): AppModel {
         chat: { askCompanion: vi.fn() },
         way: { sendSpotlight: vi.fn(), plotRouteToLandmark: vi.fn() },
         pins: { customPinsForGame: [] },
-        spoilers: { scope: link.panel === 'missions' ? scopeAt('all') : undefined },
+        /* the app always provides a scope (Spoilers.tsx); Ref reads its level */
+        spoilers: {
+            scope: link.panel === 'missions' ? scopeAt('all') : EVERYTHING_SCOPE,
+            reveal: vi.fn(),
+        },
         gameId: 'zelda-ish',
         gameState: link.panel === 'missions' ? state() : { phase: 'in_stage' },
         manifest: { title: 'The Game' },
