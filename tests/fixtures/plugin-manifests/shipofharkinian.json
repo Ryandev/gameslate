@@ -2,9 +2,9 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.32",
+    "version": "0.8.33",
     "sdkApi": 5,
-    "minSdk": "0.41.0",
+    "minSdk": "0.42.0",
     "games": [
         {
             "id": "ship-of-harkinian",
@@ -55,11 +55,13 @@
             "builds": [
                 {
                     "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
+                    "version": "9.1.2",
                     "name": "soh.elf",
                     "kind": "program"
                 },
                 {
                     "id": "1bef0c52c153f99b32de4776051d3c9a59beb19b",
+                    "version": "9.3.3",
                     "name": "soh.elf",
                     "kind": "program"
                 },
@@ -119,6 +121,7 @@
             "builds": [
                 {
                     "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
+                    "version": "4.0.2",
                     "name": "2s2h.elf",
                     "kind": "program"
                 },
@@ -192,10 +195,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "b67311645fe9cb2c8c50bcd24d152dfb243adf6e9377988134aa07444ebf1276"
+        "sha256": "4b6c0d366cf81fbcb1397d81dbc2cd72c998c78f43dba139d0b299188e717352"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "ef26e4fd1d40a856c3f2fc46bd69c0595e00a880a20d4dd77169b198d69ab184"
+        "sha256": "3c21140d3182ae9c5c0691fea52007c953a1f3d85e760e0c9812a058a18cff4f"
     }
 }

@@ -471,6 +471,13 @@ games launch, so the core can set up the wrapper from the UI. A signed kernel-sp
 considered and dropped (2026-11-28); so was `CAP_SYS_PTRACE` on the daemon, which would read
 games the player never launched through GameSlate.
 
+**Decided (the maintainer, 2026-12-26): on Windows, GameSlate may read the PC games on the core's
+own list, once the player has said yes to that game.** There is no launcher on Windows, so the
+wrapper rule above is Linux's: on Windows the list and the question stand in for it. The list is
+the core's alone (plugins added by URL are left out), it names one build of one program with its
+file's hash and the reviewed plugin code, and a plugin's manifest never adds to it. The first game
+is Ship of Harkinian. The design is `docs/specs/windows-games.md` (WINGAME-01 to 20).
+
 **Decided (the maintainer, 2026-12-12): GameSlate never modifies, patches or re-signs a game to
 read it.** Why: on macOS a launcher can't read a signed game it starts, and re-signing a copy with
 `get-task-allow` was proposed (#22); "I wouldn't install an app that did this". On a system that

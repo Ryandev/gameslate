@@ -445,11 +445,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   read, uses one builder thread and rests after each part as long as the part took (in rests of at most five seconds, the rest
   owed carried on to the next parts: MAP-322), so that the
   game's frame rate is the last thing it takes; Node gives no priority to one thread. This is
-  decided once, when the build starts, and held to its end: a build pressed before the game
-  launches keeps every thread while the game is played, and a build begun at launch stays gentle
-  after the game quits. _(#351, narrowed from "any build while the game is being read" on
-  2026-12-24: deciding per part would need the worker told each time whether a game is live; the
-  slow end is the safe one and the full-speed start is the player's own press.)_ _(Unmeasured: the effect
+  decided once, when the build starts: a build pressed before the game
+  launches keeps every thread while the game is played. A build begun at launch stops resting when
+  the game quits (MAP-480). _(#351, narrowed from "any build while the game is being read" on
+  2026-12-24. Changed 2026-12-26, #594: "the slow end is the safe one" left a build resting after
+  the game had closed, and the maintainer found it too slow.)_ _(Unmeasured: the effect
   on the game's frame rate is not yet measured on the gaming PC; #309 asks for it before the
   build is on by default.)_
 - **MAP-87** While a build runs, or the PC is starting one, a second game seen is kept (one game
@@ -750,6 +750,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+- **MAP-210** The place name's plate in the map's corner shows whole lines only: a name too long
+  for two lines ends the second in an ellipsis, with nothing of a third line showing under it, at
+  phone size in both browser engines. _(#492, seen 2026-12-25: "Dragon Roost Cavern Gohma Boss
+  Room" at 390 x 844 showed the top of a third line; `tools/ui-check-place-plate.mjs`)_ The full
+  name of a clamped place stays unreachable here: reading it needs a tap-to-expand design call
+  (not built).
 - **MAP-211** The Map has three modes, named Render, Outline and Hybrid in every game, replacing
   the two of MAP-28 ("Drawn" is gone from the app): Render is the game's own picture alone,
   Outline the plan of its rooms with its height shading, Hybrid the Render with the Outline's
@@ -1344,6 +1350,16 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
+- **MAP-457** A live enemy, a live NPC or a landmark may name its own entry in the actor notes
+  (`notes`, a key of the file, an sdk field on the enemy, NPC and landmark), for two kinds that
+  share a name (two Axe Knights of 32 and 42 HP). Its card draws that entry's facts, and its token
+  that entry's picture, not the ones its name's key holds; the name is only the fallback when it
+  names none, or names a key the file lacks. Only an enemy or NPC has such facts: `notes` on any
+  other kind is ignored. The key is bounded like an id and never empty. The entry shows on that
+  pin's card only when the pin itself is shown (a hidden or unseen pin draws none: a plugin that
+  names another entry on its own pin reaches no more than its label does). The note it names is
+  never sent to the chat. _(#626 item 4)_
+
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)
 
@@ -1355,3 +1371,12 @@ Nothing is read from a game or a plugin.
   Zelda's temples drew every storey's edges at once)_
 - **MAP-454** The template's height-shading notes say the one quiet outline goes in a fill's ink, or
   Hybrid draws it at every height, and name the check. _(#584)_
+- **MAP-480** When the game a gentle build (MAP-86) is for quits, the build stops resting: a rest
+  under way ends within a tenth of a second and no later part is followed by one, whatever was
+  still owed (MAP-322). The part being built finishes, and the notification bar and the cog read as
+  for an ordinary build ("Building maps: N of M", MAP-320). Only that game's quit does this:
+  another game's quit, a build that is not gentle, or one that has ended is left as it is. A
+  build already running keeps its one builder thread after the quit: only its rests stop.
+  _(#594, the maintainer on 2026-12-25: the build stayed slow after the game closed)_
+- **MAP-481** A gentle build whose game quits before its worker has started (the downloads are
+  still being fetched) starts as an ordinary one: every builder thread, and no rests. _(#594)_

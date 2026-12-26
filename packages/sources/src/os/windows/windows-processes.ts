@@ -16,7 +16,8 @@ import { guard } from '@gameslate/sdk';
 
 /*
  * Windows' answers to Os.processes (docs/specs/os-processes.md): the process table from a Toolhelp
- * snapshot, which opens none, and a known emulator's memory for reading (WINMEM-02). What would
+ * snapshot, which opens none, and a known emulator's memory for reading (WINMEM-02; a PC game's is
+ * `windows-game.ts`). What would
  * need another program opened, or a Linux-only table, is refused by name: opening arbitrary
  * processes to read their arguments or environment is more than GameSlate asks of Windows.
  * kernel32 is bound on first use, so asking for the OS costs nothing off Windows.
@@ -27,7 +28,7 @@ const refuse = (operation: string, why: string): never => {
 };
 
 const NEEDS_OPEN =
-    "it needs the process opened, and GameSlate opens known emulators' memory only (WINMEM-02)";
+    "it needs the process opened, and GameSlate opens known emulators' memory, and a listed PC game's after the player's yes through `Os.games` only (WINMEM-02, WINGAME-07)";
 
 /* Windows' codes for why a process won't open, in terms every OS shares */
 function refusal(code: number): OpenRefused {

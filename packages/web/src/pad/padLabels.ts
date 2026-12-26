@@ -80,6 +80,19 @@ export function padLabels(
     });
 }
 
+/** Whether a button's picture alone says which button it is: it has a letter, an arrow or a symbol, or
+ * a shape of its own. A plain round button, and a stick on a pad with two, don't (PADREF-90). */
+export function pictureSays(pad: PadId, b: PadButton): boolean {
+    const shapeOf = (x: PadButton) => x.shapes.map(s => `${s.kind}:${s.tag}`).join();
+    if (b.shapes.some(s => s.kind === 'letter' || s.kind === 'solid' || s.kind === 'line'))
+        return true;
+    if (b.shapes.some(s => s.tag !== 'circle')) return true;
+    return (
+        b.shapes.length > 1 &&
+        !PADS[pad].buttons.some(o => o.id !== b.id && shapeOf(o) === shapeOf(b))
+    );
+}
+
 /** The label's words for the name: "Z, underneath" for a button under the pad (PADREF-09). */
 export const labelName = (l: PadLabel) =>
     l.anchor.layer === 'underneath' ? `${l.name}, underneath` : l.name;

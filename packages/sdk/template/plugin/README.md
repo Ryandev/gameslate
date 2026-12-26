@@ -19,7 +19,7 @@
 
 **0.5 stars: 3%**
 
-Map 2 of 32, Items 0 of 9, Missions 0 of 8, Ref 0 of 14, Chat 0 of 3
+Map 2 of 32, Items 0 of 9, Missions 0 of 8, Manual 0 of 14, Chat 0 of 3
 
 <!-- gameslate:game-support:end -->
 

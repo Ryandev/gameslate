@@ -44,7 +44,9 @@ Both Linux and Windows are supported. The phone or tablet must be on the same ne
 you alone, with no administrator prompt, puts GameSlate in the tray and opens it in your browser.
 The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
 `.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
-GameSlate reads PlayStation games in RetroArch or DuckStation so far.
+GameSlate reads PlayStation games in RetroArch or DuckStation so far, and only Castlevania:
+Symphony of the Night has been tried there. Ship of Harkinian (and 2 Ship 2 Harkinian) and the
+other PC ports don't work on Windows yet: they are read on Linux only.
 
 **Linux.** Download `gameslate-<version>.tar.gz` from the
 [latest release](https://github.com/Ryandev/gameslate/releases/latest) and follow the

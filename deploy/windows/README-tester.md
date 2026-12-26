@@ -7,11 +7,15 @@ GameSlate turns your phone into a second screen for a game you play on this lapt
 play Castlevania: Symphony of the Night in RetroArch or DuckStation, it reads the game as it
 runs and shows a map, your items and more on your phone, over your home Wi-Fi.
 
+On Windows that is the only game tried so far. GameSlate also reads other PlayStation games in
+RetroArch or DuckStation, but none has been seen working there. Ship of Harkinian (Ocarina of Time,
+Majora's Mask) and the other PC ports don't work on Windows yet: they are read on Linux only.
+
 Nothing leaves your home network. GameSlate runs on this laptop; your phone opens it like a web
 page.
 
 How it reads the game: straight from the emulator's memory while it runs, as speedrun timers
-do. It only reads, and it opens only RetroArch and DuckStation, never another program. Neither
+do. It only reads, and it opens only RetroArch and DuckStation, and a PC game on GameSlate's own list once you've said yes to that game, never another program. Neither
 needs a setting changed: GameSlate no longer changes RetroArch's settings.
 
 If RetroArch runs as administrator, GameSlate can't read it: Windows doesn't let a program

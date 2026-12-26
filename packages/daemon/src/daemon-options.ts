@@ -15,7 +15,12 @@ export interface DaemonOptions {
     /** "Let other devices on this network connect": as saved (config.json), and whether the
      * service keeps it on (`GAMESLATE_NETWORK_ACCESS`). Required: a start that forgot the
      * service's setting would lock the gaming PC's phones out (NETWORK-08). */
-    network: { saved: boolean; fixed: boolean };
+    network: {
+        saved: boolean;
+        fixed: boolean;
+        /** the developer build: listens on this computer only, and the switch can't turn it on */
+        loopbackOnly?: boolean;
+    };
     /** the mDNS responder (a test's stand-in records its starts and stops) */
     startMdns?: (fqdn: string, getIp: () => string | null) => () => void;
     /** the PC's https name and address (a test's stand-in for `daemonHttps`'s) */

@@ -62,4 +62,20 @@ describe('MAP-80: a game seen', () => {
         daemon.ingestGameState('g', 2, ['location'], state('there'));
         expect(entered.mock.calls).toEqual([['g', 'there']]);
     });
+
+    it('MAP-480: tells the control which game stopped', () => {
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-seen-'));
+        const daemon = new GameSlateDaemon({
+            port: 0,
+            webDistDir: tmp,
+            configDir: tmp,
+            ipcSocketPath: null,
+            network: { saved: false, fixed: false },
+        });
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
+        const stopped = vi.spyOn(control, 'gameStopped');
+        daemon.setPluginControl(control);
+        daemon.ingestGameStopped('g');
+        expect(stopped.mock.calls).toEqual([['g']]);
+    });
 });

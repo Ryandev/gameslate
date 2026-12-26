@@ -59,3 +59,18 @@ describe('actorsFor (MAP-386)', () => {
         ).toEqual(['skulltula']);
     });
 });
+
+describe('actorsFor, a live enemy naming its own entry (MAP-457)', () => {
+    const two = { ...p, actorNotes: { axe_knight: { tip: 'a' }, axe_knight_2: { tip: 'b' } } };
+    const keysOf = (notes: string | undefined) =>
+        actorsFor(pin('e1', { label: 'Axe Knight', kind: 'enemy', notes }), two, false).map(
+            a => a.key,
+        );
+    it('MAP-457: the entry it names is drawn, not its name’s', () => {
+        expect(keysOf('axe_knight_2')).toEqual(['axe_knight_2']);
+    });
+    it('MAP-457: naming none, or a key the file lacks, falls back to its name', () => {
+        expect(keysOf(undefined)).toEqual(['axe_knight']);
+        expect(keysOf('no_such_key')).toEqual(['axe_knight']);
+    });
+});

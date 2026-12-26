@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { guard } from '../guard.js';
 import { parseGameSupportReadme } from '../game-support/game-support.js';
-import { fileFromSupport, formatSupportJson } from '../game-support/support-file.js';
+import { fileFromSupport, formatSupportJson, unfilledNotes } from '../game-support/support-file.js';
 import { insertGameSupportBlock, splitSupportFrontmatter } from '../game-support/support-render.js';
 
 /*
@@ -18,6 +18,8 @@ export interface MoveSupportResult {
     kept: string[];
     /** games whose README has no YAML at the top: nothing to move, said so rather than passed over */
     skipped: string[];
+    /** `<game>: <id>` of each partial written with an empty note, for a person to fill in */
+    toFill: string[];
     problems: string[];
 }
 
@@ -47,7 +49,13 @@ function writeBoth(p: { recordPath: string; readmePath: string; record: string; 
 
 /** Moves every game under `gamesDir` whose README still has its support YAML. */
 export function moveSupportToFiles(opts: { gamesDir: string }): MoveSupportResult {
-    const result: MoveSupportResult = { moved: [], kept: [], skipped: [], problems: [] };
+    const result: MoveSupportResult = {
+        moved: [],
+        kept: [],
+        skipped: [],
+        toFill: [],
+        problems: [],
+    };
     for (const { name, dir } of gameReadmes(opts.gamesDir)) {
         const readmePath = path.join(dir, 'README.md');
         const recordPath = path.join(dir, 'support.json');
@@ -77,6 +85,7 @@ export function moveSupportToFiles(opts: { gamesDir: string }): MoveSupportResul
                 readme: insertGameSupportBlock(body, file),
             });
             result.moved.push(support.gameId);
+            result.toFill.push(...unfilledNotes(file).map(id => `${support.gameId}: ${id}`));
         } catch (e) {
             /* Reported: named in `problems`, which the command prints and exits 1 on. */
             const rel = path.relative(opts.gamesDir, readmePath).split(path.sep).join('/');

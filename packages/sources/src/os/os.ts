@@ -1,6 +1,8 @@
 import type { MemoryReader } from '../memory.js';
 import type { UninstallInstall } from '@gameslate/sdk';
 import type { PeBinaryInfo } from '../pe.js';
+import type { GameOpener } from './windows/windows-game.js';
+import type { ProgramOpener } from './windows/windows-program.js';
 
 /*
  * Everything in the core that is one operating system's own: how another process is listed and
@@ -30,7 +32,8 @@ export interface ProcStat {
 
 /**
  * Looking at other processes by pid. Each OS answers what it can: Linux everything through
- * `/proc`, Windows the process table and a known emulator's memory (kernel32, WINMEM-02). What an
+ * `/proc`, Windows the process table, a known emulator's memory (kernel32, WINMEM-02) and, through
+ * `Os.games`, a listed PC game's after the player's yes (WINGAME-05). What an
  * OS can't answer throws `OsUnsupportedError` (docs/specs/os-processes.md). GameSlate supports
  * Linux and Windows only (decided 2026-12-18, docs/plugin-architecture.md). Each method throws,
  * naming the process, when the kernel's answer isn't one it writes, unless it says otherwise.
@@ -186,6 +189,15 @@ export interface OsDirs {
     ipcEndpoint(runtimeDir: string | null, env: NodeJS.ProcessEnv): IpcEndpoint;
 }
 
+/** How a PC game on Windows is identified and then read (docs/specs/windows-games.md): the two
+ * narrow openers, with kernel32 behind them where the daemon can't reach it (OSPROC-06). */
+export interface PcGameAccess {
+    /** opens a process by id with the limited query right only: for identifying it (WINGAME-05) */
+    programs: ProgramOpener;
+    /** opens one agreed run for reading (WINGAME-07) */
+    games: GameOpener;
+}
+
 export interface Os {
     id: OsId;
     processes: OsProcesses;
@@ -197,6 +209,8 @@ export interface Os {
     refusalText(exeName: string, refusal: OpenRefused): string;
     /** how the daemon reads the game disc the player named (WINMEM-12) */
     ownReader: 'process-memory' | 'network-commands';
+    /** reading PC games by their own program: Windows only, and only after the player's yes */
+    games?: PcGameAccess;
     /** binds what the OS needs to answer, now: throws, naming what's missing, when it can't.
      * Windows loads kernel32 through koffi.node (WINMEM-09); Linux needs nothing. */
     bind(): void;

@@ -105,6 +105,7 @@ function SetView({
                     {labels.map(label => (
                         <PadRow
                             key={label.key}
+                            pad={set.pad}
                             label={label}
                             state={stateOf(label.target)}
                             onTap={() => tap(label.target, label.key)}

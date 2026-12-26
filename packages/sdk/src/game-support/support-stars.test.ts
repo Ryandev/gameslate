@@ -197,7 +197,7 @@ describe('what the stars say', () => {
         expect(result.stars).toBe(4.5);
         expect(result.percent).toBeGreaterThan(88);
         expect(result.missing).toContain('3D tilt');
-        expect(result.missing).toContain('Timeline');
+        expect(result.missing).toContain('Timeline or best results');
         expect(result.missing).not.toContain('Rotate');
         const na = withFeatures(
             { ...all('yes'), 'map.tilt3d': 'na' },
@@ -264,7 +264,7 @@ describe('the README block', () => {
         const block = renderGameSupportBlock(file);
         expect(block).toContain(`**${supportStarsText({ ...supportStars(file), missing: [] })}**`);
         expect(block).toContain(
-            'Map 31 of 31, Items 9 of 9, Missions 7 of 8, Ref 14 of 14, Chat 3 of 3',
+            'Map 31 of 31, Items 9 of 9, Missions 7 of 8, Manual 14 of 14, Chat 3 of 3',
         );
         expect(block).toContain('Not in this game: 3D tilt (the board is flat)');
     });
@@ -287,7 +287,7 @@ describe('the popup lists', () => {
             'Map 29 of 31',
             'Items 9 of 9',
             'Missions 8 of 8',
-            'Ref 14 of 14',
+            'Manual 14 of 14',
             'Chat 3 of 3',
         ]);
         expect(groups.flatMap(g => g.entries)).toHaveLength(65);

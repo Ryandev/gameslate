@@ -350,6 +350,9 @@ describe('the safety section', () => {
     it('SITE-15: says it only reads the game, as the code does it', () => {
         expect(safe).toMatch(/It only reads the game you play/);
         expect(safe).toMatch(
+            /on Windows only RetroArch and DuckStation, and the PC games on GameSlate’s own list once you’ve said yes to that game/,
+        );
+        expect(safe).toMatch(
             /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile/,
         );
         expect(safe).toMatch(

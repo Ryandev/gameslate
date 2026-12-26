@@ -28,6 +28,94 @@ export const textField = (max: number) =>
         .max(max)
         .refine(text => !MARKER.test(text), 'must not hold the README block markers');
 
+/* what players don't read: a file's name, an id from a spec, a word from the work */
+const FILE_NAME = /\b[A-Za-z][\w-]+\.(?:ts|tsx|mjs|cjs|json|md|yml|yaml)\b/i;
+/** The prefixes of `docs/specs`' criterion ids (a test holds this list to the specs): a game's name
+ * with a number (DK64-2, PS-2) is not one. */
+export const SPEC_PREFIXES = [
+    'AUDIT',
+    'CHAT',
+    'COMMIT',
+    'COOP',
+    'CSP',
+    'DEMO',
+    'DISC',
+    'FILES',
+    'FRESH',
+    'FUZZ',
+    'GAMEDIR',
+    'GATE',
+    'GUIDES',
+    'IDENT',
+    'IGNORED',
+    'INSTALLER',
+    'ITEMS',
+    'LINUXINSTALL',
+    'MAP',
+    'MISSIONS',
+    'MONO',
+    'MUTATION',
+    'NAMEDCOND',
+    'NETCMD',
+    'NETWORK',
+    'OSDESK',
+    'OSDIR',
+    'OSNET',
+    'OSPROC',
+    'OUTLIM',
+    'OVERLAP',
+    'PADREF',
+    'PAIRING',
+    'PCSYNC',
+    'PLACEHOLDER',
+    'PRINCIPLES',
+    'QUEST',
+    'README',
+    'REFMAN',
+    'RELPLUG',
+    'REMOTE',
+    'REPORTS',
+    'RESULT',
+    'SDKCHG',
+    'SDKREACH',
+    'SECREC',
+    'SETTINGS',
+    'SHELL',
+    'SITE',
+    'SPECID',
+    'SPOILERS',
+    'STRAY',
+    'STRICT',
+    'SUPPORT',
+    'TEMPLATE',
+    'THEME',
+    'TRACE',
+    'TRAY',
+    'UNINSTALL',
+    'UPDATES',
+    'WINDOWS',
+    'WINGAME',
+    'WINMEM',
+] as const;
+const SPEC_ID = new RegExp(`\\b(?:${SPEC_PREFIXES.join('|')})-\\d+\\b`);
+const WORKING_WORD = /\b(?:headless|fixtures?|vitest|ui:demo|spec-trace)(?![\w-])/i;
+
+/** What is wrong with a text that players read on the website, or undefined: it names no file, no
+ * spec id and no working word (SUPPORT-27). */
+export function playerTextProblem(text: string): string | undefined {
+    if (FILE_NAME.test(text)) return 'is read by players: it must not name a file';
+    if (SPEC_ID.test(text)) return 'is read by players: it must not name a spec id';
+    if (WORKING_WORD.test(text)) return 'is read by players: it must not use a working word';
+    return undefined;
+}
+
+/** A text field players read (a note, a `seen`, a reason): `textField`, and none of the above. */
+export const playerText = (max: number) =>
+    textField(max).superRefine((text, ctx) => {
+        const problem = playerTextProblem(text);
+        if (problem !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
+    });
+
 /** Text in a Markdown cell or line: one line (white space and line breaks collapsed), and no
  * character that Markdown would read as table, link, HTML or code (backslash first, so an escape
  * is never undone by the one before it). */

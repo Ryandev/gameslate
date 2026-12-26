@@ -146,3 +146,23 @@ function parsePe(r: BinaryReader): PeBinaryInfo | null {
 export function parsePeFile(exePath: string): PeBinaryInfo | null {
     return withBinaryFile(exePath, parsePe);
 }
+
+/** The same parse over bytes already read, so a caller that hashes a file parses the very bytes it
+ * hashed (WINGAME-05): null for anything that isn't an x86/x64 PE image. */
+export function parsePeBytes(bytes: Buffer): PeBinaryInfo | null {
+    const reader: BinaryReader = {
+        read: (offset, size) => {
+            const out = Buffer.alloc(size);
+            bytes.copy(
+                out,
+                0,
+                Math.min(offset, bytes.length),
+                Math.min(offset + size, bytes.length),
+            );
+            return out;
+        },
+        readAtLeast: (offset, size, minBytes) =>
+            offset + minBytes > bytes.length ? null : reader.read(offset, size),
+    };
+    return parsePe(reader);
+}

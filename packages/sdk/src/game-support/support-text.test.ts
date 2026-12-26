@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GameSupportSchema } from './game-support.js';
 import { fileFromSupport, parseSupportFile, type SupportFile } from './support-file.js';
@@ -9,7 +11,13 @@ import {
     splitSupportFrontmatter,
 } from './support-render.js';
 import { supportStarsText } from './support-stars.js';
-import { markdownText, NAME_MAX_CHARS, REASON_MAX_CHARS } from './support-text.js';
+import {
+    markdownText,
+    NAME_MAX_CHARS,
+    playerTextProblem,
+    SPEC_PREFIXES,
+    REASON_MAX_CHARS,
+} from './support-text.js';
 import { SAMPLE_YAML } from './testing/sample-game.js';
 import { parseSupportYaml } from './yaml.js';
 
@@ -242,5 +250,88 @@ describe("SUPPORT-21: the record's game id is a folder name", () => {
             expect(() => parseSupportFile(text({ ...sample(), gameId })), gameId).toThrow(/gameId/);
         }
         expect(parseSupportFile(text({ ...sample(), gameId: 'ship-2.0' })).gameId).toBe('ship-2.0');
+    });
+});
+
+describe('SUPPORT-27: a note, a `seen` and a reason are for players', () => {
+    const BAD = [
+        'see support-file.test.ts',
+        'checked in map.json',
+        'SUPPORT-24 says so',
+        'shown in the headless run',
+        'a fixture of the level',
+        'the fixtures differ',
+        'passes in Vitest',
+        'checked in support.json',
+        'see README.md',
+        'made by build-plugin.mjs',
+        'MAP-103 covers it',
+        'run with ui:demo',
+        'listed in spec-trace',
+    ];
+    const GOOD = [
+        'Only the first floor shows',
+        'looked at on Linux, in the game itself',
+        'the board is flat',
+        'Doom 64 and Doom II differ',
+        'TimeSplitters-2 only',
+        'DK64-2 and PS-2 differ',
+        'GBA-3 and MK-8 and U2-1',
+        'Mega Man X-2',
+        'the Next.js and Three.js pages',
+        'item 1.json, e.g.json and level 1.md',
+        'works on level 1.5 and e.g. it',
+        'a test harness is English',
+    ];
+
+    const recordWith = (field: 'note' | 'seen' | 'reason', words: string): string => {
+        const base = sample();
+        const features: Record<string, unknown> = { ...base.features };
+        const extra: Record<string, unknown> = {};
+        if (field === 'note') features['map.rotate'] = { state: 'partial', note: words };
+        if (field === 'seen') features['map.rotate'] = { state: 'yes', seen: words };
+        if (field === 'reason') {
+            features['map.rotate'] = { state: 'na' };
+            extra.notInGameReasons = { 'map.rotate': words };
+        }
+        return text({ ...base, ...extra, features });
+    };
+
+    it.each(['note', 'seen', 'reason'] as const)(
+        'SUPPORT-27: refuses what players should not read in a %s',
+        field => {
+            for (const words of BAD)
+                expect(() => parseSupportFile(recordWith(field, words)), words).toThrow(
+                    /read by players/,
+                );
+        },
+    );
+
+    it.each(['note', 'seen', 'reason'] as const)(
+        'SUPPORT-27: accepts plain words in a %s',
+        field => {
+            for (const words of GOOD)
+                expect(() => parseSupportFile(recordWith(field, words)), words).not.toThrow();
+        },
+    );
+
+    it('SUPPORT-27: says which of the three it found', () => {
+        expect(playerTextProblem('see map.ts')).toMatch(/file/);
+        expect(playerTextProblem('see MAP-12')).toMatch(/spec id/);
+        expect(playerTextProblem('headless')).toMatch(/working word/);
+        expect(playerTextProblem('fine')).toBeUndefined();
+    });
+});
+
+describe('SUPPORT-27: the spec prefixes the check knows are the specs’ own', () => {
+    it('SUPPORT-27: every criterion id prefix in docs/specs is in SPEC_PREFIXES, and none is made up', () => {
+        const dir = path.resolve(import.meta.dirname, '../../../../docs/specs');
+        const found = new Set<string>();
+        for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.md')))
+            for (const m of fs
+                .readFileSync(path.join(dir, file), 'utf8')
+                .matchAll(/^- \*\*([A-Z]+)-\d+\*\*/gm))
+                found.add(m[1] ?? '');
+        expect([...SPEC_PREFIXES].sort()).toEqual([...found].sort());
     });
 });

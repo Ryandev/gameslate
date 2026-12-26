@@ -26,8 +26,9 @@ import type { GameSlateDaemon } from '../server.js';
 /*
  * The daemon's own reader on Windows (docs/specs/windows-memory.md): the named disc's game read
  * straight from a running emulator's memory, as the launch wrapper reads /proc/<pid>/mem on Linux.
- * Only known emulators are opened, with read and query rights (WINMEM-02); the console's RAM is
- * found by its platform's own search (WINMEM-04). It is the only reader the daemon runs there:
+ * Only known emulators are opened here, with read and query rights (WINMEM-02; a listed PC game
+ * is read by program-attach.ts, after the player's yes); the console's RAM is
+ * found by its platform's own search (WINMEM-04). It is the only emulator reader the daemon runs there:
  * RetroArch's network commands don't start on Windows (WINMEM-12).
  */
 
@@ -360,17 +361,21 @@ export function runProcessAttach(
     attach: Pick<ProcessAttach, 'tick' | 'close'>,
     intervalMs: number,
     log: (line: string) => void = line => console.error(line),
+    what: { said: string; label: string } = {
+        said: "the emulator's memory",
+        label: 'emulator memory read',
+    },
 ): () => void {
     /* the same failure recurs at every look: said once, and again only when it changes */
     let last: string | null = null;
     const timer = setInterval(() => {
         try {
-            daemonLoop.run('emulator memory read', () => attach.tick());
+            daemonLoop.run(what.label, () => attach.tick());
             last = null;
         } catch (e) {
             /* Reported: any failure of the whole tick (a memory read, or a bug in it) is logged once
              * per distinct message; the next tick tries again */
-            const line = `Reading the emulator's memory: ${messageOf(e)}`;
+            const line = `Reading ${what.said}: ${messageOf(e)}`;
             if (line !== last) log(line);
             last = line;
         }
