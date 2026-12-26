@@ -6,7 +6,7 @@ import type {
     KnownGoalPins,
     NextGoal as IndexNextGoal,
 } from '../index.js';
-import { goalPinMarked, goalPinProblems, goalPinVisible } from './goal-pins.js';
+import { goalPinMarked, goalPinProblems, goalPinVisible, knownGoalPins } from './goal-pins.js';
 
 const goal: GoalRef = { locationId: 'castle_keep', pinId: 'save_room' };
 const base = { id: 'p1', label: 'Save room', world: [0, 0, 0] };
@@ -196,5 +196,37 @@ describe('MAP-428: the goal-pin functions and types are in the sdk entry', () =>
         expect(sdk.goalPinVisible).toBe(goalPinVisible);
         expect(sdk.goalPinMarked).toBe(goalPinMarked);
         expect(sdk.goalPinProblems).toBe(goalPinProblems);
+    });
+});
+
+describe('MAP-439: the goal pins a walkthrough names', () => {
+    const walkthrough = {
+        chapters: [
+            {
+                locationId: 'keep',
+                steps: [
+                    { pinId: 'save_room' },
+                    { pinId: 'tower', locationId: 'clock' },
+                    { pinId: 'save_room' },
+                    {},
+                ],
+            },
+            { steps: [{ pinId: 'orphan' }, { pinId: 'cellar', locationId: 'keep' }] },
+        ],
+    };
+
+    it('lists each place its steps name, a step place winning over its chapter place', () => {
+        expect(knownGoalPins(walkthrough)).toEqual([
+            { locationId: 'keep', pinIds: ['save_room', 'cellar'] },
+            { locationId: 'clock', pinIds: ['tower'] },
+        ]);
+    });
+
+    it('is what a pack checks its goal pins against', () => {
+        const known = knownGoalPins(walkthrough);
+        const ok = { id: 'a', goal: { locationId: 'clock', pinId: 'tower' } };
+        const typo = { id: 'b', goal: { locationId: 'clock', pinId: 'towr' } };
+        expect(goalPinProblems([ok], known)).toEqual([]);
+        expect(goalPinProblems([typo], known)).toHaveLength(1);
     });
 });
