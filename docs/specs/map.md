@@ -1058,7 +1058,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-386** The pin of a boss (category `bosses`) carries the actor notes of the bosses its name
   holds, before the fight as in it: the card of "Queen Gohma" has her tip and picture as the live
   boss's card has, and "Slogra and Gaibon", one pin of two notes, shows both. A note belongs to
-  the pin when every word of its key is among the pin's name (MAP-366's whole-word rule). Only a
+  the pin when its key, made as the game's notes are (`actorLabelToSlug`: no apostrophes or
+  accents), is a run of whole words of the pin's name made the same way, so "Ganon's Shadow" and
+  "Pokémon" match; where one matched key's words are within another's (`gohma`, `queen_gohma`), only
+  the longer shows, so one boss has one card. Only a
   pin whose name the level lets show has a card (a "?" pin opens none: SPOILERS-12, so no note
   names a boss the level holds back), and a pin of another category gets no note, as before.
   _(#568 item 9: "how do I beat it" is asked before going in)_

@@ -10,6 +10,9 @@ const notes = {
     gaibon: { tip: 'Duck the fireballs.' },
     death: { tip: 'Not Deathstroke.' },
     skulltula: { tip: 'Hit the back.' },
+    ganons_shadow: { tip: 'Light arrows.' },
+    pok_mon: { tip: 'Accented.' },
+    gohma: { tip: 'The short name.' },
 };
 const p = {
     actorNotes: notes,
@@ -38,6 +41,15 @@ describe('actorsFor (MAP-386)', () => {
     });
     it('MAP-386: a pin the level holds back carries none, so no name leaks', () => {
         expect(keys('Queen Gohma', 'bosses', true)).toEqual([]);
+    });
+    it('MAP-386: a name is matched as the note keys are made: an apostrophe or an accent does not break it', () => {
+        expect(keys('Ganon’s Shadow', 'bosses')).toEqual(['ganons_shadow']);
+        expect(keys("Ganon's Shadow", 'bosses')).toEqual(['ganons_shadow']);
+        expect(keys('Pokémon', 'bosses')).toEqual(['pok_mon']);
+    });
+    it('MAP-386: where one note’s words are within another matched note’s, only the longer shows', () => {
+        expect(keys('Queen Gohma', 'bosses')).toEqual(['queen_gohma']);
+        expect(keys('Gohma', 'bosses')).toEqual(['gohma']);
     });
     it('a live enemy’s pin keeps its one note, as before', () => {
         expect(
