@@ -1,0 +1,1 @@
+- **NEXT** (REFMAN-10, #540): an `onScreen` callout of the Ref manual may leave out `at`: it is listed under the picture with no number. A pack that does so sets `minSdk` to the version that ships this (an older core refuses it); a pack that gives every callout an `at` is unchanged.

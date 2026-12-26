@@ -1,7 +1,8 @@
 import type { ManualSection } from '@gameslate/sdk';
+import { spoilerKey } from '@gameslate/sdk';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { listedViews, sectionViews, type EntryView } from '../widgets/ReferenceSections.js';
-import { useSpoilers } from '../widgets/Spoilers.js';
+import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
 import type { PageProps } from './pages.js';
 import { Silhouette } from './Silhouette.js';
 
@@ -9,13 +10,14 @@ type People = Extract<ManualSection, { kind: 'people' }>;
 
 /* A held-back person: a silhouette and a "?", and the area where there is one, never the name,
  * the portrait or any line of text (REFMAN-28). */
-function HeldCard({ area }: { area: string | undefined }) {
+function HeldCard({ area, revealKey }: { area: string | undefined; revealKey: string }) {
     return (
         <article className="person-card is-held">
             <Silhouette />
             <div className="person-text">
                 <h4 className="ref-note-title">?</h4>
                 {area && <p className="person-area">{area}</p>}
+                <RevealButton revealKey={revealKey} />
             </div>
         </article>
     );
@@ -60,7 +62,11 @@ export function PeoplePage({
             <div className="person-list">
                 {views.map(v =>
                     v.view === 'masked' ? (
-                        <HeldCard key={v.entry.id} area={v.entry.area} />
+                        <HeldCard
+                            key={v.entry.id}
+                            area={v.entry.area}
+                            revealKey={spoilerKey.reference(sec.id, v.entry.id)}
+                        />
                     ) : (
                         <PersonCard
                             key={v.entry.id}

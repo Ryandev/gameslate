@@ -136,6 +136,14 @@ describe('the people page (REFMAN-28)', () => {
         expect(r.container.querySelector('.person-card.is-held img')).toBeNull();
     });
 
+    it('REFMAN-28: a held-back person has the Reveal that Story’s held-back parts have', () => {
+        const r = panel('left');
+        const held = r.container.querySelector('.person-card.is-held');
+        const reveal = held?.querySelector('button');
+        expect(reveal?.textContent).toBe('Reveal');
+        expect(held?.textContent).not.toContain('The Pale Duke');
+    });
+
     it('REFMAN-28: at the most hidden setting the held-back person has no card at all', () => {
         const r = panel('found');
         expect(r.container.querySelectorAll('.person-card')).toHaveLength(1);

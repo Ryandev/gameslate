@@ -1,9 +1,9 @@
 import type { ManualSection } from '@gameslate/sdk';
-import { getReferenceEntryStatus } from '@gameslate/sdk';
+import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
 import { DoneMark } from '../widgets/GuideBits.js';
 import { EntryDetails, Sequence } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
-import { useSpoilers } from '../widgets/Spoilers.js';
+import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
 import { anyPicture, EntryGrid } from './EntryGrid.js';
 import type { PageProps } from './pages.js';
 
@@ -45,6 +45,9 @@ export function MovesPage({
                                 <article key={entry.id} className="move-card is-held">
                                     <h4 className="ref-note-title">?</h4>
                                     {entry.area && <p className="person-area">{entry.area}</p>}
+                                    <RevealButton
+                                        revealKey={spoilerKey.reference(sec.id, entry.id)}
+                                    />
                                 </article>
                             );
                         const cast =

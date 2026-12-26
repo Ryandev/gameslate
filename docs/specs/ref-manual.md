@@ -93,8 +93,8 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-28** `people`: a page of the section's entries, each a card with a portrait (the entry's
   `icon`, when the player's assets have built it) and its title, summary and notes, a few lines. At
   the setting that holds an entry back (REFMAN-15) its card is a silhouette and a "?" with the
-  entry's `area` where it has one, never its name, portrait or text; at the setting that hides it
-  entirely there is no card. An entry's own `when` and `revealWhen` decide as everywhere. _(#540)_
+  entry's `area` where it has one and the Reveal button that Story's held-back parts have, never its
+  name, portrait or text; at the setting that hides it entirely there is no card. An entry's own `when` and `revealWhen` decide as everywhere. _(#540)_
 - **REFMAN-29** `controls`: the page is the pad drawing of #537 (`PadPanel`) for the section's `ref`
   Reference section and its `pad` (or the section's own), with the moves under it as that panel
   draws them; the core draws no second pad. Which moves show follows the spoiler setting as the
