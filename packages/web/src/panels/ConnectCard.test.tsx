@@ -229,9 +229,11 @@ describe('where the page shows it', () => {
         stubPc(asked);
         const r = shell(true);
         await settle();
-        expect(r.container.querySelector('.connect-banner .connect-card')).not.toBeNull();
+        expect(
+            r.container.querySelector('[role="dialog"].connect-modal .connect-card'),
+        ).not.toBeNull();
         r.click(r.button('Close'));
-        expect(r.container.querySelector('.connect-banner')).toBeNull();
+        expect(r.container.querySelector('.connect-modal')).toBeNull();
         /* asked by a POST only: no GET, and nothing in the address, reads it */
         expect(asked.calls.find(c => c.url === '/api/connect-card')?.method).toBe('POST');
         expect(asked.calls.filter(c => c.url === '/api/network' && c.method === 'POST')).toEqual(

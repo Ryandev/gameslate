@@ -23,6 +23,8 @@ const WINDOWS = [
     { name: 'phone', width: 390, height: 844 },
     { name: 'ipad', width: 820, height: 1180 },
 ];
+/* a laptop with its browser's bars: the card's buttons must stay reachable on a short window */
+const SHORT = { name: 'short laptop', width: 1280, height: 480 };
 const FINGER_PX = 44;
 const QR_MIN_PX = 150;
 
@@ -30,6 +32,7 @@ const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { NoGameSteps } from './packages/web/src/banners/NoGameSteps.tsx';
+import { ConnectPopup } from './packages/web/src/panels/ConnectCard.tsx';
 
 const OFF = { lan: false, fixed: false, link: null, pcOs: 'windows', here: true, problem: null };
 const ON = { lan: true, fixed: false, link: 'https://a-gaming-pc-with-a-long-name.local:4310/',
@@ -51,6 +54,18 @@ window.mount = async (network, screens) => {
     await new Promise(r => setTimeout(r, 50));
     draw(screens);
     await new Promise(r => setTimeout(r, 50));
+};
+window.popup = async network => {
+    window.fetch = () => Promise.resolve(new Response(JSON.stringify(network)));
+    document.body.replaceChildren();
+    const host = document.createElement('div');
+    document.body.append(host);
+    flushSync(() => createRoot(host).render(
+        <div style={{ minHeight: '100vh' }}>
+            <p>A running game's page</p>
+            <ConnectPopup pairing={PC} screens={2} onClose={() => {}} />
+        </div>));
+    await new Promise(r => setTimeout(r, 100));
 };
 window.states = { OFF, ON };
 `;
@@ -124,6 +139,38 @@ function judge(at, want, m) {
     return bad;
 }
 
+/* runs in the page: over a running game the card is a pop-up that scrolls; every button must
+ * be inside the screen once it is scrolled to the end, and the pop-up itself inside the screen */
+function measurePopup() {
+    const modal = document.querySelector('.connect-modal');
+    if (!modal) return null;
+    const vh = window.innerHeight;
+    const r = modal.getBoundingClientRect();
+    const scrolls = modal.scrollHeight > modal.clientHeight + 1;
+    const reach = [...modal.querySelectorAll('button')].map(b => {
+        b.scrollIntoView({ block: 'nearest' });
+        const q = b.getBoundingClientRect();
+        const m = modal.getBoundingClientRect();
+        return {
+            name: b.textContent.trim(),
+            ok: q.top >= m.top - 1 && q.bottom <= m.bottom + 1 && q.bottom <= vh + 1 && q.top >= -1,
+        };
+    });
+    return { top: r.top, bottom: r.bottom, vh, scrolls, reach };
+}
+
+/* what is wrong with the pop-up on one window, as a list of lines */
+function judgePopup(at, m) {
+    if (m === null) return [`${at}: no pop-up drawn`];
+    const bad = [];
+    if (m.top < -1 || m.bottom > m.vh + 1)
+        bad.push(`${at}: the pop-up runs off the screen (${m.top}..${m.bottom} of ${m.vh})`);
+    for (const b of m.reach)
+        if (!b.ok) bad.push(`${at}: "${b.name}" can't be reached on the screen`);
+    if (m.reach.length < 2) bad.push(`${at}: only ${m.reach.length} buttons found`);
+    return bad;
+}
+
 async function main() {
     const sheet = builtStylesheet(ASSETS, SRC_CSS);
     const live = await script();
@@ -152,6 +199,21 @@ async function main() {
                 measured++;
                 failures.push(...judge(`${win.name}, ${look}`, WANT[look], m));
             }
+            await page.close();
+        }
+        for (const win of [...WINDOWS, SHORT]) {
+            const page = await browser.newPage({
+                viewport: { width: win.width, height: win.height },
+            });
+            await page.setContent(
+                `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${sheet}</style></head><body></body></html>`,
+            );
+            await page.addScriptTag({ content: live });
+            await page.evaluate(s => window.popup(window.states[s]), 'ON');
+            measured++;
+            failures.push(
+                ...judgePopup(`${win.name}, pop-up over a game`, await page.evaluate(measurePopup)),
+            );
             await page.close();
         }
     } finally {

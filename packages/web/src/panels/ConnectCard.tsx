@@ -134,6 +134,35 @@ function Code(props: {
 
 /** What the PC's page offers a player who has not connected a device: the button with what it does
  * said first, or, once pressed (or while the network is on already), the code. */
+/** The card over a running game, drawn as the scrolling pop-up the share sheet uses, so on a short
+ * screen its buttons are reached by scrolling it and never lie off the screen (FIRSTRUN-01). */
+export function ConnectPopup(props: {
+    pairing: PairingView | undefined;
+    screens: number;
+    onClose: () => void;
+}) {
+    const { onClose } = props;
+    useEffect(() => {
+        const onKey = (ev: KeyboardEvent) => {
+            if (ev.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose]);
+    return (
+        <div className="settings-backdrop" onClick={onClose}>
+            <section
+                className="settings-modal connect-modal"
+                role="dialog"
+                aria-label="Connect a phone or tablet"
+                onClick={e => e.stopPropagation()}
+            >
+                <ConnectCard pairing={props.pairing} screens={props.screens} onClose={onClose} />
+            </section>
+        </div>
+    );
+}
+
 export function ConnectCard(props: {
     pairing: PairingView | undefined;
     screens: number;

@@ -1282,9 +1282,13 @@ select {
 .connect-joined {
     font-weight: 700;
 }
-.connect-banner {
-    padding: 0 max(16px, env(safe-area-inset-right, 16px)) 0
-        max(16px, env(safe-area-inset-left, 16px));
+/* over a running game the card is the share sheet's scrolling pop-up (FIRSTRUN-01) */
+.connect-modal .connect-card {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
 }
 
 /* SHELL-32 to 41: a game found in a version no plugin checked, said in the page's body where the

@@ -2,7 +2,7 @@ import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import type { PairingView } from '@gameslate/sdk';
 import { useState } from 'react';
-import { ConnectCard, useCardAsked } from '../panels/ConnectCard.js';
+import { ConnectPopup, useCardAsked } from '../panels/ConnectCard.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
@@ -27,13 +27,11 @@ function ConnectBanner(props: {
     const [closed, setClosed] = useState(false);
     if (!asked || closed || !props.streaming) return null;
     return (
-        <div className="connect-banner">
-            <ConnectCard
-                pairing={props.pairing}
-                screens={props.screens}
-                onClose={() => setClosed(true)}
-            />
-        </div>
+        <ConnectPopup
+            pairing={props.pairing}
+            screens={props.screens}
+            onClose={() => setClosed(true)}
+        />
     );
 }
 
