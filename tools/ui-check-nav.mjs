@@ -26,13 +26,34 @@ export async function panelTabs(page) {
     return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
 }
 
-/** Opens Settings (the bar's cog) and the page named: from the list, so from the first
- * breadcrumb when a page is already shown (SETTINGS-149). */
-export async function openSettings(page, section) {
+/** Settings' pages, as the app's closed list names them (SETTINGS_PAGES in
+ * packages/web/src/settings/settings-route.ts; tests/ui-check-nav.test.ts holds the two equal).
+ * The checks speak in these ids, never in a page's title. */
+export const SETTINGS_PAGE_IDS = [
+    'connection',
+    'plugins',
+    'share',
+    'screen',
+    'spoilers',
+    'ai',
+    'reading',
+    'updates',
+    'about',
+    'uninstall',
+];
+
+/** The page shown by Settings (`.settings-card`), after opening it by `id`, from wherever Settings
+ * is: the bar's cog, the list (through the first breadcrumb when a page is already shown), the
+ * row (SETTINGS-157). The one way the checks open a Settings page. */
+export async function openSettingsPage(page, id) {
+    if (!SETTINGS_PAGE_IDS.includes(id)) throw new Error(`Settings has no page called ${id}`);
     await page.locator('[data-panel-tab="settings"]').first().click();
     const home = page.locator('.settings-crumbs a', { hasText: 'Settings' });
     if ((await home.count()) > 0) await home.first().click();
-    await page.locator('.settings-row', { hasText: section }).first().click();
+    await page.locator(`.settings-row[data-page="${id}"]`).click();
+    const card = page.locator('.settings-card');
+    await card.waitFor({ timeout: 5000 });
+    return card;
 }
 
 /* How long the whole opening has: the wait for the tab to be live, the click and the wait for it to
@@ -188,7 +209,7 @@ export async function forEachSubtab(page, visit) {
 
 /** Sets the running game's spoiler level in Settings → Spoilers (SPOILERS-01), by its value. */
 export async function setSpoilerLevel(page, level) {
-    await openSettings(page, 'Spoilers');
+    await openSettingsPage(page, 'spoilers');
     await page.locator('.spoiler-level select').selectOption(level);
     await page.waitForTimeout(200);
 }

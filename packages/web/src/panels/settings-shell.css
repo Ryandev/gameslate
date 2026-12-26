@@ -1,7 +1,7 @@
 /* Settings' shell (#546): its own look, the list of pages, breadcrumbs, buttons and the popup. */
 
 /*
- * Settings' own look (SETTINGS-147): charcoal, white and the app icon's red, whatever game is
+ * Settings' own look (SETTINGS-155): charcoal, white and the app icon's red, whatever game is
  * playing. A game's theme moves the variables on the root; these override them for Settings and
  * its popups only, so nothing of the game's colours reaches them.
  */
@@ -57,7 +57,7 @@
 .settings-own {
     gap: 8px;
     background: var(--app-bg);
-    /* one column on every screen, the phone's layout (SETTINGS-148) */
+    /* one column on every screen, the phone's layout (SETTINGS-156) */
     align-items: center;
 }
 .settings-own > * {
@@ -143,7 +143,7 @@
     color: var(--ink-strong);
 }
 
-/* buttons (SETTINGS-155): words only; solid red for the next step; outlined for the rest; a red
+/* buttons (SETTINGS-163): words only; solid red for the next step; outlined for the rest; a red
  * outline and a red word for Delete and Remove, always and only */
 .settings-btn {
     min-width: 44px;
@@ -182,7 +182,7 @@
     gap: 10px;
 }
 
-/* the popup (SETTINGS-152 to 154); the page behind does not scroll */
+/* the popup (SETTINGS-160 to 162); the page behind does not scroll */
 .settings-popup-backdrop {
     position: fixed;
     inset: 0;
@@ -229,4 +229,10 @@ html.settings-popup-open,
 html.settings-popup-open body,
 html.settings-popup-open .settings-page {
     overflow: hidden;
+}
+
+/* the usage meter's track is the page's own charcoal here: the red fill on the lighter subtle
+ * surface was 2.9:1, under the 3:1 a graphic needs (WCAG 1.4.11, tools/ui-check-ai-usage.mjs) */
+.settings-own .ai-meter {
+    background: var(--app-bg);
 }

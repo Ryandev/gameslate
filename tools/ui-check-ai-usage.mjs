@@ -8,7 +8,7 @@
 
 import path from 'node:path';
 import { contrast } from './css-colour.mjs';
-import { openSettings } from './ui-check-nav.mjs';
+import { openSettingsPage } from './ui-check-nav.mjs';
 
 const USAGE_KEY = 'gameslate.aiUsage';
 const DAY_LIMIT = 1000;
@@ -40,7 +40,8 @@ function measureBars() {
     const probe = name => {
         const i = document.createElement('i');
         i.style.color = `var(${name})`;
-        document.body.append(i);
+        /* in Settings: it wears its own colours, not the game's (SETTINGS-155) */
+        document.querySelector('.settings-own').append(i);
         const c = window.getComputedStyle(i).color;
         i.remove();
         return c;
@@ -77,8 +78,7 @@ export async function checkAiUsageBars(page, game, expect, outDir) {
     try {
         await tab.goto(page.url());
         await tab.waitForSelector('[data-panel-tab]');
-        await tab.locator('[data-panel-tab="settings"]').first().click();
-        await openSettings(tab, 'Chat AI');
+        await openSettingsPage(tab, 'ai');
         await setLimits(tab, String(DAY_LIMIT), String(MONTH_LIMIT));
         await tab.waitForTimeout(150);
         const m = await tab.evaluate(measureBars);

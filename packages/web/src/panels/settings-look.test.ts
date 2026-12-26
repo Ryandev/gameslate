@@ -17,7 +17,7 @@ function rule(selector: string): string {
 describe("Settings' own look", () => {
     const own = rule('.settings-own,\n.settings-popup-backdrop');
 
-    it("SETTINGS-147: the red is the app icon's, named in one place", () => {
+    it("SETTINGS-155: the red is the app icon's, named in one place", () => {
         const named = /--brand-red:\s*(#[0-9a-f]{6})/i.exec(css)?.[1];
         const polygon = /<polygon[^>]*fill="(#[0-9A-F]{6})"/i.exec(icon)?.[1];
         expect(named?.toLowerCase()).toBe(polygon?.toLowerCase());
@@ -25,7 +25,7 @@ describe("Settings' own look", () => {
         expect(css.toLowerCase().split(named?.toLowerCase() ?? '#').length - 1).toBe(1);
     });
 
-    it("SETTINGS-147: sets every variable a game's theme can set, so no game's colour or font reaches it", () => {
+    it("SETTINGS-155: sets every variable a game's theme can set, so no game's colour or font reaches it", () => {
         const set = [...theme.matchAll(/'(--[a-z-]+)'/g)].map(m => m[1] ?? '');
         expect(set.length).toBeGreaterThan(20);
         for (const name of new Set(set)) {
@@ -35,7 +35,7 @@ describe("Settings' own look", () => {
         expect(own).toContain('--slot-muted:');
     });
 
-    it('SETTINGS-148: one column: every child of the page is at most one phone-width column', () => {
+    it('SETTINGS-156: one column: every child of the page is at most one phone-width column', () => {
         expect(rule('.settings-own > *')).toMatch(/max-width:\s*560px/);
         expect(css).not.toMatch(/grid-template-columns|column-count|columns:/);
     });

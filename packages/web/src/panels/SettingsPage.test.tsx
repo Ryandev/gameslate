@@ -184,7 +184,7 @@ describe('SettingsPage', () => {
         expect(unread.text()).toContain("The PC's update status couldn't be read.");
     });
 
-    it('SETTINGS-149: lists its pages in order, each a row, with a mark and a word for a state', () => {
+    it('SETTINGS-157: lists its pages in order, each a row, with a mark and a word for a state', () => {
         expect(heads(settings())).toEqual([
             ['Connection', '● Connected'],
             ['Plugins', null],
@@ -199,7 +199,7 @@ describe('SettingsPage', () => {
         expect(shown(settings())).toBeNull();
     });
 
-    it('SETTINGS-149: a page has breadcrumbs, Settings then its title, and no back button', () => {
+    it('SETTINGS-157: a page has breadcrumbs, Settings then its title, and no back button', () => {
         const r = settings();
         open(r, 'Plugins');
         expect(shown(r)).toBe('Plugins');
@@ -215,7 +215,7 @@ describe('SettingsPage', () => {
         expect(shown(r)).toBeNull();
     });
 
-    it('SETTINGS-150: each page has its own # address, and the address opens it', async () => {
+    it('SETTINGS-158: each page has its own # address, and the address opens it', async () => {
         const r = settings();
         open(r, 'About');
         expect(window.location.hash).toBe('#settings/about');
@@ -232,7 +232,7 @@ describe('SettingsPage', () => {
     });
 
     it.each(['#settings/nope', '#settings/<img src=x onerror=alert(1)>', '#settings/../x'])(
-        'SETTINGS-150: %s opens the home list and draws nothing from the address',
+        'SETTINGS-158: %s opens the home list and draws nothing from the address',
         hash => {
             window.location.hash = hash;
             const r = settings();
@@ -242,7 +242,7 @@ describe('SettingsPage', () => {
         },
     );
 
-    it('SETTINGS-150: leaving Settings takes its address off, so the next open is the home list', () => {
+    it('SETTINGS-158: leaving Settings takes its address off, so the next open is the home list', () => {
         const r = settings();
         open(r, 'About');
         r.unmount();
@@ -250,7 +250,7 @@ describe('SettingsPage', () => {
         expect(shown(settings())).toBeNull();
     });
 
-    it('SETTINGS-151: a step back returns to the same place in the list: scrolled, with the row focused', () => {
+    it('SETTINGS-159: a step back returns to the same place in the list: scrolled, with the row focused', () => {
         const r = settings();
         document.body.append(r.container);
         const page = r.container.querySelector<HTMLElement>('.settings-page');
@@ -264,7 +264,7 @@ describe('SettingsPage', () => {
         r.container.remove();
     });
 
-    it('SETTINGS-156: no page, and not the list, carries a tooltip: a phone cannot hover', () => {
+    it('SETTINGS-164: no page, and not the list, carries a tooltip: a phone cannot hover', () => {
         const tooltips: string[] = [];
         for (const place of [null, ...SETTINGS_PAGES]) {
             window.location.hash = hashOfPlace(place);
@@ -277,7 +277,7 @@ describe('SettingsPage', () => {
         expect(tooltips).toEqual([]);
     });
 
-    it('SETTINGS-157: the state beside a row is a mark and a word, never colour alone', () => {
+    it('SETTINGS-165: the state beside a row is a mark and a word, never colour alone', () => {
         const r = settings({ connStatus: 'offline' });
         expect(heads(r)[0]).toEqual(['Connection', '● Offline']);
         expect(r.container.querySelector('.settings-state [aria-hidden="true"]')?.textContent).toBe(
@@ -400,7 +400,7 @@ describe('SettingsPage', () => {
             'In Missions: 4 of 6 done, and under it 2 more not tracked.',
         ]);
     });
-    it('SETTINGS-149: says on the Connection row that the PC is not connected, as a mark and a word', () => {
+    it('SETTINGS-157: says on the Connection row that the PC is not connected, as a mark and a word', () => {
         expect(heads(settings({ connStatus: 'offline' }))[0]).toEqual(['Connection', '● Offline']);
         expect(heads(settings({ isGameRunning: false }))[0]).toEqual(['Connection', '● Connected']);
     });

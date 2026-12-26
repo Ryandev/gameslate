@@ -133,20 +133,23 @@ function measurePicked(shown) {
     );
     const picked =
         '[aria-current="page"], [aria-selected="true"], [aria-pressed="true"], .active, .is-selected';
-    return shown
-        .filter(el => el.matches(picked))
-        .map(el => {
-            const s = window.getComputedStyle(el);
-            const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
-            return {
-                name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
-                accent:
-                    paints.includes(accent) ||
-                    paints.includes(active) ||
-                    s.boxShadow.includes(accent),
-                green: paints.includes(green),
-            };
-        });
+    return (
+        shown
+            /* the last breadcrumb says where you are (aria-current), it is not a choice made (SETTINGS-157) */
+            .filter(el => el.matches(picked) && !el.closest('.settings-crumbs'))
+            .map(el => {
+                const s = window.getComputedStyle(el);
+                const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+                return {
+                    name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
+                    accent:
+                        paints.includes(accent) ||
+                        paints.includes(active) ||
+                        s.boxShadow.includes(accent),
+                    green: paints.includes(green),
+                };
+            })
+    );
 }
 
 /** The "not tracked" labels left in words, and each unknown mark's size, ink and dimming, against
@@ -415,7 +418,7 @@ async function checkDark(page, game, expect) {
     expect(game, s.frame === 'page', `the page frame is "${s.frame}", not the default page`);
 }
 
-/** SETTINGS-149: Settings opens at a list of pages; a page (Plugins) shows alone, its items on dark cards. */
+/** SETTINGS-157: Settings opens at a list of pages; a page (Plugins) shows alone, its items on dark cards. */
 async function checkSettingsLevels(page, game, expect) {
     expect(
         game,

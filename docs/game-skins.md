@@ -90,7 +90,7 @@ only from the extractor.
 ## Decided: Settings' shell (the maintainer approved the mock-up on 2026-12-25, #546)
 
 Covers Settings only; the Map's icon-and-word buttons (MAP-10) stay as they are. Criteria:
-`docs/specs/settings.md`, SETTINGS-147 to 158.
+`docs/specs/settings.md`, SETTINGS-155 to 166.
 
 **Look**
 - Settings always wears GameSlate's own look, whatever game is playing: charcoal, white, and the

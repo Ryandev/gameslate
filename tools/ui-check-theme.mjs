@@ -4,7 +4,13 @@
  * `expect(game, ok, message)` records a failure, as in ui-check-demo.mjs.
  */
 import { contrast } from './css-colour.mjs';
-import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
+import {
+    SETTINGS_PAGE_IDS,
+    forEachSubtab,
+    openPanel,
+    openSettingsPage,
+    panelTabs,
+} from './ui-check-nav.mjs';
 export async function checkTheme(page, game, expect) {
     const style = (el, prop) => el.ownerDocument.defaultView.getComputedStyle(el)[prop];
     /* the meters show with the items only */
@@ -62,6 +68,15 @@ async function checkTextOnPages(page, game, expect) {
     }
     await page.locator('[data-panel-tab="settings"]').first().click();
     await checkTextOnGold(page, game, 'Settings', expect);
+    /* every page the list offers (Updates only in the tester's build) */
+    for (const id of SETTINGS_PAGE_IDS) {
+        await page.locator('[data-panel-tab="settings"]').first().click();
+        const home = page.locator('.settings-crumbs a', { hasText: 'Settings' });
+        if ((await home.count()) > 0) await home.first().click();
+        if ((await page.locator(`.settings-row[data-page="${id}"]`).count()) === 0) continue;
+        await openSettingsPage(page, id);
+        await checkTextOnGold(page, game, `Settings (${id})`, expect);
+    }
     await page.keyboard.press('Escape');
 }
 

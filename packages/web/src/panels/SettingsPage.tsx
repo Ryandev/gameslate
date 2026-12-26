@@ -80,7 +80,7 @@ function useShare() {
 }
 
 /** A page's row in the home list and what it opens: a word beside the title, with a mark when it
- * is a state (SETTINGS-157). */
+ * is a state (SETTINGS-165). */
 interface Row {
     title: string;
     badge?: string;
@@ -107,7 +107,7 @@ function askedPlace({ problemFocus, pluginFocus }: SettingsPageProps): SettingsP
     return null;
 }
 
-/** What the home list returns to (SETTINGS-151): its scroll position, and the row that was
+/** What the home list returns to (SETTINGS-159): its scroll position, and the row that was
  * opened, which takes the focus again. */
 function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | null>) {
     const left = useRef<{ from: SettingsPageId; scrollTop: number } | null>(null);

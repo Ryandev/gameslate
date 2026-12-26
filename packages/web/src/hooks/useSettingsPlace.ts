@@ -8,7 +8,7 @@ import {
 
 /**
  * Where Settings is, kept in the address bar's `#` so Back, a reload and a link all return to
- * it (SETTINGS-150). Going to a place adds a history step; leaving Settings takes its hash off
+ * it (SETTINGS-158). Going to a place adds a history step; leaving Settings takes its hash off
  * the address, so the next open starts at the home list.
  */
 export function useSettingsPlace(initial: SettingsPlace) {

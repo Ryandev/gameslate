@@ -3,13 +3,13 @@ import { hashOfPlace, isSettingsHash, placeFromHash, SETTINGS_PAGES } from './se
 
 describe('Settings addresses', () => {
     it.each(SETTINGS_PAGES.map(id => [id]))(
-        'SETTINGS-150: %s has an address that reads back',
+        'SETTINGS-158: %s has an address that reads back',
         id => {
             expect(placeFromHash(hashOfPlace(id))).toBe(id);
         },
     );
 
-    it('SETTINGS-150: the home list is `#settings`, and no page', () => {
+    it('SETTINGS-158: the home list is `#settings`, and no page', () => {
         expect(hashOfPlace(null)).toBe('#settings');
         expect(placeFromHash('#settings')).toBeNull();
     });
@@ -26,11 +26,11 @@ describe('Settings addresses', () => {
         '#settings/constructor',
         '#Settings/plugins',
         '#panels=map',
-    ])('SETTINGS-150: %j is the home list, never a path or markup', hash => {
+    ])('SETTINGS-158: %j is the home list, never a path or markup', hash => {
         expect(placeFromHash(hash)).toBeNull();
     });
 
-    it('SETTINGS-150: knows its own hashes from a pairing link or an older link', () => {
+    it('SETTINGS-158: knows its own hashes from a pairing link or an older link', () => {
         expect(isSettingsHash('#settings')).toBe(true);
         expect(isSettingsHash('#settings/about')).toBe(true);
         expect(isSettingsHash('#pair=abc')).toBe(false);

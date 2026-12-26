@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { guard } from '@gameslate/sdk';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 
-/* how many popups are open: a second one is a bug, never a popup on a popup (SETTINGS-152) */
+/* how many popups are open: a second one is a bug, never a popup on a popup (SETTINGS-160) */
 let openPopups = 0;
 const SCROLL_LOCK_CLASS = 'settings-popup-open';
 
@@ -11,7 +11,7 @@ export interface SettingsPopupProps {
     title: string;
     /** what goes when the player says yes */
     goes: string;
-    /** what stays (SETTINGS-154) */
+    /** what stays (SETTINGS-162) */
     stays: string;
     /** the word on the button that does it */
     confirm: string;
@@ -22,7 +22,7 @@ export interface SettingsPopupProps {
 }
 
 /**
- * A popup is one short question or answer (SETTINGS-152 to 154): never over another popup;
+ * A popup is one short question or answer (SETTINGS-160 to 162): never over another popup;
  * tapping outside it or Escape cancels; Cancel has the focus first; the page behind doesn't
  * scroll; it says what goes and what stays before it asks, and it is the only confirmation, so
  * its button does the thing.

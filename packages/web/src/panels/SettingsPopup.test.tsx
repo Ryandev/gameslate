@@ -37,14 +37,14 @@ const press = (key: string) =>
     });
 
 describe('SettingsPopup', () => {
-    it('SETTINGS-152: Escape cancels', () => {
+    it('SETTINGS-160: Escape cancels', () => {
         const { onCancel, onConfirm } = popup();
         press('Escape');
         expect(onCancel).toHaveBeenCalledOnce();
         expect(onConfirm).not.toHaveBeenCalled();
     });
 
-    it('SETTINGS-152: a tap outside cancels, a tap inside does not', () => {
+    it('SETTINGS-160: a tap outside cancels, a tap inside does not', () => {
         const { r, onCancel } = popup();
         r.click(r.container.querySelector<HTMLElement>('.settings-popup') ?? undefined);
         r.click(r.container.querySelector('h2') ?? undefined);
@@ -53,19 +53,19 @@ describe('SettingsPopup', () => {
         expect(onCancel).toHaveBeenCalledOnce();
     });
 
-    it('SETTINGS-152: a popup over a popup is a bug that fails loudly', () => {
+    it('SETTINGS-160: a popup over a popup is a bug that fails loudly', () => {
         popup();
         vi.spyOn(console, 'error').mockImplementation(() => {});
         expect(() => popup()).toThrow(/popup was opened over a popup/);
     });
 
-    it('SETTINGS-152: one popup can follow another once the first is gone', () => {
+    it('SETTINGS-160: one popup can follow another once the first is gone', () => {
         const { r } = popup();
         r.unmount();
         expect(() => popup()).not.toThrow();
     });
 
-    it('SETTINGS-153: Cancel has the focus first, not the button that does the thing', () => {
+    it('SETTINGS-161: Cancel has the focus first, not the button that does the thing', () => {
         /* the first thing focused as it opens (before the test can attach it to the document) */
         const focused = vi.spyOn(HTMLElement.prototype, 'focus');
         const { r } = popup();
@@ -73,7 +73,7 @@ describe('SettingsPopup', () => {
         focused.mockRestore();
     });
 
-    it('SETTINGS-153: Tab stays in the popup, from its last button to its first', () => {
+    it('SETTINGS-161: Tab stays in the popup, from its last button to its first', () => {
         const { r } = popup();
         const last = r.button('Delete maps');
         last?.focus();
@@ -85,14 +85,14 @@ describe('SettingsPopup', () => {
         expect(document.activeElement).toBe(r.button('Cancel'));
     });
 
-    it('SETTINGS-153: the page behind does not scroll while it is open, and does after', () => {
+    it('SETTINGS-161: the page behind does not scroll while it is open, and does after', () => {
         const { r } = popup();
         expect(document.documentElement.classList.contains('settings-popup-open')).toBe(true);
         r.unmount();
         expect(document.documentElement.classList.contains('settings-popup-open')).toBe(false);
     });
 
-    it('SETTINGS-154: says what goes and what stays before its buttons', () => {
+    it('SETTINGS-162: says what goes and what stays before its buttons', () => {
         const { r } = popup();
         const words = r.text();
         expect(words.indexOf('The maps built for Doom, 120 MB.')).toBeGreaterThan(-1);
@@ -104,7 +104,7 @@ describe('SettingsPopup', () => {
         expect(labels).toEqual(['Goes', 'Stays']);
     });
 
-    it('SETTINGS-154: is the only confirmation: its button does the thing at once', () => {
+    it('SETTINGS-162: is the only confirmation: its button does the thing at once', () => {
         const { r, onConfirm } = popup();
         r.click(r.button('Delete maps'));
         expect(onConfirm).toHaveBeenCalledOnce();
@@ -118,7 +118,7 @@ describe('SettingsButton', () => {
         ['plain', 'settings-btn settings-btn-plain'],
         ['danger', 'settings-btn settings-btn-danger'],
     ] as const)(
-        'SETTINGS-155: a %s button wears %s, with its words and no tooltip',
+        'SETTINGS-163: a %s button wears %s, with its words and no tooltip',
         (kind, cls) => {
             const r = render(
                 <SettingsButton kind={kind} onClick={() => undefined}>
@@ -132,7 +132,7 @@ describe('SettingsButton', () => {
         },
     );
 
-    it('SETTINGS-155: the popup stacks its two buttons together in one group', () => {
+    it('SETTINGS-163: the popup stacks its two buttons together in one group', () => {
         const { r } = popup();
         const group = r.container.querySelector('.settings-btns');
         expect([...(group?.querySelectorAll('button') ?? [])].map(b => b.textContent)).toEqual([

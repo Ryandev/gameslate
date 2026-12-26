@@ -81,7 +81,7 @@ export function StatusMark({
 /**
  * "Not tracked" as the one generic picture, never words (docs/game-skins.md, design rules): a
  * question mark in a dashed ring, in the quiet ink. It stands for unknown, never missing; its
- * name is said to screen readers, and is no tooltip: a phone cannot hover (SETTINGS-156).
+ * name is said to screen readers, and is no tooltip: a phone cannot hover (SETTINGS-164).
  */
 export function UnknownMark({ size, className }: { size?: number; className?: string }) {
     /* with no size it is a row's mark, in the same 22 px column as the tick and the ring */

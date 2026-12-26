@@ -1,4 +1,4 @@
-/* Where Settings is: its home list or one page, in the address bar's `#` (SETTINGS-150). */
+/* Where Settings is: its home list or one page, in the address bar's `#` (SETTINGS-158). */
 
 /** Every page Settings has, in the order the home list shows them; the one closed list a `#`
  * address is read against. */

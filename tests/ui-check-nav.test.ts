@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TabState } from '../tools/ui-check-nav.mjs';
-import { openPanel } from '../tools/ui-check-nav.mjs';
+import { openPanel, SETTINGS_PAGE_IDS } from '../tools/ui-check-nav.mjs';
+import { SETTINGS_PAGES } from '../packages/web/src/settings/settings-route.js';
 
 /*
  * A page on a virtual clock (`now`, `sleep`: no real waiting), whose tab for `id`:
@@ -222,5 +223,11 @@ describe('openPanel', () => {
         await openPanel(page, 'Inventory', { timeoutMs: 2_000, pollMs: 5 });
         expect(page.clicks).toHaveLength(1);
         expect(Date.now() - born).toBeGreaterThanOrEqual(40);
+    });
+});
+
+describe('the Settings pages the checks open', () => {
+    it("SETTINGS-158: the checks name the pages by the app's closed list, in its order", () => {
+        expect(SETTINGS_PAGE_IDS).toEqual([...SETTINGS_PAGES]);
     });
 });

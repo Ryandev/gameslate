@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /*
- * Offline check of Settings' shell (docs/specs/settings.md, SETTINGS-147, 148, 155, 158), at a phone
+ * Offline check of Settings' shell (docs/specs/settings.md, SETTINGS-155, 156, 163, 166), at a phone
  * (390 px) and iPad landscape (1180 x 820), in the real built CSS. The real SettingsPage (its home
  * list) and the real SettingsPopup, drawn with its two buttons, are measured under a game's loud
  * theme set on the root, with getBoundingClientRect and computed styles:
- *  - SETTINGS-147: Settings wears its own charcoal, white and the icon's red, not the game's;
- *  - SETTINGS-148: one column: no child of the page is wider than a phone's column, on the iPad too;
- *  - SETTINGS-155: the popup's buttons are one width, stacked, on the right; the next step is solid
+ *  - SETTINGS-155: Settings wears its own charcoal, white and the icon's red, not the game's;
+ *  - SETTINGS-156: one column: no child of the page is wider than a phone's column, on the iPad too;
+ *  - SETTINGS-163: the popup's buttons are one width, stacked, on the right; the next step is solid
  *    red, a plain button is outlined, a danger button has a red outline and a red word;
- *  - SETTINGS-158: lettering is 4.5:1 or better and everything tapped is at least 44 px;
- *  - the page behind a popup does not scroll (SETTINGS-153).
+ *  - SETTINGS-166: lettering is 4.5:1 or better and everything tapped is at least 44 px;
+ *  - the page behind a popup does not scroll (SETTINGS-161).
  * No screenshot is taken, so no baseline is touched. Run `yarn build:web` first, then
  * `node tools/ui-check-settings-shell.mjs`. (Written on a machine with no Chromium: its first run
  * is the Thinkpad's.)
@@ -91,7 +91,11 @@ async function script() {
         format: 'iife',
         platform: 'browser',
         jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"production"' },
+        define: {
+            'process.env.NODE_ENV': '"production"',
+            __GAMESLATE_VERSION__: '"check"',
+            'import.meta.env.BASE_URL': '"/"',
+        },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },
         logLevel: 'silent',
     });
@@ -174,30 +178,30 @@ function judgeHome(label, m, fail) {
     fail(m.rows >= 9, `${label}: the list has ${m.rows} rows, not 9 or more`);
     fail(
         m.pageBackground === 'rgb(20, 20, 20)',
-        `${label}: SETTINGS-147 the page is ${m.pageBackground}, not Settings' charcoal`,
+        `${label}: SETTINGS-155 the page is ${m.pageBackground}, not Settings' charcoal`,
     );
     fail(
         m.accent === m.brand,
-        `${label}: SETTINGS-147 the accent is ${m.accent}, not the icon's red ${m.brand}`,
+        `${label}: SETTINGS-155 the accent is ${m.accent}, not the icon's red ${m.brand}`,
     );
     fail(
         m.ink === 'rgb(242, 242, 242)',
-        `${label}: SETTINGS-147 the lettering is ${m.ink}, not Settings' white`,
+        `${label}: SETTINGS-155 the lettering is ${m.ink}, not Settings' white`,
     );
     for (const c of m.children)
         fail(
             c.w <= COLUMN_PX + 0.5,
-            `${label}: SETTINGS-148 ${c.tag || 'a child'} is ${c.w.toFixed(0)} px wide, past one column (${COLUMN_PX})`,
+            `${label}: SETTINGS-156 ${c.tag || 'a child'} is ${c.w.toFixed(0)} px wide, past one column (${COLUMN_PX})`,
         );
     for (const t of m.texts)
         fail(
             contrast(t.colour, t.on) >= TEXT_CONTRAST,
-            `${label}: SETTINGS-158 "${t.what}" is ${contrast(t.colour, t.on).toFixed(2)}:1`,
+            `${label}: SETTINGS-166 "${t.what}" is ${contrast(t.colour, t.on).toFixed(2)}:1`,
         );
     for (const t of m.taps)
         fail(
             t.h >= TAP_PX - 0.5 && t.w >= TAP_PX - 0.5,
-            `${label}: SETTINGS-158 "${t.what}" is ${t.w.toFixed(0)} x ${t.h.toFixed(0)}, under ${TAP_PX}`,
+            `${label}: SETTINGS-166 "${t.what}" is ${t.w.toFixed(0)} x ${t.h.toFixed(0)}, under ${TAP_PX}`,
         );
 }
 
@@ -210,50 +214,50 @@ function judgePopup(label, m, fail) {
     if (!confirm) return;
     fail(
         Math.abs(cancel.w - confirm.w) < 0.5,
-        `${label}: SETTINGS-155 the buttons are ${cancel.w} and ${confirm.w} px wide`,
+        `${label}: SETTINGS-163 the buttons are ${cancel.w} and ${confirm.w} px wide`,
     );
     fail(
         confirm.top >= cancel.top + cancel.h - 0.5,
-        `${label}: SETTINGS-155 the buttons are not stacked`,
+        `${label}: SETTINGS-163 the buttons are not stacked`,
     );
     fail(
         Math.abs(cancel.right - confirm.right) < 0.5,
-        `${label}: SETTINGS-155 the buttons do not share a right edge`,
+        `${label}: SETTINGS-163 the buttons do not share a right edge`,
     );
     fail(
         m.popup.right - confirm.right < 40,
-        `${label}: SETTINGS-155 the buttons are ${(m.popup.right - confirm.right).toFixed(0)} px from the popup's right, not on it`,
+        `${label}: SETTINGS-163 the buttons are ${(m.popup.right - confirm.right).toFixed(0)} px from the popup's right, not on it`,
     );
     fail(
         cancel.background === 'rgba(0, 0, 0, 0)' && cancel.border === cancel.colour,
-        `${label}: SETTINGS-155 Cancel is not outlined`,
+        `${label}: SETTINGS-163 Cancel is not outlined`,
     );
     fail(
         confirm.border === BRAND_RED && confirm.colour !== BRAND_RED,
-        `${label}: SETTINGS-155 the danger button's outline is ${confirm.border}, not the icon's red`,
+        `${label}: SETTINGS-163 the danger button's outline is ${confirm.border}, not the icon's red`,
     );
     fail(
         confirm.background === 'rgba(0, 0, 0, 0)',
-        `${label}: SETTINGS-155 the danger button is filled`,
+        `${label}: SETTINGS-163 the danger button is filled`,
     );
     for (const b of m.buttons) {
         fail(
             contrast(b.colour, m.popup.background) >= TEXT_CONTRAST,
-            `${label}: SETTINGS-158 "${b.what}" is ${contrast(b.colour, m.popup.background).toFixed(2)}:1`,
+            `${label}: SETTINGS-166 "${b.what}" is ${contrast(b.colour, m.popup.background).toFixed(2)}:1`,
         );
         fail(
             b.h >= TAP_PX - 0.5 && b.w >= TAP_PX - 0.5,
-            `${label}: SETTINGS-158 "${b.what}" is ${b.w.toFixed(0)} x ${b.h.toFixed(0)}`,
+            `${label}: SETTINGS-166 "${b.what}" is ${b.w.toFixed(0)} x ${b.h.toFixed(0)}`,
         );
     }
     for (const s of m.says)
         fail(
             contrast(s.colour, m.popup.background) >= TEXT_CONTRAST,
-            `${label}: SETTINGS-158 the popup's words are ${contrast(s.colour, m.popup.background).toFixed(2)}:1`,
+            `${label}: SETTINGS-166 the popup's words are ${contrast(s.colour, m.popup.background).toFixed(2)}:1`,
         );
     fail(
         m.behindOverflow === 'hidden',
-        `${label}: SETTINGS-153 the page behind scrolls (${m.behindOverflow})`,
+        `${label}: SETTINGS-161 the page behind scrolls (${m.behindOverflow})`,
     );
 }
 
