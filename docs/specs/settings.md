@@ -1074,3 +1074,13 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   GameSlate asks", since on Windows a game is found running, never launched through GameSlate; every
   other build ends "when you launch it through GameSlate". The words are not part of the permission's
   key, so nothing asks again. _(#741 item 1)_
+- **SETTINGS-174** The question of SETTINGS-107 is the first thing on Settings → Plugins, above
+  every plugin's card and not inside one, so the banner's link ("Settings → <plugin>") lands with
+  the question and its Allow in view at once, on a phone (390 x 844) and an iPad (820 x 1180), with
+  no scrolling and each button at least 44 px. While a question is showing, opening a card does
+  not scroll it away. _(#741 item 2)_
+- **SETTINGS-175** After **Not now** on the first-time question, the game keeps one line on every
+  screen: "<game> is running. Allow GameSlate to read it?", the game's name as text (the daemon
+  sends it as `waiting`, ids and names only), with no link: the question comes again the next time
+  the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
+  _(#741 item 3)_

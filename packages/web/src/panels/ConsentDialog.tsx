@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ConsentAnswer, ConsentPrompt } from '../session/consent-messages.js';
+import type { ConsentAnswer, ConsentPrompt, ConsentState } from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
 
 /*
@@ -158,4 +158,19 @@ export function ConsentDialog({
             )}
         </section>
     );
+}
+
+/* a screen with no way to answer has no buttons either (the daemon sends canAnswer false) */
+const NO_ANSWER = () => Promise.reject(new Error('this screen cannot answer'));
+
+export const promptsOf = (consent: ConsentState | null | undefined) => consent?.prompts ?? [];
+
+/** SETTINGS-174: every question, as Settings → Plugins shows them above the cards. */
+export function ConsentDialogs(props: {
+    prompts: ConsentState['prompts'];
+    onAnswer?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
+}) {
+    return props.prompts.map(p => (
+        <ConsentDialog key={p.promptId} prompt={p} onAnswer={props.onAnswer ?? NO_ANSWER} />
+    ));
 }

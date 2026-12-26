@@ -47,6 +47,7 @@ const sample = {
         },
     ],
     blockedAllowed: [{ game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin' } }],
+    waiting: [{ game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin' } }],
 };
 
 describe('the first-time prompt protocol, daemon and web', () => {
@@ -54,6 +55,7 @@ describe('the first-time prompt protocol, daemon and web', () => {
         const fromDaemon = DaemonState.parse(sample);
         expect(WebState.parse(fromDaemon)).toEqual(fromDaemon);
         expect(WebState.shape).toHaveProperty('blockedAllowed');
+        expect(WebState.shape).toHaveProperty('waiting');
         expect(Object.keys(WebState.shape).sort()).toEqual(Object.keys(DaemonState.shape).sort());
         expect(WebAnswer.parse({ promptId: 'p1', answer: 'not-now' })).toEqual(
             DaemonAnswer.parse({ promptId: 'p1', answer: 'not-now' }),

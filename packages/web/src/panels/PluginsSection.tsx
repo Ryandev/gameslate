@@ -11,7 +11,7 @@ import { AssetsSwitch, HiddenRow, MayChange } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import { KnownPlugins } from './KnownPlugins.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
-import { ConsentDialog } from './ConsentDialog.js';
+import { ConsentDialogs, promptsOf } from './ConsentDialog.js';
 import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
 import { buildFailureWhy, failureAfterWhy } from '../banners/buildFailure.js';
 import { BlocksNotOffered, GameReading, MayRead, NeverRead, ReadingNow } from './PluginReading.js';
@@ -254,14 +254,13 @@ function PluginBlock(props: {
     playing: boolean;
     open: boolean;
     onOpen: (open: boolean) => void;
-    /** this plugin's first-time read questions (SETTINGS-107) and how they're answered */
-    prompts: ConsentState['prompts'];
-    onAnswerConsent?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
+    /** a question is showing above the cards: opening a card leaves it in view (SETTINGS-174) */
+    asked: boolean;
 }) {
     const { plugin, job, api, installError } = props;
     const mayChange = useContext(MayChange);
     const { live, assets } = plugin.features;
-    const ref = useScrolledIntoView<HTMLDetailsElement>(props.open);
+    const ref = useScrolledIntoView<HTMLDetailsElement>(props.open && !props.asked);
     const games = assets.on ? shownGames(plugin, job) : [];
     return (
         <details
@@ -274,7 +273,6 @@ function PluginBlock(props: {
         >
             <PluginSummary plugin={plugin} playing={props.playing} />
             <div className="plugin-body">
-                <ConsentDialogs prompts={props.prompts} onAnswer={props.onAnswerConsent} />
                 {plugin.updateNotices.map(w => (
                     <p key={w} className="plugin-job-note is-error">
                         {w}
@@ -322,18 +320,6 @@ function PluginBlock(props: {
             </div>
         </details>
     );
-}
-
-/* a screen with no way to answer has no buttons either (the daemon sends canAnswer false) */
-const NO_ANSWER = () => Promise.reject(new Error('this screen cannot answer'));
-
-function ConsentDialogs(props: {
-    prompts: ConsentState['prompts'];
-    onAnswer?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
-}) {
-    return props.prompts.map(p => (
-        <ConsentDialog key={p.promptId} prompt={p} onAnswer={props.onAnswer ?? NO_ANSWER} />
-    ));
 }
 
 const plays = (p: PluginView, gameId: string | null | undefined) =>
@@ -407,6 +393,11 @@ export function PluginsSection(props: {
         <MayChange.Provider value={mayChange}>
             <div className="settings-section">
                 {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
+                {/* SETTINGS-174: the questions are the first thing, not inside a card to find */}
+                <ConsentDialogs
+                    prompts={promptsOf(props.consent)}
+                    onAnswer={props.onAnswerConsent}
+                />
                 <SectionNotes data={data} error={error} />
                 {data && <ReadingNow reading={data.reading} />}
                 {plugins.map(p => (
@@ -414,14 +405,13 @@ export function PluginsSection(props: {
                         key={p.id}
                         playing={plays(p, props.gameId)}
                         open={openId === p.id}
+                        asked={promptsOf(props.consent).length > 0}
                         onOpen={o => setOpenId(o ? p.id : null)}
                         plugin={p}
                         job={data?.job ?? null}
                         api={props.api}
                         installError={data?.installError ?? null}
                         builds={builds}
-                        prompts={props.consent?.prompts.filter(q => q.plugin.id === p.id) ?? []}
-                        onAnswerConsent={props.onAnswerConsent}
                     />
                 ))}
                 {data && <BlocksNotOffered blocks={data.blocks} api={props.api} />}

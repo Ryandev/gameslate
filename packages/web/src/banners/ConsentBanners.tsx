@@ -51,11 +51,22 @@ export function ConsentBanners({
 }) {
     if (!consent) return null;
     const asking = consent.prompts.filter(q => q.kind === 'first');
-    const lines = [
+    const lines: Array<{
+        key: string;
+        entry: Entry;
+        text: string;
+        link?: boolean;
+    }> = [
         ...asking.map(q => ({
             key: `ask:${q.promptId}`,
             entry: q,
             text: WORDS.bannerAsk(q.game.name, q.plugin.name),
+        })),
+        ...consent.waiting.map(p => ({
+            key: `waiting:${p.plugin.id}:${p.game.id}`,
+            entry: p,
+            text: WORDS.bannerWaiting(p.game.name),
+            link: false,
         })),
         ...consent.paused.map(p => ({
             key: `paused:${p.plugin.id}:${p.game.id}`,
@@ -72,7 +83,13 @@ export function ConsentBanners({
         <>
             {lines.map(l => (
                 <div key={l.key} className="unsupported-game consent-banner" role="status">
-                    {l.text} <SettingsLink plugin={l.entry.plugin} onOpen={onOpenPlugin} />
+                    {l.text}
+                    {l.link !== false && (
+                        <>
+                            {' '}
+                            <SettingsLink plugin={l.entry.plugin} onOpen={onOpenPlugin} />
+                        </>
+                    )}
                 </div>
             ))}
         </>

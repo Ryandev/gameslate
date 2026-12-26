@@ -1720,7 +1720,7 @@ describe('what GameSlate reads (#25)', () => {
         expect(a.blockFolder).toHaveBeenCalledWith('~/Games/gone', false);
     });
 
-    it("SETTINGS-107: the question is in its plugin's card, answered from there; another plugin's isn't", () => {
+    it('SETTINGS-174: every question is at the top of the Plugins page, above the cards, answered from there', () => {
         const answer = vi.fn(async () => {});
         const mine = prompt({
             plugin: { id: 'idtech1', name: 'idTech 1', version: '0.1.0' },
@@ -1738,8 +1738,16 @@ describe('what GameSlate reads (#25)', () => {
                 onAnswerConsent={answer}
             />,
         );
-        const dialogs = r.container.querySelectorAll('.plugin-block .plugin-body .consent-dialog');
-        expect(dialogs).toHaveLength(1);
+        /* none inside a card, whatever its plugin */
+        expect(r.container.querySelectorAll('.plugin-block .consent-dialog')).toHaveLength(0);
+        const dialogs = [...r.container.querySelectorAll('.consent-dialog')];
+        expect(dialogs).toHaveLength(2);
+        /* before the first card in the page's order */
+        const card = r.container.querySelector('.plugin-block');
+        for (const d of dialogs)
+            expect(
+                d.compareDocumentPosition(card as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
         r.click(r.button('Allow'));
         expect(answer).toHaveBeenCalledWith('p1', 'allow');
     });

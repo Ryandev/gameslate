@@ -51,6 +51,8 @@ export const ConsentStateSchema = z.object({
     paused: z.array(GamePluginSchema.extend({ pauseId: z.string(), notNow: z.boolean() })),
     /** blocked, though the plugin's Allow is remembered (SETTINGS-117) */
     blockedAllowed: z.array(GamePluginSchema),
+    /** answered Not now: the game runs and waits to be read (SETTINGS-175) */
+    waiting: z.array(GamePluginSchema),
 });
 export type ConsentState = z.infer<typeof ConsentStateSchema>;
 export type ConsentPrompt = z.infer<typeof PromptSchema>;
