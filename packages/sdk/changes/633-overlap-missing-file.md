@@ -1,1 +1,0 @@
-- **NEXT** (OVERLAP-12, #633): `gameslate-plugin overlap` names every file it cannot read (missing, a directory, no permission) one line each and exits 2 before checking any, in place of a stack trace.

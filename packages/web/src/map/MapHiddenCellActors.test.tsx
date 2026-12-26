@@ -99,6 +99,7 @@ describe('MAP-153, MAP-300: no boss bar along the top, whatever its cell; the le
                             levelProgress: { toNext: 'next', step: 'step', level: 'lv' },
                         }).catalogue,
                         gameState,
+                        mapOptions: { showLevelBar: true },
                     }}
                 />,
                 scopeAt(level, { state: gameState }),

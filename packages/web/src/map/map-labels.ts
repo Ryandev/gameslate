@@ -5,13 +5,8 @@
  */
 
 import { guard } from '@gameslate/sdk';
-
-export interface Box {
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-}
+import { labelBox, overlaps, type Box } from './label-box.js';
+import { layoutTags } from './floor-tag-layout.js';
 
 export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
 
@@ -22,37 +17,9 @@ export interface PinLabel {
     height: number;
 }
 
-/* The label's gap from its pin, as `.landmark-tag` draws it (margin-left: 5px). */
-const SIDE_GAP_PX = 5;
-const STACK_GAP_PX = 2;
 const SIDES = ['right', 'left', 'below', 'above'] as const;
 
-/** Where a label of this size sits on one side of its pin, as the CSS for that side places it. */
-export function labelBox(
-    anchor: Box,
-    size: { width: number; height: number },
-    side: Exclude<LabelSide, 'hidden'>,
-): Box {
-    const midY = anchor.top + anchor.height / 2 - size.height / 2;
-    const midX = anchor.left + anchor.width / 2 - size.width / 2;
-    switch (side) {
-        case 'right':
-            return { ...size, left: anchor.left + anchor.width + SIDE_GAP_PX, top: midY };
-        case 'left':
-            return { ...size, left: anchor.left - SIDE_GAP_PX - size.width, top: midY };
-        case 'below':
-            return { ...size, left: midX, top: anchor.top + anchor.height + STACK_GAP_PX };
-        case 'above':
-            return { ...size, left: midX, top: anchor.top - STACK_GAP_PX - size.height };
-    }
-}
-
-/* Touching edges don't count: labels may sit flush. */
-export const overlaps = (a: Box, b: Box): boolean =>
-    a.left < b.left + b.width &&
-    b.left < a.left + a.width &&
-    a.top < b.top + b.height &&
-    b.top < a.top + a.height;
+export { labelBox, overlaps, type Box };
 
 const inside = (box: Box, bounds: Box): boolean =>
     box.left >= bounds.left &&
@@ -176,10 +143,15 @@ const boxOf = (el: Element): Box => {
 
 const isShown = (el: Element) => el.getClientRects().length > 0;
 
-/** Who places a label first: a spotlit pin, then a boss not yet beaten, then the rest (MAP-365). */
+/**
+ * Who places a label first: a spotlit pin, then a boss not yet beaten (MAP-365), then a pin not
+ * done, then the done ones (MAP-373). `is-done` is the pin's own done flag (`done.done`).
+ */
 export function labelPriority(pin: HTMLElement): number {
+    const done = pin.classList.contains('is-done');
     if (pin.classList.contains('is-spotlight')) return 0;
-    return pin.classList.contains('role-boss') && !pin.classList.contains('is-done') ? 1 : 2;
+    if (pin.classList.contains('role-boss') && !done) return 1;
+    return done ? 3 : 2;
 }
 
 /** What every label keeps clear of: pin markers and group bubbles. */
@@ -224,28 +196,44 @@ function arrangePlaceNames(
     return placed.flatMap(p => (p.box ? [p.box] : []));
 }
 
-/* Floor tags (MAP-353): each hangs its label off its dot like a pin's name, first among the pin
- * labels so they make room for it. With no side free it takes the first that stays on the map, on top of what
- * is there: a way is never left unmarked. Returns the boxes the dots and labels took. */
+/* Floor tags (MAP-353, MAP-369): each hangs its label off its dot like a pin's name, first among the
+ * pin labels so they make room for it, and no tag's tap area lies over another's (`layoutTags`): a
+ * tag with no room for its words keeps its dot. Returns the boxes the dots and labels took. */
 function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {
-    const tags = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')].flatMap(el => {
+    const anchors = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')];
+    /* measure the words, not the dot a tag was left with */
+    for (const el of anchors) {
+        delete el.dataset.labelSide;
+        delete el.dataset.labelForm;
+    }
+    const tags = anchors.flatMap(el => {
         const label = el.querySelector('.map-floor-label');
         if (!label || !isShown(label)) return [];
         const { width, height } = boxOf(label);
-        return [{ anchor: boxOf(el), width, height, el }];
+        /* the shorter form drops the "To " (`.map-floor-to`); a tag with none has no shorter form */
+        const to = el.querySelector('.map-floor-to');
+        const shortWidth = to ? width - boxOf(to).width : undefined;
+        return [{ anchor: boxOf(el), width, height, ...(shortWidth ? { shortWidth } : {}), el }];
     });
-    const bounds = boxOf(viewport);
-    const taken = tags.map(t => t.anchor);
-    for (const { label, side } of placeLabels(tags, obstacles, bounds)) {
-        /* none free: the first side that stays on the map, else the right */
-        const shown =
-            side === 'hidden'
-                ? (SIDES.find(s => inside(labelBox(label.anchor, label, s), bounds)) ?? 'right')
-                : side;
-        label.el.dataset.labelSide = shown;
-        taken.push(labelBox(label.anchor, label, shown));
-    }
-    return taken;
+    const placed = layoutTags(tags, obstacles, boxOf(viewport));
+    placed.forEach((p, i) => {
+        const el = tags[i]?.el;
+        guard(el, 'a placed tag without its element');
+        el.dataset.labelSide = p.side;
+        el.dataset.labelForm = p.form;
+        /* how far the tap area reaches past the label, and a mark's tap square */
+        const [l, r] = [
+            p.label.left - p.tap.left,
+            p.tap.left + p.tap.width - p.label.left - p.label.width,
+        ];
+        const [t, b] = [
+            p.label.top - p.tap.top,
+            p.tap.top + p.tap.height - p.label.top - p.label.height,
+        ];
+        el.style.setProperty('--tag-inset', `-${t}px -${r}px -${b}px -${l}px`);
+        el.style.setProperty('--tag-tap', `${p.tap.width}px`);
+    });
+    return [...tags.map(t => t.anchor), ...placed.map(p => p.label)];
 }
 
 /**

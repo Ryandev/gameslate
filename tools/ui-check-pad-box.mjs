@@ -97,6 +97,7 @@ export function measureLines() {
             alone: lines.filter(l => l.length === 1).length,
             count: icons.length,
             plusFirst: lines.some(l => l[0].classList.contains('pad-plus')),
+            plusLast: lines.some(l => l[l.length - 1].classList.contains('pad-plus')),
         };
     });
 }
@@ -104,10 +105,10 @@ export function measureLines() {
 /** A long motion with an icon alone on a line, or a line that starts with "+" (PADREF-68/69). */
 export function linesProblems(lines) {
     return lines
-        .filter(l => (l.long && l.alone > 0 && l.count > 1) || l.plusFirst)
+        .filter(l => (l.long && l.alone > 0 && l.count > 1) || l.plusFirst || l.plusLast)
         .map(
             l =>
-                `"${l.name}": ${l.plusFirst ? 'a line starts with "+"' : 'an icon is alone on its line'}`,
+                `"${l.name}": ${l.plusFirst ? 'a line starts with "+"' : l.plusLast ? 'a line ends with "+"' : 'an icon is alone on its line'}`,
         );
 }
 
@@ -149,6 +150,90 @@ export function boxInView() {
     const r = document.querySelector('.pad-box')?.getBoundingClientRect();
     if (!r) return true;
     return r.bottom <= window.innerHeight + 0.5 || (r.height > window.innerHeight && r.top >= -0.5);
+}
+
+/** A PlayStation pad (it has an L3) whose Start and Select were not both measured: the check
+ * would otherwise pass on a renamed class or button id having measured nothing (PADREF-76). */
+export function centreCountProblems(isPlayStation, centres) {
+    return isPlayStation && centres.length < 2
+        ? [`only ${centres.length} of Start and Select measured on a PlayStation pad, wanted 2`]
+        : [];
+}
+
+/**
+ * Runs in the page: where Start and Select sit against the controller's middle band. The band is
+ * the body's fill at the button's own x, from its first filled point down to the end of that run,
+ * found with isPointInFill (not a number written down), in screen pixels (PADREF-76).
+ */
+export function measureCentres() {
+    const svg = document.querySelector('.pad-board .pad-svg');
+    const body = svg?.querySelector('.pad-body');
+    if (!svg || !body) return [];
+    /* the body and the buttons are in a scaled group inside the svg: that group's own scale */
+    const scale = body.getScreenCTM()?.d ?? 1;
+    const at = (x, y) => {
+        const pt = svg.createSVGPoint();
+        pt.x = x;
+        pt.y = y;
+        return body.isPointInFill(pt);
+    };
+    const box = body.getBBox();
+    /* a pad with one such button (an N64's Start) has no pair to line up */
+    if (!svg.querySelector('[data-button="select"]')) return [];
+    return ['select', 'start'].flatMap(id => {
+        const el = svg.querySelector(`[data-button="${id}"] .pad-k-outline`);
+        if (!el) return [];
+        const b = el.getBBox();
+        const x = b.x + b.width / 2;
+        let top = box.y;
+        while (top < box.y + box.height && !at(x, top)) top += 0.25;
+        let end = top;
+        while (end < box.y + box.height && at(x, end)) end += 0.25;
+        return [{ id, off: ((top + end) / 2 - (b.y + b.height / 2)) * scale }];
+    });
+}
+
+/** Start or Select more than a pixel off the middle of the band between the sides. */
+export function centreProblems(centres) {
+    return centres
+        .filter(c => Math.abs(c.off) > 1)
+        .map(
+            c =>
+                `${c.id} is ${Math.abs(c.off).toFixed(1)} px ${c.off > 0 ? 'above' : 'below'} the middle of the controller's centre`,
+        );
+}
+
+/**
+ * Runs in the page: how far each label's line ends from the words it leads to (PADREF-84). The
+ * line's last point and the nearest edge of the label's words panel, in screen pixels.
+ */
+export function measureLineEnds() {
+    const svg = document.querySelector('.pad-board .pad-svg');
+    if (!svg) return [];
+    const ctm = svg.getScreenCTM();
+    return [...svg.querySelectorAll('.pad-line[data-line]')].flatMap(line => {
+        const key = line.getAttribute('data-line');
+        const words = document.querySelector(`.pad-label[data-label="${key}"] .pad-label-words`);
+        if (!words || !ctm) return [];
+        const pts = line.points;
+        const last = pts.getItem(pts.numberOfItems - 1);
+        const before = pts.getItem(pts.numberOfItems - 2);
+        const x = last.x * ctm.a + ctm.e;
+        const y = last.y * ctm.d + ctm.f;
+        const r = words.getBoundingClientRect();
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        /* the gap along the way the line runs: words beside a vertical line keep a margin from it */
+        const vertical = Math.abs(last.x - before.x) < Math.abs(last.y - before.y);
+        return [{ key, gap: vertical ? dy : dx }];
+    });
+}
+
+/** A line that ends more than 4 px from its words (the iPad's lines stopped short). */
+export function lineEndProblems(ends) {
+    return ends
+        .filter(e => e.gap > 4)
+        .map(e => `the line to "${e.key}" ends ${e.gap.toFixed(0)} px short of its words`);
 }
 
 /** What is wrong with the box: chips and words under 14 px or 4.5:1, off the screen, a leak. */
