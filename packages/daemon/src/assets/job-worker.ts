@@ -19,7 +19,7 @@ interface WorkerJob {
     kind: typeof JOB_KIND;
     job: AssetJob;
     cancelFlag: SharedArrayBuffer;
-    /** set when the game a gentle build is for quits (MAP-464) */
+    /** set when the game a gentle build is for quits (MAP-480) */
     hurryFlag: SharedArrayBuffer;
     /** the daemon's entry file, which builder threads run too */
     entryFile: string;
@@ -79,7 +79,7 @@ export interface RunningJob {
     done: Promise<JobResult>;
     /** stop after the asset being built */
     cancel(): void;
-    /** the game quit: a gentle build stops resting (MAP-464) */
+    /** the game quit: a gentle build stops resting (MAP-480) */
     hurry?(): void;
     /** the player entered a place: the parts that build it go first (MAP-330) */
     enterPlace?(place: string | null): void;

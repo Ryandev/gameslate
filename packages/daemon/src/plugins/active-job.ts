@@ -9,7 +9,7 @@ export interface ActiveJob {
     cancelled: boolean;
     /** the place the player entered since the job began (MAP-332, tellPlace) */
     enteredPlace?: string | null;
-    /** the game quit before the worker started: it starts as an ordinary build (MAP-465) */
+    /** the game quit before the worker started: it starts as an ordinary build (MAP-481) */
     hurried?: boolean;
     /* tellGameStopped reads and writes it with `status` (job-priority.ts) */
 }

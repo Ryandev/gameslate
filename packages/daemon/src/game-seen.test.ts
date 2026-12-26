@@ -63,7 +63,7 @@ describe('MAP-80: a game seen', () => {
         expect(entered.mock.calls).toEqual([['g', 'there']]);
     });
 
-    it('MAP-464: tells the control which game stopped', () => {
+    it('MAP-480: tells the control which game stopped', () => {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-seen-'));
         const daemon = new GameSlateDaemon({
             port: 0,

@@ -24,7 +24,7 @@ export function bringForward(
 interface PlaceJob {
     status: { state: string; gameId: string; gentle?: boolean; resting?: boolean };
     running: { enterPlace?(place: string | null): void; hurry?(): void } | null;
-    /** the game quit before the worker started: it starts as an ordinary build (MAP-465) */
+    /** the game quit before the worker started: it starts as an ordinary build (MAP-481) */
     hurried?: boolean;
     /** the place the player entered since the job began, for a worker not started yet */
     enteredPlace?: string | null;
@@ -39,8 +39,8 @@ export function tellPlace(job: PlaceJob, gameId: string, place: string | null): 
     job.running?.enterPlace?.(place);
 }
 
-/** `gameId` quit: its running gentle build stops resting and reads as an ordinary one (MAP-464),
- * or starts as one when its worker is not started yet (MAP-465). Any other job is left alone. */
+/** `gameId` quit: its running gentle build stops resting and reads as an ordinary one (MAP-480),
+ * or starts as one when its worker is not started yet (MAP-481). Any other job is left alone. */
 export function tellGameStopped(job: PlaceJob | null, gameId: string): void {
     if (!job || job.status.state !== 'running' || job.status.gameId !== gameId) return;
     if (job.status.gentle !== true) return;
@@ -51,7 +51,7 @@ export function tellGameStopped(job: PlaceJob | null, gameId: string): void {
 }
 
 /** What the player did before the job's worker started: the place entered (`firstLocation`), and
- * the game quitting, which makes the build an ordinary one (MAP-465). */
+ * the game quitting, which makes the build an ordinary one (MAP-481). */
 export function startingAt(job: PlaceJob): { firstLocation?: string; gentle?: false } {
     return {
         ...(job.enteredPlace ? { firstLocation: job.enteredPlace } : {}),

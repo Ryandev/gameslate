@@ -168,7 +168,7 @@ describe('the rests between the parts of a build (drain)', () => {
         ]);
     });
 
-    it('MAP-464: a rest under way ends within a slice of the game quitting, and no later part rests', async () => {
+    it('MAP-480: a rest under way ends within a slice of the game quitting, and no later part rests', async () => {
         const quitAt = 180_000 + 2_000;
         let quit = false;
         setTimeout(() => (quit = true), quitAt);
@@ -181,7 +181,7 @@ describe('the rests between the parts of a build (drain)', () => {
         expect((rel[2] ?? NaN) - (rel[1] ?? NaN)).toBe(40);
     });
 
-    it('MAP-464: a build never hurried keeps resting', async () => {
+    it('MAP-480: a build never hurried keeps resting', async () => {
         const { starts } = await partsTaking([180_000, 40, 40], true, () => false);
         const first = starts[0] ?? NaN;
         expect(starts[1] === undefined ? NaN : starts[1] - first).toBe(185_000);

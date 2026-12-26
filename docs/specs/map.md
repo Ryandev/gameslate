@@ -447,7 +447,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   game's frame rate is the last thing it takes; Node gives no priority to one thread. This is
   decided once, when the build starts: a build pressed before the game
   launches keeps every thread while the game is played. A build begun at launch stops resting when
-  the game quits (MAP-464). _(#351, narrowed from "any build while the game is being read" on
+  the game quits (MAP-480). _(#351, narrowed from "any build while the game is being read" on
   2026-12-24. Changed 2026-12-26, #594: "the slow end is the safe one" left a build resting after
   the game had closed, and the maintainer found it too slow.)_ _(Unmeasured: the effect
   on the game's frame rate is not yet measured on the gaming PC; #309 asks for it before the
@@ -1355,11 +1355,11 @@ Nothing is read from a game or a plugin.
   Zelda's temples drew every storey's edges at once)_
 - **MAP-454** The template's height-shading notes say the one quiet outline goes in a fill's ink, or
   Hybrid draws it at every height, and name the check. _(#584)_
-- **MAP-464** When the game a gentle build (MAP-86) is for quits, the build stops resting: a rest
+- **MAP-480** When the game a gentle build (MAP-86) is for quits, the build stops resting: a rest
   under way ends within a tenth of a second and no later part is followed by one, whatever was
   still owed (MAP-322). The part being built finishes, and the notification bar and the cog read as
   for an ordinary build ("Building maps: N of M", MAP-320). Only that game's quit does this:
   another game's quit, a build that is not gentle, or one that has ended is left as it is.
   _(#594, the maintainer on 2026-12-25: the build stayed slow after the game closed)_
-- **MAP-465** A gentle build whose game quits before its worker has started (the downloads are
+- **MAP-481** A gentle build whose game quits before its worker has started (the downloads are
   still being fetched) starts as an ordinary one: every builder thread, and no rests. _(#594)_

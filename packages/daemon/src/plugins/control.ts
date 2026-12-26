@@ -347,7 +347,7 @@ export class PluginControl {
         if (this.job) tellPlace(this.job, gameId, place);
     }
 
-    /** `gameId` quit: its gentle build stops resting and reads as an ordinary one (MAP-464, MAP-465). */
+    /** `gameId` quit: its gentle build stops resting and reads as an ordinary one (MAP-480, MAP-481). */
     gameStopped = (gameId: string): void => tellGameStopped(this.job, gameId);
 
     cancelJob(): void {

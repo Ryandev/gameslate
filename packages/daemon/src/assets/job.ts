@@ -133,7 +133,7 @@ export interface AssetBuilder {
 type Hooks = {
     onEvent: (e: JobEvent) => void;
     isCancelled: () => boolean;
-    /** the game a gentle build was for has quit: rests end and stop (MAP-464) */
+    /** the game a gentle build was for has quit: rests end and stop (MAP-480) */
     isHurried?: () => boolean;
     log: (l: string) => void;
     /** hands over the way to tell the run the player entered a place (MAP-330) */

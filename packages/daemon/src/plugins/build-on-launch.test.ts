@@ -72,7 +72,7 @@ function rig(
     const ends: Array<() => void> = [];
     /* the places the running build was told of (MAP-332) */
     const entered: Array<string | null> = [];
-    /* how often the running build was told its game quit (MAP-464) */
+    /* how often the running build was told its game quit (MAP-480) */
     const hurries: boolean[] = [];
     const world = loaded();
     const game = world.plugins[0]?.manifest.games[0];
@@ -516,7 +516,7 @@ describe('the player entering a place while a build runs', () => {
 });
 
 describe('the game a gentle build is for quitting', () => {
-    it("MAP-464: the build is told, and reads as an ordinary one; another game's quit, or one after it ended, tells nothing", async () => {
+    it("MAP-480: the build is told, and reads as an ordinary one; another game's quit, or one after it ended, tells nothing", async () => {
         const { control, hurries, ends } = rig({ hold: true });
         control.gameStopped('g');
         await buildOnLaunch(control, 'g');
@@ -536,7 +536,7 @@ describe('the game a gentle build is for quitting', () => {
         expect(hurries).toEqual([true]);
     });
 
-    it("MAP-464: a build that is not gentle (the player's press before the game) is told nothing", async () => {
+    it("MAP-480: a build that is not gentle (the player's press before the game) is told nothing", async () => {
         const { control, hurries } = rig({ hold: true });
         expect(control.startJob('g', '~/Games/g')).toBeNull();
         await settle();
@@ -544,7 +544,7 @@ describe('the game a gentle build is for quitting', () => {
         expect(hurries).toEqual([]);
     });
 
-    it('MAP-465: a game that quits while the worker is not yet started gets an ordinary build', async () => {
+    it('MAP-481: a game that quits while the worker is not yet started gets an ordinary build', async () => {
         const { control, specs } = rig({ hold: true, live: 'somewhere' });
         expect(control.startJob('g', '~/Games/g')).toBeNull();
         control.gameStopped('g');
