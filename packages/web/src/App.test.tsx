@@ -2,6 +2,7 @@ import { act, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_GRACE_MS, useStreamStatus } from './banners/NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
+import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
 import { render } from './testing/render.js';
 
 /*
@@ -122,7 +123,8 @@ function modelFor(link: Link): AppModel {
         prefs: { chatOptions: {}, inventoryOptions: {}, mapOptions: {} },
         chat: {},
         way: {},
-        spoilers: { scope: undefined },
+        /* the app always provides a scope (Spoilers.tsx); Ref reads its level */
+        spoilers: { scope: EVERYTHING_SCOPE, reveal: vi.fn() },
         gameId: 'zelda-ish',
         gameState: { phase: 'in_stage' },
         manifest: { title: 'The Game' },
