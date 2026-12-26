@@ -29,9 +29,76 @@ export const textField = (max: number) =>
         .refine(text => !MARKER.test(text), 'must not hold the README block markers');
 
 /* what players don't read: a file's name, an id from a spec, a word from the work */
-const FILE_NAME = /\b[\w-]+\.(?:ts|tsx|js|mjs|cjs|json|md|yml|yaml|sh|wasm)\b/i;
-const SPEC_ID = /\b[A-Z][A-Z0-9]+-\d+\b/;
-const WORKING_WORD = /\b(?:headless|fixtures?|vitest|harness)\b/i;
+const FILE_NAME = /\b[A-Za-z][\w-]+\.(?:ts|tsx|mjs|cjs|json|md|yml|yaml)\b/i;
+/** The prefixes of `docs/specs`' criterion ids (a test holds this list to the specs): a game's name
+ * with a number (DK64-2, PS-2) is not one. */
+export const SPEC_PREFIXES = [
+    'AUDIT',
+    'CHAT',
+    'COMMIT',
+    'COOP',
+    'CSP',
+    'DEMO',
+    'DISC',
+    'FILES',
+    'FRESH',
+    'FUZZ',
+    'GAMEDIR',
+    'GATE',
+    'GUIDES',
+    'IDENT',
+    'IGNORED',
+    'INSTALLER',
+    'ITEMS',
+    'LINUXINSTALL',
+    'MAP',
+    'MISSIONS',
+    'MONO',
+    'MUTATION',
+    'NAMEDCOND',
+    'NETCMD',
+    'NETWORK',
+    'OSDESK',
+    'OSDIR',
+    'OSNET',
+    'OSPROC',
+    'OUTLIM',
+    'OVERLAP',
+    'PADREF',
+    'PAIRING',
+    'PCSYNC',
+    'PLACEHOLDER',
+    'PRINCIPLES',
+    'QUEST',
+    'README',
+    'REFMAN',
+    'RELPLUG',
+    'REMOTE',
+    'REPORTS',
+    'RESULT',
+    'SDKCHG',
+    'SDKREACH',
+    'SECREC',
+    'SETTINGS',
+    'SHELL',
+    'SITE',
+    'SPECID',
+    'SPOILERS',
+    'STRAY',
+    'STRICT',
+    'SUPPORT',
+    'TEMPLATE',
+    'THEME',
+    'TRACE',
+    'TRAY',
+    'UNINSTALL',
+    'UPDATES',
+    'WINDOWS',
+    'WINGAME',
+    'WINMEM',
+] as const;
+const SPEC_ID = new RegExp(`\\b(?:${SPEC_PREFIXES.join('|')})-\\d+\\b`);
+const WORKING_WORD = /\b(?:headless|fixtures?|vitest|ui:demo|spec-trace)(?![\w-])/i;
 
 /** What is wrong with a text that players read on the website, or undefined: it names no file, no
  * spec id and no working word (SUPPORT-27). */

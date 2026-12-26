@@ -106,8 +106,10 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   lists the id ("<game>: items.carried") as to be filled in, at the end of the run. The check still
   refuses the record until the note is written (SUPPORT-24).
 - **SUPPORT-27** A `note`, a `seen` and a reason in `notInGameReasons` are read by players on the
-  website, so the check refuses one that names a file (`support-file.test.ts`, `map.json`), a spec
-  id (`SUPPORT-24`) or a working word (`headless`, `fixture`, `vitest`, `harness`), and says which.
+  website, so the check refuses one that names a file (`support-file.test.ts`, `map.json`; a name
+  like Next.js is not one), a spec id (`SUPPORT-24`: a prefix of this folder's criteria, so DK64-2
+  is not one) or a working word (`headless`, `fixture`, `vitest`, `ui:demo`, `spec-trace`), and
+  says which. A note that trips it is to be reworded for players, not argued with.
 - **SUPPORT-28** The map's `map.render` is labelled "Picture of the rooms", for what it is (the
   Render view: the rooms drawn as a picture), not "Map drawn", which a game with an outline map
   read as "Map drawn: not yet". Every list, block and check that names it uses that label.
