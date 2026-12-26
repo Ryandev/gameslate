@@ -95,6 +95,26 @@ export function remoteIds(root, refs) {
     return parseGrep(out, ref => ref.slice('refs/remotes/'.length));
 }
 
+/**
+ * Ids on the commit this branch forked from `origin/main`, not on main's tip: an id the branch
+ * added is not "already on main" because main has since taken it too. No fork point (no
+ * `origin/main`): none, so every id counts as the branch's.
+ */
+export function forkIds(root) {
+    let sha;
+    try {
+        sha = git(root, ['merge-base', 'HEAD', BASE]).trim();
+    } catch {
+        return new Map();
+    }
+    return (
+        parseGrep(
+            git(root, ['grep', '-n', '-E', GREP_LINE, sha, '--', 'docs/specs']),
+            () => 'fork',
+        ).get('fork') ?? new Map()
+    );
+}
+
 /** The next `count` ids for a prefix: above every number any source uses (never reuse a retired one). */
 export function nextIds(prefix, count, sources) {
     let top = 0;
@@ -109,7 +129,8 @@ export function nextIds(prefix, count, sources) {
 }
 
 /**
- * ids the branch adds (in `mine`, not in `base`) that another ref defines:
+ * ids the branch adds (in `mine`, not in `base`, the commit it forked from main) that another ref
+ * defines, main's tip included:
  * [{ id, refs: string[] }]. `skip` names refs that don't count (the branch's own remote ref).
  */
 export function collisions(mine, base, byRef, skip = []) {
@@ -154,7 +175,7 @@ function currentBranch(root) {
 export function gather(root) {
     const refs = remoteRefs(root);
     const byRef = remoteIds(root, refs);
-    return { refs, byRef, mine: worktreeIds(root), base: byRef.get(BASE) ?? new Map() };
+    return { refs, byRef, mine: worktreeIds(root), base: forkIds(root) };
 }
 
 function main(argv) {

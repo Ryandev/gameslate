@@ -90,6 +90,23 @@ describe('spec-next-id', () => {
         expect(r.stderr).not.toContain('ITEMS-03 is also');
     });
 
+    it('SPECID-02: --check still names an id this branch added when another branch took it and merged first', () => {
+        const clone = repo();
+        /* mine forks from main, then branch B adds the same id and reaches main: mine is behind */
+        git(clone, 'checkout', '-q', '-B', 'mine', 'origin/main');
+        write(clone, 'items.md', spec('- **ITEMS-01** Base.', '- **ITEMS-02** My two.'));
+        commit(clone, 'mine');
+        pushBranch(clone, 'other', '- **ITEMS-02** Their two.');
+        git(clone, 'push', '-q', 'origin', 'other:main');
+        git(clone, 'checkout', '-q', 'mine');
+        git(clone, 'fetch', '-q', 'origin');
+        const r = run(clone, '--check');
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('ITEMS-02 is also defined on origin/main');
+        /* an id the branch inherited from main is not its own */
+        expect(r.stderr).not.toContain('ITEMS-01 is also');
+    });
+
     it('SPECID-03: --check passes without a clash, own remote ref not counting', () => {
         const clone = repo();
         pushBranch(clone, 'other', '- **ITEMS-02** Their two.');

@@ -14,8 +14,8 @@ every `origin` ref without checking anything out, and prints when it last fetche
   every number the working tree and any `origin` branch uses, so an id another open branch took is
   skipped, and so is one only promised (italic, not built).
 - **SPECID-02** `spec-next-id --check` fails, naming the id and the refs, when a criterion this
-  branch adds (relative to `origin/main`) is defined on another `origin` branch, whether with the
-  same text or not.
+  branch adds (relative to the commit it forked from `origin/main`, so an id main took since still
+  counts) is defined on another `origin` ref, main's tip included, whether with the same text or not.
 - **SPECID-03** `--check` passes when no added id is defined elsewhere, and this branch's own
   remote ref doesn't count against it.
 - **SPECID-04** Every run says how many remote refs it read and when `git fetch` last ran, so
