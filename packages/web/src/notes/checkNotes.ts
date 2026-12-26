@@ -66,7 +66,8 @@ export function formatNeeds(needs: string[][] | undefined): string | null {
 }
 
 export function checkNoteTitle(lm: MapLandmark, note: CheckNote | null): string {
-    return note?.name ?? lm.label;
+    /* MAP-435: a pin a rule has renamed keeps that name, not the plain game's the note gives */
+    return lm.ownLabel === undefined ? (note?.name ?? lm.label) : lm.label;
 }
 
 /** A notes file as loaded: its notes, or why a file that is there can't be used. */

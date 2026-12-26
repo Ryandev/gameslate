@@ -97,8 +97,22 @@ export const PinRuleSchema = z
         /** the area (location id) the pin is in or leads to, where its map spans several: unvisited,
          * it is unseen (SPOILERS-12, sdk 0.6.0) */
         area: z.string().min(1).optional(),
+        /** another name for the pin while `labelWhen` is met (a randomizer's chest is not the plain
+         * game's "Boss Key Chest"); plain text, no picture, and the pin's own name still matches
+         * `match.label` (MAP-431, sdk 0.43.0) */
+        label: z.string().min(1).optional(),
+        labelWhen: PackConditionSchema.optional(),
+        /** with `label`: the pin's `context` is not shown or given to the AI either, as it may name
+         * what the pin holds (MAP-431, sdk 0.43.0) */
+        dropContext: z.boolean().optional(),
     })
     .strict()
+    .refine(r => (r.label === undefined) === (r.labelWhen === undefined), {
+        message: 'label and labelWhen go together',
+    })
+    .refine(r => r.dropContext === undefined || r.label !== undefined, {
+        message: 'dropContext goes with a label',
+    })
     .refine(
         r =>
             r.collectedBy ??
@@ -107,7 +121,8 @@ export const PinRuleSchema = z
             r.revealWhen ??
             r.contextRevealWhen ??
             r.holdsRevealWhen ??
-            r.area,
-        'rule needs collectedBy, hiddenWhen, icon, revealWhen, contextRevealWhen, holdsRevealWhen or area',
+            r.area ??
+            r.label,
+        'rule needs collectedBy, hiddenWhen, icon, revealWhen, contextRevealWhen, holdsRevealWhen, area or label',
     );
 export type PinRule = z.infer<typeof PinRuleSchema>;

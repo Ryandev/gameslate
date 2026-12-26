@@ -2,6 +2,7 @@ import {
     actorLabelToSlug,
     ActorNotesFileSchema,
     effectiveLandmarkKind,
+    ownLabelOf,
     type ActorFacts,
     type ActorNotesFile,
     type MapLandmark,
@@ -65,6 +66,6 @@ export function findActorFacts(
     if (!notes || !lm) return undefined;
     const kind = effectiveLandmarkKind(lm);
     if (kind !== 'enemy' && kind !== 'npc') return undefined;
-    const key = actorLabelToSlug(lm.label);
+    const key = actorLabelToSlug(ownLabelOf(lm));
     return Object.hasOwn(notes, key) ? notes[key] : undefined;
 }

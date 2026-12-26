@@ -1,4 +1,4 @@
-import type { MapLandmark, PlacedActor } from '@gameslate/sdk';
+import { ownLabelOf, type MapLandmark, type PlacedActor } from '@gameslate/sdk';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
@@ -50,7 +50,7 @@ export function foughtBossPins(
         if (!isBossPin(lm)) continue;
         const pin = at(lm.world);
         const here = live.filter(e => {
-            if (nameIsInPin(e.label, lm.label)) return true;
+            if (nameIsInPin(e.label, ownLabelOf(lm))) return true;
             const p = at([e.x, e.y, e.z]);
             return Math.hypot(p.u - pin.u, p.v - pin.v) <= FIGHT_NEAR_UNITS;
         });

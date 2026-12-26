@@ -11,6 +11,8 @@ import type { GameState } from '../types.js';
 export interface PinRef {
     id: string;
     label: string;
+    /** the registry's name when a pin rule has renamed the pin: rules match on this (MAP-433) */
+    ownLabel?: string;
     /** effective kind (the registry default applied), for rules that match on it */
     kind?: string;
     /** registry-declared status condition, when the registry builder emitted one */
@@ -25,16 +27,22 @@ export interface PinRef {
     storyLayer?: string;
 }
 
+/** A pin's registry name: what rules, notes and a pack's own words about it go by, whatever a pin
+ * rule shows it as (MAP-433). */
+export const ownLabelOf = (pin: { label: string; ownLabel?: string }): string =>
+    pin.ownLabel ?? pin.label;
+
 /** Whether `rule` matches `pin` while the player is at `locationId` (a pin's own location, for
  * a check that has no live state). */
 export function pinRuleMatchesAt(rule: PinRule, pin: PinRef, locationId: string): boolean {
     const { at, kind, ids, label, labelContains, storyLayer } = rule.match;
+    const own = ownLabelOf(pin);
     if (storyLayer !== undefined && pin.storyLayer !== storyLayer) return false;
     if (at !== undefined && locationId !== at) return false;
     if (kind !== undefined && pin.kind !== kind) return false;
     if (ids !== undefined && !ids.includes(pin.id)) return false;
-    if (label !== undefined && pin.label !== label) return false;
-    if (labelContains !== undefined && !pin.label.includes(labelContains)) return false;
+    if (label !== undefined && own !== label) return false;
+    if (labelContains !== undefined && !own.includes(labelContains)) return false;
     return true;
 }
 

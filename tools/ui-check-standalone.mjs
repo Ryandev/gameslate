@@ -11,7 +11,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export const STANDALONE_CHECKS = ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs'];
+export const STANDALONE_CHECKS = [
+    'ui-check-map-bars.mjs',
+    'ui-check-pad-phone.mjs',
+    'ui-check-pin-rename.mjs',
+];
 
 /**
  * A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)`,
