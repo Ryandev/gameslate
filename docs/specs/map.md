@@ -1128,3 +1128,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin whose name the level lets show has a card (a "?" pin opens none: SPOILERS-12, so no note
   names a boss the level holds back), and a pin of another category gets no note, as before.
   _(#568 item 9: "how do I beat it" is asked before going in)_
+- **MAP-381** A guide's "here" (`pinHere`, the Reference and Walkthrough rows' pin and the checklist's
+  Ask) names no pin its pack hides now with `hiddenWhen` (an NPC on another day, a secret until
+  found): the pin the Map leaves off is not offered, shown, described or handed to the chat prompt
+  from a guide, at any spoiler level, since `hiddenWhen` says the thing is not there and is no
+  spoiler rule. _(#387)_
+- **MAP-382** A pin whose `hiddenWhen` does not hold (or that has none) is still found by a guide's
+  "here" as before, so the rule above hides nothing else. _(#387)_
