@@ -97,6 +97,7 @@ export function measureLines() {
             alone: lines.filter(l => l.length === 1).length,
             count: icons.length,
             plusFirst: lines.some(l => l[0].classList.contains('pad-plus')),
+            plusLast: lines.some(l => l[l.length - 1].classList.contains('pad-plus')),
         };
     });
 }
@@ -104,10 +105,10 @@ export function measureLines() {
 /** A long motion with an icon alone on a line, or a line that starts with "+" (PADREF-68/69). */
 export function linesProblems(lines) {
     return lines
-        .filter(l => (l.long && l.alone > 0 && l.count > 1) || l.plusFirst)
+        .filter(l => (l.long && l.alone > 0 && l.count > 1) || l.plusFirst || l.plusLast)
         .map(
             l =>
-                `"${l.name}": ${l.plusFirst ? 'a line starts with "+"' : 'an icon is alone on its line'}`,
+                `"${l.name}": ${l.plusFirst ? 'a line starts with "+"' : l.plusLast ? 'a line ends with "+"' : 'an icon is alone on its line'}`,
         );
 }
 

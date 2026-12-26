@@ -40,6 +40,7 @@ export function measureLines(): {
     alone: number;
     count: number;
     plusFirst: boolean;
+    plusLast: boolean;
 }[];
 export function linesProblems(lines: ReturnType<typeof measureLines>): string[];
 

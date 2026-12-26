@@ -280,3 +280,7 @@ views), so a manual's Controls page embeds it as it is.
   each box reads as the end of its own button's line. The label's own box has no inset (the words
   sit on its edge). The offline check measures the gap on every tap, on a phone and an iPad.
   _(the lead's pictures of #641, ticket #639)_
+- **PADREF-85** Each "+" is one unit with the picture after it, and the press with what is held
+  with it is one group that never wraps, so on a phone no line ends with a "+" and its picture
+  starts the next (nor does one start with it; this amends PADREF-69). The offline check names a
+  line that ends or starts with "+". _(the lead's pictures of #641, ticket #639: "Throw your sub-weapon")_

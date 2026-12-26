@@ -58,7 +58,14 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
     });
 
     it('PADREF-68: names an icon alone on a line in a long motion, and a line that starts with "+"', () => {
-        const l = { name: 'Wing Smash', long: true, alone: 1, count: 9, plusFirst: false };
+        const l = {
+            name: 'Wing Smash',
+            long: true,
+            alone: 1,
+            count: 9,
+            plusFirst: false,
+            plusLast: false,
+        };
         expect(linesProblems([l]).join('|')).toContain('alone on its line');
         expect(linesProblems([{ ...l, plusFirst: true }]).join('|')).toContain('starts with "+"');
         expect(linesProblems([{ ...l, alone: 0 }])).toEqual([]);
@@ -106,6 +113,19 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         expect(centreCountProblems(true, [])).toHaveLength(1);
         expect(centreCountProblems(true, [...one, { id: 'start', off: 0 }])).toEqual([]);
         expect(centreCountProblems(false, [])).toEqual([]);
+    });
+
+    it('PADREF-85: names a line that ends with "+", its picture on the next', () => {
+        const l = {
+            name: 'Throw',
+            long: false,
+            alone: 0,
+            count: 4,
+            plusFirst: false,
+            plusLast: true,
+        };
+        expect(linesProblems([l]).join('|')).toContain('ends with "+"');
+        expect(linesProblems([{ ...l, plusLast: false }])).toEqual([]);
     });
 
     it('PADREF-84: names a line that ends more than 4 px from its words', () => {

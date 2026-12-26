@@ -418,10 +418,17 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
 }
 /* a long motion has the box's width, above the move's words: two lines, none with one icon */
 .pad-use.has-motion {
     grid-template-columns: 1fr;
+}
+.pad-held-one {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
 }
 .pad-with {
     display: inline-flex;
