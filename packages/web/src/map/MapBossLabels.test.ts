@@ -56,6 +56,27 @@ describe('MAP-374: a live boss is ranked with the boss pin', () => {
         expect(rank('map-landmark is-live-boss')).toBeLessThan(rank('map-landmark role-item'));
         expect(rank('map-landmark is-live-boss')).toBe(rank('map-landmark role-boss'));
     });
+
+    it('composes with the done rule (MAP-373): live boss, ordinary pin, done pin, in that order', () => {
+        expect(rank('map-landmark is-live-boss')).toBeLessThan(rank('map-landmark role-item'));
+        expect(rank('map-landmark role-item')).toBeLessThan(rank('map-landmark role-item is-done'));
+        expect(rank('map-landmark is-live-boss')).toBeLessThan(
+            rank('map-landmark role-item is-done'),
+        );
+    });
+
+    it('places a live boss, then an ordinary pin, then a done pin when only two fit', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const done = pinEl('role-item is-done', SPOT, 'Opened');
+        const plain = pinEl('role-item', SPOT, 'To Royal Chapel');
+        const boss = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra');
+        const more = ['A', 'B'].map(n => pinEl('role-item', SPOT, n));
+        viewport.append(done, plain, boss, ...more);
+        arrangeMapLabels(viewport);
+        expect(sideOf(boss)).not.toBe('hidden');
+        expect(sideOf(done)).toBe('hidden');
+    });
 });
 
 describe('MAP-374: labels that compete', () => {
