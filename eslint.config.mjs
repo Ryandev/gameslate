@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import { createNodeResolver, importX } from 'eslint-plugin-import-x';
 import vitest from '@vitest/eslint-plugin';
 import gameslate from './tools/eslint-plugin-gameslate.mjs';
 import { DEBUG_SCOPE, SPREAD_SCOPE } from './tools/sdk-reach-scope.mjs';
@@ -424,6 +425,27 @@ export default tseslint.config(
         ignores: ['**/*.test.ts', '**/*.test.tsx', 'tests/**', 'packages/sdk/template/**'],
         plugins: { gameslate },
         rules: { 'gameslate/no-ignored-result': 'warn' },
+    },
+    {
+        /* Circular imports (#227): they matter across the sdk -> sources -> daemon/web layers and
+         * complement the layer restrictions below. A capped warning until every area is at zero
+         * (lint-caps.md). */
+        files: ['packages/*/src/**/*.{ts,tsx}'],
+        ignores: ['**/*.test.ts', '**/*.test.tsx'],
+        plugins: { 'import-x': importX },
+        settings: {
+            /* The rule parses only files with these extensions (default: .js). */
+            'import-x/extensions': ['.ts', '.tsx', '.js', '.mjs'],
+            /* The sources write `./x.js` for `x.ts`; without the alias nothing resolves and the
+             * rule sees no import at all. */
+            'import-x/resolver-next': [
+                createNodeResolver({
+                    extensions: ['.ts', '.tsx', '.js', '.mjs'],
+                    extensionAlias: { '.js': ['.ts', '.tsx', '.js'] },
+                }),
+            ],
+        },
+        rules: { 'import-x/no-cycle': 'warn' },
     },
     {
         /* The web app and sdk are clean of game ids: keep them that way (lint-caps.md). */
