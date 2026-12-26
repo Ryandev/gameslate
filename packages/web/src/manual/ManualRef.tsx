@@ -9,6 +9,7 @@ import {
     type PackData,
 } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
+import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { ManualBar } from './ManualBar.js';
 import { drawPage, hasPage } from './pages.js';
 
@@ -35,14 +36,22 @@ export function ManualRef(props: {
     sections: readonly ManualSection[];
     state: GameState | null;
     guide: GuideContext;
+    /** the pack's actor facts and each one's picture, for the bestiary (REFMAN-33) */
+    actorNotes: ActorNotes | null;
+    actorPictureSrc: ActorPictureSrc;
 }) {
-    const { pack, sections, state, guide } = props;
+    const { pack, sections, state, guide, actorNotes, actorPictureSrc } = props;
     const [picked, setPicked] = useState<string | null>(null);
     const section = sections.find(s => s.id === picked) ?? sections[0];
     if (!section) return null;
     const ctx = state ? createEvaluationContext(pack.catalogue, state) : {};
     const story = sections.find(s => s.kind === 'story');
     const logo = pack.catalogue.manual?.logo;
+    const actorSection = pack.catalogue.actorNotes?.reference;
+    const actors =
+        actorNotes && actorSection
+            ? { section: actorSection, notes: actorNotes, pictureSrc: actorPictureSrc }
+            : null;
     return (
         <>
             <ManualBar
@@ -58,6 +67,7 @@ export function ManualRef(props: {
                     state,
                     ctx,
                     guide,
+                    actors,
                 })}
             </div>
         </>

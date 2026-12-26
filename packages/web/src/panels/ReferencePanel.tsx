@@ -59,6 +59,8 @@ export function ReferencePanel(props: ReferencePanelProps) {
                         sections={manual}
                         state={gameState}
                         guide={props.guide}
+                        actorNotes={props.actorNotes}
+                        actorPictureSrc={props.actorPictureSrc}
                     />
                 </div>
             </section>

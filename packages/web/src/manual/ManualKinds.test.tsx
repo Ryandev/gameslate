@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PackData, SpoilerLevel } from '@gameslate/sdk';
+import type { ActorNotes } from '../notes/actorNotes.js';
 import { ReferencePanel } from '../panels/ReferencePanel.js';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
@@ -38,17 +39,27 @@ const pack = (): PackData =>
                 ],
             },
         ],
+        actorNotes: { file: 'enemies.json', reference: { id: 'enemies', title: 'Enemies' } },
         manual: {
-            sections: [{ id: 'spells', title: 'Spells', kind: 'moves', ref: 'spells' }],
+            sections: [
+                { id: 'spells', title: 'Spells', kind: 'moves', ref: 'spells' },
+                { id: 'enemies', title: 'Enemies', kind: 'bestiary', ref: 'enemies' },
+            ],
         },
     });
+
+const NOTES: ActorNotes = {
+    bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' }, picture: 'bat-art' },
+    ghoul: { name: 'Ghoul', hp: 9, seenWhen: { flag: 'ghoul' }, picture: 'ghoul-art' },
+};
 
 function panel(
     level: SpoilerLevel,
     over: { flags?: Record<string, boolean>; has?: string[] } = {},
+    page?: string,
 ) {
     const gameState = state({ flags: over.flags ?? { tower: false }, inventory: over.has ?? [] });
-    return render(
+    const r = render(
         underSpoilers(
             <ReferencePanel
                 titleStrip={null}
@@ -60,12 +71,14 @@ function panel(
                 refOpen={{}}
                 onToggleSection={() => undefined}
                 guide={stubGuide({ iconSrc: id => `/icons/${id}.png`, itemLabel: id => id })}
-                actorNotes={null}
-                actorPictureSrc={() => null}
+                actorNotes={NOTES}
+                actorPictureSrc={p => (p ? `/actors/${p}.png` : null)}
             />,
             scopeAt(level, { state: gameState }),
         ),
     );
+    if (page) r.click(r.button(page));
+    return r;
 }
 
 describe('the moves page (REFMAN-32)', () => {
@@ -101,5 +114,41 @@ describe('the moves page (REFMAN-32)', () => {
         const r = panel('found', { has: ['lamp'] });
         expect(r.container.querySelectorAll('.move-card')).toHaveLength(1);
         expect(r.text()).not.toContain('The tower');
+    });
+});
+
+describe('the bestiary page (REFMAN-33)', () => {
+    const flags = { tower: true, bat: true, ghoul: false };
+    const open = (level: SpoilerLevel) => panel(level, { flags }, 'Enemies');
+
+    it('REFMAN-33: is the enemy grid of the actor list, with no fold-out head of its own', () => {
+        const r = open('all');
+        const names = [...r.container.querySelectorAll('.ref-page .actor-tile-name')].map(
+            e => e.textContent,
+        );
+        expect(names).toEqual(['Bat', 'Ghoul']);
+        expect(r.container.querySelector('.ref-page .ref-acc-head')).toBeNull();
+    });
+
+    it('REFMAN-33: a tapped enemy opens its facts', () => {
+        const r = open('all');
+        r.click(r.button(/^Bat/));
+        expect(r.container.querySelector('.ref-page .actor-facts')?.textContent).toContain('2');
+    });
+
+    it('REFMAN-15 REFMAN-33: an enemy not met is a "?" tile with no name or picture', () => {
+        const r = open('left');
+        expect(r.container.querySelectorAll('.ref-page .actor-tile-blank.is-unseen')).toHaveLength(
+            1,
+        );
+        expect(r.text()).not.toContain('Ghoul');
+        expect(r.container.querySelector('.ref-page img[src*="ghoul"]')).toBeNull();
+    });
+
+    it('REFMAN-16: the bestiary has no search box', () => {
+        const r = open('all');
+        expect(
+            r.container.querySelector('.ref-page input, .ref-page [role="searchbox"]'),
+        ).toBeNull();
     });
 });

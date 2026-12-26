@@ -139,7 +139,7 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
         const undrawn = MANUAL_KINDS.filter(k => !DRAWN_KINDS.includes(k));
         const pages = undrawn.map(kind => {
             const s = { id: 'x', title: 'X', kind, ref: 'lore' } as unknown as ManualSection;
-            const props = { reference: [], state: null, ctx: {}, guide: stubGuide() };
+            const props = { reference: [], state: null, ctx: {}, guide: stubGuide(), actors: null };
             return [hasPage(s), drawPage(s, props)];
         });
         expect(undrawn.length).toBeGreaterThan(0);

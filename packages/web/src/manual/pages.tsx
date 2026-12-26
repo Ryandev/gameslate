@@ -7,6 +7,9 @@ import type {
     ReferenceSection,
 } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
+import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
+import type { ActorNotesReference } from '@gameslate/sdk';
+import { BestiaryPage } from './BestiaryPage.js';
 import { ControlsPage } from './ControlsPage.js';
 import { ItemsPage } from './ItemsPage.js';
 import { MovesPage } from './MovesPage.js';
@@ -27,6 +30,15 @@ export interface PageProps {
     state: GameState | null;
     ctx: EvaluationContext;
     guide: GuideContext;
+    /** the pack's actor facts and the section that lists them, once built; null before */
+    actors: ActorsProps | null;
+}
+
+/** What the bestiary page draws from: the actor list of #533 and each one's picture. */
+export interface ActorsProps {
+    section: ActorNotesReference;
+    notes: ActorNotes;
+    pictureSrc: ActorPictureSrc;
 }
 
 /** The kinds that have a page. */
@@ -37,6 +49,7 @@ export const DRAWN_KINDS: readonly ManualKind[] = [
     'onScreen',
     'items',
     'moves',
+    'bestiary',
 ];
 
 /** The page of a section, or null for a kind the core does not draw yet. */
@@ -47,6 +60,7 @@ export function drawPage(section: ManualSection, props: PageProps): ReactNode {
     if (section.kind === 'onScreen') return <OnScreenPage section={section} {...props} />;
     if (section.kind === 'items') return <ItemsPage section={section} {...props} />;
     if (section.kind === 'moves') return <MovesPage section={section} {...props} />;
+    if (section.kind === 'bestiary') return <BestiaryPage section={section} {...props} />;
     return null;
 }
 

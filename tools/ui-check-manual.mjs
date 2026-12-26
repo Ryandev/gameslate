@@ -178,10 +178,22 @@ const WAIT = {
     onScreen: '.screen-mark',
     items: '.relic-card',
     moves: '.move-card',
+    bestiary: '.actor-tile',
 };
 
 /** The checks that are one kind's own: its cards, what is held back, what it never names. */
 function kindChecks({ kind, m, save, where }, ok) {
+    if (kind === 'bestiary') {
+        ok(m.tiles === 3, `REFMAN-33: ${where} has ${m.tiles} tiles, not 3`);
+        ok(
+            m.tilesHeld === (save === 'new' ? 2 : 0),
+            `REFMAN-33: ${where} has ${m.tilesHeld} held-back tiles`,
+        );
+        ok(
+            save === 'full' || !/Ghoul|Skeleton/.test(m.text),
+            `REFMAN-33: ${where} names a held-back enemy`,
+        );
+    }
     if (kind === 'people') {
         ok(m.cards === 2, `REFMAN-28: ${where} has ${m.cards} cards, not 2`);
         ok(
@@ -240,6 +252,7 @@ async function pageChecks(page, ctx, ok) {
             ['On screen', 'onScreen'],
             ['Relics', 'items'],
             ['Spells', 'moves'],
+            ['Enemies', 'bestiary'],
         ]) {
             await page.goto(`${base}/?save=${save}`);
             await page.waitForSelector('.ref-page');
@@ -261,6 +274,8 @@ async function pageChecks(page, ctx, ok) {
                     }),
                     moves: pageEl.querySelectorAll('.move-card').length,
                     movesHeld: pageEl.querySelectorAll('.move-card.is-held').length,
+                    tiles: pageEl.querySelectorAll('.actor-tile').length,
+                    tilesHeld: pageEl.querySelectorAll('.actor-tile-blank.is-unseen').length,
                     arrows: pageEl.querySelectorAll('.move-card [aria-label="sequence"]').length,
                     held: pageEl.querySelectorAll('.person-card.is-held').length,
                     heldHasImage: pageEl.querySelectorAll('.person-card.is-held img').length,
