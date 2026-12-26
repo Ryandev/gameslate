@@ -16,6 +16,9 @@ Read before you name anything the player may not have met: missions, checklist r
 - **`availableWhen` isn't a filter: its holding counts as reaching the mission.** One mission per
   player character, each with its own `availableWhen`, named Castlevania's hidden bosses at once, with
   every unit test green. After any change to missions, look at pictures of an early save (2026-12-25).
+  To leave a quest out of the page without saying it is reached (a randomizer setting that
+  removes it), give it a `when` instead: unmet leaves it out, and it is no sign of reach
+  (MISSIONS-41, #642).
 - **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
   (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
   "Everything", and every page, the map and the chat draw by it. Found and reached things are

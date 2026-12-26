@@ -34,6 +34,9 @@ export const MissionSchema = z
         failed: PackConditionSchema.optional(),
         /** shown only while this holds (e.g. adult-only quests) */
         availableWhen: PackConditionSchema.optional(),
+        /** the mission is on the page only while this isn't unmet, as a Ref entry's `when`; unlike
+         * `availableWhen` it is no sign the player reached the mission (MISSIONS-41) */
+        when: PackConditionSchema.optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: PackConditionSchema.optional(),
         progress: z
