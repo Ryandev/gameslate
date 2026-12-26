@@ -41,14 +41,21 @@ export const CALLOUT_MIN_GAP = 0.05;
 
 const Unit = z.number().min(0).max(1);
 
+/** No two of the places are closer than `CALLOUT_MIN_GAP`. */
+const apart = (places: readonly (readonly [number, number])[]): boolean =>
+    places.every((a, i) =>
+        places.every((b, j) => i >= j || Math.hypot(a[0] - b[0], a[1] - b[1]) >= CALLOUT_MIN_GAP),
+    );
+
 /** One note on the game's display. Its number is its place in the list and the core draws it at
  * `at` (REFMAN-10): the pack paints no number into the picture. */
 export const ManualCalloutSchema = z
     .object({
         label: z.string().min(1).max(40),
         text: z.string().min(1),
-        /** where on the picture: [x, y], 0 to 1 from the top left */
-        at: z.tuple([Unit, Unit]),
+        /** where on the picture: [x, y], 0 to 1 from the top left; none is a note that points at
+         * nothing, listed under the picture with no number */
+        at: z.tuple([Unit, Unit]).optional(),
         icon: IconId.optional(),
     })
     .strict();
@@ -100,15 +107,7 @@ const ManualSectionBase = z.discriminatedUnion('kind', [
                 .min(1)
                 .max(MANUAL_CALLOUTS_MAX)
                 .refine(
-                    cs =>
-                        cs.every((a, i) =>
-                            cs.every(
-                                (b, j) =>
-                                    i >= j ||
-                                    Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) >=
-                                        CALLOUT_MIN_GAP,
-                            ),
-                        ),
+                    cs => apart(cs.flatMap(c => (c.at ? [c.at] : []))),
                     'two callouts on one spot',
                 ),
         })

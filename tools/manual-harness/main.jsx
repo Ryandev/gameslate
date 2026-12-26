@@ -214,6 +214,7 @@ const pack = packData({
                         at: [0.82, 0.1],
                     },
                     { label: 'Sub-weapon', text: 'The one you hold now.', at: [0.82, 0.3] },
+                    { label: 'Score', text: 'Points so far, shown at the foot of the screen.' },
                 ],
             },
             { id: 'relics', title: 'Relics', kind: 'items', ref: 'relics' },
@@ -243,8 +244,9 @@ const saved = state({
     inventory: full ? ['lamp', 'key'] : [],
     flags: { cellar: full, mist: full, tower: full, bat: true, ghoul: full, skeleton: full },
 });
+/* 1024 x 960, not 16:9: the real one is nearly square, and the marks must sit on the picture */
 const hud = `data:image/svg+xml,${encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1b1b2a"/><rect x="40" y="14" width="90" height="10" fill="#a33"/><rect x="40" y="46" width="90" height="10" fill="#36a"/><rect x="240" y="14" width="40" height="10" fill="#aa6"/><rect x="240" y="46" width="30" height="24" fill="#888"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="960" viewBox="0 0 1024 960"><rect width="1024" height="960" fill="#1b1b2a"/><rect x="128" y="96" width="288" height="32" fill="#a33"/><rect x="128" y="288" width="288" height="32" fill="#36a"/><rect x="768" y="96" width="128" height="32" fill="#aa6"/><rect x="768" y="288" width="96" height="76" fill="#888"/></svg>',
 )}`;
 const guide = stubGuide({
     iconSrc: id => (id === 'hud' ? hud : gem),

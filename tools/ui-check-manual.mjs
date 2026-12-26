@@ -232,6 +232,11 @@ const KIND_CHECKS = {
             m.marks.length === 4 && m.marks.every(Boolean),
             `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
         );
+        ok(
+            Math.abs(m.pictureShape - 1024 / 960) < 0.02,
+            `REFMAN-30: ${where}: the picture is ${m.pictureShape.toFixed(2)} wide to tall, not its own 1.07`,
+        );
+        ok(m.unnumbered === 1, `REFMAN-30: ${where}: ${m.unnumbered} unnumbered callouts, not 1`);
     },
     items({ m, save, where }, ok) {
         ok(m.tiles === 2, `REFMAN-31: ${where} has ${m.tiles} tiles, not 2`);
@@ -297,9 +302,14 @@ async function pageChecks(page, ctx, ok) {
                     cards: pageEl.querySelectorAll('.person-card').length,
                     marks: [...pageEl.querySelectorAll('.screen-mark')].map(m => {
                         const r = m.getBoundingClientRect();
-                        const f = pageEl.querySelector('.screen-figure').getBoundingClientRect();
+                        const f = pageEl.querySelector('.screen-picture').getBoundingClientRect();
                         return r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1;
                     }),
+                    pictureShape: (() => {
+                        const r = pageEl.querySelector('.screen-picture')?.getBoundingClientRect();
+                        return r ? r.width / r.height : 0;
+                    })(),
+                    unnumbered: pageEl.querySelectorAll('.screen-callout.is-unplaced').length,
                     moves: pageEl.querySelectorAll('.move-card').length,
                     movesHeld: pageEl.querySelectorAll('.move-card.is-held').length,
                     obstacles: pageEl.querySelectorAll('.obstacle-card').length,

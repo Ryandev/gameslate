@@ -35,9 +35,9 @@ the schemas are strict, so an older core refuses the whole pack.
   in the game) is accepted and drawn without one.
 - **REFMAN-10** `onScreen` takes `picture` (the pack's own drawing, by asset id) and `callouts`
   (1 to 12): each `label` (1 to 40 characters), `text`, `at` (`[x, y]`, each 0 to 1 from the
-  picture's top left) and optionally `icon`. A callout's number is its place in the list, never
+  picture's top left; optional: a callout with none points at nothing and has no number) and optionally `icon`. A callout's number is its place among those with an `at`, never
   written and never painted into the picture: the core draws it at `at`. An `at` outside the
-  picture, or two callouts less than 0.05 apart (one spot), is refused; a section with none, or 13,
+  picture, or two placed callouts less than 0.05 apart (one spot), is refused; a section with none, or 13,
   is refused. It takes no `ref`.
 - **REFMAN-11** Obstacles: an entry is "Open to you" when its `done` holds, else
   when every item in its `needs` is owned. `needs` means all of them, so an obstacle with another
@@ -101,10 +101,11 @@ bar; each kind is its own small component, registered by `kind`.
   pad panel's own rule does (PADREF-07). _(#540)_
 - **REFMAN-30** `onScreen`: the game's own display, drawn by us from the pack's data: the section's
   `picture` (the pack's drawing, when the player's assets have built it, else a plain frame of ours)
-  with each callout's number drawn at its `at`, and under it a list of the callouts in order: number,
-  label, text and its `icon` where it has one. It is always shown at every spoiler setting. The
-  number is the callout's place in the list; nothing is copied from a printed manual or the game's
-  art. _(#540)_
+  sized by the picture's own shape (never forced to a 16:9 box, so a number sits on what it points
+  at) with each placed callout's number drawn at its `at`, and under it a list of the callouts in
+  order: number, label, text and its `icon` where it has one; a callout with no `at` is listed with
+  no number. It is always shown at every spoiler setting. The number is the callout's place among the
+  placed ones; nothing is copied from a printed manual or the game's art. _(#540)_
 - **REFMAN-31** `items` (Relics, Weapons, Spells: one page for any entry list): the enemy grid of
   #533 (`PictureGrid`), not a list: each entry's picture with its name beneath and its number (its
   place in the section), as many to a row as fit, so sixty weapons are about a phone screen of

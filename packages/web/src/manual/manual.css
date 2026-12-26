@@ -258,18 +258,23 @@
 /* the on-screen page: a picture of the display with numbers on it (REFMAN-30) */
 .screen-figure {
     position: relative;
-    width: 100%;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
 }
 
-.screen-picture,
+/* the picture's own shape sizes it, so the marks sit on the picture and not on a box around it */
+.screen-picture {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
 .screen-frame {
     display: block;
-    width: 100%;
+    width: 640px;
+    max-width: 100%;
     aspect-ratio: 16 / 9;
-    object-fit: contain;
-}
-
-.screen-frame {
     border: 2px solid var(--paper-rule);
     background: var(--surface);
 }
@@ -313,6 +318,14 @@
     color: var(--paper);
     font: 600 14px/24px var(--font-heading);
     text-align: center;
+}
+
+.screen-callout.is-unplaced::before {
+    content: none;
+}
+
+.screen-callout.is-unplaced {
+    padding-left: 34px;
 }
 
 .screen-callout p {

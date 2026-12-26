@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PackData, SpoilerLevel } from '@gameslate/sdk';
 import { ReferencePanel } from '../panels/ReferencePanel.js';
@@ -82,6 +84,7 @@ const pack = (): PackData =>
                         { label: 'Life', text: 'Your life bar.', at: [0.2, 0.1] },
                         { label: 'Magic', text: 'Spent on spells.', at: [0.2, 0.3], icon: 'gem' },
                         { label: 'Hearts', text: 'Ammunition.', at: [0.8, 0.1] },
+                        { label: 'Score', text: 'Points so far.' },
                     ],
                 },
                 { id: 'relics', title: 'Relics', kind: 'items', ref: 'relics' },
@@ -188,11 +191,30 @@ describe('the on-screen page (REFMAN-30)', () => {
                 'Life',
                 'Magic',
                 'Hearts',
+                'Score',
             ]);
             expect(rows[1]?.textContent).toContain('Spent on spells.');
             expect(rows[1]?.querySelector('img')?.getAttribute('src')).toBe('/icons/gem.png');
         },
     );
+
+    it('REFMAN-30: a callout with no place is listed under the picture with no number', () => {
+        const r = open('all');
+        const rows = [...r.container.querySelectorAll('.screen-callout')];
+        expect(rows).toHaveLength(4);
+        expect(rows[3]?.classList.contains('is-unplaced')).toBe(true);
+        expect(rows.slice(0, 3).some(c => c.classList.contains('is-unplaced'))).toBe(false);
+        expect(r.container.querySelectorAll('.screen-mark')).toHaveLength(3);
+    });
+
+    it('REFMAN-30: the picture is as tall as its own shape makes it, not a forced 16:9', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, 'manual.css'), 'utf8');
+        const rule = (sel: string) =>
+            new RegExp(`${sel.replace('.', '\\.')}[^{]*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+        expect(rule('.screen-picture')).not.toMatch(/aspect-ratio|object-fit/);
+        expect(rule('.screen-picture')).toMatch(/height:\s*auto/);
+        expect(rule('.screen-figure')).toMatch(/fit-content/);
+    });
 
     it('REFMAN-30: the pack’s picture is drawn when built, and a plain frame when not', () => {
         const r = open('all');
