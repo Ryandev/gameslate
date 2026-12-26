@@ -11,11 +11,14 @@ export const NEXT_PIN_CLASS = 'is-next-pin';
 /* The ring round the pin (the one rule in styles.css, `.is-next-pin::after`, keeps to this): it
  * reaches this far past the pin's box. */
 export const NEXT_RING_PAD_PX = 7;
+/* ...and is at least this wide and tall, so the ring round a small "?" dot is as big as a full pin's
+ * (a 28 px token + 2 x 7) and easy to find (MAP-398). */
+export const NEXT_RING_MIN_PX = 42;
 
 /** The box of the ring round a pin whose own box is `pin`: what every label treats as the pin (MAP-395). */
 export function nextRingBox(pin: Box): Box {
-    const width = pin.width + 2 * NEXT_RING_PAD_PX;
-    const height = pin.height + 2 * NEXT_RING_PAD_PX;
+    const width = Math.max(pin.width + 2 * NEXT_RING_PAD_PX, NEXT_RING_MIN_PX);
+    const height = Math.max(pin.height + 2 * NEXT_RING_PAD_PX, NEXT_RING_MIN_PX);
     return {
         width,
         height,

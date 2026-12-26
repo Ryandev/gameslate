@@ -2016,7 +2016,14 @@ select {
 .map-landmark.is-next-pin::after {
     content: '';
     position: absolute;
-    inset: -7px;
+    /* 7 px past the pin, and never under 42 px: a small "?" dot's ring is as big as a full pin's
+     * (NEXT_RING_PAD_PX, NEXT_RING_MIN_PX; MAP-398) */
+    left: 50%;
+    top: 50%;
+    box-sizing: border-box;
+    width: max(calc(100% + 14px), 42px);
+    height: max(calc(100% + 14px), 42px);
+    transform: translate(-50%, -50%);
     border-radius: 50%;
     border: 2px solid var(--accent);
     box-shadow:

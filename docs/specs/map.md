@@ -1178,3 +1178,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-397** In a boss fight the pin keeps or gives up its name as MAP-366 says, but the Next pin
   is skipped by that pass: its label is placed once, by the pass of MAP-389, and a label
   that had no room stays hidden. _(#635)_
+- **MAP-398** The ring is never smaller than a full pin's: at least 42 px across (a 28 px token and
+  7 px each side, `NEXT_RING_MIN_PX`), so the ring round a small "?" dot is as easy to find as
+  one round a token. It stays centred on the pin, and the label pass measures the same box
+  (`nextRingBox`). _(#635; the lead's trial: a 30 px ring on a "?" dot was easy to miss)_

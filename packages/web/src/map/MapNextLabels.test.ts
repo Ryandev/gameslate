@@ -10,7 +10,7 @@ import {
     overlaps,
     type Box,
 } from './map-labels.js';
-import { NEXT_RING_PAD_PX, nextRingBox } from './next-pin.js';
+import { NEXT_RING_MIN_PX, NEXT_RING_PAD_PX, nextRingBox } from './next-pin.js';
 
 /* MAP-389: the label of the pin NEXT names is placed before every other label and every place
  * name, is never hidden for want of room, and no place name lies over it. */
@@ -103,7 +103,7 @@ describe('MAP-389: the Next label is placed first', () => {
         const next = nextPin(SPOT);
         const others = [1, 2, 3].map(() => pinEl('role-item', BESIDE));
         arrange(...others, next);
-        const nextLabel = box(222, 192, NEXT_TAG.width, NEXT_TAG.height);
+        const nextLabel = box(226, 192, NEXT_TAG.width, NEXT_TAG.height);
         expect(next.dataset.labelSide).toBe('right');
         const shown = others.flatMap(o => {
             const side = o.dataset.labelSide;
@@ -177,7 +177,7 @@ describe('MAP-397: a fought boss pin that is the Next pin', () => {
 
 /* MAP-395: the ring, 7 px past the pin, is the pin as far as any label is concerned */
 describe('MAP-395: the ring is the pin\u2019s box for labels', () => {
-    const RING = box(183, 183, 34, 34);
+    const RING = box(179, 179, 42, 42);
 
     it('hangs the label off the ring: above, clear of it, not 2 px off the pin', () => {
         const next = nextPin(SPOT);
@@ -205,7 +205,12 @@ describe('MAP-395: the ring is the pin\u2019s box for labels', () => {
     });
 
     it('is a pin\u2019s box and 7 px on every side', () => {
-        expect(nextRingBox(SPOT)).toEqual(RING);
+        expect(nextRingBox(box(190, 190, 28, 28))).toEqual(box(183, 183, 42, 42));
+    });
+
+    it('is at least 42 px round a small dot, about the dot\u2019s centre (MAP-398)', () => {
+        expect(nextRingBox(box(190, 190, 13, 13))).toEqual(box(175.5, 175.5, 42, 42));
+        expect(nextRingBox(box(190, 190, 40, 13))).toEqual(box(183, 175.5, 54, 42));
     });
 });
 
@@ -215,7 +220,7 @@ describe('MAP-389: a place name gives way to the Next label', () => {
         /* a name whose own spot is where the label goes */
         const name = placeName({ x: 270, y: 200 });
         arrange(name.el, next);
-        const label = box(222, 192, NEXT_TAG.width, NEXT_TAG.height);
+        const label = box(226, 192, NEXT_TAG.width, NEXT_TAG.height);
         expect(next.dataset.labelSide).toBe('right');
         if (name.el.dataset.spot === 'hidden') return;
         const dx = Number.parseFloat(name.el.style.getPropertyValue('--name-dx'));
@@ -233,12 +238,15 @@ describe('MAP-389: a place name gives way to the Next label', () => {
 });
 
 /* the one rule that draws the mark keeps to the numbers the label pass measures with */
-describe('MAP-395, MAP-396: the stylesheet follows the label pass', () => {
+describe('MAP-395, MAP-396, MAP-398: the stylesheet follows the label pass', () => {
     const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
 
     it('draws the ring NEXT_RING_PAD_PX past the pin', () => {
-        expect(css).toMatch(/\.is-next-pin::after \{[^}]*inset: -7px/);
-        expect(NEXT_RING_PAD_PX).toBe(7);
+        expect(css).toMatch(/\.is-next-pin::after \{[^}]*width: max\(calc\(100% \+ 14px\), 42px\)/);
+        expect(css).toMatch(
+            /\.is-next-pin::after \{[^}]*height: max\(calc\(100% \+ 14px\), 42px\)/,
+        );
+        expect([NEXT_RING_PAD_PX, NEXT_RING_MIN_PX]).toEqual([7, 42]);
     });
 
     it('hangs the label off the ring: 5 px beside it, 2 px above or below', () => {
