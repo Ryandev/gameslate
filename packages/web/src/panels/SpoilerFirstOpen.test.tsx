@@ -96,8 +96,8 @@ describe('SPOILERS-03: the first-open pop-up', () => {
             ],
             [
                 'left',
-                'What’s left, not what it is',
-                'What’s left shows as “?” and counts, never what it is. Tap Reveal under one to see it.',
+                'Where to go next',
+                'Shows what to do next. Everything after that stays a “?”.',
             ],
             ['all', 'Everything', 'Everything the guide knows, ahead or not.'],
         ]);

@@ -103,7 +103,7 @@
   (`FloorplanLayer.cells`, one id a path, drawn as `data-cell`), and the map layer says when each
   cell is explored (`exploredWhen`, a condition per cell id, such as a bit of the game's own map
   memory). Below level 3 a cell not explored is drawn as its shape in one flat grey fog, no
-  room's lines inside it, standing 3:1 or more against the map's background, at "What's left, not what it is" (corrected by the maintainer's "it
+  room's lines inside it, standing 3:1 or more against the map's background, at "Where to go next" (corrected by the maintainer's "it
   wasnt clear the unseen areas", 2026-12-17: an outline alone drew every room's lines in grey and
   read as rooms), and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
   the layer names no condition for, or whose condition isn't read, is drawn (unknown is never
@@ -130,7 +130,7 @@
   each of 30 zone assets because a layer had to draw its own asset's floorplan)_
 - **MAP-27** A layer that hides cells (MAP-19) and has a rendered picture shows the picture when
   the map's switch is on it: only inside the shapes of the cells the level draws whole, a cell not
-  explored as the fog MAP-19 draws at "What's left, not what it is" and not at all at "Only what
+  explored as the fog MAP-19 draws at "Where to go next" and not at all at "Only what
   I've found". A shape naming no cell is drawn as the vector drawing draws it and uncovers none of
   the picture. Turned or tilted, or before the vector drawing has loaded, it's the vector drawing
   or nothing, never the raw drawing of every cell. _(the maintainer, 2026-12-17, live
@@ -149,7 +149,7 @@
   has the cell (a drawing names cells it doesn't draw in a `cellAreas` layer, so a layer drawn
   room by room can still mark a room's cells one by one). A row found or out of the list (its
   `when` unmet) isn't marked; a row not read gets a dashed edge, no veil, as every not-tracked
-  mark is dashed, so it never reads as found. At "Everything" and at "What's left, not what it is"
+  mark is dashed, so it never reads as found. At "Everything" and at "Where to go next"
   every row left is marked (a mark is a shape, no name); at "Only what I've found" only the rows
   the list names. Turned or tilted, nothing is marked. _(the maintainer, 2026-12-17, testing
   Symphony of the Night's rooms list: "a togglable overlay that slightly dimmed that square ... so
@@ -169,7 +169,7 @@
   spot is (else it lies under the player); it fades out while no spot is free, coming back as a zoom
   makes room; pin labels keep off the names. At "Everything" every name is drawn; below it a name
   with an area is drawn once the player has reached that area (SPOILERS-12's areas visited) and not
-  at all before, at "What's left, not what it is" too (the fog of MAP-19 already shows what's left;
+  at all before, at "Where to go next" too (the fog of MAP-19 already shows what's left;
   a name is what it is); a name with no area is drawn unless it names something unseen
   (SPOILERS-07). The player's own area's name is placed first. _(the maintainer, 2026-12-17, testing
   Castlevania: Symphony of the Night's Whole map live: "under the Whole map I didnt see the area
@@ -383,7 +383,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   room is a runsheet item. _(#367)_
 - **MAP-111** A plan whose ground or walls shapes name cells is shaded when the heights name cells
   too; where they don't, it is drawn as the SVG, as before (MAP-72). _(#367)_
-- **MAP-112** At "What's left, not what it is" the fog covers a masked cell's ground and walls
+- **MAP-112** At "Where to go next" the fog covers a masked cell's ground and walls
   shapes like any other shape of that cell, over the shaded ground. _(#367)_
 - **MAP-113** A picked floor's middle height (MAP-70) comes only from the ground of cells shown. _(#367)_
 - **MAP-114** Entering a room (a cell shown that was not) sends the card the mask of the cells shown,
@@ -526,7 +526,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
   either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
   follow-ups under a reply leave it out, as they leave out any pin the level keeps back
-  (SPOILERS-15, 16, 25). At "What's left, not what it is" and
+  (SPOILERS-15, 16, 25). At "Where to go next" and
   "Everything" nothing changes, and a pin naming no cell, or a cell the layer names no condition
   for or whose condition isn't read, is drawn (unknown is never "not explored"). A pin gets its
   cell from the pack only: the core does not work it out from its position, as rooms overlap on

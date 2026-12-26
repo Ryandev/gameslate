@@ -93,7 +93,6 @@ function MissionsSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) 
             gameState={gameState}
             manifest={manifest}
             locationTitle={loc.locationTitle}
-            contextLabel={loc.contextLabel}
             options={prefs.missionsOptions}
             onChangeOptions={prefs.setMissionsOptions}
             subTab={shell.missionsSubTab}

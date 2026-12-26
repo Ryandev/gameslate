@@ -1,0 +1,84 @@
+/*
+ * The Missions pictures check's page, drawn offline: the real Walkthrough bundled and rendered to
+ * markup, as ui-check-map-bars-entry.mjs does for the Map's bars. Made-up steps and pictures, no
+ * game's data. `matchMedia` is the page's width (a phone is narrow, an iPad wide) while it draws.
+ */
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export const ENTRY = `
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Walkthrough } from './packages/web/src/widgets/Walkthrough.tsx';
+import { TimelineList } from './packages/web/src/widgets/MissionList.tsx';
+import { stubGuide } from './packages/web/src/testing/guide.ts';
+import { state } from './packages/web/src/testing/fixtures.ts';
+import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
+
+const svg = (fill) => 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="' + fill + '"/></svg>');
+const ART = { place: { url: svg('#3b5a3b'), at: { fu: 0.4, fv: 0.6 } }, subjects: [svg('#a33'), svg('#33a')] };
+const step = (id, title, done) => ({ id, title, text: 'Directions for ' + title + '.', done: { flag: id }, pinId: id });
+const walkthrough = { chapters: [
+    { id: 'first', title: 'The Courtyard', steps: [step('c1', 'Cross the bridge', true), step('c2', 'Open the gate', true)] },
+    { id: 'second', title: 'The Keep', steps: [
+        step('k1', 'Take the key', true), step('k2', 'Climb the tower', true), step('k3', 'Defeat the Axe Knight'),
+        step('k4', 'Find the cellar'), step('k5', 'Light the four braziers in the hall'), step('k6', 'Reach the clock'),
+    ] },
+] };
+const s = state({ flags: { c1: true, c2: true, k1: true, k2: true, k3: false, k4: false, k5: false, k6: false } });
+
+/** MISSIONS-51: Clear times, an entry with a time and a picture beside it, one without a picture */
+export function clearTimes() {
+    const timeline = { id: 'sotn_clear_times', title: 'Clear times', entries: [
+        { id: 'a', title: 'Dracula', when: '12:04', status: 'done', shows: [{ actor: 'a' }] },
+        { id: 'b', title: 'Slogra and Gaibon, the two bosses of the Marble Gallery', when: '3:41', status: 'done', shows: [{ actor: 'b' }] },
+        { id: 'c', title: 'Galamoth', when: '', status: 'later', shows: [{ actor: 'c' }] },
+    ] };
+    return renderToStaticMarkup(
+        <TimelineList timeline={timeline} onAsk={() => undefined} guide={stubGuide({ showPictures: () => [svg('#a33')] })} />,
+    );
+}
+
+/** the walkthrough as drawn on a wide or a narrow screen at a spoiler level; withArt false is a pack with no pictures */
+export function drawn({ wide, withArt, level = 'all' }) {
+    globalThis.matchMedia = () => ({ matches: wide, addEventListener: () => undefined, removeEventListener: () => undefined });
+    const guide = stubGuide(withArt ? { stepArt: () => ART } : {});
+    return renderToStaticMarkup(underSpoilers(
+        <Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={guide} shuffling="plain" />,
+        scopeAt(level, { state: s }),
+    ));
+}
+`;
+
+/** `dir` must sit inside the repo so the bundle's requires resolve; a name of its own per call (DEMO-61). */
+export async function load(dir = path.join(ROOT, '.harness')) {
+    const out = await build({
+        stdin: {
+            contents: ENTRY,
+            resolveDir: ROOT,
+            loader: 'tsx',
+            sourcefile: 'missions-pictures-entry.tsx',
+        },
+        bundle: true,
+        write: false,
+        format: 'cjs',
+        platform: 'node',
+        jsx: 'automatic',
+        loader: { '.svg': 'dataurl', '.png': 'dataurl' },
+        logLevel: 'silent',
+    });
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `missions-pictures-entry-${process.pid}-${randomUUID()}.cjs`);
+    fs.writeFileSync(file, out.outputFiles[0].text);
+    try {
+        return createRequire(import.meta.url)(file);
+    } finally {
+        fs.rmSync(file, { force: true });
+    }
+}

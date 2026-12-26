@@ -1,0 +1,271 @@
+/* Missions with pictures (MISSIONS-42 to 48): the Next card, the picture cards, the trail. The
+ * look follows the maintainer's approved sketch; how a picture is cropped is here, and the pin's
+ * place in it moves the picture by its own transform (widgets/StepPic.tsx). */
+
+.step-pic {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    flex: none;
+    background: #0c0e1e;
+    isolation: isolate;
+}
+.step-pic.is-bare {
+    background: none;
+}
+/* the place: the layer's picture, enlarged about the pin, which stays at the centre */
+.step-pic-place {
+    position: absolute;
+    left: var(--cx, 50%);
+    top: 50%;
+    width: calc(100% * var(--zoom, 4));
+    max-width: none;
+    height: auto;
+    image-rendering: pixelated;
+}
+/* a step with no pin: the whole place's picture, no ring */
+.step-pic.is-whole .step-pic-place {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.step-pic-ring {
+    position: absolute;
+    left: var(--cx, 50%);
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    margin: -17px;
+    border: 4px solid #ffd34d;
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 3px #000a,
+        inset 0 0 0 3px #000a;
+}
+.step-pic-subjects {
+    position: absolute;
+    inset: 8% 6% 5%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 6px;
+}
+.step-pic-subjects img {
+    min-width: 0;
+    height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: bottom;
+    filter: drop-shadow(0 3px 6px #000c);
+}
+.step-pic-subjects.has-2 img {
+    height: 74%;
+    width: 48%;
+}
+.step-pic:has(.step-pic-subjects) .step-pic-place {
+    filter: brightness(0.62);
+}
+
+/* 1: the next step's big card; the picture is the card's background */
+.guide-next.has-pic {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    min-height: 300px;
+    justify-content: flex-end;
+    padding: 0 20px 18px;
+    background: #090a16;
+}
+.guide-next.has-pic .guide-hint {
+    align-self: flex-start;
+    border: 1px solid var(--border-strong);
+}
+.guide-next.has-pic > .step-pic {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    --cx: 72%;
+    --zoom: 3;
+}
+.guide-next.has-pic > .step-pic::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(90deg, #090a16f5 0, #090a16e0 45%, #090a1633 72%, #090a1600);
+}
+.guide-next.has-pic > .step-pic .step-pic-subjects {
+    z-index: 2;
+    inset: auto 4% 6% auto;
+    width: 36%;
+    height: 78%;
+}
+.guide-next.has-pic > *:not(.step-pic) {
+    max-width: 56%;
+}
+.guide-next.has-pic .guide-next-kicker,
+.guide-next.has-pic .guide-next-title,
+.guide-next.has-pic .guide-step-text,
+.guide-next.has-pic .guide-next-passed,
+.guide-next.has-pic .guide-next-note {
+    color: #fff;
+}
+.guide-next.has-pic .guide-next-title {
+    font-size: 27px;
+    line-height: 1.1;
+}
+.guide-next.has-pic .guide-needs,
+.guide-next.has-pic .guide-act {
+    color: var(--ink-strong);
+}
+@media (max-width: 699px) {
+    .guide-next.has-pic {
+        min-height: 0;
+        padding: 196px 14px 14px;
+    }
+    .guide-next.has-pic > *:not(.step-pic) {
+        max-width: none;
+    }
+    .guide-next.has-pic > .step-pic {
+        inset: 0 0 auto 0;
+        height: 206px;
+        --cx: 50%;
+    }
+    .guide-next.has-pic > .step-pic::after {
+        background: linear-gradient(#090a1600 45%, #090a16);
+    }
+    .guide-next.has-pic > .step-pic .step-pic-subjects {
+        inset: auto 16% 18%;
+        width: auto;
+        height: 74%;
+    }
+    .guide-next.has-pic .guide-next-title {
+        font-size: 21px;
+    }
+}
+
+/* 2: picture cards, four across, all one size; the tick on the top right corner */
+.step-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+.step-grid .step-pic.is-card {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-xs);
+    --zoom: 4;
+}
+.step-grid .actor-tile-name {
+    min-height: 2.5em;
+    font-size: 13px;
+    line-height: 1.25;
+}
+.step-grid .actor-tile-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+}
+.step-grid .actor-tile.is-next .actor-tile-btn {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+}
+
+/* 3: a trail on a phone: round pictures, the line green as far as it is done, dotted after */
+.step-trail {
+    gap: 0;
+}
+.step-trail > .guide-step {
+    position: relative;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding-bottom: 10px;
+}
+.step-trail > .guide-step:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 40px;
+    top: 50px;
+    height: calc(100% - 14px);
+    border-left: 5px dotted var(--border-strong);
+}
+.step-trail > .guide-step.is-done:not(:last-child)::before {
+    border-left-style: solid;
+    border-color: var(--secondary);
+}
+.step-trail .guide-entry-head {
+    gap: 14px;
+    position: relative;
+}
+.step-trail .step-pic.is-round {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 4px solid var(--border-strong);
+    background-color: #0c0e1e;
+    z-index: 1;
+    --zoom: 5;
+}
+.step-trail .step-pic.is-round.is-bare {
+    background: var(--surface);
+}
+.step-trail .is-done .step-pic.is-round {
+    border-color: var(--secondary);
+}
+.step-trail .is-next .step-pic.is-round {
+    border-color: var(--accent);
+    box-shadow:
+        0 0 0 4px var(--surface),
+        0 0 0 8px var(--accent);
+}
+.step-trail .guide-entry-title {
+    font-size: 15px;
+}
+/* a trail has no card of its own, so on a game whose pages are pale paper its names take the
+ * page's ink, a finished one too (the quiet ink the list gives it is too pale there) */
+[data-frame='page'] .step-trail .guide-entry-title,
+[data-frame='page'] .step-trail .is-done .guide-entry-title {
+    color: var(--page-ink);
+}
+
+/* 4: a finished chapter's closed row: its last step's picture before the name */
+.guide-chapter:not(.is-open) .step-pic.is-mini {
+    width: 54px;
+    height: 36px;
+    border-radius: var(--radius-xs);
+    --zoom: 5;
+}
+
+.step-pic-subjects img.is-small-art {
+    /* a 16 px icon is scaled up without smoothing; a large model keeps its smoothing */
+    image-rendering: pixelated;
+}
+
+/* 5: a "?" in place of a step the level keeps back (SPOILERS-56): the same size as the rest */
+.step-pic.is-unseen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #171829;
+}
+.step-grid .step-pic.is-card.is-unseen {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-xs);
+}
+.step-trail .step-pic.is-round.is-unseen {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 4px solid var(--border-strong);
+}
+
+/* 6: Clear times: a small picture beside a time, a rounded rectangle as on the cards */
+.timeline-list .step-pic.is-time {
+    width: 54px;
+    height: 40px;
+    border-radius: var(--radius-xs);
+}

@@ -21,6 +21,8 @@ import {
 import type { SpoilerFacts, SpoilerLevel, SpoilerView } from './spoilers.js';
 import {
     DEFAULT_SPOILER_LEVEL,
+    SPOILER_LEVEL_LABELS,
+    SPOILER_LEVELS,
     isChipWithheld,
     isFloorWithheld,
     isMissionSectionWithheld,
@@ -142,6 +144,11 @@ describe('spoilerView: what a level draws of one thing', () => {
 
     it('SPOILERS-02: a game with no level chosen is drawn at level 2', () => {
         expect(DEFAULT_SPOILER_LEVEL).toBe('left');
+    });
+
+    it('SPOILERS-54, SPOILERS-57: the middle level is named "Where to go next" and keeps its stored id, so a saved choice keeps its level', () => {
+        expect(SPOILER_LEVELS).toEqual(['found', 'left', 'all']);
+        expect(SPOILER_LEVEL_LABELS.left).toBe('Where to go next');
     });
 });
 

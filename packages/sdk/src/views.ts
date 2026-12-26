@@ -37,6 +37,18 @@ const TimelineRewardSchema = z.union([
         .max(STATE_LIMITS.rewardTiers),
 ]);
 
+/* StepShowSchema (guide.ts) with a view's bounds (MISSIONS-51) */
+const TimelineShowSchema = z
+    .array(
+        z.union([
+            z.object({ actor: boundedId() }).strict(),
+            z.object({ item: boundedId() }).strict(),
+            z.object({ icon: boundedId() }).strict(),
+        ]),
+    )
+    .min(1)
+    .max(2);
+
 export const TimelineEntrySchema = z
     .object({
         id: boundedId(),
@@ -50,6 +62,9 @@ export const TimelineEntrySchema = z
         detail: boundedText().optional(),
         status: z.enum(['done', 'partial', 'now', 'soon', 'later', 'missed']),
         ask: boundedText().optional(),
+        /** who or what it is about, one or two pictures the pack has, drawn beside its time
+         * (MISSIONS-51, sdk 0.45.0); only an entry with a time has one */
+        shows: TimelineShowSchema.optional(),
     })
     .superRefine((entry, ctx) => {
         for (const message of entryFactProblems(`timeline entry ${entry.id}`, entry))

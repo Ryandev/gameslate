@@ -12,10 +12,10 @@ tap to reveal, never a name, picture or place, unless the level allows it.
 | Level | Items, checklists | Missions, walkthrough | Map | Ref | AI chat |
 |---|---|---|---|---|---|
 | 1. Only what I've found | found only; the rest one "?", no total | reached quests and chapters; the next step behind Hint | pins for found things, and pins naming nothing unseen | unlocked entries only | told only what's seen |
-| 2. What's left, not what it is | "?" slots and rows, counted | titles shown unless they name something unseen | a pin naming an unvisited area or an unseen thing is a "?" pin | locked entries are "?" | may say how many are left, not what |
+| 2. Where to go next | "?" slots and rows, counted | the next step's directions and picture at once, the steps after it "?" cards, later chapters counted (SPOILERS-54) | a pin naming an unvisited area or an unseen thing is a "?" pin | locked entries are "?" | may say how many are left, not what |
 | 3. Everything | as before 2026-12-16 | as before | as before | as before | anything |
 
-**Default: level 2, "What's left, not what it is".** Decided (the maintainer, 2026-12-17): level 2,
+**Default: level 2, "Where to go next".** Decided (the maintainer, 2026-12-17): level 2,
 and the three screens as drawn on the 2026-12-16 sheet (the first-open question, the levels on
 Items, after Reveal). Changing it is one constant, `DEFAULT_SPOILER_LEVEL` in
 `packages/sdk/src/spoilers.ts`.
@@ -28,7 +28,7 @@ the app would otherwise draw.
 ## The setting
 
 - **SPOILERS-01** Settings has a "Spoilers" section for the game being played, with one dropdown
-  of the three levels, in order, labelled "Only what I've found", "What's left, not what it is"
+  of the three levels, in order, labelled "Only what I've found", "Where to go next"
   and "Everything". It is saved per game on this device. It replaces the three switches that did
   part of its job, which are gone: Items' "Hide items not found yet" (ITEMS-12), Missions' "Hide
   quests not reached yet" (MISSIONS-21) and Ref's "Unlocked" / "All" tabs (QUEST-03).
@@ -43,8 +43,7 @@ the app would otherwise draw.
   level's name and one line under it, and the whole row its tap target, 44 px or more:
   - "Only what I've found": "Only what you've found or reached is named. The rest stays out of
     sight."
-  - "What's left, not what it is": "What's left shows as "?" and counts, never what it is. Tap
-    Reveal under one to see it."
+  - "Where to go next": "Shows what to do next. Everything after that stays a "?"."
   - "Everything": "Everything the guide knows, ahead or not."
 
   The level it starts at is chosen (the default, SPOILERS-02, or SPOILERS-04's). It needs an
@@ -89,9 +88,9 @@ the app would otherwise draw.
 - **SPOILERS-10** Missions at level 1 list the quests reached or done; the rest of a section is
   counted under it ("3 more not reached yet", MISSIONS-21), never named. The walkthrough draws the
   chapters reached and counts the chapters ahead ("Still ahead: 3 more chapters", MISSIONS-16).
-  At level 2 every quest and chapter is listed, the unseen ones (SPOILERS-05) as "?" rows in their
-  place, and inside a chapter a step after the next one that is unseen is a "?" row. The next
-  step stays behind its Hint tap at every level.
+  At level 2 every quest is listed, the unseen ones (SPOILERS-05) as "?" rows in their place; the
+  walkthrough is as SPOILERS-54 says: the next step's directions at once, the steps after it "?"
+  cards, the chapters ahead counted. The next step stays behind its Hint tap at level 1 only.
 - **SPOILERS-11** Ref at level 1 draws its unlocked entries (found, or revealed by the pack, or
   with no lock and naming nothing unseen) and leaves out the rest. At level 2 a locked entry is a
   "?" in its place, in a list or a slot grid.
@@ -344,3 +343,29 @@ device and never sent anywhere but as the filter above.
   their pins, the Whole map's names and an exit's label (a pin in or leading to the area). A `reachedWhen` that is unmet or unknown
   (an unread flag) adds nothing: unknown is not reached, and the name stays kept back. _(#565
   item 2)_
+
+## Pictures in Missions (#731)
+
+- **SPOILERS-53** A walkthrough step's picture is a spoiler of its own, apart from its title, its
+  map piece and who or what it shows alike. Below "Everything" a picture is drawn, and loaded,
+  only for a step done or the next one: no later step's picture is requested at all, not only
+  hidden. At "Only what I've found" the next step's picture waits for Hint (SPOILERS-55). _(#731)_
+- **SPOILERS-54** The middle level is called "Where to go next" and is the default. In Missions'
+  walkthrough, at "Where to go next": the next step shows its directions, its picture and Show on
+  map at once, with no Hint tap; the steps after it in its chapter are blank "?" cards with no
+  title (a step reached, or whose pack reveal holds, or revealed, is drawn); the chapters ahead
+  are one line, "Still ahead: 8 more chapters", that opens nothing, as at the first level; a
+  finished chapter still shows and the current one is open. "Only what I've found": the next
+  step's title with the rest behind Hint, the later steps "?" cards, the chapters ahead counted.
+  "Everything": every title and picture, every chapter. _(#731; the lead, 2026-12-26)_
+- **SPOILERS-55** At "Only what I've found", before Hint is tapped, the next step's picture is
+  the place only if the step's area is one visited (SPOILERS-12; a game that records no visits
+  is not been there), and never who or what; after Hint it is drawn whole. _(#731)_
+- **SPOILERS-56** A "?" card is the same size as the others and opens to its Reveal (SPOILERS-13)
+  for that one step; on the phone's trail it is a "?" stop. A step list with no picture at all
+  keeps its "?" rows. _(#731)_
+- **SPOILERS-57** A level already saved keeps its level: the stored words are unchanged, only the
+  name and its line in Settings and the first-open pop-up differ. Items, the Map, the Manual and
+  the chat draw as the middle level drew them. _(#731)_
+- **SPOILERS-58** No page, test, check, README or skill names the middle level by its old name
+  ("What's left, not what it is") or says the next step waits for Hint at every level. _(#731)_

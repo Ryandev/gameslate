@@ -23,7 +23,7 @@ export type SpoilerLevel = z.infer<typeof SpoilerLevelSchema>;
 /** The dropdown's words, in its order (SPOILERS-01). */
 export const SPOILER_LEVEL_LABELS: Record<SpoilerLevel, string> = {
     found: 'Only what I’ve found',
-    left: 'What’s left, not what it is',
+    left: 'Where to go next',
     all: 'Everything',
 };
 

@@ -1,0 +1,77 @@
+import type { WalkthroughStep } from '@gameslate/sdk';
+import type { LocationMap } from '../chat/nudge.js';
+import { findPinOnMap } from '../chat/nudge.js';
+import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
+import type { ImageExt } from '../widgets/common.js';
+import type { PlacePicture, StepArt } from '../widgets/step-art.js';
+
+/* MISSIONS-42 to 44: what a step's picture is made of, from the player's own built assets. */
+
+export interface StepArtDeps {
+    gameId: string | null;
+    imageExt: ImageExt;
+    /** the build's revision, so a rebuilt picture isn't the phone's cached one */
+    rev: string | undefined;
+    localMaps: ReadonlySet<string> | undefined;
+    localActors: Set<string> | undefined;
+    actorNotes: ActorNotes | null | undefined;
+    iconFor: (itemId: string) => string | null;
+    iconSrc: (icon: string) => string | null;
+    /** the map of a place, the player's own or another's; none when not known */
+    mapOf: (locationId: string | undefined) => LocationMap | undefined;
+}
+
+const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
+    deps.gameId && deps.localMaps?.has(layerId)
+        ? `/local-assets/${deps.gameId}/maps/${layerId}.${deps.imageExt}${deps.rev ? `?r=${deps.rev}` : ''}`
+        : null;
+
+/**
+ * The place: the Render picture of the pin's floor with the pin's spot in it; a step with no pin
+ * (or whose pin isn't on the map) gets the whole place's first built floor, no spot (MISSIONS-42).
+ */
+function placeOf(
+    deps: StepArtDeps,
+    map: LocationMap,
+    pinId: string | undefined,
+): PlacePicture | null {
+    const found = pinId === undefined ? null : findPinOnMap(map, lm => lm.id === pinId);
+    const layer = found
+        ? map.layers.find(l => l.id === found.layerId)
+        : map.layers.find(l => mapUrl(deps, l.id) !== null);
+    const url = layer ? mapUrl(deps, layer.id) : null;
+    if (!layer || !url) return null;
+    if (!found) return { url, at: null };
+    const [a, b, tx, c, d, ty] = layer.affine;
+    const [x, , z] = found.lm.world;
+    const [vbW, vbH] = map.viewBox;
+    return { url, at: { fu: (a * x + b * z + tx) / vbW, fv: (c * x + d * z + ty) / vbH } };
+}
+
+/** What a `shows` list may hold, on a step or a timeline entry (MISSIONS-43, MISSIONS-51). */
+export type Shows = NonNullable<WalkthroughStep['shows']>;
+
+/** MISSIONS-44: the `shows` pictures in order, a built one only; with none given, nobody. */
+export function subjectsOf(deps: StepArtDeps, shows: Shows | undefined): string[] {
+    const actorSrc = makeActorPictureSrc(deps.gameId, deps.localActors, deps.imageExt, deps.rev);
+    return (shows ?? [])
+        .map(s => {
+            /* an actor with no notes entry is still a picture: its id is the picture's (a person
+             * the notes file doesn't list) */
+            if ('actor' in s) return actorSrc(deps.actorNotes?.[s.actor]?.picture ?? s.actor);
+            return 'item' in s ? deps.iconFor(s.item) : deps.iconSrc(s.icon);
+        })
+        .filter((src): src is string => src !== null);
+}
+
+/** The step's art, or null when it has none to draw. */
+export function stepArtFor(
+    deps: StepArtDeps,
+    step: WalkthroughStep,
+    locationId: string | undefined,
+): StepArt | null {
+    const map = deps.mapOf(locationId);
+    const place = map ? placeOf(deps, map, step.pinId) : null;
+    const subjects = subjectsOf(deps, step.shows);
+    return place || subjects.length > 0 ? { place, subjects } : null;
+}
