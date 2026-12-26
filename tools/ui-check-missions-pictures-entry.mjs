@@ -15,6 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ENTRY = `
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Walkthrough } from './packages/web/src/widgets/Walkthrough.tsx';
+import { TimelineList } from './packages/web/src/widgets/MissionList.tsx';
 import { stubGuide } from './packages/web/src/testing/guide.ts';
 import { state } from './packages/web/src/testing/fixtures.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
@@ -31,6 +32,18 @@ const walkthrough = { chapters: [
     ] },
 ] };
 const s = state({ flags: { c1: true, c2: true, k1: true, k2: true, k3: false, k4: false, k5: false, k6: false } });
+
+/** MISSIONS-51: Clear times, an entry with a time and a picture beside it, one without a picture */
+export function clearTimes() {
+    const timeline = { id: 'sotn_clear_times', title: 'Clear times', entries: [
+        { id: 'a', title: 'Dracula', when: '12:04', status: 'done', shows: [{ actor: 'a' }] },
+        { id: 'b', title: 'Slogra and Gaibon, the two bosses of the Marble Gallery', when: '3:41', status: 'done', shows: [{ actor: 'b' }] },
+        { id: 'c', title: 'Galamoth', when: '', status: 'later', shows: [{ actor: 'c' }] },
+    ] };
+    return renderToStaticMarkup(
+        <TimelineList timeline={timeline} onAsk={() => undefined} guide={stubGuide({ showPictures: () => [svg('#a33')] })} />,
+    );
+}
 
 /** the walkthrough as drawn on a wide or a narrow screen at a spoiler level; withArt false is a pack with no pictures */
 export function drawn({ wide, withArt, level = 'all' }) {

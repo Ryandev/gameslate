@@ -11,7 +11,7 @@ import { isLandmarkHidden } from '../ai/llm.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
 import type { StepArt } from '../widgets/step-art.js';
-import { stepArtFor } from './step-art.js';
+import { stepArtFor, subjectsOf, type Shows, type StepArtDeps } from './step-art.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
 export interface GuideContext {
@@ -33,6 +33,8 @@ export interface GuideContext {
     /** MISSIONS-42 to 44: the picture of a step, the place it is in (the chapter's, when the step
      * names none) and who or what it is about; null when there is none to draw */
     stepArt?: (step: WalkthroughStep, chapterLocationId: string | undefined) => StepArt | null;
+    /** MISSIONS-51: the built pictures of a `shows` list (a timeline entry's), in order */
+    showPictures?: (shows: Shows) => string[];
     /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
     keyNames: readonly string[];
 }
@@ -62,6 +64,17 @@ export interface GuideContextDeps {
 export function guideContext(deps: GuideContextDeps): GuideContext {
     const items = new Map((deps.catalogue?.items ?? []).map(i => [i.id, i]));
     const iconSrc = makeIconUrl(deps.gameId, deps.localIcons, deps.imageExt);
+    const artDeps = (here: string | undefined): StepArtDeps => ({
+        gameId: deps.gameId,
+        imageExt: deps.imageExt,
+        rev: deps.art?.rev,
+        localMaps: deps.art?.maps,
+        localActors: deps.art?.actors,
+        actorNotes: deps.art?.actorNotes,
+        iconFor: id => iconSrc(items.get(id)?.icon),
+        iconSrc,
+        mapOf: id => (id === here ? deps.locMap : deps.locationNames?.[id ?? '']?.map),
+    });
     return {
         iconFor: itemId => iconSrc(items.get(itemId)?.icon),
         iconSrc,
@@ -91,22 +104,9 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         stepArt: (step, chapterLocationId) => {
             const here = deps.gameState?.locationId;
             const where = step.locationId ?? chapterLocationId ?? here;
-            return stepArtFor(
-                {
-                    gameId: deps.gameId,
-                    imageExt: deps.imageExt,
-                    rev: deps.art?.rev,
-                    localMaps: deps.art?.maps,
-                    localActors: deps.art?.actors,
-                    actorNotes: deps.art?.actorNotes,
-                    iconFor: id => iconSrc(items.get(id)?.icon),
-                    iconSrc,
-                    mapOf: id => (id === here ? deps.locMap : deps.locationNames?.[id ?? '']?.map),
-                },
-                step,
-                where,
-            );
+            return stepArtFor(artDeps(here), step, where);
         },
+        showPictures: shows => subjectsOf(artDeps(deps.gameState?.locationId), shows),
         keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
 }

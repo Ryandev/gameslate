@@ -1,7 +1,7 @@
 import type { WalkthroughStep } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, pin } from '../testing/fixtures.js';
-import { stepArtFor, type StepArtDeps } from './step-art.js';
+import { stepArtFor, subjectsOf, type StepArtDeps } from './step-art.js';
 
 const boss = pin('boss_pin', { label: 'Gohma', kind: 'enemy', world: [25, 0, 50] });
 const map = oneLayerMap([boss]);
@@ -78,5 +78,14 @@ describe('MISSIONS-44: who or what a step shows', () => {
 
     it("MISSIONS-44: with no `shows` nobody is shown, even where the pin is a boss's", () => {
         expect(stepArtFor(deps(), step(), 'here')?.subjects).toEqual([]);
+    });
+});
+
+describe("MISSIONS-51: the pictures of a timeline entry's shows", () => {
+    it("MISSIONS-51: resolved as a step's are, in order, a built one only", () => {
+        expect(
+            subjectsOf(deps(), [{ icon: 'maria' }, { actor: 'ghost' }, { actor: 'ganon' }]),
+        ).toEqual(['/icons/maria.webp', '/local-assets/oot/actors/ganon_pic.webp?r=r7']);
+        expect(subjectsOf(deps(), undefined)).toEqual([]);
     });
 });

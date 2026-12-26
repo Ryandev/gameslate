@@ -75,6 +75,14 @@ function measure() {
         ),
         mini: mini && { box: box(mini), radius: window.getComputedStyle(mini).borderTopLeftRadius },
         trailInk: all('.step-trail .guide-entry-title').map(t => window.getComputedStyle(t).color),
+        times: all('.goal-item').map(row => {
+            const pic = row.querySelector('.step-pic.is-time');
+            return {
+                row: box(row),
+                pic: pic ? box(pic) : null,
+                main: box(row.querySelector('.goal-item-main')),
+            };
+        }),
         unseen: all('.step-pic.is-unseen').length,
         pictures: all('.step-pic').length,
         grids: all('.step-grid, .step-trail').length,
@@ -212,6 +220,23 @@ async function inPage(browser, sheet, markup, { size, frame = '' }) {
     return m;
 }
 
+/* MISSIONS-51: a small rounded-rectangle picture beside each time, none where there is no time */
+function timeProblems(m) {
+    const [a, b, c] = m.times;
+    return failed([
+        [m.times.length !== 3, 'MISSIONS-51: three rows were not drawn'],
+        [!a?.pic || !b?.pic, 'MISSIONS-51: an entry with a time has no picture'],
+        [c?.pic !== null, 'MISSIONS-51: an entry with no time has a picture'],
+        [
+            [a, b].some(
+                r => r?.pic && (r.pic.w > 80 || r.pic.h > 60 || r.pic.right > r.main.left + 1),
+            ),
+            'MISSIONS-51: the picture is not small and beside the title',
+        ],
+        [m.overflowX > 0, 'MISSIONS-51: the page is wider than the screen'],
+    ]);
+}
+
 const INK = 'rgb(26, 23, 18)';
 
 /* one screen size, with pictures: the Next card, the cards or the trail, the closed row */
@@ -269,7 +294,7 @@ async function main() {
         path.join(ROOT, 'packages/web/dist/assets'),
         path.join(ROOT, 'packages/web/src/widgets/step-pictures.css'),
     );
-    const { drawn } = await load();
+    const { drawn, clearTimes } = await load();
     const browser = await chromium.launch();
     const failures = [];
     try {
@@ -278,6 +303,12 @@ async function main() {
             ['phone', false],
         ])
             failures.push(...(await sizeProblems(browser, sheet, drawn, entry)));
+        for (const name of ['ipad', 'phone'])
+            failures.push(
+                ...timeProblems(
+                    await inPage(browser, sheet, clearTimes(), { size: SIZES[name] }),
+                ).map(p => `${name}: ${p}`),
+            );
     } finally {
         await browser.close();
     }

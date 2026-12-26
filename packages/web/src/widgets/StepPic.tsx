@@ -7,7 +7,7 @@ import { isSmallArt, type StepArt } from './step-art.js';
  * (widgets/step-pictures.css); the picture is moved so the pin's spot is at its centre.
  */
 
-export type StepPicVariant = 'hero' | 'card' | 'round' | 'mini';
+export type StepPicVariant = 'hero' | 'card' | 'round' | 'mini' | 'time';
 
 export function StepPic({ art, variant }: { art: StepArt | null; variant: StepPicVariant }) {
     const { place, subjects } = art ?? { place: null, subjects: [] };
@@ -55,4 +55,11 @@ export function StepPic({ art, variant }: { art: StepArt | null; variant: StepPi
             )}
         </span>
     );
+}
+
+/** MISSIONS-51: the small picture beside a time on Clear times; nothing without one. */
+export function TimePic({ pictures }: { pictures: readonly string[] }) {
+    return pictures.length > 0 ? (
+        <StepPic art={{ place: null, subjects: pictures }} variant="time" />
+    ) : null;
 }

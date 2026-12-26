@@ -285,8 +285,9 @@
   an empty frame. In a chapter where only some steps have one, a step without is the same size
   with its name alone. _(#731)_
 
-_Not built (the lead is to answer the questions in the pull request):_
-
-- _MISSIONS-51 (not built) "Clear times" has a small picture beside each time, from the same art.
-  It is a pack's own section, so the pack must name the picture of each time (an actor or an item,
-  as `shows` does); the pull request says what._
+- **MISSIONS-51** A pack's timeline entry (`ui.timelines`, Castlevania's Clear times) may carry
+  `shows`, one or two of an actor, an item or an icon, as a walkthrough step does (MISSIONS-43,
+  the same sdk version). Missions draws the built pictures as a small rounded rectangle before
+  the entry's title, only for an entry with a time; an entry with no time, no `shows` or no built
+  picture is drawn as before. What an entry may show before the player has met it is the pack's to
+  leave out, as its names are (MISSIONS-32). _(#731; the lead, 2026-12-26)_

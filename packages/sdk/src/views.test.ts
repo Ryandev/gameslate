@@ -130,3 +130,26 @@ describe('MISSIONS-31: a timeline entry finished with more to get', () => {
         expect(parsed.success).toBe(true);
     });
 });
+
+describe("MISSIONS-51: a timeline entry's shows", () => {
+    const entry = { id: 'a', title: 'A', when: '1:02', status: 'done' };
+    const parse = (shows: unknown) =>
+        TimelineViewSchema.safeParse({ id: 't', title: 'T', entries: [{ ...entry, shows }] });
+
+    it('MISSIONS-51: takes one or two of an actor, an item or an icon, as a step does', () => {
+        expect(parse([{ actor: 'dracula' }]).success).toBe(true);
+        expect(parse([{ item: 'sword' }, { icon: 'maria' }]).success).toBe(true);
+        expect(
+            TimelineViewSchema.safeParse({ id: 't', title: 'T', entries: [entry] }).success,
+        ).toBe(true);
+    });
+
+    it.each([
+        ['an empty list', []],
+        ['three', [{ actor: 'a' }, { actor: 'b' }, { actor: 'c' }]],
+        ['two kinds in one entry', [{ actor: 'a', item: 'b' }]],
+        ['a key it does not know', [{ pin: 'a' }]],
+    ])('MISSIONS-51: refuses %s', (_why, shows) => {
+        expect(parse(shows).success).toBe(false);
+    });
+});

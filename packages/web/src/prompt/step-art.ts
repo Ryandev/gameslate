@@ -48,10 +48,13 @@ function placeOf(
     return { url, at: { fu: (a * x + b * z + tx) / vbW, fv: (c * x + d * z + ty) / vbH } };
 }
 
+/** What a `shows` list may hold, on a step or a timeline entry (MISSIONS-43, MISSIONS-51). */
+export type Shows = NonNullable<WalkthroughStep['shows']>;
+
 /** MISSIONS-44: the `shows` pictures in order, a built one only; with none given, nobody. */
-function subjectsOf(deps: StepArtDeps, step: WalkthroughStep): string[] {
+export function subjectsOf(deps: StepArtDeps, shows: Shows | undefined): string[] {
     const actorSrc = makeActorPictureSrc(deps.gameId, deps.localActors, deps.imageExt, deps.rev);
-    return (step.shows ?? [])
+    return (shows ?? [])
         .map(s => {
             /* an actor with no notes entry is still a picture: its id is the picture's (a person
              * the notes file doesn't list) */
@@ -69,6 +72,6 @@ export function stepArtFor(
 ): StepArt | null {
     const map = deps.mapOf(locationId);
     const place = map ? placeOf(deps, map, step.pinId) : null;
-    const subjects = subjectsOf(deps, step);
+    const subjects = subjectsOf(deps, step.shows);
     return place || subjects.length > 0 ? { place, subjects } : null;
 }
