@@ -935,6 +935,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   other rooms back, and a cell its floor names no condition for is drawn. A link naming no cell
   keeps MAP-350. Merging (MAP-313) joins only the ways that are drawn. The tag's words and arrow are
   as before (MAP-351, MAP-352). _(#604, #608)_
+- **MAP-377** A floor the player has not been on says so. Where the shown floor holds cells back
+  (MAP-19) and the level holds every one of them back (at "Only what I've found": nothing on it
+  found, so the grid is empty), and the player is not on it, the Map says "You haven't been on this
+  floor yet." as a line over the grid. A floor with one cell found, the floor the player is on, a
+  floor that holds no cells back, and every floor at "Everything" have no such line. With no state
+  read it is not said (unknown is not "not been"). _(#568 item 10)_
+- **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
+  player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
+  #568 item 10). _(#568 item 10)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
