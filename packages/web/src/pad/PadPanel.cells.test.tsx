@@ -236,13 +236,20 @@ describe('PADREF-68: a held button leads its motion, which ends with letting go'
     });
 });
 
-describe('PADREF-69: the plus stays with the press before it', () => {
-    it('puts the "+" in one unit with the press, so a wrap never starts a line with it', () => {
+describe('PADREF-69, PADREF-85: the plus stays with what follows it', () => {
+    it('puts each "+" in one unit with the picture after it, so a wrap never ends a line with it', () => {
         const c = cell(open(), 'Drop');
-        const lead = c.querySelector('.pad-lead');
-        expect(lead?.querySelector('.pad-glyph')).not.toBeNull();
-        expect(lead?.querySelector('.pad-plus')).not.toBeNull();
-        expect(c.querySelector('.pad-with .pad-plus')).toBeNull();
+        const units = [...c.querySelectorAll('.pad-held-one')];
+        expect(units).toHaveLength(1);
+        expect(units[0]?.firstElementChild?.className).toContain('pad-plus');
+        expect(units[0]?.querySelector('.oca-note, .pad-glyph')).not.toBeNull();
+        /* the press and its held unit are in one nowrap group */
+        expect(c.querySelector('.pad-lead .pad-held-one')).not.toBeNull();
+    });
+
+    it('does the same for a held D-pad direction in the air', () => {
+        const c = cell(open(), 'Kick');
+        expect(c.querySelectorAll('.pad-held-one')).toHaveLength(1);
     });
 });
 

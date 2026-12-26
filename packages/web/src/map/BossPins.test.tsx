@@ -125,7 +125,8 @@ describe('MAP-365: a boss keeps its name and its place in the label order', () =
             rank('map-landmark role-boss'),
         );
         expect(rank('map-landmark role-boss')).toBeLessThan(rank('map-landmark role-item'));
-        expect(rank('map-landmark role-boss is-done')).toBe(rank('map-landmark role-item'));
+        expect(rank('map-landmark role-boss is-done')).toBe(rank('map-landmark role-item is-done'));
+        expect(rank('map-landmark role-item')).toBeLessThan(rank('map-landmark role-item is-done'));
     });
 });
 

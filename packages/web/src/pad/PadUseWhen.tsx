@@ -23,12 +23,20 @@ function Pictures({
     all?: boolean;
 }) {
     const buttons = PADS[pad].buttons.filter(b => ids.includes(b.id));
-    return buttons.map((b, i) => (
-        <Fragment key={b.id}>
-            {i > 0 && <span className={all ? 'pad-plus' : 'pad-or'}>{all ? '+' : '/'}</span>}
-            <PadGlyph button={b} px={GLYPH_PX} />
-        </Fragment>
-    ));
+    return buttons.map((b, i) =>
+        all ? (
+            /* the "+" and the picture after it never part across a line (PADREF-85) */
+            <span key={b.id} className="pad-held-one">
+                <span className="pad-plus">+</span>
+                <PadGlyph button={b} px={GLYPH_PX} />
+            </span>
+        ) : (
+            <Fragment key={b.id}>
+                {i > 0 && <span className="pad-or">/</span>}
+                <PadGlyph button={b} px={GLYPH_PX} />
+            </Fragment>
+        ),
+    );
 }
 
 /** The press itself: a D-pad the row gives a direction (a move that presses the D-pad by itself,
@@ -52,7 +60,10 @@ function Held({ pad, use }: { pad: PadId; use: PadUse }) {
     return (
         <>
             {use.withDirection !== undefined && use.with.includes('dpad') && (
-                <Sequence steps={[use.withDirection]} label="held direction" />
+                <span className="pad-held-one">
+                    <span className="pad-plus">+</span>
+                    <Sequence steps={[use.withDirection]} label="held direction" />
+                </span>
             )}
             <Pictures pad={pad} ids={others} all />
         </>
@@ -69,14 +80,15 @@ export function PadUseWhen({ pad, use }: { pad: PadId; use: PadUse }) {
             <span className="pad-use-pictures">
                 {/* a motion made while a button is held: the held press first (PADREF-68) */}
                 {!heldThrough(use) && motion}
-                {/* the "+" is one unit with the press before it, so no line starts with it */}
+                {/* the press and what is held with it never part across a line, so no line starts
+                    or ends with a "+" (PADREF-69, PADREF-85) */}
                 <span className="pad-lead">
                     {press}
                     {pressedTwice(use) && press}
-                    {together && <span className="pad-plus">+</span>}
+                    {!heldThrough(use) && together && <Held pad={pad} use={use} />}
                 </span>
                 {heldThrough(use) && motion}
-                {together && <Held pad={pad} use={use} />}
+                {heldThrough(use) && together && <Held pad={pad} use={use} />}
             </span>
             {caption !== null && <span className="pad-use-cap">{caption}</span>}
         </span>

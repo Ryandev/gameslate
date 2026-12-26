@@ -198,7 +198,9 @@
     justify-content: center;
     gap: 2px;
     min-height: 44px;
-    padding: 2px 4px;
+    /* no inset: the line ends at the box's edge, so the words sit on it (PADREF-84) */
+    padding: 0;
+    border: 0;
     overflow: hidden;
 }
 .pad-label.is-top {
@@ -416,10 +418,17 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
 }
 /* a long motion has the box's width, above the move's words: two lines, none with one icon */
 .pad-use.has-motion {
     grid-template-columns: 1fr;
+}
+.pad-held-one {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
 }
 .pad-with {
     display: inline-flex;

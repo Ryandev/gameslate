@@ -214,9 +214,9 @@ describe('arrangeMapLabels', () => {
         el.getBoundingClientRect = () => ({ ...rect, toJSON: () => rect });
         el.getClientRects = () => [rect] as unknown as DOMRectList;
     };
-    const pinEl = (spotlit: boolean) => {
+    const pinEl = (spotlit: boolean, extra = '') => {
         const pin = document.createElement('button');
-        pin.className = `map-landmark${spotlit ? ' is-spotlight' : ''}`;
+        pin.className = `map-landmark${spotlit ? ' is-spotlight' : ''}${extra}`;
         const marker = document.createElement('span');
         const tag = document.createElement('span');
         tag.className = 'landmark-tag';
@@ -243,6 +243,39 @@ describe('arrangeMapLabels', () => {
 
     it('lets the spotlit pin choose first, and ignores a player not drawn yet', () => {
         expect(scene('0')).toEqual({ spotlit: 'right', plain: 'left' });
+    });
+
+    describe('MAP-373: a pin still to be found chooses before a done one', () => {
+        /* the pins sit on one spot: the first to choose gets the right, the next the left */
+        const sides = (classes: string[]) => {
+            const viewport = document.createElement('div');
+            placeAt(viewport, MAP);
+            const pins = classes.map(c => pinEl(false, c));
+            viewport.append(...pins);
+            arrangeMapLabels(viewport);
+            return pins.map(p => p.dataset.labelSide);
+        };
+        it('names the one still to be found, not the ticked one', () => {
+            expect(sides([' is-done', ''])).toEqual(['left', 'right']);
+            expect(sides(['', ' is-done'])).toEqual(['right', 'left']);
+        });
+        it('keeps an unbeaten boss ahead of both', () => {
+            expect(sides(['', ' role-boss', ' is-done'])).toEqual(['left', 'right', 'below']);
+        });
+        it('keeps the old order between two pins both to be found', () => {
+            expect(sides(['', ''])).toEqual(['left', 'right']);
+        });
+        it('names both when they do not collide', () => {
+            const viewport = document.createElement('div');
+            placeAt(viewport, MAP);
+            const a = pinEl(false, ' is-done');
+            const b = pinEl(false);
+            placeAt(a, box(300, 300, 20, 20));
+            placeAt(a.children[0]!, box(300, 300, 20, 20));
+            viewport.append(a, b);
+            arrangeMapLabels(viewport);
+            expect([a.dataset.labelSide, b.dataset.labelSide]).toEqual(['right', 'right']);
+        });
     });
 
     it('keeps labels off a drawn player', () => {
@@ -356,16 +389,16 @@ describe('arrangeMapLabels', () => {
         expect(pin.dataset.labelSide).not.toBe('right');
     });
 
-    it('MAP-353: with no side free a tag still shows, on the first side that stays on the map, over what is there', () => {
+    it('MAP-369: with no side free a tag still shows, as a mark on its dot', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, box(0, 0, 100, 40));
         const tag = tagEl(box(46, 16, 8, 8));
         viewport.append(tag);
         arrangeMapLabels(viewport);
-        expect(tag.dataset.labelSide).toBe('right');
+        expect(tag.dataset.labelSide).toBe('mark');
     });
 
-    it('MAP-353: with every side taken, a tag never runs off the map when a side stays on it', () => {
+    it('MAP-369: with every side taken, a tag never runs off the map or under a pin', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, box(0, 0, 120, 60));
         /* the right and the ends of above and below are off the map; a pin takes the left */
@@ -373,6 +406,6 @@ describe('arrangeMapLabels', () => {
         const tag = tagEl(box(96, 28, 8, 8));
         viewport.append(pin, tag);
         arrangeMapLabels(viewport);
-        expect(tag.dataset.labelSide).toBe('left');
+        expect(tag.dataset.labelSide).toBe('mark');
     });
 });
