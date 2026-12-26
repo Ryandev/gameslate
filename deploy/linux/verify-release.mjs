@@ -20,8 +20,11 @@ import { fileURLToPath } from 'node:url';
 export const SIGNED_KINDS = {
     statement: 'gameslate-release-key-v1',
     manifest: 'gameslate-update-manifest-v1',
+    linuxManifest: 'gameslate-linux-manifest-v1',
 };
 export const PRODUCT = 'gameslate-windows-tester';
+export const LINUX_PRODUCT = 'gameslate-linux';
+const RELEASE_DOWNLOADS = 'https://github.com/Ryandev/gameslate/releases/download';
 export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_SMALL_BYTES = 64 * 1024;
 const KEY_TEXT = /^[A-Za-z0-9+/]{43}=$/;
@@ -108,7 +111,8 @@ function rootKey(text) {
 
 /* a signed file of the release, checked as `kind` against `key`, or the reason it isn't */
 function readSigned({ kind, name, releaseDir, key, who }) {
-    const max = kind === 'manifest' ? MAX_MANIFEST_BYTES : MAX_SMALL_BYTES;
+    const max =
+        kind === 'manifest' || kind === 'linuxManifest' ? MAX_MANIFEST_BYTES : MAX_SMALL_BYTES;
     const bytes = readCapped(path.join(releaseDir, name), max);
     const signature = readCapped(path.join(releaseDir, `${name}.sig`), MAX_SMALL_BYTES);
     try {
@@ -162,12 +166,12 @@ function releaseKeyOf(rootText, releaseDir, rawDir, nowMs) {
         refuse('release-key.json has no end date');
     checkAgainstTag(statement, bytes, rawDir);
     if (nowMs > endMs) refuse(`the release key's statement ended on ${statement.notAfter}`);
-    return statement.releaseKey;
+    return { key: statement.releaseKey, serial: statement.serial };
 }
 
 /** Throws unless the statement and the manifest verify. Returns the manifest, parsed. */
 export function checkSignatures({ rootText, releaseDir, rawDir, version, nowMs }) {
-    const releaseKey = releaseKeyOf(rootText, releaseDir, rawDir, nowMs);
+    const { key: releaseKey } = releaseKeyOf(rootText, releaseDir, rawDir, nowMs);
     const bytes = readSigned({
         kind: 'manifest',
         name: 'update-manifest.json',
@@ -183,6 +187,46 @@ export function checkSignatures({ rootText, releaseDir, rawDir, version, nowMs }
     if (manifest.version !== version)
         refuse(`the signed manifest is for ${manifest.version}, not ${version}`);
     return manifest;
+}
+
+/** Throws unless the Linux entry (`linux-manifest.json`, signed by the release key under its own
+ * kind) is this release's and names the tarball that was downloaded: its name, address, size and
+ * sha256 (LINUXINSTALL-20). The serial may not be above the statement's: an entry for a newer key
+ * statement than the one presented is refused. */
+export function checkLinuxManifest({ rootText, releaseDir, rawDir, version, nowMs }) {
+    const { key, serial } = releaseKeyOf(rootText, releaseDir, rawDir, nowMs);
+    const bytes = readSigned({
+        kind: 'linuxManifest',
+        name: 'linux-manifest.json',
+        releaseDir,
+        key,
+        who: 'release key',
+    });
+    const entry = JSON.parse(bytes.toString('utf8'));
+    if (
+        entry === null ||
+        typeof entry !== 'object' ||
+        entry.format !== 1 ||
+        entry.product !== LINUX_PRODUCT
+    )
+        refuse('linux-manifest.json is not a GameSlate Linux entry');
+    if (entry.version !== version)
+        refuse(`the signed Linux entry is for ${entry.version}, not ${version}`);
+    if (!Number.isSafeInteger(entry.serial) || entry.serial < 1 || entry.serial > serial)
+        refuse(
+            `the signed Linux entry's serial ${entry.serial} isn't one the key statement (${serial}) covers`,
+        );
+    const name = `gameslate-${version}.tar.gz`;
+    const tarball = entry.tarball ?? {};
+    if (tarball.name !== name) refuse(`the signed Linux entry names ${tarball.name}, not ${name}`);
+    if (tarball.url !== `${RELEASE_DOWNLOADS}/v${version}/${name}`)
+        refuse(`the signed Linux entry's address isn't this release's ${name}`);
+    const file = path.join(releaseDir, name);
+    if (fs.statSync(file).size !== tarball.size)
+        refuse(`${name} isn't the size the signed Linux entry says`);
+    if (sha256(fs.readFileSync(file)) !== tarball.sha256)
+        refuse(`${name} isn't what the signed Linux entry says (its sha256 differs)`);
+    return entry;
 }
 
 /* every regular file under `dir`, as slash paths relative to it; throws on anything else */
@@ -244,6 +288,7 @@ export function verifyRelease({ rootText, releaseDir, stage, rawDir, tag, nowMs 
     const version = tag.replace(/^v/, '');
     if (!/^v\d+\.\d+\.\d+$/.test(tag)) refuse(`${tag} isn't a release tag`);
     const manifest = checkSignatures({ rootText, releaseDir, rawDir, version, nowMs });
+    checkLinuxManifest({ rootText, releaseDir, rawDir, version, nowMs });
     const folder = `gameslate-${version}`;
     const entries = fs.readdirSync(stage);
     if (entries.length !== 1 || entries[0] !== folder)

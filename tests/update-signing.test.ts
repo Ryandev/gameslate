@@ -11,7 +11,9 @@ import {
 } from '../packages/daemon/src/updates/signed-files.js';
 import { zipEntries } from '../tools/package-windows-tester.mjs';
 import {
+    buildLinuxManifest,
     buildManifest,
+    checkLinuxManifestIsOurs,
     manifestNotes,
     REHEARSAL_NOTES,
     MAX_MANIFEST_BYTES,
@@ -21,6 +23,7 @@ import {
 import { run } from '../tools/signing-keys.mjs';
 import {
     keyId,
+    linuxManifestText,
     manifestText,
     notAfterDate,
     parseStatement,
@@ -282,6 +285,7 @@ function builtRepo(version: string, zip = testerZip(version)) {
     fs.writeFileSync(path.join(repo, 'deploy/windows/node.json'), JSON.stringify(NODE_PIN));
     fs.mkdirSync(path.join(repo, 'release'), { recursive: true });
     fs.writeFileSync(path.join(repo, `release/GameSlate-${version}-windows.zip`), zip);
+    fs.writeFileSync(path.join(repo, `release/gameslate-${version}.tar.gz`), `tarball ${version}`);
 }
 
 describe('release-manifest.mjs build', () => {
@@ -393,12 +397,11 @@ describe('release-manifest.mjs sign', () => {
         const made = await maintainerKeys(o);
         builtRepo('2.4.0');
         buildManifest(repo, 'Fixes the map.');
+        buildLinuxManifest(repo, 'Fixes the map.');
         const dir = path.join(tmp, 'artifact');
         fs.mkdirSync(dir);
-        fs.copyFileSync(
-            path.join(repo, 'release/update-manifest.json'),
-            path.join(dir, 'update-manifest.json'),
-        );
+        for (const name of ['update-manifest.json', 'linux-manifest.json'])
+            fs.copyFileSync(path.join(repo, 'release', name), path.join(dir, name));
         return { ...made, dir };
     }
 
@@ -431,6 +434,8 @@ describe('release-manifest.mjs sign', () => {
             tag: 'v2.4.0',
         });
         expect(fs.readdirSync(dir).sort()).toEqual([
+            'linux-manifest.json',
+            'linux-manifest.json.sig',
             'release-key.json',
             'release-key.json.sig',
             'update-manifest.json',
@@ -541,6 +546,140 @@ describe('release-manifest.mjs sign', () => {
             '{ "publicKey": null }\n',
         );
         expect(failure(dir, env)).toMatch(/names no root key/);
+    });
+});
+
+describe('the Linux entry (LINUXINSTALL-20)', () => {
+    const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+
+    it('LINUXINSTALL-20: holds the tarball’s name, address, size and sha256, the version, the statement’s serial and the notes', async () => {
+        await maintainerKeys({ serial: '3' });
+        builtRepo('2.4.0');
+        const entry = JSON.parse(
+            fs.readFileSync(buildLinuxManifest(repo, 'Fixes the map.\n'), 'utf8'),
+        );
+        const tar = read('release/gameslate-2.4.0.tar.gz');
+        expect(entry).toEqual({
+            format: 1,
+            product: 'gameslate-linux',
+            version: '2.4.0',
+            serial: 3,
+            tarball: {
+                name: 'gameslate-2.4.0.tar.gz',
+                url: 'https://github.com/Ryandev/gameslate/releases/download/v2.4.0/gameslate-2.4.0.tar.gz',
+                size: tar.length,
+                sha256: sha(tar),
+            },
+            notes: 'Fixes the map.',
+        });
+        /* its own file: the Windows manifest holds none of it */
+        buildManifest(repo, 'Fixes the map.');
+        expect(JSON.parse(read('release/update-manifest.json').toString())).not.toHaveProperty(
+            'tarball',
+        );
+    });
+
+    it('LINUXINSTALL-20: refuses empty or long notes, a tarball of another name, and a missing tarball', async () => {
+        await maintainerKeys();
+        builtRepo('2.4.0');
+        expect(() => buildLinuxManifest(repo, ' \n')).toThrow(/no message/);
+        expect(() => buildLinuxManifest(repo, 'x'.repeat(4001))).toThrow(/over 4000/);
+        expect(() =>
+            linuxManifestText({
+                version: '2.4.0',
+                tarName: 'gameslate-2.4.1.tar.gz',
+                tar: Buffer.from('t'),
+                serial: 1,
+                notes: 'n',
+            }),
+        ).toThrow(/not gameslate-2\.4\.0\.tar\.gz/);
+        expect(() =>
+            linuxManifestText({
+                version: '2.4.0',
+                tarName: 'gameslate-2.4.0.tar.gz',
+                tar: Buffer.from('t'),
+                serial: 0,
+                notes: 'n',
+            }),
+        ).toThrow(/serial is 1 or more/);
+        fs.rmSync(path.join(repo, 'release/gameslate-2.4.0.tar.gz'));
+        expect(() => buildLinuxManifest(repo, 'n')).toThrow(/ENOENT/);
+    });
+
+    it('LINUXINSTALL-20: is signed by the release key as its own kind, which the daemon’s updater and the Windows kind both refuse', async () => {
+        const { releasePublic, releasePem } = await maintainerKeys();
+        builtRepo('2.4.0');
+        buildManifest(repo, 'Fixes the map.');
+        buildLinuxManifest(repo, 'Fixes the map.');
+        const dir = path.join(tmp, 'artifact');
+        fs.mkdirSync(dir);
+        for (const name of ['update-manifest.json', 'linux-manifest.json'])
+            fs.copyFileSync(path.join(repo, 'release', name), path.join(dir, name));
+        signRelease(repo, dir, {
+            env: { GAMESLATE_RELEASE_KEY: releasePem },
+            nowMs: NOW,
+            tag: 'v2.4.0',
+        });
+        const entry = fs.readFileSync(path.join(dir, 'linux-manifest.json'));
+        const sig = fs.readFileSync(path.join(dir, 'linux-manifest.json.sig'));
+        expect(() =>
+            verifyFile('linuxManifest', entry, sig.toString(), releasePublic),
+        ).not.toThrow();
+        expect(() => verifyFile('manifest', entry, sig.toString(), releasePublic)).toThrow(
+            /does not verify/,
+        );
+        expect(() => verifyFile('statement', entry, sig.toString(), releasePublic)).toThrow(
+            /does not verify/,
+        );
+        /* the Windows manifest's signature is no Linux entry's, and the updater never takes the entry */
+        const windowsSig = fs.readFileSync(path.join(dir, 'update-manifest.json.sig'));
+        expect(() =>
+            verifyFile('linuxManifest', entry, windowsSig.toString(), releasePublic),
+        ).toThrow(/does not verify/);
+        expect(() => checkManifest(entry, sig, releasePublic)).toThrow(UpdateRefused);
+    });
+
+    it('LINUXINSTALL-20: the signer signs only this checkout’s entry: tag, product, version, serial, name and address, never a rehearsal’s or a missing one', async () => {
+        const { releasePem } = await maintainerKeys();
+        builtRepo('2.4.0');
+        buildManifest(repo, 'Fixes the map.');
+        buildLinuxManifest(repo, 'Fixes the map.');
+        const dir = path.join(tmp, 'artifact');
+        fs.mkdirSync(dir);
+        fs.copyFileSync(
+            path.join(repo, 'release/update-manifest.json'),
+            path.join(dir, 'update-manifest.json'),
+        );
+        const env = { GAMESLATE_RELEASE_KEY: releasePem };
+        const sign = () => signRelease(repo, dir, { env, nowMs: NOW, tag: 'v2.4.0' });
+        expect(sign).toThrow(/ENOENT/);
+        const good = JSON.parse(read('release/linux-manifest.json').toString());
+        const file = path.join(dir, 'linux-manifest.json');
+        const attempt = (value: unknown) => {
+            fs.writeFileSync(file, JSON.stringify(value));
+            return sign;
+        };
+        expect(attempt({ ...good, product: 'x' })).toThrow(/product isn't this checkout's/);
+        expect(attempt({ ...good, version: '2.4.1' })).toThrow(/version isn't this checkout's/);
+        expect(attempt({ ...good, serial: 2 })).toThrow(/serial isn't this checkout's/);
+        expect(
+            attempt({ ...good, tarball: { ...good.tarball, name: 'gameslate-2.4.1.tar.gz' } }),
+        ).toThrow(/tarball isn't this release's/);
+        expect(
+            attempt({ ...good, tarball: { ...good.tarball, url: 'https://example.org/x.tar.gz' } }),
+        ).toThrow(/tarball isn't this release's/);
+        expect(attempt({ ...good, tarball: { ...good.tarball, sha256: 'zz' } })).toThrow(
+            /tarball isn't this release's/,
+        );
+        expect(attempt({ ...good, notes: REHEARSAL_NOTES })).toThrow(/is a rehearsal's/);
+        fs.writeFileSync(file, 'not json');
+        expect(sign).toThrow(/isn't JSON/);
+        expect(() =>
+            checkLinuxManifestIsOurs(repo, Buffer.from(JSON.stringify(good)), 'v2.4.1'),
+        ).toThrow(/isn't package\.json's v2\.4\.0/);
+        /* nothing signed along the way */
+        expect(fs.existsSync(`${file}.sig`)).toBe(false);
+        expect(fs.existsSync(path.join(dir, 'update-manifest.json.sig'))).toBe(false);
     });
 });
 

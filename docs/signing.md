@@ -38,7 +38,9 @@ A release is then an annotated tag on `main` (`git tag -a v2.5.0 -m "<notes the 
 pushed): the workflow builds, waits for your approval of the `release` environment, signs and
 publishes. The tag's message is the release notes. Before you approve, compare the zip's sha256
 in the vouch job's summary (not the build job's: a dependency it ran could print an honest hash beside a changed zip) with your own `yarn package:windows` of the same commit: the sign job
-vouches for whatever the build job wrote.
+vouches for whatever the build job wrote. The summary also holds the Linux tarball's sha256 and
+`linux-manifest.json`'s, the Linux install's own signed entry: compare the tarball's with your own
+`node tools/package-release.mjs` of the same commit, the same way.
 
 A pull request or push to `main` that changes the release tooling runs a rehearsal of the same
 workflow (UPDATES-28): the build, installer and vouch jobs, with no tag, no signing and no

@@ -1,7 +1,8 @@
 name: Release
 
 # Tag vX.Y.Z (annotated, matching the root package.json) to publish gameslate-X.Y.Z.tar.gz, the
-# Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06), and
+# Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06), the
+# tarball's own signed entry (linux-manifest.json, LINUXINSTALL-20), and
 # the Windows installer built from that zip (docs/specs/windows-installer.md, INSTALLER-11).
 #
 # Any other run is a rehearsal (UPDATES-28): a pull request or push to main that changes the
@@ -90,6 +91,7 @@ jobs:
             release/GameSlate-*-windows.zip
             release/GameSlate-*-windows.zip.sha256
             release/update-manifest.json
+            release/linux-manifest.json
           if-no-files-found: error
 
   # The installer, from the build's zip, on Windows (Inno Setup is a Windows program): the repo's
@@ -145,8 +147,13 @@ jobs:
           test "$(jq -r .zip.name update-manifest.json)" = "$zip"
           test "$(jq -r .zip.size update-manifest.json)" = "$(stat -c %s "$zip")"
           test "$(jq -r .zip.sha256 update-manifest.json)" = "$(sha256sum "$zip" | cut -d ' ' -f 1)"
+          # the Linux entry names this release's tarball, by the same three checks
+          tar="gameslate-$v.tar.gz"
+          test "$(jq -r .tarball.name linux-manifest.json)" = "$tar"
+          test "$(jq -r .tarball.size linux-manifest.json)" = "$(stat -c %s "$tar")"
+          test "$(jq -r .tarball.sha256 linux-manifest.json)" = "$(sha256sum "$tar" | cut -d ' ' -f 1)"
           if [ "$RELEASE" != true ]; then echo "Rehearsal: not a release" >> "$GITHUB_STEP_SUMMARY"; fi
-          sha256sum "$zip" update-manifest.json >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$zip" "$tar" update-manifest.json linux-manifest.json >> "$GITHUB_STEP_SUMMARY"
 
   sign:
     needs: vouch
@@ -181,6 +188,7 @@ jobs:
           name: signed
           path: |
             ${{ runner.temp }}/release/update-manifest.json.sig
+            ${{ runner.temp }}/release/linux-manifest.json.sig
             ${{ runner.temp }}/release/release-key.json
             ${{ runner.temp }}/release/release-key.json.sig
           if-no-files-found: error
@@ -210,7 +218,8 @@ jobs:
           for f in "gameslate-$v.tar.gz" "gameslate-$v.tar.gz.sha256" \
             "GameSlate-$v-windows.zip" "GameSlate-$v-windows.zip.sha256" \
             "GameSlate-$v-Setup.exe" "GameSlate-$v-Setup.exe.sha256" \
-            update-manifest.json update-manifest.json.sig release-key.json release-key.json.sig; do
+            update-manifest.json update-manifest.json.sig \
+            linux-manifest.json linux-manifest.json.sig release-key.json release-key.json.sig; do
             test -f "release/$f" || { echo "missing release/$f"; exit 1; }
           done
       - name: Publish the release

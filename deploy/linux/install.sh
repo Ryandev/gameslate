@@ -141,7 +141,7 @@ main() {
 
   # --- 4. the release's files ------------------------------------------------------------------------
   say "Downloading GameSlate $VERSION"
-  for file in update-manifest.json update-manifest.json.sig release-key.json release-key.json.sig "$TARBALL.sha256"; do
+  for file in update-manifest.json update-manifest.json.sig linux-manifest.json linux-manifest.json.sig release-key.json release-key.json.sig "$TARBALL.sha256"; do
     fetch "$GITHUB/releases/download/$TAG/$file" "$WORK/dl/$file"
   done
   fetch "$GITHUB/releases/download/$TAG/$TARBALL" "$WORK/dl/$TARBALL" 600000000

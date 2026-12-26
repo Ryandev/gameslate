@@ -33,8 +33,8 @@ checks and hands over; it holds no logic that matters after the checks.
 3. **Node,** at the version and sha256 `node-pin` names (the Linux build of the pin in
    `deploy/windows/node.json`), from nodejs.org. Its sha256 is checked before it is unpacked or run.
 4. **The release's files** from its GitHub release: `gameslate-X.Y.Z.tar.gz` and its `.sha256`,
-   `update-manifest.json` and `.sig`, `release-key.json` and `.sig`. The tarball's sha256 is checked
-   before it is opened.
+   `update-manifest.json` and `.sig`, `linux-manifest.json` and `.sig`, `release-key.json` and
+   `.sig`. The tarball's sha256 is checked before it is opened.
 5. **The checks,** by `verify-release.mjs` under that Node, on the tarball unpacked into a private
    temporary folder: the signature chain, then every file.
 6. **The installer inside the tarball,** `install-release.sh`, which does the work under the home
@@ -60,7 +60,8 @@ The Linux tarball carries the same bytes of the daemon bundle, its WebAssembly, 
 plugins (one build makes both), so the signed manifest vouches for each of them in the tarball.
 It does not vouch for the files only Linux has: the installer, the QR printer, the command and the
 unit. Those must equal the tag's copies, which is what the tag's protection is for. **The tarball
-itself is not named in the signed manifest** (LINUXINSTALL-20, not built, below).
+itself is not named in the Windows manifest**: its own signed entry, `linux-manifest.json`, names it
+(LINUXINSTALL-20).
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -68,7 +69,7 @@ itself is not named in the signed manifest** (LINUXINSTALL-20, not built, below)
 |---|---|---|
 | The requests: this PC's address, curl's own User-Agent, the time, which release and files | the core (fixed URLs under `github.com/Ryandev/gameslate`, `raw.githubusercontent.com/Ryandev/gameslate`, `nodejs.org/dist`); the version comes from GitHub's redirect for "latest" or from `GAMESLATE_VERSION`, checked to be `N.N.N` | GitHub and nodejs.org, over https only |
 | What the stub runs: the tag's files | whoever can move the tag (the maintainer; a tag ruleset limits it) | this PC, as the player, in a private temporary folder |
-| The tarball and signed files | the release job; the key chain is the updater's | read by Node's check; run only after it |
+| The tarball and signed files, `linux-manifest.json` (the tarball's name, address, size, sha256, version, serial and notes) among them | the release job; the key chain is the updater's; the entry's fields are the build's own (the tag's version and notes, the tarball's bytes, the committed statement's serial) | read by Node's check; run only after it |
 | The temporary folder | the stub (`mktemp -d`, mode 0700), removed on exit and on Ctrl-C | this PC |
 | The service the install starts | the tag's `gameslate.service`, a sandboxed user service | systemd's user manager |
 | The QR and address | the daemon's own `gameslate status` text; only an `http://` IPv4 link with a port is drawn | the terminal; nothing is sent |
@@ -222,10 +223,20 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   than before.
 - **LINUXINSTALL-37** The README's by-hand steps don't turn the network switch on for a desktop:
   they name the `# gaming-pc-only` lines of `gameslate.service` to delete, and the one-step install.
-- _LINUXINSTALL-20 (not built: the release workflow and the signed manifest must change; written out
-  in #23's PR) The signature covers the tarball: a signed entry naming `gameslate-X.Y.Z.tar.gz`
-  with its size and sha256, so the installer, the unit and the command are vouched for by the key and
-  not only by the tag. Until then the stub says nothing of this; the maintainer decides._
+- **LINUXINSTALL-20** The signature covers the tarball: the release has `linux-manifest.json`, the
+  Linux install's own signed entry, apart from the Windows `update-manifest.json`: `format` 1,
+  `product` `gameslate-linux`, `version`, `serial` (the committed release-key statement's),
+  `tarball` (`name` `gameslate-X.Y.Z.tar.gz`, `url` the release's download address for it, `size`,
+  `sha256`) and `notes` (the tag's). Its signature is the release key's under a kind of its own
+  (`gameslate-linux-manifest-v1`), so it never verifies as the Windows manifest or the statement,
+  nor they as it, and the updater never takes it. The release job builds it beside the manifest,
+  the vouch job compares its name, size and sha256 with the tarball (as it does the zip), the one
+  signing step signs both (no new key, secret or permission), and publish needs both files.
+  `verify-release.mjs` refuses a release with no entry, one signed by another key or kind, one for
+  another version, product, name or address, a serial above the statement's, and a tarball whose
+  size or sha256 differs from it; `install.sh` fetches the entry and its signature, and nothing is
+  unpacked or installed unless they pass. The installer, the unit and the command are then vouched
+  for by the key, as well as being equal to the tag's copies (LINUXINSTALL-07).
 - _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
   tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
   manifest. Until then re-running the install line updates._
