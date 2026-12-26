@@ -27,12 +27,18 @@ const SVG = (cells: string[]) =>
 const drawn = ['a', 'b'];
 
 describe('MAP-377: floorUnvisited', () => {
-    const at = (level: SpoilerLevel, flags: Record<string, boolean>, here = false) =>
+    const at = (
+        level: SpoilerLevel,
+        flags: Record<string, boolean>,
+        here = false,
+        cells: string[] | null = drawn,
+    ) =>
         floorUnvisited({
             layer: layerOf(['a', 'b']),
             level,
             state: state({ flags }),
             playerHere: here,
+            drawnCells: cells,
         });
 
     it.each<[SpoilerLevel, Record<string, boolean>, boolean, boolean]>([
@@ -46,16 +52,24 @@ describe('MAP-377: floorUnvisited', () => {
         expect(at(level, flags, here)).toBe(said);
     });
 
-    it('is not said with no state read, or for a floor that holds no cells back', () => {
-        const base = { level: 'found' as const, playerHere: false };
+    it('is not said with no state read, no drawing read, or for a floor that holds no cells back', () => {
+        const base = { level: 'found' as const, playerHere: false, drawnCells: drawn };
         expect(floorUnvisited({ ...base, layer: layerOf(['a']), state: null })).toBe(false);
+        expect(at('found', NONE, false, null)).toBe(false);
         const [plain] = oneLayerMap([]).layers;
         if (!plain) throw new Error('no layer');
         expect(floorUnvisited({ ...base, layer: plain, state: state() })).toBe(false);
     });
 
+    it('MAP-377: a cell the floor does not name is drawn, so it is not unvisited (MAP-19)', () => {
+        /* exploredWhen {a, b}, nothing found, plus a corridor c nobody holds back */
+        expect(at('found', NONE, false, ['a', 'b', 'c'])).toBe(false);
+        expect(at('found', NONE, false, ['a'])).toBe(true);
+        expect(at('found', NONE, false, [])).toBe(true);
+    });
+
     it('MAP-377: cells with different conditions: one found is enough to draw', () => {
-        expect(at('found', { a: false, b: true })).toBe(false);
+        expect(at('found', { a: false, b: true }, false, drawn)).toBe(false);
     });
 });
 
@@ -161,6 +175,16 @@ describe('MAP-377: the Map says it', () => {
             layers: map.layers.map(l => ({ ...l, revealWhen: { flag: 'never' } })),
         };
         const r = draw('found', NONE, null, withheld);
+        await settle();
+        expect(text(r)).not.toContain(LINE);
+    });
+
+    it('does not say it while a cell the floor never holds back is drawn', async () => {
+        svg = SVG(['a', 'b', 'corridor']);
+        const r = draw('found', NONE, pos(0, 12, 0), twoFloors());
+        await settle();
+        const f1 = [...r.container.querySelectorAll('button')].find(b => b.textContent === 'f1');
+        act(() => f1?.click());
         await settle();
         expect(text(r)).not.toContain(LINE);
     });

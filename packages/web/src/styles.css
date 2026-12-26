@@ -3090,10 +3090,12 @@ select {
     color: var(--muted);
 }
 
-/* MAP-377: over the top of the map stage, out of the way of taps */
+/* MAP-377: over the top of the map stage, out of the way of taps, under the top bar (floors,
+ * tools and the place caption, which is centred there): one bar row down, the bar's own offset
+ * as it has it. A bar that wraps to a second row on a narrow screen still covers the plate. */
 .map-floor-unvisited {
     position: absolute;
-    top: 8px;
+    top: calc(max(14px, env(safe-area-inset-top, 14px)) + 56px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 3;

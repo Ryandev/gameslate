@@ -937,7 +937,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   as before (MAP-351, MAP-352). _(#604, #608)_
 - **MAP-377** A floor the player has not been on says so. Where the shown floor holds cells back
   (MAP-19) and the level holds every one of them back (at "Only what I've found": nothing on it
-  found, so the grid is empty), and the player is not on it, the Map says "You haven't been on this
+  found, so the grid is empty: a cell the floor's `exploredWhen` doesn't name is always drawn, so
+  a floor whose drawing has one is not empty, and nor is one whose drawing isn't read), and the
+  player is not on it, the Map says "You haven't been on this
   floor yet." as a line over the grid. A floor with one cell found, the floor the player is on, a
   floor that holds no cells back, and every floor at "Everything" have no such line. With no state
   read, or no position (the floor the player is "on" is then a guess, and may be one the floor
