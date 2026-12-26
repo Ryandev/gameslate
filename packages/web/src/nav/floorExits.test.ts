@@ -343,3 +343,49 @@ describe('a door level on both sides (MAP-383, MAP-384)', () => {
         expect(dir(door('down'))).toBe('up');
     });
 });
+
+describe('a level way beside a stair, through the marks (MAP-383)', () => {
+    /* f1 has a ground area (10) and a gallery (30); f2 is one area at 10: the door from the ground
+     * to f2 is level, the stair from the gallery is not, and they stand a step apart on the screen */
+    const both = new NavMap({
+        f1: {
+            schemaVersion: 1,
+            areas: [square(10), square(30)],
+            links: [
+                via(10, { toLayer: 'f2', from: 0 }),
+                via(12, { toLayer: 'f2', from: 1, kind: 'door' }),
+            ],
+        },
+        f2: {
+            schemaVersion: 1,
+            areas: [square(10)],
+            links: [
+                via(10, { toLayer: 'f1', to: 0 }),
+                via(12, { toLayer: 'f1', to: 1, kind: 'door' }),
+            ],
+        },
+    });
+    /* ranges that are not nested: MAP-351 alone would say every way is "up" or "down" */
+    const layers = [
+        { id: 'f1', yRange: [0, 50] as [number, number] },
+        { id: 'f2', yRange: [60, 80] as [number, number] },
+    ];
+    const marks = (layerId: string) =>
+        floorExitsToMark({
+            nav: both,
+            layerId,
+            canPass: open,
+            drawn: ['f1', 'f2'],
+            layers,
+            toScreen: ([x, , z]) => [x, z],
+            routeChanges: [],
+        }).map(e => `${e.direction}@${e.at[0]}`);
+
+    it('MAP-383: a level way and a stair side by side stay two tags', () => {
+        expect(marks('f1')).toEqual(['level@10', 'up@12']);
+    });
+
+    it('MAP-383: the same pair seen from the other floor: the level way is level, the stair down', () => {
+        expect(marks('f2')).toEqual(['level@10', 'down@12']);
+    });
+});

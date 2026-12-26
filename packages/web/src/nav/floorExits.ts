@@ -110,7 +110,8 @@ export function directionByHeights<
     },
 >(way: T, floors: readonly Floor[]): T {
     if (way.direction === 'drop') return way;
-    /* MAP-383: the heights at the door itself beat the floors' ranges; MAP-384: none given, none made up */
+    /* MAP-383: the two areas' floor heights (what the nav data gives for each side, not a height at
+     * the door) beat the floors' ranges; MAP-384: none given, none made up */
     if (way.at && way.arrive && Math.abs(way.arrive[1] - way.at[1]) <= DOOR_LEVEL_TOLERANCE) {
         return { ...way, direction: 'level' };
     }

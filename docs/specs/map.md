@@ -954,14 +954,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   order was assumed lowest first and every arrow was reversed on Zelda's maps, which list highest
   first; the rule is the one the real maps bear out: Fire's 4F lies inside 2F/3F/5F, as do Forest
   and Woodfall's 1F)_
-- **MAP-383** A way whose two sides are at the same height at the door has no arrow (#629): where the
-  way's link gives the floor height at the door on both sides, those two are compared before the
-  floors' height ranges (MAP-351), and a difference of no more than 1 world unit (the heights are
-  floats read from level data; floors stand hundreds of units apart) is level, whatever the two
-  floors' ranges say. A difference over that keeps the arrow MAP-351 gives. A drop stays a drop.
-  _(Forest, B1-2F: five doors to 2F level on both sides, three tagged "down")_
-- **MAP-384** A way whose heights at the door aren't given takes MAP-351 as it did, from the floors'
-  ranges and the stair's own direction; nothing is made up in their place. _(#629)_
+- **MAP-383** A way whose two sides are level has no arrow (#629): the two heights the nav data
+  gives for a link, which are its two areas' own floor heights (`areas[i].floor`, one number for a
+  whole area: the data carries no height of the link itself), are compared before the floors'
+  height ranges (MAP-351), and a difference of no more than 1 world unit (the heights are floats read from level data) is
+  level, whatever the two floors' ranges say. A greater difference keeps the arrow MAP-351 gives. A drop
+  stays a drop. What it can't tell: an area that is a ramp or a stair has one floor number, so a
+  door at its low end and one at its high end read the same; the arrow there is the data's, as
+  coarse as the data. _(Forest, B1-2F: five doors to 2F level on both sides, three tagged "down")_
+- **MAP-384** A way whose two area heights aren't both given takes MAP-351 as it did, from the
+  floors' ranges and the stair's own direction; nothing is made up in their place, and nothing is
+  forced level when either floor is absent from the map's layers (the way then keeps the direction
+  it came with). _(#629)_
 - **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
   2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
   the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
