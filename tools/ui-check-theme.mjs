@@ -65,7 +65,7 @@ async function checkTextOnPages(page, game, expect) {
     await page.keyboard.press('Escape');
 }
 
-async function checkTextOnGold(page, game, where, expect) {
+export async function checkTextOnGold(page, game, where, expect) {
     const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
     for (
         let left = await closed.count(), n = 0;

@@ -1775,6 +1775,46 @@ select {
     display: none;
 }
 
+/* A boss's pin (MAP-364 to MAP-366): the enemies' red, larger than the rest, its name always shown. */
+.landmark-token.is-boss-ring {
+    width: 34px;
+    height: 34px;
+    border-width: 3px;
+    border-color: #c83e2b;
+    background: color-mix(in srgb, #c83e2b 24%, var(--surface));
+    color: #c83e2b;
+    box-shadow:
+        0 0 0 3px rgba(200, 62, 43, 0.22),
+        0 2px 5px rgba(24, 23, 21, 0.3);
+}
+
+.landmark-token.is-glyph.is-boss-ring {
+    width: 32px;
+    height: 32px;
+}
+
+.landmark-token.is-boss-ring svg {
+    width: 20px;
+    height: 20px;
+}
+
+.map-landmark.role-boss .landmark-tag {
+    font-weight: 700;
+    background: color-mix(in srgb, #c83e2b 18%, var(--surface));
+    border-color: color-mix(in srgb, #c83e2b 55%, var(--surface));
+    color: color-mix(in srgb, #c83e2b 55%, var(--ink));
+}
+
+/* the boss is live on the Map: its own marker names it, so the pin steps back, but its name goes
+ * only where the live names are drawn (the detail zoom, as for .kind-enemy above) */
+.map-stage.is-detail-zoom .map-landmark.is-boss-fought .landmark-tag {
+    display: none;
+}
+
+.map-landmark.is-boss-fought .landmark-token {
+    opacity: 0.4;
+}
+
 .token-facing-ring {
     position: absolute;
     inset: -4px;
