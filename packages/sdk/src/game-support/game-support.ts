@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { checkLimitationsSection } from './limitations.js';
 import { parseSupportYaml } from './yaml.js';
 import { supportShape } from './support-shape.js';
+import { markdownText } from './support-text.js';
 import type { GameCapability } from '../types.js';
 import type { GamePack } from '../pack/pack.js';
 import { checkIconsAgainstCode } from './icons.js';
@@ -355,7 +356,7 @@ export function renderSupportTable(
                 : s.map.status === 'puzzle_panel'
                   ? 'puzzle (n/a)'
                   : `_${s.map.status}_`;
-        return `| [${s.title}](${readmeRelPath}) | ${builds} | ${mapCol} | ${mapControlsCell(s.map)} | ${liveMapCell(s.map)} | ${pinsCell(s.map.pins)} | ${invMissionsCell(s.panels)} | ${refAiCell(s.panels)} |`;
+        return `| [${markdownText(s.title)}](${readmeRelPath}) | ${builds} | ${mapCol} | ${mapControlsCell(s.map)} | ${liveMapCell(s.map)} | ${pinsCell(s.map.pins)} | ${invMissionsCell(s.panels)} | ${refAiCell(s.panels)} |`;
     });
     return [...header, ...rows].join('\n');
 }

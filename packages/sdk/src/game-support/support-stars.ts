@@ -60,6 +60,8 @@ export interface SupportStars {
     missing: string[];
     /** each feature left out of the score, with the record's reason (the gap table lists them) */
     notInGame: { name: string; reason: string }[];
+    /** the score earns 5 stars but the record has no playthrough, so it stops at 4.5 */
+    needsPlaythrough: boolean;
 }
 
 /** The stars a score earns; `hasPlaythrough` lifts the 4.5 limit. */
@@ -113,11 +115,16 @@ function scorePercent(entries: readonly FeatureEntry[]): number {
 }
 
 /** The stars, the score, and what is missing, for a record. */
-export function supportStars(file: SupportFile): SupportStars {
+export function supportStars(file: SupportFile, today?: string): SupportStars {
     const entries = [...featureEntries(file), ...derivedEntries(file)];
     const percent = scorePercent(entries);
+    /* a playthrough dated after `today` is not one that happened (SUPPORT-13) */
+    const played =
+        file.playthrough !== undefined && (today === undefined || file.playthrough.date <= today);
+    const stars = starsForPercent(percent, played);
     return {
-        stars: starsForPercent(percent, file.playthrough !== undefined),
+        stars,
+        needsPlaythrough: !played && starsForPercent(percent, true) > stars,
         percent,
         missing: entries
             .filter(e => e.value !== 'yes' && e.value !== 'not_in_this_game')
@@ -133,5 +140,8 @@ export function supportStars(file: SupportFile): SupportStars {
 export function supportStarsText(result: SupportStars): string {
     const unit = result.stars === 1 ? 'star' : 'stars';
     const head = `${result.stars} ${unit}: ${Math.floor(result.percent)}%`;
-    return result.missing.length === 0 ? head : `${head}. Not yet: ${result.missing.join(', ')}`;
+    const capped = result.needsPlaythrough ? `${head} (needs a playthrough for 5)` : head;
+    return result.missing.length === 0
+        ? capped
+        : `${capped}. Not yet: ${result.missing.join(', ')}`;
 }

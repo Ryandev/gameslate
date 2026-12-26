@@ -25,7 +25,8 @@ as proposed, pictures field empty". Part B (what the website and the app draw fr
   name or password, and one whose path ends in a game or archive file (`.zip`, `.rom`, `.iso`,
   `.7z`, `.z64`, `.nes`, `.sfc`, `.bin` and the like, in any case) is refused.
 - **SUPPORT-07** The record has a `pictures` field (file name, which tab, caption, text alternative)
-  and it is empty: no screenshot of a commercial game is committed anywhere.
+  and it is empty: no screenshot of a commercial game is committed anywhere, so the check refuses
+  any element in it.
 - **SUPPORT-08** The README's support table is generated from the record: a game's README carries a
   block between `<!-- gameslate:game-support:start -->` and `<!-- gameslate:game-support:end -->`
   made from its file, the check fails when it is out of date, and `--write` rewrites it. The top
@@ -33,7 +34,10 @@ as proposed, pictures field empty". Part B (what the website and the app draw fr
 - **SUPPORT-09** `gameslate-plugin move-support <gamesDir>` moves a README's YAML into the game's
   `support.json` (each true feature `yes`, each false one `not_yet`: it can't know `not_in_this_game`),
   takes the YAML off the README and puts the generated block in its place. Run again it changes
-  nothing, and it never overwrites a `support.json` that exists.
+  nothing, and it never overwrites a `support.json` that exists (the file is created, not
+  replaced, so nothing can race it). It writes the record first and takes it away again if the
+  README cannot be written, so a failure leaves the repo as it was. A README with no YAML and no
+  record is reported as skipped, and a game whose YAML names another id than its folder is refused.
 - **SUPPORT-10** A new plugin repo starts with `plugin/support.json` and no YAML on its README, and
   its own `support` check passes.
 
@@ -50,12 +54,30 @@ typed in". One sdk function, `supportStars`, serves the site, the README table a
   at 45%, 2 at 34%, 1.5 at 23%, 1 at 12%, 0.5 for anything above 0, else 0. A score exactly at a
   cut-off earns it; just under does not. The weights and cut-offs are named constants in one module.
 - **SUPPORT-13** A game gets 5 stars only with a `playthrough` in its record (a real date, a full
-  playthrough by a person). Without one a game stops at 4.5 whatever its score.
+  playthrough by a person, dated 2020-01-01 or later). Without one a game stops at 4.5 whatever its
+  score. A playthrough dated after today does not count and the check names it: today is given to
+  the function, never read inside the record's schema.
 - **SUPPORT-14** Every `not_in_this_game` needs a few words of reason in the record's
   `notInGameReasons`, keyed by the feature's path (`map.controls.tilt3d`); a record with one missing,
   or a reason for a feature that isn't `not_in_this_game`, is refused.
 - **SUPPORT-15** `supportStars` returns the stars, the percent, the features that are not `yes` by
   name, and each `not_in_this_game` with its reason. The popup reads "4.5 stars: 91%. Not yet: 3D
-  tilt, ..." and shows a percent that never reaches a cut-off the stars did not (rounded down).
+  tilt, ..." and shows a percent that never reaches a cut-off the stars did not (rounded down). A game held at 4.5 only by having no playthrough says so: "4.5 stars: 97% (needs a
+  playthrough for 5)".
 - **SUPPORT-16** A game's README block carries its stars line and lists what is not in the game
   with the reason, made from the same function.
+- **SUPPORT-17** Free text in a record is written into the README's block by one escape: white space
+  and line breaks collapse to a space, and backslash, `|`, `[`, `]`, `<`, `>` and the backtick each
+  get a backslash (the backslash first), in a table cell, the "Not in this game" line, a link's
+  label and the game's name in the table, so no text starts a cell, heading, link or tag of its own.
+- **SUPPORT-18** No text field holds the block's markers (anything with `gameslate:game-support`),
+  so the block can always be found and replaced whole.
+- **SUPPORT-19** Every text field has a cap, named in `support-text.ts`: 120 characters for names,
+  labels, versions, what it runs in and vitals, 400 for a reason.
+- **SUPPORT-20** A link is written from its parsed address. The raw address holds no white space,
+  control character, quote, bracket, `<`, `>`, backtick or backslash; its path, decoded (`%2E`),
+  without a trailing `/` or `;params`, never ends in a game or archive extension (a bad escape is
+  refused); the host has a dot, none at its end, and does not end in `.local`, `.internal` or
+  `.localhost`.
+- **SUPPORT-21** A game id is a folder name: no `/`, `\`, `..` or leading dot, in the record and
+  where the check or `move-support` looks a game up.

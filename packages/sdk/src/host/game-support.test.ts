@@ -211,3 +211,60 @@ describe('a game read from its support.json', () => {
         expect(entries.map(e => e.gameId)).toEqual(['sample-game']);
     });
 });
+
+describe('SUPPORT-21: a game id is a folder name', () => {
+    it('refuses an id that is a path, and reads nothing outside the games folder', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-support-'));
+        dirs.push(dir);
+        fs.mkdirSync(path.join(dir, 'plugin'), { recursive: true });
+        fs.mkdirSync(path.join(dir, 'x'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'x/README.md'), SAMPLE_README);
+        fs.writeFileSync(
+            path.join(dir, 'README.md'),
+            `${SUPPORT_TABLE_START}\n${SUPPORT_TABLE_END}\n`,
+        );
+        for (const id of ['../x', 'a/b', 'a\\b', '..', '.hidden']) {
+            const result = verifyOrWriteSupportDocs({
+                gamesDir: path.join(dir, 'plugin'),
+                topReadmePath: path.join(dir, 'README.md'),
+                expectedGameIds: [id],
+                write: true,
+            });
+            expect(result.problems, id).toEqual([
+                `${id}: not a plain folder name (no /, \\ or .., no leading dot)`,
+            ]);
+            expect(result.entries, id).toEqual([]);
+        }
+        expect(fs.readFileSync(path.join(dir, 'x/README.md'), 'utf8')).toBe(SAMPLE_README);
+    });
+
+    it('SUPPORT-13: a playthrough dated after today is a problem of the check', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-support-'));
+        dirs.push(dir);
+        const file = {
+            ...fileFromSupport(GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML))),
+            playthrough: { date: '2026-12-30' },
+        };
+        fs.mkdirSync(path.join(dir, 'plugin/sample-game'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'plugin/sample-game/support.json'), JSON.stringify(file));
+        fs.writeFileSync(
+            path.join(dir, 'plugin/sample-game/README.md'),
+            insertGameSupportBlock(SAMPLE_BODY, file, '2026-12-30'),
+        );
+        fs.writeFileSync(
+            path.join(dir, 'README.md'),
+            `${SUPPORT_TABLE_START}\n${SUPPORT_TABLE_END}\n`,
+        );
+        const check = (today: string) =>
+            verifyOrWriteSupportDocs({
+                gamesDir: path.join(dir, 'plugin'),
+                topReadmePath: path.join(dir, 'README.md'),
+                write: true,
+                today,
+            }).problems.filter(p => p.includes('future'));
+        expect(check('2026-12-30')).toEqual([]);
+        expect(check('2026-12-26')).toEqual([
+            'plugin/sample-game/support.json: playthrough.date 2026-12-30 is in the future (today is 2026-12-26)',
+        ]);
+    });
+});

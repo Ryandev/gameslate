@@ -2,18 +2,18 @@ import { guard } from '../guard.js';
 import { renderSupportTable } from './game-support.js';
 import { supportFromFile, type SupportFile } from './support-file.js';
 import { supportStars, supportStarsText } from './support-stars.js';
+import { GAME_SUPPORT_END, GAME_SUPPORT_START, markdownText } from './support-text.js';
 
 /*
  * What a game's README shows of its `support.json`: a block between two markers, generated, so
  * the README and the record can't say different things (docs/specs/game-support.md, SUPPORT-08).
  */
 
-export const GAME_SUPPORT_START = '<!-- gameslate:game-support:start -->';
-export const GAME_SUPPORT_END = '<!-- gameslate:game-support:end -->';
+export { GAME_SUPPORT_END, GAME_SUPPORT_START };
 
 const SYSTEM_LABEL = { linux: 'Linux', windows: 'Windows' } as const;
 
-const cell = (text: string): string => text.replaceAll('|', '\\|');
+const cell = markdownText;
 
 function testedLines(file: SupportFile): string[] {
     if (!file.tested || file.tested.length === 0) return [];
@@ -32,27 +32,32 @@ function testedLines(file: SupportFile): string[] {
 
 function linkLines(file: SupportFile): string[] {
     if (file.links.length === 0) return [];
-    return ['', '**Links**', '', ...file.links.map(l => `- [${l.label}](${l.url})`)];
+    return [
+        '',
+        '**Links**',
+        '',
+        ...file.links.map(l => `- [${markdownText(l.label)}](${new URL(l.url).href})`),
+    ];
 }
 
-function starsLines(file: SupportFile): string[] {
-    const stars = supportStars(file);
+function starsLines(file: SupportFile, today?: string): string[] {
+    const stars = supportStars(file, today);
     const lines = ['', `**${supportStarsText(stars)}**`];
     if (stars.notInGame.length > 0) {
-        const list = stars.notInGame.map(n => `${n.name} (${n.reason})`).join('; ');
+        const list = stars.notInGame.map(n => `${n.name} (${markdownText(n.reason)})`).join('; ');
         lines.push('', `Not in this game: ${list}`);
     }
     return lines;
 }
 
 /** The generated block, markers included: the game's table row, its stars, what was tested, the links. */
-export function renderGameSupportBlock(file: SupportFile): string {
+export function renderGameSupportBlock(file: SupportFile, today?: string): string {
     const support = { ...supportFromFile(file), title: file.displayName ?? file.title };
     return [
         GAME_SUPPORT_START,
         '',
         renderSupportTable([{ support, readmeRelPath: 'README.md' }]),
-        ...starsLines(file),
+        ...starsLines(file, today),
         ...testedLines(file),
         ...linkLines(file),
         '',
@@ -67,16 +72,16 @@ const markerRange = (readme: string): { start: number; end: number } | undefined
 };
 
 /** Replaces the block between its markers; a README without them is refused. */
-export function spliceGameSupportBlock(readme: string, file: SupportFile): string {
+export function spliceGameSupportBlock(readme: string, file: SupportFile, today?: string): string {
     const range = markerRange(readme);
     guard(range, `README is missing ${GAME_SUPPORT_START} ... ${GAME_SUPPORT_END} markers`);
-    return `${readme.slice(0, range.start)}${renderGameSupportBlock(file)}${readme.slice(range.end)}`;
+    return `${readme.slice(0, range.start)}${renderGameSupportBlock(file, today)}${readme.slice(range.end)}`;
 }
 
 /** The block in place when the README has its markers, else added under the README's title. */
-export function insertGameSupportBlock(readme: string, file: SupportFile): string {
-    if (markerRange(readme)) return spliceGameSupportBlock(readme, file);
-    const block = renderGameSupportBlock(file);
+export function insertGameSupportBlock(readme: string, file: SupportFile, today?: string): string {
+    if (markerRange(readme)) return spliceGameSupportBlock(readme, file, today);
+    const block = renderGameSupportBlock(file, today);
     const title = /^# .*(?:\r?\n|$)/m.exec(readme);
     if (!title) return `${block}\n\n${readme}`;
     const head = readme.slice(0, title.index + title[0].length);
@@ -89,7 +94,11 @@ export function splitSupportFrontmatter(readme: string): {
     yaml: string | undefined;
     body: string;
 } {
-    const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n(?:\r?\n)*([\s\S]*)$/.exec(readme);
+    /* the closing `---` is a line of its own: after an empty YAML, or the last line of the file */
+    const match =
+        /^---\r?\n(?:---(?:\r?\n|$)|([\s\S]*?)\r?\n---(?:\r?\n|$))(?:\r?\n)*([\s\S]*)$/.exec(
+            readme,
+        );
     if (!match) return { yaml: undefined, body: readme };
     return { yaml: match[1] ?? '', body: match[2] ?? '' };
 }

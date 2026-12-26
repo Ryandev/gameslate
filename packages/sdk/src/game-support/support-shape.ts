@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSafeGameId, NAME_MAX_CHARS, textField } from './support-text.js';
 
 /*
  * The shape of a game's support record, once, with the type of each feature flag left to the
@@ -21,15 +22,20 @@ export const SUPPORT_VERIFICATIONS = [
 export const SupportVerificationSchema = z.enum(SUPPORT_VERIFICATIONS);
 
 export const SupportBuildSchema = z.object({
-    id: z.string().min(1),
-    label: z.string().min(1),
+    id: textField(NAME_MAX_CHARS).refine(
+        id => !/[`\n\r]/.test(id),
+        'must be one line without backticks',
+    ),
+    label: textField(NAME_MAX_CHARS),
     verification: SupportVerificationSchema,
 });
 
 export function supportShape<Flag extends z.ZodTypeAny>(flag: Flag) {
     return z.object({
-        gameId: z.string().min(1),
-        title: z.string().min(1),
+        gameId: z
+            .string()
+            .refine(isSafeGameId, 'must be a plain folder name: no /, \\ or .., no leading dot'),
+        title: textField(NAME_MAX_CHARS),
         builds: z.array(SupportBuildSchema).min(1),
         map: z.object({
             status: z.enum(['done', 'partial', 'puzzle_panel', 'open']),
@@ -63,7 +69,7 @@ export function supportShape<Flag extends z.ZodTypeAny>(flag: Flag) {
             }),
         }),
         panels: z.object({
-            vitals: z.array(z.string().min(1)),
+            vitals: z.array(textField(NAME_MAX_CHARS)),
             inventory: z.object({
                 items: z.enum(['full', 'partial', 'none']),
                 equipment: flag,
@@ -73,7 +79,7 @@ export function supportShape<Flag extends z.ZodTypeAny>(flag: Flag) {
                 icons: z.enum(['extracted_hd', 'rom', 'glyphs', 'none']),
             }),
             missions: z.object({ main: flag, side: flag, collectibles: flag }),
-            reference: z.array(z.string().min(1)),
+            reference: z.array(textField(NAME_MAX_CHARS)),
             timelines: flag,
             ai: z.object({
                 stateFacts: flag,

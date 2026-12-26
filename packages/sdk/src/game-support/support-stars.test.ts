@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GameSupportSchema } from './game-support.js';
-import { fileFromSupport, parseSupportFile, type SupportFile } from './support-file.js';
+import {
+    checkSupportFileExtras,
+    fileFromSupport,
+    parseSupportFile,
+    type SupportFile,
+} from './support-file.js';
 import {
     GROUP_WEIGHT_PERCENT,
     STAR_CUTOFFS_PERCENT,
@@ -195,6 +200,23 @@ describe('the stars: the playthrough limit', () => {
         expect(supportStars(perfect({ playthrough: { date: '2026-12-20' } })).stars).toBe(5);
     });
 
+    it('SUPPORT-13: a playthrough dated after today does not lift the limit, and is a problem', () => {
+        const future = perfect({ playthrough: { date: '2026-12-30' } });
+        expect(supportStars(future, '2026-12-30').stars).toBe(5);
+        const early = supportStars(future, '2026-12-26');
+        expect(early.stars).toBe(4.5);
+        expect(early.needsPlaythrough).toBe(true);
+        expect(checkSupportFileExtras(future, '2026-12-26')).toEqual([
+            'playthrough.date 2026-12-30 is in the future (today is 2026-12-26)',
+        ]);
+        expect(checkSupportFileExtras(future, '2026-12-30')).toEqual([]);
+    });
+
+    it('SUPPORT-13: a playthrough is not dated before 2020-01-01', () => {
+        expect(() => perfect({ playthrough: { date: '2019-12-31' } })).toThrow(/playthrough/);
+        expect(supportStars(perfect({ playthrough: { date: '2020-01-01' } })).stars).toBe(5);
+    });
+
     it('SUPPORT-13: a playthrough has a real date', () => {
         for (const date of ['yesterday', '2026-13-01', '2026-02-30', '']) {
             expect(() => perfect({ playthrough: { date } }), date).toThrow(/playthrough/);
@@ -258,14 +280,27 @@ describe('what the stars say', () => {
                 percent: 91.4,
                 missing: ['3D tilt', 'Fog of war'],
                 notInGame: [],
+                needsPlaythrough: false,
             }),
         ).toBe('4.5 stars: 91%. Not yet: 3D tilt, Fog of war');
-        expect(supportStarsText({ stars: 5, percent: 100, missing: [], notInGame: [] })).toBe(
-            '5 stars: 100%',
-        );
-        expect(supportStarsText({ stars: 1, percent: 12, missing: ['Map'], notInGame: [] })).toBe(
-            '1 star: 12%. Not yet: Map',
-        );
+        expect(
+            supportStarsText({
+                stars: 5,
+                percent: 100,
+                missing: [],
+                notInGame: [],
+                needsPlaythrough: false,
+            }),
+        ).toBe('5 stars: 100%');
+        expect(
+            supportStarsText({
+                stars: 1,
+                percent: 12,
+                missing: ['Map'],
+                notInGame: [],
+                needsPlaythrough: false,
+            }),
+        ).toBe('1 star: 12%. Not yet: Map');
     });
 
     it('SUPPORT-15: the percent shown never reaches a cut-off the stars did not (rounded down)', () => {
@@ -274,6 +309,7 @@ describe('what the stars say', () => {
             percent: 87.9,
             missing: [],
             notInGame: [],
+            needsPlaythrough: false,
         });
         expect(text).toBe('4 stars: 87%');
     });

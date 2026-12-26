@@ -254,14 +254,12 @@ describe('pictures', () => {
         expect(parseSupportFile(text(sample())).pictures).toEqual([]);
     });
 
-    it('SUPPORT-07: names a picture by file, tab, caption and text alternative, all required', () => {
-        const parsed = parseSupportFile(text({ ...sample(), pictures: [picture] }));
-        expect(parsed.pictures).toEqual([picture]);
-        for (const key of ['file', 'tab', 'caption', 'alt']) {
-            const { [key]: _gone, ...rest } = picture as Record<string, string>;
-            expect(() => parseSupportFile(text({ ...sample(), pictures: [rest] })), key).toThrow(
-                new RegExp(`pictures\\.0\\.${key}`),
-            );
-        }
+    it('SUPPORT-07: refuses any picture: the field stays empty', () => {
+        expect(() => parseSupportFile(text({ ...sample(), pictures: [picture] }))).toThrow(
+            /pictures\.0/,
+        );
+        expect(parseSupportFile(text({ ...sample(), pictures: [] })).pictures).toEqual([]);
+        const { pictures: _none, ...without } = sample();
+        expect(parseSupportFile(text(without)).pictures).toEqual([]);
     });
 });

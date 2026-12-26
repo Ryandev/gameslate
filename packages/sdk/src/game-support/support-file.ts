@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { GameSupportSchema, type GameSupport } from './game-support.js';
 import { FEATURE_VALUES, featureEntries } from './support-features.js';
 import { supportShape, SupportVerificationSchema } from './support-shape.js';
+import { NAME_MAX_CHARS, REASON_MAX_CHARS, textField } from './support-text.js';
 
 /*
  * A game's support record as `plugin/<game>/support.json` (docs/specs/game-support.md): the same
@@ -31,10 +32,19 @@ const realDay = (text: string): boolean => {
     );
 };
 
+/** GameSlate had no player before this day, so no playthrough is dated earlier. */
+export const FIRST_PLAYTHROUGH_DAY = '2020-01-01';
+
 const PlaythroughSchema = z
     .object({
         /** the day a person finished the game with GameSlate beside them (YYYY-MM-DD) */
-        date: z.string().refine(realDay, 'must be a real day written YYYY-MM-DD'),
+        date: z
+            .string()
+            .refine(realDay, 'must be a real day written YYYY-MM-DD')
+            .refine(
+                day => day >= FIRST_PLAYTHROUGH_DAY,
+                `must not be before ${FIRST_PLAYTHROUGH_DAY}`,
+            ),
     })
     .strict();
 
@@ -68,8 +78,35 @@ const GAME_FILE_EXTENSIONS = [
     '.appimage',
 ] as const;
 
+/* names that only mean a machine or a network of the reader's own */
+const PRIVATE_HOST_SUFFIXES = ['.local', '.internal', '.localhost'] as const;
+
+/* what a download of the link would be called: the path decoded (a %2E is a dot), each segment
+ * without its `;params`, no trailing slash, lower case; undefined for a bad escape */
+function filePath(pathname: string): string | undefined {
+    let decoded = pathname;
+    try {
+        /* twice: a double-encoded dot is still a dot */
+        for (let pass = 0; pass < 2; pass++) decoded = decodeURIComponent(decoded);
+    } catch {
+        /* Recovered: a bad escape is refused as the link's own problem */
+        return undefined;
+    }
+    return decoded
+        .split('/')
+        .map(segment => segment.split(';')[0] ?? '')
+        .join('/')
+        .replace(/\/+$/, '')
+        .toLowerCase();
+}
+
 /* undefined when the link may be shown, else what is wrong with it */
 function linkProblem(raw: string): string | undefined {
+    /* what could end a Markdown link early or start something else in it; the address is also
+     * written from the parsed URL, which would drop a line break or tab silently */
+    if (/[\s\p{Cc}()<>"'`\\]/u.test(raw)) {
+        return 'must not hold a space, a line break, a quote, a bracket or a backslash';
+    }
     if (!/^https:\/\/[^/\s]/.test(raw)) return 'must be an https address with a host';
     let url: URL;
     try {
@@ -82,12 +119,15 @@ function linkProblem(raw: string): string | undefined {
     /* a public page has a name with a dot: not localhost, a bare machine name or an address */
     if (
         !url.hostname.includes('.') ||
+        url.hostname.endsWith('.') ||
+        PRIVATE_HOST_SUFFIXES.some(suffix => url.hostname.endsWith(suffix)) ||
         /^[\d.]+$/.test(url.hostname) ||
         url.hostname.includes(':')
     ) {
         return 'must be a public web page, not a machine or an address';
     }
-    const path = url.pathname.toLowerCase();
+    const path = filePath(url.pathname);
+    if (path === undefined) return 'has a bad escape in its path';
     const extension = GAME_FILE_EXTENSIONS.find(e => path.endsWith(e));
     return extension === undefined
         ? undefined
@@ -95,7 +135,7 @@ function linkProblem(raw: string): string | undefined {
 }
 
 export const SupportLinkSchema = z.object({
-    label: z.string().min(1),
+    label: textField(NAME_MAX_CHARS),
     /** the official page of the port or the emulator */
     url: z.string().superRefine((url, ctx) => {
         const problem = linkProblem(url);
@@ -105,10 +145,10 @@ export const SupportLinkSchema = z.object({
 
 const TestedRowSchema = z
     .object({
-        version: z.string().min(1),
+        version: textField(NAME_MAX_CHARS),
         system: z.enum(['linux', 'windows']),
         /** what the game runs in: RetroArch and its core, RPCS3… */
-        runsIn: z.string().min(1),
+        runsIn: textField(NAME_MAX_CHARS),
         how: SupportVerificationSchema,
         testedBy: z.enum(['human', 'AI']),
     })
@@ -140,18 +180,16 @@ const TestedSchema = z.array(TestedRowSchema).superRefine((rows, ctx) => {
     });
 });
 
-/* the field exists and stays empty: no screenshot of a commercial game is committed anywhere */
-const PictureSchema = z.object({
-    file: z.string().min(1),
-    tab: z.string().min(1),
-    caption: z.string().min(1),
-    alt: z.string().min(1),
-});
+/* the field exists and stays empty: no screenshot of a commercial game is committed anywhere, so
+ * not one element is read (SUPPORT-07) */
+const PicturesSchema = z.array(
+    z.never({ message: 'must stay empty: no picture of a game is committed' }),
+);
 
 export const SupportFileSchema = supportShape(FeatureSchema)
     .extend({
         /** what to call the game on a page (Ship of Harkinian, not Ocarina of Time) */
-        displayName: z.string().min(1).optional(),
+        displayName: textField(NAME_MAX_CHARS).optional(),
         links: z.array(SupportLinkSchema).default([]),
         /* absent: not recorded yet, never read as "no" */
         mapType: z
@@ -159,9 +197,9 @@ export const SupportFileSchema = supportShape(FeatureSchema)
             .optional(),
         fogOfWar: FeatureSchema.optional(),
         tested: TestedSchema.optional(),
-        pictures: z.array(PictureSchema).default([]),
+        pictures: PicturesSchema.default([]),
         /** why each `not_in_this_game` is so, by the feature's path (`map.controls.tilt3d`) */
-        notInGameReasons: z.record(z.string(), z.string()).default({}),
+        notInGameReasons: z.record(z.string(), textField(REASON_MAX_CHARS)).default({}),
         /** absent: nobody has played it through, and the stars stop at 4.5 */
         playthrough: PlaythroughSchema.optional(),
     })
@@ -277,8 +315,13 @@ export function supportScore(file: SupportFile): {
 }
 
 /** What the record says that must agree with the rest of the record (the code check's partner). */
-export function checkSupportFileExtras(file: SupportFile): string[] {
+export function checkSupportFileExtras(file: SupportFile, today?: string): string[] {
     const problems: string[] = [];
+    if (today !== undefined && file.playthrough !== undefined && file.playthrough.date > today) {
+        problems.push(
+            `playthrough.date ${file.playthrough.date} is in the future (today is ${today})`,
+        );
+    }
     if (file.mapType?.tilt3d === 'yes' && file.map.geometry !== '3d_mesh') {
         problems.push(
             `mapType.tilt3d is "yes" but map.geometry is "${file.map.geometry}", not "3d_mesh"`,

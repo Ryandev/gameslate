@@ -9,20 +9,13 @@ import { buildPlugin } from '../../build/build-plugin.mjs';
 import { initPlugin } from '../../build/init-plugin.mjs';
 import { decide, parseAllowlist } from '../../template/tools/audit-deps.mjs';
 import { CORE_COPIES } from '../../../../tools/plugin-core-copies.mjs';
-import {
-    Bytes,
-    checkCatalogue,
-    parseSupportFile,
-    PluginManifestSchema,
-    SDK_API,
-} from '../index.js';
+import { Bytes, checkCatalogue, PluginManifestSchema, SDK_API } from '../index.js';
 import {
     checkPluginSupport,
     inspectPlugin,
     loadQuickJs,
     readPluginManifest,
     validatePlugin,
-    verifyOrWriteSupportDocs,
 } from './index.js';
 import { roomyClock } from './testing/roomy-clock.js';
 
@@ -371,38 +364,6 @@ describe('the plugin template', { timeout: 30_000 }, () => {
             execFileSync('node', ['tools/lint-caps.mjs'], { cwd: dir, stdio: 'pipe' }),
         ).toThrow(/plugin: errors \d+ > cap 0|plugin: warnings \d+ > cap 0/);
     }, 120_000);
-
-    it('SUPPORT-10: starts a plugin with its support record in a file, and no YAML on its README', () => {
-        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'rec-plugin');
-        initPlugin({
-            dir,
-            id: 'rec',
-            name: 'Rec',
-            sdkApi: SDK_API,
-            sdkVersion: '9.9.9',
-            coreVersion: '2.3.0',
-        });
-        const file = parseSupportFile(
-            fs.readFileSync(path.join(dir, 'plugin/support.json'), 'utf8'),
-        );
-        expect(file.gameId).toBe('rec-game');
-        expect(file.displayName).toBe('Rec');
-        /* SUPPORT-07: a scaffold carries no picture, and no link to a game */
-        expect(file.pictures).toEqual([]);
-        expect(file.links).toEqual([]);
-        const readme = fs.readFileSync(path.join(dir, 'plugin/README.md'), 'utf8');
-        expect(readme.startsWith('---')).toBe(false);
-        expect(readme).not.toContain('gameId:');
-        expect(readme).toContain('<!-- gameslate:game-support:start -->');
-        expect(readme).toContain('[Rec](README.md)');
-        /* and its own check passes as it stands: the record, the README and the top table agree */
-        expect(
-            verifyOrWriteSupportDocs({
-                gamesDir: path.join(dir, 'plugin'),
-                topReadmePath: path.join(dir, 'README.md'),
-            }),
-        ).toMatchObject({ problems: [], reads: ['rec-game: read plugin/support.json'] });
-    });
 
     it('refuses a bad id or a folder that is not empty', () => {
         const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-'));

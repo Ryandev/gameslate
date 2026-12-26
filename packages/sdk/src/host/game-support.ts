@@ -20,6 +20,7 @@ import {
     spliceGameSupportBlock,
     splitSupportFrontmatter,
 } from '../game-support/support-render.js';
+import { isSafeGameId } from '../game-support/support-text.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { readRegistryManifest } from './plugin-registry.js';
@@ -43,6 +44,9 @@ export interface VerifySupportOptions {
     expectedGameIds?: readonly string[];
     /** Optional code contexts keyed by gameId to cross-check frontmatter against live code. */
     codeByGame?: ReadonlyMap<string, SupportCodeContext>;
+    /** Today as YYYY-MM-DD, for a playthrough dated in the future (SUPPORT-13); the day the
+     * command runs when not given. */
+    today?: string;
     /** When true, writes the updated table to `topReadmePath` instead of failing if out of date. */
     write?: boolean;
 }
@@ -62,6 +66,8 @@ function locate(
     name: string,
     singleFallback: boolean,
 ): string | null {
+    /* an id is a folder name: never a way out of gamesDir (SUPPORT-21) */
+    if (!isSafeGameId(gameId)) return null;
     const sub = path.join(gamesDir, gameId, name);
     if (fs.existsSync(sub)) return sub;
     if (singleFallback) {
@@ -167,20 +173,26 @@ function checkReadmeBlock(
     place: Place,
     file: SupportFile,
     readme: string,
-    write: boolean,
+    when: { write: boolean; today: string },
 ): string | undefined {
     const rel = relTo(place.topDir, place.readmePath);
     if (!readme.includes(GAME_SUPPORT_START) || !readme.includes(GAME_SUPPORT_END)) {
         return `${rel}: missing ${GAME_SUPPORT_START} ... ${GAME_SUPPORT_END} markers (gameslate-plugin move-support adds the block)`;
     }
-    const next = spliceGameSupportBlock(readme, file);
+    const next = spliceGameSupportBlock(readme, file, when.today);
     if (next === readme) return undefined;
-    if (!write) return `${rel}: support block is out of date (rerun with --write to regenerate)`;
+    if (!when.write)
+        return `${rel}: support block is out of date (rerun with --write to regenerate)`;
     fs.writeFileSync(place.readmePath, next);
     return undefined;
 }
 
-function loadFromRecord(place: Place, recordPath: string, write: boolean): LoadedOne {
+function loadFromRecord(
+    place: Place,
+    recordPath: string,
+    write: boolean,
+    today: string,
+): LoadedOne {
     const { gameId, readmePath, topDir, ctx } = place;
     const recordRel = relTo(topDir, recordPath);
     const readmeRel = relTo(topDir, readmePath);
@@ -202,11 +214,11 @@ function loadFromRecord(place: Place, recordPath: string, write: boolean): Loade
     const support = supportFromFile(file);
     for (const p of [
         ...(ctx ? checkSupportAgainstCode(support, ctx) : []),
-        ...checkSupportFileExtras(file),
+        ...checkSupportFileExtras(file, today),
     ]) {
         problems.push(`${recordRel}: ${p}`);
     }
-    const blockProblem = checkReadmeBlock(place, file, readme, write);
+    const blockProblem = checkReadmeBlock(place, file, readme, { write, today });
     if (blockProblem !== undefined) problems.push(blockProblem);
     const read =
         yaml === undefined
@@ -258,7 +270,12 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
     const problems: string[] = [];
     const reads: string[] = [];
 
+    const today = opts.today ?? new Date().toISOString().slice(0, 10);
     for (const gameId of gameIds) {
+        if (!isSafeGameId(gameId)) {
+            problems.push(`${gameId}: not a plain folder name (no /, \\ or .., no leading dot)`);
+            continue;
+        }
         const readmePath = locate(opts.gamesDir, gameId, 'README.md', singleFallback);
         if (!readmePath) {
             problems.push(`${gameId}: missing README.md in ${path.join(opts.gamesDir, gameId)}`);
@@ -268,7 +285,7 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
         const recordPath = locate(opts.gamesDir, gameId, SUPPORT_FILE, singleFallback);
         /* the file wins when both exist: the README's YAML is then only left over */
         const loaded = recordPath
-            ? loadFromRecord(place, recordPath, Boolean(opts.write))
+            ? loadFromRecord(place, recordPath, Boolean(opts.write), today)
             : loadFromReadmeYaml(place);
         problems.push(...loaded.problems);
         reads.push(loaded.read);
