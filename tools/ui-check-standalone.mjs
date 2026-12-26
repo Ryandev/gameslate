@@ -13,6 +13,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const STANDALONE_CHECKS = ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs'];
 
+/** A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)` at its top level), not a library. */
+export const runsItself = source => /^(?:await |void )?main\(\)(?:\.catch\(|;?\s*$)/m.test(source);
+
 /** Runs each listed script; returns one failure line for each that did not exit 0. */
 export function runStandaloneChecks(checks = STANDALONE_CHECKS) {
     const failures = [];

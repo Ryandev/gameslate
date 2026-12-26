@@ -2,13 +2,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { drawn } from '../tools/ui-check-map-bars-entry.mjs';
-import { STANDALONE_CHECKS } from '../tools/ui-check-standalone.mjs';
+import { STANDALONE_CHECKS, runsItself } from '../tools/ui-check-standalone.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
 const read = (f: string) => fs.readFileSync(path.join(TOOLS, f), 'utf8');
 
-/** A check script that runs itself on load (`await main();` at its top level), not a library. */
-const runsItself = (source: string) => /^await main\(\);?\s*$/m.test(source);
+describe('which scripts run themselves (DEMO-59)', () => {
+    it.each([
+        ['await main();', true],
+        ['void main();', true],
+        ['main();', true],
+        ['main().catch(e => { process.exitCode = 1; });', true],
+        ['await main()', true],
+        ['  await main();', false],
+        ['// await main();', false],
+        ['export async function main() {}', false],
+        ['const x = domain();', false],
+    ])('DEMO-59: %s -> %s', (source, expected) => {
+        expect(runsItself(source)).toBe(expected);
+    });
+});
 
 describe('the checks that are a script of their own (DEMO-58)', () => {
     it('DEMO-58: every such ui-check script is in the list ui:demo runs', () => {
