@@ -1,0 +1,1 @@
+- **NEXT** (SETTINGS-147, #707): `minSdkProblemOfRaw` reads a manifest's `minSdk` before its schema is parsed, and `readPluginManifest` and the core's install use it, so a plugin made for a newer GameSlate is refused with "This plugin needs a newer GameSlate" and not a schema error from a shape the older core can't read. `minSdkProblem`'s sentence is now that one.

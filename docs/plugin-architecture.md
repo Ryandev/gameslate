@@ -532,7 +532,8 @@ self-built or ad-hoc-signed binaries).
   key itself (the manifest schema is strict).
 - **`testedWith`** lists the core versions the plugin was tested against. Outside that range the
   core still installs and runs it, with a warning that it may not work ("not tested with this
-  version" in Settings → Plugins). **Decided (the maintainer, 2026-12-19): exact versions**, so
+  version" in Settings → Plugins, shown only where the player can update GameSlate to a listed
+  newer core: SETTINGS-150). **Decided (the maintainer, 2026-12-19): exact versions**, so
   a 2.4.2 entry doesn't cover 2.4.3. A plugin a tester build pins lists that build's version
   before the build is released. Why it came up: in the 2.4.2 tester build every plugin listed
   only 2.3.0, so Settings marked them all.

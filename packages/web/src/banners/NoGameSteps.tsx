@@ -1,0 +1,20 @@
+/**
+ * The page's body while no game is live (SHELL-57): the next steps, under the banner's message
+ * (SHELL-25), so the Map is never an empty page under one line. The last game's title is the
+ * pack's own text and is drawn as text.
+ */
+export function NoGameSteps({ lastPlayed }: { lastPlayed: string | null }) {
+    return (
+        <main className="fm-main no-game-steps">
+            <h2 className="no-game-steps-title">Nothing to show yet</h2>
+            <ol className="no-game-steps-list">
+                <li>
+                    On your PC, start a game through GameSlate
+                    {lastPlayed ? `, such as ${lastPlayed}` : ''}.
+                </li>
+                <li>Keep this page open: it switches to the game by itself.</li>
+                <li>The Map then shows where you are, with the other pages beside it.</li>
+            </ol>
+        </main>
+    );
+}

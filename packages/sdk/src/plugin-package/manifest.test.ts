@@ -9,6 +9,7 @@ import {
     BUILD_VERSION_SDK,
     FILES_SDK,
     GAME_CODE_SDK,
+    MAPS_SINCE_SDK,
     MIN_SDK_FLOOR,
     PluginManifestSchema,
 } from './manifest.js';
@@ -232,6 +233,25 @@ describe('the manifest', () => {
         expect(issues(manifest({ minSdk: BUILD_VERSION_SDK }, { builds }))).toEqual([]);
         /* a build with no label needs nothing of the sdk */
         expect(issues(manifest({}, { builds: [{ id: 'b', name: 'n' }] }))).toEqual([]);
+    });
+
+    it('SETTINGS-154: mapsSince is a plain version, not later than the plugin, with the sdk that reads it', () => {
+        expect(MAPS_SINCE_SDK).toBe('0.44.0');
+        const ok = { minSdk: MAPS_SINCE_SDK };
+        expect(issues(manifest(ok, { mapsSince: '0.9.0' }))).toEqual([]);
+        expect(issues(manifest(ok, { mapsSince: '1.0.0' }))).toEqual([]);
+        expect(issues(manifest(ok, { mapsSince: '1.0.1' }))).toEqual([
+            expect.stringContaining('later than the plugin'),
+        ]);
+        for (const bad of ['1.0', 'latest', '1.0.0-rc1', '<b>1.0.0</b>', '1.0.0\n'])
+            expect(issues(manifest(ok, { mapsSince: bad }))).toEqual([
+                expect.stringContaining('major.minor.patch'),
+            ]);
+        const needs = [expect.stringContaining(`needs minSdk ${MAPS_SINCE_SDK}`)];
+        expect(issues(manifest({}, { mapsSince: '0.9.0' }))).toEqual(needs);
+        expect(issues(manifest({ minSdk: '0.43.0' }, { mapsSince: '0.9.0' }))).toEqual(needs);
+        /* a game saying nothing of it needs nothing of the sdk */
+        expect(issues(manifest())).toEqual([]);
     });
 
     it.each([

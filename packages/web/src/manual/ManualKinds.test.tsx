@@ -87,7 +87,12 @@ const NOTES: ActorNotes = {
 
 function panel(
     level: SpoilerLevel,
-    over: { flags?: Record<string, boolean>; has?: string[]; icons?: boolean } = {},
+    over: {
+        flags?: Record<string, boolean>;
+        has?: string[];
+        icons?: boolean;
+        notes?: ActorNotes;
+    } = {},
     page?: string,
 ) {
     const gameState = state({ flags: over.flags ?? { tower: false }, inventory: over.has ?? [] });
@@ -107,7 +112,7 @@ function panel(
                     iconSrc: id => `/icons/${id}.png`,
                     itemLabel: id => (id === 'key' ? 'Brass Key' : 'The Lamp'),
                 })}
-                actorNotes={NOTES}
+                actorNotes={over.notes ?? NOTES}
                 actorPictureSrc={p => (p ? `/actors/${p}.png` : null)}
             />,
             scopeAt(level, { state: gameState }),
@@ -194,6 +199,15 @@ describe('the bestiary page (REFMAN-33)', () => {
         );
         expect(r.text()).not.toContain('Ghoul');
         expect(r.container.querySelector('.ref-page img[src*="ghoul"]')).toBeNull();
+    });
+
+    it('REFMAN-52: over maps built before the list, the page says to build them again', () => {
+        const r = panel('all', { flags, notes: { bat: { hp: 2 } } }, 'Enemies');
+        expect(r.container.querySelector('.ref-page-heading')?.textContent).toBe('Enemies');
+        expect(r.container.querySelector('.ref-page .empty-note')?.textContent).toMatch(
+            /Build the maps again from the cog/,
+        );
+        expect(open('all').container.querySelector('.ref-page .empty-note')).toBeNull();
     });
 
     it('REFMAN-16: the bestiary has no search box', () => {
