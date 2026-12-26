@@ -76,15 +76,17 @@ export function MapPinButton(props: {
     /** the glyph and ring when there's no token image */
     glyph?: { glyph: GlyphId; role: PinRole } | null;
     /** a boss pin whose boss is live on the Map: it steps back (MAP-366) */
-    fought?: boolean;
+    fought?: readonly string[];
 }) {
     const { lm, kind, tokenUrl, done, glyph } = props;
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
+    const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
     return (
         <button
             type="button"
-            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            data-fought-by={fought.by}
+            className={`map-landmark kind-${kind} ${fought.cls} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
@@ -109,6 +111,13 @@ export function MapPinButton(props: {
         </button>
     );
 }
+
+/* A boss pin whose boss is live: its class, and the live bosses of the fight, which the label
+ * placer reads to see whether any of them got a name (MAP-366). */
+const foughtLook = (by: readonly string[] | undefined) => ({
+    cls: by ? 'is-boss-fought' : '',
+    by: by?.join(' '),
+});
 
 const LIVE_ACTOR = {
     npc: { className: 'kind-npc is-live-npc', ring: 'is-npc-ring', title: 'Live NPC' },
@@ -154,6 +163,7 @@ export function LiveActorPin(props: {
                 type="button"
                 className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}`}
                 style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+                data-actor-id={actor.id}
                 title={`${actor.label} (${look.title})`}
                 onClick={e =>
                     openNearestPin(e, () =>

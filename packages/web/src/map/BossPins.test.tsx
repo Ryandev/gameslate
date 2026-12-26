@@ -30,7 +30,7 @@ const live = (over: Partial<PlacedActor> = {}): PlacedActor => ({
     ...over,
 });
 const rule = (selector: string) =>
-    new RegExp(`${selector.replace(/[.[\]]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+    new RegExp(`${selector.replace(/[.[\]()]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
 describe('MAP-364: a boss pin is drawn as a boss', () => {
     it('is a boss skull by its category, whatever glyph the category names', () => {
@@ -180,11 +180,13 @@ describe('MAP-366: a live boss and its pin say the name once', () => {
                 doneWord="Beaten"
                 onOpen={() => undefined}
                 glyph={{ glyph: 'enemy', role: 'boss' }}
-                fought
+                fought={['e1']}
             />,
         );
         expect(container.querySelector('.map-landmark.is-boss-fought')).not.toBeNull();
-        expect(rule('.map-landmark.is-boss-fought .landmark-tag')).toMatch(/display:\s*none/);
+        expect(rule('.map-landmark.is-boss-fought:not([data-name-kept]) .landmark-tag')).toMatch(
+            /display:\s*none/,
+        );
         expect(rule('.map-landmark.is-boss-fought .landmark-token')).toMatch(/opacity/);
     });
 
@@ -220,7 +222,7 @@ describe('MAP-366: a live boss and its pin say the name once', () => {
                             doneWord="Beaten"
                             onOpen={() => undefined}
                             glyph={{ glyph: 'enemy', role: 'boss' }}
-                            fought
+                            fought={['e1']}
                         />
                     </div>,
                 );

@@ -1806,8 +1806,8 @@ select {
 }
 
 /* the boss is live on the Map: its own marker names it at every zoom (MAP-374), so the pin
- * steps back and gives its name up */
-.map-landmark.is-boss-fought .landmark-tag {
+ * steps back and gives its name up, unless no live boss got a label (data-name-kept) */
+.map-landmark.is-boss-fought:not([data-name-kept]) .landmark-tag {
     display: none;
 }
 
