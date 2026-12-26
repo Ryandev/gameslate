@@ -1292,6 +1292,23 @@ describe('jobSummary', () => {
         );
     });
 
+    it('MAP-320, MAP-321: a gentle build reads "Building slowly while you play", names the part being built, and while it rests names none', () => {
+        const slow = { state: 'running', done: 296, total: 388, gentle: true } as const;
+        expect(jobSummary(job({ ...slow, building: ['East Clock Town'] }))).toBe(
+            'Building slowly while you play: 296 of 388 · East Clock Town',
+        );
+        expect(jobSummary(job({ ...slow, resting: true }))).toBe(
+            'Building slowly while you play: 296 of 388 · resting',
+        );
+        /* an old part's name does not show through a rest */
+        expect(jobSummary(job({ ...slow, resting: true, current: 'East Clock Town' }))).toBe(
+            'Building slowly while you play: 296 of 388 · resting',
+        );
+        expect(jobSummary(job({ ...slow, building: [], current: undefined }))).toBe(
+            'Building slowly while you play: 296 of 388',
+        );
+    });
+
     it('never calls a cancelled job up to date', () => {
         expect(jobSummary(job({ state: 'cancelled', built: 0, upToDate: 3, failed: 0 }))).toBe(
             'Cancelled: 0 built, 3 up to date, 0 failed',

@@ -12,12 +12,13 @@ export function MapStatusBars({
         mapOptions?: Pick<MapOptions, 'showLevelBar'>;
     };
 }) {
+    /* off until the player turns it on (MAP-360) */
     const level =
-        p.mapOptions?.showLevelBar === false ? null : levelProgressFor(p.catalogue, p.gameState);
+        p.mapOptions?.showLevelBar === true ? levelProgressFor(p.catalogue, p.gameState) : null;
     if (!level) return null;
     return (
         <div className="map-status-bars">
-            <LevelBar progress={level} className="map-level-bar" />
+            {level && <LevelBar progress={level} className="map-level-bar" />}
         </div>
     );
 }

@@ -29,9 +29,7 @@ list draws, and the A emblem won.
 ## 2. Get to the moment
 
 **Get there in this order: a TAS replay here, the attract demos on the PC, then a short list for a
-person.** Don't play a game by screenshot → input → screenshot: it can't reasonably be played
-that way, and on 2026-12-06 SM64 sat in its attract mode while an agent tried (the PC's RetroArch
-had no network pad, so its presses went nowhere). Instead:
+person.** Don't play a game by screenshot → input → screenshot. Instead:
 
 1. **TAS replays in the emulator on the dev machine** (`drive tas`, below) reach deep moments
    frame-exactly. Use them for anything past the title. To check a pack on them, run its own
@@ -306,9 +304,10 @@ had no network pad, so its presses went nowhere). Instead:
    of its spawn variables before treating it as one creature). A collision hit word the game
    rewrites every frame can't be poked to fake a hit. `drive --resume` needs a frame that's in
    the replay's snapshot folder; window runs file their own folders.
-   A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
-   one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
-   doesn't have, and move window snapshots to their own folder right after the run.
+   A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier one's.
+   Every new recording goes in a folder of its own, never into a shared snapshots folder: tests
+   sweep those, and one recording changed a passing test (2026-12-25). Window snapshots can land on
+   the TAS folder's frames, so move them out right after the run.
    A cutscene can pose the player off the collision (Conker on the throne): in a projection
    check, require a drawn floor in play, and in a cutscene only where the screen shows the
    player standing.
@@ -449,7 +448,8 @@ Script the route per game as inputs plus checks, such as "Start until game state
   sync on 2.9.1. From WSL, start Windows
   programs through `/init <exe>` (Mono's binfmt handler intercepts `.exe`s otherwise), never
   through a shell-built command line (a lost apostrophe in a ROM name gave an empty window),
-  and tell the user before a window opens. A modal box stalls an unattended run: find one with
+  and run a Windows game on a hidden desktop from its first start (`drive` starts BizHawk on one, by
+  `startWindowsProgram` in the core's `packages/drive`): minimized, it still takes the front. A modal box stalls an unattended run: find one with
   UI Automation or EnumWindows on the PID, and check the Application event log for APPCRASH.
   Prove sync as above before using a frame. Pick the movie in this order: glitchless/100%/standard
   categories that play the game as intended, the newest BizHawk, the default core and plugin;
@@ -698,9 +698,7 @@ map), because the game saves the last choices.
 refuses to type into another window: it waits up to 30 s for you (or the person at the machine)
 to click the emulator, and stops the run if focus moves while a key is held. Under WSLg a Windows
 app in front leaves X with no focused window, so click the emulator once when it opens. Tell
-anyone at the machine before a run, and that a long route (Paper Mario's opening is several
-minutes of text) needs them to leave the keyboard alone throughout: sending a message to an agent
-puts their terminal in front and stalls the run.
+anyone at the machine before a run, and to leave the keyboard alone until it ends.
 
 1. Build the plugin: `yarn run check`.
 2. Start a local GameSlate daemon with your build:
@@ -744,6 +742,18 @@ not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing a
 "Couldn't load this game's map data from the registry" means the plugin carries no
 `registry/games/<id>/manifest.json` for the game.
 
+**Audit it as a player, before the release and after a big change.** It takes under an hour, and on
+2026-12-25 it found faults in three games that every check had passed.
+1. Three saves: new, middle, finished. Stream each to a daemon of your own at the default spoiler level.
+2. Open every tab on a phone (390 by 844) and an iPad. Tap a pin, a list's count, "Show on map", Next.
+3. Ask of each: is it true, does it tell what's ahead, can I read it, does it say what to do now? A
+   finished save shows what never ticks and what Next still asks for.
+4. Number at most 15 faults, worst first, a cropped picture each. Fix the top ones, then the next.
+5. Have a fresh agent read the fixes: that day every such read found a real fault in one.
+
+**Before filing a fault in a shared tool or test,** read the newest template and `main`'s history: it
+may be fixed there and only need a sync.
+
 For values the route doesn't show, drive to them: Luigi Raceway's first row of item boxes is on
 the start straight, so holding A long enough fetches an item to check the held-item read.
 
@@ -763,9 +773,8 @@ the start straight, so holding A long enough fetches an item to check the held-i
   give the tester the exact moment to report: "close the message, wait two seconds, then say
   done". Watch it with a watcher that logs each change with its time (a read-only poll of the
   daemon's live state, writing `time flag old -> new`), not single reads, so the log shows when
-  the bit moved against when the tester acted. Why: on 2026-12-16 a Wind Waker salvage looked
-  unrecorded because the state was read while the item-get message was still up; the decomp's
-  `end_salvage` sets the bit only when the salvage scene ends.
+  the bit moved against when the tester acted. Why: a Wind Waker
+  salvage looked unrecorded, read while the item-get message was still up (2026-12-16).
 - A failure is a finding about the offsets, never about the expectation. Don't loosen
   `expect` to make it pass. Find which read is wrong; the `memory` checks usually say which.
 - An emulator that disagrees with the plugin on a value the screen confirms means the

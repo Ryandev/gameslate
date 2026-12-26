@@ -210,6 +210,10 @@ export const JobStatusSchema = z.object({
     current: z.string().optional(),
     /** the assets being built right now (several, across builder threads) */
     building: z.array(z.string()).optional(),
+    /** a build begun beside a running game: one thread, resting between parts (MAP-86, MAP-320) */
+    gentle: z.boolean().optional(),
+    /** a gentle build is between parts: `current` is dropped meanwhile (MAP-321) */
+    resting: z.boolean().optional(),
     notes: z.array(z.string()),
     failures: z.array(z.object({ label: z.string(), error: z.string() })),
     error: z.string().optional(),

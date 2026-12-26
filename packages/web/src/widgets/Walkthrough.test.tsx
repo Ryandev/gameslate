@@ -209,6 +209,25 @@ describe('Walkthrough', () => {
         expect(r.text()).toContain('On the map in Inside the Deku Tree');
     });
 
+    it('ITEMS-75: a step whose pin is on another area the player may open has a "Show on map" button, not the grey text', () => {
+        const opened: string[] = [];
+        const r = renderWalkthrough(
+            midway,
+            guide({ otherArea: (pinId, loc) => () => opened.push(`${loc}:${pinId}`) }),
+        );
+        r.click(r.button('Hint'));
+        expect(r.text()).not.toContain('On the map in');
+        r.click(r.button(/Show on map/));
+        expect(opened).toEqual(['deku_tree:chest_1']);
+    });
+
+    it('ITEMS-75: an area it may not open keeps the grey text and has no button', () => {
+        const r = renderWalkthrough(midway, guide({ otherArea: () => null }));
+        r.click(r.button('Hint'));
+        expect(r.button(/Show on map/)).toBeUndefined();
+        expect(r.text()).toContain('On the map in Inside the Deku Tree');
+    });
+
     it("names no area when the player is already in it and the pin isn't on the map", () => {
         const r = renderWalkthrough(midway, guide({ isHere: () => true }));
         r.click(r.button('Hint'));
@@ -416,6 +435,114 @@ describe('Walkthrough chapters', () => {
         /* an unfinished chapter stays, its finished steps with it */
         const r = show(midway, { hideFinished: true });
         expect(titles(r)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern"]);
+    });
+
+    it('MISSIONS-39: a chapter finished out of order is not under "Still ahead", and is not counted there', () => {
+        const early = state({ inventory: ['sword'], flags: { gohma: false, kd: true } });
+        const withJabu: WalkthroughData = {
+            chapters: [
+                ...story.chapters,
+                {
+                    id: 'jabu',
+                    title: 'Jabu-Jabu',
+                    steps: [
+                        {
+                            id: 'fish',
+                            title: 'Feed the fish',
+                            text: 'Fish.',
+                            done: { flag: 'fed' },
+                        },
+                    ],
+                },
+            ],
+        };
+        /* every chapter ahead finished: no "Still ahead" line at all */
+        const done = show(early);
+        expect(done.container.querySelector('.guide-ahead')).toBeNull();
+        expect(titles(done)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern", 'Kokiri Forest']);
+        /* an unfinished one still is, and the count leaves the finished one out */
+        const r = show(early, { walkthrough: withJabu, level: 'found' });
+        expect(r.container.querySelector('.guide-ahead')?.textContent).toBe(
+            'Still ahead: 1 more chapter',
+        );
+        expect(titles(r)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern", 'Kokiri Forest']);
+        expect(titles(show(early, { walkthrough: withJabu }))).toEqual([
+            'Inside the Deku Tree',
+            "Dodongo's Cavern",
+            'Kokiri Forest',
+            'Jabu-Jabu',
+        ]);
+    });
+
+    it.each<SpoilerLevel>(['found', 'left', 'all'])(
+        'MISSIONS-39, SPOILERS-10: at %s a finished chapter ahead is drawn as found, an unfinished veiled one beside it is not',
+        level => {
+            const chapter = (id: string, title: string, flag: string) => ({
+                id,
+                title,
+                revealWhen: { flag: `${id}_seen` },
+                steps: [{ id: `${id}_s`, title: `${title} step`, text: 'x', done: { flag } }],
+            });
+            const veiled: WalkthroughData = {
+                chapters: [
+                    ...story.chapters.slice(0, 2),
+                    chapter('done_early', 'Lake Hylia', 'lake'),
+                    chapter('not_yet', 'Water Temple', 'water'),
+                ],
+            };
+            const early = state({
+                inventory: ['sword'],
+                flags: { gohma: false, lake: true, water: false },
+            });
+            const r = show(early, { level, walkthrough: veiled });
+            /* done, so found: the save shows it, as it did under "Still ahead" (reach is met) */
+            expect(titles(r).slice(0, 2)).toEqual(['Inside the Deku Tree', 'Lake Hylia']);
+            const text = r.text();
+            expect(text.includes('Water Temple')).toBe(level === 'all');
+            const unseen = r.container.querySelector('[data-unseen="chapter:not_yet"]');
+            expect(unseen !== null).toBe(level === 'left');
+            /* only the unfinished one is left ahead, and counted at level 1 */
+            expect(r.container.querySelector('.guide-ahead')?.textContent).toBe(
+                level === 'found' ? 'Still ahead: 1 more chapter' : 'Still ahead',
+            );
+        },
+    );
+
+    it('MISSIONS-39: two finished chapters ahead go newest first after the current one; the count is plural', () => {
+        const extra = (id: string, title: string, flag: string) => ({
+            id,
+            title,
+            steps: [{ id: `${id}_s`, title: `${title} step`, text: 'x', done: { flag } }],
+        });
+        const wt: WalkthroughData = {
+            chapters: [
+                ...story.chapters.slice(0, 2),
+                extra('a', 'Lake Hylia', 'a'),
+                extra('b', 'Zora River', 'b'),
+                extra('c', 'Water Temple', 'c'),
+                extra('d', 'Fire Temple', 'd'),
+                extra('e', 'Spirit Temple', 'e'),
+            ],
+        };
+        const s = state({
+            inventory: ['sword'],
+            flags: { gohma: false, a: true, b: true, c: false, d: false, e: false },
+        });
+        const r = show(s, { level: 'found', walkthrough: wt });
+        expect(titles(r)).toEqual([
+            'Inside the Deku Tree',
+            'Zora River',
+            'Lake Hylia',
+            'Kokiri Forest',
+        ]);
+        expect(r.container.querySelector('.guide-ahead')?.textContent).toBe(
+            'Still ahead: 3 more chapters',
+        );
+        const hidden = show(s, { level: 'found', walkthrough: wt, hideFinished: true });
+        expect(titles(hidden)).toEqual(['Inside the Deku Tree']);
+        expect(hidden.container.querySelector('.guide-ahead')?.textContent).toBe(
+            'Still ahead: 3 more chapters',
+        );
     });
 
     it('MISSIONS-16, SPOILERS-10: level 1 counts the chapters still to come without naming them', () => {

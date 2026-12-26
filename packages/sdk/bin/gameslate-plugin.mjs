@@ -60,6 +60,28 @@ const USAGE = [
     '       gameslate-plugin overlap <sourcesDir> <file> … --paraphrase   sentences that follow a source sentence, to read',
 ].join('\n');
 
+/* Every file to check is read before any is checked, so a file that can't be read is named (one
+ * line each, exit 2) and no check passes text it never read (#633). */
+function readCheckedFiles(files) {
+    const texts = new Map();
+    const problems = [];
+    for (const file of files) {
+        try {
+            texts.set(file, fs.readFileSync(file, 'utf8'));
+        } catch (error) {
+            if (error?.code === 'ENOENT') problems.push(`overlap: no such file: ${file}`);
+            else if (error?.code === 'EISDIR' || error?.code === 'EACCES')
+                problems.push(`overlap: not a readable file: ${file}`);
+            else throw error;
+        }
+    }
+    if (problems.length > 0) {
+        console.error(problems.join('\n'));
+        process.exit(2);
+    }
+    return texts;
+}
+
 if (command === 'overlap' && dir && positionals.length > 2) {
     const {
         findSharedRuns,
@@ -80,14 +102,11 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         sources.set(path.relative(dir, full), fs.readFileSync(full, 'utf8'));
     }
     if (sources.size === 0) throw new Error(`${dir}: no source files to check against`);
+    const texts = readCheckedFiles(positionals.slice(2));
     let total = 0;
     if (values.paraphrase) {
         for (const file of positionals.slice(2)) {
-            for (const c of findParaphrases(
-                fs.readFileSync(file, 'utf8'),
-                sources,
-                isCodeFile(file),
-            )) {
+            for (const c of findParaphrases(texts.get(file), sources, isCodeFile(file))) {
                 total++;
                 console.log(formatParaphrase(file, c));
             }
@@ -96,12 +115,7 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         process.exit(0);
     }
     for (const file of positionals.slice(2)) {
-        for (const run of findSharedRuns(
-            fs.readFileSync(file, 'utf8'),
-            sources,
-            minWords,
-            isCodeFile(file),
-        )) {
+        for (const run of findSharedRuns(texts.get(file), sources, minWords, isCodeFile(file))) {
             total++;
             console.log(`${file}:${run.line}: "${run.words}" (${run.sources.join(', ')})`);
         }

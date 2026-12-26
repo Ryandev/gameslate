@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Bytes, checkCatalogue, progressCountProblems, spoilerProblems } from '@gameslate/sdk';
+import {
+    Bytes,
+    catalogueFlagRefs,
+    checkCatalogue,
+    progressCountProblems,
+    spoilerProblems,
+} from '@gameslate/sdk';
 import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import type { GameMemory } from '@gameslate/sdk/plugin';
@@ -50,6 +56,14 @@ it(
         };
         const state = plugin.live.sources[0]?.createSession(memory)?.poll();
         expect(state?.counters).toEqual({ health: 73 });
+        /* a condition on a flag the decoder never sends reads "not tracked" for good, and nothing
+         * else reports it: in play, with every read working, the state carries every one. Name here
+         * the flags sent only elsewhere (one map's own), each with its test */
+        const played = plugin.live.packs.find(p => p.id === plugin.live.sources[0]?.gameId);
+        if (!state || !played) throw new Error('no state, or no pack for the source');
+        const { flags, flagSets = {} } = state;
+        expect([...catalogueFlagRefs(played.catalogue)].filter(f => !(f in flags))).toEqual([]);
+        expect(played.catalogue.flagSets.filter(s => !(s in flagSets))).toEqual([]);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
         /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the
