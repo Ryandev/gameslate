@@ -174,8 +174,7 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
             pick: z.literal('one').optional(),
             /**
              * `false`: the grid has no total (what is in hand, not a set to fill), so its heading
-             * shows no "2/2"; the slots are drawn as they are (ITEMS-81). Needs sdk 0.40.0
-             * (unreleased).
+             * shows no "2/2"; the slots are drawn as they are (ITEMS-81). Needs sdk 0.40.0.
              */
             count: z.literal(false).optional(),
             /** the layout is safe to show before anything in it is held once this holds: until
