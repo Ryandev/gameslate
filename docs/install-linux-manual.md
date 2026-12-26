@@ -9,6 +9,8 @@ finished, so this is still how it is done. The phone must be on the same network
    beside it, and unpack it into `~/.local/share/gameslate` (the archive holds a
    `gameslate-<version>/` folder, which `--strip-components=1` drops):
    `mkdir -p ~/.local/share/gameslate && tar xzf gameslate-<version>.tar.gz --strip-components=1 -C ~/.local/share/gameslate`.
+   Make the folders the service writes to as well, because it won't start without them (step 4):
+   `mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads`.
 2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
    binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
    exists. GameSlate brings its own Node because gaming distributions often have none.
@@ -18,12 +20,14 @@ finished, so this is still how it is done. The phone must be on the same network
 4. Start it: `~/.local/bin/gameslate daemon`. At first it answers only this PC
    (`http://localhost:4310/`): to open it on your phone, turn on "Let other devices on this
    network connect" in its Settings → Share with another device, in a browser on this PC.
-   `gameslate status` then prints the link to open on your phone (`http://<pc>.local:4310/`),
+   `gameslate status` then prints the link to open on your phone (`http://gameslate-<pc>.local:4310/`),
    GameSlate's certificate's fingerprint (to compare, if you like, with the one your phone
    installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
    on the TV, sets `GAMESLATE_NETWORK_ACCESS=always` (the lines of `gameslate.service` between its `# gaming-pc-only` markers), so
-   phones can always connect. A phone opens the link once, installs GameSlate's certificate as
-   the page says, and then uses GameSlate over https. Once other devices can connect (the switch on, or the service's
+   phones can always connect. A phone opens the link once, and its browser warns that the
+   connection isn't private: that is expected, because GameSlate makes its own certificate for your
+   home network. Follow the page's steps (install GameSlate's certificate, or on Android and a
+   computer go past the warning), and the phone then uses GameSlate over https. Once other devices can connect (the switch on, or the service's
    `always`), any device on your Wi-Fi can see what GameSlate shows and
    change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
    another device → Add a device, or `gameslate pairing` in a terminal on the PC) can install
