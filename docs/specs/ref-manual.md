@@ -84,13 +84,20 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-26** A section of a kind the core does not draw yet is not offered in the bar, and the
   bar never lists a section `listedManualSections` leaves out.
 
-- _REFMAN-24 (not built) Checked on a phone and an iPad, with a new save and a nearly finished
-  one._
+- **REFMAN-24** The pages are checked in a real browser on a phone (390 px) and an iPad (820 px),
+  with a new save and a nearly finished one: nothing runs wider than the screen, the bar sticks,
+  the paper's text is readable, and the held-back people of a new save show no name or picture
+  (`node tools/ui-check-manual.mjs`; it draws the real panel over a made-up pack, as the demo's
+  packs have no manual). _(#540)_
 - **REFMAN-28** `people`: a page of the section's entries, each a card with a portrait (the entry's
   `icon`, when the player's assets have built it) and its title, summary and notes, a few lines. At
   the setting that holds an entry back (REFMAN-15) its card is a silhouette and a "?" with the
   entry's `area` where it has one, never its name, portrait or text; at the setting that hides it
   entirely there is no card. An entry's own `when` and `revealWhen` decide as everywhere. _(#540)_
+- **REFMAN-29** `controls`: the page is the pad drawing of #537 (`PadPanel`) for the section's `ref`
+  Reference section and its `pad` (or the section's own), with the moves under it as that panel
+  draws them; the core draws no second pad. Which moves show follows the spoiler setting as the
+  pad panel's own rule does (PADREF-07). _(#540)_
 - _REFMAN-27 (not built, web) The other kinds' pages, one criterion each as they are built:
   `onScreen`: the picture with the callouts' numbers drawn at their `at`. `items`: icon, name, what
   it does, on finding it. `moves`: arrows, name, once cast. `bestiary`: the grid of #533.

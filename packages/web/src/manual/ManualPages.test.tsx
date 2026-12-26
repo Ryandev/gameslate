@@ -6,7 +6,7 @@ import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
-/* REFMAN-28: the people page. Every name and line is made up. */
+/* REFMAN-28, REFMAN-29: the people and controls pages. Every name and line is made up. */
 
 const pack = (): PackData =>
     packData({
@@ -108,5 +108,26 @@ describe('the people page (REFMAN-28)', () => {
         const r = panel('left', { cellar: true });
         expect(r.container.querySelectorAll('.person-card.is-held')).toHaveLength(0);
         expect(r.text()).toContain('Waits below.');
+    });
+});
+
+describe('the controls page (REFMAN-29)', () => {
+    const open = (level: SpoilerLevel) => {
+        const r = panel(level);
+        r.click(r.button('Controls'));
+        return r;
+    };
+
+    it('REFMAN-29: is the pad panel’s drawing, with the moves under it', () => {
+        const r = open('all');
+        expect(r.container.querySelector('.ref-page .pad-set')).not.toBeNull();
+        expect(r.container.querySelector('.ref-page .pad-figure')).not.toBeNull();
+    });
+
+    it('REFMAN-29: the bar offers both kinds', () => {
+        const names = [...panel('all').container.querySelectorAll('.ref-bar-entry')].map(
+            e => e.textContent,
+        );
+        expect(names).toEqual(['Characters', 'Controls']);
     });
 });

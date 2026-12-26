@@ -135,7 +135,7 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
 
     it('REFMAN-26: a kind the core does not draw yet is not offered in the bar', () => {
         const entries = [...panel(catalogue(true)).container.querySelectorAll('.ref-bar-entry')];
-        expect(entries.map(e => e.textContent)).toEqual(['Story', 'Characters']);
+        expect(entries.map(e => e.textContent)).toEqual(['Story', 'Characters', 'Controls']);
         const undrawn = MANUAL_KINDS.filter(k => !DRAWN_KINDS.includes(k));
         const pages = undrawn.map(kind => {
             const s = { id: 'x', title: 'X', kind, ref: 'lore' } as unknown as ManualSection;

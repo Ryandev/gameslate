@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import '../../packages/web/src/styles.css';
 import '../../packages/web/src/widgets/guide.css';
 import '../../packages/web/src/manual/manual.css';
+import '../../packages/web/src/pad/pad.css';
 import { ReferencePanel } from '../../packages/web/src/panels/ReferencePanel.tsx';
 import { ManualBar } from '../../packages/web/src/manual/ManualBar.tsx';
 import { TopBar } from '../../packages/web/src/panels/ShellChrome.tsx';
@@ -59,8 +60,44 @@ const pack = packData({
                 },
             ],
         },
-        { id: 'cast', title: 'Cast', entries: [{ id: 'k', title: 'The keeper' }] },
-        { id: 'pad', title: 'Pad', entries: [{ id: 'p', title: 'Jump' }] },
+        {
+            id: 'cast',
+            title: 'Cast',
+            entries: [
+                {
+                    id: 'k',
+                    title: 'The keeper',
+                    icon: 'crest',
+                    summary: 'Holds the gate of the Hollow Keep and keeps its lamps lit.',
+                    notes: ['Never leaves the gate.', 'Speaks only in short sentences.'],
+                    area: 'The gate',
+                },
+                {
+                    id: 'd',
+                    title: 'The pale duke',
+                    icon: 'crest',
+                    summary: 'Waits in the cellar, under the marsh.',
+                    area: 'The cellar',
+                    revealWhen: { flag: 'cellar' },
+                },
+            ],
+        },
+        {
+            id: 'pad',
+            title: 'Pad',
+            pad: 'ps',
+            entries: [
+                {
+                    id: 'p',
+                    title: 'Moves',
+                    rows: [
+                        { label: 'Jump', detail: 'Jump up from the ground', buttons: ['Cross'] },
+                        { label: 'Attack', detail: 'Swing the lamp', buttons: ['Square'] },
+                        { label: 'Guard', detail: 'Hold to raise the shield', buttons: ['R1'] },
+                    ],
+                },
+            ],
+        },
     ],
     manual: {
         logo: 'crest',
@@ -80,6 +117,7 @@ const many = Array.from('ABCDEFGHI', (c, i) => ({
     title: `Section ${c}`,
     kind: 'story',
 }));
+const saved = state({ inventory: full ? ['lamp'] : [], flags: { cellar: full } });
 const guide = stubGuide({ iconSrc: () => gem });
 createRoot(document.getElementById('app')).render(
     <div className="fm-shell">
@@ -116,14 +154,14 @@ createRoot(document.getElementById('app')).render(
                         setOpenPanelOptions={() => undefined}
                         pack={pack}
                         packLoading={false}
-                        gameState={state({ inventory: full ? ['lamp'] : [] })}
+                        gameState={saved}
                         refOpen={{}}
                         onToggleSection={() => undefined}
                         guide={guide}
                         actorNotes={null}
                         actorPictureSrc={() => null}
                     />,
-                    scopeAt('all'),
+                    scopeAt('left', { state: saved }),
                 )
             )}
         </main>

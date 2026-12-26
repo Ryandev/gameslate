@@ -7,6 +7,7 @@ import type {
     ReferenceSection,
 } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
+import { ControlsPage } from './ControlsPage.js';
 import { PeoplePage } from './PeoplePage.js';
 import { StoryPage } from './StoryPage.js';
 
@@ -26,12 +27,13 @@ export interface PageProps {
 }
 
 /** The kinds that have a page. */
-export const DRAWN_KINDS: readonly ManualKind[] = ['story', 'people'];
+export const DRAWN_KINDS: readonly ManualKind[] = ['story', 'people', 'controls'];
 
 /** The page of a section, or null for a kind the core does not draw yet. */
 export function drawPage(section: ManualSection, props: PageProps): ReactNode {
     if (section.kind === 'story') return <StoryPage section={section} {...props} />;
     if (section.kind === 'people') return <PeoplePage section={section} {...props} />;
+    if (section.kind === 'controls') return <ControlsPage section={section} {...props} />;
     return null;
 }
 

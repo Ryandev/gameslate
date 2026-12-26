@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Ref as a game manual, looked at in a real browser (docs/specs/ref-manual.md, REFMAN-20 to 22):
+ * Ref as a game manual, looked at in a real browser (docs/specs/ref-manual.md, REFMAN-20 to 22, 24, 28, 29):
  * the bar sticks, its entries are touch targets, the paper's text is readable and the bars around
  * it stay dark, at a phone's width and an iPad's. The demo's packs have no manual (they come from
  * released plugins), so this draws the real Ref panel and top bar from the built stylesheets over
@@ -172,6 +172,56 @@ async function slideChecks(page, base, ok) {
     ok(slide.inView && slide.scrollLeft > 0, 'REFMAN-20: the current entry is not in view');
 }
 
+/** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
+ * finished one, fit the screen and keep the paper's text readable. */
+async function pageChecks(page, ctx, ok) {
+    const { base, name, shots } = ctx;
+    for (const save of ['new', 'full']) {
+        for (const [entry, kind] of [
+            ['Characters', 'people'],
+            ['Controls', 'controls'],
+        ]) {
+            await page.goto(`${base}/?save=${save}`);
+            await page.waitForSelector('.ref-page');
+            await page.getByRole('button', { name: entry }).click();
+            await page.waitForSelector(kind === 'people' ? '.person-card' : '.pad-figure');
+            await page.evaluate(() => document.fonts.ready);
+            const m = await page.evaluate(() => {
+                const pageEl = document.querySelector('.ref-page');
+                const fig = pageEl.querySelector('.pad-figure')?.getBoundingClientRect();
+                const box = pageEl.getBoundingClientRect();
+                return {
+                    overflowX: document.documentElement.scrollWidth - window.innerWidth,
+                    figureFits: fig ? fig.left >= box.left - 1 && fig.right <= box.right + 1 : true,
+                    cards: pageEl.querySelectorAll('.person-card').length,
+                    held: pageEl.querySelectorAll('.person-card.is-held').length,
+                    heldHasImage: pageEl.querySelectorAll('.person-card.is-held img').length,
+                    text: pageEl.textContent,
+                };
+            });
+            const where = `${kind}, ${save} save`;
+            ok(m.overflowX <= 0, `REFMAN-24: ${where} is ${m.overflowX} px wider than the screen`);
+            ok(m.figureFits, `REFMAN-29: ${where}: the pad is wider than the page`);
+            if (kind === 'people') {
+                ok(m.cards === 2, `REFMAN-28: ${where} has ${m.cards} cards, not 2`);
+                ok(
+                    m.held === (save === 'new' ? 1 : 0),
+                    `REFMAN-28: ${where} has ${m.held} held-back cards`,
+                );
+                ok(m.heldHasImage === 0, `REFMAN-28: ${where}: a held-back card has a picture`);
+                ok(
+                    save === 'full' || !m.text.includes('pale duke'),
+                    `REFMAN-28: ${where} names the held-back person`,
+                );
+            }
+            if (shots)
+                await page.screenshot({
+                    path: path.join(shots, `i540-${kind}-${name}-${save}-save.png`),
+                });
+        }
+    }
+}
+
 async function checkSize({ browser, base, shots, failures }, name, size) {
     const page = await browser.newPage({ viewport: size });
     await page.goto(`${base}/?save=full`);
@@ -189,6 +239,7 @@ async function checkSize({ browser, base, shots, failures }, name, size) {
         await page.waitForSelector('.ref-page');
         await page.screenshot({ path: path.join(shots, `i540-story-${name}-new-save.png`) });
     }
+    await pageChecks(page, { base, name, shots }, ok);
     if (size.width < 500) await slideChecks(page, base, ok);
     await page.close();
 }
