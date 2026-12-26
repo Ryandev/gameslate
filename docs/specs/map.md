@@ -910,11 +910,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
   withheld). _(#596)_
-- **MAP-350** A link names no map cell yet, and a tag could hang in the empty space of a room not
-  drawn, which gives the room away. So at "Only what I've found", where the shown floor holds rooms
-  back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag is drawn; at the other levels, and
-  where no room is held back, the tags are as MAP-312 says. A route's own tags (MAP-13) stay. Once
-  a link can name its cell, the tag follows that cell as a pin does (MAP-99). _(#596, review)_
+- **MAP-350** A link that names no map cell (older plugins; MAP-340) could hang its tag in the empty
+  space of a room not drawn, which gives the room away. So at "Only what I've found", where the shown
+  floor holds rooms back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag of a link naming no
+  cell is drawn; at the other levels, and where no room is held back, the tags are as MAP-312 says. A
+  route's own tags (MAP-13) stay. This floor-wide rule is the fallback only: a link that names its
+  cell follows that cell (MAP-370). _(#596, review)_
+- **MAP-370** A MAP-312 tag whose link names a cell (MAP-340) follows that cell alone, as a pin does
+  (MAP-99, `cellWithheld`): not drawn while the level holds the cell back (it isn't explored at "Only
+  what I've found"), drawn once it is, and drawn at the other levels. The link's cell wins over the
+  floor-wide rule (MAP-350), so a named cell the level shows has its tag even where the floor holds
+  other rooms back, and a cell its floor names no condition for is drawn. A link naming no cell
+  keeps MAP-350. Merging (MAP-313) joins only the ways that are drawn. The tag's words and arrow are
+  as before (MAP-351, MAP-352). _(#604, #608)_
+- **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
+  floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
   comes out as near the middle as the map's edges allow (the camera never pans past the map, so
   that point is always in view, though at an edge not exactly centred), at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred

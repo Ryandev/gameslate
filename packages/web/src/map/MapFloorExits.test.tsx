@@ -382,6 +382,78 @@ describe('MapPanel holds back a way into a room not drawn (MAP-350)', () => {
     });
 });
 
+/* Floor 1's stairs at x=90 are in the tower; its door at x=30 names no cell */
+describe("MapPanel follows a way's own cell, and the floor as a whole where it names none (MAP-370)", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const CELLS: Record<string, NavGraph> = {
+        f1: graph(0, [link(90, 'f2', { cell: 'tower' }), link(30, 'f2')]),
+        f2: graph(10, []),
+    };
+    const open = async (explored: boolean, level: SpoilerLevel = 'found') => {
+        serve(CELLS);
+        const base = twoFloors();
+        const [first, ...rest] = base.layers;
+        if (!first) throw new Error('no layer');
+        const gameState = state({ position: null, flags: { tower: explored } });
+        const props = mapPanelProps({
+            mapConfig: {
+                ...base,
+                layers: [{ ...first, exploredWhen: { tower: { flag: 'tower' } } }, ...rest],
+            },
+            gameState,
+            localNavs: new Set(['f1', 'f2']),
+            positionRef: { current: { x: 50, y: 0, z: 50, headingDeg: 0 } },
+            yCoord: 0,
+        });
+        const r = render(
+            underSpoilers(<MapPanel {...props} />, scopeAt(level, { state: gameState })),
+        );
+        await settle();
+        return r;
+    };
+
+    it("MAP-370: the tower's stairs have no tag until the tower is explored, then they have one", async () => {
+        expect(exitTags(await open(false))).toEqual([]);
+        /* the door names no cell, so the floor's held-back rooms still hide it (MAP-350) */
+        expect(exitTags(await open(true))).toEqual(['Up to Floor 2']);
+    });
+
+    it('MAP-370: at Everything both are drawn', async () => {
+        expect(exitTags(await open(false, 'all'))).toEqual(['Up to Floor 2', 'Up to Floor 2']);
+    });
+
+    it("MAP-371: the route's own tag over a link in a room not entered is still drawn", async () => {
+        serve({ f1: graph(0, [link(90, 'f2', { cell: 'tower' })]), f2: graph(10, []) });
+        const base = twoFloors();
+        const [first, ...rest] = base.layers;
+        if (!first) throw new Error('no layer');
+        const gameState = state({ position: null });
+        const goal = {
+            label: 'Goal',
+            world: [50, 10, 50] as [number, number, number],
+            layerId: 'f2',
+        };
+        const props = mapPanelProps({
+            mapConfig: {
+                ...base,
+                layers: [{ ...first, exploredWhen: { tower: { flag: 'tower' } } }, ...rest],
+            },
+            gameState,
+            localNavs: new Set(['f1', 'f2']),
+            positionRef: { current: { x: 50, y: 0, z: 50, headingDeg: 0 } },
+            yCoord: 0,
+            activeTrail: { trail: { label: 'Go', waypoints: [goal] }, seq: 1 },
+        });
+        const r = render(
+            underSpoilers(<MapPanel {...props} />, scopeAt('found', { state: gameState })),
+        );
+        await settle();
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(r.container.querySelector('.map-floor-tag')?.textContent).toBe('From Floor 1');
+    });
+});
+
 describe("the arrow follows the floors' heights, not the order they are listed in (MAP-351)", () => {
     afterEach(() => {
         vi.unstubAllGlobals();
