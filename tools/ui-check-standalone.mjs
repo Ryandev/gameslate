@@ -20,6 +20,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-pad-phone.mjs',
     'ui-check-place-plate.mjs',
     'ui-check-ask-hidden.mjs',
+    'ui-check-connect.mjs',
 ];
 
 /**

@@ -44,7 +44,7 @@ export function authorityOf(view: NetworkAccessResponse | undefined): AuthorityC
 /** What the PC says is wrong, in its words: why the last ask or change failed, or an address it
  * couldn't listen on; and apart from them, a failed minute check of its secure address
  * (PAIRING-39), so neither hides the other. */
-function problemsOf(network: NetworkRead): string[] {
+export function problemsOf(network: NetworkRead): string[] {
     const view = network.view;
     const said = network.error ?? view?.problem ?? null;
     const check = view?.lan ? view.checkProblem : null;
