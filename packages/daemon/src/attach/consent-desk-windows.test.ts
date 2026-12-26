@@ -41,6 +41,7 @@ function rig() {
     const read: Attach[] = [];
     const stopped: string[] = [];
     const exeLooked: number[] = [];
+    const folders: string[] = [];
     const plugins = [{ manifest: manifest() }];
     const consents = new ReadingConsents(dir, () => {});
     const desk = new ConsentDesk({
@@ -57,8 +58,10 @@ function rig() {
         readable: a => read.push(a),
         unreadable: g => stopped.push(g),
         programSeen: (gameId, pid) => seen.push([gameId, pid]),
+        runFolder: (gameId, exe) => folders.push(`seen ${gameId} ${exe}`),
+        programGone: gameId => folders.push(`gone ${gameId}`),
     });
-    return { desk, consents, seen, read, stopped, exeLooked };
+    return { desk, consents, seen, read, stopped, exeLooked, folders };
 }
 const RUN = { startTime: '133000000000000000', path: '/home/user/Games/soh/soh.exe' };
 const program = (over: Partial<Parameters<ConsentDesk['fromProgram']>[0]> = {}) => ({
@@ -243,6 +246,45 @@ describe('WINGAME-12: a question belongs to its run', () => {
         r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
         r.desk.runEnded(run);
         expect(r.stopped).toEqual(['g']);
+    });
+});
+
+describe('GAMEDIR-40, 43: the folder of a PC game is offered after the Allow, and lasts the run', () => {
+    it('GAMEDIR-40: not at the question, not at Not now, and never through the process', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        expect(r.folders).toEqual([]);
+        r.desk.answer(firstPrompt(r.desk).promptId, 'not-now');
+        expect(r.folders).toEqual([]);
+        expect(r.seen).toEqual([]);
+    });
+
+    it('GAMEDIR-40: the Allow hands on the checked path, once', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.refresh();
+        expect(r.folders).toEqual([`seen g ${RUN.path}`]);
+    });
+
+    it('GAMEDIR-40: Never hands on nothing', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'never');
+        expect(r.folders).toEqual([]);
+    });
+
+    it('GAMEDIR-43: the run ending, and the Allow taken away, forget the folder', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.forget('a', 'g');
+        expect(r.folders).toEqual([`seen g ${RUN.path}`, 'gone g']);
+        const ended = rig();
+        ended.desk.fromProgram(program());
+        ended.desk.answer(firstPrompt(ended.desk).promptId, 'allow');
+        ended.desk.runEnded({ ...RUN, gameId: 'g', pid: 700, buildId: 'pcbuild' });
+        expect(ended.folders.at(-1)).toBe('gone g');
     });
 });
 

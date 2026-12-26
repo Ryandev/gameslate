@@ -20,7 +20,7 @@ export interface ProgramView {
 }
 
 /** Where a candidate came from (GAMEDIR-01). */
-export type CandidateSource = 'program' | 'appimage' | 'data-env';
+export type CandidateSource = 'program' | 'appimage' | 'data-env' | 'run';
 
 export interface Candidate {
     source: CandidateSource;
@@ -126,6 +126,16 @@ export function candidateFolders(view: ProgramView, dataFolderEnv: string | unde
     const data = dataCandidate(environment, dataFolderEnv);
     if (data !== null) candidates.push(data);
     return { candidates, notes };
+}
+
+/** The folder of a PC game's file whose path the daemon itself checked (GAMEDIR-40): the one
+ * candidate, when it is a plain absolute path. Nothing is asked of the process. */
+export function runCandidate(exePath: string): Candidates {
+    const plain = plainPath(exePath);
+    return {
+        candidates: plain === null ? [] : [{ source: 'run', folder: dirOf(plain) }],
+        notes: plain === null ? ["the checked program's path is not a plain absolute path"] : [],
+    };
 }
 
 /** What judging a candidate found: the real folder, or why it is no game folder, in the

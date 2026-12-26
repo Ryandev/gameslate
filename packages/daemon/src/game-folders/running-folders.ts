@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { guard, type PluginManifest } from '@gameslate/sdk';
 import {
     candidateFolders,
+    runCandidate,
     judgeRunningFolder,
     type Candidate,
     type ProgramView,
@@ -79,6 +80,7 @@ const own = (record: Record<string, string[]>, key: string): string[] =>
 /** What a screen and the journal say of a refused folder its data variable named: fixed words,
  * since the value is the process's own text and the plugin chose the variable (GAMEDIR-19). */
 export const DATA_FOLDER_WORDS = 'the folder its data variable names';
+export const MOVE_WORDS = "Move the game's folder to ~/Games and start it again.";
 export const DATA_REFUSED_WORDS = "it isn't a folder GameSlate may offer";
 
 /** A folder the PC found a game running from, as GET /api/plugins shows it (GAMEDIR-07). */
@@ -210,11 +212,24 @@ export class RunningFolders {
             this.noted.set(game.id, notes.join('\n'));
             for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
         }
+        this.keep(game.id, candidates);
+    }
+
+    /* what a look found stays while it finds the same, and goes when it finds nothing (GAMEDIR-18) */
+    private keep(gameId: string, candidates: Candidate[]): void {
         const key = (list: Candidate[]) => list.map(c => `${c.source}:${c.folder}`).join('\0');
-        const old = this.found.get(game.id);
-        if (candidates.length === 0) this.found.delete(game.id);
+        const old = this.found.get(gameId);
+        if (candidates.length === 0) this.found.delete(gameId);
         else if (old === undefined || key(old.candidates) !== key(candidates))
-            this.found.set(game.id, { seed: crypto.randomUUID(), candidates });
+            this.found.set(gameId, { seed: crypto.randomUUID(), candidates });
+    }
+
+    /** A PC game on Windows was allowed to be read (GAMEDIR-40): the folder of the file the daemon
+     * checked is kept in memory in place of an earlier run's. Nothing is listed or read here. */
+    seenRun(game: Game, exePath: string): void {
+        const { candidates, notes } = runCandidate(exePath);
+        for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
+        this.keep(game.id, candidates);
     }
 
     /** The game stopped: what its run found is no longer offered (GAMEDIR-02). */
@@ -237,9 +252,11 @@ export class RunningFolders {
          * picks that variable, so its value may be anything the process holds (GAMEDIR-19) */
         const refuse = (candidate: Candidate, named: string, reason: string): void => {
             const fixed = candidate.source === 'data-env';
+            /* a game checked on Windows is told what to do about a place it may not be read from */
+            const advice = candidate.source === 'run' ? ` ${MOVE_WORDS}` : '';
             const said = fixed
                 ? { folder: DATA_FOLDER_WORDS, reason: DATA_REFUSED_WORDS }
-                : { folder: named, reason };
+                : { folder: named, reason: `${reason}${advice}` };
             refused.push(said);
             this.noteRefusal(game.id, fixed ? said.folder : candidate.folder, said.reason);
         };
