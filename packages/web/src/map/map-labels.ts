@@ -327,7 +327,8 @@ function keepFoughtNames(
     const kept = pins.filter(pin => {
         delete pin.dataset.nameKept;
         const by = pin.dataset.foughtBy;
-        if (by === undefined) return false;
+        /* the Next pin's label was placed first, once (MAP-397): not again here */
+        if (by === undefined || pin.classList.contains(NEXT_PIN_CLASS)) return false;
         return !by.split(' ').some(id => named.has(id));
     });
     for (const pin of kept) pin.dataset.nameKept = '';

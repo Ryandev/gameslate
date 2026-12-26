@@ -1175,3 +1175,6 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (`data-label-side="hidden"`, hidden by the stylesheet whatever else shows it): it never covers a
   number, the player or another pin. Other labels and place names, placed after it, move for it.
   _(#635; changes MAP-389's "never hidden")_
+- **MAP-397** In a boss fight the pin keeps or gives up its name as MAP-366 says, but the Next pin
+  is skipped by that pass: its label is placed once, by the pass of MAP-389, and a label
+  that had no room stays hidden. _(#635)_

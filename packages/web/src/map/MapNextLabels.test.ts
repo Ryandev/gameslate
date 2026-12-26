@@ -145,6 +145,36 @@ describe('MAP-396: no side free, the label goes', () => {
     });
 });
 
+/* MAP-397: a boss fight puts the pin's name back (MAP-366), but the Next pin's label is placed once */
+describe('MAP-397: a fought boss pin that is the Next pin', () => {
+    const fought = (at: Box) => {
+        const next = nextPin(at);
+        next.dataset.foughtBy = 'actor-1';
+        return next;
+    };
+
+    it('keeps the side its label was first given', () => {
+        const next = fought(SPOT);
+        arrange(next);
+        expect(next.dataset.labelSide).toBe('right');
+        expect('nameKept' in next.dataset).toBe(false);
+    });
+
+    it('stays hidden when it had no room, never placed a second time', () => {
+        const next = fought(box(0, 0, 20, 20));
+        arrange(pinEl('role-item', box(35, 0, 20, 20)), next);
+        expect(next.dataset.labelSide).toBe('hidden');
+        expect('nameKept' in next.dataset).toBe(false);
+    });
+
+    it('still gives another fought boss pin its name back', () => {
+        const other = pinEl('role-boss', box(50, 50, 20, 20));
+        other.dataset.foughtBy = 'actor-2';
+        arrange(other);
+        expect('nameKept' in other.dataset).toBe(true);
+    });
+});
+
 /* MAP-395: the ring, 7 px past the pin, is the pin as far as any label is concerned */
 describe('MAP-395: the ring is the pin\u2019s box for labels', () => {
     const RING = box(183, 183, 34, 34);
