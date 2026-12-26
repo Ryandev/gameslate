@@ -612,7 +612,7 @@ describe('MISSIONS-31: a timeline entry finished with more to get', () => {
     });
 });
 
-describe('MISSIONS-39: a mission of many steps counts its steps and marks the next', () => {
+describe('MISSIONS-40: a mission of many steps counts its steps and marks the next', () => {
     const trade: CatalogueMission = {
         id: 'trade',
         title: 'Biggoron trade',

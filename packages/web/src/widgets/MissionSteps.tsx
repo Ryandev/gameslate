@@ -1,7 +1,7 @@
 import type { CatalogueMission, GameState } from '@gameslate/sdk';
 import { getMissionProgress } from '@gameslate/sdk';
 
-/** The steps done over the steps listed when a mission lists any, else its own counter (MISSIONS-39). */
+/** The steps done over the steps listed when a mission lists any, else its own counter (MISSIONS-40). */
 export function missionProgress(
     mission: CatalogueMission,
     stepsDone: readonly boolean[] | undefined,
@@ -11,7 +11,7 @@ export function missionProgress(
     return { current: stepsDone.filter(Boolean).length, target: stepsDone.length };
 }
 
-/** A mission's steps, the done ones struck out and the first not done marked "Next" (MISSIONS-39). */
+/** A mission's steps, the done ones struck out and the first not done marked "Next" (MISSIONS-40). */
 export function MissionSteps({
     steps,
     done,
