@@ -20,11 +20,11 @@ same change.
 |---|---|---|
 | The network switch turning on (`lanAccess`, then a listener on `0.0.0.0`) | the player, by pressing the PC's own button or the tray's entry | every device on the network can then reach GameSlate's page (http landing page, https app); the PC's own page and the tray are the only callers |
 | The code card: the PC's network link and QR code (`link`, from `GET /api/network`) | the core (the PC's address or `.local` name, and the port) | any device that can connect already knows the address; the PC's page draws it |
-| The tray's "Connect a phone or tablet" | the player, a click on the PC's own tray | the daemon, from the tray process on the same PC; then the PC's browser opens `http://localhost:<port>/` |
-| The page address's fragment that asks for the card (`#connect`) | anyone who can write a link | the PC's own page, which only **shows** the card for it: it changes nothing (FIRSTRUN-04) |
+| The tray's "Connect a phone or tablet" and `gameslate connect` | the player, at the PC (the tray: a call inside the daemon; the command: the loopback route with NETWORK-03's checks) | the daemon; with a main device it turns the network on, with none it only opens the page (FIRSTRUN-04) |
+| The card's one-time announcement: the daemon remembers that the PC just asked for the card (the tray's choice, `gameslate connect`) | the player, at the PC | only a page on this computer (`here`), once, for a minute (FIRSTRUN-04); no address asks for it |
 | The build question's words: the game's name, the plugin's name, the file lines | the game and plugin names are the plugin's manifest text (shown as text, SETTINGS-30); the file lines are the core's own words built from the declaration (FILES-06) | the player, on the PC's page or a paired device's |
-| The build question's "about how long" | the core (see FIRSTRUN-10 and the open question): never free text from the plugin | the player, on the same screen |
-| One press of **Build maps**: the plugin's map-building switch, the plugin's file grants (FILES-08) and the start of the build, in that order | the player, on a screen that may change plugins (the PC's page, a paired device, the primary: PAIRING-16) | the PC, over the three routes that exist already (`/api/plugins/feature`, `/api/plugins/files`, `/api/jobs/start`), each judged as it is today |
+| The build question's time words | the core: fixed words, or an earlier build's own time on this PC; never a number or text from a plugin | the player, on the same screen |
+| One press of **Build maps**: the plugin's file grants (FILES-08), then its map-building switch, then the start of the build, stopping at the first refusal | the player, on a screen that may change plugins (the PC's page, a paired device, the primary: PAIRING-16) | the PC, over the three routes that exist already, each judged as today |
 | "Not now" for a game (FIRSTRUN-12) | the player | the PC, kept in its settings folder with the game's id only: no name, path or plugin text |
 
 Nothing a plugin controls goes anywhere new: its text reaches only the player's own screen, as
@@ -48,10 +48,12 @@ the PC's own disk.
   is not accepted: the tray reaches the daemon the way it does for Factory reset (TRAY-13),
   never through the network's routes.
 - **What a "Build the maps?" yes covers**: exactly the files its lines list, for that game, that
-  plugin and that build of the plugin's asset code, once. It never covers a rebuild (FIRSTRUN-14),
-  a folder the lines did not show, another plugin, or an update that asks for more (FILES-10).
-  A plugin cannot change what it covers after the press: the grants recorded are the ones the
-  screen showed (FILES-08).
+  plugin and that build of the plugin's asset code. It lasts: the grants stay and map building
+  stays on, so by MAP-80 the PC may start a build by itself later when none exists, until the
+  plugin asks for more (FILES-10) or the player turns it off (FIRSTRUN-14). It never covers a
+  rebuild started by the question, a folder the lines did not show, or another plugin. A plugin
+  cannot change what it covers after the press: the grants recorded are the ones the screen
+  showed (FILES-08).
 - **A plugin that fails to be asked again**: "Not now" is remembered by the core for the game, so
   a plugin cannot make the question come back by crashing or by changing its text.
 
@@ -62,14 +64,14 @@ the PC's own disk.
 | NETWORK-03, 04 (who may flip it) | Unchanged and relied on: the new button and the tray are two more ways for the PC to ask; the PC-only judgement stays the only gate. Turning off stays open to any device (NETWORK-04) and stays in Settings. |
 | NETWORK-09 (the switch in Settings → Share) | Stays, under its own name, and turns it off again (FIRSTRUN-06). The button is a second way in, not a replacement. |
 | NETWORK-11, 12 (the PC's browser opens localhost; status lines) | The tray entry and the install open the same localhost page, so NETWORK-11 holds for them. NETWORK-12's lines are unchanged. |
-| NETWORK-13 (the note under the switch) | Said once more in the card, in one line (FIRSTRUN-01); the note under the switch is unchanged. |
+| NETWORK-13 (the note under the switch) | Said beside the button before the press (FIRSTRUN-01); the note under the switch is unchanged. |
 | PAIRING-16 (who may use which route) | No level changes. `POST /api/network` stays "anyone" for off, the PC for on; the three build routes stay "paired". |
 | PAIRING-31 (the iPhone steps) | Unchanged; the number of steps is said before the first (FIRSTRUN-09). |
 | PAIRING-59, TRAY-07 (the first load makes the primary; the first start opens the page) | Unchanged: the page the install opens is still the first load. |
 | TRAY-03 (the menu's items and order) | Gains one item (FIRSTRUN-03), after Open GameSlate. |
 | INSTALLER-04, 05; LINUXINSTALL-26 and its `install-open` (#194) | The install already opens the PC's page; this says the page it opens shows the Connect button (FIRSTRUN-02). LINUXINSTALL-26 (the install never opens the network) holds: the install opens nothing to the network, the player's press does. |
 | SETTINGS-107, 108 (the read question: Allow, Not now, Never) | The read question stays first and unchanged (FIRSTRUN-11). Its "Not now" is forgotten at a restart (SETTINGS-108); the build question's "Not now" is remembered per game (FIRSTRUN-12): two different answers to two different questions, said so on each. |
-| MAP-80..82, 84 (a build by itself; the Map's "Allow and build"; no route starts a build by itself) | MAP-84 holds: the question is a prompt for a press, never a build started by asking. Where this question applies (FIRSTRUN-10) it is shown in place of MAP-82's ask; MAP-82's ask stays for a plugin whose update asks for more (FILES-10), and its "Cancel" (hidden until the Map is opened again) is not "Not now". See the open questions. |
+| MAP-80..82, 84 (a build by itself; the Map's "Allow and build"; no route starts a build by itself) | MAP-84 holds: the question is a prompt for a press, never a build started by asking. Where this question applies (FIRSTRUN-10) it is shown in place of MAP-82's ask; MAP-82's ask stays for a plugin whose update asks for more (FILES-10), and its "Cancel" (hidden until the Map is opened again) is not "Not now". The lead answered this below. |
 | FILES-06, 08, 09 | Reused as they are: the lines are FILES-06's words, the press records FILES-08's grants, and the daemon still refuses a build while a grant is not accepted (FILES-09). |
 | GAMEDIR-07, 08 (a running game's own folder, "Use this folder") | Unchanged. A folder offered by GAMEDIR is still shown and agreed on its own; this question lists only the files of the folders the manifest names, and says where a game's files are not found (FIRSTRUN-15). |
 
@@ -98,27 +100,43 @@ player's yes to reading, the build question is the only one.
 
 - _FIRSTRUN-01 (not built: #727, spec first) The PC's own page has a **Connect a phone or tablet**
   button where a first-time player sees it: the page the install opens, and the empty Map while no
-  other device has ever connected. One press lets other devices connect (the switch of
-  NETWORK-03) and shows the code (the QR code and link of NETWORK-10). The card says, in one
-  line: "Devices on your network can now see your game. Turn this off in Settings."_
+  other device has ever connected. The press is the yes, so beside the button, before it, the page
+  says what it does: "Devices on your network will be able to see your game." and NETWORK-13's
+  line about public Wi-Fi ("anyone on that network could open GameSlate: turn this off there"), and
+  where to turn it off. One press lets other devices connect (the switch of NETWORK-03) and shows
+  the code (the QR code and link of NETWORK-10), and the card then says: "Devices on your network
+  can now see your game. Turn this off in Settings." with a way to turn it off there and then. The
+  button is offered only once the page's claim (PAIRING-59) has been answered (FIRSTRUN-04)._
 - _FIRSTRUN-02 (not built: #727) The install ends by opening that page on the PC, on Windows
   (the installer's Finish) and on Linux with a desktop (`install-open`, #194), since the website
   says "GameSlate opens on your PC when it's installed". It opens the page and nothing more: no
   token or secret in the address, and the network stays off (LINUXINSTALL-26)._
 - _FIRSTRUN-03 (not built: #727) The tray menu has **Connect a phone or tablet** (after Open
-  GameSlate, TRAY-03). It opens GameSlate's own page on the PC with the code showing, so the way in
-  is still there after the first day. The same words in the page's button and the tray, and
-  never close to "Add a device" (pairing). Windows only, as the tray is._
-- _FIRSTRUN-04 (not built: #727) Choosing it in the tray is the player's yes: the tray turns the
-  network on itself, then the PC's browser opens the page with the code showing. **The address
-  alone never turns the network on**: the page opened by hand, or from a link on any website, with
-  or without the fragment that asks for the card, shows the card with its button and changes
-  nothing. A test opens the page at every address shape (`/`, `/#connect`, `/?connect=1`, a link
-  from another origin) and finds the network still off._
-- _FIRSTRUN-05 (not built: #727) On Linux with a desktop the same entry goes on GameSlate's menu
-  entry as a desktop action, if the installer writes a menu entry; otherwise `gameslate connect`
-  does what the tray's entry does (turns it on from the PC's own command, opens the same page).
-  Either way the act is the PC's own and no network request makes it (see the open questions)._
+  GameSlate, TRAY-03). It opens GameSlate's own page on the PC, which shows the card, so the way in
+  is still there after the first day. The tray has no room for the warning, so the page it opens
+  says it (FIRSTRUN-01). The same words in the page's button and the tray, and never close to "Add
+  a device" (pairing). Windows only, as the tray is._
+- _FIRSTRUN-04 (not built: #727) Choosing it in the tray is the player's yes, but it never opens
+  the network before there is a main device. With a main device (PAIRING-59), the tray's choice
+  (a call inside the daemon, as Factory reset, TRAY-13) turns the network on and opens the page
+  with the code. **With no main device**, the tray turns nothing on: it opens the PC's page, which
+  claims (PAIRING-59), and the page's own button does the rest, so another device on the network
+  cannot load GameSlate first and become the main device. **The address alone never turns the
+  network on**: the page opened by hand, or from a link on any website, with any query or
+  fragment, shows the card with its button and changes nothing. There is no address that asks for
+  the card: the daemon remembers that the PC just asked for it (the tray's choice, or `gameslate
+  connect`) and tells only a page on this computer (`here`), once, for a minute, so the page shows
+  the card; a page on another device is never told. This also covers a network that is already
+  on. Tests: no main device, choose the tray entry, the network is still off; the page at every
+  address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;
+  a page on another device is told nothing, and the PC's page is told once and not again after
+  the minute._
+- _FIRSTRUN-05 (not built: #727) On Linux the Linux installer writes no menu entry, so `gameslate
+  connect` is the whole of this: it asks the daemon, over the loopback route with NETWORK-03's
+  checks (as `gameslate pairing reset` asks today), for the same act as the tray's choice
+  (FIRSTRUN-04, including doing nothing to the network while there is no main device), and opens
+  the page. Another program running as the player could send that too; it can already edit the
+  settings file, so it gains nothing._
 - _FIRSTRUN-06 (not built: #727) Only the PC's own page can press the button, as with the switch
   today (NETWORK-03). The switch stays in Settings → Share with another device, under its own
   name ("Let other devices on this network connect"), and turns it off again. On another device
@@ -126,9 +144,10 @@ player's yes to reading, the build question is the only one.
 - _FIRSTRUN-07 (not built: #727) Where the service keeps the network on (the gaming PC,
   NETWORK-08), the button only shows the code: it turns nothing on and says nothing that is
   false about being able to turn it off (NETWORK-14)._
-- _FIRSTRUN-08 (not built: #727) The code card closes by itself when a device connects, and says
-  it worked ("Connected: <device name>", the core-made name PAIRING-13 uses, never text the
-  device sent)._
+- _FIRSTRUN-08 (not built: #727) The code card says when a device has connected: "A device
+  connected." It stays open, with a **Done** button, because scanning only connects (it does not
+  pair, so there is no core-made name yet) and any device on the network can load the page. It
+  names a device only when that device is paired (PAIRING-13's name), never text the device sent._
 - _FIRSTRUN-09 (not built: #727) On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short
   steps")._
@@ -137,13 +156,17 @@ player's yes to reading, the build question is the only one.
 
 - _FIRSTRUN-10 (not built: #727) When a game is being read, its plugin can build maps and none
   are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (the lines
-  of FILES-06, the same words as the build's own question today), about how long, and **Build
-  maps** / **Not now**. One press covers the plugin's map-building switch, the Allow of its file
-  grants (FILES-08) and the start of the build, for exactly the files the lines list, for that
-  game, that plugin and that build of its asset code. It adds no power: it is the three calls the
-  cog makes today, in that order, each refused as today if its own rules refuse (a blocked game,
-  a paused one, a folder blocked: SETTINGS-73, 76, 113). The estimate is the core's: from builds
-  this PC has already made of the same plugin, else not said; never free text from a plugin._
+  of FILES-06, the same words as the build's own question today), how long ("This can take from a
+  few minutes to about an hour. You can play meanwhile.", or, with an earlier build of that plugin
+  on this PC, that build's own time; never a number from a plugin), and **Build maps** / **Not
+  now**. One press does three things in this order and stops at the first refusal, saying it: it
+  records the plugin's file grants the screen showed (FILES-08), then turns the plugin's
+  map-building switch on, then starts the build (`/api/jobs/start`). A refused grant ("This plugin
+  changed", FILES-08) leaves the switch off and starts nothing; a refused switch starts nothing;
+  a refused start leaves the grants and the switch as the player just set them and says why.
+  It adds no power: these are the calls the cog makes today, each refused as today if its own
+  rules refuse (a blocked game, a paused one, a folder blocked: SETTINGS-73, 76, 113). Tests
+  refuse each step in turn._
 - _FIRSTRUN-11 (not built: #727) It comes after the read question's Allow (SETTINGS-107), never on
   top of it and never before it: while the read question is unanswered, or answered Not now or
   Never, the build question is not shown. On Linux, where the launch option is the yes to
@@ -158,36 +181,33 @@ player's yes to reading, the build question is the only one.
   without buttons and "Answer on the PC or a paired device." The refusal is the PC's: the three
   routes the press uses are the ones PAIRING-16 marks "paired"._
 - _FIRSTRUN-14 (not built: #727) Never for a rebuild: maps that are only out of date keep today's
-  line (MAP-80: only "none built" starts, and an older build is never replaced without the
-  player's own Rebuild). No build starts without a press, and no press is needed to be asked._
+  line (MAP-80: only "none built" starts by itself, and an older build is never replaced without
+  the player's own Rebuild). The question itself starts nothing without a press. What the yes
+  leaves behind is said plainly: the grants stay for those files of that plugin and the switch
+  stays on, so by MAP-80 the PC may later start a build by itself when a game has no maps (they
+  were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building
+  off._
 - _FIRSTRUN-15 (not built: #727) If the game's files are not found, the question says so, in the
   core's words and naming nothing the plugin wrote (#707), instead of offering a build that would
   find nothing; its "Not now" and the Map's button behave as in FIRSTRUN-12._
 
-## Open questions for the lead
+## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 
-1. **The network's default.** This spec keeps off-until-pressed (the maintainer, 2026-12-18).
-   Pairing guards changes, but an unpaired device may still look at everything (PAIRING-16), so on
-   a shared network anyone could watch. Is the maintainer happy that the first-run flow always
-   needs the press, or does he want it on from the start? Not changed here.
-2. **Linux desktop action or `gameslate connect`** (FIRSTRUN-05). Does the Linux installer write a
-   menu entry (a `.desktop` file) at all today? If not, the command is the whole of it.
-3. **How the tray (and the command) turn it on.** The tray and `gameslate connect` are the PC's
-   own processes. Which channel do they use to the daemon so that no network request can imitate
-   them: the same one Factory reset uses (TRAY-13), or the loopback route with the PC-only checks
-   of NETWORK-03? The latter is a request a local process can also send; a decision is wanted.
-4. **A link that asks for the card** (`#connect`). Is it needed at all? Without it the tray opens
-   `/` and the page shows the card by itself when the network was just turned on, which has no
-   address to forge.
-5. **"About how long"** (FIRSTRUN-10): no plugin or pack declares a time today and a first build
-   has no past. Options: say nothing the first time; or a number in the plugin's manifest that the
-   core bounds and prints as "about N minutes" (a plugin choosing the number is a lie it could
-   tell, so a bound and a word like "up to" is needed). Which?
-6. **MAP-82's own ask.** Is its "Allow and build" replaced by FIRSTRUN-10 wherever the plugin has
-   never been allowed, or do both exist (this one first-run, MAP-82's for an update that asks for
-   more)? The spec above says the latter.
-7. **GAMEDIR** (a running game's own folder): when the only place the files are is the folder
-   GAMEDIR offers, should FIRSTRUN-10 show that offer inside the same question, or stay a separate
-   one as GAMEDIR-07 has it?
-8. **Whether the card should close on any device that connects** (FIRSTRUN-08) or only on a
-   paired one, since an unpaired device that just loads the page has not yet "set up".
+1. **The network's default:** stays off until pressed, the recorded decision. The maintainer was
+   told the button route is taken and has not asked for on-by-default.
+2. **Linux:** the installer writes no menu entry, so `gameslate connect` is all of FIRSTRUN-05.
+3. **How the tray and the command ask:** the tray is a call inside the daemon, as Factory reset;
+   `gameslate connect` is the loopback route with NETWORK-03's checks, as `gameslate pairing
+   reset` asks today (FIRSTRUN-04, 05).
+4. **A fragment that asks for the card:** none. The daemon remembers the PC just asked and tells
+   only a page on this computer, once, for a minute (FIRSTRUN-04).
+5. **"About how long":** no number the first time and none from a plugin: "This can take from a
+   few minutes to about an hour. You can play meanwhile."; with an earlier build on this PC, its
+   own time (FIRSTRUN-10).
+6. **MAP-82's own ask:** both exist, as one component on two occasions.
+7. **GAMEDIR:** separate, as GAMEDIR-07 has it.
+8. **Who closes the card:** neither: it says "A device connected." and stays open with Done,
+   naming a device only when it is paired (FIRSTRUN-08).
+
+Still open for the maintainer: only whether the first-run flow should ever connect other devices
+without a press (the recorded decision says no).
