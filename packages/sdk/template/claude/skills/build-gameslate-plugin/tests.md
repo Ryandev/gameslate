@@ -192,3 +192,6 @@ Read before you write the plugin's tests.
 - **Compare a game's lists by id, not name:** Castlevania has two enemies called "Minotaur".
 - **A longer label can pass every test and still break a line.** Look at it on a phone with the game's
   longest place name (Castlevania's strip, 2026-12-25).
+- **Try a rule that places labels on a real map's boxes.** On made-up ones it named more areas; on two
+  real castles it named none more (2026-12-26). A threshold on distances is measured there too.
+- **A bound that mirrors another check gets a test at exactly the limit,** and one past it (2026-12-26).

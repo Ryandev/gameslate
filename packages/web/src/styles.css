@@ -865,6 +865,9 @@ select {
 /* MAP-369: no room for either: the arrow alone in a small round mark on the way. The label is the
  * tap square, as large as the neighbours leave (up to 24 px), and drawn as nothing */
 .map-floor-anchor[data-label-side='mark'] .map-floor-label {
+    /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
+     * it never takes */
+    z-index: 4;
     left: 50%;
     top: 50%;
     margin: 0;
@@ -888,7 +891,7 @@ select {
     position: absolute;
     left: 50%;
     top: 50%;
-    z-index: 7;
+    z-index: 4;
     width: 18px;
     height: 18px;
     margin: -9px 0 0 -9px;
@@ -1677,7 +1680,7 @@ select {
 
 /* Keep 1x overview floorplans & 3D renders uncluttered: show enemy/NPC portrait tokens or markers at 1x, reveal name pills on zoom/hover/spotlight */
 .map-stage:not(.is-detail-zoom)
-    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .map-landmark.kind-enemy:not(.is-live-boss):not(.is-spotlight):not(:hover)
     .landmark-tag,
 .map-stage:not(.is-detail-zoom)
     .map-landmark.has-token.kind-npc:not(.is-spotlight):not(:hover)
@@ -1860,9 +1863,9 @@ select {
     color: color-mix(in srgb, #c83e2b 55%, var(--ink));
 }
 
-/* the boss is live on the Map: its own marker names it, so the pin steps back, but its name goes
- * only where the live names are drawn (the detail zoom, as for .kind-enemy above) */
-.map-stage.is-detail-zoom .map-landmark.is-boss-fought .landmark-tag {
+/* the boss is live on the Map: its own marker names it at every zoom (MAP-374), so the pin
+ * steps back and gives its name up, unless no live boss got a label (data-name-kept) */
+.map-landmark.is-boss-fought:not([data-name-kept]) .landmark-tag {
     display: none;
 }
 
@@ -1987,8 +1990,18 @@ select {
     color: var(--danger-text);
 }
 
-.map-landmark.is-spotlight {
+.map-landmark.is-spotlight,
+.map-landmark.is-open-pin {
     z-index: 6;
+}
+
+/* The pin whose card is open (MAP-372): a solid white ring with a gap to the pin and a thin dark
+ * edge outside it, so it reads on dark ground, near lava and on pale paper. Not the spotlight's
+ * red halo (an enemy's colour), and not blue (Next may glow blue, #635). */
+.map-landmark.is-open-pin :is(.landmark-token, .landmark-dot) {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
 }
 
 .map-landmark.is-spotlight .landmark-dot {
@@ -2087,7 +2100,7 @@ select {
 .map-cluster {
     position: absolute;
     transform: translate(-50%, -50%);
-    z-index: 4;
+    z-index: 5; /* over a floor sign's round mark (MAP-375) */
     min-width: 26px;
     height: 26px;
     padding: 0 7px;
@@ -3095,6 +3108,24 @@ select {
     margin: 0;
     font-size: 13px;
     color: var(--muted);
+}
+
+/* MAP-377, MAP-387: the line is the last row of the Map's top bar, under the floor buttons, the
+ * name plate and the bars, whatever height those make, centred, on one row, never wider than the bar */
+.map-bar-top > .map-floor-unvisited-row {
+    flex: 0 0 100%;
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    pointer-events: none;
+}
+.map-floor-unvisited {
+    width: max-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--surface, rgba(0, 0, 0, 0.7));
 }
 
 /* on a gold card an empty line gets a dark plate, as every item there does (THEME-02): straight
@@ -4924,7 +4955,7 @@ select {
 
 .map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) + .enemy-bar-layer,
 .map-stage:not(.is-detail-zoom)
-    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .map-landmark.kind-enemy:not(.is-live-boss):not(.is-spotlight):not(:hover)
     + .enemy-bar-layer {
     display: block;
 }

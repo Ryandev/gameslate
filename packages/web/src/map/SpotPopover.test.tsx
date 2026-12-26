@@ -1,6 +1,7 @@
 import type { PinCategory } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { pin, state } from '../testing/fixtures.js';
 import { SpotPopover, type SpotPopoverProps } from './SpotPopover.js';
 
@@ -65,5 +66,25 @@ describe('SpotPopover', () => {
         const { text, button } = card('doors', ['town:blue_door']);
         expect(text()).toContain('Done');
         expect(button('Mark route')).toBeUndefined();
+    });
+});
+
+describe('SpotPopover actors (MAP-386)', () => {
+    it('MAP-386: a boss pin of two bosses shows both tips on one card', () => {
+        const { props } = card('bosses');
+        const r = render(
+            underSpoilers(
+                <SpotPopover
+                    {...props}
+                    actors={[
+                        { key: 'slogra', facts: { tip: 'Shoot the spear.' }, picture: null },
+                        { key: 'gaibon', facts: { tip: 'Duck the fireballs.' }, picture: null },
+                    ]}
+                />,
+                scopeAt('all'),
+            ),
+        );
+        expect(r.text()).toContain('Shoot the spear.');
+        expect(r.text()).toContain('Duck the fireballs.');
     });
 });

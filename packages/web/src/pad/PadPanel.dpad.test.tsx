@@ -21,3 +21,12 @@ describe('PADREF-82: a D-pad pressed in a direction draws and says it', () => {
         expect(cellOf('ps', 'dpad', same, 'Duck').querySelector('.pad-use-detail')).not.toBeNull();
     });
 });
+
+describe('PADREF-86: a D-pad direction is said when a button is held with it', () => {
+    const rows = [row('Duck', ['dpad'], { withDirection: 'down', with: ['R1'] })];
+    it('says "D-pad down plus R1", as the arrow drawn', () => {
+        const c = when(cellOf('ps', 'dpad', rows, 'Duck'));
+        expect(c.querySelectorAll('.oca-note')).toHaveLength(1);
+        expect(c.getAttribute('aria-label')).toBe('D-pad down plus R1');
+    });
+});

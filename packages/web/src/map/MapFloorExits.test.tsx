@@ -57,7 +57,11 @@ function twoFloors(): LocationMapConfig {
         ],
     };
 }
-const square = (floor: number) => ({ floor, loops: [[0, 0, 100, 0, 100, 100, 0, 100]] });
+/* a storey is 100 units: a step under 25 is a door sill (MAP-383) */
+const square = (floor: number) => ({
+    floor: floor * 10,
+    loops: [[0, 0, 100, 0, 100, 100, 0, 100]],
+});
 const link = (x: number, toLayer: string, over: Partial<NavLink> = {}): NavLink => ({
     from: 0,
     to: 0,

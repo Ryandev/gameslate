@@ -21,3 +21,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   step's title names), so the template's next-step test and a pack's own tests import one copy.
   Nothing a plugin's `live.ts` imports from `@gameslate/sdk` or `@gameslate/sdk/plugin` reaches it,
   and the template's next-step test carries no copy of the walk.
+- **TEMPLATE-17** A new plugin repo runs the core's nightly dependency audit (#225): it has
+  `.github/workflows/audit.yml`, the core's, unchanged (nightly and by hand, `contents: read` and
+  `issues: write` only, every action pinned to the commit the core pins, no secrets), the
+  `tools/audit-issues.mjs` and `tools/audit-sync.mjs` it runs, as the core's copies, and its
+  README shows the Audit badge beside the CI and Release badges, linking to its own runs.

@@ -24,6 +24,8 @@ describe('homeFolderProblem', () => {
         '~/Games/ShipOfHarkinan',
         '~/ROMs/n64',
         '~/.local/share/chimera/content/n64',
+        '~/.local/share/soh',
+        '~/.local/share/soh/mods',
         '~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease',
         '~/.steam/steam/steamapps/common/Ultimate Doom/rerelease',
         /* a library elsewhere may be one Steam lists: the daemon checks it against the vdf */
@@ -42,6 +44,11 @@ describe('homeFolderProblem', () => {
         ['~/Documents', /not a game folder/],
         ['~/.var/app/com.example.Port/data', /not a game folder/],
         ['~/Games/.secret', /hidden/],
+        /* SETTINGS-142: Ship of Harkinian's folder alone, no hidden folder below it */
+        ['~/.local/share/soh/.cache', /hidden/],
+        ['~/.local/share/soh/mods/.git', /hidden/],
+        ['~/.local/share/soh2', /not a game folder/],
+        ['~/.local/share/applications', /not a game folder/],
         ['~/.ssh/steamapps/common/x', /SSH keys/],
         ['~/.ssh', /SSH keys/],
         ['~/.config/gameslate', /GameSlate's own/],

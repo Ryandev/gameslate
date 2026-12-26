@@ -317,6 +317,11 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   unmarked key. Such a line is still asked, as the marked line, and the update neither installs
   by itself nor is counted allowed; only a line the player has allowed (or the manifest no longer
   wants) leaves it, and the yes to the marked line installs it.
+- **FILES-31** For Ship of Harkinian's own folder (`~/.local/share/soh`, SETTINGS-142) the
+  lines of FILES-06 show it with the files named in it ("~/.local/share/soh:
+  every .o2r file, every .otr file, shipofharkinian.json; in its mods folder: every .o2r
+  file"), and an update that adds it lists its grants under "wants" and waits for "Allow and
+  update" (FILES-10), as any new folder does. _(#341)_
 
 ## Tests
 

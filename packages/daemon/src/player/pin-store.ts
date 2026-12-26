@@ -76,20 +76,24 @@ function mayWrite(
  */
 function boundRecords<T>(
     records: Record<string, T[]>,
-    bounds: { games: number; count: number; chars: number },
+    bounds: { games: number; count: number; chars: number; perGame: number },
 ): Record<string, T[]> {
     const kept: [string, T[]][] = [];
     let count = 0;
+    /* The length of JSON.stringify of what is kept, to the character, so a file `mayWrite` accepted
+     * at the limit is not cut at the next start: the braces, then per game `"gid":[]` and commas. */
     let chars = 2;
     for (const [gid, list] of Object.entries(records).reverse().slice(0, bounds.games)) {
         const entries: T[] = [];
-        chars += JSON.stringify(gid).length + 4;
+        const gameChars = JSON.stringify(gid).length + 3 + (kept.length > 0 ? 1 : 0);
         for (const entry of [...list].reverse()) {
-            const size = JSON.stringify(entry).length + 1;
-            if (count >= bounds.count || chars + size > bounds.chars) break;
+            const size = JSON.stringify(entry).length + (entries.length > 0 ? 1 : 0);
+            const next = chars + (entries.length === 0 ? gameChars : 0) + size;
+            if (count >= bounds.count || entries.length >= bounds.perGame || next > bounds.chars)
+                break;
             entries.unshift(entry);
             count += 1;
-            chars += size;
+            chars = next;
         }
         if (entries.length > 0) kept.unshift([gid, entries]);
     }
@@ -100,12 +104,14 @@ export const boundCustomPins = (records: CustomPins, limits = PIN_LIMITS): Custo
         games: limits.games,
         count: limits.custom,
         chars: limits.customChars,
+        perGame: MAX_CUSTOM_PINS_PER_GAME,
     });
 export const boundCompletedPins = (records: CompletedPins, limits = PIN_LIMITS): CompletedPins =>
     boundRecords(records, {
         games: limits.games,
         count: limits.completed,
         chars: limits.completedChars,
+        perGame: MAX_COMPLETED_PINS_PER_GAME,
     });
 
 const validGameId = (gid: string) => gid.length > 0 && gid.length <= MAX_GAME_ID_CHARS;

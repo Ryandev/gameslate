@@ -57,6 +57,23 @@ function doneClasses(
     return done.auto && !done.manual && stillAPlace ? 'is-done is-place' : 'is-done';
 }
 
+/** The classes of a landmark pin's button, in the order the stylesheet and the baselines know. */
+function pinButtonClasses(
+    props: {
+        kind: string;
+        done: { done: boolean; auto: boolean; manual: boolean };
+        stillAPlace?: boolean;
+        fought?: readonly string[];
+        isSpotlighted: boolean;
+        isOpen?: boolean;
+        glyph?: { role: PinRole } | null;
+    },
+    hasToken: boolean,
+): string {
+    const { kind, glyph } = props;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}`;
+}
+
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
 export function MapPinButton(props: {
     lm: MapLandmark;
@@ -67,6 +84,8 @@ export function MapPinButton(props: {
     top: string;
     tokenUrl: string | null | undefined;
     isSpotlighted: boolean;
+    /** the pin whose card is open: its own ring, not the spotlight's (MAP-372) */
+    isOpen?: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
@@ -76,15 +95,17 @@ export function MapPinButton(props: {
     /** the glyph and ring when there's no token image */
     glyph?: { glyph: GlyphId; role: PinRole } | null;
     /** a boss pin whose boss is live on the Map: it steps back (MAP-366) */
-    fought?: boolean;
+    fought?: readonly string[];
 }) {
     const { lm, kind, tokenUrl, done, glyph } = props;
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
+    const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
     return (
         <button
             type="button"
-            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            data-fought-by={fought.by}
+            className={pinButtonClasses(props, !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
@@ -110,10 +131,28 @@ export function MapPinButton(props: {
     );
 }
 
+/* A boss pin whose boss is live: its class, and the live bosses of the fight, which the label
+ * placer reads to see whether any of them got a name (MAP-366). */
+const foughtLook = (by: readonly string[] | undefined) => ({
+    cls: by ? 'is-boss-fought' : '',
+    by: by?.join(' '),
+});
+
 const LIVE_ACTOR = {
     npc: { className: 'kind-npc is-live-npc', ring: 'is-npc-ring', title: 'Live NPC' },
     enemy: { className: 'kind-enemy is-live-enemy', ring: 'is-enemy-ring', title: 'Live' },
 } as const;
+
+/* A live boss wears the boss pin's ring and size (MAP-374). One named "?" is drawn as any "?"
+ * enemy: nothing in the markup may say it is a boss (MAP-302). */
+function liveBossLook(kind: 'npc' | 'enemy', actor: PlacedActor, ring: string) {
+    const isBoss = kind === 'enemy' && actor.boss === true && actor.label !== '?';
+    return {
+        isBoss,
+        ring: isBoss ? 'is-boss-ring' : ring,
+        glyphRole: isBoss ? ('boss' as const) : kind,
+    };
+}
 
 /** An NPC or enemy at its live position; enemies with a heading show which way they face. */
 export function LiveActorPin(props: {
@@ -121,6 +160,8 @@ export function LiveActorPin(props: {
     kind: 'npc' | 'enemy';
     view: MapView3D;
     tokenUrl: string | null | undefined;
+    /** its card is open: the open mark (MAP-372, #647), following it as it moves */
+    isOpen?: boolean;
     onOpen: (lm: MapLandmark) => void;
 }) {
     const { actor, kind, view, tokenUrl } = props;
@@ -136,12 +177,14 @@ export function LiveActorPin(props: {
     const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
     /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
     const fill = kind === 'enemy' ? barFill(actor.health) : null;
+    const { isBoss, ring, glyphRole } = liveBossLook(kind, actor, look.ring);
     return (
         <>
             <button
                 type="button"
-                className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}`}
+                className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}`}
                 style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+                data-actor-id={actor.id}
                 title={`${actor.label} (${look.title})`}
                 onClick={e =>
                     openNearestPin(e, () =>
@@ -155,7 +198,7 @@ export function LiveActorPin(props: {
                 }
             >
                 {tokenUrl ? (
-                    <span className={`landmark-token ${look.ring}`}>
+                    <span className={`landmark-token ${ring}`}>
                         {showFacing && (
                             <span
                                 className="token-facing-ring"
@@ -165,10 +208,7 @@ export function LiveActorPin(props: {
                         <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
                     </span>
                 ) : (
-                    <GlyphToken
-                        glyph={kind === 'npc' ? 'npc' : 'enemy'}
-                        role={kind === 'npc' ? 'npc' : 'enemy'}
-                    >
+                    <GlyphToken glyph={kind === 'npc' ? 'npc' : 'enemy'} role={glyphRole}>
                         {showFacing && (
                             <span
                                 className="token-facing-ring"
@@ -207,6 +247,7 @@ export function NotePin(props: {
     note: CustomMapPin;
     view: MapView3D;
     isSpotlighted: boolean;
+    isOpen?: boolean;
     done: boolean;
     onOpen: (lm: MapLandmark, note: CustomMapPin) => void;
 }) {
@@ -222,7 +263,7 @@ export function NotePin(props: {
     return (
         <button
             type="button"
-            className={`map-landmark kind-note ${done ? 'is-done' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            className={`map-landmark kind-note ${done ? 'is-done' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}`}
             style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
             title={note.note ? `${note.label} — ${note.note}` : note.label}
             onClick={e => {

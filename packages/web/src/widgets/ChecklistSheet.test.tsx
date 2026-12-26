@@ -91,12 +91,11 @@ describe('ChecklistSheet', () => {
         expect(r.container.querySelector('.quickref-count-label')).toBeNull();
     });
 
-    it('SPOILERS-09, SPOILERS-13: at level 2, a row not found is a "?" row under "Not found yet" at the end, no name, no place, with its Reveal', () => {
+    it('SPOILERS-09, SPOILERS-13, ITEMS-82: at level 2, a row not found is a "?" row with no name, with its Reveal, under its place (safe to name here: no map holds it back)', () => {
         const revealed: string[] = [];
         const r = sheet({ level: 'left', onReveal: key => revealed.push(key) });
         expect(names(r)).toEqual(['Got it', 'Who knows']);
-        expect(r.text()).not.toContain('Not yet');
-        expect(headings(r).at(-1)).toBe('Not found yet');
+        expect(headings(r).at(-1)).toBe('Not yet place');
         const unseen = r.container.querySelectorAll('[data-unseen]');
         expect([...unseen].map(e => e.getAttribute('data-unseen'))).toEqual(['row:jars/gone']);
         const reveal = unseen[0]?.querySelector('button');
@@ -363,6 +362,228 @@ describe('ChecklistSheet', () => {
             '1 still to find',
         );
         expect(spoken(r, '.collect-sub')).toBe('1/2 collected · 1 [Not tracked]');
+    });
+});
+
+/* #655 item 1: a "?" row says its place, where the place is safe to name */
+describe('ITEMS-82, ITEMS-84, SPOILERS-50, SPOILERS-51: "?" rows under their place', () => {
+    const manifest: GameManifest = {
+        schemaVersion: 1,
+        gameId: 'test',
+        requiresStateSchema: 2,
+        title: 'Test',
+        capabilities: [],
+        items: {},
+        locations: { fire: { name: 'Fire Temple' }, ice: { name: 'Ice Cavern' } },
+    };
+    const keys: CollectibleEntry[] = [
+        ...[1, 2, 3, 4, 5].map(n => ({
+            id: `k${n}`,
+            name: `Fire Key ${n}`,
+            locationName: 'Fire Temple',
+            collectedBy: { flag: `k${n}` },
+        })),
+        { id: 'i1', name: 'Ice Key', locationName: 'Ice Cavern', collectedBy: { flag: 'i1' } },
+    ];
+    const keySheet = (level: SpoilerLevel, over: { rows?: 'left'; reveal?: (k: string) => void }) =>
+        render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={{ ...SET, id: 'keys', rows: over.rows }}
+                    entries={keys}
+                    state={state({
+                        flags: { k1: true, k2: false, k3: false, k4: false, k5: false, i1: false },
+                    })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName="Fire Temple"
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt(level, { manifest, visited: ['fire'], here: 'fire' }),
+                over.reveal,
+            ),
+        );
+    const group = (r: ReturnType<typeof keySheet>, title: string) =>
+        [...r.container.querySelectorAll('.collect-group')].find(
+            g => g.querySelector('.sec-kicker > span')?.textContent === title,
+        );
+
+    it('ITEMS-82, SPOILERS-51: at level 2, the player’s place holds its named key and four "?" rows, each Reveal on its own key', () => {
+        const revealed: string[] = [];
+        const r = keySheet('left', { reveal: k => revealed.push(k) });
+        const fire = group(r, 'Fire Temple');
+        expect(fire?.querySelector('.sec-kicker')?.textContent).toContain('You are here');
+        expect(fire?.querySelector('.sec-kicker')?.textContent).toContain('1/5');
+        expect(fire?.querySelectorAll('.collect-name')).toHaveLength(1);
+        const unseen = [...(fire?.querySelectorAll('[data-unseen]') ?? [])];
+        expect(unseen.map(e => e.getAttribute('data-unseen'))).toEqual([
+            'row:keys/k2',
+            'row:keys/k3',
+            'row:keys/k4',
+            'row:keys/k5',
+        ]);
+        unseen[0]?.querySelector('button')?.click();
+        expect(revealed).toEqual(['row:keys/k2']);
+        expect(r.container.querySelector('.collect-group')?.textContent).toContain('Fire Temple');
+    });
+    it('ITEMS-83, SPOILERS-52: the unvisited place’s "?" row stays in the bottom block, with no place named', () => {
+        const r = keySheet('left', {});
+        expect(r.text()).not.toContain('Ice');
+        const bottom = group(r, 'Not found yet');
+        expect(
+            [...(bottom?.querySelectorAll('[data-unseen]') ?? [])].map(e =>
+                e.getAttribute('data-unseen'),
+            ),
+        ).toEqual(['row:keys/i1']);
+    });
+    it('SPOILERS-50: at level 1 no "?" row is drawn, and at level 3 each is named', () => {
+        const one = keySheet('found', {});
+        expect(one.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        expect(one.text()).not.toContain('Ice');
+        const all = keySheet('all', {});
+        expect(all.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        /* the Missing filter leaves the found key out */
+        expect(all.container.querySelectorAll('.collect-name')).toHaveLength(5);
+    });
+    it('ITEMS-84: a list of what is left stays a count, with no "?" row', () => {
+        const r = keySheet('left', { rows: 'left' });
+        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        expect(group(r, 'Not found yet')?.textContent).toContain('5');
+    });
+});
+
+/* #660 review: the order the "?" rows are drawn in, and which of them are placed at all */
+describe('ITEMS-82, ITEMS-83: where the "?" rows go and in what order', () => {
+    const manifest: GameManifest = {
+        schemaVersion: 1,
+        gameId: 'test',
+        requiresStateSchema: 2,
+        title: 'Test',
+        capabilities: [],
+        items: {},
+        locations: {
+            fire: { name: 'Fire Temple' },
+            ice: { name: 'Ice Cavern' },
+            sky: { name: 'Sky Keep' },
+        },
+    };
+    const key = (id: string, place: string | undefined): CollectibleEntry => ({
+        id,
+        name: `Key ${id}`,
+        ...(place ? { locationName: place } : {}),
+        collectedBy: { flag: id },
+    });
+    const draw = (
+        entries: CollectibleEntry[],
+        flags: Record<string, boolean>,
+        visited: string[],
+        over: { level?: SpoilerLevel; namesSafe?: boolean } = {},
+    ) =>
+        render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={{ ...SET, id: 'keys', ...(over.namesSafe ? { namesSafe: true } : {}) }}
+                    entries={entries}
+                    state={state({ flags })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName="Fire Temple"
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt(over.level ?? 'left', { manifest, visited, here: 'fire' }),
+            ),
+        );
+    /* a group's rows in the order drawn: a name, or "?" for a row with no name */
+    const order = (r: ReturnType<typeof draw>, title: string) =>
+        [
+            ...([...r.container.querySelectorAll('.collect-group')]
+                .find(g => g.querySelector('.sec-kicker > span')?.textContent === title)
+                ?.querySelectorAll('.collect-row') ?? []),
+        ].map(row =>
+            row.hasAttribute('data-unseen') ? '?' : row.querySelector('.collect-name')?.textContent,
+        );
+
+    it('ITEMS-82: a place draws its named rows before its "?" rows, whatever the order of its entries', () => {
+        /* the missing key comes first in the entries, the found one after it */
+        const r = draw(
+            [key('f2', 'Fire Temple'), key('f1', 'Fire Temple'), key('f3', 'Fire Temple')],
+            { f1: true, f2: false, f3: false },
+            ['fire'],
+        );
+        expect(order(r, 'Fire Temple')).toEqual(['Key f1', '?', '?']);
+    });
+
+    it('ITEMS-82, ITEMS-21: the player’s place comes first, before another visited place with "?" rows', () => {
+        const r = draw(
+            [
+                key('i1', 'Ice Cavern'),
+                key('i2', 'Ice Cavern'),
+                key('f1', 'Fire Temple'),
+                key('f2', 'Fire Temple'),
+            ],
+            { i1: true, i2: false, f1: true, f2: false },
+            ['fire', 'ice'],
+        );
+        expect(headings(r).slice(0, 2)).toEqual(['Fire Temple', 'Ice Cavern']);
+        expect(order(r, 'Ice Cavern')).toEqual(['Key i1', '?']);
+    });
+
+    it('ITEMS-82: a visited place with only "?" rows is drawn after the player’s place, with its own heading', () => {
+        const r = draw(
+            [key('i1', 'Ice Cavern'), key('f1', 'Fire Temple')],
+            { i1: false, f1: true },
+            ['fire', 'ice'],
+        );
+        expect(headings(r).slice(0, 2)).toEqual(['Fire Temple', 'Ice Cavern']);
+        expect(order(r, 'Ice Cavern')).toEqual(['?']);
+    });
+
+    it('ITEMS-82, ITEMS-21: where both places hold only "?" rows, the player’s place still comes first', () => {
+        const r = draw(
+            [key('i1', 'Ice Cavern'), key('f1', 'Fire Temple')],
+            { i1: false, f1: false },
+            ['fire', 'ice'],
+        );
+        expect(headings(r).slice(0, 2)).toEqual(['Fire Temple', 'Ice Cavern']);
+    });
+
+    it('ITEMS-83: with the names safe, a second place the level keeps back still has no heading for its "?" row', () => {
+        const r = draw(
+            [key('f2', 'Fire Temple'), key('s1', 'Sky Keep')],
+            { f2: false, s1: false },
+            ['fire'],
+            { namesSafe: true },
+        );
+        expect(headings(r)).not.toContain('Sky Keep');
+        expect(r.text()).not.toContain('Sky');
+    });
+
+    it('ITEMS-83: a row whose place is only its own name stays in the bottom block', () => {
+        const r = draw(
+            [key('f1', 'Fire Temple'), key('lone', undefined)],
+            { f1: true, lone: false },
+            ['fire'],
+        );
+        expect(headings(r).at(-1)).toBe('Not found yet');
+        expect(order(r, 'Not found yet')).toEqual(['?']);
+        expect(headings(r)).not.toContain('Key lone');
+    });
+
+    it('SPOILERS-50: at level 1 no "?" row is drawn and no heading is added for one', () => {
+        const r = draw(
+            [key('f1', 'Fire Temple'), key('i1', 'Ice Cavern'), key('f2', 'Fire Temple')],
+            { f1: true, i1: false, f2: false },
+            ['fire', 'ice'],
+            { level: 'found' },
+        );
+        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
+        expect(headings(r)).toEqual(['Fire Temple']);
     });
 });
 
