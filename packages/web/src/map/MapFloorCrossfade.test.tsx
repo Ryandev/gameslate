@@ -74,6 +74,12 @@ async function openOnFloorOne() {
     return r;
 }
 
+/* jsdom draws no picture; these say they are drawn, so the fade starts at once (MAP-437) */
+Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+    configurable: true,
+    get: () => true,
+});
+
 describe('MapPanel crossfades between floors', () => {
     afterEach(() => vi.unstubAllGlobals());
 

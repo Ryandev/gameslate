@@ -67,6 +67,14 @@ describe('MapCamera', () => {
         expect(c.camRef.current.zoom).toBe(6);
     });
 
+    it('MAP-315: says whether a point is on the screen, a margin in from its edges', () => {
+        const c = camera({ zoom: 3 });
+        c.centerOnMapPointAtZoom(300, 200, 2);
+        expect(c.isMapPointOnScreen(300, 200, 0)).toBe(true);
+        expect(c.isMapPointOnScreen(0, 0, 0)).toBe(false);
+        expect(c.isMapPointOnScreen(300, 200, 1e6)).toBe(false);
+    });
+
     it('zooms out to the whole map unless following the player', () => {
         const free = camera({ zoom: 3, panX: -100, panY: -50 });
         free.zoomOutUnlessFollowing();

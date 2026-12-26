@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapLayer } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
-import { FADE_MS, useFloorCrossfade } from './useFloorCrossfade.js';
+import { FADE_MS, HOLD_LIMIT_MS, useFloorCrossfade } from './useFloorCrossfade.js';
 
 const VB: [number, number] = [1000, 800];
 const SHARED: MapLayer['affine'] = [1, 0, 0, 0, 1, 0];
@@ -22,6 +22,8 @@ const floor = (id: string, affine: MapLayer['affine'] = SHARED): MapLayer => ({
     headingOffsetDeg: 0,
     headingSign: 1,
     landmarks: [...spots],
+    /* b1 is the lowest floor, the rest are above it: stacked, as floors of a building are */
+    yRange: id === 'b1' ? [0, 10] : [10, 20],
 });
 
 const TURNED: MapLayer['affine'] = [0, -1, 800, 1, 0, 0];
@@ -29,7 +31,13 @@ const SCALED: MapLayer['affine'] = [2, 0, -100, 0, 2, -50];
 
 function setup(start: { layer: MapLayer; snapshot: string }, extra?: { enabled?: boolean }) {
     const calls = { switched: [] as string[], settled: [] as string[] };
-    const now = { ...start, reducedMotion: false, enabled: extra?.enabled ?? true };
+    const now = {
+        ...start,
+        reducedMotion: false,
+        enabled: extra?.enabled ?? true,
+        place: 'temple' as unknown,
+        ready: true,
+    };
     const h = renderHook(() =>
         useFloorCrossfade({
             layer: now.layer,
@@ -37,6 +45,8 @@ function setup(start: { layer: MapLayer; snapshot: string }, extra?: { enabled?:
             viewBox: VB,
             enabled: now.enabled,
             reducedMotion: now.reducedMotion,
+            place: now.place,
+            ready: now.ready,
             onSwitch: (from, to, t) => calls.switched.push(`${from.id}>${to.id}:${t.kind}`),
             onSettled: to => calls.settled.push(to.id),
         }),
@@ -166,5 +176,63 @@ describe('useFloorCrossfade', () => {
             vi.advanceTimersByTime(FADE_MS * 2);
         });
         expect(calls.settled).toEqual([]);
+    });
+
+    it('MAP-336: a change to a floor of another place is never faded, or kept in place', () => {
+        const { h, go, now, calls } = setup({ layer: floor('b1'), snapshot: 'b1' });
+        now.place = 'town';
+        go(floor('f1'), 'f1');
+        expect(h.result.current.outgoing).toBeNull();
+        expect(calls.switched).toEqual([]);
+    });
+
+    it('MAP-437: the old floor is held at full strength until the new picture is ready, then fades', () => {
+        const { h, go, now } = setup({ layer: floor('b1'), snapshot: 'b1' });
+        now.ready = false;
+        go(floor('f1'), 'f1');
+        act(() => {
+            vi.advanceTimersByTime(HOLD_LIMIT_MS - 1);
+        });
+        expect(h.result.current.outgoing?.layer.id).toBe('b1');
+        expect(h.result.current.fading).toBe(false);
+        now.ready = true;
+        h.rerender();
+        expect(h.result.current.fading).toBe(true);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS);
+        });
+        expect(h.result.current.outgoing).toBeNull();
+    });
+
+    it('MAP-437: a picture that never comes is waited for only up to the limit', () => {
+        const { h, go, now, calls } = setup({ layer: floor('b1'), snapshot: 'b1' });
+        now.ready = false;
+        go(floor('f1'), 'f1');
+        act(() => {
+            vi.advanceTimersByTime(HOLD_LIMIT_MS);
+        });
+        expect(h.result.current.fading).toBe(true);
+        expect(calls.settled).toEqual([]);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS);
+        });
+        expect(h.result.current.outgoing).toBeNull();
+        expect(calls.settled).toEqual(['f1']);
+    });
+
+    it('MAP-437: a floor tapped again while the first is awaited holds the one just left, not fading', () => {
+        const { h, go, now } = setup({ layer: floor('b1'), snapshot: 'b1' });
+        now.ready = false;
+        go(floor('f1'), 'f1');
+        act(() => {
+            vi.advanceTimersByTime(HOLD_LIMIT_MS / 2);
+        });
+        go(floor('f2'), 'f2');
+        expect(h.result.current.outgoing?.layer.id).toBe('f1');
+        expect(h.result.current.fading).toBe(false);
+        act(() => {
+            vi.advanceTimersByTime(HOLD_LIMIT_MS - 1);
+        });
+        expect(h.result.current.fading).toBe(false);
     });
 });

@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapLayer } from '@gameslate/sdk';
-import { FADE_MS } from '../hooks/useFloorCrossfade.js';
+import { FADE_MS, HOLD_LIMIT_MS } from '../hooks/useFloorCrossfade.js';
 import { MapBaseFloors, leavingProps, type FloorCamera } from './MapBaseFloors.js';
 import type { BaseMapProps } from './MapLayers.js';
 
@@ -22,6 +22,7 @@ const floor = (id: string, affine: MapLayer['affine'] = SHARED): MapLayer => ({
     affine,
     headingOffsetDeg: 0,
     headingSign: 1,
+    yRange: id === 'b1' ? [0, 10] : [10, 20],
     landmarks: [
         { id: 'p', label: 'p', world: [100, 0, 100] },
         { id: 'q', label: 'q', world: [300, 0, 100] },
@@ -44,13 +45,20 @@ const base = (layer: MapLayer): BaseMapProps => ({
     onCenterYLoaded: () => undefined,
 });
 
-function fakeCamera(centre: { u: number; v: number }, zoom: number, follow = false) {
+function fakeCamera(
+    centre: { u: number; v: number },
+    zoom: number,
+    follow = false,
+    onScreen = true,
+) {
     const calls: string[] = [];
     const camera: FloorCamera = {
         camRef: { current: { zoom, follow } },
         stageCenterPoint: () => centre,
         centerOnMapPointAtZoom: (u, v, z) => calls.push(`at ${u},${v} x${z}`),
         centerOnMapPoint: (u, v) => calls.push(`centre ${u},${v}`),
+        isMapPointOnScreen: () => onScreen,
+        arrival: null,
     };
     return { camera, calls };
 }
@@ -58,11 +66,13 @@ function fakeCamera(centre: { u: number; v: number }, zoom: number, follow = fal
 let host: HTMLDivElement;
 let root: Root;
 
+let place: unknown = 'temple';
 function show(layer: MapLayer, camera: FloorCamera, tilted = false) {
     act(() =>
         root.render(
             <MapBaseFloors
                 layer={layer}
+                place={place}
                 base={base(layer)}
                 viewBox={VB}
                 tilted={tilted}
@@ -72,12 +82,26 @@ function show(layer: MapLayer, camera: FloorCamera, tilted = false) {
     );
 }
 
+/* jsdom draws no picture: whether the pictures are drawn (img.complete) is the test's to say */
+let picturesDrawn = true;
+Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+    configurable: true,
+    get: () => picturesDrawn,
+});
+const drawPictures = () =>
+    act(() => {
+        picturesDrawn = true;
+        for (const img of host.querySelectorAll('img')) img.dispatchEvent(new Event('load'));
+    });
+
 const live = () => host.querySelector('.map-floor-layer:not(.is-leaving)');
 const leaving = () => host.querySelector<HTMLElement>('.map-floor-layer.is-leaving');
 
 describe('MapBaseFloors', () => {
     beforeEach(() => {
         vi.useFakeTimers();
+        picturesDrawn = true;
+        place = 'temple';
         host = document.createElement('div');
         root = createRoot(host);
     });
@@ -90,7 +114,7 @@ describe('MapBaseFloors', () => {
     it('MAP-335: one floor is drawn, in a layer that is not fading', () => {
         show(floor('b1'), fakeCamera({ u: 0, v: 0 }, 1).camera);
         expect(live()?.querySelector('img')?.getAttribute('alt')).toBe('b1');
-        expect(live()?.classList.contains('is-fading-in')).toBe(false);
+        expect(live()?.className).toBe('map-floor-layer');
         expect(leaving()).toBeNull();
     });
 
@@ -99,11 +123,13 @@ describe('MapBaseFloors', () => {
         show(floor('b1'), camera);
         show(floor('f1'), camera);
         expect(live()?.querySelector('img')?.getAttribute('alt')).toBe('f1');
-        expect(live()?.classList.contains('is-fading-in')).toBe(true);
+        expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
         expect(leaving()?.querySelector('img')?.getAttribute('alt')).toBe('b1');
         expect(leaving()?.getAttribute('aria-hidden')).toBe('true');
         expect(leaving()?.style.animationDuration).toBe(`${FADE_MS}ms`);
-        expect(live()?.getAttribute('style')).toContain(`animation-duration: ${FADE_MS}ms`);
+        /* the new floor lies whole underneath: never faded (MAP-438) */
+        expect(live()?.className).toBe('map-floor-layer');
+        expect(live()?.getAttribute('style')).toBeNull();
         /* one frame: the camera is not moved, and nothing is put on the old drawing */
         expect(calls).toEqual([]);
         expect(leaving()?.style.transform).toBe('');
@@ -111,7 +137,7 @@ describe('MapBaseFloors', () => {
             vi.advanceTimersByTime(FADE_MS);
         });
         expect(leaving()).toBeNull();
-        expect(live()?.classList.contains('is-fading-in')).toBe(false);
+        expect(live()?.className).toBe('map-floor-layer');
     });
 
     it('MAP-429: a second tap mid-fade makes new layer elements, so both fades start again', () => {
@@ -161,7 +187,7 @@ describe('MapBaseFloors', () => {
         show(floor('f1', TURNED), camera);
         expect(live()?.querySelector('img')?.getAttribute('alt')).toBe('f1');
         expect(leaving()).toBeNull();
-        expect(live()?.classList.contains('is-fading-in')).toBe(false);
+        expect(live()?.className).toBe('map-floor-layer');
         expect(calls).toEqual([]);
     });
 
@@ -193,7 +219,7 @@ describe('MapBaseFloors', () => {
         show(floor('b1'), camera);
         show(floor('f1', SCALED), camera);
         expect(leaving()).toBeNull();
-        expect(live()?.classList.contains('is-fading-in')).toBe(false);
+        expect(live()?.className).toBe('map-floor-layer');
         expect(calls).toEqual(['at 500,350 x1.5']);
     });
 
@@ -213,5 +239,67 @@ describe('MapBaseFloors', () => {
             vi.advanceTimersByTime(FADE_MS);
         });
         expect(calls).toEqual([]);
+    });
+
+    it('MAP-437: the old floor stays whole while the new picture is not drawn, then fades', () => {
+        const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+        show(floor('b1'), camera);
+        picturesDrawn = false;
+        show(floor('f1'), camera);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS * 3);
+        });
+        expect(leaving()).not.toBeNull();
+        expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+        drawPictures();
+        expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS);
+        });
+        expect(leaving()).toBeNull();
+    });
+
+    it('MAP-437: a picture that never comes holds the old floor only up to the limit', () => {
+        const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+        show(floor('b1'), camera);
+        picturesDrawn = false;
+        show(floor('f1'), camera);
+        act(() => {
+            vi.advanceTimersByTime(HOLD_LIMIT_MS + FADE_MS);
+        });
+        expect(leaving()).toBeNull();
+    });
+
+    it('MAP-336: a floor of another place never shows the old place over it', () => {
+        const { camera, calls } = fakeCamera({ u: 300, v: 200 }, 3);
+        show(floor('b1'), camera);
+        place = 'town';
+        show(floor('f1'), camera);
+        expect(leaving()).toBeNull();
+        expect(calls).toEqual([]);
+    });
+
+    it('MAP-315: a tapped way keeps the view when its far end is on the screen, after the fade', () => {
+        const { camera, calls } = fakeCamera({ u: 300, v: 200 }, 3, false, true);
+        show(floor('b1'), camera);
+        camera.arrival = { layerId: 'f1', x: 700, z: 600 };
+        show(floor('f1'), camera);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS);
+        });
+        expect(calls).toEqual([]);
+        expect(camera.arrival).toBeNull();
+    });
+
+    it('MAP-315: a tapped way whose far end is off the screen is moved to once the fade is over', () => {
+        const { camera, calls } = fakeCamera({ u: 300, v: 200 }, 3, false, false);
+        show(floor('b1'), camera);
+        camera.arrival = { layerId: 'f1', x: 700, z: 600 };
+        show(floor('f1'), camera);
+        expect(calls).toEqual([]);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS);
+        });
+        expect(calls).toEqual(['centre 700,600']);
     });
 });

@@ -1,9 +1,14 @@
 import type { MapLayer } from '@gameslate/sdk';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { FADE_MS, useFloorCrossfade, type Outgoing } from '../hooks/useFloorCrossfade.js';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { BaseMap, type BaseMapProps } from './MapLayers.js';
-import { heldView, recentreIfOffFloor, type FloorTransition } from './floorTransition.js';
+import {
+    heldView,
+    recentreIfOffFloor,
+    toDrawing,
+    type FloorTransition,
+} from './floorTransition.js';
 
 /** The part of the camera a change of floor moves (the Map's `MapCamera` is one). */
 export interface FloorCamera {
@@ -11,6 +16,9 @@ export interface FloorCamera {
     stageCenterPoint: () => { u: number; v: number };
     centerOnMapPointAtZoom: (u: number, v: number, zoom: number) => void;
     centerOnMapPoint: (u: number, v: number, minZoom: number) => void;
+    isMapPointOnScreen: (u: number, v: number, margin: number) => boolean;
+    /** the far end of a tapped way, to show once its floor is (MAP-315) */
+    arrival: { layerId: string; x: number; z: number } | null;
 }
 
 /** The floor leaving is a picture of what was drawn: it takes no part in the new floor's 3D pivot. */
@@ -21,16 +29,50 @@ export const leavingProps = (props: BaseMapProps): BaseMapProps => ({
 
 const FADE_STYLE = { animationDuration: `${FADE_MS}ms` };
 
+/** The nearest a way's arrival may be to the screen's edge before the view moves to it, in pixels. */
+const EDGE_MARGIN_PX = 24;
+
+/**
+ * Whether the pictures a floor's layer holds are all drawn (MAP-437): its images loaded or failed,
+ * and a plan it waits for fetched. A floor with no picture of its own is ready at once. Read from
+ * the layer's own elements, so the old floor is held for whatever kind of base map is shown.
+ */
+export function useLayerReady(waiting: boolean, key: string) {
+    const ref = useRef<HTMLDivElement | null>(null);
+    const [readyKey, setReadyKey] = useState<string | null>(null);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || waiting) return undefined;
+        const check = () => {
+            if ([...el.querySelectorAll('img')].every(img => img.complete)) setReadyKey(key);
+        };
+        check();
+        el.addEventListener('load', check, true);
+        el.addEventListener('error', check, true);
+        const watch = new MutationObserver(check);
+        watch.observe(el, { childList: true, subtree: true });
+        return () => {
+            el.removeEventListener('load', check, true);
+            el.removeEventListener('error', check, true);
+            watch.disconnect();
+        };
+    }, [waiting, key]);
+    return { ref, ready: readyKey === key };
+}
+
 /**
  * The base map of the shown floor and, for the moment it takes to fade, of the floor just left
- * (MAP-333 to MAP-339). Floors that overlap keep the place and zoom, so a staircase stays under
- * the same spot: in one frame the camera is left alone, in another it is moved and scaled and the
- * old drawing is laid on the new one's frame. The pins and tags are the viewport's own and aren't
- * in either layer, so they show at full strength all through. Tilted, a change is as it was
- * (the tilted view is left for later).
+ * (MAP-333 to MAP-339). The new floor is drawn whole underneath, and the old one lies over it and
+ * fades out, so the ground never dims. Floors of one place that stack keep the place and zoom, so a
+ * staircase stays under the same spot: in one frame the camera is left alone, in another it is
+ * moved and scaled and the old drawing is laid on the new one's frame. The pins and tags are the
+ * viewport's own and aren't in either layer, so they show at full strength all through. Tilted, a
+ * change is as it was (the tilted view is left for later).
  */
 export function MapBaseFloors(props: {
     layer: MapLayer;
+    /** the place the floor is of: floors of two places never fade into each other */
+    place: unknown;
     base: BaseMapProps;
     viewBox: readonly [number, number];
     tilted: boolean;
@@ -48,16 +90,30 @@ export function MapBaseFloors(props: {
         camera.centerOnMapPointAtZoom(held.u, held.v, held.zoom);
     };
     const showFloorIfOff = (to: MapLayer) => {
+        const arrival = camera.arrival;
+        camera.arrival = null;
         if (!holdsView()) return;
+        if (arrival?.layerId === to.id) {
+            /* MAP-315: a tapped way's far end, moved to only if it is off the screen */
+            const at = toDrawing(to.affine, arrival.x, arrival.z);
+            if (!camera.isMapPointOnScreen(at.u, at.v, EDGE_MARGIN_PX))
+                camera.centerOnMapPoint(at.u, at.v, 0);
+            return;
+        }
         const middle = recentreIfOffFloor(to, props.viewBox, camera.stageCenterPoint());
         if (middle) camera.centerOnMapPoint(middle.u, middle.v, 0);
     };
-    const { outgoing } = useFloorCrossfade<BaseMapProps>({
+    const { base } = props;
+    const waiting = (base.kind === 'vector' || base.kind === 'rendered-cells') && !base.plan;
+    const shown = useLayerReady(waiting, props.layer.id);
+    const { outgoing, fading } = useFloorCrossfade<BaseMapProps>({
         layer: props.layer,
+        place: props.place,
         snapshot: props.base,
         viewBox: props.viewBox,
         enabled: !props.tilted,
         reducedMotion: prefersReducedMotion(),
+        ready: shown.ready,
         onSwitch: keepPlace,
         onSettled: showFloorIfOff,
     });
@@ -65,6 +121,8 @@ export function MapBaseFloors(props: {
         <FloorLayers
             layer={props.layer}
             outgoing={outgoing}
+            fading={fading}
+            layerRef={shown.ref}
             shown={<BaseMap {...props.base} />}
             leaving={o => <BaseMap {...leavingProps(o.snapshot)} />}
         />
@@ -72,32 +130,33 @@ export function MapBaseFloors(props: {
 }
 
 /**
- * The shown floor's layer and, while it fades, the one just left. Each is keyed on its floor, so a
- * second tap mid-fade makes new elements and both animations start again from the top (the held
- * layer at full strength, the incoming one from nothing) rather than carrying on part way.
+ * The shown floor's layer, whole and never faded, and, while it changes, the one just left over it.
+ * The held layer waits at full strength until `fading`, then fades out; each is keyed on its floor,
+ * so a second tap mid-fade makes new elements and the fade starts again from the top (MAP-429).
  */
 export function FloorLayers<S>(props: {
     layer: MapLayer;
     outgoing: Outgoing<S> | null;
+    fading: boolean;
+    layerRef?: Ref<HTMLDivElement>;
     shown: ReactNode;
     leaving: (o: Outgoing<S>) => ReactNode;
 }) {
     const { outgoing } = props;
     return (
         <>
-            <div
-                key={props.layer.id}
-                className={`map-floor-layer${outgoing ? ' is-fading-in' : ''}`}
-                style={outgoing ? FADE_STYLE : undefined}
-            >
+            <div key={props.layer.id} ref={props.layerRef} className="map-floor-layer">
                 {props.shown}
             </div>
             {outgoing && (
                 <div
                     key={`leaving-${outgoing.layer.id}`}
-                    className="map-floor-layer is-leaving"
+                    className={`map-floor-layer is-leaving${props.fading ? ' is-fading-out' : ''}`}
                     aria-hidden="true"
-                    style={{ ...FADE_STYLE, transform: outgoing.transform ?? undefined }}
+                    style={{
+                        ...(props.fading ? FADE_STYLE : undefined),
+                        transform: outgoing.transform ?? undefined,
+                    }}
                 >
                     {props.leaving(outgoing)}
                 </div>

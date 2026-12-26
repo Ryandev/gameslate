@@ -1100,11 +1100,12 @@ select {
 .map-floor-layer.is-leaving {
     transform-origin: 0 0;
     pointer-events: none;
-    animation: map-floor-out ease-out forwards;
 }
 
-.map-floor-layer.is-fading-in {
-    animation: map-floor-in ease-in;
+/* the new floor lies whole underneath and is never faded: only the old one goes, so the ground
+ * (on both floors) keeps its brightness all through */
+.map-floor-layer.is-fading-out {
+    animation: map-floor-out ease-out forwards;
 }
 
 @keyframes map-floor-out {
@@ -1116,18 +1117,8 @@ select {
     }
 }
 
-@keyframes map-floor-in {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .map-floor-layer.is-leaving,
-    .map-floor-layer.is-fading-in {
+    .map-floor-layer.is-fading-out {
         animation: none;
     }
 }

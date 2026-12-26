@@ -14,6 +14,7 @@ const floor = (
     id: string,
     affine: MapLayer['affine'],
     spots: [number, number][] = [],
+    heights?: [number, number] | null,
 ): MapLayer => ({
     id,
     name: id,
@@ -24,6 +25,8 @@ const floor = (
     headingOffsetDeg: 0,
     headingSign: 1,
     landmarks: spots.map(([x, z], i) => ({ id: `${id}-${i}`, label: 'l', world: [x, 0, z] })),
+    /* a is the lower floor, b the one above it */
+    ...(heights === null ? {} : { yRange: heights ?? (id === 'a' ? [0, 10] : [10, 20]) }),
 });
 
 /* world 0..1000 x 0..800 lands on the whole drawing */
@@ -45,6 +48,15 @@ describe('floorTransition', () => {
         const to: MapLayer['affine'] = [2, 0, -100, 0, 2, -50];
         const t = floorTransition(floor('a', [1, 0, 0, 0, 1, 0]), floor('b', to), [1000, 800]);
         expect(t.kind).toBe('marry');
+    });
+
+    it('MAP-336: separate rooms that overlap but are not stacked are apart (a grotto’s holes)', () => {
+        const to: MapLayer['affine'] = [2, 0, -100, 0, 2, -50];
+        const [a, b] = [floor('a', FRAME, [], [0, 10]), floor('b', to, [], [5, 15])];
+        expect(floorTransition(a, b, VB).kind).toBe('apart');
+        expect(
+            floorTransition(floor('a', FRAME, [], null), floor('b', to, [], null), VB).kind,
+        ).toBe('apart');
     });
 
     it('MAP-336: floors turned against each other change as today', () => {

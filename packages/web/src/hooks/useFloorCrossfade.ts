@@ -7,12 +7,15 @@ import {
 } from '../map/floorTransition.js';
 import { useLatest } from './useLatest.js';
 
-/** How long the old floor takes to fade out as the new one fades in: quick, never in the way. */
+/** How long the old floor takes to fade out over the new one: quick, never in the way. */
 export const FADE_MS = 200;
+/** The old floor waits for the new one's picture this long at most, then fades (MAP-437). */
+export const HOLD_LIMIT_MS = 1500;
 
 interface Held<S> {
     layer: MapLayer;
     snapshot: S;
+    place: unknown;
 }
 
 /** The floor just left: what was drawn of it, and where to lay it on the new floor's frame. */
@@ -28,6 +31,10 @@ export interface CrossfadeOptions<S> {
     /** false (tilted or turned): a change of floor is as it was before this existed */
     enabled: boolean;
     reducedMotion: boolean;
+    /** which place the floor is of: a change to a floor of another place is never faded (MAP-336) */
+    place: unknown;
+    /** the new floor's picture is drawn (loaded); the old one is held until it is, or the limit */
+    ready: boolean;
     /** the floors overlap and are tied together: keep the place (MAP-333, MAP-334) */
     onSwitch: (from: MapLayer, to: MapLayer, transition: FloorTransition) => void;
     /** the new floor is all that shows: check the view is on it (MAP-337) */
@@ -39,14 +46,30 @@ export interface CrossfadeOptions<S> {
  * (MAP-333, MAP-334) the old floor's last drawing is held for `FADE_MS`, then let go. A floor that
  * doesn't overlap, or any change while `enabled` is false, is not held and no callback runs.
  */
-export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): { outgoing: Outgoing<S> | null } {
+export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
+    outgoing: Outgoing<S> | null;
+    /** the old floor is fading out (false while it waits for the new one's picture) */
+    fading: boolean;
+} {
     const latest = useLatest(o);
     const last = useRef<Held<S> | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [outgoing, setOutgoing] = useState<Outgoing<S> | null>(null);
+    const [fading, setFading] = useState(false);
     const stopTimer = () => {
         if (timer.current !== null) clearTimeout(timer.current);
         timer.current = null;
+    };
+    /* the old floor goes out over the new one, then is let go and the view is checked */
+    const startFade = () => {
+        stopTimer();
+        setFading(true);
+        timer.current = setTimeout(() => {
+            timer.current = null;
+            setOutgoing(null);
+            setFading(false);
+            latest.current.onSettled(latest.current.layer);
+        }, FADE_MS);
     };
 
     /* before the paint, so the old floor is never missing for a frame */
@@ -55,9 +78,11 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): { outgoing: Outgoi
         const now = latest.current;
         if (!was || was.layer.id === now.layer.id) return;
         stopTimer();
-        const transition = now.enabled
-            ? floorTransition(was.layer, now.layer, now.viewBox)
-            : ({ kind: 'apart' } as const);
+        setFading(false);
+        const transition =
+            now.enabled && was.place === now.place
+                ? floorTransition(was.layer, now.layer, now.viewBox)
+                : ({ kind: 'apart' } as const);
         if (transition.kind === 'apart') {
             setOutgoing(null);
             return;
@@ -69,18 +94,21 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): { outgoing: Outgoi
             return;
         }
         setOutgoing({ ...was, transform: outgoingTransform(was.layer, now.layer, now.viewBox) });
-        timer.current = setTimeout(() => {
-            timer.current = null;
-            setOutgoing(null);
-            latest.current.onSettled(latest.current.layer);
-        }, FADE_MS);
+        /* held whole until the new floor's picture is drawn, or the limit, then it fades */
+        timer.current = setTimeout(startFade, HOLD_LIMIT_MS);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- startFade only reads refs
     }, [o.layer.id, latest]);
+
+    useEffect(() => {
+        if (outgoing && !fading && o.ready) startFade();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- startFade only reads refs
+    }, [outgoing, fading, o.ready]);
 
     /* after the one above, which reads what the last commit drew */
     useLayoutEffect(() => {
-        last.current = { layer: o.layer, snapshot: o.snapshot };
+        last.current = { layer: o.layer, snapshot: o.snapshot, place: o.place };
     });
 
     useEffect(() => stopTimer, []);
-    return { outgoing };
+    return { outgoing, fading };
 }

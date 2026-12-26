@@ -60,6 +60,8 @@ export class MapCamera {
     readonly camRef: { current: Camera } = {
         current: { zoom: 1, panX: 0, panY: 0, follow: false },
     };
+    /** the far end of a tapped way, kept in view once the floor it is on is shown (MAP-315) */
+    arrival: { layerId: string; x: number; z: number } | null = null;
     vbW = 1;
     vbH = 1;
     onResetAngles: () => void = () => undefined;
@@ -169,6 +171,16 @@ export class MapCamera {
         this.applyCameraDom();
         this.syncHudState();
     }
+
+    /** Whether a viewBox point is on the screen, at least `margin` px in from every edge. */
+    isMapPointOnScreen = (u: number, v: number, margin: number): boolean => {
+        this.recomputeStageGeometry();
+        const { stW, stH, vpW, vpH } = this.geomRef.current;
+        const c = this.camRef.current;
+        const x = (u / this.vbW) * vpW * c.zoom + c.panX;
+        const y = (v / this.vbH) * vpH * c.zoom + c.panY;
+        return x >= margin && x <= stW - margin && y >= margin && y <= stH - margin;
+    };
 
     /** The viewBox point at the centre of the stage. */
     stageCenterPoint = (): { u: number; v: number } => {

@@ -285,6 +285,7 @@ export function MapViewport({
         <div ref={el.viewport} className={viewportClass(v.base.mode, v.base.modes)}>
             <MapBaseFloors
                 layer={activeLayer}
+                place={p.mapConfig}
                 viewBox={p.mapConfig.viewBox}
                 tilted={tilted}
                 camera={v.camera}

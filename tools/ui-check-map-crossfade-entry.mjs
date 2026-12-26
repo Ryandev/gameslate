@@ -32,17 +32,23 @@ const noop = () => undefined;
 const picture = id => <div className="picture" data-floor={id} style={{ width: '100%', height: '100%', background: '#456' }} />;
 
 let setId = noop;
+let setDrawn = noop;
+let setPlaceOf = noop;
 function Stage() {
     const [id, set] = useState('f1');
+    const [place, setPlace] = useState('temple');
+    const [drawn, setDrawnState] = useState(true);
     setId = set;
+    setDrawn = setDrawnState;
+    setPlaceOf = setPlace;
     const layer = FLOORS[id];
-    const { outgoing } = useFloorCrossfade({
+    const { outgoing, fading } = useFloorCrossfade({
         layer, snapshot: id, viewBox: VB, enabled: true, reducedMotion: prefersReducedMotion(),
-        onSwitch: noop, onSettled: noop,
+        place, ready: drawn, onSwitch: noop, onSettled: noop,
     });
     return (
         <>
-            <FloorLayers layer={layer} outgoing={outgoing} shown={picture(id)} leaving={o => picture(o.snapshot)} />
+            <FloorLayers layer={layer} outgoing={outgoing} fading={fading} shown={picture(id)} leaving={o => picture(o.snapshot)} />
             <div id="pin" style={{ position: 'absolute', left: 40, top: 40, width: 20, height: 20, background: 'red' }} />
         </>
     );
@@ -50,7 +56,13 @@ function Stage() {
 window.mountStage = () => {
     flushSync(() => createRoot(document.getElementById('viewport')).render(<Stage />));
 };
-window.setFloor = id => flushSync(() => setId(id));
+/* hold: the new floor's picture is not drawn until release(); place: the floor is of another place */
+window.setFloor = (id, hold, place) => flushSync(() => {
+    if (place) setPlaceOf(place);
+    setId(id);
+    setDrawn(!hold);
+});
+window.release = () => flushSync(() => setDrawn(true));
 `;
 
 /** The page script, for a page's own <script>. */

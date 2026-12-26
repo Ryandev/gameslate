@@ -41,7 +41,8 @@ const invertible = (affine: Affine) => Math.abs(detOf(affine)) > MIN_DETERMINANT
 
 const sameFrame = (a: Affine, b: Affine) => a.every((n, i) => close(n, b[i] ?? Number.NaN));
 
-const toDrawing = ([a, b, tx, c, d, ty]: Affine, x: number, z: number): Point => ({
+/** Where a world point (x, z) is on a floor's drawing. */
+export const toDrawing = ([a, b, tx, c, d, ty]: Affine, x: number, z: number): Point => ({
     u: a * x + b * z + tx,
     v: c * x + d * z + ty,
 });
@@ -94,11 +95,27 @@ function sameWayUp(from: Affine, to: Affine): boolean {
     return [0, 1, 3, 4].every(i => close((from[i] ?? 0) * k, to[i] ?? 0, SCALE_TOLERANCE));
 }
 
-/** What changing from one floor to another does to the view (`vb` is the place's viewBox). */
+/* Floors one above the other have heights that do not share a stretch (they may touch); separate
+ * rooms drawn each in its own frame (a grotto's hole) are all at the ground, or give no height. */
+function stacked(a: MapLayer, b: MapLayer): boolean {
+    const [ra, rb] = [a.yRange, b.yRange];
+    if (!ra || !rb) return false;
+    return Math.min(ra[1], rb[1]) <= Math.max(ra[0], rb[0]);
+}
+
+/**
+ * What changing from one floor to another does to the view (`vb` is the place's viewBox). A floor
+ * in one frame with the other is `same`; one at another scale is `marry` only where the two are
+ * stacked floors of a building (MAP-334), never two separate rooms that happen to overlap.
+ */
 export function floorTransition(from: MapLayer, to: MapLayer, vb: ViewBox): FloorTransition {
     if (!invertible(from.affine) || !invertible(to.affine)) return { kind: 'apart' };
     if (sameFrame(from.affine, to.affine)) return { kind: 'same' };
-    if (!sameWayUp(from.affine, to.affine) || !overlaps(from.affine, to.affine, vb)) {
+    if (
+        !sameWayUp(from.affine, to.affine) ||
+        !overlaps(from.affine, to.affine, vb) ||
+        !stacked(from, to)
+    ) {
         return { kind: 'apart' };
     }
     return { kind: 'marry' };
