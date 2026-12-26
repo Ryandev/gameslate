@@ -59,8 +59,6 @@
     object-fit: contain;
     object-position: bottom;
     filter: drop-shadow(0 3px 6px #000c);
-    /* a 16 px icon is scaled up without smoothing, so its pixels stay sharp (QUEST-11) */
-    image-rendering: pixelated;
 }
 .step-pic-subjects.has-2 img {
     height: 74%;
@@ -78,8 +76,11 @@
     min-height: 300px;
     justify-content: flex-end;
     padding: 0 20px 18px;
-    border-color: transparent;
     background: #090a16;
+}
+.guide-next.has-pic .guide-hint {
+    align-self: flex-start;
+    border: 1px solid var(--border-strong);
 }
 .guide-next.has-pic > .step-pic {
     position: absolute;
@@ -223,11 +224,22 @@
 .step-trail .guide-entry-title {
     font-size: 15px;
 }
+/* a trail has no card of its own, so on a game whose pages are pale paper its names take the
+ * page's ink, a finished one too (the quiet ink the list gives it is too pale there) */
+[data-frame='page'] .step-trail .guide-entry-title,
+[data-frame='page'] .step-trail .is-done .guide-entry-title {
+    color: var(--page-ink);
+}
 
 /* 4: a finished chapter's closed row: its last step's picture before the name */
 .guide-chapter:not(.is-open) .step-pic.is-mini {
-    width: 36px;
+    width: 54px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: var(--radius-xs);
     --zoom: 5;
+}
+
+.step-pic-subjects img.is-small-art {
+    /* a 16 px icon is scaled up without smoothing; a large model keeps its smoothing */
+    image-rendering: pixelated;
 }

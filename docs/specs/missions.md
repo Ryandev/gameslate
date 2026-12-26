@@ -252,9 +252,17 @@
   entry naming two kinds or none, a key it doesn't know, and an `item` the catalogue doesn't
   list. It ships in the sdk version that draws it (0.45.0). _(#731; the lead, 2026-12-26)_
 - **MISSIONS-44** A step shows its `shows` pictures, in order: an actor's from the pack's actor
-  notes, an item's or an icon's from its icon, scaled up without smoothing. A step with none draws
+  notes (else the picture of that id, for one the notes don't list), an item's or an icon's from its icon, scaled up without smoothing. A step with none draws
   its place alone, never a boss or item its pin happens to be: a step may name nobody on purpose.
   A picture the assets haven't built is none, never a broken image. _(#731; the lead, 2026-12-26)_
+- **MISSIONS-52** A step's picture is its place's map piece, with who or what it shows in front
+  of it, on its card and on its trail stop as on the Next card; with no `shows` the map piece
+  alone. The name alone (the same size on a card, a plain ring on the trail) is for a step with
+  neither a pin on a built map nor a picture. A later step's map piece is never loaded either
+  (SPOILERS-53). Tinted by what is true of the picture: a small icon (a game's 16 px items) is
+  scaled up without smoothing, a large model keeps its smoothing. On a game whose pages are
+  pale paper the trail's names take the page's ink, a finished step's too. _(#731; the lead's
+  look at the real games, 2026-12-26)_
 - **MISSIONS-45** On a wide screen (an iPad) a chapter's steps are picture cards, four across,
   all the same size: the picture, the name under it, the tick in the card's top right corner
   (a step still to do has none), the next step outlined in the theme's colour. A tap opens the
@@ -264,7 +272,8 @@
   beside each picture, the next step's ring larger. A tap opens the step's text under it. _(#731)_
 - **MISSIONS-47** A finished walkthrough step is not struck through, in the list and the picture
   cards and the trail: its tick says it. _(#731; changes MISSIONS-05)_
-- **MISSIONS-48** A finished chapter's closed row has one small round picture before its name,
+- **MISSIONS-48** A finished chapter's closed row has one small picture, a rounded rectangle as
+  on the cards, before its name,
   its last step's. An open chapter, one not finished and one whose last step has no picture draw
   none. _(#731)_
 - **MISSIONS-49** The line under the page's title (the place's name and "Day 1" or "Child") is

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SpoilerLevel, Walkthrough as WalkthroughData } from '@gameslate/sdk';
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { state } from '../testing/fixtures.js';
@@ -150,6 +151,24 @@ describe("MISSIONS-50: no pictures, today's look", () => {
         ]);
         expect(tiles[2]?.querySelector('.step-pic.is-bare')).not.toBeNull();
         expect(tiles[2]?.querySelector('.actor-tile-blank')).toBeNull();
+    });
+});
+
+describe('MISSIONS-52: a loaded subject is marked small or not', () => {
+    it('MISSIONS-52: a 16 px icon is marked small once it has loaded, a large model is not', () => {
+        const { r } = draw({ art: () => ({ place: null, subjects: ['/icon.png', '/model.png'] }) });
+        const [icon, model] = [
+            ...r.container.querySelectorAll<HTMLImageElement>('.guide-next .step-pic-subjects img'),
+        ];
+        for (const [img, height] of [
+            [icon, 16],
+            [model, 512],
+        ] as const) {
+            Object.defineProperty(img, 'naturalHeight', { value: height });
+            act(() => void img?.dispatchEvent(new Event('load')));
+        }
+        expect(icon?.classList.contains('is-small-art')).toBe(true);
+        expect(model?.classList.contains('is-small-art')).toBe(false);
     });
 });
 

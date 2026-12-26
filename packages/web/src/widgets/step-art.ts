@@ -37,3 +37,11 @@ export function mayShowArt(
     if (level === 'all' || step.done) return true;
     return step.next && (level === 'left' || hinted);
 }
+
+/** A picture this tall or less is a game's small icon (Castlevania's items are 16 px): scaled up
+ * without smoothing, where a large model keeps its smoothing and doesn't come out speckled. */
+export const SMALL_ART_PX = 48;
+
+/** `naturalHeight` is 0 until the picture has loaded, which is no size to judge by. */
+export const isSmallArt = (naturalHeight: number): boolean =>
+    naturalHeight > 0 && naturalHeight <= SMALL_ART_PX;

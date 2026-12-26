@@ -62,6 +62,13 @@ describe('MISSIONS-44: who or what a step shows', () => {
         ]);
     });
 
+    it("MISSIONS-44: an actor the notes don't list is the picture of its own id, when built", () => {
+        const s = step({ shows: [{ actor: 'ganon_pic' }] });
+        expect(stepArtFor(deps(), s, 'here')?.subjects).toEqual([
+            '/local-assets/oot/actors/ganon_pic.webp?r=r7',
+        ]);
+    });
+
     it('MISSIONS-44: a picture the assets have not built is none, never a broken image', () => {
         const s = step({
             shows: [{ actor: 'ghost' }, { actor: 'nobody' }, { item: 'gone' }, { icon: 'x' }],

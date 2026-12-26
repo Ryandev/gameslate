@@ -1,4 +1,4 @@
-import type { StepArt } from './step-art.js';
+import { isSmallArt, type StepArt } from './step-art.js';
 
 /*
  * MISSIONS-42, 45, 46, 48: a step's picture. The place's own map around the pin behind, who or
@@ -35,7 +35,19 @@ export function StepPic({ art, variant }: { art: StepArt | null; variant: StepPi
             {subjects.length > 0 ? (
                 <span className={`step-pic-subjects has-${subjects.length}`}>
                     {subjects.map(src => (
-                        <img key={src} src={src} alt="" loading="lazy" decoding="async" />
+                        <img
+                            key={src}
+                            src={src}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            onLoad={e =>
+                                e.currentTarget.classList.toggle(
+                                    'is-small-art',
+                                    isSmallArt(e.currentTarget.naturalHeight),
+                                )
+                            }
+                        />
                     ))}
                 </span>
             ) : (

@@ -1,6 +1,8 @@
 import type { SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { hasArt, mayShowArt } from './step-art.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { hasArt, isSmallArt, mayShowArt } from './step-art.js';
 
 describe('SPOILERS-53: which steps may have a picture', () => {
     const later = { done: false, next: false };
@@ -24,5 +26,27 @@ describe('MISSIONS-50: art with nothing in it is none', () => {
         expect(hasArt({ place: null, subjects: [] })).toBe(false);
         expect(hasArt({ place: null, subjects: ['/a.png'] })).toBe(true);
         expect(hasArt({ place: { url: '/p', at: null }, subjects: [] })).toBe(true);
+    });
+});
+
+describe('MISSIONS-52: small icons are scaled without smoothing, large models are not', () => {
+    it.each([
+        [0, false],
+        [16, true],
+        [48, true],
+        [49, false],
+        [512, false],
+    ])('MISSIONS-52: a picture %d px tall -> small %s', (height, small) => {
+        expect(isSmallArt(height)).toBe(small);
+    });
+
+    it('MISSIONS-52: the stylesheet pixelates only a picture marked small', () => {
+        const css = readFileSync(join(__dirname, 'step-pictures.css'), 'utf8');
+        const rules = [...css.matchAll(/([^{}]+)\{([^{}]*image-rendering: pixelated[^{}]*)\}/g)];
+        const selectors = rules.map(r => r[1]?.replace(/\/\*[\s\S]*?\*\//g, '').trim());
+        expect(selectors).toContain('.step-pic-subjects img.is-small-art');
+        expect(selectors.filter(s => s !== '.step-pic-subjects img.is-small-art')).toEqual([
+            '.step-pic-place',
+        ]);
     });
 });

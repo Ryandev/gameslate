@@ -74,6 +74,7 @@ function measure() {
             t => window.getComputedStyle(t).textDecorationLine,
         ),
         mini: mini && { box: box(mini), radius: window.getComputedStyle(mini).borderTopLeftRadius },
+        trailInk: all('.step-trail .guide-entry-title').map(t => window.getComputedStyle(t).color),
         pictures: all('.step-pic').length,
         grids: all('.step-grid, .step-trail').length,
         listRows: all('ol.guide-steps > li').length,
@@ -191,10 +192,10 @@ function trailProblems(m) {
     );
 }
 
-async function inPage(browser, sheet, markup, size) {
+async function inPage(browser, sheet, markup, { size, frame = '' }) {
     const page = await browser.newPage({ viewport: size });
     await page.setContent(
-        `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style></head><body><div style="width:${size.width - 24}px;margin:12px">${markup}</div></body></html>`,
+        `<!doctype html><html${frame ? ` data-frame="${frame}"` : ''}><head><meta charset="utf-8"><style>${sheet}</style></head><body><div style="width:${size.width - 24}px;margin:12px">${markup}</div></body></html>`,
     );
     /* a lazy picture has no height until it loads, and the crop is measured on its height */
     await page.evaluate(() =>
@@ -210,6 +211,49 @@ async function inPage(browser, sheet, markup, size) {
     return m;
 }
 
+const INK = 'rgb(26, 23, 18)';
+
+/* one screen size, with pictures: the Next card, the cards or the trail, the closed row */
+function drawnProblems(m, size, wide) {
+    return failed([
+        [m.overflowX > 0, `the page is ${m.overflowX}px wider than the screen`],
+        [
+            !(
+                m.mini &&
+                m.mini.box.w > m.mini.box.h &&
+                parseFloat(m.mini.radius) < m.mini.box.h / 2
+            ),
+            'MISSIONS-48: the finished chapter has no small rounded-rectangle picture',
+        ],
+        [
+            m.titleDecoration.some(d => d !== 'none'),
+            'MISSIONS-47: a finished step is struck through',
+        ],
+        [!wide && m.titleDecoration.length === 0, 'MISSIONS-47: no finished step was drawn'],
+    ]).concat(heroProblems(m, size, wide), wide ? cardProblems(m) : trailProblems(m));
+}
+
+async function sizeProblems(browser, sheet, drawn, [name, wide]) {
+    const size = SIZES[name];
+    const art = drawn({ wide, withArt: true });
+    const m = await inPage(browser, sheet, art, { size });
+    const plain = await inPage(browser, sheet, drawn({ wide, withArt: false }), { size });
+    /* MISSIONS-52: on pale paper the trail's names, a finished one's too, take the page's ink */
+    const paper = wide ? null : await inPage(browser, sheet, art, { size, frame: 'page' });
+    return failed([
+        [
+            plain.pictures !== 0 || plain.grids !== 0 || plain.listRows !== 6,
+            'MISSIONS-50: a pack with no pictures is not drawn as the plain list',
+        ],
+        [
+            paper !== null && (paper.trailInk.length < 6 || paper.trailInk.some(c => c !== INK)),
+            'MISSIONS-52: on a page frame the trail names are not the page ink',
+        ],
+    ])
+        .concat(drawnProblems(m, size, wide))
+        .map(p => `${name}: ${p}`);
+}
+
 async function main() {
     const sheet = builtStylesheet(
         path.join(ROOT, 'packages/web/dist/assets'),
@@ -219,32 +263,11 @@ async function main() {
     const browser = await chromium.launch();
     const failures = [];
     try {
-        for (const [name, wide] of [
+        for (const entry of [
             ['ipad', true],
             ['phone', false],
-        ]) {
-            const size = SIZES[name];
-            const m = await inPage(browser, sheet, drawn({ wide, withArt: true }), size);
-            const problems = [
-                ...heroProblems(m, size, wide),
-                ...(wide ? cardProblems(m) : trailProblems(m)),
-                ...(m.overflowX > 0 ? [`the page is ${m.overflowX}px wider than the screen`] : []),
-                ...(m.mini && m.mini.box.w > 30 && parseFloat(m.mini.radius) >= m.mini.box.w / 2 - 1
-                    ? []
-                    : ['MISSIONS-48: the finished chapter has no small round picture']),
-                ...(m.titleDecoration.some(d => d !== 'none')
-                    ? ['MISSIONS-47: a finished step is struck through']
-                    : []),
-            ];
-            if (!wide && m.titleDecoration.length === 0)
-                problems.push('MISSIONS-47: no finished step was drawn');
-            failures.push(...problems.map(p => `${name}: ${p}`));
-            const plain = await inPage(browser, sheet, drawn({ wide, withArt: false }), size);
-            if (plain.pictures !== 0 || plain.grids !== 0 || plain.listRows !== 6)
-                failures.push(
-                    `${name}: MISSIONS-50: a pack with no pictures is not drawn as the plain list`,
-                );
-        }
+        ])
+            failures.push(...(await sizeProblems(browser, sheet, drawn, entry)));
     } finally {
         await browser.close();
     }
@@ -255,7 +278,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        'ui-check-missions-pictures: cards, trail, Next card and plain list hold (MISSIONS-42 to 50)',
+        'ui-check-missions-pictures: cards, trail, Next card and plain list hold (MISSIONS-42 to 52)',
     );
 }
 

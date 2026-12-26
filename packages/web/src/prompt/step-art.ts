@@ -53,7 +53,9 @@ function subjectsOf(deps: StepArtDeps, step: WalkthroughStep): string[] {
     const actorSrc = makeActorPictureSrc(deps.gameId, deps.localActors, deps.imageExt, deps.rev);
     return (step.shows ?? [])
         .map(s => {
-            if ('actor' in s) return actorSrc(deps.actorNotes?.[s.actor]?.picture);
+            /* an actor with no notes entry is still a picture: its id is the picture's (a person
+             * the notes file doesn't list) */
+            if ('actor' in s) return actorSrc(deps.actorNotes?.[s.actor]?.picture ?? s.actor);
             return 'item' in s ? deps.iconFor(s.item) : deps.iconSrc(s.icon);
         })
         .filter((src): src is string => src !== null);
