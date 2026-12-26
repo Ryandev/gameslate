@@ -1,13 +1,14 @@
-import { buttonSummary } from '@gameslate/sdk';
+import { buttonSummary, type PadId } from '@gameslate/sdk';
 import type { CSSProperties } from 'react';
 import { PadGlyph } from './PadShapes.js';
-import { labelName, type PadLabel } from './padLabels.js';
+import { labelName, pictureSays, type PadLabel } from './padLabels.js';
 import type { LabelPlace } from './padLayout.js';
 
 /* A button's words: beside the pad on an iPad (a label at the end of its line), in a list under it
  * on a phone (a row led by the button's own letter or shape). Either is a real button, so the
  * keyboard and a screen reader reach each (PADREF-02, PADREF-10), and says its plain use and its
- * count (PADREF-06). */
+ * count (PADREF-06). The line or the picture says which button it is, so its name is only spoken
+ * (PADREF-90). */
 
 interface Props {
     label: PadLabel;
@@ -16,16 +17,26 @@ interface Props {
     onTap: () => void;
 }
 
-function Words({ label }: { label: PadLabel }) {
+const Pictures = ({ label, px }: { label: PadLabel; px?: number }) =>
+    label.buttons.map(b => <PadGlyph key={b.id} button={b} {...(px ? { px } : {})} />);
+
+function Words({ label, name }: { label: PadLabel; name?: string | undefined }) {
     const { count, plain } = buttonSummary(label.uses);
     return (
         <>
-            <span className="pad-label-name">{labelName(label)}</span>
+            {name !== undefined && <span className="pad-label-name">{name}</span>}
             <span className="pad-label-text">{plain?.text}</span>
             {count > 1 && <span className="pad-label-more">+{count - 1} more</span>}
         </>
     );
 }
+
+/** A shared label's pictures, in pixels: about two lines of its words high. */
+const SHARED_PX = 24;
+
+/** What neither the picture nor the line says of the N64's Z (PADREF-09). */
+const underneath = (label: PadLabel) =>
+    label.anchor.layer === 'underneath' ? 'Underneath' : undefined;
 
 const spoken = (label: PadLabel) => {
     const { count, plain } = buttonSummary(label.uses);
@@ -50,13 +61,20 @@ export function PadLabelButton({ label, place, state, onTap }: Props & { place: 
             onClick={onTap}
         >
             <span className="pad-label-words">
-                <Words label={label} />
+                {/* one line for two buttons (the N64's C) starts at one of them: show both */}
+                {label.buttons.length > 1 && (
+                    <span className="pad-label-pictures">
+                        <Pictures label={label} px={SHARED_PX} />
+                    </span>
+                )}
+                <Words label={label} name={underneath(label)} />
             </span>
         </button>
     );
 }
 
-export function PadRow({ label, state, onTap }: Props) {
+export function PadRow({ pad, label, state, onTap }: Props & { pad: PadId }) {
+    const said = label.buttons.every(b => pictureSays(pad, b));
     return (
         <button
             type="button"
@@ -67,10 +85,10 @@ export function PadRow({ label, state, onTap }: Props) {
             onClick={onTap}
         >
             <span className="pad-row-glyph">
-                {label.buttons[0] && <PadGlyph button={label.buttons[0]} />}
+                <Pictures label={label} />
             </span>
             <span className="pad-row-words">
-                <Words label={label} />
+                <Words label={label} name={said ? underneath(label) : labelName(label)} />
             </span>
         </button>
     );
