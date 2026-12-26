@@ -142,13 +142,23 @@ describe('PluginControl', () => {
         const [view] = control().list();
         expect(view).toMatchObject({
             id: 'demo',
-            untested: true,
+            /* tested with 1.0.0 only, the core is 2.0.0: older, so nothing for the player to do */
+            untested: false,
             features: {
                 live: { available: true, on: true },
                 assets: { available: true, on: true },
             },
             games: [{ id: 'g', sources: [{ label: 'Steam copy', folder: '~/Games/g' }] }],
         });
+    });
+
+    it('SETTINGS-150: the card is marked not tested only when a newer core is listed that the player can update to', () => {
+        const markedFor = (testedWith: string[]) =>
+            control({ manifest: { testedWith } }).list()[0]?.untested;
+        expect(markedFor(['3.0.0'])).toBe(true);
+        expect(markedFor(['1.0.0'])).toBe(false);
+        expect(markedFor([])).toBe(false);
+        expect(markedFor(['2.0.0', '3.0.0'])).toBe(false);
     });
 
     it('FILES-32: lists the files and folders the manifest looks in for a game that can build maps, even when none exists', () => {

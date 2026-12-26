@@ -445,6 +445,14 @@
   as a zip error) fails with "This isn't a <game title> file." The plugin's own error text is
   never shown: it goes to the log only (`gameslate:assets`), since it is the plugin's text
   (`.claude/rules/security-design.md`). Any other failure of a job keeps its own words. _(#707)_
+- **SETTINGS-150** A plugin's card says "not tested with this version" only where the player can
+  do something about it, which is updating GameSlate: the plugin's `testedWith` lists a core
+  version **newer** than this core's and does not list this core's. A plugin that lists no
+  versions, or only older cores (not re-tested yet: the 2.4.2 tester build marked every
+  plugin), is not marked; nor is one whose entries are not plain `major.minor.patch` versions
+  (not comparable), or a core with no plain version. The plugin author's log line (the loader's
+  "wasn't tested with core X") is unchanged: `testedWith` stays exact versions (decided
+  2026-12-19, `docs/plugin-architecture.md`). _(#707)_
 - **SETTINGS-67** A plugin with no `minSdk`, or one at or below the core's sdk, installs and loads
   as before. _(#19)_
 - **SETTINGS-68** The core's sdk version (`SDK_VERSION`) is the sdk package's own version: a test

@@ -6,6 +6,7 @@ import { agreedLines, gameFolderChoices } from '../game-folders/agreed-folders.j
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
 import { hasNotices } from './notices.js';
+import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
 import type { PluginSettings } from './settings.js';
 import { folderIsBlocked, type BlocksNow } from '../attach/reading-blocks.js';
@@ -52,7 +53,7 @@ export function pluginViewOf(
         id: manifest.id,
         name: manifest.name,
         version: manifest.version,
-        untested: !manifest.testedWith.includes(ctx.coreVersion),
+        untested: untestedToSay(manifest.testedWith, ctx.coreVersion),
         updateNotices: updateNotices(manifest),
         installed: ctx.install?.installer.info(manifest.id, dir) ?? null,
         notices: hasNotices(manifest.id, dir, ctx.log),
