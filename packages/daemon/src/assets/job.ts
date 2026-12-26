@@ -23,7 +23,7 @@ import {
     type Held,
 } from '@gameslate/sdk/assets-core';
 import { rest, restMs } from './job-rest.js';
-import { failureLine, hasMaps, partsToRedo } from './job-format.js';
+import { builtEvent, failureLine, hasMaps, partsToRedo } from './job-format.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -231,15 +231,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
     if (redone) run.result[redone]--;
     run.redo.delete(asset.id);
     run.builtIds.add(asset.id);
-    run.hooks.onEvent({
-        kind: 'built',
-        id: asset.id,
-        label: asset.label,
-        done: doneCount(run),
-        total: run.total,
-        locations: written.index.locations,
-        entries: written.index.entries.length,
-    });
+    run.hooks.onEvent(builtEvent(asset, doneCount(run), run.total, written.index));
     return true;
 }
 
