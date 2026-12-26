@@ -1,0 +1,1 @@
+- **NEXT** (REMOTE-29, #668): the plugin template's `tools/remote-check.mjs` (and its `.d.mts` and `plugin/remote-check.test.ts`) is the core's again: a remote check the PC stopped for printing nothing fails as "stopped: no output … run it again", not as a failing check. An existing plugin repo copies the three files by hand; no `minSdk` needed.

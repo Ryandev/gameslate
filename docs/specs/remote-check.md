@@ -170,3 +170,25 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   it up once, a second "paused" (the runner's repeat every minute) does nothing more, and a run
   that ends while paused takes it again, so a finished check never leaves the laptop without its
   marker or with a second one.
+- **REMOTE-29** A remote check that prints nothing for `SILENCE_LIMIT_MS` (5 minutes) of running
+  time is stopped, and says so (#668). Time the check was paused for a game (REMOTE-14) doesn't
+  count, and a paused check is never stopped for silence; any output restarts the count. The
+  runner names the test files vitest has not reported (a file's line is printed when it ends, so
+  a started file can't be told from one still queued; with the other workers done, what is left
+  is the hung one), at most 20. The limit is ~8 times the longest single file in a healthy
+  local run (36 s, the 2026-12-26 run of 154 files in 48 s), and on the PC healthy checks take 28
+  to 134 s in all, a healthy core run reading 767 of 767 test files (the hung run read 766 of
+  767, so the stop names exactly the one): five minutes has plenty of room.
+  The stop is a `ended: silence` record and "stopped: no output", not a failing test: the
+  laptop says to run it again and commits nothing, as for a lapsed lease (REMOTE-27). The group
+  is ended first and the files named after: an error in naming them (`git ls-files` failing, a
+  hang record that isn't JSON) is said as "couldn't name the files: …" and the stop stands, with
+  the check gone. _(a worker
+  spun 16 minutes with every file but one reported, 2026-12-26)_
+- **REMOTE-30** A file named as unreported in a silence stop on this repo before is a bug of its
+  own: the runner keeps the files of each repo's last silence stops (`hangs/<repo>.json`), and
+  when one comes again the stop's text says "hung before: a bug to ticket, not a flake to rerun". Only a stop whose
+  unreported files could be what hung is kept and compared: none left over unnamed, and no more than
+  16 (`MAX_RUNNING_FILES`, the files vitest runs at once). An earlier stop (the typecheck, the first
+  seconds of the tests) names files still queued, which never ran: it records none. The record is written whole: to a temporary file that is renamed over it, since up to three
+  checks run at once.
