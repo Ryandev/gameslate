@@ -100,6 +100,20 @@ export function checklistRows(o: {
     });
 }
 
+/** Rows by the place heading naming them, the player's own place first (ITEMS-21). */
+export function groupRows<R extends { entry: CollectibleEntry }>(
+    rows: readonly R[],
+    name: (e: CollectibleEntry) => string,
+    here: string | undefined,
+): [string, R[]][] {
+    const groups = new Map<string, R[]>();
+    for (const r of rows) {
+        const g = name(r.entry);
+        groups.set(g, [...(groups.get(g) ?? []), r]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0));
+}
+
 /** A row's place as its group heading names it: the registry's name, else the entry's own. */
 export const entryPlaceName =
     (manifest: GameManifest | null) =>
