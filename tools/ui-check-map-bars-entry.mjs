@@ -85,7 +85,8 @@ export async function liveScript() {
     return out.outputFiles[0].text;
 }
 
-export async function drawn() {
+/** `dir` is where the bundle is written, and must sit inside the repo so its requires resolve (a test gives its own). */
+export async function drawn(dir = path.join(ROOT, '.harness')) {
     const out = await build({
         stdin: {
             contents: ENTRY,
@@ -103,7 +104,6 @@ export async function drawn() {
     });
     /* inside the repo so the bundle's requires (react-dom/server) resolve; a name of its own per
        call, so two runs at once (yarn check beside ui:demo) never overwrite each other (DEMO-61) */
-    const dir = path.join(ROOT, '.harness');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `map-bars-entry-${process.pid}-${randomUUID()}.cjs`);
     fs.writeFileSync(file, out.outputFiles[0].text);
