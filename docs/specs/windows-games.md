@@ -1,0 +1,58 @@
+# Reading a PC game on Windows
+
+GameSlate on Windows opens only the emulators it knows by name (`windows-memory.md`, WINMEM-02).
+This lets the daemon also read a PC game, read-only, after the player says yes to that game and
+only once the exact build is known: Ship of Harkinian first (#719, the core half of
+gameslate-shipofharkinian#11). **Decided (the maintainer, 2026-12-26): "yes read soh on windows
+etc".** `PRINCIPLES.md` 1 changes in the same PR as the code. Plugins added by URL are left out.
+The design and the security review are in #719 and its comments. The first version is below:
+what waits is in italics, with why.
+
+## Which programs
+
+- **WINGAME-01** On Windows a PC game is opened only when its program is on the core's own list,
+  `packages/daemon/src/attach/windows-programs.json`: a file a person edits by hand. An entry
+  holds the plugin id, game id, the exe's file name, its build id, the file's sha256, the sha256
+  of the live code (and each WebAssembly module) that was reviewed for it, and what was checked
+  about anti-cheat, with a source and a date. No plugin, pin or release tool writes it. The file is
+  refused at load when an entry's plugin, game or build isn't in the pinned manifest, or when the
+  pinned manifest's code or WebAssembly hashes differ from the reviewed ones, so a taken-over
+  plugin repository can't reach a game already allowed through a routine pin. What a manifest or
+  a plugin's code names (`executableHints`) never adds a program or a file name.
+- **WINGAME-03** The file is refused, and a test fails, when it holds a never-readable name
+  (SETTINGS-104), an emulator's name (`EMULATOR_EXECUTABLES`, every platform's
+  `emulatorPrograms`), two entries for one build, an entry the pinned manifest doesn't list as a
+  program build, or one that doesn't say `antiCheat: none`: an open handle can get a player
+  banned. A change to the file takes `review-security`.
+- **WINGAME-04** Refusals come in two steps, both before any right to read is asked for, with no
+  prompt and no Allow. **By name**, from the process list, which opens nothing: the never-readable
+  list, the emulators, the daemon's own pid; then only listed file names go on. **By path**, once
+  the file's path is known and before the file is opened: GameSlate's own Node (by real path) and
+  folders, Windows' own folders, `AppData` whole, a Steam folder holding logins, a network share
+  or a path that isn't a plain local one. Downloads, Desktop and Documents are not refused here:
+  the zip is unpacked there and no plugin is handed the file. The words of a refusal never hold
+  the path.
+
+## Exactly this build, before its memory is opened
+
+- **WINGAME-05** A listed program is identified without the right to read its memory: it is
+  opened with `PROCESS_QUERY_LIMITED_INFORMATION` only, for its file's full path and its start
+  time; the daemon then reads that file once, and its build id (from those bytes) and sha256 must
+  both be an entry's. The build id alone isn't enough: any file can carry it. The file read is the
+  file at the path now, not what runs. The handle stays open until the read handle is checked, and
+  is closed on every refusal.
+- **WINGAME-06** A program with a listed file name that doesn't match is never opened for
+  reading: a build id that isn't listed gets the unchecked-version screen (SHELL-32 to 39); a
+  listed build id with another sha256 is refused plainly. The hash is in no message, record or
+  report. _(its own sentence, "This copy of <game> isn't the one GameSlate checked", waits)_
+
+## Still to build in #719 (not built)
+
+- _WINGAME-02 (not built: its own commit) An entry works only for the plugin code this release
+  pins: the loaded manifest equals the release's own `known-plugins.json` manifest, the bytes
+  hashed are the bytes that run, and the result is on the loaded source. A URL plugin, an older or
+  newer install, a folder from `GAMESLATE_PLUGINS_DIR` or `GAMESLATE_LOCAL_PLUGINS` and an edited
+  preset get nothing, with no prompt._
+- _WINGAME-07, 08, 10, 11, 12, 15, 16, 17 (not built: the later commits of #719) The read handle
+  and what is checked on it; stopping; the player's yes for one run; the reader's limits; no
+  command line._
