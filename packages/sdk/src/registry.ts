@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
 import { levelProblems } from './map/levels.js';
+import { boundedId } from './state/state-limits.js';
 import { GameCapabilitySchema } from './types.js';
 
 // --- Registry Schemas (C1, C7, H6, H11) ---
@@ -69,7 +70,7 @@ export const LandmarkSchema = z.object({
     storyLayer: z.string().min(1).optional(),
     /** a live actor's own entry in the actor notes (MAP-457, #626): carried from its state entry
      * to its card, which falls back to its label's key */
-    notes: z.string().min(1).optional(),
+    notes: boundedId().min(1).optional(),
     /** the walkthrough goal this pin stands for (the goal's place and pin id, as a step names
      * them): drawn only while Next is that goal (MAP-420, sdk 0.42.0); with `always` it is drawn
      * by the normal rules and only marked while Next is that goal (MAP-427) */
