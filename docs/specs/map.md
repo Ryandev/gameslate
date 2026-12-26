@@ -711,7 +711,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   counter); with 0 left and no step (not named, or not reported), the cap: "Top level" (with the level counter:
   "Level 14, top level") and no bar. A counter the state doesn't
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
-  _(#458)_
+  The Map draws it only once the player has turned "Level bar" on (MAP-195, MAP-360). _(#458)_
 - **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
   problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
   pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
@@ -724,10 +724,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   on the Map (MAP-33's "Enemies" turns them) and the chat's facts are as before. The row is
   offered only while a live enemy carries `health`. _(#522, the maintainer, 2026-12-25: "the
   health bars I assume is a toggle under the map settings?")_
-- **MAP-195** Map Options has a "Level bar" switch, beside "Health bars", on until turned off and
-  saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
+- **MAP-195** Map Options has a "Level bar" switch, beside "Health bars", **off until turned on**
+  and saved on the device. Off, the Map's level bar (MAP-123) is not drawn (the Items vitals strip,
   ITEMS-55, is as before). The row is offered only where the pack names `levelProgress`
-  (MAP-116). _(#522)_
+  (MAP-116). _(#522; the default changed by #601, MAP-360)_
+- **MAP-360** A device that never turned the "Level bar" on draws no level bar on the Map, whatever
+  the pack and the game report; Items' own (ITEMS-55) is unchanged. _(#601, the maintainer,
+  2026-12-25: "why is it show exp on the map page '160 to level 5'? never asked for this?")_
+- **MAP-361** A saved "Level bar" counts as on only when the player set it: a tap on the row
+  records the choice (`levelBarChosen`) beside the value, and the saved value is read as on only
+  with that record. Map Options saves every option together, so a saved `showLevelBar: true`
+  without it may be the old default saved by a tap on another row: it reads as off, as does a
+  record of a choice that isn't `true`. A tap on another row keeps the record. _(#601)_
 - **MAP-130** The Map's bars (the level bar, MAP-123; a boss's, MAP-121, is gone with MAP-300) sit in the top bar's own column, under the area
   name and the floor and tool buttons, never over them: the area name first, then each boss on a
   row of its own with a small gap between two, then the level bar. No bar lies over the area name

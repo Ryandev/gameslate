@@ -12,18 +12,26 @@ import { levelProgressFor } from '../levelProgress.js';
 const catalogue = packData({
     levelProgress: { toNext: 'next', step: 'step', level: 'lv' },
 }).catalogue;
+/* the level bar is off until the player turns it on (MAP-360) */
+const ON = { showLevelBar: true };
 
 describe('the level bar (MAP-123, ITEMS-55)', () => {
     it('MAP-123: on the Map, with the amount and the level to come', () => {
         const s = state({ counters: { next: 320, step: 400, lv: 13 } });
-        const r = render(<MapStatusBars p={{ catalogue, gameState: s }} />);
+        const r = render(<MapStatusBars p={{ catalogue, gameState: s, mapOptions: ON }} />);
         expect(r.container.querySelector('.level-bar-text')?.textContent).toBe('320 to level 14');
         expect(r.container.querySelector<HTMLElement>('.level-bar-fill')?.style.width).toBe('20%');
     });
 
+    it('MAP-360: with no Map option given, nothing is drawn', () => {
+        const s = state({ counters: { next: 320, step: 400, lv: 13 } });
+        const r = render(<MapStatusBars p={{ catalogue, gameState: s }} />);
+        expect(r.container.innerHTML).toBe('');
+    });
+
     it('MAP-123: at the cap (step not reported), text and no bar; the Map draws nothing for a pack naming none', () => {
         const s = state({ counters: { next: 0, lv: 99 } });
-        const r = render(<MapStatusBars p={{ catalogue, gameState: s }} />);
+        const r = render(<MapStatusBars p={{ catalogue, gameState: s, mapOptions: ON }} />);
         expect(r.container.querySelector('.level-bar-track')).toBeNull();
         expect(r.container.querySelector('.level-bar-text')?.textContent).toBe(
             'Level 99, top level',
@@ -33,6 +41,7 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
                 p={{
                     catalogue: packData().catalogue,
                     gameState: s,
+                    mapOptions: ON,
                 }}
             />,
         );
@@ -59,6 +68,7 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
                         p={{
                             catalogue,
                             gameState: s,
+                            mapOptions: ON,
                         }}
                     />
                 </MapTopBar>,
