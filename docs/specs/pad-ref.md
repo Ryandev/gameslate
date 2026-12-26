@@ -33,7 +33,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   entries under a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its
   own, plus the shared ones, and two such sets are switched between, never merged.
 - **PADREF-09** A button underneath (the N64's Z) is dashed, its line too, and says
-  "underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)
+  "Underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)
 - **PADREF-10** A screen reader gets the same list of buttons and uses, and the keyboard reaches
   each button: each label (or, on a phone, row) is a button named by its button, plain use and
   count, the drawing is hidden from it, and the box is a polite live region.
@@ -240,7 +240,7 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-70** A use whose second line only repeats its picture ("Jump" over "Cross") leaves the line out.
 - **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six.
 - **PADREF-72** Tapping a button does not switch the other labels off: they keep their ink, their
-  bold name and the pill on "+N more"; the tapped one is told apart by its frame.
+  bold use and the pill on "+N more"; the tapped one is told apart by its frame.
 - **PADREF-73** The tapped label's frame is round its words, not round the whole box its words sit
   in (which was twice their width on an iPad).
 - **PADREF-74** A box that opens past the end of the screen is scrolled into view, as an item's
@@ -248,8 +248,10 @@ views), so a manual's Controls page embeds it as it is.
   box taller than the screen is left with its top where it is. No smooth scroll for a player who
   asks for reduced motion. _(the lead, #540: iPad on its side)_
 - **PADREF-80** Buttons a use needs held together (`with`) are drawn with "+" between them, after
-  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. _(the
-  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`)_
+  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. A held
+  D-pad drawn as the arrow of its `withDirection` has its "+" as well as every other held button
+  (`Cross + arrow + R1`). _(the
+  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`; ticket #639)_
 - **PADREF-81** Moving a stick has no "single tap" under it on the PlayStation and Xbox pads
   either, where the sticks are L3 and R3; a click of the stick (`pressed in`) is a tap and keeps
   it. _(the lead's review of #605: Legend of Mana, Vagrant Story)_
@@ -301,3 +303,9 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-89** In a small button picture (the moves list), a shoulder button's letter (L1, L2, R1,
   R2) is in the middle of its shape, across and down: on the whole pad it sits higher, where the
   button in front leaves room. _(the maintainer, 2026-12-26)_
+- **PADREF-90** A button's name isn't written where its picture or its line already says which it is:
+  not on the labels beside the pad, nor in the phone's list, which reads picture, then use ("(X)
+  Jump", not "(X) Cross Jump"). The use is bold in its place. The list keeps the name where the
+  picture can't say (a plain round button, a stick on a pad with two), a label two buttons share
+  shows both pictures, and a screen reader is still told the name. _(the maintainer, 2026-12-26:
+  "keep the icon, but drop the text")_

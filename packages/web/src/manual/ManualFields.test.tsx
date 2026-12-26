@@ -1,3 +1,5 @@
+import { mostlyPictures } from './EntryGrid.js';
+import type { EntryView } from '../widgets/ReferenceSections.js';
 import { describe, expect, it } from 'vitest';
 import { ReferenceEntrySchema, type ManualSection, type PackData } from '@gameslate/sdk';
 import { AiReadyContext } from '../chat/canAsk.js';
@@ -239,6 +241,21 @@ describe('a grid is for a list that is mostly pictures (REFMAN-31)', () => {
         const r = openPage('Books');
         expect(r.container.querySelectorAll('.ref-page .actor-tile')).toHaveLength(0);
         expect(r.container.querySelectorAll('.ref-page .relic-card')).toHaveLength(5);
+    });
+
+    it('REFMAN-31: with nothing found yet, the pictures still held back make it the grid', () => {
+        const guide = stubGuide({ iconFor: () => null, iconSrc: id => `/icons/${id}.png` });
+        const view = (id: string, icon?: string): EntryView => ({
+            entry: { id, title: id, ...(icon ? { icon } : {}) },
+            view: 'masked',
+            locked: false,
+        });
+        expect(mostlyPictures({ guide, views: [view('a', 'x'), view('b', 'y'), view('c')] })).toBe(
+            true,
+        );
+        expect(mostlyPictures({ guide, views: [view('a', 'x'), view('b'), view('c')] })).toBe(
+            false,
+        );
     });
 
     it('REFMAN-31: a list with most entries pictured is the grid', () => {

@@ -97,8 +97,24 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.42.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.43.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.43.0** (QUEST-97, #642): two item guide entries may name one item when every one of them has a
+  `when`; the slot's detail takes the first whose `when` holds. The pack check still refuses two
+  for one item when any of them has no `when`.
+- **0.43.0** (MISSIONS-41, #642): a mission may carry a `when`, as a Ref entry does: unmet leaves
+  the quest off the Missions page, met or unknown draws it, and unlike `availableWhen` it is no
+  sign the player has reached the quest. A `when` naming something undeclared is reported.
+- **0.43.0** (MAP-439 to MAP-443, #695): the web now draws a registry pin's `goal` (the field is read since sdk 0.42.0, which draws every goal pin at once): the Whole map shows a goal pin only while Next is that goal (or always, for `always: true`) and marks it with the Next ring and label, nothing is filtered out of the registry's pins, and the new `knownGoalPins(walkthrough)` lists the goal pins a walkthrough names for a pack to check its pins against (`goalPinProblems`); a plugin whose pins carry `goal` declares `minSdk` 0.43.0 or later, the first core that draws them only while Next names them.
+- **0.43.0** (ITEMS-85, #619): a checklist entry takes an optional `opens: { checklist: <set id> }`, as a counter does: its row leads to that list. `gameslate-plugin validate` and the pack contract refuse an `opens` naming no set. A plugin using it declares the `minSdk` of the release that carries it: an older core's strict schema refuses all of the plugin's packs.
+- **0.43.0** (REFMAN-01, REFMAN-21): a manual takes up to 16 sections (12 before), and its `logo` is
+  no longer drawn in the bar of pages. No pack changes.
+- **0.43.0** (PADREF-11): the N64 pad has the real shell's outline, and its buttons sit where the
+  shell's do, traced from LambBrainz's scan (thingiverse.com/thing:5859650, Creative Commons
+  Attribution). No id or type changed.
+- **0.43.0** (PADREF-76, PADREF-78): the PlayStation pad's Start and Select are level with Square and
+  closer together, and the letters on L1 and R1 are centred as those on L2 and R2 are. No pack
+  changes.
 - **0.42.0** (TEMPLATE-17, #225): the plugin template gets the core's nightly dependency audit: `.github/workflows/audit.yml` (opens, updates and closes an issue per failing advisory), `tools/audit-issues.mjs` and `tools/audit-sync.mjs`, and the Audit badge in its README. An existing plugin repo copies the three tools and the workflow by hand (`yarn plugins:claude` lists them); no `minSdk` needed.
 - **0.42.0** (TEMPLATE-16, #306): the plugin template has a test that fails on a tracked picture, sound, archive, ROM or PDF found by its first bytes, whatever its name: `tools/tracked-binaries.mjs` (and its `.d.mts`) and `plugin/tracked-binaries.test.ts` are the core's, copied byte for byte by `yarn plugins:claude`; copy them by hand into an existing plugin repo. What the repo may track is its own `tools/tracked-binaries.allow.json` (`{ "allowed": [{ "path": "<pattern>", "why": "<reason>" }] }`), which the sync never overwrites; no file means none allowed, and an entry matching no file fails the test. No `minSdk` needed.
 - **0.42.0** (MAP-420 to MAP-425, #635): a registry pin may say which walkthrough goal it stands for, `goal: { locationId, pinId }`, and `goalPinVisible` / `goalPinProblems` (`map/goal-pins.ts`) say when such a pin is drawn (only while Next is that goal) and list a `goal` that names no known goal pin. The caller passes `null` whenever Next shows nothing (no walkthrough, a shuffled or unknown run, every step done, or the level or spoiler level holding the step back), so a goal pin never shows where a held-back goal is. A plugin using `goal` declares `minSdk` 0.42.0: an older core drops the field. The Map's drawing of it is a core follow-up.

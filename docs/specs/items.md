@@ -330,6 +330,24 @@
   name stays in the "Not found yet" block at the bottom, with no place named for it. _(#655)_
 - **ITEMS-84** A set that lists only what is left (`rows: 'left'`) keeps its per-count form at level 2:
   no "?" row is drawn for it, under a place or apart. _(#655, ITEMS-44)_
+- **ITEMS-85** A checklist row may say which other list it opens (`opens: { checklist }`, as a
+  counter does, ITEMS-41), so Hearts' "Thirteen from Pieces of Heart" leads to the Pieces of
+  Heart list. An `opens` naming no set fails the pack contract. Needs the sdk release that
+  carries it: a plugin using it requires that version in `minSdk`. _(#619, from #614)_
+- **ITEMS-86** A row with `opens` shows an arrow, and tapping it replaces the sheet with that
+  list; a row without `opens` behaves as it did. A row that also has facts (Where, Needs,
+  Reward) opens them as any row does, with the list among its actions. _(#619)_
+- **ITEMS-87** The opened list has a Back control that returns to the list it came from with its
+  Missing / All filter and scroll as they were (the scroll is saved as it moves and put back on
+  Back, as a hidden list loses it); Close shuts every list at once. _(#619)_
+- **ITEMS-88** Two lists that open each other (A opens B, B opens A) work: opening A from B goes
+  back to the A already there, so the lists never pile up. _(#619)_
+- **ITEMS-89** A row opens a list only where the player may see that list: a set with a
+  `revealWhen` is opened from a row only once its reveal holds (or, with a counter, where its
+  counter card is shown, SPOILERS-18), or at level 3; otherwise the row is a plain row with no
+  arrow and no title, noun or count of the set. A row that opens a list and is a map place keeps
+  its map action beside the arrow. An `opens` naming a list that isn't loaded, from a pack or an
+  extractor's file, leaves a plain row. _(#619, review)_
 
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own

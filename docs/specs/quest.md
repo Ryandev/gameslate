@@ -138,6 +138,12 @@
 - **QUEST-47** Inventory reads the same entries: a slot's detail takes the first item guide or Ref
   entry naming its item whose `when` is not unmet, and an entry a `when` leaves out takes no
   part in it (a `when` on an item guide entry holds as on a Ref entry). _(#243)_
+- **QUEST-97** Two item guide entries may name one item when every one of them has a `when`: the
+  slot's detail takes the first whose `when` is not unmet (QUEST-47), so a randomizer's pack keeps
+  one entry for each way the item can be had. The pack check still reports "duplicate item guide
+  item id" for two entries naming one item when any of them has no `when` (none, or one with and
+  one without), and for three where one lacks it. _(#642: a randomizer player's pack hid whole
+  entries because two entries for one item were refused)_
 
 ## Filters on a Ref section written in the catalogue (#490)
 

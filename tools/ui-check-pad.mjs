@@ -195,7 +195,7 @@ export function measurePadInks(index) {
     const svg = board.querySelector('.pad-svg');
     const faded = board.querySelector('.pad-label.is-faded, .pad-row.is-faded');
     const lit = board.querySelector(
-        '.pad-label.is-lit .pad-label-name, .pad-row.is-lit .pad-label-name',
+        '.pad-label.is-lit .pad-label-text, .pad-row.is-lit .pad-label-text',
     );
     /* the colours behind an element: the first solid one, or a gradient page's stops (the worst
      * of them is measured); a tint (alpha under 1) is no card, the colour behind it is */

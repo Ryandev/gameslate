@@ -488,6 +488,17 @@ describe('checkCatalogue: the guide', () => {
         expect(checkCatalogue(cat)).toEqual([]);
     });
 
+    it('QUEST-97: accepts two item guide entries for one item when each has a when', () => {
+        const cat: Catalogue = {
+            ...base,
+            itemGuide: [
+                { id: 'a', title: 'A', item: 'slingshot', when: { has: 'slingshot' } },
+                { id: 'b', title: 'B', item: 'slingshot', when: { not: { has: 'slingshot' } } },
+            ],
+        };
+        expect(checkCatalogue(cat)).toEqual([]);
+    });
+
     it.each<[string, Partial<Catalogue>, string]>([
         [
             "a reference row's unknown item",
@@ -539,6 +550,27 @@ describe('checkCatalogue: the guide', () => {
             'an item guide entry naming no item',
             { itemGuide: [{ id: 'n', title: 'N' }] },
             'itemGuide n: names no item (a slot shows it by its item)',
+        ],
+        [
+            'two item guide entries for one item, one with a when and one without (QUEST-97)',
+            {
+                itemGuide: [
+                    { id: 'a', title: 'A', item: 'slingshot', when: { has: 'slingshot' } },
+                    { id: 'b', title: 'B', item: 'slingshot' },
+                ],
+            },
+            'duplicate item guide item id "slingshot"',
+        ],
+        [
+            'three item guide entries for one item, the third without a when (QUEST-97)',
+            {
+                itemGuide: [
+                    { id: 'a', title: 'A', item: 'slingshot', when: { has: 'slingshot' } },
+                    { id: 'b', title: 'B', item: 'slingshot', when: { has: 'slingshot' } },
+                    { id: 'c', title: 'C', item: 'slingshot' },
+                ],
+            },
+            'duplicate item guide item id "slingshot"',
         ],
         [
             'two item guide entries for one item',
