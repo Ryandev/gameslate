@@ -348,6 +348,16 @@
   arrow and no title, noun or count of the set. A row that opens a list and is a map place keeps
   its map action beside the arrow. An `opens` naming a list that isn't loaded, from a pack or an
   extractor's file, leaves a plain row. _(#619, review)_
+- **ITEMS-90** At level 2 ("What's left, not what it is"; level 3 has no "?" rows, and a set that only
+  counts its left rows has no rows to fold), the "Not found yet" block of "?" rows that no place holds (ITEMS-83) with more
+  than 8 rows is one line, "Not found yet" and its count, closed to begin with: a "Show" button on the line
+  opens the rows, each with its Reveal and key as before (SPOILERS-51), and "Hide" closes them again.
+  With 8 rows or fewer the rows are drawn as before, and a block that falls to 8 (a row revealed) and
+  grows to 9 again is closed again. The button's name says what it opens ("Show 9 rows not found
+  yet"), it says whether it is open (`aria-expanded`) and names the rows it controls
+  (`aria-controls`). The count is the one the heading already shows
+  at this level, so it names nothing more. _(#568 item 3: 34 Pieces of Heart and 68 Gold Skulltulas
+  were the same row over and over)_
 
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own

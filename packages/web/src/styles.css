@@ -5968,6 +5968,10 @@ select {
     flex-direction: column;
     gap: 6px;
 }
+/* the rows the Show button controls (ITEMS-90): no box of its own, so they sit as they did in the group */
+.collect-unseen-rows {
+    display: contents;
+}
 /* a slot's "?" sits where its picture would, centred over the padding-made square */
 .mm-mask-slot.is-unseen,
 .mm-mask-slot.is-more {
