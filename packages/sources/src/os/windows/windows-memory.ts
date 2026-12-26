@@ -33,6 +33,12 @@ export interface Kernel32 {
     /** GetExitCodeProcess: STILL_ACTIVE while it runs, or null when it can't say */
     exitCode(handle: bigint): number | null;
     closeHandle(handle: bigint): void;
+    /** QueryFullProcessImageNameW: the full path of the file the process runs, or null when it
+     * can't say. Needs only PROCESS_QUERY_LIMITED_INFORMATION (WINGAME-05). */
+    imagePath(handle: bigint): string | null;
+    /** GetProcessTimes' creation time: the process's start, as a FILETIME, or null when it can't
+     * say. Needs only PROCESS_QUERY_LIMITED_INFORMATION (WINGAME-05). */
+    startTime(handle: bigint): bigint | null;
     /** GetLastError, for messages */
     lastError(): number;
 }

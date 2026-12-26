@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parsePeFile, parseRsds, rvaToFileOffset } from './pe.js';
+import { parsePeBytes, parsePeFile, parseRsds, rvaToFileOffset } from './pe.js';
+import { fakePe } from './testing/fake-pe.js';
 
 function section(
     virtualSize: number,
@@ -102,5 +103,20 @@ describe('parsePeFile', () => {
         } finally {
             fs.rmSync(tmpPe, { force: true });
         }
+    });
+});
+
+describe('parsePeBytes', () => {
+    it('WINGAME-05: reads the build id from bytes already read, as the file parse does', () => {
+        const bytes = fakePe('8a9aa6d976cb69489e87c4330cf86369');
+        expect(parsePeBytes(bytes)?.buildId).toBe('8a9aa6d976cb69489e87c4330cf86369');
+    });
+
+    it('WINGAME-05: bytes that are no PE, or end in the headers, give null and never throw', () => {
+        expect(parsePeBytes(Buffer.from('not a program'))).toBeNull();
+        expect(
+            parsePeBytes(fakePe('8a9aa6d976cb69489e87c4330cf86369').subarray(0, 0x90)),
+        ).toBeNull();
+        expect(parsePeBytes(Buffer.alloc(0))).toBeNull();
     });
 });

@@ -9,6 +9,8 @@ export * from './memory.js';
 export * from './os/current.js';
 export * from './os/os.js';
 export * from './os/windows/windows-kernel32.js';
+export * from './os/windows/windows-memory.js';
+export * from './os/windows/windows-program.js';
 export * from './png.js';
 /* the plugin contract lives in the sdk (what plugins build against); re-exported for the core */
 export * from '@gameslate/sdk/plugin';
