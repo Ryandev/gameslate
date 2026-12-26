@@ -3,8 +3,8 @@ import { useSpoilers } from '../widgets/Spoilers.js';
 import { floorUnvisited } from './floorUnvisited.js';
 import type { MapPanelProps } from './map-types.js';
 
-/* MAP-377: the line over a floor the player hasn't been on. The player is on the shown floor only
- * with a position read: with none, the floor they are "on" is a guess. */
+/* MAP-377: the line over a floor the player hasn't been on. With no position read the floor they
+ * are "on" is a guess (and may be one the floor list hides, SPOILERS-42): nothing is said. */
 export function MapFloorUnvisited(p: {
     p: Pick<MapPanelProps, 'gameState' | 'positionRef'>;
     activeLayer: MapLayer;
@@ -15,9 +15,9 @@ export function MapFloorUnvisited(p: {
         layer: p.activeLayer,
         level: scope.level,
         state: p.p.gameState,
-        playerHere: p.activeLayer.id === p.playerLayer.id && p.p.positionRef.current !== null,
+        playerHere: p.activeLayer.id === p.playerLayer.id,
     });
-    if (!unvisited) return null;
+    if (p.p.positionRef.current === null || p.playerLayer.name === '' || !unvisited) return null;
     return (
         <p className="empty-note map-floor-unvisited" role="status">
             You haven&apos;t been on this floor yet.

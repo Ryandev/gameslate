@@ -940,7 +940,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   found, so the grid is empty), and the player is not on it, the Map says "You haven't been on this
   floor yet." as a line over the grid. A floor with one cell found, the floor the player is on, a
   floor that holds no cells back, and every floor at "Everything" have no such line. With no state
-  read it is not said (unknown is not "not been"). _(#568 item 10)_
+  read, or no position (the floor the player is "on" is then a guess, and may be one the floor
+  list hides, SPOILERS-42), it is not said (unknown is not "not been"). _(#568 item 10)_
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_
