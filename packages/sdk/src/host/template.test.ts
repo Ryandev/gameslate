@@ -237,6 +237,9 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         /* and stops that run on the PC when the check here is stopped (REMOTE-17) */
         ['tools/remote-check-watch.mjs', 'tools/remote-check-watch.mjs'],
         ['tools/remote-check-watch.d.mts', 'tools/remote-check-watch.d.mts'],
+        /* and ends a run whose laptop vanished, by a lease the watchdog renews (REMOTE-24) */
+        ['tools/remote-check-lease.mjs', 'tools/remote-check-lease.mjs'],
+        ['tools/remote-check-lease.d.mts', 'tools/remote-check-lease.d.mts'],
         ['plugin/remote-check-watch.test.ts', 'tests/remote-check-watch.test.ts'],
         ['tools/local-env.mjs', 'tools/local-env.mjs'],
         /* full checks wait for a quiet machine, holding the same markers as the core's */

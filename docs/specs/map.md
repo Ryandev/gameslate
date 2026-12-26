@@ -569,6 +569,26 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin's quieter look without the line through its label: a crossed-out label says "gone", and the
   pin is still a place to go. A pin of any other category, or one the player ticked by hand, keeps
   the line. _(#449)_
+- **MAP-364** A pin in the category `bosses`, in any pack, is drawn as a boss: the skull glyph
+  (whatever glyph the category names) in the enemies' red ring, larger than an ordinary pin's
+  token (a glyph token and a picture token both). A pin the level
+  holds back as "?" (SPOILERS-12) is not drawn as one: no skull, no red. _(#600, the maintainer:
+  "isn't slogra and gaibon a boss?")_
+- **MAP-365** A boss's name shows without a tap at the overview zoom, where an ordinary item's
+  waits for a closer one, and when the labels can't all fit, a boss's is placed ahead of the other
+  pins' (only a spotlit pin's is before it). A boss ticked done has the ordinary done pin's
+  quieter look and label (MAP-180's rules), and loses that place. _(#600)_
+- **MAP-373** When the labels can't all fit, a pin still to be found chooses its place before one
+  the game has ticked done: the order is a spotlit pin, a boss not yet beaten (MAP-365), a pin not
+  done, then the done ones; within a group the order is unchanged. Which pins and labels are
+  drawn doesn't change: only who keeps a name where two collide. _(#568)_
+- **MAP-366** While a live boss on the Map has the pin's name (every word of its name is among
+  the pin's words, whole words only: "Slogra" and "Gaibon" on the pin "Slogra and Gaibon", not
+  "Death" on "Deathstroke"), or, with another name, stands within 30 map units of it, the pin
+  steps back: its token is faint, and its name isn't drawn where the live bosses' names are
+  (the detail zoom, the one rule the enemy names follow), so the name shows once, on the live
+  boss. Where those names aren't drawn (the opening zoom) the pin keeps its name, so a fight
+  never names nobody. It all comes back when the boss is gone. _(#600)_
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
@@ -894,11 +914,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
   withheld). _(#596)_
-- **MAP-350** A link names no map cell yet, and a tag could hang in the empty space of a room not
-  drawn, which gives the room away. So at "Only what I've found", where the shown floor holds rooms
-  back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag is drawn; at the other levels, and
-  where no room is held back, the tags are as MAP-312 says. A route's own tags (MAP-13) stay. Once
-  a link can name its cell, the tag follows that cell as a pin does (MAP-99). _(#596, review)_
+- **MAP-350** A link that names no map cell (older plugins; MAP-340) could hang its tag in the empty
+  space of a room not drawn, which gives the room away. So at "Only what I've found", where the shown
+  floor holds rooms back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag of a link naming no
+  cell is drawn; at the other levels, and where no room is held back, the tags are as MAP-312 says. A
+  route's own tags (MAP-13) stay. This floor-wide rule is the fallback only: a link that names its
+  cell follows that cell (MAP-370). _(#596, review)_
+- **MAP-370** A MAP-312 tag whose link names a cell (MAP-340) follows that cell alone, as a pin does
+  (MAP-99, `cellWithheld`): not drawn while the level holds the cell back (it isn't explored at "Only
+  what I've found"), drawn once it is, and drawn at the other levels. The link's cell wins over the
+  floor-wide rule (MAP-350), so a named cell the level shows has its tag even where the floor holds
+  other rooms back, and a cell its floor names no condition for is drawn. A link naming no cell
+  keeps MAP-350. Merging (MAP-313) joins only the ways that are drawn. The tag's words and arrow are
+  as before (MAP-351, MAP-352). _(#604, #608)_
+- **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
+  floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
   comes out as near the middle as the map's edges allow (the camera never pans past the map, so
   that point is always in view, though at an edge not exactly centred), at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred

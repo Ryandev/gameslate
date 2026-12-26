@@ -99,6 +99,15 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 
 `0.5.x` to `0.39.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.39.1** (PADREF-76 to PADREF-79, #540): the PlayStation pad's Start and Select sit in the middle of the pad's centre band, its L2 and R2 are centred on L1 and R1, and every pad's D-pad cross has rounded outer corners. Drawing data only.
+- **0.39.1** (ITEMS-80, MAP-367, #610): `progressCountProblems` now covers a counter with
+  `role: 'keys'` (health, magic and armor stay passed over); `gameslate-plugin validate` makes the
+  warning a problem once `PROGRESS_COUNTS_REFUSED` is switched on (off for now); new
+  `navReturnProblems(graphs, oneWay?)` lists a way to another floor with no way back, a `drop`
+  excepted, a real one-way door named in `oneWay` with why.
+- **0.39.1** (OVERLAP-12, #633): `gameslate-plugin overlap` names every file it cannot read (missing, a directory, no permission) one line each and exits 2 before checking any, in place of a stack trace.
+- **0.39.1** (REMOTE-24 to REMOTE-27, #632): the plugin template's remote check keeps a lease on its run, so
+  a laptop that vanishes frees its slot on the checking PC after about 90 seconds and says why.
 - **0.39.0** (MAP-340, MAP-341, #604): a walk link may name the map `cell` its near side is in, as a
   pin does; the Map side of it follows. Optional: walk
   data without it reads as before. New exports `cellWithheld` and `navLinkCellProblems(gameId, graphs,

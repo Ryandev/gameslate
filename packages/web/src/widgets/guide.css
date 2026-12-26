@@ -36,6 +36,11 @@
     flex-direction: column;
     gap: 1px;
 }
+.guide-entry-text .mm-song-notes {
+    align-self: flex-start;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
 .guide-entry-title {
     flex: 1;
     font-size: 13px;

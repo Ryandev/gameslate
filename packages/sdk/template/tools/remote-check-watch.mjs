@@ -10,8 +10,9 @@
  *
  * The same file is the core's `tools/remote-check-watch.mjs` and the plugin template's.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn as spawnAsync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { BEAT_EVERY_MS } from './remote-check-lease.mjs';
 import { SSH_OPTIONS } from './remote-check.mjs';
 
 export const CANCEL_TIMEOUT_MS = 30_000;
@@ -50,9 +51,45 @@ export function sendCancel(pc, runner, runId, spawn = spawnSync) {
     return r.status;
 }
 
+export const BEAT_TIMEOUT_MS = 10_000;
+
+/** `ssh <pc> <runner> beat <run>` (REMOTE-24), with a time limit; resolves to its status. */
+export function sendBeat(pc, runner, runId, spawn = spawnAsync) {
+    return new Promise(resolve => {
+        const child = spawn('ssh', [...SSH_OPTIONS, pc, runner, 'beat', runId], {
+            stdio: 'ignore',
+            timeout: BEAT_TIMEOUT_MS,
+        });
+        child.on('error', () => resolve(null));
+        child.on('close', code => resolve(code));
+    });
+}
+
+/**
+ * Beats now and on every tick, never two at once (REMOTE-26); a beat that fails is only missed.
+ * Returns `stop`.
+ */
+export function startBeats(beat, { setTimer = setInterval, clearTimer = clearInterval } = {}) {
+    let running = false;
+    const once = () => {
+        if (running) return;
+        const pending = beat();
+        if (pending === undefined) return;
+        running = true;
+        pending
+            .catch(() => null /* Recovered: a missed beat is retried on the next tick */)
+            .finally(() => (running = false));
+    };
+    once();
+    const handle = setTimer(once, BEAT_EVERY_MS);
+    return () => clearTimer(handle);
+}
+
 async function main([pc, runner, runId]) {
     if (!pc || !runner || !RUN_ID.test(runId ?? '')) process.exit(2);
+    const stop = startBeats(() => sendBeat(pc, runner, runId));
     await watchForStop(process.stdin, () => sendCancel(pc, runner, runId));
+    stop();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
