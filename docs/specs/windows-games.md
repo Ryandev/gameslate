@@ -52,7 +52,8 @@ what waits is in italics, with why.
   `PROCESS_QUERY_INFORMATION`, as WINMEM-01, never more. On that handle, before a plugin is given
   anything, the start time must be the identification's, and exactly one image region
   (`MEM_IMAGE`) must start with PE headers holding the listed build id; that allocation's base is
-  the load address. None, or two, is refused and said. A process running with more rights than
+  the load address. That read is only of the image's public headers, once, at open, to identify the
+  game. None, or two, is refused and said. A process running with more rights than
   GameSlate (as administrator) is said from this open, as for an emulator (WINMEM-07). Reading
   the headers in memory is new code on hostile input: every length is bounded first.
 - **WINGAME-15** A plugin reads through the same `GameMemory` as on Linux, with the same limits,
@@ -104,6 +105,9 @@ what waits is in italics, with why.
   `soh.exe` exports neither global, and the pack pins distances from the load address. `scan` and
   Mono lookups are refused, loudly, not answered with nothing.
 
-- _WINGAME-08, 19 (not built: the next commits of #719) Stopping: the handle and session close
-  in the step that takes the answer away, and the answer is checked before every sample.
-  WINGAME-19: GameSlate doesn't hand a plugin the program's command line._
+- **WINGAME-19** GameSlate doesn't hand a plugin the program's command line: a PC game's session
+  gets an empty one, and the OS isn't asked for it (it can't be had from a process opened only
+  for reading).
+
+- _WINGAME-08 (not built: the next commit of #719) Stopping: the handle and session close
+  in the step that takes the answer away, and the answer is checked before every sample._

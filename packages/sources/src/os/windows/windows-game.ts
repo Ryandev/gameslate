@@ -75,7 +75,9 @@ function covered(
     return true;
 }
 
-/* the one image whose headers carry the build id: its allocation base is the load address */
+/* the one image whose headers carry the build id: its allocation base is the load address. This
+ * reads only the image's public headers, once at open, to identify the game (WINGAME-07); it is
+ * not a way for a plugin to read anywhere. */
 function loadAddress(k32: Kernel32, handle: bigint, buildId: string): bigint | GameRefused {
     const bases = new Set(
         allRegions(k32, handle)
