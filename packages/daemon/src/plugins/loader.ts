@@ -93,6 +93,8 @@ export interface LoadOptions {
     gameFolders: PcGameFolders;
     /** the release's own index of known plugins (a test gives its own), WINGAME-02 */
     known?: readonly KnownEntry[];
+    /** only the plugin in this folder is loaded (the developer build's one plugin folder) */
+    only?: string;
 }
 
 type Candidate = { manifest: PluginManifest; dir: string };
@@ -102,6 +104,7 @@ type Candidate = { manifest: PluginManifest; dir: string };
 function discover(
     dirs: readonly string[],
     log: LoadOptions['log'],
+    only?: string,
 ): { found: Candidate[]; refused: RefusedPlugin[] } {
     const byId = new Map<string, Candidate>();
     const refused: RefusedPlugin[] = [];
@@ -110,6 +113,7 @@ function discover(
         for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
             if (!entry.isDirectory()) continue;
             const dir = path.join(root, entry.name);
+            if (only !== undefined && path.resolve(dir) !== path.resolve(only)) continue;
             const read = readPluginManifest(dir);
             if ('problem' in read) {
                 log(`[plugins] ${dir}: ${read.problem}`);
@@ -285,7 +289,7 @@ export async function loadPlugins(
         refused: [],
         sandboxes: new Map(),
     };
-    const { found, refused } = discover(dirs, opts.log);
+    const { found, refused } = discover(dirs, opts.log, opts.only);
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
     const candidates = found.filter(c => !out.hidden.includes(c));

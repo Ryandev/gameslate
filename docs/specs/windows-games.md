@@ -117,3 +117,15 @@ what waits is in italics, with why.
   handle stays until the program leaves, so its process id can't be used again meanwhile. The
   reader runs only on Windows, one run at a time; on Linux a PC game is read through the launch
   wrapper.
+
+- **WINGAME-20** A developer build, `dist/gameslate-dev-windows.mjs` (made from
+  `tools/dev-windows-main.ts`), checks a game before its entry is in the core's list: it takes
+  `--programs <list.json>` and `--plugin <one plugin folder>` (and `--config <folder>`) on its
+  command line. Only two things differ from the shipped build: the list comes from that file, and
+  the one plugin folder counts as the release's pinned plugin (the same entry checks, against that
+  folder's manifest: an entry that doesn't match it stops the start, with the problem). It has its
+  own settings and answers folder, listens on this computer only (the network switch can't turn it
+  on), and says at start that it is a developer build. The identification, the question and the
+  read are the shipped ones. No release package, installer, tester zip or launcher lists the file,
+  and the shipped entry has no way to take a list: no option, no environment variable, no file in
+  the config folder.

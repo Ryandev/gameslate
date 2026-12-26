@@ -22,6 +22,7 @@ import type { ProblemLog } from '../problems/problem-log.js';
 import { osPrograms } from './program-access.js';
 import { ProgramAttach } from './program-attach.js';
 import { ProcessAttach, osEmulators, runProcessAttach } from './process-attach.js';
+import type { WindowsProgram } from './windows-programs.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /*
@@ -50,6 +51,8 @@ export interface ReaderDeps {
     /** this PC's game folders, as the folder rule judges them */
     pc: () => PcGameFolders;
     now?: () => number;
+    /** the PC games to read (the developer build's own list); absent, the core's */
+    programs?: readonly WindowsProgram[];
 }
 
 /** What the daemon's own readers use: the loaded plugins' games and this PC's game folders for
@@ -57,7 +60,7 @@ export interface ReaderDeps {
 export function ownReaderDeps({
     control,
     ...rest
-}: Pick<ReaderDeps, 'hashes' | 'problems' | 'log'> & {
+}: Pick<ReaderDeps, 'hashes' | 'problems' | 'log' | 'programs'> & {
     control: () => { manifests(): ReadonlyArray<{ manifest: PluginManifest }> };
 }): ReaderDeps {
     /* the disc search judges the folders every DISC_SEARCH_MS: a folder left out is said when
@@ -183,6 +186,7 @@ function newProgramAttach(daemon: GameSlateDaemon, deps: ReaderDeps, os: Os): Ow
     if (access === null) return [];
     const attach = new ProgramAttach(daemon, daemon.consent, [], {
         access,
+        programs: deps.programs,
         ownPid: process.pid,
         log: deps.log,
     });

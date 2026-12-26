@@ -213,6 +213,7 @@ export class GameSlateDaemon {
                 this.endLiveSession(gameId);
                 this.unreadListener?.(gameId);
             },
+            windowsPrograms: opts.windowsPrograms,
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
