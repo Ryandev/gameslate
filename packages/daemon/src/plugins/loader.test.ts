@@ -199,8 +199,27 @@ describe('loadPlugins', () => {
         const { ids, loaded } = await load([root]);
         expect(ids).toEqual([]);
         expect(loaded.refused[0]?.reason).toBe(
-            `needs GameSlate with sdk 99.0.0 or later (this one has ${SDK_VERSION}); update GameSlate`,
+            `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk 99.0.0 or later; this one has ${SDK_VERSION}).`,
         );
+    });
+
+    it('SETTINGS-147: a plugin that needs a newer GameSlate is refused with that, not with a schema error from a newer manifest', async () => {
+        const root = tmp();
+        /* a folder an older core's schema refuses, as a newer manifest's new field would be */
+        writePlugin(root, { minSdk: '99.0.0', folders: ['/not/a/game/folder'] });
+        const { ids, loaded } = await load([root]);
+        expect(ids).toEqual([]);
+        const reason = loaded.refused[0]?.reason ?? '';
+        expect(reason).toContain('This plugin needs a newer GameSlate');
+        expect(reason).not.toContain('invalid manifest');
+        expect(reason).not.toContain('games.0');
+    });
+
+    it('SETTINGS-147: a manifest that is invalid without asking for a newer GameSlate still says so', async () => {
+        const root = tmp();
+        writePlugin(root, { folders: ['/not/a/game/folder'] });
+        const { loaded } = await load([root]);
+        expect(loaded.refused[0]?.reason).toContain('invalid manifest');
     });
 
     it.each([[undefined], [SDK_VERSION], ['0.14.0']])(

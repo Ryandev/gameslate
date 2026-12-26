@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { minSdkProblem, SDK_VERSION } from './min-sdk.js';
+import { minSdkProblem, minSdkProblemOfRaw, SDK_VERSION } from './min-sdk.js';
 import { PluginManifestSchema } from './manifest.js';
 
 describe('SDK_VERSION', () => {
@@ -30,10 +30,32 @@ describe('minSdkProblem', () => {
         'SETTINGS-66: minSdk %s is not met by a core with sdk %s, and the reason names both',
         (minSdk, core) => {
             expect(minSdkProblem({ minSdk }, core)).toBe(
-                `needs GameSlate with sdk ${minSdk} or later (this one has ${core}); update GameSlate`,
+                `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk ${minSdk} or later; this one has ${core}).`,
             );
         },
     );
+});
+
+describe('minSdkProblemOfRaw', () => {
+    it.each([
+        [{ minSdk: '9.0.0', games: 'a shape this core cannot read' }, '0.4.8'],
+        [{ minSdk: '0.10.0' }, '0.9.9'],
+    ])('SETTINGS-147: reads minSdk from %j before any schema, and refuses it', (raw, core) => {
+        expect(minSdkProblemOfRaw(raw, core)).toBe(minSdkProblem({ minSdk: raw.minSdk }, core));
+        expect(minSdkProblemOfRaw(raw, core)).toContain('This plugin needs a newer GameSlate');
+    });
+
+    it.each([
+        [{ minSdk: '0.4.9' }, '0.4.9'],
+        [{}, '0.4.9'],
+        [{ minSdk: 5 }, '0.4.9'],
+        [{ minSdk: '^1.0.0' }, '0.4.9'],
+        [null, '0.4.9'],
+        ['text', '0.4.9'],
+        [[], '0.4.9'],
+    ])('SETTINGS-147: says nothing for %j: the schema judges it', (raw, core) => {
+        expect(minSdkProblemOfRaw(raw, core)).toBeNull();
+    });
 });
 
 describe('PluginManifestSchema minSdk', () => {

@@ -429,8 +429,14 @@
   stamps it, so a plugin that uses nothing new still loads on an older core. _(#19, raised from
   the nav-floors review, 2026-12-12)_
 - **SETTINGS-66** A core refuses a plugin whose `minSdk` is newer than its own sdk, at install
-  and at every load, and the cog's reason names both versions: "needs GameSlate with sdk X or later
-  (this one has Y); update GameSlate". _(#19)_
+  and at every load, and the cog's reason names both versions: "This plugin needs a newer
+  GameSlate: update GameSlate and try again (it needs sdk X or later; this one has Y)." _(#19,
+  worded for a player, #707)_
+- **SETTINGS-147** That refusal is made **before** the manifest's schema is parsed, from the
+  manifest's own `minSdk` when it is a plain `major.minor.patch` string, at install and at load: a
+  plugin made for a newer GameSlate may carry a shape an older core's schema refuses ("games.0.inputs.0.folders.2
+  not a game folder…"), and the player is told to update GameSlate, not shown the schema's words.
+  A manifest with no such `minSdk` is judged by the schema as before. _(#707)_
 - **SETTINGS-67** A plugin with no `minSdk`, or one at or below the core's sdk, installs and loads
   as before. _(#19)_
 - **SETTINGS-68** The core's sdk version (`SDK_VERSION`) is the sdk package's own version: a test
