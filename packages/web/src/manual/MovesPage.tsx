@@ -1,7 +1,7 @@
 import type { ManualSection } from '@gameslate/sdk';
 import { getReferenceEntryStatus } from '@gameslate/sdk';
-import { Sequence } from '../widgets/EntryDetails.js';
 import { DoneMark } from '../widgets/GuideBits.js';
+import { EntryDetails, Sequence } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { anyPicture, EntryGrid } from './EntryGrid.js';
@@ -64,9 +64,7 @@ export function MovesPage({
                                 </div>
                                 {entry.sequence && <Sequence steps={entry.sequence} />}
                                 {entry.summary && <p>{entry.summary}</p>}
-                                {entry.notes?.map((n, i) => (
-                                    <p key={i}>{n}</p>
-                                ))}
+                                <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
                             </article>
                         );
                     })}

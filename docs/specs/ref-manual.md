@@ -112,10 +112,10 @@ bar; each kind is its own small component, registered by `kind`.
   says: its summary, notes, Where and Needs lines, its rows, "Ask about this" and "Show on map".
   An entry held back (REFMAN-15) is a "?" tile with its number, never its name, picture or text; its
   details are its `area` and its Reveal; at the most hidden setting it has no tile. A list in which
-  no entry has a picture built is cards instead. _(#540)_
+  no entry has a picture built is cards instead, with the same lines (Where, Needs, notes, rows). _(#540)_
 - **REFMAN-32** `moves` (Spells with arrows): the same grid as `items` where an entry has a picture,
   its arrows (the one `Sequence`, so the pad's are not drawn twice) in what a tap opens; where none
-  has a picture, a card each with its name, arrows, summary and notes, and a "Cast" mark once its
+  has a picture, a card each with its name, arrows, summary, notes and rows, and a "Cast" mark once its
   `item` or `done` holds. An entry held back (REFMAN-15) is a "?" and its `area`, never its name,
   arrows or text; at the most hidden setting it has no card. _(#540)_
 - **REFMAN-33** `bestiary` (Enemies): the enemy grid of #533 (the actor list of `actorNotes.reference`),

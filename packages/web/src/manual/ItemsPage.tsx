@@ -1,5 +1,6 @@
 import type { ManualSection } from '@gameslate/sdk';
 import { entryIconSrc } from '../prompt/guide-context.js';
+import { EntryDetails } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { anyPicture, EntryGrid } from './EntryGrid.js';
@@ -68,10 +69,12 @@ export function ItemsPage({
                                 <div className="person-text">
                                     <h4 className="ref-note-title">{entry.title}</h4>
                                     {entry.summary && <p>{entry.summary}</p>}
-                                    {entry.notes?.map((n, i) => (
-                                        <p key={i}>{n}</p>
-                                    ))}
-                                    {entry.where && <p className="relic-where">{entry.where}</p>}
+                                    <EntryDetails
+                                        entry={entry}
+                                        state={state}
+                                        ctx={ctx}
+                                        guide={guide}
+                                    />
                                 </div>
                             </article>
                         );

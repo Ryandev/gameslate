@@ -26,6 +26,7 @@ const pack = (icons = false): PackData =>
                         summary: 'A small flash.',
                         notes: ['Costs one heart.'],
                         sequence: ['down', 'down-forward', 'forward', 'A'],
+                        rows: [{ label: 'Cost', detail: 'One heart.' }],
                         item: 'lamp',
                         ...(icons ? { icon: 'spark' } : {}),
                     },
@@ -123,6 +124,7 @@ describe('the moves page (REFMAN-32)', () => {
         expect(cards[0]?.textContent).toContain('Spark');
         expect(cards[0]?.textContent).toContain('A small flash.');
         expect(cards[0]?.textContent).toContain('Costs one heart.');
+        expect(cards[0]?.textContent).toContain('One heart.');
         expect(cards[0]?.querySelector('[aria-label="sequence"]')).not.toBeNull();
         expect(cards[1]?.querySelector('[aria-label="sequence"]')).not.toBeNull();
     });
@@ -161,6 +163,7 @@ describe('the moves page with pictures (REFMAN-32)', () => {
         const details = r.container.querySelector('.ref-page .actor-details');
         expect(details?.querySelector('[aria-label="sequence"]')).not.toBeNull();
         expect(details?.textContent).toContain('A small flash.');
+        expect(details?.textContent).toContain('One heart.');
     });
 });
 
