@@ -90,6 +90,7 @@ window.mountMap = () => {
 /* MAP-426: one goal with a long name beside a wall of pins, with the mark off and on: the whole
  * "Next: <name>" has no room, and the goal must still say its name */
 window.mountCrowded = wallAt => {
+    document.getElementById('crowded')?.remove();
     const scene = (id, next) => (
         <div id={id} className="map-viewport" style={{ position: 'relative', width: 320, height: 120, margin: 12 }}>
             <Name text="Throne Hall" left="250px" top="20px" />
@@ -306,29 +307,24 @@ function judge(label, m, fail) {
     fail(m.names.filter(n => n.shown).length >= 1, `${label}: every area name is hidden`);
 }
 
-function judgeCrowded(label, c, fail) {
+/* MAP-426: where the goal's own name shows with the switch off, it shows with it on, in the form
+ * the scene is built for: the name alone (a wall that leaves room for it but not "Next: ") or on
+ * two lines (a wall that leaves room for the halves only). A neighbour's name may give way. */
+function judgeCrowded(label, c, form, fail) {
+    const name = "The Keep's throne room";
+    const said = w => w.replace(/\s+/g, ' ').trim();
+    const at = `${label}, ${form}`;
+    fail(said(c.off.goalWords) === name, `${at}: the switch-off goal says "${c.off.goalWords}"`);
+    /* the scene is the case it is for: the whole words have no room, this form has */
+    fail(c.on.form === form, `${at}: the crowded goal took the form "${c.on.form}", not ${form}`);
+    fail(c.on.goalWords !== '', `${at}: the goal has a ring and no word`);
     fail(
-        c.off.goalWords === "The Keep's throne room",
-        `${label}: the switch-off goal says "${c.off.goalWords}"`,
+        said(c.on.goalWords) === name,
+        `${at}: with the mark on the goal says "${said(c.on.goalWords)}", not its own name`,
     );
-    /* the scene is the case it is for: the whole words have no room, a shorter form has */
-    fail(
-        c.on.form === 'name',
-        `${label}: the crowded goal took the form "${c.on.form}", not the name alone`,
-    );
-    fail(c.on.goalWords !== '', `${label}: the goal has a ring and no word`);
-    fail(
-        c.on.goalWords === "The Keep's throne room",
-        `${label}: with the mark on the goal says "${c.on.goalWords}", not its name alone`,
-    );
-    for (const w of c.off.words)
-        fail(
-            c.on.words.some(o => o.includes(w)),
-            `${label}: "${w}" is shown with the mark off and not with it on`,
-        );
-    fail(inside(c.on.tag, c.on.viewport), `${label}: the goal's words leave the Map`);
+    fail(inside(c.on.tag, c.on.viewport), `${at}: the goal's words leave the Map`);
     for (const k of c.on.markers)
-        fail(!overlaps(c.on.tag, k), `${label}: the goal's words lie over a pin`);
+        fail(!overlaps(c.on.tag, k), `${at}: the goal's words lie over a pin`);
 }
 
 async function main() {
@@ -352,13 +348,25 @@ async function main() {
             const m = await page.evaluate(measure);
             measured++;
             judge(win.name, m, (ok, msg) => ok || failures.push(msg));
-            await page.evaluate(() => window.mountCrowded(229));
-            measured++;
-            judgeCrowded(
-                win.name,
-                await page.evaluate(measureCrowded),
-                (ok, msg) => ok || failures.push(msg),
-            );
+            /* the wall stands where the switch-off name ends, and this much further: the mark's ring
+             * costs the label 10 px, "Next: " about 40, so 25 leaves room for the name alone only,
+             * and 3 for neither, the two lines being the form left */
+            await page.evaluate(() => window.mountCrowded(2000));
+            const off = (await page.evaluate(measureCrowded)).off;
+            const wallFor = gap => off.tag.right - off.viewport.left + 11 + gap;
+            for (const [gap, form] of [
+                [25, 'name'],
+                [3, 'lines'],
+            ]) {
+                await page.evaluate(at => window.mountCrowded(at), wallFor(gap));
+                measured++;
+                judgeCrowded(
+                    win.name,
+                    await page.evaluate(measureCrowded),
+                    form,
+                    (ok, msg) => ok || failures.push(msg),
+                );
+            }
             await page.close();
         }
     } finally {

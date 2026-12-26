@@ -10,7 +10,7 @@ import {
     overlaps,
     type Box,
 } from './map-labels.js';
-import { NEXT_RING_MIN_PX, NEXT_RING_PAD_PX, nextRingBox } from './next-pin.js';
+import { NEXT_RING_MIN_PX, NEXT_RING_PAD_PX, nextRingBox, splitName } from './next-pin.js';
 
 /* MAP-389: the label of the pin NEXT names is placed before every other label and every place
  * name, is never hidden for want of room, and no place name lies over it. */
@@ -150,7 +150,20 @@ describe('MAP-426: the words the Next label falls back to', () => {
     const PARTS = { word: 30, colon: 10, name: 70 };
     const HEIGHT = 16;
     /* the pin hangs its words as the page draws them: "Next", ": " and the name, one after another */
-    function namedNext(at: Box) {
+    /* a name of two words is drawn in halves with a break between: its two-line form */
+    function addHalves(name: Element, lines: { a: number; b: number }) {
+        for (const [part, w] of [
+            ['next-a', lines.a],
+            ['next-br', 0],
+            ['next-b', lines.b],
+        ] as const) {
+            const half = document.createElement('span');
+            half.className = part;
+            placeAt(half, box(0, 0, w, HEIGHT));
+            name.append(half);
+        }
+    }
+    function namedNext(at: Box, lines?: { a: number; b: number }) {
         const pin = pinEl('is-next-pin', at, {
             width: PARTS.word + PARTS.colon + PARTS.name,
             height: HEIGHT,
@@ -165,6 +178,7 @@ describe('MAP-426: the words the Next label falls back to', () => {
             span.className = cls;
             placeAt(span, box(0, 0, width, HEIGHT));
             tag?.append(span);
+            if (cls === 'next-name' && lines) addHalves(span, lines);
         }
         return pin;
     }
@@ -173,8 +187,8 @@ describe('MAP-426: the words the Next label falls back to', () => {
     const AT = box(10, 190, 20, 20);
     const above = () => pinEl('role-item', box(0, 150, 60, 25));
     const below = () => pinEl('role-item', box(0, 225, 60, 20));
-    const crowded = (blockerLeft: number) => {
-        const next = namedNext(AT);
+    const crowded = (blockerLeft: number, lines?: { a: number; b: number }) => {
+        const next = namedNext(AT, lines);
         arrange(above(), below(), pinEl('role-item', box(blockerLeft, 190, 20, 20)), next);
         return next;
     };
@@ -205,6 +219,12 @@ describe('MAP-426: the words the Next label falls back to', () => {
         expect(next.dataset.labelSide).toBe('hidden');
     });
 
+    it('has no two-line form for a name of one word: it goes from the name alone to "Next"', () => {
+        const next = crowded(90);
+        expect(next.querySelector('.next-br')).toBeNull();
+        expect(next.dataset.nextForm).toBe('word');
+    });
+
     it('goes straight to "Next" for a pin the level draws "?": it has no name to fall back to', () => {
         const next = pinEl('is-next-pin', AT, { width: PARTS.word, height: HEIGHT });
         arrange(above(), below(), pinEl('role-item', box(140, 190, 20, 20)), next);
@@ -232,6 +252,80 @@ describe('MAP-426: the words the Next label falls back to', () => {
         arrangeMapLabels(viewport);
         expect(next.dataset.labelSide).toBe('hidden');
         expect(next.dataset.nextForm).toBeUndefined();
+    });
+});
+
+/* MAP-426: a name of two words or more also has a form on two lines, half as wide */
+describe('MAP-426: the name on two lines', () => {
+    const LINES = { a: 36, b: 34 };
+    const AT = box(10, 190, 20, 20);
+    const above = () => pinEl('role-item', box(0, 150, 60, 25));
+    const below = () => pinEl('role-item', box(0, 225, 60, 20));
+    /* "Next" 30 wide, ": " 10, the name 70 (halves 36 and 34): the right side is free up to the wall */
+    const place = (wallLeft: number, lines: { a: number; b: number } | null = LINES) => {
+        const parts = pinEl('is-next-pin', AT, { width: 110, height: 16 });
+        const tag = parts.querySelector('.landmark-tag');
+        for (const [cls, width] of [
+            ['next-word', 30],
+            ['next-colon', 10],
+            ['next-name', 70],
+        ] as const) {
+            const span = document.createElement('span');
+            span.className = cls;
+            placeAt(span, box(0, 0, width, 16));
+            tag?.append(span);
+            if (cls === 'next-name' && lines) {
+                for (const [part, w] of [
+                    ['next-a', lines.a],
+                    ['next-br', 0],
+                    ['next-b', lines.b],
+                ] as const) {
+                    const half = document.createElement('span');
+                    half.className = part;
+                    placeAt(half, box(0, 0, w, 16));
+                    span.append(half);
+                }
+            }
+        }
+        arrange(above(), below(), pinEl('role-item', box(wallLeft, 190, 20, 20)), parts);
+        return parts;
+    };
+
+    it('takes the two lines where the name alone does not fit and they do', () => {
+        /* 46 to 90 is 44 wide: the name (70) does not, the wider half (36) does */
+        const next = place(90);
+        expect(next.dataset.labelSide).toBe('right');
+        expect(next.dataset.nextForm).toBe('lines');
+    });
+
+    it('still takes the name alone first, where it fits', () => {
+        expect(place(140).dataset.nextForm).toBe('name');
+    });
+
+    it('falls to "Next" where not even the two lines fit', () => {
+        /* 46 to 78 is 32 wide: the halves (36) do not, "Next" (30) does */
+        expect(place(78).dataset.nextForm).toBe('word');
+    });
+
+    it('is not tried for a name with no break in it', () => {
+        expect(place(90, null).dataset.nextForm).toBe('word');
+    });
+});
+
+describe('MAP-426: where a name breaks for two lines', () => {
+    it.each([
+        ["The Keep's throne room", ["The Keep's", 'throne room']],
+        ['Minotaur and Werewolf', ['Minotaur', 'and Werewolf']],
+        ['Echo of Bat', ['Echo', 'of Bat']],
+        ['Gravity Boots', ['Gravity', 'Boots']],
+        ['  Spaced   out  name ', ['Spaced', 'out name']],
+    ])('breaks %s between words, near the middle', (name, halves) => {
+        expect(splitName(name)).toEqual(halves);
+    });
+
+    it('has no break in a name of one word', () => {
+        expect(splitName('Hippogryph')).toBeNull();
+        expect(splitName('')).toBeNull();
     });
 });
 
@@ -361,6 +455,14 @@ describe('MAP-395, MAP-396, MAP-398: the stylesheet follows the label pass', () 
 
 describe('MAP-426: the stylesheet shows the form the label pass chose', () => {
     const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+
+    it('lays the break between the halves as a block, only for the two-line form', () => {
+        expect(css).toMatch(/\[data-next-form='lines'\] \.next-br \{[^}]*display: block/);
+        const hide = /([^{}]*data-next-form[^{}]*)\{[^}]*display: none/.exec(css)?.[1] ?? '';
+        expect(hide).toContain("[data-next-form='lines'] .next-word");
+        expect(hide).toContain("[data-next-form='lines'] .next-colon");
+        expect(hide).not.toContain("[data-next-form='lines'] .next-name");
+    });
 
     it('hides "Next" and the colon for the name alone, the colon and the name for "Next"', () => {
         const rule = /([^{}]*data-next-form[^{}]*)\{([^}]*)\}/.exec(css);

@@ -8,9 +8,12 @@ import { guard } from '@gameslate/sdk';
 import { labelBox, overlaps, type Box } from './label-box.js';
 import { layoutTags } from './floor-tag-layout.js';
 import {
+    NEXT_BREAK_CLASS,
     NEXT_COLON_CLASS,
+    NEXT_FIRST_CLASS,
     NEXT_NAME_CLASS,
     NEXT_PIN_CLASS,
+    NEXT_SECOND_CLASS,
     NEXT_WORD_CLASS,
     nextRingBox,
     type NextForm,
@@ -188,19 +191,46 @@ function playerBoxes(viewport: HTMLElement): Box[] {
     return player && player.style.opacity !== '0' && isShown(player) ? [boxOf(player)] : [];
 }
 
+/* A form of the Next label: its words, how big a box it takes. */
+interface NextFormSize {
+    form: NextForm;
+    width: number;
+    height: number;
+}
+
 /* The words a named Next label can take, widest first (MAP-426): "Next: <name>", the name alone (the
- * ring says it is the goal), then "Next". A pin drawn "?" has only "Next", its one form. */
-function nextForms(pin: HTMLElement, full: number): Array<{ form: NextForm; width: number }> {
-    const parts = [NEXT_WORD_CLASS, NEXT_COLON_CLASS, NEXT_NAME_CLASS].map(c =>
-        pin.querySelector(`.${c}`),
-    );
-    const [word, colon, name] = parts.map(el => (el ? boxOf(el).width : undefined));
+ * ring says it is the goal), the name on two lines where it has two words or more, then "Next". A
+ * pin drawn "?" has only "Next", its one form. */
+function nextForms(pin: HTMLElement, tag: Element): NextFormSize[] {
+    const width = (c: string) => {
+        const el = pin.querySelector(`.${c}`);
+        return el ? boxOf(el).width : undefined;
+    };
+    const full = boxOf(tag);
+    const [word, colon, name] = [NEXT_WORD_CLASS, NEXT_COLON_CLASS, NEXT_NAME_CLASS].map(width);
     if (word === undefined || colon === undefined || name === undefined)
-        return [{ form: 'full', width: full }];
+        return [{ form: 'full', width: full.width, height: full.height }];
+    const [first, second] = [NEXT_FIRST_CLASS, NEXT_SECOND_CLASS].map(width);
+    const nameAlone = { width: full.width - word - colon, height: full.height };
+    /* two lines: the wider half and the label's own padding, a line taller */
+    const lineHeight = Number.parseFloat(getComputedStyle(tag).lineHeight);
+    const nameEl = pin.querySelector(`.${NEXT_NAME_CLASS}`);
+    const line = Number.isFinite(lineHeight) ? lineHeight : nameEl ? boxOf(nameEl).height : 0;
+    const lines =
+        first !== undefined && second !== undefined && pin.querySelector(`.${NEXT_BREAK_CLASS}`)
+            ? [
+                  {
+                      form: 'lines' as const,
+                      width: nameAlone.width - name + Math.max(first, second),
+                      height: full.height + line,
+                  },
+              ]
+            : [];
     return [
-        { form: 'full', width: full },
-        { form: 'name', width: full - word - colon },
-        { form: 'word', width: full - colon - name },
+        { form: 'full', width: full.width, height: full.height },
+        { form: 'name', ...nameAlone },
+        ...lines,
+        { form: 'word', width: full.width - colon - name, height: full.height },
     ];
 }
 
@@ -221,9 +251,8 @@ function arrangeNextLabels(
         /* measure the whole words, not the form the last pass left */
         delete pin.dataset.nextForm;
         if (!isShown(tag)) continue;
-        const { width, height } = boxOf(tag);
         const anchor = nextRingBox(boxOf(pin));
-        const forms = nextForms(pin, width).map(f => ({ ...f, anchor, height, pin }));
+        const forms = nextForms(pin, tag).map(f => ({ ...f, anchor, pin }));
         const chosen = forms.flatMap(f => {
             const [placed] = placeLabels([f], obstacles, bounds);
             return placed && placed.side !== 'hidden' ? [{ form: f, side: placed.side }] : [];
@@ -231,7 +260,7 @@ function arrangeNextLabels(
         pin.dataset.labelSide = chosen?.side ?? 'hidden';
         if (!chosen) continue;
         pin.dataset.nextForm = chosen.form.form;
-        taken.push(labelBox(anchor, { width: chosen.form.width, height }, chosen.side));
+        taken.push(labelBox(anchor, chosen.form, chosen.side));
     }
     return taken;
 }

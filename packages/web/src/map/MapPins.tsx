@@ -8,10 +8,14 @@ import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 import {
+    NEXT_BREAK_CLASS,
     NEXT_COLON_CLASS,
+    NEXT_FIRST_CLASS,
     NEXT_NAME_CLASS,
     NEXT_PIN_CLASS,
+    NEXT_SECOND_CLASS,
     NEXT_WORD_CLASS,
+    splitName,
     type NextPin,
 } from './next-pin.js';
 
@@ -86,11 +90,22 @@ function pinButtonClasses(
  * whole has no room (MAP-426); a "?" goal is "Next" alone. The words read as `nextLabel` says. */
 function NextWords({ name, next }: { name: string; next: NextPin }) {
     if (next === 'unnamed') return <>Next</>;
+    const halves = splitName(name);
     return (
         <>
             <span className={NEXT_WORD_CLASS}>Next</span>
             <span className={NEXT_COLON_CLASS}>: </span>
-            <span className={NEXT_NAME_CLASS}>{name}</span>
+            <span className={NEXT_NAME_CLASS}>
+                {halves ? (
+                    <>
+                        <span className={NEXT_FIRST_CLASS}>{halves[0]}</span>
+                        <span className={NEXT_BREAK_CLASS}> </span>
+                        <span className={NEXT_SECOND_CLASS}>{halves[1]}</span>
+                    </>
+                ) : (
+                    name
+                )}
+            </span>
         </>
     );
 }

@@ -2048,12 +2048,24 @@ select {
     visibility: hidden !important;
 }
 
-/* the label's shorter forms, which the label pass chose (MAP-426): the name alone, or "Next" alone */
+/* the label's shorter forms, which the label pass chose (MAP-426): the name alone, the name on two
+ * lines, or "Next" alone */
 .map-landmark.is-next-pin[data-next-form='name'] .next-word,
 .map-landmark.is-next-pin[data-next-form='name'] .next-colon,
+.map-landmark.is-next-pin[data-next-form='lines'] .next-word,
+.map-landmark.is-next-pin[data-next-form='lines'] .next-colon,
 .map-landmark.is-next-pin[data-next-form='word'] .next-colon,
 .map-landmark.is-next-pin[data-next-form='word'] .next-name {
     display: none;
+}
+
+/* on two lines: the break between the halves is a block, with nothing in it but the space */
+.map-landmark.is-next-pin[data-next-form='lines'] .next-br {
+    display: block;
+}
+
+.map-landmark.is-next-pin[data-next-form='lines'] .landmark-tag {
+    text-align: center;
 }
 
 /* the label hangs off the ring, not the pin: its gap (5 px, 2 px above and below, as labelBox has

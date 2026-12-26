@@ -61,6 +61,17 @@ describe('MAP-388, MAP-389: the pin NEXT names', () => {
         expect(tagOf(plain!)).not.toMatch(/^Next/);
     });
 
+    it('MAP-426: draws its words in parts, the name in halves for a two-line form', () => {
+        const [goal] = marked(mapWith({ nextPinId: 'goal' }).container);
+        const q = (c: string) => goal?.querySelector(`.landmark-tag .${c}`)?.textContent;
+        expect([q('next-word'), q('next-colon'), q('next-name')]).toEqual([
+            'Next',
+            ': ',
+            'Tooth of Vlad',
+        ]);
+        expect([q('next-a'), q('next-br'), q('next-b')]).toEqual(['Tooth', ' ', 'of Vlad']);
+    });
+
     it('is not the tapped pin’s ring (MAP-372) nor a spotlight', () => {
         const goal = marked(mapWith({ nextPinId: 'goal' }).container)[0]!;
         expect(goal.classList.contains('is-open-pin')).toBe(false);

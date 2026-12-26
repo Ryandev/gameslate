@@ -1191,13 +1191,17 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   leaves it out, no live actor is marked. A pin left out for any other reason (its category
   off, "Hide completed", the level) gets no stand-in. _(#635; the lead's trial: "Show Mido
   you're ready" never got its ring in Kokiri Forest)_
-- **MAP-426** The Map never says less with the mark on than with it off. The label of a goal whose
-  name the level shows takes the first of these that has a free side (MAP-396): "Next: <name>", the
-  name alone (the ring says it is the goal), then "Next"; only when not even "Next" fits does the
-  label go. The words are the label pass's choice (`data-next-form`: `full`, `name`, `word`; the
-  parts are `next-word`, `next-colon`, `next-name`), measured whole each pass so a freed side
-  brings the whole back. A goal the level draws "?" has one form, "Next" alone (MAP-392).
-  `tools/ui-check-next-mark.mjs` draws a long name with no room for the whole beside the same
-  map with the switch off, and checks that every name the map shows without the mark it shows
-  with it. _(#635; the lead's trial: with the mark on, "The Keep's throne room" fitted nowhere,
-  so a ring and no word)_
+- **MAP-426** The goal never loses its own name to its mark: where its name shows with the switch
+  off, it shows with it on. A neighbour's name may give way to the goal's (that is what a mark is
+  for). The label of a goal whose name the level shows takes the first of these that has a free
+  side (MAP-396): "Next: <name>", the name alone (the ring says it is the goal), the name on two
+  lines (broken between words, as near the middle as they allow, about half as wide; a name of one
+  word has none), then "Next"; only when not even "Next" fits does the label go. The words are the
+  label pass's choice (`data-next-form`: `full`, `name`, `lines`, `word`; the parts are `next-word`,
+  `next-colon`, `next-name`, and in it `next-a`, `next-br`, `next-b`), measured whole each pass so a
+  freed side brings the whole back. A goal the level draws "?" has one form, "Next" alone
+  (MAP-392). `tools/ui-check-next-mark.mjs` draws a long two-word name beside the same map with
+  the switch off, once with room for the name alone but not "Next: ", once with room for the two
+  lines only, and checks the label took that form and says the goal's own name. _(#635; the
+  lead's trial: with the mark on, "The Keep's throne room" fitted nowhere on one line, so a ring
+  and no word)_
