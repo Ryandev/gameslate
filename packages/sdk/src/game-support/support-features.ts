@@ -70,7 +70,7 @@ const other = (
 
 /** All 66 features, in the order a list or table shows them. */
 export const FEATURE_LIST = [
-    map('looks', 'render', 'Map drawn'),
+    map('looks', 'render', 'Picture of the rooms'),
     map('looks', 'outline', 'Outline map'),
     map('looks', 'hybrid', 'Outline over the picture'),
     map('looks', 'tilt3d', '3D tilt', true),
@@ -118,7 +118,7 @@ export const FEATURE_LIST = [
     other('missions', 'requirements', 'What you need first'),
     other('missions', 'collectibles', 'Collectibles', true),
     other('missions', 'showOnMap', 'Show a mission on the map'),
-    other('missions', 'timeline', 'Timeline', true),
+    other('missions', 'timeline', 'Timeline or best results', true),
     other('ref', 'controls', 'Controls'),
     other('ref', 'controllerPicture', 'Controls on a picture of the controller'),
     other('ref', 'onScreen', "What's on screen"),
