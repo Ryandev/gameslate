@@ -33,6 +33,16 @@ Anything with a place to move through, a track or a board still gets one.
   that fails it, so call it in the extractor's test). A build keeps every level and never drops
   one to shorten a name: shortening is the UI's job (the maintainer, 2026-12-12). A plugin that
   gives none keeps working: the UI strips a repeated place prefix from floor names as a fallback.
+- **Name a floor as the game's own map does, from its data.** Read which floor the game puts each
+  room on (the scene's map data, or the pause map's table) and hold the names to it with a gated
+  test. A floor of ours that covers several of the game's lists them ("B1/1F", "B1-2F"); where two of
+  ours share one, the lower says so ("1F lower"). Keep the split, and name by height only what the
+  game doesn't number. Then check every text that names a floor. Why: Zelda's floors were named from
+  a list by how many there were, so Woodfall Temple's 1F read "2F" and "B1/1F" though a criterion
+  said "as the game names them"; the maintainer saw it in play (2026-12-25).
+- **A place's floors share one `affine`,** so a stair stands at the same spot on both and one floor can be
+  laid over the next as the player changes floor (planned: Ryandev/gameslate#597). Only places that
+  aren't above each other (Zelda's grottos, one scene of separate caves) take one each.
 - **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
   each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
   explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
@@ -55,10 +65,22 @@ Anything with a place to move through, a track or a board still gets one.
 - **A nav graph is one map floor's** (`{ kind: 'nav', id: <layerId>, graph }`, written as
   `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
   `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
-  or foot of the stairs; without it, the opening's middle). Give each way its link, one per
-  direction, with `requires` and `requiresLabel` on a locked one ("a small key"). The core joins a
-  place's floors through them and routes over none while `navGraphProblems(graphs)` lists a link
-  to an area or floor that isn't there, so test the extractor's graphs with it (sdk 0.4.9).
+  or foot of the stairs; without it, the opening's middle). The core joins a place's floors through
+  them and routes over none while `navGraphProblems(graphs)` lists a link to an area or floor that
+  isn't there, so test the extractor's graphs with it (sdk 0.4.9). `navReturnProblems(graphs, oneWay)`
+  lists a way to another floor whose floor has no link back, a `drop` excepted: assert it empty,
+  and name a door that really is one-way as `{ layer, link, why }` (MAP-367). It can't see a link you left out:
+  - link every door, stair, ladder, vine, lift and hole, one per direction where it can be crossed
+    both ways, with `requires` and `requiresLabel` for what opens or uncovers it ("a small key", a web
+    over a hole). A hole can be climbed where the collision marks a wall by it as a ladder or vine, a
+    lift can ride in it, and an exit can lead back into the same place;
+  - test it against the game's own list of doors, not your rules' output: each door between two floors
+    has a link each way or is on a list saying why not. List what the ways inside one floor wait for
+    too: a block over a hole there was missed by a test of ways between floors;
+  - before calling a floor solid, read its mesh's polygon flags, not only the actor's code: Zelda's
+    false floors have collision marked for actors to pass through, so they never needed the Lens.
+  Why: this bullet said "give each way its link", and both Zelda games still took every hole as a
+  drop with nothing over it, on a README's word that a climb "isn't in the scene data" (2026-12-25).
 - **Build the graph by the engine's movement rules, not the sectors at rest.** A guide that
   orders keys or says what an exit needs reads them off the graph, so a missed way reads as "no
   set of keys reaches it". Three the first Doom graph missed (gameslate-idtech1 0.10.5, DOOM-19):
@@ -300,6 +322,9 @@ Anything with a place to move through, a track or a board still gets one.
     below;
   - check what height the game reports for the player (there, eye level);
   - check the drawn stretches with the core's own planner, not only that a route exists.
+- **A pin from one room's actor list goes on the floor that draws that room, never by height,** and
+  look at every new pin on the built map: a test that the pin exists passed while Ocarina's Hanging
+  Target stood over empty ground, a floor above its own (2026-12-25).
 - **List a pin only on the floor its ground is on,** not on every floor whose height range holds
   it. A routes test picks the floor the way the app does (the first floor listing the pin),
   through the core's own planner: Perfect Dark 0.5.9's test used its own floor pick and passed
@@ -322,5 +347,7 @@ Anything with a place to move through, a track or a board still gets one.
 - **A map file can hold several rooms.** Take which one a scene is from the doors that lead to it:
   Legend of Mana drew 191 scenes with another room's plan (2026-12-24).
 - **A list of rooms left holds only rooms the player can enter.** Fill the open tiles from behind each
-  shut way: three rooms of Symphony of the Night lie under a trap door that never opens (gameslate-ps1
-  SOTN-77, 2026-12-25).
+  shut way, and compare the map with a finished save: what is still grey or pinned there is a square
+  nobody enters, or a rule of yours that is wrong. Check boss arenas and a second character's road
+  before leaving a room out (gameslate-ps1 SOTN-77, 2026-12-25).
+- **Pin a boss where the fight is,** not at the nearest save room, so "Show on map" and Next lead there.

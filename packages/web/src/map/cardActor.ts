@@ -24,5 +24,7 @@ export function actorFor(lm: MapLandmark | undefined, p: CardProps) {
 }
 
 /** The layers the card's enemy bar follows, or none with "Health bars" off (MAP-304). */
-export const enemyBarsFor = (p: Pick<MapPanelProps, 'mapOptions' | 'mapConfig'>) =>
-    p.mapOptions.showHealthBars === false ? undefined : { layers: p.mapConfig.layers };
+export const enemyBarsFor = (p: Pick<MapPanelProps, 'mapOptions' | 'mapConfig' | 'gameId'>) =>
+    p.mapOptions.showHealthBars === false
+        ? undefined
+        : { layers: p.mapConfig.layers, gameId: p.gameId };

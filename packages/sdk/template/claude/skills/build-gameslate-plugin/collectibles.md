@@ -33,7 +33,16 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   with a maximum (rooms, relics, enemies, spells) opens a checklist, by a set's `counter` or its
   own `opens: { checklist }` (several counts may open one list); a quantity held (hearts, ammo,
   money, a level) says `amount: true`. `progressCountProblems` lists the rest: a warning in
-  `validate`, and the pack test asserts none. A list of hundreds (a castle's rooms) sets
+  `validate`, and the pack test asserts none, from the first release: never a list of allowed ones,
+  nor a "Not shown" line in the README. It passes over a counter with a `role`, no `max` or
+  `amount: true`, so look at those yourself: keys, and what a container's size is made of (hearts,
+  wallet, quiver, bottles), open a list too, each row with Show on map. A key's card counts the keys
+  held, which a door takes, and its list the keys found, and says so in its title. Why: Majora's Mask
+  shipped with four counts named as allowed and its keys unseen, and the maintainer asked for each in
+  turn ("small key too?", "and bottles", 2026-12-25). A card and
+  its list read the same fact: a card that reads what is held, over rows that read a chest's flag, is
+  tested on a save after the reset that clears one and not the other (its Compass card said Yes, its row
+  missing). A list of hundreds (a castle's rooms) sets
   `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
   **Building the list checks the maximum.** Take the whole from the code that computes the
@@ -257,7 +266,9 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   the cutscene bytecode's `CLEAR_SPECIAL_BIT n, array[w]` (numeric, so grep the word and bit, not
   the name). HM64's `HAVE_GREENHOUSE` is cleared by a typhoon and `WON_VEGETABLE_FESTIVAL` after
   Basil's visit, so neither can be a mission. Read where a bit is set, too: `HAVE_STABLE` reads like
-  a house extension but is a Horse Race medal prize.
+  a house extension but is a Horse Race medal prize. Where the game resets part of its save (the Song
+  of Time), check each flag for a lasting thing against the save's own table of what is kept, not a
+  randomizer's or a guide's list: one named two bottle flags that the song clears (2026-12-25).
 - **Use the item-name table the menu itself reads.** Quest 64's decomp leaves item ids unnamed;
   disassembling the inventory menu's draw (`names[gInventory[i]]`, a pointer table in a
   decompressed data blob) gave the id → name map and the empty value from the init loop. Pin the
@@ -315,6 +326,15 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 - **Numbered pins need gapless slots.** If pins are numbered over the set slots after filtering
   out empty ones, refuse a set slot after an empty one: otherwise the labels drift from the slot
   index a counter reports, and a `pinRules` match hides the wrong pin (2026-12-05).
+- **A pin rule never matches a name several places share.** Its condition reads the player's
+  own place, whichever map is open: holding one temple's Boss Key ticked every other temple's Boss
+  Key chest, in both Zelda games (2026-12-25). Let a pin go by its own flag.
+- **An upgrade counts as what it replaced.** With the Longshot, a need for the Hookshot read as
+  missing (Ocarina, 2026-12-25). Test each need with the better item held.
+- **A row whose `when` can't be read is drawn,** so two rows meant as either/or both show. Gate the
+  pair on a flag the decoder always gives, and test with the flags unread (2026-12-25).
+- **A list's row says in its name what sets it apart.** Closed, a row shows only its name: 65 rows of
+  "Life Max Up" told a player nothing until each named its room (Castlevania, 2026-12-25).
 - **Pickups from a setup's spawn list: copy every skip the spawn loop makes.** Pin only what the
   loop would spawn: walk the loop's disassembly and list each branch that skips an entry (the
   placement flags, a pad of -1, an index past the loadout, and also a loadout slot of 0, a mode
@@ -458,3 +478,11 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 - **Filters must earn their height on a phone:** compare the chips' height with the list's (under about
   7 rows a filter loses). Gate each choice on something that guarantees one named row, or it opens an
   empty list (2026-12-25).
+- **What a thing needs, or where it is, has one source for the pin, the list and the guide,** and a test
+  that compares every row, not only the empty ones: most of 66 chests said one thing on the Map and
+  another on Items, and looking for "nothing special" had found 13 (2026-12-26).
+- **When a counter changes meaning, search for everything that reads it in the same change.** A count of
+  spiders beaten went on ticking six quests that pay by tokens held (2026-12-26).
+- **A list under a counter adds up to it at every spoiler level.** Hearts said 9 over five ticked rows;
+  "2 hearts: made from Pieces of Heart so far" was the missing one (2026-12-26).
+- **In a randomizer only a place's own flag ticks it,** never an item held or a count (2026-12-26).

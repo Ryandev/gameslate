@@ -134,8 +134,10 @@ went in anyway (gameslate-n64, 2026-12-06). Two traps: when a parent folder has 
   `plugin/check-and-commit.test.ts`: copies of the core's, kept as they are;
 - `eslint.config.mjs`, `tools/lint-caps.mjs` and `lint-caps.json`: the core's type-safety rules
   (no `any`, no `as` outside tests, no `!`, exhaustive switches) and its ratchet. `check` runs
-  `yarn lint:caps`, which lints the tracked files (run `yarn eslint` on a new one yourself) and fails when a top folder's errors or warnings
-  rise above its cap; a new scaffold is at 0/0, so keep it there. After fixing warnings, `yarn
+  `yarn lint:caps`, which lints the tracked files and fails when a top folder's errors or warnings
+  rise above its cap. With new files, run `yarn eslint <folder>` and `yarn build` before the first
+  `check-and-commit`: the caps skip them, and only the build finds an unbounded spread.
+  A new scaffold is at 0/0, so keep it there. After fixing warnings, `yarn
   lint:caps --update` lowers the caps; commit `lint-caps.json` with the fix. Caps never rise. A
   cast goes away through a zod parse or a type guard, never through a different cast. Why: until
   2026-12-11 the template had no lint, and a plugin scaffolded from it shipped `as` casts the
@@ -156,7 +158,8 @@ went in anyway (gameslate-n64, 2026-12-06). Two traps: when a parent folder has 
 - the tests every plugin keeps: `theme.test.ts` (§5, item 20), `manifest.test.ts`,
   `notices.test.ts` (every `/*! Derived from` file is named in `THIRD_PARTY_NOTICES.md`),
   `env-example.test.ts` (every variable the code reads is in `.env.local.example`),
-  `machine-paths.test.ts`, `pin-categories.test.ts`, `sandbox-globals.test.ts` (no
+  `machine-paths.test.ts`, `pin-categories.test.ts`, `next-step.test.ts` (Next names nothing held back),
+  `list-counts.test.ts` (a count is of as many as its list), `sandbox-globals.test.ts` (no
   `TextDecoder` in what `live.ts` and `assets.ts` reach), `decomp-search.test.ts`,
   `tracked-documents.test.ts`, `spec-trace.test.ts` with `docs/specs/README.md`, and
   `tools/verify-specs.test.ts` with `verify/README.md`;
@@ -321,7 +324,8 @@ repo's top-level `README.md` and run:
 gameslate-plugin support plugin --built dist/<id> --write
 ```
 
-Run `yarn support --write` after prettier, not before: prettier breaks the support table
+After changing Ref sections or Items, build, then run `yarn support --write` and update the pack
+README's `panels` line, or the full check refuses the commit. Run it after prettier, not before: prettier breaks the support table
 (2026-12-23).
 
 It cross-checks every per-game `README.md` against the built `GamePack`, `supportedBuildIds`,
@@ -494,3 +498,5 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (2026-12-24).
 - **Menu labels are game text.** Recipes, READMEs and comments describe a menu item by its place
   ("the title menu's first item", "the save-data menu"), not by quoting it.
+- **Hand back what the work taught,** beside what it made: each thing that went wrong, and the test or
+  line that stops the next game's agent meeting it.

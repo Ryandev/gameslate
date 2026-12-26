@@ -1,5 +1,6 @@
 import type { RunArgs, RunnerLayout } from './remote-check-runner.mjs';
 
+export function makeRunnerFolders(layout: RunnerLayout): void;
 export const KEEP_CACHES: number;
 export function RUN_REF(runId: string): string;
 export const LAST_BASE_REF: string;

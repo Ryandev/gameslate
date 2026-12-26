@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { PackConditionSchema, type Condition } from './condition.js';
+import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { ReferenceEntry, ReferenceSection } from './guide.js';
 import { PADS, type PadId } from './pads/index.js';
 import type { SpoilerView } from './spoilers.js';
@@ -26,6 +28,7 @@ export const ROW_WHEN_WORDS = [
     'holding something',
     'at the right spot',
     'pressed in',
+    'pressed again',
 ] as const;
 export const RowWhenSchema = z.enum(ROW_WHEN_WORDS);
 export type RowWhen = z.infer<typeof RowWhenSchema>;
@@ -43,6 +46,33 @@ const ButtonIdsSchema = z
     .min(1)
     .max(ROW_BUTTONS_MAX);
 
+/** The steps a row's `sequence` may hold: the words the web draws as arrows (PADREF-37). The
+ * last six are relative to the way the player faces. */
+export const SEQUENCE_WORDS = [
+    'a',
+    'up',
+    'down',
+    'left',
+    'right',
+    'forward',
+    'back',
+    'up-forward',
+    'down-forward',
+    'up-back',
+    'down-back',
+] as const;
+export const ROW_SEQUENCE_MAX = 8;
+export const ROW_NEEDS_MAX = 6;
+export const ROW_ALSO_MAX = 4;
+export const ROW_ALSO_LENGTH = 40;
+const isSequenceWord = (w: string) => SEQUENCE_WORDS.some(x => x === w.toLowerCase());
+const SequenceWordSchema = z.string().refine(isSequenceWord, 'a word the pad draws');
+/** The way a held D-pad is held: a sequence's words but `a`, which is no direction (PADREF-53). */
+const isDirectionWord = (w: string) => w.toLowerCase() !== 'a' && isSequenceWord(w);
+const DirectionWordSchema = z.string().refine(isDirectionWord, 'a direction the pad draws');
+/** The id of the D-pad on every pad (`pads/*.ts`): the only button a direction may go on. */
+const DPAD_ID = 'dpad';
+
 /** A Ref entry's row: a label and its detail, and optionally the pad's buttons it is for. */
 export const ReferenceRowSchema = z
     .object({
@@ -53,6 +83,9 @@ export const ReferenceRowSchema = z
         buttons: ButtonIdsSchema.optional(),
         /** the buttons held meanwhile, never one that is also in `buttons` (PADREF-24) */
         with: ButtonIdsSchema.optional(),
+        /** the way the D-pad, in `with` or pressed by itself in `buttons`, is held: `down` on
+         * foot, `up` as the wolf. A D-pad without it stays valid (PADREF-53, PADREF-66) */
+        withDirection: DirectionWordSchema.optional(),
         /** what the move needs: 1 to 3 words, none twice (PADREF-21, PADREF-23) */
         when: z
             .array(RowWhenSchema)
@@ -62,6 +95,14 @@ export const ReferenceRowSchema = z
             .optional(),
         /** a few words for the line on the pad (PADREF-22, PADREF-26) */
         short: z.string().min(1).max(ROW_SHORT_MAX).optional(),
+        /** the items it takes, all of them; another way is another row (PADREF-33) */
+        needs: z.array(Id).min(1).max(ROW_NEEDS_MAX).optional(),
+        /** held back until this holds, as an entry's (PADREF-34) */
+        revealWhen: PackConditionSchema.optional(),
+        /** plain needs that aren't collected things, always shown (PADREF-35) */
+        also: z.array(z.string().min(1).max(ROW_ALSO_LENGTH)).min(1).max(ROW_ALSO_MAX).optional(),
+        /** the motion before the press in `buttons` (PADREF-37) */
+        sequence: z.array(SequenceWordSchema).min(1).max(ROW_SEQUENCE_MAX).optional(),
     })
     .strict();
 export type ReferenceRow = z.infer<typeof ReferenceRowSchema>;
@@ -114,11 +155,22 @@ function idProblems(where: string, pad: PadId, field: string, ids: readonly stri
 function rowProblems(where: string, pad: PadId | undefined, row: ReferenceRow): string[] {
     const pressed = row.buttons ?? [];
     const held = row.with ?? [];
-    if (pressed.length + held.length === 0) return [];
-    if (pad === undefined) return [`${where}: names buttons but no pad is named`];
-    if (pressed.length === 0) return [`${where}: \`with\` needs \`buttons\`, what is pressed`];
+    const seq =
+        row.sequence !== undefined && pressed.length === 0
+            ? [`${where}: sequence needs buttons, the press`]
+            : [];
+    const dir =
+        row.withDirection !== undefined && !held.includes(DPAD_ID) && !pressed.includes(DPAD_ID)
+            ? [`${where}: \`withDirection\` needs the D-pad in \`buttons\` or \`with\``]
+            : [];
+    if (pressed.length + held.length === 0) return [...seq, ...dir];
+    if (pad === undefined) return [...seq, ...dir, `${where}: names buttons but no pad is named`];
+    if (pressed.length === 0)
+        return [...seq, ...dir, `${where}: \`with\` needs \`buttons\`, what is pressed`];
     const both = new Set(expandIds(pad, pressed));
     return [
+        ...seq,
+        ...dir,
         ...idProblems(where, pad, 'buttons', pressed),
         ...idProblems(where, pad, 'with', held),
         ...expandIds(pad, held)
@@ -157,6 +209,14 @@ export interface PadUse {
     buttons: readonly string[];
     /** what is held meanwhile; the use is listed under these too (PADREF-24) */
     with: readonly string[];
+    /** the way the D-pad is held, lowercased, when the row says: in `with` or in `buttons`
+     * (PADREF-55, PADREF-67) */
+    withDirection?: string;
+    /** the items it takes, all of them (PADREF-33), and its plain needs (PADREF-35) */
+    needs: readonly string[];
+    also: readonly string[];
+    /** the motion before the press (PADREF-37) */
+    sequence?: readonly string[];
 }
 
 export interface PadUses {
@@ -181,6 +241,12 @@ function useOf(pad: PadId, e: ReferenceEntry, row: ReferenceRow): PadUse | undef
         text: row.short ?? (nameless ? e.title : row.label),
         buttons,
         with: held,
+        needs: row.needs ?? [],
+        also: row.also ?? [],
+        ...(row.sequence === undefined ? {} : { sequence: row.sequence.map(w => w.toLowerCase()) }),
+        ...(row.withDirection === undefined
+            ? {}
+            : { withDirection: row.withDirection.toLowerCase() }),
         ...(row.short === undefined ? {} : { short: row.short }),
         ...(row.when === undefined ? {} : { when: row.when }),
     };
@@ -196,10 +262,15 @@ export function padUses(
     pad: PadId,
     entries: readonly ReferenceEntry[],
     view: (entry: ReferenceEntry) => SpoilerView,
+    rowView: (row: ReferenceRow, entry: ReferenceEntry) => SpoilerView = () => 'shown',
 ): PadUses {
     const uses = entries
         .filter(e => view(e) === 'shown')
-        .flatMap(e => (e.rows ?? []).flatMap(row => useOf(pad, e, row) ?? []));
+        .flatMap(e =>
+            (e.rows ?? [])
+                .filter(row => rowView(row, e) === 'shown')
+                .flatMap(row => useOf(pad, e, row) ?? []),
+        );
     const byButton = new Map<string, PadUse[]>();
     for (const use of uses)
         for (const b of [...use.buttons, ...use.with])
@@ -232,14 +303,21 @@ export function padSets(section: ReferenceSection): PadSet[] {
         : [];
 }
 
-/** A button's count of uses and its plain use: the first with no `when` and no `with`, else the first (PADREF-13). */
+/** A button's count of uses and its plain use: the first with no `when`, `with`, `needs` or `also`, else the first (PADREF-13, PADREF-38). */
 export function buttonSummary(uses: readonly PadUse[]): {
     count: number;
     plain: PadUse | undefined;
 } {
     return {
         count: uses.length,
-        plain: uses.find(u => u.when === undefined && u.with.length === 0) ?? uses[0],
+        plain:
+            uses.find(
+                u =>
+                    u.when === undefined &&
+                    u.with.length === 0 &&
+                    u.needs.length === 0 &&
+                    u.also.length === 0,
+            ) ?? uses[0],
     };
 }
 
@@ -268,4 +346,19 @@ export function padTapTargets(
         return { id: g.id, buttons, tappable: buttons.some(does) };
     });
     return [...single, ...groups];
+}
+
+/** The conditions that hold an entry's rows back, labelled for the pack check (PADREF-34). */
+export function rowRevealSites(where: string, e: ReferenceEntry): [string, Condition][] {
+    return (e.rows ?? []).flatMap((row, i): [string, Condition][] =>
+        row.revealWhen ? [[`${where} row ${i + 1}.revealWhen`, row.revealWhen]] : [],
+    );
+}
+
+/** The item ids an entry's rows need, with where, for the check that the catalogue has them
+ * (PADREF-33). */
+export function rowNeedRefs(where: string, e: ReferenceEntry): [string, string][] {
+    return (e.rows ?? []).flatMap((row, i): [string, string][] =>
+        (row.needs ?? []).map((n): [string, string] => [`${where} row ${i + 1}.needs`, n]),
+    );
 }

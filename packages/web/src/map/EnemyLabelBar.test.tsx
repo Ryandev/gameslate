@@ -2,6 +2,7 @@ import { guardNotNull, type EnemyActor, type PlacedActor, type SpoilerLevel } fr
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { cellMap, oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
+import { makePinKey } from '../ai/llm.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { LiveActorPin } from './MapPins.js';
@@ -151,7 +152,9 @@ describe('the bar is readable and above (MAP-302)', () => {
         const plain = enemy({ id: 'p' });
         expect(drawOrder([boss, hurt, plain]).map(e => e.id)).toEqual(['p', 'h', 'b']);
         expect(drawOrder([hurt, plain, boss]).map(e => e.id)).toEqual(['p', 'h', 'b']);
-        expect(css).not.toContain('is-boss');
+        /* a boss's own pin (MAP-364) has `is-boss-ring`; a live actor never gets a boss class */
+        expect(css).not.toMatch(/is-live-enemy[^{]*is-boss|is-boss[^{]*is-live-enemy/);
+        expect(css).not.toMatch(/enemy-bar[^{]*is-boss|is-boss[^{]*enemy-bar/);
     });
 
     it('marks the pin that has a bar, never a boss: a "?" boss reads as any "?" with a bar', () => {
@@ -182,6 +185,7 @@ describe('no pinned bar (MAP-300)', () => {
                         p={{
                             catalogue,
                             gameState: state({ counters, enemies: [boss] }),
+                            mapOptions: { showLevelBar: true },
                         }}
                     />,
                     scopeAt('all'),
@@ -195,12 +199,22 @@ describe('no pinned bar (MAP-300)', () => {
 });
 
 const cells = cellMap([], ['a', 'b']);
+let games = 0;
 
 function card(
     enemies: EnemyActor[] | undefined,
-    opts: { label?: string; id?: string; level?: SpoilerLevel } = {},
+    opts: {
+        label?: string;
+        id?: string;
+        level?: SpoilerLevel;
+        bars?: boolean;
+        game?: string;
+        done?: boolean;
+    } = {},
 ) {
-    const { label = 'Dracula', id = 'e1', level = 'all' } = opts;
+    /* a game of its own each call, so what one card learns of a game does not reach the next */
+    const game = opts.game ?? `game-${++games}`;
+    const { label = 'Dracula', id = 'e1', level = 'all', bars = true } = opts;
     const landmark = {
         id,
         label,
@@ -219,8 +233,8 @@ function card(
         setNoteDraft: vi.fn(),
         noteTitleInputRef: { current: null },
         gameState: state({ enemies, flags }),
-        enemyBars: { layers: cells.layers },
-        manualDoneForGame: new Set(),
+        enemyBars: bars ? { layers: cells.layers, gameId: game } : undefined,
+        manualDoneForGame: new Set(opts.done ? [makePinKey(state().locationId, id)] : []),
         pinRules: [],
         pinCategories: undefined,
         resolvePin: () => undefined,
@@ -232,15 +246,20 @@ function card(
         onTogglePinDone: vi.fn(),
         onTriggerWayfind: vi.fn(),
     };
-    const draw = (next: EnemyActor[] | undefined) => {
+    const draw = (next: EnemyActor[] | undefined, tapped: string = label) => {
         const gameState = state({ enemies: next, flags });
+        const spotCard = {
+            ...props.spotCard,
+            payload: { ...props.spotCard.payload, landmark: { ...landmark, label: tapped } },
+        };
         return underSpoilers(
-            <SpotPopover {...props} gameState={gameState} />,
+            <SpotPopover {...props} spotCard={spotCard} gameState={gameState} />,
             scopeAt(level, { state: gameState }),
         );
     };
     const ui = render(draw(enemies));
-    const again = (next: EnemyActor[] | undefined) => ui.rerender(draw(next));
+    const again = (next: EnemyActor[] | undefined, tapped?: string) =>
+        ui.rerender(draw(next, tapped));
     return { ui, again };
 }
 const at = (health: EnemyActor['health']): EnemyActor[] => [enemy({ health })];
@@ -341,5 +360,103 @@ describe("the bar in a tapped enemy's card (MAP-303)", () => {
         const meter = card(at({ left: 25, full: 18 })).ui.container.querySelector('[role="meter"]');
         expect(meter?.getAttribute('aria-valuenow')).toBe('25');
         expect(meter?.getAttribute('aria-valuetext')).toBe('25 / 18');
+    });
+});
+
+const LINE = "Its health shows once you're near it";
+const elsewhere = (): EnemyActor[] => [
+    enemy({ id: 'other', label: 'Zombie', health: { left: 5, full: 5 } }),
+];
+
+describe("the card of an enemy that isn't live says why (MAP-344, MAP-345, MAP-346)", () => {
+    it('MAP-344: a pin with no live enemy, in a game that gives health, says the line', () => {
+        const { ui } = card(elsewhere());
+        expect(ui.text()).toContain(LINE);
+        expect(ui.container.querySelector('[role="meter"]')).toBeNull();
+    });
+
+    it('MAP-345: nothing is said when no live enemy carries health, or none is live at all', () => {
+        expect(card([enemy({ id: 'other', label: 'Zombie' })]).ui.text()).not.toContain(LINE);
+        expect(card([]).ui.text()).not.toContain(LINE);
+        expect(card(undefined).ui.text()).not.toContain(LINE);
+    });
+
+    it('MAP-345: a live enemy whose health the game does not give says nothing', () => {
+        const live = [enemy({}), ...elsewhere()];
+        expect(card(live).ui.text()).not.toContain(LINE);
+    });
+
+    it('MAP-345: an enemy the level holds back says nothing', () => {
+        const held = [enemy({ cell: 'b', health: { left: 5, full: 5 } })];
+        expect(card(held, { level: 'found' }).ui.text()).not.toContain(LINE);
+    });
+
+    it('MAP-346: when the enemy becomes live the bar takes the line place', () => {
+        const { ui, again } = card(elsewhere());
+        again([...elsewhere(), enemy({ health: { left: 10, full: 18 } })]);
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('.spot-enemy-amount')?.textContent).toBe('10 / 18');
+    });
+
+    it('MAP-346: an enemy that was live and left says it was out of sight, not the line', () => {
+        const { ui, again } = card(at({ left: 10, full: 18 }));
+        again(elsewhere());
+        expect(ui.text()).toContain('Defeated or out of sight');
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('.spot-enemy-bar.is-away')).toBeNull();
+        expect(ui.container.querySelector('.spot-enemy-bar.is-gone')).not.toBeNull();
+    });
+
+    it('MAP-346: an enemy that was never live is not out of sight, it says the line', () => {
+        const { ui } = card(elsewhere());
+        expect(ui.text()).not.toContain('Defeated or out of sight');
+        expect(ui.container.querySelector('.spot-enemy-bar.is-gone')).toBeNull();
+    });
+
+    it('MAP-345: a live enemy with the pin id under another name says no line and no bar', () => {
+        const renamed = [enemy({ label: '?', health: { left: 5, full: 9 } })];
+        const { ui } = card(renamed);
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('[role="meter"]')).toBeNull();
+        expect(ui.container.querySelector('.spot-enemy-bar')).toBeNull();
+    });
+
+    it('MAP-346: tapping another pin with the same id (another name) starts afresh', () => {
+        const { ui, again } = card(at({ left: 10, full: 18 }));
+        again(elsewhere(), 'Zombie');
+        expect(ui.text()).toContain(LINE);
+        expect(ui.text()).not.toContain('10 / 18');
+        expect(ui.text()).not.toContain('out of sight');
+    });
+
+    it('MAP-345: with Health bars off the line is not drawn', () => {
+        const { ui } = card(elsewhere(), { bars: false });
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('.spot-enemy-bar')).toBeNull();
+    });
+
+    it('MAP-344: once an enemy of the game has given health, the line stays for the game when none is in the state', () => {
+        const { ui, again } = card(elsewhere(), { game: 'kept' });
+        expect(ui.text()).toContain(LINE);
+        again([]);
+        expect(ui.text()).toContain(LINE);
+        again(undefined);
+        expect(ui.text()).toContain(LINE);
+    });
+
+    it('MAP-344: another card of the same game, in a room with no enemies, says it too', () => {
+        card(elsewhere(), { game: 'same' });
+        expect(card([], { game: 'same' }).ui.text()).toContain(LINE);
+    });
+
+    it('MAP-345: what one game learned is not said of another', () => {
+        card(elsewhere(), { game: 'one' });
+        expect(card([], { game: 'two' }).ui.text()).not.toContain(LINE);
+    });
+
+    it('MAP-345: a pin that is done (the player ticked it) and not live says nothing, it never will have a bar', () => {
+        const { ui } = card(elsewhere(), { done: true });
+        expect(ui.text()).not.toContain(LINE);
+        expect(ui.container.querySelector('.spot-enemy-bar')).toBeNull();
     });
 });

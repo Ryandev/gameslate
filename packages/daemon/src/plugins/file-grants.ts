@@ -35,7 +35,8 @@ export const GRANTS_UNWRITABLE = "Can't save the files you allowed plugins to re
 
 /** A refusal to start a build, or to accept, said to the player. */
 export const REVIEW_FIRST = 'Review the files this plugin reads first';
-export const PLUGIN_CHANGED = 'This plugin changed: look at its files again';
+export const PLUGIN_CHANGED =
+    'This plugin changed, or this page is older than GameSlate: reload the page and look at its files again';
 
 /* own keys only: an id such as `constructor` is any other id, not the record's prototype */
 const acceptedOf = (file: GrantsFile, id: string): FileGrant[] =>

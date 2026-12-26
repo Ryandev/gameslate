@@ -4,7 +4,7 @@ import createDebug from 'debug';
 import {
     declaredFiles,
     declaresFile,
-    isPlainSubfolderName,
+    isReachableFolderName,
     patternsReachAnySubfolder,
     patternsNameTheirFiles,
     patternSubfolders,
@@ -114,8 +114,8 @@ function checkLimits(files: readonly string[], typed: boolean): void {
     }
 }
 
-/* The plainly-named real folders of `dir` that a `*` folder part reaches (FILES-24): never a
- * link (one leading out isn't the game's), never a name no pattern could write, and, when the
+/* The real folders of `dir` that a `*` folder part reaches (FILES-24): never a
+ * link (one leading out isn't the game's), never a name FILES-27 refuses, and, when the
  * folder rule is asked (`keep`), only those it offers as game folders: a refused one is left
  * out, not a reason to refuse the build. Over MAX_ANY_SUBFOLDERS of them is a limit, as for files. */
 function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefined): string[] {
@@ -128,7 +128,7 @@ function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefi
             e instanceof Error && 'code' in e ? String(e.code) : String(e),
         );
     }
-    const subs = entries.filter(e => e.isDirectory() && isPlainSubfolderName(e.name));
+    const subs = entries.filter(e => e.isDirectory() && isReachableFolderName(e.name));
     if (subs.length > MAX_ANY_SUBFOLDERS)
         throw new InputLimitError(
             `holds ${subs.length} folders to build from, more than ${MAX_ANY_SUBFOLDERS}`,
@@ -137,7 +137,7 @@ function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefi
 }
 
 /** A picked folder's files, and those of the subfolders its patterns name (missing ones
- * skipped) or, for a `*` folder part, of each plainly-named folder inside it (FILES-24), that
+ * skipped) or, for a `*` folder part, of each folder inside it that FILES-27 reaches (FILES-24), that
  * the patterns declare (FILES-01..03). `keep` is the folder rule for the `*` folders found:
  * without it every one is read, for a folder the player gave on the command line. Throws an
  * InputLimitError over MAX_INPUT_FILES, or over MAX_INPUT_FILE_BYTES (MAX_TYPED_INPUT_FILE_BYTES

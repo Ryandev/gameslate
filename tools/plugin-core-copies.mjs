@@ -1,0 +1,66 @@
+/*
+ * The files a new plugin repo gets as copies of the core's own, byte for byte: `[path in the
+ * plugin repo, path in the core]`. One table for the two that read it: the sdk's template tests
+ * (a scaffold carries each unchanged) and `tools/plugin-claude-sync.mjs` (`yarn plugins:claude`
+ * brings each repo's copy up to date, with the older-or-edited rule). Why: a core change to one
+ * of these (the lease, the hook's identity check) reached the plugin repos by hand, and the repos
+ * sat on the old copy with no tool saying so (#658).
+ */
+export const CORE_COPIES = [
+    ['plugin/tracked-documents.test.ts', 'tests/tracked-documents.test.ts'],
+    ['plugin/decomp-search.test.ts', 'tests/decomp-search.test.ts'],
+    /* a commit can only follow a check that exited 0, in plugin repos as in the core */
+    ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
+    ['tools/check-and-commit.d.mts', 'tools/check-and-commit.d.mts'],
+    ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
+    /* and may run that check on the gaming PC (`--remote`, docs/specs/remote-check.md) */
+    ['tools/remote-check.mjs', 'tools/remote-check.mjs'],
+    ['tools/remote-check.d.mts', 'tools/remote-check.d.mts'],
+    ['plugin/remote-check.test.ts', 'tests/remote-check.test.ts'],
+    /* and stops that run on the PC when the check here is stopped (REMOTE-17) */
+    ['tools/remote-check-watch.mjs', 'tools/remote-check-watch.mjs'],
+    ['tools/remote-check-watch.d.mts', 'tools/remote-check-watch.d.mts'],
+    /* and ends a run whose laptop vanished, by a lease the watchdog renews (REMOTE-24) */
+    ['tools/remote-check-lease.mjs', 'tools/remote-check-lease.mjs'],
+    ['tools/remote-check-lease.d.mts', 'tools/remote-check-lease.d.mts'],
+    ['plugin/remote-check-watch.test.ts', 'tests/remote-check-watch.test.ts'],
+    ['tools/local-env.mjs', 'tools/local-env.mjs'],
+    ['tools/local-env.d.mts', 'tools/local-env.d.mts'],
+    /* full checks wait for a quiet machine, holding the same markers as the core's */
+    ['tools/wait-for-quiet.mjs', 'tools/wait-for-quiet.mjs'],
+    ['tools/wait-for-quiet.d.mts', 'tools/wait-for-quiet.d.mts'],
+    ['plugin/wait-for-quiet.test.ts', 'tests/wait-for-quiet.test.ts'],
+    /* acceptance criteria tied to their tests, in plugin repos as in the core */
+    ['tools/spec-trace.mjs', 'tools/spec-trace.mjs'],
+    /* the dependency audit, in plugin repos as in the core */
+    ['tools/audit-deps.mjs', 'tools/audit-deps.mjs'],
+    ['tools/audit-deps.d.mts', 'tools/audit-deps.d.mts'],
+    ['plugin/audit-deps.test.ts', 'tests/audit-deps.test.ts'],
+    ['tools/spec-trace.d.mts', 'tools/spec-trace.d.mts'],
+    ['plugin/spec-trace.test.ts', 'tests/spec-trace.test.ts'],
+    /* the token check the hook and CI share (security audit 2026-12-12, L5) */
+    ['tools/secret-check.sh', 'tools/secret-check.sh'],
+    ['tools/secret-patterns.ere', 'tools/secret-patterns.ere'],
+    ['plugin/secret-check.test.ts', 'tests/secret-check.test.ts'],
+    /* commits only under identities .mailmap declares (#224) */
+    ['tools/identity-check.mjs', 'tools/identity-check.mjs'],
+    ['tools/identity-check.d.mts', 'tools/identity-check.d.mts'],
+    ['plugin/identity-check.test.ts', 'tests/identity-check.test.ts'],
+    /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
+    ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
+    ['.github/dependabot.yml', '.github/dependabot.yml'],
+];
+
+/**
+ * The files that must move with the copies but differ per repo (a name, a list the repo adds
+ * to): `[path in the plugin repo, path in the sdk template]`. The sync names a line of the
+ * template's that the repo's file lacks and never writes them.
+ */
+export const COMPANION_FILES = [
+    ['.mailmap', 'mailmap'],
+    ['.githooks/pre-commit', 'githooks/pre-commit'],
+    ['vitest.config.ts', 'vitest.config.ts'],
+    ['eslint.config.mjs', 'eslint.config.mjs'],
+    ['plugin/env-example.test.ts', 'plugin/env-example.test.ts'],
+    ['plugin/sandbox-globals.test.ts', 'plugin/sandbox-globals.test.ts'],
+];

@@ -237,12 +237,18 @@ const MS_PER_SECOND = 1000;
 /* a hacked clock below zero is the game's own value, shown signed (ITEMS-40) */
 const isDuration = (ms: number) => Number.isInteger(ms);
 
-/** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000. */
+/** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000; an hour or more reads in
+ * hours without the milliseconds (ITEMS-78): 26_943_200 → 7h 29m 03s. */
 export function formatDuration(signedMs: number): string {
     guard(Number.isInteger(signedMs), `${signedMs} isn't a duration in whole milliseconds`);
     const sign = signedMs < 0 ? '-' : '';
     const ms = Math.abs(signedMs);
     const minutes = Math.floor(ms / MS_PER_MINUTE);
+    if (minutes >= 60) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const secs = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
+        return `${sign}${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m ${pad(secs)}s`;
+    }
     const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
     return `${sign}${minutes}'${String(seconds).padStart(2, '0')}"${String(ms % MS_PER_SECOND).padStart(3, '0')}`;
 }

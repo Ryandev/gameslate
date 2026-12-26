@@ -3,6 +3,7 @@ import type { PanelId } from './settings/appConfig.js';
 import { makeIconUrl } from './widgets/common.js';
 import type { GuideContext } from './prompt/guide-context.js';
 import { guideContext } from './prompt/guide-context.js';
+import { showAreaPin } from './hooks/useViewedArea.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { lastPlayedTitle, type StreamStatus } from './banners/NoGameBanner.js';
 
@@ -18,6 +19,19 @@ export function guideFor(m: AppModel): GuideContext {
         gameState: m.gameState,
         locMap: m.locMap,
         locationNames: m.manifest?.locations,
+        showInArea: (locationId, lm, layerId) =>
+            showAreaPin(
+                {
+                    gameId: m.gameId,
+                    setViewedArea: m.shell.setViewedArea,
+                    showSpotlight: m.live.showSpotlight,
+                    setActivePanel: m.setActivePanel,
+                    followNow: m.shell.followMemo.now,
+                },
+                locationId,
+                lm,
+                layerId,
+            ),
         routeTo: m.way.plotRouteToLandmark,
         ask: prompt => {
             if (m.nav.enabledPanels.includes('chat')) m.setActivePanel('chat');
@@ -62,7 +76,12 @@ export function tabTitlesOf(m: AppModel, live: boolean): Partial<Record<PanelId,
 }
 
 /** The place shown, as the map's corner names it. */
-export type Place = { title: string };
+/** `viewed`: set while the map shows another place than the player's (MAP-310): the tabs of the
+ * player's own place, beside the one for this place, and what picking one does */
+export type Place = {
+    title: string;
+    viewed?: { tabs: { id: string; label: string }[]; onPick: (id: string) => void };
+};
 
 /**
  * The age, form or act to show with the meters, or '' when the pack's status strip, shown above

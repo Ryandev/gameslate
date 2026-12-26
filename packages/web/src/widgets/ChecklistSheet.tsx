@@ -107,6 +107,7 @@ function ChecklistRowBody({
                 {!pin && (
                     <PinAction
                         guide={props.guide}
+                        onOtherArea={props.onClose}
                         pinId={entry.pinId}
                         locationId={entry.locationId}
                     />
