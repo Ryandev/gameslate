@@ -330,10 +330,14 @@
   name stays in the "Not found yet" block at the bottom, with no place named for it. _(#655)_
 - **ITEMS-84** A set that lists only what is left (`rows: 'left'`) keeps its per-count form at level 2:
   no "?" row is drawn for it, under a place or apart. _(#655, ITEMS-44)_
-- **ITEMS-90** At level 2, the "Not found yet" block of "?" rows that no place holds (ITEMS-83) with more
+- **ITEMS-90** At level 2 ("What's left, not what it is"; level 3 has no "?" rows, and a set that only
+  counts its left rows has no rows to fold), the "Not found yet" block of "?" rows that no place holds (ITEMS-83) with more
   than 8 rows is one line, "Not found yet" and its count, closed to begin with: a "Show" button on the line
   opens the rows, each with its Reveal and key as before (SPOILERS-51), and "Hide" closes them again.
-  With 8 rows or fewer the rows are drawn as before. The count is the one the heading already shows
+  With 8 rows or fewer the rows are drawn as before, and a block that falls to 8 (a row revealed) and
+  grows to 9 again is closed again. The button's name says what it opens ("Show 9 rows not found
+  yet"), it says whether it is open (`aria-expanded`) and names the rows it controls
+  (`aria-controls`). The count is the one the heading already shows
   at this level, so it names nothing more. _(#568 item 3: 34 Pieces of Heart and 68 Gold Skulltulas
   were the same row over and over)_
 
