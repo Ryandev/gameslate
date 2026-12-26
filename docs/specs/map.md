@@ -578,6 +578,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   waits for a closer one, and when the labels can't all fit, a boss's is placed ahead of the other
   pins' (only a spotlit pin's is before it). A boss ticked done has the ordinary done pin's
   quieter look and label (MAP-180's rules), and loses that place. _(#600)_
+- **MAP-373** When the labels can't all fit, a pin still to be found chooses its place before one
+  the game has ticked done: the order is a spotlit pin, a boss not yet beaten (MAP-365), a pin not
+  done, then the done ones; within a group the order is unchanged. Which pins and labels are
+  drawn doesn't change: only who keeps a name where two collide. _(#568)_
 - **MAP-366** While a live boss on the Map has the pin's name (every word of its name is among
   the pin's words, whole words only: "Slogra" and "Gaibon" on the pin "Slogra and Gaibon", not
   "Death" on "Deathstroke"), or, with another name, stands within 30 map units of it, the pin
@@ -956,6 +960,22 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   so a tap on a tag is the tag's and never the pin under it. Route tags (MAP-13) are laid out the
   same way. _(#596, review: on Woodfall's middle floor 2 of 3 tags lay under a pin, and a tap on
   the middle of one opened the pin's card)_
+- **MAP-369** No sign lies over another so that a tap reaches the wrong floor (#629). A sign's tap
+  area is its label's box and up to 8 px round it (a finger's reach), and no two signs' tap areas
+  overlap on the screen, nor does one cover another sign's dot, at any zoom or screen size: a tap on
+  a sign, at its middle, is that sign's, so it shows the floor it names (MAP-315). The signs choose
+  in order, each taking the first form and spot that is free. First its words (MAP-352, "To 4F"):
+  its label to the right of its dot, then left, below, above. Then the same arrow and floor name
+  without the "To" ("↑ 4F": the same words shortened, the arrow MAP-351 gives, never other words),
+  on those sides. Where neither fits, the arrow alone in a small round mark on the way (a way with
+  no arrow shows "⇄"), never a bare dot. The labels clear the pins, place names and the player
+  (MAP-353), and a label never sits away from its dot. A sign's tap area grows a pixel at a time, in
+  turn, as far as the other signs' dots and tap areas leave room: a mark's is a square of 24 px
+  unless a neighbour's box stops it, and then as large as it leaves, down to its own dot; the
+  sign's accessible name always names the floor. Two ways to the same floor that need the same
+  thing stay one (MAP-313). Zoomed in, the words come back as there is room. _(#629, #603's review:
+  on Fire Temple's phone map 2 of 10 tags opened the wrong floor; #638's review: 14 of 32 signs
+  were a bare dot with a tap square of 8 to 24 px)_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with

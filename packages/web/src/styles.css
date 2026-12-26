@@ -857,6 +857,60 @@ select {
     margin-bottom: 2px;
 }
 
+/* MAP-369: the shorter form drops the "To " */
+.map-floor-anchor[data-label-form='short'] .map-floor-to {
+    display: none;
+}
+
+/* MAP-369: no room for either: the arrow alone in a small round mark on the way. The label is the
+ * tap square, as large as the neighbours leave (up to 24 px), and drawn as nothing */
+.map-floor-anchor[data-label-side='mark'] .map-floor-label {
+    left: 50%;
+    top: 50%;
+    margin: 0;
+    transform: translate(-50%, -50%);
+    width: var(--tag-tap, 24px);
+    height: var(--tag-tap, 24px);
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    font-size: 0;
+    opacity: 0;
+}
+
+.map-floor-anchor[data-label-side='mark'] .map-floor-label::after {
+    display: none;
+}
+
+.map-floor-anchor[data-label-side='mark']::before {
+    content: attr(data-arrow);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 7;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--elev-shadow);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.map-floor-anchor[data-label-side='mark'] .trail-dot {
+    display: none;
+}
+
 /* a way to another floor with no route (MAP-312): smaller and quieter than the route's tag */
 .map-floor-exit .map-floor-label {
     padding: 3px 8px;
@@ -876,7 +930,8 @@ select {
 .map-floor-label::after {
     content: '';
     position: absolute;
-    inset: -8px;
+    /* how far the tap area reaches past the label: 8 px, less where a neighbour stops it (MAP-369) */
+    inset: var(--tag-inset, -8px);
 }
 
 .map-nav-problem {

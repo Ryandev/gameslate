@@ -1,1 +1,0 @@
-- **NEXT** (PADREF-76 to PADREF-79, #540): the PlayStation pad's Start and Select sit in the middle of the pad's centre band, its L2 and R2 are centred on L1 and R1, and every pad's D-pad cross has rounded outer corners. Drawing data only.
