@@ -12,7 +12,7 @@ import type { MapPanelProps } from './map-types.js';
  * says, so what the level holds back and the Map's switch rule them as they rule the ring.
  */
 
-/** The floor of the shown place whose pins hold the goal's pin; none for another place or no floor. */
+/** The floor of the shown place whose pins hold the goal's pin; none for another place. */
 export function nextFloorId(
     goal: NextGoal | null | undefined,
     shownLocationId: string,
@@ -35,8 +35,8 @@ const distanceSquared = (a: readonly number[], b: readonly number[]) =>
     a.reduce((sum, n, i) => sum + (n - (b[i] ?? 0)) ** 2, 0);
 
 /**
- * The pin of kind `exit` whose `area` is Next's place, when Next is in another place: the nearest to
- * the player of several, and none of several when the player's position is not known.
+ * The pin of kind `exit` whose `area` is Next's place, when Next is in another place: the nearest
+ * to the player of several, and none of several when the player's position is not known.
  */
 export function nextExitPinId(ask: NextExitAsk): string | undefined {
     const { goal, from } = ask;

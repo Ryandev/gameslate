@@ -33,7 +33,8 @@ const FADE_STYLE = { animationDuration: `${FADE_MS}ms` };
 const EDGE_MARGIN_PX = 24;
 
 /**
- * Whether the pictures a floor's layer holds are all drawn (MAP-437, MAP-466): its images, SVG ones too, loaded or failed,
+ * Whether the pictures a floor's layer holds are all drawn (MAP-437, MAP-466): its images, SVG
+ * ones too, loaded or failed,
  * and a plan it waits for fetched. A floor with no picture of its own is ready at once. Read from
  * the layer's own elements, so the old floor is held for whatever kind of base map is shown.
  */
@@ -45,11 +46,12 @@ export function useLayerReady(waiting: boolean, key: string) {
         if (!el || waiting) return undefined;
         /* an SVG <image> has no `complete`: it is drawn once it has said load or error, or, if it
          * did so before this looked, once the same address is complete as a probe picture */
-        const done = new WeakSet<Element>();
+        /* each <image> with the address it said load or error for: a new one is looked at afresh */
+        const done = new WeakMap<Element, string | null>();
         const probes = new Map<string, HTMLImageElement>();
         const svgImageDrawn = (image: Element) => {
-            if (done.has(image)) return true;
             const href = image.getAttribute('href');
+            if (done.has(image) && done.get(image) === href) return true;
             if (!href) return true;
             let probe = probes.get(href);
             if (!probe) {
@@ -66,7 +68,7 @@ export function useLayerReady(waiting: boolean, key: string) {
             if (imgs && [...el.querySelectorAll('image')].every(svgImageDrawn)) setReadyKey(key);
         };
         const said = (ev: Event) => {
-            if (ev.target instanceof Element) done.add(ev.target);
+            if (ev.target instanceof Element) done.set(ev.target, ev.target.getAttribute('href'));
             check();
         };
         check();

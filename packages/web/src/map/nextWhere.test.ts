@@ -72,4 +72,15 @@ describe('MAP-462: the way out that leads straight to Next’s place', () => {
         expect(ask({ goal: null })).toBeUndefined();
         expect(ask({ goal: { locationId: 'tower', pinId: 'egg' } })).toBeUndefined();
     });
+
+    it('measures the distance in every axis, not only the height', () => {
+        const sides = [
+            pin('gate_w', { kind: 'exit', area: 'grounds', world: [-90, 0, 0] }),
+            pin('gate_e', { kind: 'exit', area: 'grounds', world: [90, 0, 0] }),
+            pin('gate_up', { kind: 'exit', area: 'grounds', world: [0, 90, 0] }),
+        ];
+        expect(ask({ landmarks: sides, from: [80, 0, 0] })).toBe('gate_e');
+        expect(ask({ landmarks: sides, from: [-80, 0, 0] })).toBe('gate_w');
+        expect(ask({ landmarks: sides, from: [0, 80, 0] })).toBe('gate_up');
+    });
 });

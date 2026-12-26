@@ -158,7 +158,7 @@ describe('MAP-366: the pin keeps its name when no live boss got one', () => {
         expect('nameKept' in pin.dataset).toBe(true);
     });
 
-    /* MAP-468: the ordinary labels at the pin's spot took every side first; its name still has one */
+    /* MAP-468: the ordinary labels at the pin's spot took every side; its name still has one */
     it.each([
         [60, 60],
         [200, 60],
@@ -166,26 +166,24 @@ describe('MAP-366: the pin keeps its name when no live boss got one', () => {
         [60, 340],
         [200, 340],
         [280, 340],
-    ])(
-        'MAP-468: at %i,%i the pin’s name takes a side from the ordinary labels, never goes unnamed',
-        (x, y) => {
-            const viewport = document.createElement('div');
-            placeAt(viewport, MAP);
-            const live = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra', {
-                data: { actorId: 'a' },
-            });
-            const at = box(x, y, 20, 20);
-            const pin = fought(at);
-            const others = ['one', 'two', 'three', 'four'].map(n => pinEl('role-item', at, n));
-            viewport.append(boxedIn(), live, ...others, pin);
-            arrangeMapLabels(viewport);
-            expect(sideOf(live)).toBe('hidden');
-            expect('nameKept' in pin.dataset).toBe(true);
-            expect(sideOf(pin)).not.toBe('hidden');
-            /* four ordinary labels wanted the four sides: the one that lost is the ordinary one */
-            expect(others.filter(o => sideOf(o) === 'hidden')).toHaveLength(1);
-        },
-    );
+    ])('MAP-468: at %i,%i the pin’s name takes a side from the ordinary labels', (x, y) => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const live = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra', {
+            data: { actorId: 'a' },
+        });
+        const at = box(x, y, 20, 20);
+        const pin = fought(at);
+        const others = ['one', 'two', 'three', 'four'].map(n => pinEl('role-item', at, n));
+        /* the kept pin is first in the DOM: it ranks by its rule, not by where it stands */
+        viewport.append(pin, boxedIn(), live, ...others);
+        arrangeMapLabels(viewport);
+        expect(sideOf(live)).toBe('hidden');
+        expect('nameKept' in pin.dataset).toBe(true);
+        expect(sideOf(pin)).not.toBe('hidden');
+        /* four ordinary labels wanted the four sides: the one that lost is the ordinary one */
+        expect(others.filter(o => sideOf(o) === 'hidden')).toHaveLength(1);
+    });
 
     it('MAP-468: with room for every label, none is hidden and the pin keeps its side', () => {
         const viewport = document.createElement('div');
@@ -197,5 +195,38 @@ describe('MAP-366: the pin keeps its name when no live boss got one', () => {
         arrangeMapLabels(viewport);
         expect(sideOf(pin)).toBe('right');
         expect(sideOf(other)).toBe('right');
+    });
+
+    it('MAP-468: a live boss’s label is never displaced by a kept name', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const lost = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra', { data: { actorId: 'a' } });
+        const at = box(200, 60, 20, 20);
+        /* four live bosses of another fight take all four sides of one spot */
+        const named = ['b', 'c', 'd', 'e'].map(id =>
+            pinEl('kind-enemy is-live-boss', at, `Boss ${id}`, { data: { actorId: id } }),
+        );
+        const pin = fought(at);
+        /* last in the DOM: where a tie would put it first */
+        viewport.append(boxedIn(), lost, ...named, pin);
+        arrangeMapLabels(viewport);
+        expect(named.map(sideOf)).not.toContain('hidden');
+        expect('nameKept' in pin.dataset).toBe(true);
+    });
+
+    it('MAP-468: a name kept on an earlier run does not decide this run', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const live = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra', { data: { actorId: 'a' } });
+        const pin = fought(box(300, 300, 20, 20));
+        pin.dataset.nameKept = '';
+        const at = box(300, 300, 20, 20);
+        /* the pin's tag is measured as shown (stale), and sides at the spot are all wanted */
+        const others = ['one', 'two', 'three', 'four'].map(n => pinEl('role-item', at, n));
+        viewport.append(live, pin, ...others);
+        arrangeMapLabels(viewport);
+        /* the boss is named, so the pin gives its name up, however it stood before */
+        expect('nameKept' in pin.dataset).toBe(false);
+        expect(others.filter(o => sideOf(o) === 'hidden')).toHaveLength(0);
     });
 });

@@ -220,7 +220,7 @@ describe('useFloorCrossfade', () => {
         expect(calls.settled).toEqual(['f1']);
     });
 
-    it('MAP-467: a floor tapped again while the first is awaited holds the last floor that was drawn, not fading', () => {
+    it('MAP-467: a second tap while the first is awaited holds the last drawn, not fading', () => {
         const { h, go, now } = setup({ layer: floor('b1'), snapshot: 'b1' });
         now.ready = false;
         go(floor('f1'), 'f1');
@@ -235,5 +235,18 @@ describe('useFloorCrossfade', () => {
             vi.advanceTimersByTime(HOLD_LIMIT_MS - 1);
         });
         expect(h.result.current.fading).toBe(false);
+    });
+
+    it('MAP-467: back to the floor that is held, while the other is awaited, holds nothing', () => {
+        const { h, go, now } = setup({ layer: floor('b1'), snapshot: 'b1' });
+        now.ready = false;
+        go(floor('f1'), 'f1');
+        expect(h.result.current.outgoing?.layer.id).toBe('b1');
+        go(floor('b1'), 'b1');
+        expect(h.result.current.outgoing).toBeNull();
+        act(() => {
+            vi.advanceTimersByTime(HOLD_LIMIT_MS + FADE_MS);
+        });
+        expect(h.result.current.outgoing).toBeNull();
     });
 });

@@ -343,7 +343,21 @@ describe('MapBaseFloors', () => {
             expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
         });
 
-        it('MAP-466: a floor whose plan is still being fetched (nothing drawn yet) holds the old one until it arrives', () => {
+        it('MAP-466: an SVG <image> that says load is drawn, probe or no', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            const cells = { kind: 'rendered-cells', plan, renderedUrl: '/cells.webp' } as const;
+            show(floor('b1'), camera);
+            picturesDrawn = false;
+            show(floor('f1'), camera, false, cells);
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+            /* the load event on the <image> alone: nothing else tells the probe it is done */
+            act(() => {
+                host.querySelector('image')?.dispatchEvent(new Event('load'));
+            });
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
+        });
+
+        it('MAP-466: a floor whose plan is being fetched holds the old one until it comes', () => {
             const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
             show(floor('b1'), camera);
             /* hidden rooms, plan not fetched: the base kind is none and the layer is empty */
@@ -386,7 +400,7 @@ describe('MapBaseFloors', () => {
         });
     });
 
-    it('MAP-467: a second tap while the first floor is awaited holds the last floor that was drawn', () => {
+    it('MAP-467: a second tap while the first is awaited holds the last floor drawn', () => {
         const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
         const alt = (layer: MapLayer) => host.querySelector(`.is-leaving img[alt="${layer.id}"]`);
         show(floor('b1'), camera);

@@ -154,6 +154,9 @@ const boxOf = (el: Element): Box => {
 
 const isShown = (el: Element) => el.getClientRects().length > 0;
 
+/* a kept boss name's rank: after every live boss's label (1), before the ordinary pins' (2) */
+const KEPT_RANK = 1.5;
+
 /**
  * Who places a label first: a spotlit pin, then a boss not yet beaten or live on the Map now
  * (MAP-365, MAP-374), then a pin not done, then the done ones (MAP-373). `is-done` is the pin's
@@ -163,8 +166,8 @@ export function labelPriority(pin: HTMLElement): number {
     const done = pin.classList.contains('is-done');
     if (pin.classList.contains(NEXT_PIN_CLASS)) return -1;
     if (pin.classList.contains('is-spotlight')) return 0;
-    /* a boss pin let keep its name has the live boss's rank (MAP-468) */
-    if (pin.dataset.nameKept !== undefined) return 1;
+    /* a boss pin let keep its name: after every live boss's label, before the ordinary (MAP-468) */
+    if (pin.dataset.nameKept !== undefined) return KEPT_RANK;
     if (pin.classList.contains('is-live-boss')) return 1;
     if (pin.classList.contains('role-boss') && !done) return 1;
     return done ? 3 : 2;
@@ -341,6 +344,8 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
  */
 export function arrangeMapLabels(viewport: HTMLElement): void {
     const pins = [...viewport.querySelectorAll<HTMLElement>('.map-landmark')];
+    /* a name kept on the last run is not this run's to rely on: the first pass has none */
+    for (const pin of pins) delete pin.dataset.nameKept;
     const markers = markerBoxes(pins, viewport);
     const player = playerBoxes(viewport);
     const next = arrangeNextLabels(pins, [...markers, ...player], boxOf(viewport));
@@ -375,8 +380,10 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
         side === 'hidden' ? [] : [labelBox(label.anchor, label, side)],
     );
     const unplaced = keepFoughtNames(pins, [...obstacles, ...taken], bounds);
-    /* every side taken by the ordinary labels: the pin's name ranks with the boss's and is placed
-     * again with them, so an ordinary label gives way, not the name (MAP-468) */
+    /* every side taken by the ordinary labels: the pin's name now ranks after the live bosses' and
+     * before the ordinary ones, and the labels are placed again. Everything ranked ahead of it
+     * (spotlit, Next, live bosses, partners) is placed as before, so only the kept pin's side and
+     * those of the ordinary labels it took from can change (MAP-468) */
     if (!unplaced) return;
     for (const { label, side } of placeLabels([...partners, ...labelsOf()], obstacles, bounds)) {
         label.pin.dataset.labelSide = side;

@@ -65,7 +65,7 @@ describe('MAP-461: the floor control marks the floor that holds Next', () => {
         expect(picker(false).container.querySelector('.is-next-floor')).toBeNull();
     });
 
-    it('draws the ring’s own line in the accent for the buttons and the dropdown (MAP-465)', () => {
+    it('draws the ring’s line in the accent for the buttons and the dropdown (MAP-465)', () => {
         const css = readFileSync(resolve(process.cwd(), 'packages/web/src/styles.css'), 'utf8');
         const rule = /\.fl-btn\.is-next-floor,\s*\.fl-select\.is-next-floor\s*\{([^}]*)\}/.exec(
             css,
@@ -138,6 +138,35 @@ describe('MAP-463, MAP-464: the way out to Next’s place is ringed on the Map',
         }
     });
 
+    it('marks nothing, floor button and exit alike, when the level holds Next back', () => {
+        /* what the level holds back is a goal of none (MAP-440, withNextGoal) */
+        const here = state({
+            position: { x: 50, y: 0, z: 70, headingDeg: 0 },
+            locationId: 'temple',
+        });
+        expect(marked(panel(over, null, here).container)).toHaveLength(0);
+        const [f1] = oneLayerMap([pin('a_1', { world: [10, 0, 10] })]).layers;
+        const [f2] = oneLayerMap([pin('egg', { world: [20, 0, 20] })], 'f2').layers;
+        guard(f1 && f2);
+        const two = { mapConfig: { ...oneLayerMap([]), layers: [f1, f2] } };
+        expect(panel(two, null).container.querySelectorAll('.is-next-floor')).toHaveLength(0);
+    });
+
+    it('says "Next" alone for an exit whose name the level does not show (MAP-463)', () => {
+        const far = state({
+            locationId: 'temple',
+            position: { x: 50, y: 0, z: 70, headingDeg: 0 },
+        });
+        const r = render(
+            underSpoilers(
+                <MapPanel {...props({ gameState: far, getSpotHint: () => null, ...over })} />,
+                scopeAt('none', { state: far, nextGoal: goal('grounds', 'egg') }),
+            ),
+        );
+        const [gate] = marked(r.container);
+        expect(gate?.querySelector('.landmark-tag')?.textContent).toBe('Next');
+    });
+
     it('marks none with the "Mark where Next is" switch off', () => {
         const r = panel(
             { ...over, mapOptions: { ...props().mapOptions, showNextMark: false } },
@@ -147,7 +176,7 @@ describe('MAP-463, MAP-464: the way out to Next’s place is ringed on the Map',
         expect(marked(r.container)).toHaveLength(0);
     });
 
-    it('marks the floor that holds Next’s pin on a place of two floors, and none switched off', () => {
+    it('marks the floor holding Next’s pin on a place of two floors, and none switched off', () => {
         const [f1] = oneLayerMap([pin('a_1', { world: [10, 0, 10] })]).layers;
         const [f2] = oneLayerMap([pin('egg', { world: [20, 0, 20] })], 'f2').layers;
         guard(f1 && f2);

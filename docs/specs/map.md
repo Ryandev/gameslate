@@ -1354,9 +1354,9 @@ Nothing is read from a game or a plugin.
   before. _(#698)_
 - **MAP-468** The name a boss's pin keeps when no live boss of its fight got one (MAP-366) is
   promised where there is room, and room is made for it: when every side of the pin is taken by
-  the ordinary labels, the name ranks with the live boss's (after a spotlit pin, before the
-  ordinary and done ones) and the labels are placed again, so an ordinary label gives way, never
-  the name. When nothing is taken the pin's side is as it was; when the map has no side at all
+  the ordinary labels, the name ranks after every live boss's label and before the ordinary
+  and done ones, and the labels are placed again, so an ordinary label gives way, never the name
+  and never a live boss's label (the name shows once, MAP-366). When nothing is taken the pin's side is as it was; when the map has no side at all
   (the edge, or markers all round) it stays unnamed, as nothing is moved for it. _(#657)_
 - **MAP-469** A route's tag where it leaves a floor says only where it goes, as every other floor
   tag does ("Up to Floor 3", "Down to Floor 1", "To Floor 2"), its accessible name the same: never

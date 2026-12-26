@@ -15,7 +15,8 @@ export type MapFloorPickerProps = {
     placeTitle: string;
     /** how the buttons are judged to fit (MAP-16); tests inject an answer */
     watchFit?: FloorsFitWatcher;
-    /** the floor that holds the pin Next names: its button, or the dropdown, takes the ring's line (MAP-461) */
+    /** the floor holding the pin Next names: its button, or the dropdown, takes the ring's line
+     * (MAP-461) */
     nextFloorId?: string | undefined;
 };
 

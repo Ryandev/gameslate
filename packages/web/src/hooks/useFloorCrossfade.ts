@@ -89,7 +89,15 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
         /* a floor left before its picture was drawn is blank: the one held for it, if it still
          * is, stays the one held (MAP-467) */
         const { outgoing: awaited, fading: wasFading } = heldNow.current;
-        const from: Held<S> = !was.ready && awaited && !wasFading ? awaited : was;
+        const held = !was.ready && awaited && !wasFading ? awaited : null;
+        /* back on the floor that was held: it is the one shown, nothing is held over it */
+        if (held && held.layer.id === now.layer.id) {
+            setOutgoing(null);
+            return;
+        }
+        const from: Held<S> = held ?? was;
+        /* from the floor held: where it lies on the new one is its own to say; the camera move
+         * (onSwitch) is for the floor just left, which is the one the view is on */
         const transition =
             now.enabled && from.place === now.place
                 ? floorTransition(from.layer, now.layer, now.viewBox)
@@ -98,7 +106,11 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
             setOutgoing(null);
             return;
         }
-        now.onSwitch(was.layer, now.layer, floorTransition(was.layer, now.layer, now.viewBox));
+        now.onSwitch(
+            was.layer,
+            now.layer,
+            from === was ? transition : floorTransition(was.layer, now.layer, now.viewBox),
+        );
         if (now.reducedMotion) {
             setOutgoing(null);
             now.onSettled(now.layer);
