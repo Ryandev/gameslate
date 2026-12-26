@@ -984,6 +984,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   thing stay one (MAP-313). Zoomed in, the words come back as there is room. _(#629, #603's review:
   on Fire Temple's phone map 2 of 10 tags opened the wrong floor; #638's review: 14 of 32 signs
   were a bare dot with a tap square of 8 to 24 px)_
+- **MAP-375** A floor sign's round mark (MAP-369) is drawn over the pins and under the player's arrow
+  and the groups' counts, at any zoom: nothing the Map draws for a floor sign covers the player or
+  a count. Where a mark and the player's arrow overlap, a tap goes to the mark (the arrow takes
+  none); where a mark and a count overlap, the count takes the tap, as it does anywhere else.
+  _(#651, #638's review: on a phone a mark hid part of Link's arrow and half of a "4")_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with

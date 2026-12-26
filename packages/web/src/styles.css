@@ -865,6 +865,9 @@ select {
 /* MAP-369: no room for either: the arrow alone in a small round mark on the way. The label is the
  * tap square, as large as the neighbours leave (up to 24 px), and drawn as nothing */
 .map-floor-anchor[data-label-side='mark'] .map-floor-label {
+    /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
+     * it never takes */
+    z-index: 4;
     left: 50%;
     top: 50%;
     margin: 0;
@@ -888,7 +891,7 @@ select {
     position: absolute;
     left: 50%;
     top: 50%;
-    z-index: 7;
+    z-index: 4;
     width: 18px;
     height: 18px;
     margin: -9px 0 0 -9px;
@@ -2087,7 +2090,7 @@ select {
 .map-cluster {
     position: absolute;
     transform: translate(-50%, -50%);
-    z-index: 4;
+    z-index: 5; /* over a floor sign's round mark (MAP-375) */
     min-width: 26px;
     height: 26px;
     padding: 0 7px;

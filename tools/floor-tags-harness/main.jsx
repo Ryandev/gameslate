@@ -93,16 +93,28 @@ const mapConfig = {
             ],
         ),
         floor('f3', 3, [15, 25], []),
-        floor('f4', 4, [25, 35], []),
+        /* three pins close together: at the opening zoom they are one count (#651) */
+        floor(
+            'f4',
+            4,
+            [25, 35],
+            [pinAt('c1', 128, 118), pinAt('c2', 134, 122), pinAt('c3', 140, 118)],
+        ),
     ],
 };
+const crowd = window.location.hash === '#crowd';
 const gameState = state({ position: null });
 const props = mapPanelProps({
     mapConfig,
     gameState,
     localNavs: new Set(['f1', 'f2', 'f3', 'f4']),
-    positionRef: { current: { x: 200, y: 10, z: 100, headingDeg: 0 } },
-    yCoord: 10,
+    /* #crowd: the player stands on 4F among its signs (#651) */
+    positionRef: {
+        current: crowd
+            ? { x: 150, y: 30, z: 128, headingDeg: 0 }
+            : { x: 200, y: 10, z: 100, headingDeg: 0 },
+    },
+    yCoord: crowd ? 30 : 10,
 });
 createRoot(document.getElementById('app')).render(
     <div className="fm-shell">
