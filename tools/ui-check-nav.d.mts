@@ -15,6 +15,7 @@ export interface TabState {
 
 export function tabFailureMessage(label: string, state: TabState): string;
 export function tabNeverEnabledMessage(label: string, state: TabState): string;
+export function tabPackNeverLoadedMessage(label: string, state: TabState): string;
 
 export function openPanel(
     page: TabPage,

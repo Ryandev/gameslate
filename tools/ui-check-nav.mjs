@@ -72,9 +72,18 @@ export function tabFailureMessage(label, state) {
 /** The same for a tab that was never live, so never clicked (DEMO-64). */
 export function tabNeverEnabledMessage(label, state) {
     const shown = state.tabs.length > 0 ? state.tabs.join(', ') : 'none';
-    const loaded = state.packPending ? 'no' : 'yes';
-    return `${label} tab never became enabled (current tab: ${state.current ?? 'none'}; tabs shown: ${shown}; pack loaded: ${loaded})`;
+    return `${label} tab never became enabled (current tab: ${state.current ?? 'none'}; tabs shown: ${shown}; pack loaded: ${state.packPending ? 'no' : 'yes'})`;
 }
+
+/** The same for a tab that was live but not clicked because its panel's pack never loaded. */
+export function tabPackNeverLoadedMessage(label, state) {
+    const shown = state.tabs.length > 0 ? state.tabs.join(', ') : 'none';
+    return `${label} tab was live but not clicked: the pack never loaded (current tab: ${state.current ?? 'none'}; tabs shown: ${shown})`;
+}
+
+/* The panels that show a "loading the pack" notice while it loads (PackPending, SHELL-30): only
+ * their tabs wait for the pack. Map and Chat need none, and a click on them is made at once. */
+const NEEDS_PACK = new Set(['inventory', 'missions', 'reference']);
 
 /* How often the page is read while waiting. */
 const TAB_POLL_MS = 200;
@@ -109,7 +118,7 @@ export async function openPanel(page, label, options = {}) {
         for (;;) {
             const state = await page.evaluate(readTabState, id);
             if (tries.clicks > 0 && state.current === id) return;
-            if (clickDue(state, tries, now() - tries.at >= retryMs))
+            if (clickDue(state, id, tries, now() - tries.at >= retryMs))
                 await clickTab(page, { label, id }, tries, { timeout: remaining(), now });
             if (now() >= deadline) throw timeoutError(timeoutMs);
             await sleep(Math.min(pollMs, remaining()));
@@ -122,9 +131,9 @@ export async function openPanel(page, label, options = {}) {
     }
 }
 
-/* the tab is live and the pack loaded, and it has not been clicked or `due` has passed since */
-const clickDue = (state, tries, due) =>
-    state.enabled && !state.packPending && (tries.clicks === 0 || due);
+/* the tab is live and, for a panel that needs it, the pack loaded, and it has not been clicked or `due` has passed since */
+const clickDue = (state, id, tries, due) =>
+    state.enabled && !(NEEDS_PACK.has(id) && state.packPending) && (tries.clicks === 0 || due);
 
 async function clickTab(page, tab, tries, { timeout, now }) {
     const { label, id } = tab;
@@ -142,8 +151,10 @@ const timeoutError = timeoutMs =>
 async function failureMessage(page, label, id, clicks) {
     try {
         const last = await page.evaluate(readTabState, id);
-        return clicks === 0 && !(last.enabled && !last.packPending)
-            ? tabNeverEnabledMessage(label, last)
+        if (clicks > 0) return tabFailureMessage(label, last);
+        if (!last.enabled) return tabNeverEnabledMessage(label, last);
+        return NEEDS_PACK.has(id) && last.packPending
+            ? tabPackNeverLoadedMessage(label, last)
             : tabFailureMessage(label, last);
     } catch {
         /* the page is gone too: the short message stands */

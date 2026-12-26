@@ -138,10 +138,28 @@ describe('openPanel', () => {
         expect((err.cause as Error).message).toMatch(/^Timeout \d+ms exceeded$/);
     });
 
-    it('SHELL-42: a pack that never loads is named in the failure', async () => {
+    it('DEMO-64: a tab that is live while the pack never loads says the pack, not the tab', async () => {
         const page = fakePage({ packAt: 1e9 });
         const err = await failure(run(page, 'Inventory', { timeoutMs: 1_000 }));
-        expect(err.message).toContain('pack loaded: no');
+        expect(err.message).toBe(
+            'Inventory tab was live but not clicked: the pack never loaded (current tab: map; tabs shown: map, inventory, reference)',
+        );
+        expect(page.clicks).toEqual([]);
+    });
+
+    it.each([
+        ['Inventory', 'inventory', true],
+        ['Missions', 'missions', true],
+        ['Ref', 'reference', true],
+        ['Map', 'map', false],
+        ['Chat', 'chat', false],
+    ])('DEMO-64: %s waits for the pack: %s', async (label, id, needsPack) => {
+        const page = fakePage({ id, packAt: 8_000, otherTabs: [id] });
+        await run(page, label);
+        expect(page.clicks).toHaveLength(1);
+        /* the panels that show a pending notice wait for the pack; a tab that needs none is
+         * clicked as soon as it is live */
+        expect(page.clicks[0]?.at !== undefined && page.clicks[0].at >= 8_000).toBe(needsPack);
     });
 
     it('SHELL-42: the wait is for the clicked tab, current (its id is in what is read)', async () => {
@@ -193,9 +211,16 @@ describe('openPanel', () => {
         expect(seen[0]).toBeGreaterThan(0);
     });
 
-    it('SHELL-42: with no clock given it reads real monotonic time and really waits', async () => {
+    it('SHELL-42: with no clock or sleep given, a tab live after 40 real ms is waited for and clicked once', async () => {
         const page = fakePage({ opensAfter: 0 });
+        const born = Date.now();
+        const read = page.evaluate.bind(page);
+        page.evaluate = async (fn: unknown, id: string) => ({
+            ...(await read(fn, id)),
+            enabled: Date.now() - born >= 40,
+        });
         await openPanel(page, 'Inventory', { timeoutMs: 2_000, pollMs: 5 });
         expect(page.clicks).toHaveLength(1);
+        expect(Date.now() - born).toBeGreaterThanOrEqual(40);
     });
 });
