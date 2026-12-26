@@ -20,3 +20,7 @@ every `origin` ref without checking anything out, and prints when it last fetche
   remote ref doesn't count against it.
 - **SPECID-04** Every run says how many remote refs it read and when `git fetch` last ran, so
   stale refs show.
+- **SPECID-05** The tool reads hundreds of `origin` refs without overflowing a buffer: refs whose
+  `docs/specs` is the same tree are read once and share the result (each still counts as a ref and
+  is named in a clash), and the rest are read in small batches, so a clone with 400 refs
+  gives the same answer as one with 3.
