@@ -353,6 +353,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
     learnt) and `sequence` (the motion before the press, written for facing right).
 - **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
   0.37.0 entry): name only sections that have something to show, in the order a player needs them.
+  - **The same tabs, words and order in every manual:** Story, Characters, Controls, On screen, then
+    what the player collects in the game's own words (Relics, Songs), Enemies, and last the pages only this
+    game has. Leave out one with nothing to show, never rename or move it. A test in the plugin holds the
+    order. Why: three manuals matched only because they were built side by side (2026-12-26).
   - Look at a new player's save first: one relic in a grid looked broken where 27 looked fine.
     Look again after each new gate: holding back one name left a page of eleven "?" cards.
   - Set it beside the last game's manual, page by page, and look over maps built by the last release.

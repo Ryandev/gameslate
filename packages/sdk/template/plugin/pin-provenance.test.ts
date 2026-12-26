@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -8,7 +9,8 @@ import { z } from 'zod';
  * came from: the game's README names the full 40-hex sha1 on a line that also says
  * `drive sha1` (`gameslate drive sha1 <rom|disc.cue>`) or `run.json` (a run's `dataTrackSha1`),
  * as in "US 1.1 ROM (sha1 09f0d105…7b7a, from `gameslate drive sha1` on the ROM, 2026-12-13)".
- * The README is the one whose frontmatter `gameId` is the game's. Why: on 2026-12-13 a plugin
+ * The README is the one in the game's folder: its `support.json` names the game, or the README's own
+ * frontmatter does where the record hasn't moved there yet. Why: on 2026-12-13 a plugin
  * release pinned disc sha1s no one could trace to an image, so nothing said they were the discs
  * its addresses had been checked on.
  */
@@ -51,9 +53,10 @@ export function untracedPins(
     );
 }
 
+const SupportFileSchema = z.object({ gameId: z.string() });
+
 /* plugin/<game>/README.md, and plugin/README.md in a plugin of one game */
-function gameReadmes(): Array<{ gameId: string; text: string }> {
-    const plugin = import.meta.dirname;
+function gameReadmes(plugin: string): Array<{ gameId: string; text: string }> {
     const folders = fs
         .readdirSync(plugin, { withFileTypes: true })
         .filter(d => d.isDirectory())
@@ -62,7 +65,10 @@ function gameReadmes(): Array<{ gameId: string; text: string }> {
         .filter(p => fs.existsSync(p))
         .flatMap(p => {
             const text = fs.readFileSync(p, 'utf8');
-            const gameId = /^---\n[\s\S]*?^gameId: *(\S+)/m.exec(text)?.[1];
+            const support = path.join(path.dirname(p), 'support.json');
+            const gameId = fs.existsSync(support)
+                ? SupportFileSchema.parse(JSON.parse(fs.readFileSync(support, 'utf8'))).gameId
+                : /^---\n[\s\S]*?^gameId: *(\S+)/m.exec(text)?.[1];
             return gameId === undefined ? [] : [{ gameId, text }];
         });
 }
@@ -120,10 +126,27 @@ describe('image pin provenance', () => {
         expect(untracedPins(manifest, [])).toEqual([]);
     });
 
+    it('finds a game by its support.json, or by its README where the record is still there', () => {
+        const plugin = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-provenance-'));
+        try {
+            const write = (game: string, file: string, text: string) => {
+                fs.mkdirSync(path.join(plugin, game), { recursive: true });
+                fs.writeFileSync(path.join(plugin, game, file), text);
+            };
+            write('moved', 'README.md', '# Moved');
+            write('moved', 'support.json', JSON.stringify({ gameId: 'g1' }));
+            write('older', 'README.md', '---\ngameId: g2\n---\n');
+            write('neither', 'README.md', '# Notes');
+            expect(gameReadmes(plugin).map(r => r.gameId)).toEqual(['g1', 'g2']);
+        } finally {
+            fs.rmSync(plugin, { recursive: true });
+        }
+    });
+
     it("every image this plugin pins is traced in its game's README", () => {
         const manifest = ManifestSchema.parse(
             JSON.parse(fs.readFileSync(new URL('./manifest.json', import.meta.url), 'utf8')),
         );
-        expect(untracedPins(manifest, gameReadmes())).toEqual([]);
+        expect(untracedPins(manifest, gameReadmes(import.meta.dirname))).toEqual([]);
     });
 });

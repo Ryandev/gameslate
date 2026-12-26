@@ -29,6 +29,15 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
 - **Read a port's own list of loaded files, not its command line** (Doom, 2026-12-23).
 - **`gs-game headless --under` with its own save and home folders;** compare the player's files
   before and after.
+- **Run a port's official Linux build on the dev machine before asking for the gaming PC.** Start
+  `Xvfb :97 -screen 0 1280x960x24 -fbdir <folder>`, then the unpacked program with that `DISPLAY`,
+  `LIBGL_ALWAYS_SOFTWARE=1`, `SDL_AUDIODRIVER=dummy`, and a `HOME` and `SHIP_HOME` of its own. A library it
+  lacks can be unpacked beside it (`apt-get download`, `dpkg-deb -x`), with no root. The screen is the XWD
+  file in `<folder>`. Reach a place with the port's boot-to-warp setting, and hold the numbers against its
+  Save Editor. Stop both by the ids you started. Why: 2 Ship 5.0.1 was seen in step this way in minutes
+  (2026-12-26).
+- **Look at the port's newest release before a launch,** not only the one you support, and at how many
+  download it: 2 Ship 5.0.1 had been out four months, unread (2026-12-26).
 - **An enemy's full health may be the port's own note, not the actor's** (Ship of Harkinian and 2 Ship
   keep `ActorMaximumHealth` in an object extension for their health bars). Ship of Harkinian has none
   for a boss, whose code sets the number, and King Dodongo keeps his own count of what's left. The note

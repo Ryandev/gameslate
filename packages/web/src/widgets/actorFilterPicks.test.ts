@@ -96,3 +96,33 @@ describe('the filter buttons are touch-sized and picked in the selection colours
         expect(picked).not.toMatch(/var\(--ink\)|var\(--surface\)/);
     });
 });
+
+describe('a choice that stands for several places (QUEST-99)', () => {
+    const MANY: ActorFilter[] = [
+        {
+            id: 'area',
+            label: 'Area',
+            startsOnHere: true,
+            choices: [{ id: 'tower', label: 'Tower', locationIds: ['tower', 'tower_top'] }],
+        },
+    ];
+    const at = (locationId: string) =>
+        heldChoices(MANY, {}, { level: 'all' }, state({ locationId, flags: {} }));
+
+    it('QUEST-99: the list opens on the choice when the player is in any of its places', () => {
+        expect(at('tower')).toEqual({ area: 'tower' });
+        expect(at('tower_top')).toEqual({ area: 'tower' });
+        expect(at('moat')).toEqual({});
+    });
+
+    it('QUEST-99: Ref draws it among the places, before the other kinds', () => {
+        const kind: ActorFilter = { id: 'kind', label: 'Kind', choices: [{ id: 'b', label: 'B' }] };
+        const noStart: ActorFilter = {
+            id: 'area',
+            label: 'Area',
+            choices: [{ id: 'tower', label: 'Tower', locationIds: ['tower'] }],
+        };
+        const all = [{ filters: { kind: ['b'], area: ['tower'] } }];
+        expect(drawnFilters([kind, noStart], all).map(f => f.id)).toEqual(['area', 'kind']);
+    });
+});
