@@ -197,6 +197,7 @@ const ASKING: readonly Asking[] = [
                 onShowChat={noop}
                 askCompanion={() => Promise.resolve()}
                 hideFound={false}
+                nav={{ onOpenList: () => undefined, canOpenList: () => false, onBack: undefined }}
                 onClose={noop}
                 catalogue={packData().catalogue}
                 guide={stubGuide()}
