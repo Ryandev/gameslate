@@ -9,7 +9,7 @@ import {
 } from './support-features-schema.js';
 import { flagsFromStates, statesFromFlags } from './support-legacy.js';
 import { supportFacts, SupportVerificationSchema } from './support-shape.js';
-import { NAME_MAX_CHARS, REASON_MAX_CHARS, textField } from './support-text.js';
+import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS, textField } from './support-text.js';
 
 export { FeatureSchema, MIN_REASON_WORDS, type Feature } from './support-features-schema.js';
 
@@ -198,7 +198,7 @@ const record = () => {
             tested: TestedSchema.optional(),
             pictures: PicturesSchema.default([]),
             /** why each `na` is so, by the feature's id */
-            notInGameReasons: z.record(z.string(), textField(REASON_MAX_CHARS)).default({}),
+            notInGameReasons: z.record(z.string(), playerText(REASON_MAX_CHARS)).default({}),
             /** absent: nobody has played it through, and the stars stop at 4.5 */
             playthrough: PlaythroughSchema.optional(),
         })

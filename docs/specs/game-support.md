@@ -105,3 +105,6 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   for a note: it writes that `partial` with an empty `note`, moves the README as for any game, and
   lists the id ("<game>: items.carried") as to be filled in, at the end of the run. The check still
   refuses the record until the note is written (SUPPORT-24).
+- **SUPPORT-27** A `note`, a `seen` and a reason in `notInGameReasons` are read by players on the
+  website, so the check refuses one that names a file (`support-file.test.ts`, `map.json`), a spec
+  id (`SUPPORT-24`) or a working word (`headless`, `fixture`, `vitest`, `harness`), and says which.
