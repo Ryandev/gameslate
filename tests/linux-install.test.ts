@@ -130,6 +130,37 @@ function fakeNodeTarball(base: string, other = ''): Buffer {
     return read(base, NODE_FILE);
 }
 
+/* the Linux entry and its signature, as the release tools make them, which a test's changes alter */
+function linuxFiles(
+    version: string,
+    tarballBytes: Buffer,
+    tamper: Tamper,
+): Array<[string, Buffer]> {
+    if (tamper.noLinuxEntry === true) return [];
+    const made = {
+        format: 1,
+        product: 'gameslate-linux',
+        version,
+        serial: tamper.statementSerial ?? 1,
+        tarball: {
+            name: `gameslate-${version}.tar.gz`,
+            url: `https://github.com/Ryandev/gameslate/releases/download/v${version}/gameslate-${version}.tar.gz`,
+            size: tarballBytes.length,
+            sha256: sha256(tarballBytes),
+        },
+        notes: 'notes',
+    };
+    const entry = Buffer.from(JSON.stringify((tamper.linuxEntry ?? (e => e))(made)));
+    const signer = tamper.linuxSignedBy ?? tamper.manifestSignedBy!;
+    return [
+        ['linux-manifest.json', entry],
+        [
+            'linux-manifest.json.sig',
+            Buffer.from(signFile(tamper.linuxKind ?? 'linuxManifest', entry, signer)),
+        ],
+    ];
+}
+
 function build(version: string, changes: Tamper = {}): Built {
     /* what a faithful release has, which a test's changes replace */
     const tamper: Tamper = {
@@ -196,23 +227,6 @@ function build(version: string, changes: Tamper = {}): Built {
         env: { ...process.env, COPYFILE_DISABLE: '1' },
     });
     const tarballBytes = read(tarball);
-    const linuxEntry = Buffer.from(
-        JSON.stringify(
-            (tamper.linuxEntry ?? (e => e))({
-                format: 1,
-                product: 'gameslate-linux',
-                version,
-                serial: tamper.statementSerial ?? 1,
-                tarball: {
-                    name: `gameslate-${version}.tar.gz`,
-                    url: `https://github.com/Ryandev/gameslate/releases/download/v${version}/gameslate-${version}.tar.gz`,
-                    size: tarballBytes.length,
-                    sha256: sha256(tarballBytes),
-                },
-                notes: 'notes',
-            }),
-        ),
-    );
     const downloads = new Map<string, Buffer>([
         [`gameslate-${version}.tar.gz`, tarballBytes],
         [
@@ -232,19 +246,9 @@ function build(version: string, changes: Tamper = {}): Built {
             Buffer.from(signFile('statement', statement, tamper.statementSignedBy!)),
         ],
     ]);
-    if (tamper.noLinuxEntry !== true) {
-        downloads.set('linux-manifest.json', linuxEntry);
-        downloads.set(
-            'linux-manifest.json.sig',
-            Buffer.from(
-                signFile(
-                    tamper.linuxKind ?? 'linuxManifest',
-                    linuxEntry,
-                    tamper.linuxSignedBy ?? tamper.manifestSignedBy!,
-                ),
-            ),
-        );
-    }
+    linuxFiles(version, tarballBytes, tamper).forEach(([name, bytes]) => {
+        downloads.set(name, bytes);
+    });
 
     /* Node: a script that says its version and runs this test's own Node. One tarball per test, so
      * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
