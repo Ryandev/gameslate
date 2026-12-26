@@ -75,3 +75,41 @@ describe('MAP-07: the nearest pin takes a tap', () => {
         expect(clicked).not.toHaveBeenCalled();
     });
 });
+
+describe('MAP-385: a stepped-back boss pin takes no tap', () => {
+    const fought = (layer: HTMLElement, cx: number, cy: number, by: string) => {
+        const pin = pinAt(layer, cx, cy);
+        pin.dataset.foughtBy = by;
+        return pin;
+    };
+    const live = (layer: HTMLElement, cx: number, cy: number, id: string) => {
+        const pin = pinAt(layer, cx, cy);
+        pin.dataset.actorId = id;
+        return pin;
+    };
+
+    it('MAP-385: a tap on the stepped-back pin goes to its live boss, wherever it stands', () => {
+        const layer = document.createElement('div');
+        const pin = fought(layer, 100, 100, 'boss-1');
+        const boss = live(layer, 190, 100, 'boss-1');
+        expect(nearestPin(pin, 101, 100)).toBe(boss);
+    });
+
+    it('MAP-385: a tap on the live boss stays with it, though the pin is nearer or as near', () => {
+        const layer = document.createElement('div');
+        const boss = live(layer, 100, 100, 'boss-1');
+        fought(layer, 100, 100, 'boss-1');
+        expect(nearestPin(boss, 100, 100)).toBe(boss);
+        const other = document.createElement('div');
+        const b2 = live(other, 100, 100, 'boss-2');
+        fought(other, 112, 100, 'boss-2');
+        expect(nearestPin(b2, 110, 100)).toBe(b2);
+    });
+
+    it('MAP-385: a pin whose boss is not among the drawn ones is tapped as any pin', () => {
+        const layer = document.createElement('div');
+        const pin = fought(layer, 100, 100, 'gone');
+        live(layer, 190, 100, 'boss-1');
+        expect(nearestPin(pin, 101, 100)).toBe(pin);
+    });
+});

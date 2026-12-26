@@ -294,3 +294,62 @@ describe('MAP-374: a live boss is drawn at the boss pin’s size and keeps its n
         expect(drawn(held, '').nameShown).toBe(false);
     });
 });
+
+describe('MAP-385: a tap on a boss in its fight opens the live boss', () => {
+    const tap = (el: Element | null) =>
+        el?.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, detail: 1, clientX: 5, clientY: 5 }),
+        );
+    const drawn = (enemies: PlacedActor[]) => {
+        const opened: Array<{ id: string; kind: string | undefined }> = [];
+        const m = render(
+            <MapMarkers
+                view={view}
+                npcs={[]}
+                enemies={enemies}
+                partners={[]}
+                landmarks={[{ ...bossPin, world: [10, 0, 10] }]}
+                notes={[]}
+                noteDraft={null}
+                art={localPinArt(
+                    {
+                        gameId: 'g',
+                        localActors: undefined,
+                        localIcons: undefined,
+                        localImageExt: 'webp',
+                        pinRules: [],
+                        activeObjectives: [],
+                    },
+                    null,
+                )}
+                categories={categories}
+                isSpotlit={() => false}
+                doneState={() => ({ done: false, auto: false, manual: false })}
+                onOpen={lm => opened.push({ id: lm.id, kind: lm.kind })}
+                playerPinRef={{ current: null }}
+                grouping={null}
+                unseen={new Set()}
+                placeNames={false}
+            />,
+        ).container;
+        return { m, opened };
+    };
+
+    it('MAP-385: the tap on the stepped-back pin opens the live boss, as a tap on the boss does', () => {
+        const { m, opened } = drawn([live({ id: 'e1', x: 10, z: 10 })]);
+        const pinEl = m.querySelector('.map-landmark.is-boss-fought');
+        expect(pinEl).not.toBeNull();
+        tap(pinEl);
+        tap(m.querySelector('[data-actor-id="e1"]'));
+        expect(opened).toEqual([
+            { id: 'e1', kind: 'enemy' },
+            { id: 'e1', kind: 'enemy' },
+        ]);
+    });
+
+    it('MAP-385: with the boss gone the pin is tapped as before', () => {
+        const { m, opened } = drawn([]);
+        tap(m.querySelector('.map-landmark'));
+        expect(opened).toEqual([{ id: 'slogra', kind: undefined }]);
+    });
+});

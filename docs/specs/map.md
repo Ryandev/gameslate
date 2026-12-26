@@ -1047,3 +1047,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+- **MAP-385** While a boss's pin has stepped back for a live boss (MAP-366), a tap on it, or a tap
+  nearer to it than to the live boss, opens the live boss's card (its facts, picture and health,
+  as any live enemy's), not the place's card of the pin: the stepped-back pin takes no tap, for the
+  live boss is the thing standing there. With the boss gone the pin takes taps as before.
+  _(#568 item 9: Queen Gohma, Goht and Odolwa opened "tap Mark as done once beaten")_
