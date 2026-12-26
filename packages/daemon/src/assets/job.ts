@@ -183,7 +183,8 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
         /* a build beside a running game takes half the thread's time: Node sets no priority for
          * one thread, so it rests as long as each part took, in rests of a few seconds (MAP-322) */
         const hurried = () => run.hooks.isHurried?.() === true;
-        const restFor = hurried() ? 0 : nextRest(queue.length, monotonicMs() - began);
+        const quit = hurried();
+        const restFor = quit ? 0 : nextRest(queue.length, monotonicMs() - began);
         if (restFor > 0) run.hooks.onEvent({ kind: 'resting' });
         await rest(restFor, () => run.hooks.isCancelled() || hurried());
     }

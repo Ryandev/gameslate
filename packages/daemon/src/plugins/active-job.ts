@@ -11,5 +11,4 @@ export interface ActiveJob {
     enteredPlace?: string | null;
     /** the game quit before the worker started: it starts as an ordinary build (MAP-481) */
     hurried?: boolean;
-    /* tellGameStopped reads and writes it with `status` (job-priority.ts) */
 }

@@ -99,6 +99,7 @@ describe('the rests between the parts of a build (drain)', () => {
 
     /* one part per entry, each taking that long of the fake clock */
     async function partsTaking(tooks: number[], gentle = true, isHurried?: () => boolean) {
+        const events: Array<{ kind: string; at: number }> = [];
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-rest-'));
         try {
             const input = path.join(dir, 'input.bin');
@@ -135,7 +136,7 @@ describe('the rests between the parts of a build (drain)', () => {
                     gentle,
                 },
                 {
-                    onEvent: () => undefined,
+                    onEvent: e => events.push({ kind: e.kind, at: performance.now() }),
                     isCancelled: () => false,
                     isHurried,
                     log: () => undefined,
@@ -144,7 +145,7 @@ describe('the rests between the parts of a build (drain)', () => {
             );
             await vi.runAllTimersAsync();
             await job;
-            return { starts, endedAt: performance.now() };
+            return { starts, events, endedAt: performance.now() };
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
@@ -172,9 +173,12 @@ describe('the rests between the parts of a build (drain)', () => {
         const quitAt = 180_000 + 2_000;
         let quit = false;
         setTimeout(() => (quit = true), quitAt);
-        const { starts } = await partsTaking([180_000, 40, 40], true, () => quit);
+        const { starts, events } = await partsTaking([180_000, 40, 40], true, () => quit);
         const first = starts[0] ?? NaN;
         const rel = starts.map(t => t - first);
+        /* nothing says it is resting after the quit: the bar reads as an ordinary build */
+        expect(events.filter(e => e.kind === 'resting' && e.at - first > quitAt)).toEqual([]);
+        expect(events.some(e => e.kind === 'resting')).toBe(true);
         expect(rel[1]).toBeGreaterThanOrEqual(quitAt);
         expect(rel[1]).toBeLessThanOrEqual(quitAt + 100);
         /* the owed rests are dropped: the third part follows the second at once */

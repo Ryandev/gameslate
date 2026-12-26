@@ -1,3 +1,4 @@
+import { builderCount } from '../assets/builder-worker.js';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -551,5 +552,8 @@ describe('the game a gentle build is for quitting', () => {
         await settle();
         await settle();
         expect(specs[0]?.gentle).toBeFalsy();
+        /* every builder thread, and the cog reads an ordinary build */
+        expect(builderCount(specs[0]?.gentle === true)).toBe(builderCount(false));
+        expect(control.currentJob()?.gentle).toBe(false);
     });
 });

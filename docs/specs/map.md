@@ -1359,7 +1359,8 @@ Nothing is read from a game or a plugin.
   under way ends within a tenth of a second and no later part is followed by one, whatever was
   still owed (MAP-322). The part being built finishes, and the notification bar and the cog read as
   for an ordinary build ("Building maps: N of M", MAP-320). Only that game's quit does this:
-  another game's quit, a build that is not gentle, or one that has ended is left as it is.
+  another game's quit, a build that is not gentle, or one that has ended is left as it is. A
+  build already running keeps its one builder thread after the quit: only its rests stop.
   _(#594, the maintainer on 2026-12-25: the build stayed slow after the game closed)_
 - **MAP-481** A gentle build whose game quits before its worker has started (the downloads are
   still being fetched) starts as an ordinary one: every builder thread, and no rests. _(#594)_
