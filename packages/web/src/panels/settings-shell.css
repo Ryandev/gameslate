@@ -236,3 +236,124 @@ html.settings-popup-open .settings-page {
 .settings-own .ai-meter {
     background: var(--app-bg);
 }
+
+/* the home list (SETTINGS-167 to 171) */
+.settings-head {
+    padding: 16px;
+    border-radius: var(--radius-lg);
+    border-top: 6px solid var(--brand-red);
+    background: #f2f2f2;
+    color: #141414;
+}
+.settings-head-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+}
+.settings-head-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #1f8a4c;
+}
+.settings-head-sub {
+    margin: 4px 0 14px;
+    font-size: 17px;
+    color: #3a3a3a;
+}
+.settings-lead {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+.settings-group,
+.settings-needs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.settings-group-title {
+    margin: 8px 4px 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+.settings-group.is-danger .settings-group-title {
+    color: var(--danger-text);
+}
+.settings-group.is-danger .settings-list {
+    border-color: var(--brand-red);
+}
+.settings-row-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--danger-text);
+}
+.settings-row-title {
+    flex: 1;
+}
+.settings-chevron {
+    display: inline-flex;
+    flex: none;
+    color: var(--muted);
+}
+.settings-dot {
+    color: var(--waiting);
+}
+.settings-needs-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 2px solid var(--waiting);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+}
+.settings-need {
+    display: flex;
+    align-items: stretch;
+}
+.settings-need + .settings-need {
+    border-top: 1px solid var(--border);
+}
+.settings-need-open {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 56px;
+    padding: 8px 16px;
+    color: var(--ink);
+    text-decoration: none;
+}
+.settings-need-title {
+    font-weight: 600;
+}
+.settings-need-why {
+    color: var(--muted);
+    font-size: 15px;
+}
+.settings-need-dismiss {
+    min-width: 56px;
+    min-height: 56px;
+    border: 0;
+    border-left: 1px solid var(--border);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+}
+.settings-need-open:focus-visible,
+.settings-need-dismiss:focus-visible {
+    outline: 2px solid var(--ink-strong);
+    outline-offset: -2px;
+}
+.settings-need-note {
+    margin: 0 4px;
+    color: var(--muted);
+    font-size: 15px;
+}

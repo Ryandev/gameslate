@@ -1081,10 +1081,11 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-156** Settings is one column on every screen, the phone's layout: on a tablet the
   page is no wider than a phone's column. The cog stays on the right, apart from the centred
   tabs (SHELL-01 to 06, unchanged).
-- **SETTINGS-157** Settings opens at a list of its pages, one row each, in the order Connection,
-  Plugins, Share with another device, This screen, Spoilers, Chat AI, How to read GameSlate,
-  Updates (the tester's build only, UPDATES-08), About, Uninstall GameSlate. A row says a state
-  in a word beside the title (Connected, Offline, Awake, Limit needed). A page is shown alone,
+- **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
+  device (This screen, Spoilers, Chat AI), Your PC (Connection, Plugins, Share with another
+  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, About)
+  and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
+  title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
   There is no back button. The page the shell asks for (a stopped line's Details: About, REPORTS-25;
   a pause's link: Plugins, SETTINGS-115) opens at once, again on a second ask. Every control the
@@ -1119,3 +1120,25 @@ no sub-pages" (`docs/game-skins.md`).
   high and wide.
 - **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
   "●" and its word.
+- **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
+  title, or "No game playing"), how many devices are connected, and the page's one lead action,
+  "Add a phone or tablet", solid red, which opens Share with another device.
+- **SETTINGS-168** Under the header card, "Needs you" lists only what the app knows waits on the
+  player now: a plugin update that wants a new permission ("Review the <plugin> update", "It wants
+  to read something new"), and the plugin updates that are ready to install ("Install <n>
+  updates"). An update that cannot be installed yet is never listed. Each item is one tap from its
+  fix (the Plugins page) and has a dismiss (x, at least 44 px). Dismissing removes the item, and
+  the amber dot on the row that leads there, on this device, after a reload too; it returns only
+  for something new (another version, another set). With nothing waiting nothing is drawn: no
+  heading, no empty box and no dot. Amber (`--waiting`) is used for nothing else.
+- **SETTINGS-169** Each row of the list has an icon, its title and, at the right, its value and a
+  chevron; the rows of a group share one card, and the Danger zone's card and heading are red.
+- **SETTINGS-170** A row's value is the live state of what it opens: Connection says Connected,
+  Connecting or Offline; Plugins the number installed; Share with another device the number of
+  devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
+  "Limit needed" when it needs one; Updates its state; About the version. A value that is not
+  known is left out, never made up.
+- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold.
+- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up: a number on the
+  cog, Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
+  and Factory reset rows and their pages. Each waits on its own security review or ticket._

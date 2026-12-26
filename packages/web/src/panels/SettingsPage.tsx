@@ -6,6 +6,7 @@ import {
     type ReactNode,
     type RefObject,
 } from 'react';
+import type { SpoilerLevel } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
@@ -23,6 +24,9 @@ import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
 import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
 import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
+import { SettingsHome, type HomeRow } from './SettingsHome.js';
+import { CORE_VERSION } from '../connection/version.js';
+import { needsOf } from '../settings/settings-needs.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
@@ -60,6 +64,13 @@ const consentOf = (p: SettingsPageProps) => ({
     focusSeq: p.pluginFocus?.seq,
 });
 
+/* the word beside Spoilers (SETTINGS-170): short, since the page has the long sentence */
+const SPOILER_WORD: Record<SpoilerLevel, string> = {
+    found: 'Only found',
+    left: 'What’s left',
+    all: 'Everything',
+};
+
 const CONN_BADGE: Record<ConnStatus, string> = {
     live: 'Connected',
     connecting: 'Connecting',
@@ -82,10 +93,7 @@ function useShare() {
 
 /** A page's row in the home list and what it opens: a word beside the title, with a mark when it
  * is a state (SETTINGS-165). */
-interface Row {
-    title: string;
-    badge?: string;
-    isState?: boolean;
+interface Row extends HomeRow {
     body: ReactNode;
 }
 
@@ -179,29 +187,13 @@ export function SettingsPage(props: SettingsPageProps) {
                     <div className="settings-card-body">{row.body}</div>
                 </section>
             ) : (
-                <ul className="settings-list">
-                    {[...rows].map(([id, r]) => (
-                        <li key={id}>
-                            <a
-                                className="settings-row"
-                                data-page={id}
-                                href={hashOfPlace(id)}
-                                onClick={e => {
-                                    e.preventDefault();
-                                    go(id);
-                                }}
-                            >
-                                <span className="settings-row-title">{r.title}</span>
-                                {r.badge && (
-                                    <span className="settings-state">
-                                        {r.isState && <span aria-hidden="true">● </span>}
-                                        {r.badge}
-                                    </span>
-                                )}
-                            </a>
-                        </li>
-                    ))}
-                </ul>
+                <SettingsHome
+                    rows={rows}
+                    playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
+                    devices={props.connStatus === 'live' ? props.connectedClients : 0}
+                    needs={needsOf(props.plugins.data?.plugins)}
+                    onGo={go}
+                />
             )}
         </div>
     );
@@ -267,6 +259,7 @@ function firstRows(
         },
         share: {
             title: 'Share with another device',
+            badge: props.connStatus === 'live' ? String(props.connectedClients) : undefined,
             body: (
                 <ShareSection
                     {...share}
@@ -282,7 +275,11 @@ function firstRows(
             isState: true,
             body: <ScreenSection {...props} />,
         },
-        spoilers: { title: 'Spoilers', body: <SpoilerSection {...props.spoilers} /> },
+        spoilers: {
+            title: 'Spoilers',
+            badge: SPOILER_WORD[props.spoilers.level],
+            body: <SpoilerSection {...props.spoilers} />,
+        },
     };
 }
 
@@ -298,6 +295,7 @@ function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'about' |
         reading: { title: 'How to read GameSlate', body: <ReadingKeySection /> },
         about: {
             title: 'About',
+            badge: CORE_VERSION,
             body: (
                 <AboutSection
                     plugins={props.plugins.data?.plugins}

@@ -7,6 +7,7 @@ import type { PluginsApi } from '../hooks/usePlugins.js';
 import { pairingApi } from '../testing/pairing.js';
 import { render, spokenText } from '../testing/render.js';
 import { hashOfPlace, SETTINGS_PAGES } from '../settings/settings-route.js';
+import { CORE_VERSION } from '../connection/version.js';
 import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 
 const plugins: PluginsApi = {
@@ -60,6 +61,55 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
     };
 }
 
+/* a plugin the PC lists with an update waiting on the player (SETTINGS-168) */
+function pluginWith(id: string, name: string, update: object | null, extra: object = {}) {
+    return {
+        id,
+        name,
+        version: '1.0.0',
+        untested: false,
+        updateNotices: [],
+        notices: false,
+        author: null,
+        games: [],
+        installed: {
+            url: `https://example.test/${id}`,
+            updates: true,
+            autoUpdate: false,
+            previous: null,
+            update,
+            checkError: null,
+            index: null,
+            ...extra,
+        },
+    };
+}
+const waiting = (version: string, wants: string[] = []) => ({
+    version,
+    sha256: 'a'.repeat(64),
+    wants,
+    automatic: false,
+    waitingForGame: false,
+});
+function withPlugins(list: object[]): PluginsApi {
+    return {
+        ...plugins,
+        data: {
+            plugins: list,
+            job: null,
+            hidden: [],
+            known: [],
+            refused: [],
+            installError: null,
+            foldersError: null,
+            reading: [],
+            blocks: { problem: null, games: [], folders: [] },
+        } as never,
+    };
+}
+const needs = (r: ReturnType<typeof render>) =>
+    [...r.container.querySelectorAll('.settings-need')].map(n => n.textContent ?? '');
+
 /** What leaving Settings does to the page and the address (the shell strips the address). */
 function leave(r: { unmount: () => void }) {
     r.unmount();
@@ -108,6 +158,9 @@ const heads = (r: ReturnType<typeof render>) =>
         a.querySelector('.settings-state')?.textContent ?? null,
     ]);
 
+/** One row's [title, word] by its title. */
+const headOf = (r: ReturnType<typeof render>, title: string) => heads(r).find(h => h[0] === title);
+
 /** The home list's row for a page, found by the start of its title. */
 const row = (r: ReturnType<typeof render>, title: string | RegExp) =>
     [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-row')].find(a =>
@@ -151,6 +204,109 @@ describe('SettingsPage', () => {
         return r;
     }
 
+    describe('the home list (SETTINGS-167 to 170)', () => {
+        const review = pluginWith('a', 'Example Quest', waiting('1.1.0', ['read the disc']));
+        const ready1 = pluginWith('b', 'Other', waiting('2.0.0'));
+        const ready2 = pluginWith('c', 'Third', waiting('3.0.0'));
+        const auto = pluginWith('d', 'Auto', { ...waiting('9.0.0'), automatic: true });
+        const blocked = pluginWith('e', 'Blocked', null, {
+            index: {
+                version: '5.0.0',
+                sha256: 'b'.repeat(64),
+                wants: [],
+                blocked: 'needs a newer sdk',
+            },
+        });
+
+        it('SETTINGS-167: a header card says what is playing and the devices connected, with the one lead action', () => {
+            const r = settings({ connectedClients: 2 });
+            const head = r.container.querySelector('.settings-head');
+            expect(head?.textContent).toContain('Playing Doom');
+            expect(head?.textContent).toContain('2 devices connected');
+            const lead = head?.querySelector<HTMLButtonElement>('.settings-lead');
+            expect(lead?.textContent).toBe('Add a phone or tablet');
+            expect(lead?.classList.contains('settings-btn-next')).toBe(true);
+            r.click(lead ?? undefined);
+            expect(shown(r)).toBe('Share with another device');
+        });
+
+        it('SETTINGS-167: no game running says so', () => {
+            const r = settings({ isGameRunning: false, connectedClients: 1 });
+            expect(r.container.querySelector('.settings-head')?.textContent).toContain(
+                'No game playing',
+            );
+            expect(r.container.querySelector('.settings-head')?.textContent).toContain(
+                '1 device connected',
+            );
+        });
+
+        it('SETTINGS-168: Needs you lists a review for an update that wants a permission and one Install for the rest, never one that cannot install or installs itself', () => {
+            const r = settings({ plugins: withPlugins([review, ready1, ready2, auto, blocked]) });
+            expect(needs(r)).toEqual([
+                expect.stringContaining('Review the Example Quest update'),
+                expect.stringContaining('Install 2 updates'),
+            ]);
+            expect(needs(r)[0]).toContain('It wants to read something new');
+            expect(needs(r)[1]).toContain('Ready when you are');
+        });
+
+        it('SETTINGS-168: with nothing waiting there is no heading, no box and no dot', () => {
+            const r = settings({ plugins: withPlugins([auto, blocked]) });
+            expect(r.container.querySelector('.settings-needs')).toBeNull();
+            expect(r.container.textContent).not.toContain('Needs you');
+            expect(r.container.querySelector('.settings-dot')).toBeNull();
+            expect(needs(settings())).toEqual([]);
+        });
+
+        it('SETTINGS-168: an item is one tap from its fix, and the Plugins row has an amber dot with a word', () => {
+            const r = settings({ plugins: withPlugins([ready1]) });
+            expect(row(r, 'Plugins')?.querySelector('.settings-dot')?.textContent).toContain(
+                'Needs you',
+            );
+            /* the link opens the Plugins page (its card is drawn from richer data than these fakes) */
+            expect(r.container.querySelector('.settings-need-open')?.getAttribute('href')).toBe(
+                '#settings/plugins',
+            );
+        });
+
+        it('SETTINGS-168: dismissing clears the item and the dot, survives a reload, and returns for something new', () => {
+            const r = settings({ plugins: withPlugins([ready1]) });
+            r.click(r.container.querySelector<HTMLElement>('.settings-need-dismiss') ?? undefined);
+            expect(needs(r)).toEqual([]);
+            expect(r.container.querySelector('.settings-dot')).toBeNull();
+            expect(r.container.textContent).not.toContain('Needs you');
+            leave(r);
+            expect(needs(settings({ plugins: withPlugins([ready1]) }))).toEqual([]);
+            expect(needs(settings({ plugins: withPlugins([ready1, ready2]) }))).toHaveLength(1);
+        });
+
+        it('SETTINGS-170: values are the live state, and an unknown one is left out', () => {
+            const r = settings({ plugins: withPlugins([review, ready1]), connectedClients: 3 });
+            expect(headOf(r, 'Plugins')).toEqual(['Plugins', '2']);
+            expect(headOf(r, 'Share with another device')).toEqual([
+                'Share with another device',
+                '3',
+            ]);
+            const off = settings({ connStatus: 'offline' });
+            expect(headOf(off, 'Share with another device')?.[1]).toBeNull();
+            expect(headOf(settings(), 'Plugins')?.[1]).toBeNull();
+        });
+
+        it('SETTINGS-169: the rows sit in four groups, each with an icon; the Danger zone is marked', () => {
+            const r = settings();
+            const groups = [...r.container.querySelectorAll('.settings-group')];
+            expect(groups.map(g => g.querySelector('.settings-group-title')?.textContent)).toEqual([
+                'This device',
+                'Your PC',
+                'Help',
+                'Danger zone',
+            ]);
+            expect(groups[3]?.classList.contains('is-danger')).toBe(true);
+            for (const a of r.container.querySelectorAll('.settings-row'))
+                expect(a.querySelector('.settings-row-icon svg')).not.toBeNull();
+        });
+    });
+
     it('SETTINGS-158: an address for Updates when the PC has no updater shows the list, and the address says so', async () => {
         window.location.hash = '#settings/updates';
         const r = await withUpdates({ updater: false });
@@ -178,14 +334,14 @@ describe('SettingsPage', () => {
             staged: null,
         });
         expect(heads(tester).map(h => h[0])).toEqual([
-            'Connection',
-            'Plugins',
-            'Share with another device',
             'This screen',
             'Spoilers',
             'Chat AI',
-            'How to read GameSlate',
+            'Connection',
+            'Plugins',
+            'Share with another device',
             'Updates',
+            'How to read GameSlate',
             'About',
             'Uninstall GameSlate',
         ]);
@@ -206,14 +362,14 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-157: lists its pages in order, each a row, with a mark and a word for a state', () => {
         expect(heads(settings())).toEqual([
+            ['This screen', null],
+            ['Spoilers', 'What’s left'],
+            ['Chat AI', null],
             ['Connection', '● Connected'],
             ['Plugins', null],
-            ['Share with another device', null],
-            ['This screen', null],
-            ['Spoilers', null],
-            ['Chat AI', null],
+            ['Share with another device', '1'],
             ['How to read GameSlate', null],
-            ['About', null],
+            ['About', CORE_VERSION],
             ['Uninstall GameSlate', null],
         ]);
         expect(shown(settings())).toBeNull();
@@ -301,7 +457,7 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-165: the state beside a row is a mark and a word, never colour alone', () => {
         const r = settings({ connStatus: 'offline' });
-        expect(heads(r)[0]).toEqual(['Connection', '● Offline']);
+        expect(headOf(r, 'Connection')).toEqual(['Connection', '● Offline']);
         expect(r.container.querySelector('.settings-state [aria-hidden="true"]')?.textContent).toBe(
             '● ',
         );
@@ -423,8 +579,14 @@ describe('SettingsPage', () => {
         ]);
     });
     it('SETTINGS-157: says on the Connection row that the PC is not connected, as a mark and a word', () => {
-        expect(heads(settings({ connStatus: 'offline' }))[0]).toEqual(['Connection', '● Offline']);
-        expect(heads(settings({ isGameRunning: false }))[0]).toEqual(['Connection', '● Connected']);
+        expect(headOf(settings({ connStatus: 'offline' }), 'Connection')).toEqual([
+            'Connection',
+            '● Offline',
+        ]);
+        expect(headOf(settings({ isGameRunning: false }), 'Connection')).toEqual([
+            'Connection',
+            '● Connected',
+        ]);
     });
 
     it('PAIRING-23: asks for no token, and the PC with the network off speaks of no pairing, offline or connected', () => {
@@ -441,9 +603,12 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-36: marks the Chat AI row, in words, while a set-up AI has no usage limit', () => {
         const keyed = { ...settingsForKind('anthropic', 'pc.local'), apiKey: 'sk-ant-api03-k' };
-        expect(heads(settings({ llmSettings: keyed }))[5]).toEqual(['Chat AI', '● Limit needed']);
+        expect(headOf(settings({ llmSettings: keyed }), 'Chat AI')).toEqual([
+            'Chat AI',
+            '● Limit needed',
+        ]);
         const limited = settings({ llmSettings: { ...keyed, tokensPerDay: 1000 } });
-        expect(heads(limited)[5]).toEqual(['Chat AI', null]);
+        expect(headOf(limited, 'Chat AI')).toEqual(['Chat AI', null]);
         expect(limited.container.textContent).not.toContain('Limit needed');
     });
 
@@ -546,7 +711,10 @@ describe('SettingsPage', () => {
         r.click(r.button(/Keep the screen awake/));
         expect(onToggleStayAwake).toHaveBeenCalledOnce();
         leave(r);
-        expect(heads(settings({ stayAwakeOn: true }))[3]).toEqual(['This screen', '● Awake']);
+        expect(headOf(settings({ stayAwakeOn: true }), 'This screen')).toEqual([
+            'This screen',
+            '● Awake',
+        ]);
     });
 
     it.each([

@@ -39,4 +39,14 @@ describe("Settings' own look", () => {
         expect(rule('.settings-own > *')).toMatch(/max-width:\s*560px/);
         expect(css).not.toMatch(/grid-template-columns|column-count|columns:/);
     });
+
+    it("SETTINGS-171: the shell's cog is the icon's red while Settings is open, not the game's gold", () => {
+        const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
+        const start = styles.indexOf('.fm-topbar-cog.active {');
+        const block = styles.slice(start, styles.indexOf('}', start));
+        expect(start).toBeGreaterThan(0);
+        expect(block).toContain('color: var(--brand-red)');
+        expect(block).toContain('border-color: var(--brand-red)');
+        expect(block).not.toContain('--trim');
+    });
 });
