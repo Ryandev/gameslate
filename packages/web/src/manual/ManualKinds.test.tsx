@@ -261,3 +261,32 @@ describe('the obstacles page (REFMAN-34)', () => {
         );
     });
 });
+
+describe('a page change (REFMAN-35)', () => {
+    /* jsdom has no layout: the scrolling box keeps the position it is given */
+    const scrolling = (r: ReturnType<typeof panel>) => {
+        let top = 700;
+        Object.defineProperty(r.container, 'scrollTop', {
+            get: () => top,
+            set: (v: number) => {
+                top = v;
+            },
+        });
+        r.container.style.overflowY = 'auto';
+        return () => top;
+    };
+
+    it('REFMAN-35: opens the new page at its top, not where the last one was read to', () => {
+        const r = panel('all', { flags: { tower: true } });
+        const top = scrolling(r);
+        r.click(r.button('Enemies'));
+        expect(top()).toBe(0);
+    });
+
+    it('REFMAN-35: a tap inside a page does not move the scroll', () => {
+        const r = panel('all', { flags: { tower: true } }, 'Enemies');
+        const top = scrolling(r);
+        r.click(r.button(/^Bat/));
+        expect(top()).toBe(700);
+    });
+});

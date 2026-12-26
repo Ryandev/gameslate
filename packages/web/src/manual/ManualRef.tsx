@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     createEvaluationContext,
     evaluate,
@@ -30,6 +30,13 @@ export function offeredSections(
     }).filter(hasPage);
 }
 
+/** The nearest ancestor that scrolls, or null when the page itself does. */
+function scroller(el: HTMLElement | null): HTMLElement | null {
+    for (let p = el?.parentElement; p; p = p.parentElement)
+        if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
+    return null;
+}
+
 /** Ref as a game manual (#540): the sub bar and one page at a time. */
 export function ManualRef(props: {
     pack: PackData;
@@ -43,6 +50,16 @@ export function ManualRef(props: {
     const { pack, sections, state, guide, actorNotes, actorPictureSrc } = props;
     const [picked, setPicked] = useState<string | null>(null);
     const section = sections.find(s => s.id === picked) ?? sections[0];
+    const top = useRef<HTMLDivElement>(null);
+    const shown = useRef(section?.id);
+    /* REFMAN-35: a new page opens at its top, not where the last one was read to */
+    useEffect(() => {
+        if (shown.current === section?.id) return;
+        shown.current = section?.id;
+        const box = scroller(top.current);
+        if (box) box.scrollTop = 0;
+        else window.scrollTo(0, 0);
+    }, [section?.id]);
     if (!section) return null;
     const ctx = state ? createEvaluationContext(pack.catalogue, state) : {};
     const story = sections.find(s => s.kind === 'story');
@@ -53,7 +70,7 @@ export function ManualRef(props: {
             ? { section: actorSection, notes: actorNotes, pictureSrc: actorPictureSrc }
             : null;
     return (
-        <>
+        <div ref={top}>
             <ManualBar
                 sections={sections}
                 current={section.id}
@@ -70,6 +87,6 @@ export function ManualRef(props: {
                     actors,
                 })}
             </div>
-        </>
+        </div>
     );
 }

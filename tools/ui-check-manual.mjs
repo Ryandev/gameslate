@@ -336,6 +336,36 @@ async function pageChecks(page, ctx, ok) {
     }
 }
 
+/** REFMAN-35: read part-way down the Story, tap Characters: the page is at its top. */
+async function scrollCheck(page, base, ok) {
+    await page.goto(`${base}/?save=full`);
+    await page.waitForSelector('.ref-page');
+    const scrolled = await page.evaluate(() => {
+        let moved = false;
+        for (let el = document.querySelector('.ref-bar'); el; el = el.parentElement) {
+            if (
+                el.scrollHeight > el.clientHeight &&
+                /(auto|scroll)/.test(window.getComputedStyle(el).overflowY)
+            ) {
+                el.scrollTop = 600;
+                moved = moved || el.scrollTop > 0;
+            }
+        }
+        window.scrollTo(0, 600);
+        return moved || window.scrollY > 0;
+    });
+    ok(scrolled, 'REFMAN-35: the Story is too short to scroll, so the check proves nothing');
+    await page.getByRole('button', { name: 'Weapons' }).click();
+    await page.waitForSelector('.actor-tile');
+    const at = await page.evaluate(() => {
+        let top = window.scrollY;
+        for (let el = document.querySelector('.ref-bar'); el; el = el.parentElement)
+            top += el.scrollTop;
+        return top;
+    });
+    ok(at === 0, `REFMAN-35: a new page opens ${at} px down`);
+}
+
 async function checkSize({ browser, base, shots, failures }, name, size) {
     const page = await browser.newPage({ viewport: size });
     await page.goto(`${base}/?save=full`);
@@ -354,6 +384,7 @@ async function checkSize({ browser, base, shots, failures }, name, size) {
         await page.screenshot({ path: path.join(shots, `i540-story-${name}-new-save.png`) });
     }
     await pageChecks(page, { base, name, shots }, ok);
+    await scrollCheck(page, base, ok);
     if (size.width < 500) await slideChecks(page, base, ok);
     await page.close();
 }

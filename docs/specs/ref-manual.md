@@ -127,3 +127,5 @@ bar; each kind is its own small component, registered by `kind`.
   what it needs (`needsText` in words, `needs` item by item, an owned one ticked) and "Open to you"
   when REFMAN-11 says so. An entry held back (REFMAN-15) is a "?" and its `area`, never its name or
   needs; at the most hidden setting it has no card. _(#540)_
+- **REFMAN-35** A new page opens at its top: choosing another section in the bar scrolls the panel
+  back to the top, and nothing else (a tap inside a page, a spoiler change) moves the scroll. _(#540)_
