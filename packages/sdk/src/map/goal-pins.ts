@@ -49,6 +49,29 @@ export interface KnownGoalPins {
     pinIds: readonly string[];
 }
 
+/**
+ * The goal pins a walkthrough names, per place (MAP-439): each step's `pinId` under the step's
+ * own `locationId`, else its chapter's. A step with no pin, or with no place, adds none.
+ */
+export function knownGoalPins(walkthrough: {
+    chapters: readonly {
+        locationId?: string | undefined;
+        steps: readonly { pinId?: string | undefined; locationId?: string | undefined }[];
+    }[];
+}): KnownGoalPins[] {
+    const byPlace = new Map<string, string[]>();
+    for (const chapter of walkthrough.chapters) {
+        for (const step of chapter.steps) {
+            const place = step.locationId ?? chapter.locationId;
+            if (place === undefined || step.pinId === undefined) continue;
+            const ids = byPlace.get(place) ?? [];
+            if (!ids.includes(step.pinId)) ids.push(step.pinId);
+            byPlace.set(place, ids);
+        }
+    }
+    return [...byPlace].map(([locationId, pinIds]) => ({ locationId, pinIds }));
+}
+
 /** One plain-words problem per pin whose `goal` names no known goal pin. */
 export function goalPinProblems(
     pins: readonly { id: string; goal?: GoalRef }[],

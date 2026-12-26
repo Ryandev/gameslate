@@ -1,5 +1,6 @@
 import {
     evaluate,
+    goalPinVisible,
     namesMatcher,
     type GameManifest,
     type GameState,
@@ -47,7 +48,8 @@ export function replyNamesKept(ctx: SpoilerContext, state: GameState): (text: st
             ? []
             : (ctx.manifest?.locations[state.locationId]?.map?.layers ?? []).flatMap(layer =>
                   layer.landmarks
-                      .filter(lm => !shown(lm, layer))
+                      /* MAP-441: a goal pin Next does not name is no name of the Map to keep back */
+                      .filter(lm => goalPinVisible(lm, ctx.spoilers.nextGoal) && !shown(lm, layer))
                       /* both names: a model that knows the registry's name is scrubbed too */
                       .flatMap(lm => (lm.ownLabel ? [lm.label, lm.ownLabel] : [lm.label])),
               );

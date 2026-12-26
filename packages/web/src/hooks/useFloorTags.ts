@@ -1,5 +1,6 @@
 import { cellViewFor, guardNotNull, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
+import { floorTransition } from '../map/floorTransition.js';
 import { projectWorldToMap3D } from '../map/map-projection.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
@@ -14,7 +15,8 @@ export const FLOOR_TAG_FOCUS_ZOOM = 2.05;
 /**
  * The tags that lead to another floor: the ways off the shown floor, as the level lets the player
  * see them and the switch allows (MAP-312 to MAP-314, MAP-316), and what tapping any tag does:
- * show its floor, centred on where it comes out (MAP-315).
+ * show its floor, the view kept where the floors fade into each other and else centred on where it
+ * comes out (MAP-315).
  */
 export function useFloorTags(
     p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions'>,
@@ -61,7 +63,17 @@ export function useFloorTags(
         const target = p.mapConfig.layers.find(l => l.id === floor);
         guardNotNull(target, `a floor tag names "${floor}", which the map doesn't have`);
         layer.setManualLayerId(floor === playerLayer.id ? null : floor);
-        v.centerCameraOnWorld({ world: focus, layer: target }, FLOOR_TAG_FOCUS_ZOOM);
+        /* MAP-315: floors that fade into each other keep the view; the way's far end is moved to
+         * only when it is off the screen, once the fade is over */
+        const transition =
+            floor === activeLayer.id || v.isTiltedOrRotated
+                ? 'apart'
+                : floorTransition(activeLayer, target, p.mapConfig.viewBox).kind;
+        if (transition === 'apart') {
+            v.centerCameraOnWorld({ world: focus, layer: target }, FLOOR_TAG_FOCUS_ZOOM);
+            return;
+        }
+        v.camera.arrival = { layerId: floor, x: focus[0], z: focus[2] };
     };
     return {
         changes: routing.floorChanges.map(c => directionByHeights(c, p.mapConfig.layers)),

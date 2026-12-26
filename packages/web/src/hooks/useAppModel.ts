@@ -22,6 +22,7 @@ import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
+import { withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -30,7 +31,6 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
-import { buildSpoilerScope } from '../spoilers/spoiler-scope.js';
 import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
@@ -60,18 +60,11 @@ export function useSpoilerScope(
     const { spoilers, updateSpoilers } = prefs;
     const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
+    const next = prefs.mapOptions.showNextMark !== false;
     const scope = useMemo(
         () =>
-            buildSpoilerScope({
-                level,
-                reveals,
-                catalogue: pack?.catalogue,
-                state: gameState,
-                manifest,
-                visited,
-                here,
-            }),
-        [level, reveals, pack, gameState, manifest, visited, here],
+            withNextGoal({ level, reveals, state: gameState, manifest, visited, here }, pack, next),
+        [level, reveals, pack, gameState, manifest, visited, here, next],
     );
     const reveal = (key: string) => {
         if (gameId) updateSpoilers(prev => withReveal(prev, gameId, key));

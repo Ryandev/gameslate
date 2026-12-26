@@ -13,7 +13,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const STANDALONE_CHECKS = [
     'ui-check-ask-hidden.mjs',
+    'ui-check-goal-pins.mjs',
     'ui-check-map-bars.mjs',
+    'ui-check-map-crossfade.mjs',
     'ui-check-next-mark.mjs',
     'ui-check-pad-phone.mjs',
     'ui-check-pin-rename.mjs',

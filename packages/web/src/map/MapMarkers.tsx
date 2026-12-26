@@ -3,10 +3,12 @@ import {
     actorLabelToSlug,
     effectiveLandmarkKind,
     findPinIcon,
+    goalPinMarked,
     type CustomMapPin,
     type PlacedActor,
     type GameState,
     type MapLandmark,
+    type NextGoal,
     type PinCategory,
     type PinRule,
 } from '@gameslate/sdk';
@@ -158,6 +160,7 @@ export function layoutLandmarks({
     isSpotlit,
     grouping,
     nextId,
+    nextGoal,
 }: {
     landmarks: readonly MapLandmark[];
     view: MapView3D;
@@ -166,13 +169,15 @@ export function layoutLandmarks({
     grouping: Pick<PinGrouping, 'radius'> | null;
     /** the pin NEXT names: never in a group (MAP-390) */
     nextId?: string;
+    /** a pin that stands for the goal NEXT names is never in a group either (MAP-442) */
+    nextGoal?: NextGoal | null;
 }): { singles: MapLandmark[]; clusters: PlacedCluster[] } {
     const isPriority = (lm: MapLandmark) => {
         const kind = effectiveLandmarkKind(lm);
         const glyph = glyphFor(lm, kind, categories)?.glyph;
         return (
             isSpotlit(lm) ||
-            lm.id === nextId ||
+            isNextPin(lm, { nextPinId: nextId, nextGoal }) ||
             PRIORITY_KINDS.has(kind) ||
             (glyph !== undefined && PRIORITY_GLYPHS.has(glyph))
         );
@@ -263,6 +268,12 @@ function NotePins(props: {
     });
 }
 
+/** Whether Next marks this pin: the pin of the step on this place, or one standing for its goal. */
+const isNextPin = (
+    lm: MapLandmark,
+    p: { nextPinId?: string | undefined; nextGoal?: NextGoal | null | undefined },
+): boolean => lm.id === p.nextPinId || goalPinMarked(lm, p.nextGoal);
+
 /** The pins drawn one by one, each knowing whether its boss is live (MAP-366). */
 function LandmarkPins(
     props: Pick<
@@ -276,11 +287,12 @@ function LandmarkPins(
         | 'onOpen'
         | 'unseen'
         | 'nextPinId'
+        | 'nextGoal'
     > & { singles: readonly MapLandmark[]; fought: ReadonlyMap<string, readonly string[]> },
 ) {
     /* a "?" pin is marked "Next" alone: its name is the level's to keep (MAP-392) */
     const nextOf = (lm: MapLandmark): NextPin | undefined =>
-        lm.id !== props.nextPinId ? undefined : props.unseen.has(lm.id) ? 'unnamed' : 'named';
+        !isNextPin(lm, props) ? undefined : props.unseen.has(lm.id) ? 'unnamed' : 'named';
     return props.singles.map(lm => (
         <LandmarkPin
             key={lm.id}
@@ -326,6 +338,8 @@ export function MapMarkers(props: {
     placeNames: boolean;
     /** the pin NEXT names, where the Map is to mark it (MAP-388): none when the switch is off */
     nextPinId?: string;
+    /** what NEXT names, for the pins that stand for a goal (MAP-442); none: none is marked */
+    nextGoal?: NextGoal | null;
     /** the live actor that carries the mark where the goal's own pin is left out for it (MAP-399) */
     nextActorId?: string;
 }) {
