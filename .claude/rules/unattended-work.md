@@ -71,6 +71,8 @@ spent its run finding the bug was CLI-only and in the core.
 - **Before a ticket says what a player sees, follow the code from the screen to the fault.** A function
   run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
   Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
+- **Look at a picture before a brief says what a screen shows.** One said the Zelda enemies' cards had
+  pictures; none did (2026-12-26). When a spec gives a real place as its example, try the rule there.
 - **Never tell the maintainer a feature works while its README row says untested in play:** say it is
   built, and what hasn't been seen. Why: "works" reads as seen on a real game (2026-12-25).
 - **A ticket's or message's body goes in a new file with a name of its own** (`set -o noclobber`, the
