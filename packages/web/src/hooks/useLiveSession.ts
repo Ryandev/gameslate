@@ -19,7 +19,6 @@ import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.
 import type { ConnStatus, LiveSink } from '../session/liveMessages.js';
 import {
     appendEvent,
-    dropNote,
     mergeRecentEvents,
     patchState,
     pushTrailPoint,
@@ -37,6 +36,7 @@ export type TrailState = { trail: MapTrail | null; seq: number } | null;
 type GameViews = { gameId: string; views: PackViews };
 
 import type { CompletedPins, CustomPins } from '../map/pinState.js';
+import { dropRefusedNote, useNoteRefusal, type NoteRefusalRefs } from './useNoteRefusal.js';
 export type { CompletedPins, CustomPins };
 const CompletedPinsSchema = z.record(z.string(), z.array(z.string()));
 const CustomPinsSchema = z.record(z.string(), z.array(CustomMapPinSchema));
@@ -69,7 +69,7 @@ function usePersisted<T>(key: string, schema: z.ZodType<T, z.ZodTypeDef, unknown
  * as this page has seen. Null when none is open: none seen yet, or the game stopped. */
 type RunSeen = { gameId: string; played: boolean } | null;
 
-interface SessionRefs {
+interface SessionRefs extends NoteRefusalRefs {
     gameIdRef: MutableRefObject<string | null>;
     runRef: MutableRefObject<RunSeen>;
     positionRef: MutableRefObject<Position3D | null>;
@@ -175,7 +175,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         setCompletedPins: s.setCompletedPins,
         setCustomPins: s.setCustomPins,
         dropCustomPin: (gameId, pinId, savedAt) =>
-            s.updateCustomPins(prev => dropNote(prev, gameId, pinId, savedAt)),
+            dropRefusedNote(refs, s.updateCustomPins, { gameId, pinId, savedAt }),
         applyPatch: (patch, removed) => {
             /* a run is closed only by a stop or a reconnect, and a full state comes next */
             const run = refs.runRef.current;
@@ -380,7 +380,7 @@ function useLinkStatus() {
  * The live link to the daemon: game state and events, who else is connected, and the shared map
  * overlays (spotlight, trail, done/custom pins).
  */
-export function useLiveSession() {
+export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
     const link = useLinkStatus();
     const wsRef = useRef<LiveTransport | null>(null);
     const transport = useContext(LiveTransportContext);
@@ -390,6 +390,7 @@ export function useLiveSession() {
     const { gameIdRef, positionRef, trailRef } = session;
     const { setSpotlight, setActiveTrail, setCompletedPins, setCustomPins } = shared;
     const { updateCustomPins } = shared;
+    const noteRefs = useNoteRefusal(shared.customPinsByGame, onNoteNotKept);
 
     useCleanMapPerLocation(session, shared);
     /* the stop counts as the screen counts it (SHELL-26): a restart's blip doesn't swap the game */
@@ -411,7 +412,7 @@ export function useLiveSession() {
                 setCustomPins,
                 updateCustomPins,
             },
-            { gameIdRef, runRef, positionRef, trailRef },
+            { gameIdRef, runRef, positionRef, trailRef, ...noteRefs },
         );
         return openLiveSocket({
             sink,
@@ -439,6 +440,7 @@ export function useLiveSession() {
         runRef,
         positionRef,
         trailRef,
+        noteRefs,
     ]);
 
     const actions = overlayActions(wsRef, setSpotlight, setActiveTrail);
