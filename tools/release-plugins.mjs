@@ -14,6 +14,11 @@
  * Why: on 2026-12-16 the chain was typed by hand about eight times, and a pin loop over
  * "id version" pairs under zsh passed a pair as one word (testing.md).
  *
+ * When a release's asset code differs from the pinned one's, every game of the plugin must be
+ * declared with `--maps <id>/<game>=changed|same` (maps changed, or maps the same): `changed` sets
+ * the game's `mapsSince` to the new version, so players are asked to rebuild that game's maps and
+ * no other's (docs/specs/release-plugins.md, RELPLUG-03 to 05).
+ *
  *   yarn release-plugins --summary "<what the pins bring>" [--trailer "<line>"]... <id>="<note>"...
  *   e.g. yarn release-plugins --summary "rewards on their own line" \
  *            --trailer "Co-Authored-By: …" gamecube="the guide's amounts" ps1="tiers"
@@ -23,6 +28,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
+import {
+    checkMapsAgainstManifest,
+    checkMapsNames,
+    mapsProblemOf,
+    mapsStop,
+    parseMapsDeclaration,
+    withMapsSince,
+} from './release-maps.mjs';
+
+export { mapsDeclarationProblem, withMapsSince } from './release-maps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -37,12 +52,14 @@ export const POLL_MS = 15 * 1000;
  */
 const PUSH_AUTH = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
 const USAGE =
-    'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... <id>="<release note>"...';
+    'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... [--maps <id>/<game>=changed|same]... <id>="<release note>"...';
 
-/** `{ releases: [{ id, note }], summary, trailers }` from the command line; throws on a bad one. */
+/** `{ releases: [{ id, note }], summary, trailers, maps }` from the command line; throws on a bad
+ * one. `maps` is `[{ id, game, changed }]`, from `--maps <id>/<game>=changed|same` (RELPLUG-03). */
 export function parseArgs(argv) {
     const releases = [];
     const trailers = [];
+    const maps = [];
     let summary;
     let remote = false;
     for (let i = 0; i < argv.length; i++) {
@@ -50,6 +67,10 @@ export function parseArgs(argv) {
         /* the demo on the pins and the pin commit's check run on the gaming PC (docs/remote-check.md) */
         if (arg === '--remote') {
             remote = true;
+            continue;
+        }
+        if (arg === '--maps') {
+            maps.push(parseMapsDeclaration(argv[++i], USAGE));
             continue;
         }
         if (arg === '--summary' || arg === '--trailer') {
@@ -68,6 +89,13 @@ export function parseArgs(argv) {
         releases.push({ id, note });
     }
     if (!releases.length) throw new Error(`name at least one plugin. ${USAGE}`);
+    checkSummary(summary);
+    checkMapsNames(maps, releases, USAGE);
+    return { releases, summary, trailers, maps, remote };
+}
+
+/* the pin commit's note: given, and not the subject over again (RELPLUG-02) */
+function checkSummary(summary) {
     if (!summary) throw new Error(`--summary is required (the pin commit's note). ${USAGE}`);
     if (/^(pin |chore\()/i.test(summary.trim()))
         throw new Error(
@@ -75,7 +103,6 @@ export function parseArgs(argv) {
                 '("chore(plugins): pin <id> <version> (<summary>)"); the summary is only the note ' +
                 `in the brackets, what the pins bring. ${USAGE}`,
         );
-    return { releases, summary, trailers, remote };
 }
 
 /** Throws unless every release's id is in the lock (the lock's id, not the repo's name). */
@@ -167,7 +194,10 @@ export function warnIfOutOfStep(repos, { run, log, coreDir }) {
  * Runs every step; `deps` gives `run(cmd, args, { cwd })` → `{ status, stdout, stderr }`,
  * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `reposDir` (the plugin repos' folder), `lock`.
  */
-export async function releasePlugins({ releases, summary, trailers, remote = false }, deps) {
+export async function releasePlugins(
+    { releases, summary, trailers, maps = [], remote = false },
+    deps,
+) {
     const { run, readFile, writeFile, sleep, now, log, coreDir, reposDir, lock } = deps;
     const must = (what, cmd, args, cwd) => {
         const result = run(cmd, args, { cwd });
@@ -190,12 +220,22 @@ export async function releasePlugins({ releases, summary, trailers, remote = fal
         if (busy) throw new Error(busy);
     };
     refuseOtherPins();
+    checkMapsFirst(repos, maps, readFile);
     warnIfOutOfStep(repos, { run, log, coreDir });
     const released = [];
     try {
         for (const repo of repos) {
             released.push(
-                await releaseOne(repo, { must, readFile, writeFile, sleep, now, log, trailers }),
+                await releaseOne(repo, {
+                    must,
+                    readFile,
+                    writeFile,
+                    sleep,
+                    now,
+                    log,
+                    trailers,
+                    maps: maps.filter(m => m.id === repo.id),
+                }),
             );
         }
     } catch (err) {
@@ -210,7 +250,7 @@ export async function releasePlugins({ releases, summary, trailers, remote = fal
         log(`released, not pinned: node tools/pin-plugin.mjs ${pins.join(' ')}`);
         throw err;
     }
-    must('pinning', 'node', ['tools/pin-plugin.mjs', ...pins], coreDir);
+    pinAndCheckMaps({ released, pins, maps, repos }, { must, readFile, writeFile, log, coreDir });
     const paths = [
         'plugins.lock.json',
         INDEX_PATH,
@@ -236,9 +276,60 @@ export async function releasePlugins({ releases, summary, trailers, remote = fal
     return released;
 }
 
+/* RELPLUG-06: what was said of the maps is held to each plugin's manifest before the first release,
+ * so a wrong flag stops the run with nothing released */
+function checkMapsFirst(repos, maps, readFile) {
+    for (const repo of repos) {
+        const own = maps.filter(m => m.id === repo.id);
+        if (own.length)
+            checkMapsAgainstManifest(
+                own,
+                readFile(path.join(repo.dir, VERSIONED_FILES[1])),
+                `${repo.id}'s ${VERSIONED_FILES[1]}`,
+            );
+    }
+}
+
+/* Pins the releases, then holds what each said of its maps to the manifests (RELPLUG-04): the
+ * pinned copy from before and the one pinning wrote. A problem puts the pin files back as they were
+ * and stops before the pin commit, saying what stays released and what to do (RELPLUG-07). */
+function pinAndCheckMaps(
+    { released, pins, maps, repos },
+    { must, readFile, writeFile, log, coreDir },
+) {
+    const copyOf = id => path.join(coreDir, 'tests', 'fixtures', 'plugin-manifests', `${id}.json`);
+    const touched = [
+        path.join(coreDir, 'plugins.lock.json'),
+        path.join(coreDir, INDEX_PATH),
+        ...released.map(p => copyOf(p.id)),
+    ];
+    const before = touched.map(f => readFile(f));
+    const previous = released.map(p => JSON.parse(readFile(copyOf(p.id))));
+    must('pinning', 'node', ['tools/pin-plugin.mjs', ...pins], coreDir);
+    const stops = released.flatMap((p, i) => {
+        const problem = mapsProblemOf({
+            id: p.id,
+            previous: previous[i],
+            next: JSON.parse(readFile(copyOf(p.id))),
+            declared: maps.filter(m => m.id === p.id),
+        });
+        const dir = repos.find(r => r.id === p.id)?.dir ?? '';
+        const files = [
+            'plugins.lock.json',
+            INDEX_PATH,
+            `tests/fixtures/plugin-manifests/${p.id}.json`,
+        ];
+        return problem ? [mapsStop({ ...p, problem, dir, files })] : [];
+    });
+    if (stops.length === 0) return;
+    touched.forEach((f, i) => writeFile(f, before[i]));
+    log('the pins written by this run are put back; none of this run was committed in the core');
+    throw new Error(stops.join('\n\n'));
+}
+
 async function releaseOne(
     { id, note, slug, dir },
-    { must, readFile, writeFile, sleep, now, log, trailers },
+    { must, readFile, writeFile, sleep, now, log, trailers, maps },
 ) {
     must(`${id}: git pull`, 'git', [...PUSH_AUTH, 'pull', '-q', '--ff-only'], dir);
     const dirty = must(
@@ -258,9 +349,19 @@ async function releaseOne(
             `${id}: package.json says ${from}, plugin/manifest.json ${manifestVersion}`,
         );
     const version = nextPatch(from);
-    VERSIONED_FILES.forEach((f, i) =>
-        writeFile(path.join(dir, f), withVersion(texts[i], from, version, `${id}'s ${f}`)),
+    const bumped = VERSIONED_FILES.map((f, i) =>
+        withVersion(texts[i], from, version, `${id}'s ${f}`),
     );
+    const manifestFile = `${id}'s ${VERSIONED_FILES[1]}`;
+    /* again, as the pull may have brought a newer manifest than the one checked before the first release */
+    checkMapsAgainstManifest(maps, bumped[1], manifestFile);
+    const raised = [];
+    for (const m of maps.filter(d => d.changed)) {
+        const was = JSON.parse(bumped[1]).games.find(g => g.id === m.game)?.mapsSince;
+        raised.push({ game: m.game, was });
+        bumped[1] = withMapsSince(bumped[1], m.game, version, manifestFile);
+    }
+    VERSIONED_FILES.forEach((f, i) => writeFile(path.join(dir, f), bumped[i]));
     const message = commitMessage(`chore(release): ${version}: ${note}`, trailers);
     must(
         `${id}: the release commit`,
@@ -282,7 +383,7 @@ async function releaseOne(
             `${id} ${version}: the release run ended ${conclusion} (gh run list --repo ${slug})`,
         );
     log(`${id} ${version}: released`);
-    return { id, version };
+    return { id, version, raised };
 }
 
 /** The conclusion of the tag's release.yml run, once it completes; throws past RELEASE_WAIT_MS. */
