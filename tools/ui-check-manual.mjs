@@ -36,7 +36,38 @@ const BREAKAGE = `
 .ref-bar-strip { overflow-x: visible !important; }
 `;
 
+/* The harness's entry page is written for the build, not tracked: tests/tracked-documents.test.ts
+   keeps html out of the repo outside its short allowlist. */
+const ENTRY = `<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="stylesheet" href="/fonts/fonts.css" />
+        <title>Ref manual harness</title>
+    </head>
+    <body>
+        <div id="app"></div>
+        <script type="module" src="./main.jsx"></script>
+    </body>
+</html>
+`;
+
 async function buildHarness(outDir, broken) {
+    const entry = path.join(HARNESS, 'index.html');
+    fs.writeFileSync(entry, ENTRY);
+    try {
+        await buildHarnessBundle(outDir);
+    } finally {
+        fs.rmSync(entry, { force: true });
+    }
+    if (!broken) return;
+    const assets = path.join(outDir, 'assets');
+    const css = fs.readdirSync(assets).find(f => f.endsWith('.css'));
+    fs.appendFileSync(path.join(assets, css), BREAKAGE);
+}
+
+async function buildHarnessBundle(outDir) {
     await build({
         root: HARNESS,
         configFile: false,
@@ -46,10 +77,6 @@ async function buildHarness(outDir, broken) {
         build: { outDir, emptyOutDir: true },
         server: { fs: { allow: [ROOT] } },
     });
-    if (!broken) return;
-    const assets = path.join(outDir, 'assets');
-    const css = fs.readdirSync(assets).find(f => f.endsWith('.css'));
-    fs.appendFileSync(path.join(assets, css), BREAKAGE);
 }
 
 function serve(dir) {
