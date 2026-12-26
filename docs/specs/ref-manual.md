@@ -145,3 +145,10 @@ bar; each kind is its own small component, registered by `kind`.
   check says which is on no page (`manualReachProblems`, run by `checkCatalogue`). In the browser,
   every title Ref shows today (an entry on the pad by its rows' names, and the enemies' names) is on
   some page of a nearly finished save (`node tools/ui-check-manual.mjs`). _(#540)_
+- **REFMAN-40** No page drops text. For each kind of page, an entry with every text field of the
+  schema (`ReferenceEntrySchema`: title, summary, notes, where, needsText, reward, uses, rows, and an
+  obstacle's needs by name) has each of them on its page once everything is opened: Story, Characters,
+  items and moves (grid and cards), Castle, and Controls (an entry with buttons has its summary,
+  notes and the rest in a folded card under the pad; its button rows are the pad's). The test lists the
+  schema's fields, so a new field fails until a page draws it or the test names why it does not
+  (an address, a picture, a condition, arrows, a held-back entry's `area`, the pad's own rows). _(#540)_

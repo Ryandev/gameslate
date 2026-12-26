@@ -1,5 +1,6 @@
 import type { ManualSection } from '@gameslate/sdk';
 import { spoilerKey } from '@gameslate/sdk';
+import { EntryDetails } from '../widgets/EntryDetails.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { listedViews, sectionViews, type EntryView } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
@@ -32,7 +33,15 @@ function HeldCard({
     );
 }
 
-function PersonCard({ view, portrait }: { view: EntryView; portrait: string | null }) {
+function PersonCard({
+    view,
+    portrait,
+    page,
+}: {
+    view: EntryView;
+    portrait: string | null;
+    page: Pick<PageProps, 'state' | 'ctx' | 'guide'>;
+}) {
     const { entry } = view;
     return (
         <article className="person-card">
@@ -40,9 +49,7 @@ function PersonCard({ view, portrait }: { view: EntryView; portrait: string | nu
             <div className="person-text">
                 <h4 className="ref-note-title">{entry.title}</h4>
                 {entry.summary && <p>{entry.summary}</p>}
-                {entry.notes?.map((n, i) => (
-                    <p key={i}>{n}</p>
-                ))}
+                <EntryDetails entry={entry} {...page} />
             </div>
         </article>
     );
@@ -78,6 +85,7 @@ export function PeoplePage({
                             key={v.entry.id}
                             view={v}
                             portrait={entryIconSrc(guide, v.entry)}
+                            page={{ state, ctx, guide }}
                         />
                     ),
                 )}

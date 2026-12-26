@@ -1,5 +1,6 @@
 import type { EvaluationContext, GameState, ManualSection, ReferenceEntry } from '@gameslate/sdk';
 import { evaluate, spoilerKey } from '@gameslate/sdk';
+import { EntryDetails } from '../widgets/EntryDetails.js';
 import { DoneMark } from '../widgets/GuideBits.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
@@ -66,6 +67,12 @@ export function ObstaclesPage({
                                 )}
                             </div>
                             {entry.summary && <p>{entry.summary}</p>}
+                            <EntryDetails
+                                entry={{ ...entry, needs: [], needsText: undefined }}
+                                state={state}
+                                ctx={ctx}
+                                guide={guide}
+                            />
                             {entry.needsText && <p className="obstacle-needs">{entry.needsText}</p>}
                             {entry.needs && entry.needs.length > 0 && (
                                 <ul className="obstacle-needs">

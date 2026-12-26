@@ -1,4 +1,4 @@
-import type { ManualSection, ReferenceEntry } from '@gameslate/sdk';
+import type { ManualSection, ReferenceEntry, ReferenceRow } from '@gameslate/sdk';
 import { spoilerKey } from '@gameslate/sdk';
 import { PadPanel } from '../pad/PadPanel.js';
 import { padNeedName, padRowView } from '../pad/padSpoilers.js';
@@ -9,9 +9,17 @@ import type { PageProps } from './pages.js';
 
 type Controls = Extract<ManualSection, { kind: 'controls' }>;
 
-/** An entry with no button to draw: text the pad has no place for (Hearts, Levels, Save rooms). */
-const isText = (e: ReferenceEntry): boolean =>
-    !(e.rows ?? []).some(r => (r.buttons?.length ?? 0) > 0);
+const onPad = (r: ReferenceRow): boolean => (r.buttons?.length ?? 0) > 0;
+
+/** An entry with words the pad has no place for: Hearts, Levels and Save rooms (no button at all),
+ * and what a form costs or its notes, beside its buttons (REFMAN-29). The rows on the pad are the
+ * pad's own; the rest of an entry is a folded card. */
+const hasWords = (e: ReferenceEntry): boolean =>
+    Boolean(e.summary ?? e.where ?? e.needsText ?? e.reward) ||
+    (e.notes?.length ?? 0) > 0 ||
+    (e.uses?.length ?? 0) > 0 ||
+    (e.rows ?? []).length === 0 ||
+    (e.rows ?? []).some(r => !onPad(r));
 
 /** `controls` (REFMAN-29): the pad of #537 for the section's entries; no second pad is drawn. */
 export function ControlsPage({
@@ -37,8 +45,8 @@ export function ControlsPage({
                 rowView={padRowView(state, ctx)}
                 needName={padNeedName(scope, guide.itemLabel, state, ctx)}
             />
-            {listedViews(sec, views)
-                .filter(v => isText(v.entry))
+            {shown
+                .filter(v => hasWords(v.entry))
                 .map(({ entry, view }) =>
                     view === 'masked' ? (
                         <div key={entry.id} className="ctl-card is-held">
@@ -50,7 +58,12 @@ export function ControlsPage({
                         <details key={entry.id} className="ctl-card">
                             <summary>{entry.title}</summary>
                             {entry.summary && <p>{entry.summary}</p>}
-                            <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
+                            <EntryDetails
+                                entry={{ ...entry, rows: entry.rows?.filter(r => !onPad(r)) ?? [] }}
+                                state={state}
+                                ctx={ctx}
+                                guide={guide}
+                            />
                         </details>
                     ),
                 )}
