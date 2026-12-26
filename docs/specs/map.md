@@ -1048,4 +1048,4 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   item 6, #626 item 5: 5 of 14 area names dropped on a phone)_
 - **MAP-380** Every name takes a spot among its nearest ones before any name takes a further one
   (MAP-379), in the order MAP-31 gives (the player's area first), so one name's far spot never
-  costs a later name its own point. _(#565, #626)_
+  costs a later name its own point. Keeping clear of the player, where possible, is tried within each pass, not across them: a near spot that overlaps the player is still taken before any far spot, even one clear of the player.  _(#565, #626)_
