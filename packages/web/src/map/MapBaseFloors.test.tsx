@@ -308,7 +308,7 @@ describe('MapBaseFloors', () => {
         expect(calls).toEqual(['centre 700,600']);
     });
 
-    describe('MAP-460: the old floor is held for every way the Map draws a floor', () => {
+    describe('MAP-466: the old floor is held for every way the Map draws a floor', () => {
         const plan = {
             shapes: [
                 {
@@ -329,7 +329,7 @@ describe('MapBaseFloors', () => {
                 () => ({ kind: 'rendered-cells', plan, renderedUrl: '/cells.webp' }),
             ],
         ];
-        it.each(KINDS)('MAP-460: %s is held until its picture is drawn, then fades', (_k, over) => {
+        it.each(KINDS)('MAP-466: %s is held until its picture is drawn, then fades', (_k, over) => {
             const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
             show(floor('b1'), camera);
             picturesDrawn = false;
@@ -343,7 +343,7 @@ describe('MapBaseFloors', () => {
             expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
         });
 
-        it('MAP-460: a floor whose plan is still being fetched (nothing drawn yet) holds the old one until it arrives', () => {
+        it('MAP-466: a floor whose plan is still being fetched (nothing drawn yet) holds the old one until it arrives', () => {
             const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
             show(floor('b1'), camera);
             /* hidden rooms, plan not fetched: the base kind is none and the layer is empty */
@@ -365,7 +365,7 @@ describe('MapBaseFloors', () => {
             expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
         });
 
-        it('MAP-460: a plan that never comes holds the old floor only up to the limit', () => {
+        it('MAP-466: a plan that never comes holds the old floor only up to the limit', () => {
             const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
             show(floor('b1'), camera);
             show(floor('f1'), camera, false, { kind: 'none', plan: null, planPending: true });
@@ -375,7 +375,7 @@ describe('MapBaseFloors', () => {
             expect(leaving()).toBeNull();
         });
 
-        it('MAP-460: a floor that has no plan to wait for (none, not pending) is not held', () => {
+        it('MAP-466: a floor that has no plan to wait for (none, not pending) is not held', () => {
             const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
             show(floor('b1'), camera);
             show(floor('f1'), camera, false, { kind: 'none', plan: null });
@@ -386,7 +386,7 @@ describe('MapBaseFloors', () => {
         });
     });
 
-    it('MAP-461: a second tap while the first floor is awaited holds the last floor that was drawn', () => {
+    it('MAP-467: a second tap while the first floor is awaited holds the last floor that was drawn', () => {
         const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
         const alt = (layer: MapLayer) => host.querySelector(`.is-leaving img[alt="${layer.id}"]`);
         show(floor('b1'), camera);
@@ -405,7 +405,7 @@ describe('MapBaseFloors', () => {
         expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
     });
 
-    it('MAP-461: a floor that was drawn is held as before when it is left', () => {
+    it('MAP-467: a floor that was drawn is held as before when it is left', () => {
         const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
         const alt = (layer: MapLayer) => host.querySelector(`.is-leaving img[alt="${layer.id}"]`);
         show(floor('b1'), camera);

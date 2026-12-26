@@ -18,7 +18,7 @@ interface Held<S> {
     place: unknown;
 }
 
-/** What was drawn last, and whether its picture was whole when it was (MAP-461). */
+/** What was drawn last, and whether its picture was whole when it was (MAP-467). */
 interface Last<S> extends Held<S> {
     ready: boolean;
 }
@@ -61,7 +61,7 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [outgoing, setOutgoing] = useState<Outgoing<S> | null>(null);
     const [fading, setFading] = useState(false);
-    /* what is held now and whether it is fading: a second tap reads them (MAP-461) */
+    /* what is held now and whether it is fading: a second tap reads them (MAP-467) */
     const heldNow = useLatest({ outgoing, fading });
     const stopTimer = () => {
         if (timer.current !== null) clearTimeout(timer.current);
@@ -87,7 +87,7 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
         stopTimer();
         setFading(false);
         /* a floor left before its picture was drawn is blank: the one held for it, if it still
-         * is, stays the one held (MAP-461) */
+         * is, stays the one held (MAP-467) */
         const { outgoing: awaited, fading: wasFading } = heldNow.current;
         const from: Held<S> = !was.ready && awaited && !wasFading ? awaited : was;
         const transition =

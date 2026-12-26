@@ -19,7 +19,7 @@ describe('floorChangeLabel', () => {
         ['down', 'a small key', 'Down to Floor 2'],
         ['level', null, 'To Floor 2'],
         ['level', 'the boss key', 'To Floor 2'],
-    ] as const)('MAP-463: %s, needing %s, reads only "%s"', (direction, needs, label) => {
+    ] as const)('MAP-469: %s, needing %s, reads only "%s"', (direction, needs, label) => {
         expect(floorChangeLabel(change(direction, needs), 'Floor 2')).toBe(label);
     });
 });

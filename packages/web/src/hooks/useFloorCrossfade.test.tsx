@@ -220,7 +220,7 @@ describe('useFloorCrossfade', () => {
         expect(calls.settled).toEqual(['f1']);
     });
 
-    it('MAP-461: a floor tapped again while the first is awaited holds the last floor that was drawn, not fading', () => {
+    it('MAP-467: a floor tapped again while the first is awaited holds the last floor that was drawn, not fading', () => {
         const { h, go, now } = setup({ layer: floor('b1'), snapshot: 'b1' });
         now.ready = false;
         go(floor('f1'), 'f1');

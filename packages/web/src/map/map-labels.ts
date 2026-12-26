@@ -163,7 +163,7 @@ export function labelPriority(pin: HTMLElement): number {
     const done = pin.classList.contains('is-done');
     if (pin.classList.contains(NEXT_PIN_CLASS)) return -1;
     if (pin.classList.contains('is-spotlight')) return 0;
-    /* a boss pin let keep its name has the live boss's rank (MAP-462) */
+    /* a boss pin let keep its name has the live boss's rank (MAP-468) */
     if (pin.dataset.nameKept !== undefined) return 1;
     if (pin.classList.contains('is-live-boss')) return 1;
     if (pin.classList.contains('role-boss') && !done) return 1;
@@ -376,7 +376,7 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     );
     const unplaced = keepFoughtNames(pins, [...obstacles, ...taken], bounds);
     /* every side taken by the ordinary labels: the pin's name ranks with the boss's and is placed
-     * again with them, so an ordinary label gives way, not the name (MAP-462) */
+     * again with them, so an ordinary label gives way, not the name (MAP-468) */
     if (!unplaced) return;
     for (const { label, side } of placeLabels([...partners, ...labelsOf()], obstacles, bounds)) {
         label.pin.dataset.labelSide = side;
@@ -386,7 +386,7 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
 /* A boss pin whose boss is live gives its name up (MAP-366), but only to a live boss that got a
  * label: when none of its fighters (`data-fought-by`, the live pins' `data-actor-id`) did, the pin
  * keeps its name (`data-name-kept`, which the CSS shows), placed after the rest, and with the boss
- * labels again when that left it no side (MAP-462); true when it did. */
+ * labels again when that left it no side (MAP-468); true when it did. */
 function keepFoughtNames(
     pins: readonly HTMLElement[],
     obstacles: readonly Box[],

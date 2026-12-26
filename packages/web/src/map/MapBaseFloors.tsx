@@ -33,7 +33,7 @@ const FADE_STYLE = { animationDuration: `${FADE_MS}ms` };
 const EDGE_MARGIN_PX = 24;
 
 /**
- * Whether the pictures a floor's layer holds are all drawn (MAP-437, MAP-460): its images, SVG ones too, loaded or failed,
+ * Whether the pictures a floor's layer holds are all drawn (MAP-437, MAP-466): its images, SVG ones too, loaded or failed,
  * and a plan it waits for fetched. A floor with no picture of its own is ready at once. Read from
  * the layer's own elements, so the old floor is held for whatever kind of base map is shown.
  */
@@ -132,7 +132,7 @@ export function MapBaseFloors(props: {
     };
     const { base } = props;
     /* a floor drawn from its plan has nothing to show until the plan is fetched: its own kind
-     * when it is known, and `none` while the plan that decides the kind is on its way (MAP-460) */
+     * when it is known, and `none` while the plan that decides the kind is on its way (MAP-466) */
     const waiting =
         !base.plan &&
         (base.kind === 'vector' ||

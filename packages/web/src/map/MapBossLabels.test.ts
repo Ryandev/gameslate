@@ -158,7 +158,7 @@ describe('MAP-366: the pin keeps its name when no live boss got one', () => {
         expect('nameKept' in pin.dataset).toBe(true);
     });
 
-    /* MAP-462: the ordinary labels at the pin's spot took every side first; its name still has one */
+    /* MAP-468: the ordinary labels at the pin's spot took every side first; its name still has one */
     it.each([
         [60, 60],
         [200, 60],
@@ -167,7 +167,7 @@ describe('MAP-366: the pin keeps its name when no live boss got one', () => {
         [200, 340],
         [280, 340],
     ])(
-        'MAP-462: at %i,%i the pin’s name takes a side from the ordinary labels, never goes unnamed',
+        'MAP-468: at %i,%i the pin’s name takes a side from the ordinary labels, never goes unnamed',
         (x, y) => {
             const viewport = document.createElement('div');
             placeAt(viewport, MAP);
@@ -187,7 +187,7 @@ describe('MAP-366: the pin keeps its name when no live boss got one', () => {
         },
     );
 
-    it('MAP-462: with room for every label, none is hidden and the pin keeps its side', () => {
+    it('MAP-468: with room for every label, none is hidden and the pin keeps its side', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, MAP);
         const live = pinEl('kind-enemy is-live-boss', SPOT, 'Slogra', { data: { actorId: 'a' } });
