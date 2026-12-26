@@ -2,9 +2,9 @@
     "id": "idtech1",
     "name": "Doom",
     "author": "Ryandev",
-    "version": "0.10.17",
+    "version": "0.10.20",
     "sdkApi": 5,
-    "minSdk": "0.32.0",
+    "minSdk": "0.34.0",
     "games": [
         {
             "id": "doom",
@@ -60,10 +60,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "c63ec444b583e81994695b23465f1a319670cc45e33126e8eb0b665b75e38334"
+        "sha256": "45d31de30a2fcf335cf23bf95cadefc75c50639e71300badcb413cc473960e01"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "3ccad127e21f5e22e35ab421e0cec3963fea181f1c748ecbf27aedbe6fb42fb6"
+        "sha256": "7384e029eeeae7ebe4b96001b612f19fa8477cc456fc73740c681e7aa68222f1"
     }
 }

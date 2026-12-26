@@ -1,7 +1,7 @@
 import type { Catalogue, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { guideContext, type GuideContextDeps } from './guide-context.js';
-import { pin, state } from '../testing/fixtures.js';
+import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 
 const catalogue: Catalogue = {
     items: [
@@ -79,6 +79,30 @@ describe('guideContext', () => {
         expect(guideContext(deps(over)).pinHere('chest_1', locationId)).toBe(want);
     });
 
+    describe('MAP-381, MAP-382: a pin its pack hides is not "here"', () => {
+        const night = pin('night_npc', { kind: 'npc', hiddenWhen: { flag: 'day' } });
+        const withNpc = (flags: Record<string, boolean>): GuideContextDeps =>
+            deps({
+                gameState: state({ locationId: 'deku_tree', flags }),
+                locMap: { layers: [{ id: 'f1', label: 'F1', landmarks: [chest, night] }] } as never,
+            });
+
+        it('MAP-381: names nothing while its hiddenWhen holds', () => {
+            const g = guideContext(withNpc({ day: true }));
+            expect(g.pinHere('night_npc', 'deku_tree')).toBeNull();
+            expect(g.pinHere('night_npc', undefined)).toBeNull();
+        });
+
+        it('MAP-382: names it while its hiddenWhen does not hold, and others as before', () => {
+            expect(guideContext(withNpc({ day: false })).pinHere('night_npc', 'deku_tree')).toBe(
+                night,
+            );
+            expect(guideContext(withNpc({ day: true })).pinHere('chest_1', 'deku_tree')).toBe(
+                chest,
+            );
+        });
+    });
+
     it('knows where the player is', () => {
         const g = guideContext(deps());
         expect([g.isHere('deku_tree'), g.isHere('kokiri_forest')]).toEqual([true, false]);
@@ -86,5 +110,38 @@ describe('guideContext', () => {
 
     it('names a location from the manifest', () => {
         expect(guideContext(deps()).locationName('deku_tree')).toBe('Inside the Deku Tree');
+    });
+
+    describe('ITEMS-75, ITEMS-76: a pin on another area the player may open', () => {
+        const lab = pin('lab_chest');
+        const shown: [string, MapLandmark, string][] = [];
+        const elsewhere = (over: Partial<GuideContextDeps> = {}) =>
+            guideContext(
+                deps({
+                    locationNames: {
+                        deku_tree: { name: 'Inside the Deku Tree' },
+                        lab: { name: 'Alchemy Laboratory', map: oneLayerMap([lab]) },
+                        crypt: { name: 'Crypt' },
+                    },
+                    showInArea: (id, lm, layerId) => shown.push([id, lm, layerId]),
+                    ...over,
+                }),
+            );
+
+        it('ITEMS-75: hands back the opener of that area, on the floor that holds its pin, whether or not the player has been there', () => {
+            shown.length = 0;
+            elsewhere().otherArea?.('lab_chest', 'lab')?.();
+            expect(shown).toEqual([['lab', lab, 'f1']]);
+        });
+
+        it.each<[string, Partial<GuideContextDeps>, string, string]>([
+            ['the area the player is in', {}, 'deku_tree', 'lab_chest'],
+            ['an area with no map built', {}, 'crypt', 'lab_chest'],
+            ['an area with no pin of that id', {}, 'lab', 'other_pin'],
+            ['an unknown area', {}, 'nowhere', 'lab_chest'],
+            ['no way to open an area', { showInArea: undefined }, 'lab', 'lab_chest'],
+        ])('none for %s', (_, over, locationId, pinId) => {
+            expect(elsewhere(over).otherArea?.(pinId, locationId) ?? null).toBeNull();
+        });
     });
 });

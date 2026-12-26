@@ -1,9 +1,9 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.2.19",
+    "version": "0.2.21",
     "sdkApi": 5,
-    "minSdk": "0.23.0",
+    "minSdk": "0.35.0",
     "credits": [
         {
             "name": "Soulbrandt (JonathanDC64)",
@@ -172,10 +172,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "08221598446a1ecb4cd4663fcc0f7b489f156ec467409a19800b604d789934d5"
+        "sha256": "ec30e99c0ff9736d539ed7c46c37e7ae285ee025ef8d6c2a5622f08ae999488b"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "27ff9c369e908ee8677fe5e057dcc5ee6e7af17c9fee06bcc5956619850d99ed"
+        "sha256": "0bb730d952b33a5467a4ddedfee2a8fb64f5a8b56793c636a503fbbd51e80362"
     }
 }

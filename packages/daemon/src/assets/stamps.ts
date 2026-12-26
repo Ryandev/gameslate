@@ -180,6 +180,9 @@ export class AssetStamps {
         /* by id, not by the order builder threads finished in, so a rerun writes the same file */
         const assets = Object.fromEntries(Object.entries(this.assets).sort(byKey));
         const stamps = { schemaVersion: 3, assets };
-        fs.writeFileSync(this.file, `${JSON.stringify(stamps, null, 2)}\n`);
+        /* replaced whole (MAP-323): saved after every part, so a kill mid-write can't leave half a file */
+        const temp = `${this.file}.tmp`;
+        fs.writeFileSync(temp, `${JSON.stringify(stamps, null, 2)}\n`);
+        fs.renameSync(temp, this.file);
     }
 }

@@ -1,4 +1,4 @@
-import type { MapLandmark, PinRule, SpoilerLevel } from '@gameslate/sdk';
+import type { Condition, GameManifest, MapLandmark, PinRule, SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { cellMap, pin, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -7,6 +7,7 @@ import {
     pinAsNamed,
     pinAsShown,
     pinContextShown,
+    pinHoldsShown,
     pinSpoilerView,
     inLayer,
     pinsToRoute,
@@ -89,6 +90,27 @@ describe('SPOILERS-12: a pin at each level', () => {
         expect(view(pin('way', { kind: 'exit' }), 'left', { rules })).toBe('masked');
     });
 
+    it.each<[string, Condition, string]>([
+        ['met', { flag: 'opened' }, 'shown'],
+        ['unmet', { flag: 'shut' }, 'masked'],
+        ['unknown', { flag: 'never_read' }, 'masked'],
+    ])('SPOILERS-46: an exit to an area whose reachedWhen is %s', (_n, reachedWhen, expected) => {
+        const manifest: GameManifest = {
+            schemaVersion: 1,
+            gameId: 'game',
+            requiresStateSchema: 2,
+            title: 'Game',
+            capabilities: ['location'],
+            locations: { cellar: { name: 'Shadow Cellar', reachedWhen } },
+            items: {},
+        };
+        const scope = scopeAt('left', { state: here, manifest, visited: [] });
+        const c = { ...sc('left'), scope };
+        expect(pinSpoilerView(pin('way', { kind: 'exit', area: 'cellar' }), 'temple', c)).toBe(
+            expected,
+        );
+    });
+
     it("SPOILERS-30: a door to the area an attract demo plays before play isn't drawn", () => {
         const demo = { ...here, phase: 'title' as const };
         const scope = scopeAt('found', { state: demo, here: playerPlaceOf(demo, false) });
@@ -134,6 +156,38 @@ describe("SPOILERS-19: a pin's context", () => {
     it('SPOILERS-13: revealing the pin reveals its context', () => {
         const held = { ...chest, contextRevealWhen: { flag: 'seen' } };
         expect(pinContextShown(held, 'temple', sc('left', { reveals: ['pin:temple/chest'] }))).toBe(
+            true,
+        );
+    });
+});
+
+describe("SPOILERS-45: a pin's holds line", () => {
+    const sealed = pin('chest', {
+        collectedBy: { flag: 'shut' },
+        context: 'Read 600 / 1000 A.D. as the two eras.',
+        holds: 'Holds Tonic.',
+    });
+    it('is held back at every level below 3 until the pin is found, the context stays', () => {
+        expect(pinHoldsShown(sealed, 'temple', sc('left'))).toBe(false);
+        expect(pinHoldsShown(sealed, 'temple', sc('found'))).toBe(false);
+        expect(pinHoldsShown(sealed, 'temple', sc('all'))).toBe(true);
+        const shown = pinAsShown(sealed, 'temple', sc('left'));
+        expect(shown).not.toHaveProperty('holds');
+        expect(shown.context).toBe('Read 600 / 1000 A.D. as the two eras.');
+        const got = { ...sealed, collectedBy: { flag: 'opened' } };
+        expect(pinAsShown(got, 'temple', sc('found')).holds).toBe('Holds Tonic.');
+    });
+
+    it("its own reveal, a pin rule's reveal, or the player's Reveal shows it", () => {
+        const own = { ...sealed, holdsRevealWhen: { flag: 'opened' } };
+        expect(pinHoldsShown(own, 'temple', sc('left'))).toBe(true);
+        const unmet = { ...sealed, holdsRevealWhen: { flag: 'seen' } };
+        expect(pinHoldsShown(unmet, 'temple', sc('left'))).toBe(false);
+        const rules: PinRule[] = [
+            { id: 'r', match: { ids: ['chest'] }, holdsRevealWhen: { flag: 'opened' } },
+        ];
+        expect(pinHoldsShown(sealed, 'temple', sc('left', { rules }))).toBe(true);
+        expect(pinHoldsShown(sealed, 'temple', sc('left', { reveals: ['pin:temple/chest'] }))).toBe(
             true,
         );
     });
@@ -188,6 +242,29 @@ describe('SPOILERS-12: what other places may name of a pin', () => {
             'door',
             'opened_chest',
         ]);
+    });
+});
+
+describe('MAP-172: a pin in a shut secret cell is kept back at every level but Everything', () => {
+    const inB = pin('in_b', { kind: 'entry', cell: 'b' });
+    const base = cellMap([inB], []).layers[0];
+    if (!base) throw new Error('no layer');
+    const layer = { ...base, secretWhen: { b: { flag: 'wallBroken' } } };
+    const at = (level: SpoilerLevel, flags: Record<string, boolean> = {}) =>
+        pinSpoilerView(
+            inB,
+            'temple',
+            inLayer({ ...sc(level), state: state({ locationId: 'temple', flags }) }, layer),
+        );
+
+    it('is withheld at levels 1 and 2 while the wall stands, shown at Everything', () => {
+        expect(at('found')).toBe('withheld');
+        expect(at('left')).toBe('withheld');
+        expect(at('all')).toBe('shown');
+    });
+
+    it('shows once the wall is broken', () => {
+        expect(at('left', { wallBroken: true })).toBe('shown');
     });
 });
 

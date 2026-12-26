@@ -5,8 +5,9 @@
  *   yarn lint:caps            fail if any folder's count is above its cap in lint-caps.json
  *   yarn lint:caps --update   lower the caps to the current counts; a folder with no cap gets one
  *
- * Only tracked files are linted (`git ls-files`): work in progress that isn't added yet doesn't
- * count, except the paths check-and-commit is committing (`GAMESLATE_COMMIT_PATHS`). A folder with no cap is capped at 0/0. Caps only go down: raising one is a hand edit
+ * Tracked files and new ones git doesn't ignore are linted (`git ls-files --cached --others
+ * --exclude-standard`), so a new file's warnings show here and not first in the full check; the
+ * paths check-and-commit is committing (`GAMESLATE_COMMIT_PATHS`) count too. A folder with no cap is capped at 0/0. Caps only go down: raising one is a hand edit
  * with a reason in the commit message. ESLint runs through its API, not its bin, so the script
  * works under Yarn's Plug'n'Play as under node_modules.
  */
@@ -21,12 +22,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPS_FILE = path.join(ROOT, 'lint-caps.json');
 const LINTED = ['*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.mjs', '*.cjs'];
 
+/* tracked files and new ones git doesn't ignore (testing.md, "Policy scans"): a file that isn't
+ * added yet would otherwise first be linted in the full check */
 function trackedFiles() {
-    const out = execFileSync('git', ['ls-files', '-z', '--', ...LINTED], {
-        cwd: ROOT,
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-    });
+    const out = execFileSync(
+        'git',
+        ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...LINTED],
+        {
+            cwd: ROOT,
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+        },
+    );
     return out.split('\0').filter(Boolean);
 }
 

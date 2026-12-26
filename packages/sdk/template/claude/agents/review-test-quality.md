@@ -14,6 +14,8 @@ Look for:
 - A bug fix without a regression test that would fail on the old code.
 - Tests that can't fail: no assertions, assertions on the mock itself, `toBeDefined()` where
   the value matters, a test gated on an env var that no one sets with nothing ungated beside it.
+- A test that proves a fact against a game's source by matching a comment or a function's name: it
+  passes on a false sentence. It must match the statement that does it (2026-12-25: three did).
 - Weakened tests: deleted or skipped tests, loosened assertions, reformatted golden fixtures.
 - A change to behaviour an acceptance criterion in `docs/specs/` covers whose test doesn't name
   the criterion's id.

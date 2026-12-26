@@ -1,23 +1,21 @@
-import type {
-    CollectibleEntry,
-    CollectibleSet,
-    CollectibleStatus,
-    GameState,
-    CounterView,
-    MapLandmark,
-} from '@gameslate/sdk';
+import { spoilerKey } from '@gameslate/sdk';
+import type { CollectibleEntry, CollectibleSet, GameState, CounterView } from '@gameslate/sdk';
 import type { SpoilerLevel } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { IconChat, IconClose, IconMap, IconRoute } from '../icons.js';
-import { hasFacts, MapGo, PlaceLeftHeading } from './ChecklistMapParts.js';
-import { checklistRows, checklistRowsShown, type ChecklistRow as Row } from './checklist-rows.js';
-import { formatNeeds } from './common.js';
-import { CollectDot, CollectPicture } from './CollectMark.js';
-import { FactLines } from './FactLines.js';
+import { IconClose } from '../icons.js';
+import { PlaceLeftHeading } from './ChecklistMapParts.js';
+import {
+    checklistRows,
+    checklistRowsShown,
+    groupRows,
+    splitUnseen,
+    type ChecklistRow as Row,
+} from './checklist-rows.js';
+import { ChecklistRow } from './ChecklistRow.js';
 import type { GuideContext } from '../prompt/guide-context.js';
-import { DoneMark, InlineUnknownCount, PinAction, UnknownMark } from './GuideBits.js';
-import { useSpoilers } from './Spoilers.js';
+import { InlineUnknownCount, UnknownMark } from './GuideBits.js';
+import { UnseenRow, useSpoilers } from './Spoilers.js';
 import { UnseenGroup } from './ChecklistUnseen.js';
 
 export interface ChecklistSheetProps {
@@ -43,185 +41,6 @@ export interface ChecklistSheetProps {
     onShowCells: (cells: readonly string[]) => void;
     /** where a row's `pinId` is on the map the player is on, and the route to it (ITEMS-48) */
     guide: GuideContext;
-}
-
-/* ITEMS-48: the pin a row names, when it is on the map the player is on */
-const pinOf = (entry: CollectibleEntry, props: ChecklistSheetProps) =>
-    entry.pinId ? props.guide.pinHere(entry.pinId, entry.locationId) : null;
-
-/* the sheet shuts over the map, as a wayfind does */
-const routeToPin = (lm: MapLandmark, props: ChecklistSheetProps) => {
-    props.onClose();
-    props.guide.routeTo(lm);
-};
-
-function groupRows(rows: Row[], name: (e: CollectibleEntry) => string, here: string | undefined) {
-    const groups = new Map<string, Row[]>();
-    for (const r of rows) {
-        const g = name(r.entry);
-        groups.set(g, [...(groups.get(g) ?? []), r]);
-    }
-    return [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0));
-}
-
-function ChecklistRowBody({
-    entry,
-    props,
-}: {
-    entry: CollectibleEntry;
-    props: ChecklistSheetProps;
-}) {
-    const needs = formatNeeds(entry.needs);
-    const wayfind = props.findWayfind(entry);
-    const pin = pinOf(entry, props);
-    return (
-        <div className="collect-body">
-            <FactLines
-                where={entry.where}
-                needsText={needs}
-                needItems={entry.needItems?.length ? props.needItems(entry.needItems) : null}
-                reward={entry.reward}
-            />
-            <div className="bomber-actions">
-                {entry.mapCell !== undefined && (
-                    <button
-                        type="button"
-                        className="tool-btn"
-                        onClick={() => props.onShowCells(entry.mapCell ? [entry.mapCell] : [])}
-                    >
-                        <IconMap size={13} />
-                        <span>Map</span>
-                    </button>
-                )}
-                {pin && (
-                    <button
-                        type="button"
-                        className="tool-btn"
-                        onClick={() => routeToPin(pin, props)}
-                    >
-                        <IconMap size={13} />
-                        <span>Show on map</span>
-                    </button>
-                )}
-                {/* a pin not on this map: where it is, as Ref says (ITEMS-50) */}
-                {!pin && (
-                    <PinAction
-                        guide={props.guide}
-                        pinId={entry.pinId}
-                        locationId={entry.locationId}
-                    />
-                )}
-                {wayfind && !pin && (
-                    <button type="button" className="tool-btn" onClick={wayfind}>
-                        <IconRoute size={13} />
-                        <span>Wayfind</span>
-                    </button>
-                )}
-                <button
-                    type="button"
-                    className="tool-btn"
-                    onClick={() => props.onAsk(entry, needs)}
-                >
-                    <IconChat />
-                    <span>Ask in Chat</span>
-                </button>
-            </div>
-        </div>
-    );
-}
-
-const rowClass = (status: CollectibleStatus) =>
-    status === 'collected' ? 'is-done' : status === 'missing' ? 'is-missing' : '';
-
-/*
- * The row's mark on the left: the entry's own picture, else the set's picture (ITEMS-28,
- * ITEMS-29). In a list where some row has a picture, a row without one keeps the same square
- * frame, so the rows differ only by state; the dot only in a list with no pictures at all.
- */
-function RowMarker({
-    row,
-    props,
-    pictured,
-}: {
-    row: Row;
-    props: ChecklistSheetProps;
-    pictured: boolean;
-}) {
-    const pic = props.iconUrl(row.entry.icon) ?? props.iconUrl(props.set.icon);
-    if (!pic && !pictured) return <CollectDot status={row.status} />;
-    return <CollectPicture src={pic} status={row.status} />;
-}
-
-/* on the right, as Missions marks a done step: the tick once collected, the unknown mark while
- * not tracked, nothing while missing (ITEMS-29) */
-function RowState({ status }: { status: CollectibleStatus }) {
-    if (status === 'collected') return <DoneMark label="Collected" />;
-    if (status === 'untracked') return <UnknownMark />;
-    return null;
-}
-
-function ChecklistRow({
-    row,
-    props,
-    pictured,
-}: {
-    row: Row;
-    props: ChecklistSheetProps;
-    pictured: boolean;
-}) {
-    const [open, setOpen] = useState(false);
-    const { entry, status } = row;
-    const cell = entry.mapCell;
-    const pin = cell === undefined ? pinOf(entry, props) : null;
-    /* ITEMS-48: a row with a pin on this map and nothing more to say routes to it, as a
-     * mapped row opens the map; one with facts opens them, the map among its actions */
-    if (pin && !hasFacts(entry))
-        return (
-            <div className={`collect-row ${rowClass(status)}`}>
-                <button
-                    type="button"
-                    className="collect-row-head"
-                    onClick={() => routeToPin(pin, props)}
-                >
-                    <RowMarker row={row} props={props} pictured={pictured} />
-                    <span className="collect-name">{entry.name}</span>
-                    <MapGo label="Show on map" />
-                    <RowState status={status} />
-                </button>
-            </div>
-        );
-    /* ITEMS-45: a row that is a place on the map, with nothing more to say, opens the map on it;
-     * one with facts opens them, the map among its actions */
-    if (cell !== undefined && !hasFacts(entry))
-        return (
-            <div className={`collect-row ${rowClass(status)}`}>
-                <button
-                    type="button"
-                    className="collect-row-head"
-                    onClick={() => props.onShowCells([cell])}
-                >
-                    <RowMarker row={row} props={props} pictured={pictured} />
-                    <span className="collect-name">{entry.name}</span>
-                    <MapGo label="Show on map" />
-                    <RowState status={status} />
-                </button>
-            </div>
-        );
-    return (
-        <div className={`collect-row ${rowClass(status)} ${open ? 'is-open' : ''}`}>
-            <button
-                type="button"
-                className="collect-row-head"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-            >
-                <RowMarker row={row} props={props} pictured={pictured} />
-                <span className="collect-name">{entry.name}</span>
-                <RowState status={status} />
-            </button>
-            {open && <ChecklistRowBody entry={entry} props={props} />}
-        </div>
-    );
 }
 
 /**
@@ -328,6 +147,7 @@ function useRows(props: ChecklistSheetProps): Row[] {
     return checklistRows({
         scope,
         setId: props.set.id,
+        namesSafe: props.set.namesSafe,
         entries: props.entries,
         state: props.state,
         placeName: props.locationName,
@@ -368,6 +188,21 @@ function PlaceHeading(p: {
     );
 }
 
+/* a place's rows: the named ones, and the "?" rows its place can say (ITEMS-82, SPOILERS-51) */
+function PlaceRows(p: { list: readonly Row[]; props: ChecklistSheetProps; pictured: boolean }) {
+    return p.list.map(r =>
+        r.view === 'shown' ? (
+            <ChecklistRow key={r.entry.id} row={r} props={p.props} pictured={p.pictured} />
+        ) : (
+            <UnseenRow
+                key={r.entry.id}
+                className="collect-row"
+                revealKey={spoilerKey.row(p.props.set.id, r.entry.id)}
+            />
+        ),
+    );
+}
+
 export function ChecklistSheet(props: ChecklistSheetProps) {
     const [showAll, setShowAll] = useState(false);
     const { scope } = useSpoilers();
@@ -384,6 +219,8 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
         hideFound,
         leftOnly,
     });
+    /* a "?" row in a place the level names goes under it; the rest stay at the bottom (ITEMS-82) */
+    const { placed, rest } = splitUnseen(unseen, leftOnly);
     /* an untracked row isn't known to be missing (fail-loud.md): it's counted aside in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
     return (
@@ -415,28 +252,23 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     {shown.length === 0 && unseen.length === 0 && notFoundHidden === 0 && (
                         <p className="empty-note">Nothing left to find. Nice work!</p>
                     )}
-                    {groupRows(shown, props.locationName, props.currentLocationName).map(
-                        ([group, list]) => (
-                            <div key={group} className="collect-group">
-                                <PlaceHeading
-                                    place={group}
-                                    props={props}
-                                    rows={rows}
-                                    mapped={mapped}
-                                    level={scope.level}
-                                />
-                                {list.map(r => (
-                                    <ChecklistRow
-                                        key={r.entry.id}
-                                        row={r}
-                                        props={props}
-                                        pictured={pictured}
-                                    />
-                                ))}
-                            </div>
-                        ),
-                    )}
-                    <UnseenGroup setId={props.set.id} rows={unseen} counted={leftOnly} />
+                    {groupRows(
+                        [...shown, ...placed],
+                        props.locationName,
+                        props.currentLocationName,
+                    ).map(([group, list]) => (
+                        <div key={group} className="collect-group">
+                            <PlaceHeading
+                                place={group}
+                                props={props}
+                                rows={rows}
+                                mapped={mapped}
+                                level={scope.level}
+                            />
+                            <PlaceRows list={list} props={props} pictured={pictured} />
+                        </div>
+                    ))}
+                    <UnseenGroup setId={props.set.id} rows={rest} counted={leftOnly} />
                     {notFoundHidden > 0 && (
                         <p className="empty-note collect-hidden-note">More not found yet</p>
                     )}

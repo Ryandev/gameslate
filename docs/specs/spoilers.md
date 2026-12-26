@@ -160,6 +160,29 @@ the app would otherwise draw.
   with `contextRevealWhen` on the pin or a pin rule. Below level 3 the context is drawn, and given
   to the chat, only when the pin is found, its context reveal holds, or the pin is revealed, and
   never when it names something unseen; the pin itself is drawn by its own rules (SPOILERS-12).
+- **SPOILERS-45** A pin can carry a line of its own beside its `context`, `holds` (what a sealed
+  chest holds), held back apart from both the pin and the context: a sealed chest's card always
+  says its `context` (how a pair like "600 / 1000 A.D." works) and keeps back what it holds. The
+  line is drawn on the card, and given to the chat, only when the pin is found, its
+  `holdsRevealWhen` (on the pin or a pin rule) holds, the player revealed the pin, or the level is
+  3, and never when it names something unseen; a pin with `holds` and no reveal keeps it until the
+  pin is found. Like the context, it reaches the prompt through `pinAsShown` / `pinAsShownOnMap`
+  (SPOILERS-44), the pin list and the tapped pin alike; a pin drawn by name whose line is held back
+  has the card's "?" row with a Reveal for that line (SPOILERS-24), under its own key. A pack's
+  `holdsRevealWhen` on a pin rule is checked for the ids it names like any condition. _(#520: the
+  plugin drew a second pin in an opened chest's place)_
+- **SPOILERS-47** A "?" row in a list (`UnseenRow`: "Not seen yet" with its "?" and Reveal) stands on
+  a dark plate on a game's gold page too, never straight on the gold: its words and its "?" read at
+  4.5:1 or better against what is behind them, on every game's page, including a row that is also
+  a card (a chapter under "Still ahead" on Missions). _(#568 item 1: on Ship of Harkinian's gold
+  Missions page the ten rows were pale on gold, a column of blank bars)_
+- **SPOILERS-50** Placing a "?" row under its place adds no heading a level would not draw: level 1
+  draws no "?" row, level 3 names every row, and level 2 places a row only under a place it
+  already names (the test that names a row's heading, SPOILERS-07). _(#655 item 1)_
+- **SPOILERS-51** A placed "?" row keeps its Reveal and its key (`row:<set>/<entry>`), so a reveal a
+  device saved before the move still applies. _(#655)_
+- **SPOILERS-52** A "?" row in a place the level keeps back (SPOILERS-07) is never placed under that
+  place's name, however the row is drawn. _(#655)_
 - **SPOILERS-20** A pin can carry a `storyLayer` (a pack's name for a stretch of the story, such
   as who stands where before and after an event), and a pin rule can match it
   (`match.storyLayer`), so a pack hides another layer's pins with `hiddenWhen` on its live read of
@@ -288,6 +311,11 @@ the app would otherwise draw.
   evaluated with the pack's catalogue as context, as a counter's is (SPOILERS-40), so a
   `{ mission }` condition resolves once the mission is done and stays withheld until then. The row's
   reveal also decides whether the chat's prompt names the counters it lists (SPOILERS-37). _(#396)_
+- **SPOILERS-44** A suggested question's pin (a chat chip) is one the Map lists: not one its pack
+  hides (`hiddenWhen`), and given to the prompt as the level draws it (SPOILERS-19), so a context
+  held back is not in the prompt of the pin the player asks about, whoever hands it over (a
+  chip, a checklist row's Ask, the Map's Ask AI): the prompt takes the tapped pin as the Map draws it. _(#520: "Holds Tonic." reached
+  the AI through a chip at the default level)_
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -310,3 +338,9 @@ The chat sends the prompt to the player's AI provider. This change only removes 
 
 The receiver is the player's AI provider, as before. The reveals and level are stored on the
 device and never sent anywhere but as the filter above.
+- **SPOILERS-46** A location can carry `reachedWhen`, a condition saying the save has reached it. An
+  area counts as visited (SPOILERS-12) when this device has seen the player there or its
+  `reachedWhen` is met, so a save opened on a new device names the areas it has already been to:
+  their pins, the Whole map's names and an exit's label (a pin in or leading to the area). A `reachedWhen` that is unmet or unknown
+  (an unread flag) adds nothing: unknown is not reached, and the name stays kept back. _(#565
+  item 2)_

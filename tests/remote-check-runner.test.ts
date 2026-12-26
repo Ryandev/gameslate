@@ -27,6 +27,7 @@ import {
     prepareMirror,
     pruneOld,
     removeOrphans,
+    resultRecord,
     runnerLayout,
     waitForNoGame,
     watchForAbandon,
@@ -649,6 +650,23 @@ describe('runGroup', () => {
         expect(sent).toContain('SIGKILL');
         expect(done.signal).toBe('SIGKILL');
         expect(done.status).toBe(137);
+    }, 30_000);
+
+    it('REMOTE-27: the result record says a run ended by its lease, even before any attempt', () => {
+        const args = { runId: '0123456789abcdef', job: 'check' as const };
+        const lapsed = JSON.parse(
+            resultRecord(args, { status: 1, tree: undefined, attempts: [], ended: 'lease' }),
+        );
+        expect(lapsed.ended).toBe('lease');
+        const plain = JSON.parse(resultRecord(args, { status: 1, tree: undefined, attempts: [] }));
+        expect(plain.ended).toBeUndefined();
+    });
+
+    it('REMOTE-27: a check ended by a lapsed lease records ended: lease, not a closed connection', async () => {
+        const abandoned = Object.assign(() => true, { lapsed: () => true });
+        const done = await runGroup(['sleep', '60'], opts({ abandoned }), { pollMs: 20 });
+        expect(done.ended).toBe('lease');
+        expect(done.status).not.toBe(0);
     }, 30_000);
 
     it('REMOTE-02: never records a check it ended as passed, even when it exits 0', async () => {

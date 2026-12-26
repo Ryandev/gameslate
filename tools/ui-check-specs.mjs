@@ -17,6 +17,13 @@ import { checkQrButton } from './ui-check-qr.mjs';
 import { checkMarks } from './ui-check-marks.mjs';
 import { checkWhereLines } from './ui-check-facts.mjs';
 import { checkCounterRow } from './ui-check-counters.mjs';
+import { checkRebuildStrip } from './ui-check-strip.mjs';
+
+import { stripMissed } from './ui-check-strip.mjs';
+import { padMissed } from './ui-check-pad.mjs';
+
+/** What the specs' offline checks never reached: the rebuild strip and the drawn pad. */
+export const specsMissed = only => [...stripMissed(only), ...padMissed(only)];
 
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
@@ -356,6 +363,8 @@ async function checkPage(page, { game, label, expect, where = label }) {
     }
     await checkMarks(page, { game, at, expect });
     await checkCounterRow(page, { game, at, expect });
+    /* SHELL-53 */
+    await checkRebuildStrip(page, { game, at, expect });
 }
 
 /* A page with sub-tabs (Missions' Main and Side Quests) is checked on each (forEachSubtab). */

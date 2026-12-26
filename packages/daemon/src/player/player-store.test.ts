@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { GameState } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PIN_LIMITS } from './pin-store.js';
 import { PlayerStore } from './player-store.js';
 
 const state: GameState = {
@@ -35,6 +36,43 @@ describe('PlayerStore', () => {
         expect(store.completedPins).toEqual({});
         store.setCompletedPins({ g: ['town:chest'] });
         expect(new PlayerStore(dir).completedPins).toEqual({ g: ['town:chest'] });
+    });
+
+    it("NETWORK-41: a game's list over the per-game limit is cut with a copy of the file kept beside it", () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        fresh();
+        const text = JSON.stringify({ g: Array.from({ length: 2600 }, (_, i) => `k${i}`) });
+        fs.writeFileSync(path.join(dir, 'completed-pins.json'), text);
+        const reread = new PlayerStore(dir);
+        expect(reread.completedPins.g).toHaveLength(2500);
+        expect(reread.completedPins.g?.[0]).toBe('k100');
+        expect(fs.readFileSync(path.join(dir, 'completed-pins.json.over-cap'), 'utf8')).toBe(text);
+        expect(warn.mock.calls.flat().join('\n')).toContain('over-cap');
+    });
+
+    it('NETWORK-40: marks a write left exactly at the limit come back whole after a restart, with no copy beside the file', () => {
+        const store = fresh();
+        const limit = PIN_LIMITS.completedChars;
+        const records: Record<string, string[]> = {};
+        for (let g = 0; g < 80; g++) {
+            records[`g${g}`.padEnd(80, 'x')] = Array.from({ length: 100 }, (_, i) =>
+                `${g}-${i}`.padEnd(150, 'k'),
+            );
+        }
+        /* lengthen keys until the compact JSON is exactly the limit */
+        let missing = limit - JSON.stringify(records).length;
+        for (const keys of Object.values(records)) {
+            for (let i = 0; i < keys.length && missing > 0; i++) {
+                const add = Math.min(10, missing);
+                keys[i] = (keys[i] ?? '') + 'z'.repeat(add);
+                missing -= add;
+            }
+        }
+        expect(JSON.stringify(records).length).toBe(limit);
+        store.setCompletedPins(records);
+        const reread = new PlayerStore(dir);
+        expect(reread.completedPins).toEqual(records);
+        expect(fs.existsSync(path.join(dir, 'completed-pins.json.over-cap'))).toBe(false);
     });
 
     it('NETWORK-25: pins already saved past the bounds are cut when read, newest kept, the original kept beside the file and said', () => {
@@ -96,6 +134,33 @@ describe('PlayerStore', () => {
         new PlayerStore(dir);
         expect(fs.readFileSync(`${file}.over-cap`, 'utf8')).toBe(over('a'));
         expect(fs.readFileSync(`${file}.over-cap.1`, 'utf8')).toBe(over('b'));
+    });
+
+    it.each(['completed-pins.json', 'custom-pins.json'])(
+        'NETWORK-29: a %s that cannot be parsed is kept beside itself before a save writes over it',
+        name => {
+            fresh();
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const file = path.join(dir, name);
+            fs.writeFileSync(file, '{"g":["a",');
+            const store = new PlayerStore(dir);
+            expect(store.completedPins).toEqual({});
+            expect(store.customPins).toEqual({});
+            expect(fs.readFileSync(`${file}.unreadable`, 'utf8')).toBe('{"g":["a",');
+            expect(warn.mock.calls.flat().join('\n')).toContain('.unreadable');
+            /* the same bytes are not kept twice; a different file goes to .1 */
+            new PlayerStore(dir);
+            expect(fs.existsSync(`${file}.unreadable.1`)).toBe(false);
+            fs.writeFileSync(file, '[1]');
+            new PlayerStore(dir);
+            expect(fs.readFileSync(`${file}.unreadable`, 'utf8')).toBe('{"g":["a",');
+            expect(fs.readFileSync(`${file}.unreadable.1`, 'utf8')).toBe('[1]');
+        },
+    );
+
+    it('NETWORK-29: a first run, with no pins file, keeps nothing', () => {
+        fresh();
+        expect(fs.readdirSync(dir)).toEqual([]);
     });
 
     it('writes owner-only files', () => {

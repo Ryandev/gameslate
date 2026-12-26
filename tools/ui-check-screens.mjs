@@ -12,6 +12,7 @@ import path from 'node:path';
 import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
 import { checkRefRows } from './ui-check-ref-rows.mjs';
+import { checkPad } from './ui-check-pad.mjs';
 import { checkFloorList } from './ui-check-floors.mjs';
 import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
@@ -65,6 +66,7 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         if (SLOT_GAMES.has(game))
             await checkSlotGeometry({ browser: b, engine, game, url, ready, expect, outDir });
         await checkRefRows({ browser: b, engine, game, url, ready, expect });
+        await checkPad({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }

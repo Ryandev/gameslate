@@ -8,6 +8,7 @@ import {
     inspectPluginRegistry,
     readRegistryManifest,
     registryPinCategoryProblems,
+    registryPinCellProblems,
     svgProblem,
 } from './plugin-registry.js';
 
@@ -19,11 +20,12 @@ const MANIFEST = {
 const SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g><polygon points="0,0 1,1 0,1"/><text>A &amp; B</text></g></svg>';
 
-const landmark = (id: string, category?: string) => ({
+const landmark = (id: string, category?: string, cell?: string) => ({
     id,
     label: id,
     world: [0, 0, 0],
     ...(category === undefined ? {} : { category }),
+    ...(cell === undefined ? {} : { cell }),
 });
 function gameManifest(
     gameId: string,
@@ -252,4 +254,23 @@ describe('svgProblem', () => {
         ['<!DOCTYPE svg [<!ENTITY x "y">]><svg/>', /DOCTYPE/],
         ['<svg><text>A & B</text></svg>', /bare &/],
     ])('refuses %s', (svg, problem) => expect(svgProblem(svg)).toMatch(problem));
+});
+
+/* MAP-124 */
+describe('registryPinCellProblems', () => {
+    const dir = pluginDir({
+        ...GOOD,
+        'games/g/manifest.json': gameManifest('g', undefined, [
+            landmark('a', undefined, 'hall'),
+            landmark('b'),
+            landmark('c'),
+        ]),
+    });
+
+    it('reports a pin whose layer names no such cell, which the loader still accepts', () => {
+        expect(inspectPluginRegistry(dir, MANIFEST)).toMatchObject({ games: ['g'] });
+        const problems = registryPinCellProblems(dir, ['g']);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch('g: 1 pin(s)');
+    });
 });

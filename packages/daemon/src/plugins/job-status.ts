@@ -3,6 +3,13 @@ import type { JobEvent } from '../assets/job.js';
 
 const MAX_FAILURES_SHOWN = 20;
 
+/** Drops what only a running job says: the part in hand, the parts being built, a rest. */
+export function endRunningFields(status: JobStatus): void {
+    delete status.current;
+    delete status.building;
+    delete status.resting;
+}
+
 /** What one event of a running job does to the status the cog shows. */
 export function applyJobEvent(status: JobStatus, e: JobEvent): void {
     if (e.kind === 'listed') {
@@ -12,6 +19,13 @@ export function applyJobEvent(status: JobStatus, e: JobEvent): void {
     }
     if (e.kind === 'started') {
         status.building = [...(status.building ?? []), e.label];
+        status.resting = false;
+        return;
+    }
+    if (e.kind === 'resting') {
+        /* the part that finished last is not what it is doing now (MAP-321) */
+        status.resting = true;
+        delete status.current;
         return;
     }
     /* only this asset: another one with the same label may still be building */

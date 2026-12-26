@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { cellViewFor, type CellView, type MapLandmark, type MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { destinationLandmark, isSpotlit } from '../map/map-focus.js';
+import { destinationLandmark, isSpotlit, noteLayer } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
@@ -12,6 +12,7 @@ import {
     pinAsNamed,
     pinAsShown,
     pinContextShown,
+    pinHoldsShown,
     pinSpoilerView,
     unseenPin,
 } from '../spoilers/pinSpoilers.js';
@@ -22,6 +23,12 @@ import type { useMapView } from './useMapView.js';
  * SPOILERS-12: a pin the level keeps back is left out, or drawn as a "?" whose tap opens a card
  * with its Reveal and nothing else (SPOILERS-13); a routed pin is the player's own ask.
  */
+/** A drawn pin with a line the level holds back, and which line it is (SPOILERS-24, SPOILERS-45). */
+export interface HeldPinText {
+    lm: MapLandmark;
+    field: 'context' | 'holds';
+}
+
 function usePinsAsSeen(
     passed: readonly MapLandmark[],
     p: Pick<
@@ -58,11 +65,16 @@ function usePinsAsSeen(
         named: (lm: MapLandmark) => pinAsNamed(lm, p.locationId, sc, isSpotlighted(lm)),
         /** a pin of this floor as its card may say it: a held-back context left out (MAP-103) */
         asShown: (lm: MapLandmark) => pinAsShown(lm, p.locationId, sc),
-        /** SPOILERS-24: a drawn pin whose context the level holds back, as it is with it */
-        heldContext: (id: string): MapLandmark | undefined => {
+        /** SPOILERS-24: a drawn pin whose context the level holds back, as it is with it;
+         * SPOILERS-45: else one whose `holds` line it holds back (the context first) */
+        heldContext: (id: string): HeldPinText | undefined => {
             const lm = viewed.find(v => v.lm.id === id && v.view === 'shown')?.lm;
-            if (lm?.context === undefined) return undefined;
-            return pinContextShown(lm, p.locationId, sc) ? undefined : lm;
+            if (lm === undefined) return undefined;
+            if (lm.context !== undefined && !pinContextShown(lm, p.locationId, sc))
+                return { lm, field: 'context' };
+            if (lm.holds !== undefined && !pinHoldsShown(lm, p.locationId, sc))
+                return { lm, field: 'holds' };
+            return undefined;
         },
     };
 }
@@ -83,14 +95,19 @@ function usePinFilters(
 function visibleNotes(
     p: Pick<
         MapPanelProps,
-        'gameState' | 'manualDoneForGame' | 'pinRules' | 'mapOptions' | 'customPinsForLocation'
+        | 'gameState'
+        | 'manualDoneForGame'
+        | 'pinRules'
+        | 'mapOptions'
+        | 'customPinsForLocation'
+        | 'mapConfig'
     >,
     layer: MapLayer,
     isSpotlighted: (lm: MapLandmark) => boolean,
 ) {
     const { gameState, manualDoneForGame, pinRules, mapOptions } = p;
     return p.customPinsForLocation.filter(cp => {
-        if (cp.layerId !== layer.id) return false;
+        if (noteLayer(cp, p.mapConfig.layers).id !== layer.id) return false;
         const synth = noteLandmark(cp);
         if (isSpotlighted(synth)) return true;
         if (mapOptions.showCustomNotes === false) return false;

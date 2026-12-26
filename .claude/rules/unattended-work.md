@@ -68,6 +68,17 @@ an agent's claim you haven't checked is written as its claim ("the PC run report
 campaigns' maps, relayed from an agent's report; the cog has no file pick, and the next agent
 spent its run finding the bug was CLI-only and in the core.
 
+- **Before a ticket says what a player sees, follow the code from the screen to the fault.** A function
+  run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
+  Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
+- **Look at a picture before a brief says what a screen shows.** One said the Zelda enemies' cards had
+  pictures; none did (2026-12-26). When a spec gives a real place as its example, try the rule there.
+- **Never tell the maintainer a feature works while its README row says untested in play:** say it is
+  built, and what hasn't been seen. Why: "works" reads as seen on a real game (2026-12-25).
+- **A ticket's or message's body goes in a new file with a name of its own** (`set -o noclobber`, the
+  post chained with `&&`, so a taken name stops it), and its first line is read back after posting.
+  Why: on 2026-12-25 #537 went out with an older ticket's text.
+
 ## Check an item isn't parked before briefing it
 
 Before an agent's brief, read the top of `docs/plan-4of5.md`, where parked work is recorded: **N64
@@ -232,9 +243,13 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
   back within two minutes, and nothing was pushed; another agent's unsaved edits there would
   have been lost.
+- **No command prints the shell's environment** (a bare `export`, `env`, `set` or `printenv`): what
+  it holds is not for a log. Test one variable with `[ -n "${NAME:-}" ]`. Every agent's brief says
+  so. Why: a stray `export` printed one (2026-12-25).
 - **Never search from `/`, a home folder or a mounted drive.** Limit a `find` to the project
   folders with `-maxdepth`. A disc's or ROM's place is in the repo's `.env.local` (names in
-  `.env.local.example`); when it isn't there, say the check is blocked on it. Tell a review lens
+  `.env.local.example`); when it isn't there, say the check is blocked on it. A brief names the variables
+  its disc tests need. Tell a review lens
   so in its brief, and that it leaves nothing running. Why: on 2026-12-23 a review agent's search
   of `/` for a disc, Windows drives included, outlived the agent and held the laptop's load at 35.
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents

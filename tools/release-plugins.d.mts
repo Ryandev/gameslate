@@ -42,6 +42,10 @@ export function findRepo(
 ): { slug: string; dir: string };
 export const PIN_PATHS: string[];
 export function pinsInProgress(statusText: string): string | null;
+export function warnIfOutOfStep(
+    repos: ReadonlyArray<{ dir: string }>,
+    deps: { run: ReleaseDeps['run']; log: (line: string) => void; coreDir: string },
+): void;
 export function releasePlugins(
     args: ReleaseArgs,
     deps: ReleaseDeps,

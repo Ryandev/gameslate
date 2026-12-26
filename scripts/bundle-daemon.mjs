@@ -100,7 +100,10 @@ const bundle = (entry, outfile) =>
 
 const { metafile } = await bundle('packages/daemon/src/cli/main.ts', 'gameslate.mjs');
 await bundle('tools/demo-daemon-main.ts', 'gameslate-demo.mjs');
-
+/* the developer tool, apart from the bundle a player gets: no player build lists this file (release
+ * packages, tester zip, installers, Windows launcher); the dev deploy to the gaming PC ships it on
+ * purpose, as gs-game needs it (PRINCIPLES-14, #337) */
+await bundle('packages/drive/src/index.ts', 'gameslate-drive.mjs');
 fs.chmodSync(path.join(outDir, 'gameslate.mjs'), 0o755);
 /* the plugin sandbox's engine; sandbox.ts looks for it next to the bundle */
 fs.copyFileSync(

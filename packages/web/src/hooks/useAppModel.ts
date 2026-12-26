@@ -86,7 +86,7 @@ function useCore() {
     const pairingLink = usePairingLink(flashToast);
     const prefs = useDevicePrefs();
     const shell = useShellState();
-    const live = useLiveSession();
+    const live = useLiveSession(() => flashToast("That note wasn't kept"));
     const { gameId, gameState, registrySyncTick } = live;
 
     const { packLoad, pack, pinRules, pinCategories } = usePack(gameId, registrySyncTick);
@@ -97,7 +97,7 @@ function useCore() {
         [gameId, mapOptions, pack],
     );
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
-    const nav = usePanelNav(pack, actorLoad.notes !== null);
+    const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
     const { setActivePanel } = nav;
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
@@ -144,6 +144,7 @@ function useCore() {
         assetProblems: [mapsProblem, notesLoad.problem, actorLoad.problem],
         mapsBuild: registry.mapsBuild,
         mapsOlderBy: registry.mapsOlderBy,
+        mapsOlderVersion: registry.mapsOlderVersion,
         registryStatus,
         loc,
         locMap,
@@ -378,6 +379,7 @@ export function useAppModel() {
         assetProblems: m.assetProblems,
         mapsBuild: m.mapsBuild,
         mapsOlderBy: m.mapsOlderBy,
+        mapsOlderVersion: m.mapsOlderVersion,
         registryStatus: m.registryStatus,
         loc: m.loc,
         locMap: m.locMap,

@@ -3,6 +3,8 @@ import type { Place } from '../app-props.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
+import { useLeaveViewedAreaOf, useViewedAreaOf } from '../hooks/useViewedArea.js';
+import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
@@ -21,7 +23,18 @@ function localAssetProps(a: AppModel['localAssets']) {
     };
 }
 
-export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
+/** The Map where it is shown; it also ends a visit to another place (MAP-310) once the Map is left. */
+export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown: boolean }) {
+    useLeaveViewedAreaOf(shown, m);
+    /* learned here, which is mounted whatever tab is shown: the Map panel is not, and would miss
+     * the states that arrive before it opens (MAP-376) */
+    const givesHealth = useGameGaveHealth(m.gameId, m.gameState);
+    return shown ? <MapSlot m={m} place={place} givesHealth={givesHealth} /> : null;
+}
+
+type SlotProps = { m: AppModel; place: Place; givesHealth?: boolean };
+
+export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
     const {
         prefs,
         live,
@@ -40,7 +53,10 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
         spot,
     } = m;
     const cells = useMapCellMarks(m);
-    return locMap ? (
+    /* ITEMS-76: an area the player isn't in, asked for from a step or row: its map, not theirs */
+    const viewed = useViewedAreaOf(m);
+    const mapConfig = viewed?.mapConfig ?? locMap;
+    return mapConfig ? (
         <MapPanel
             registryBaseUrl={REGISTRY_URL}
             pinRules={pinRules}
@@ -51,12 +67,13 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             mapsBuild={m.mapsBuild}
             actorNotes={m.actorNotes}
             locationId={gameState?.locationId ?? ''}
-            mapConfig={locMap}
+            mapConfig={mapConfig}
             positionRef={live.positionRef}
             trailRef={live.trailRef}
             roomId={gameState?.position?.roomId}
             yCoord={gameState?.position?.y}
             gameState={gameState}
+            givesHealth={givesHealth}
             catalogue={pack?.catalogue}
             manualDoneForGame={pins.manualDoneForGame}
             customPinsForLocation={pins.customPinsForLocation}
@@ -89,6 +106,8 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             {...cells}
             getSpotHint={spot.getSpotHint}
             onAskAiAboutSpot={spot.askAiAboutSpot}
+            followMemo={m.shell.followMemo}
+            {...viewed}
         />
     ) : (
         <NoMap m={m} />

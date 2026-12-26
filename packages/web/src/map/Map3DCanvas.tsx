@@ -25,6 +25,8 @@ interface Props {
     pivotY: number;
     /** what the spoiler level draws of each cell; a mesh naming cells draws those it says (MAP-96) */
     cellView: CellView;
+    /** lighter and sharp (MAP-216) */
+    lifted?: boolean;
     onCenterYLoaded?: (centerY: number) => void;
 }
 
@@ -38,12 +40,13 @@ export function Map3DCanvas({
     angles,
     pivotY,
     cellView,
+    lifted = false,
     onCenterYLoaded,
 }: Props) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const glRef = useRef<MeshGl | null>(null);
     /* Read by the loader and redraw effects without re-running them for every new prop object. */
-    const viewRef = useLatest({ layer, vbW, vbH, angles, pivotY });
+    const viewRef = useLatest({ layer, vbW, vbH, angles, pivotY, lifted });
     /* The parent passes a new callback each render; reloading the mesh for that would be wasteful. */
     const onCenterYLoadedRef = useLatest(onCenterYLoaded);
 
@@ -106,7 +109,7 @@ export function Map3DCanvas({
 
     useEffect(() => {
         drawRef.current();
-    }, [angles.yawDeg, angles.pitchDeg, pivotY, vbW, vbH, layer, drawRef]);
+    }, [angles.yawDeg, angles.pitchDeg, pivotY, vbW, vbH, layer, lifted, drawRef]);
 
     return <canvas ref={canvasRef} className="map-webgl-canvas" />;
 }

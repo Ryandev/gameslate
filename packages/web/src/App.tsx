@@ -1,8 +1,7 @@
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
-
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
-import { MapSlot } from './map/MapSlot.js';
+import { MapHost } from './map/MapSlot.js';
 import { showCellsOnMap } from './map/map-cell-lists.js';
 import { collectiblePinOnMap } from './chat/nudge.js';
 import {
@@ -181,7 +180,7 @@ function CurrentPanel({
 }) {
     return (
         <main className="fm-main">
-            {currentPanel === 'map' && <MapSlot m={m} place={place} />}
+            <MapHost m={m} place={place} shown={currentPanel === 'map'} />
             {currentPanel === 'inventory' && <InventorySlot m={m} chrome={chrome} />}
             {currentPanel === 'missions' && <MissionsSlot m={m} chrome={chrome} />}
             {currentPanel === 'reference' && <ReferenceSlot m={m} chrome={chrome} />}
@@ -402,7 +401,12 @@ export function App() {
                 onCheck={() => void hostSwitch.check()}
                 onDismiss={hostSwitch.dismiss}
             />
-            <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
+            <ShellBanners
+                m={m}
+                stream={stream}
+                lastPlayed={lastPlayed}
+                mayChange={mayChangeOf(pairing.view) === true}
+            />
 
             <PageBody
                 m={m}

@@ -8,6 +8,12 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+    LANDING_WAIT_MS,
+    describeLanding,
+    landed,
+    measureLanding,
+} from './ui-check-reading-landing.mjs';
 
 const MIN_TOUCH_PX = 44;
 /* WCAG AA for body text */
@@ -220,38 +226,15 @@ async function checkOnEveryPage(page, { game, at, expect }) {
     }
 }
 
-/* Details: Settings, About open, the problem's row marked, focused and on screen */
+/* Details: Settings, About open, the problem's row marked, focused and on screen. The app keeps the
+ * row in view while the page settles (up to SETTLE_LIMIT_MS), so one wait in the page, longer than
+ * that, reads everything in the frame it ends on; a failure prints the numbers (REPORTS-52). */
 async function checkLanded(page, { game, at, expect }) {
-    const row = page.locator(`#problem-${PROBLEM_ID}`);
-    await row.waitFor({ timeout: 5000 }).catch(() => {});
-    /* the app keeps the row in view while the page settles (up to 3 s), so give it that long */
     await page
-        .waitForFunction(
-            id => {
-                const r = document.getElementById(`problem-${id}`)?.getBoundingClientRect();
-                return r !== undefined && r.top >= 0 && r.bottom <= window.innerHeight;
-            },
-            PROBLEM_ID,
-            { timeout: 4000 },
-        )
+        .locator(`#problem-${PROBLEM_ID}`)
+        .waitFor({ timeout: 5000 })
         .catch(() => {});
-    const landed = await page.evaluate(id => {
-        const el = document.getElementById(`problem-${id}`);
-        const r = el?.getBoundingClientRect();
-        const about = [...document.querySelectorAll('.settings-card .ref-acc-head')].find(
-            h => h.textContent?.trim() === 'About',
-        );
-        return {
-            aboutOpen: about?.getAttribute('aria-expanded') === 'true',
-            marked: el?.classList.contains('is-focused') ?? false,
-            focused: el !== null && document.activeElement === el,
-            onScreen: r ? r.top >= 0 && r.bottom <= window.innerHeight : false,
-        };
-    }, PROBLEM_ID);
-    expect(game, landed.aboutOpen, `${at} Details didn't open Settings → About`);
-    expect(
-        game,
-        landed.marked && landed.focused && landed.onScreen,
-        `${at} Details didn't land on the problem (${JSON.stringify(landed)})`,
-    );
+    const m = await page.evaluate(measureLanding, { id: PROBLEM_ID, waitMs: LANDING_WAIT_MS });
+    expect(game, m.aboutOpen, `${at} Details didn't open Settings → About (${describeLanding(m)})`);
+    expect(game, landed(m), `${at} Details didn't land on the problem (${describeLanding(m)})`);
 }

@@ -6,6 +6,7 @@
  *   - SPOILERS-08: Items at each level: level 1 draws the found and one "?", level 2 a "?" per
  *     slot not found, level 3 every slot by its picture or name
  *   - SPOILERS-13: a "?" slot's Reveal draws that one thing, and only that
+ *   - SPOILERS-47: a "?" row on the gold page stands on a plate and reads at 4.5:1
  *   - MAP-19: the map's unexplored cell at each level (ui-check-fog.mjs)
  * Screenshots of each level land in the out folder as demo-<game>-spoilers-*.png, for the
  * design-call sheet.
@@ -15,6 +16,7 @@ import path from 'node:path';
 import { SPOILERS_KEY, seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 import { checkFog } from './ui-check-fog.mjs';
+import { contrast } from './css-colour.mjs';
 
 /* the demo games whose Items page draws slot grids with something not found */
 export const SPOILER_GAMES = new Set(['ship-of-harkinian']);
@@ -260,6 +262,54 @@ async function checkReveal(browser, opts) {
     }
 }
 
+/* SPOILERS-47: a "?" row's words and mark stand on a plate, not on the page's gold gradient, and
+ * read at 4.5:1 against it. A row that is also a card (a chapter under "Still ahead") is the case
+ * that went pale on gold. */
+async function checkUnseenRows(browser, opts) {
+    const { game, expect } = opts;
+    const { ctx, page } = await openGame(browser, opts, spoilerPrefs([game], 'left'));
+    try {
+        let rows = 0;
+        for (const label of ['Missions', 'Ref']) {
+            await openPanel(page, label);
+            await page.waitForTimeout(300);
+            const read = await page.$$eval('.unseen-row', els =>
+                els
+                    .filter(el => el.getClientRects().length > 0)
+                    .map(el => {
+                        const s = window.getComputedStyle(el);
+                        const ink = sel => window.getComputedStyle(el.querySelector(sel)).color;
+                        return {
+                            plate: s.backgroundColor,
+                            image: s.backgroundImage,
+                            label: ink('.unseen-row-label'),
+                            mark: ink('.unseen-mark'),
+                        };
+                    }),
+            );
+            rows += read.length;
+            for (const r of read) {
+                expect(
+                    game,
+                    r.image === 'none',
+                    `SPOILERS-47: a "?" row on ${label} is painted with the page's gradient`,
+                );
+                for (const part of ['label', 'mark']) {
+                    const ratio = r.image === 'none' ? contrast(r[part], r.plate) : 1;
+                    expect(
+                        game,
+                        ratio >= 4.5,
+                        `SPOILERS-47: a "?" row's ${part} on ${label} reads at ${ratio.toFixed(1)}:1`,
+                    );
+                }
+            }
+        }
+        expect(game, rows > 0, 'SPOILERS-47: no "?" row on Missions or Ref at level 2 to measure');
+    } finally {
+        await ctx.close();
+    }
+}
+
 /** Runs the spoiler checks for a game that has slot grids; `browser` and `safari` are the
  * unseeded Chromium and WebKit. */
 export async function checkSpoilers(browser, opts) {
@@ -273,4 +323,5 @@ export async function checkSpoilers(browser, opts) {
         `SPOILERS-08: level 1 names ${counts.found.named} slots, level 3 ${counts.all.named}`,
     );
     await checkReveal(browser, opts);
+    await checkUnseenRows(browser, opts);
 }

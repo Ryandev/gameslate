@@ -74,7 +74,9 @@ describe('openPanel', () => {
         expect(err.message).toBe(
             "Inventory tab didn't open (current tab: map; tabs shown: map, reference; pack loaded: no)",
         );
-        expect((err.cause as Error).message).toContain('Timeout 50ms');
+        /* the budget left after the click is what the wait is given (49 ms on a loaded runner), so
+         * the number isn't asserted, only that the cause is the wait's timeout */
+        expect((err.cause as Error).message).toMatch(/^Timeout \d+ms exceeded$/);
         const none = await failure(
             openPanel(fakePage(null, { current: null, tabs: [], packPending: false }), 'Ref', {
                 timeoutMs: 50,
@@ -139,5 +141,39 @@ describe('openPanel', () => {
         const err = await failure(openPanel(named, 'Inventory', { timeoutMs: 50 }));
         expect(err.message).toContain("Inventory tab didn't open");
         expect(err.cause).toBe(timeout);
+    });
+
+    it('SHELL-42: a click lost to a redraw or a tab not yet live is made again, within the deadline', async () => {
+        /* the first click lands on a bar redrawn or not yet live and takes no effect; the second takes */
+        const page = fakePage(0);
+        const take = page.click.bind(page);
+        const wait = page.waitForSelector.bind(page);
+        let tries = 0;
+        page.click = (selector: string, options?: { timeout: number }) => {
+            tries++;
+            return tries === 1 ? Promise.resolve() : take(selector, options);
+        };
+        page.waitForSelector = (selector: string, options: { timeout: number }) =>
+            tries === 1
+                ? new Promise<void>((_, reject) =>
+                      setTimeout(
+                          () => reject(new Error(`Timeout ${options.timeout}ms exceeded`)),
+                          options.timeout,
+                      ),
+                  )
+                : wait(selector, options);
+        await expect(
+            openPanel(page, 'Inventory', { timeoutMs: 2000, retryMs: 30 }),
+        ).resolves.toBeUndefined();
+        expect(tries).toBe(2);
+    });
+
+    it('SHELL-42: clicks that never take stop at the one deadline, not at every try', async () => {
+        const page = fakePage(null);
+        const start = Date.now();
+        const err = await failure(openPanel(page, 'Inventory', { timeoutMs: 300, retryMs: 50 }));
+        expect(Date.now() - start).toBeLessThan(600);
+        expect(page.clicks.length).toBeGreaterThan(1);
+        expect(err.message).toContain("Inventory tab didn't open");
     });
 });

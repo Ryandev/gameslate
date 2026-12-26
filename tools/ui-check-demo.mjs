@@ -40,8 +40,9 @@ import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkGameQuits } from './ui-check-no-game.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
+import { standaloneFailures } from './ui-check-standalone.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
-import { checkSpecs } from './ui-check-specs.mjs';
+import { checkSpecs, specsMissed } from './ui-check-specs.mjs';
 import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
@@ -63,7 +64,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const PORT = await demoPort();
-
 const failures = [];
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
@@ -166,7 +166,7 @@ async function checkGame(browser, game, demo) {
     await ctx.close();
 }
 
-/* Tapping a pin opens its card (hint, Mark as done, Ask AI, Dismiss); Dismiss closes it. */
+/* Tapping a pin opens its card (hint, Mark as done, Ask AI); its X closes it, and there is no Dismiss (MAP-355). */
 async function checkPinPopover(page, game) {
     await openPanel(page, 'Map');
     const pins = page.locator('.map-landmark');
@@ -187,13 +187,9 @@ async function checkPinPopover(page, game) {
     expect(game, opened, 'no map pin a player could tap opened its card');
     if (!opened) return;
     const card = page.locator('.spot-popover');
-    for (const label of ['Ask AI', 'Dismiss']) {
-        expect(
-            game,
-            (await card.locator('button', { hasText: label }).count()) > 0,
-            `pin card has no ${label}`,
-        );
-    }
+    const buttons = text => card.locator('button', { hasText: text }).count();
+    expect(game, (await buttons('Ask AI')) > 0, 'pin card has no Ask AI');
+    expect(game, (await buttons('Dismiss')) === 0, 'pin card has a Dismiss beside its X (MAP-355)');
     const guided = card.locator('button', { hasText: 'Guided step' });
     if (await guided.count()) {
         await guided.click();
@@ -203,11 +199,11 @@ async function checkPinPopover(page, game) {
             'Guided step showed nothing',
         );
     }
-    await card.locator('button', { hasText: 'Dismiss' }).click();
+    await card.locator('button[aria-label="Close hint card"]').click();
     expect(
         game,
         (await page.locator('.spot-popover').count()) === 0,
-        'Dismiss left the pin card open',
+        'the X left the pin card open',
     );
 }
 
@@ -469,9 +465,11 @@ try {
 
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
-failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only));
+failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
+/* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset */
+failures.push(...standaloneFailures());
 
 endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: process.env.GAMESLATE_DEMO_GAMES });

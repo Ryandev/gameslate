@@ -171,7 +171,7 @@ address.
   cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
   is over it as it is sent, and drains); until then it is sent nothing, and once its queue is down
   to 64 KiB (NETWORK-26) it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
-  queue is over the line. A trail from a screen has at most 200 waypoints, and the trail's and the
+  queue is over the line or while it is skipped (NETWORK-26). A trail from a screen has at most 200 waypoints, and the trail's and the
   spotlight's labels and ids are bounded as a state's are, so the budget of messages also bounds
   what the daemon queues. The bound is per screen: the daemon's most is that times the sockets it
   allows.
@@ -180,8 +180,8 @@ address.
   1.5 MiB (notes) and 1.25 MiB (marks) of JSON, which a count can't bound (a control character is
   six characters in JSON). A pin may name only a game a loaded pack provides, or one that already
   holds pins. Unpaired devices may fill 60% of each of those limits (games, notes, marks and JSON length), so the PC's and the paired devices' notes
-  always have room; a pin that isn't kept is answered to its screen with the pins that are. A file
-  over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
+  always have room; a mark that isn't kept is answered to its screen with the marks that are, a note
+  as NETWORK-31 says. A file over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
   (`.over-cap`) and said in the log. A game no pack provides is not dropped first: the packs aren't
   loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
 - **NETWORK-26** A screen that was skipped while over the line is welcomed again only once its queue
@@ -196,6 +196,36 @@ address.
 - **NETWORK-28** When a file is cut to the bounds (NETWORK-25) and a copy `.over-cap` is already
   there, a different file is kept as `.over-cap.1`, `.2`, ... (at most 20 copies, then the log says
   it was not kept), and one the same as a copy is not kept twice, so the log's "kept" is true. _(#299.)_
+- **NETWORK-29** A pins file (`completed-pins.json`, `custom-pins.json`) that is there but can't be
+  parsed or fails its schema is not read as empty and then written over: it is first kept beside
+  itself as `.unreadable` (a different file as `.unreadable.1`, `.2`, ... as for the guides, and
+  one the same as a copy not twice), and the log says so. With 20 copies kept already the start
+  fails, naming the file. A first run, with no file, keeps nothing. _(#464: after a power cut the
+  next save would have lost every note.)_
+- **NETWORK-30** A done mark that isn't kept is answered with the marks that are, as a refused note
+  is answered with the notes, except to a skipped screen (NETWORK-26). _(#464.)_
+- **NETWORK-31** A new note the daemon doesn't keep (NETWORK-25) is answered to its screen with a
+  small `ui:pinRefused { gameId, pinId, savedAt }`, and the page drops only that note from what it
+  shows, not with the whole note list (about 1 MB at the bounds). `savedAt` is the stamp the page
+  put on that save of the note (it is a field of the note, later on every save); the page drops the note only if it is still the note's latest
+  save, so a note saved again before the answer arrives (and perhaps kept) is not dropped. A page
+  that sends no stamp (one from before this) is answered with the list, as it rejects an unknown
+  message type. A refused edit of a note the daemon already holds is answered with the list, as the
+  screen shows the edit and must get the kept note back; a refused done mark is too. The page
+  drops nothing for a note it doesn't hold, and a skipped screen is answered nothing (NETWORK-26).
+  _(#377: 36 ms and 0.94 MB per refusal.)_
+- **NETWORK-32** When the page drops a note the daemon refused (NETWORK-31), it says so on the
+  screen with a toast, "That note wasn't kept", so the note doesn't vanish unexplained. The
+  refusal always drops that save, even before the page has rendered it; the toast is said only
+  when the page was showing the note as that save: a refusal of a note saved again since, or not
+  held, says nothing. _(#508; wording proposed, the maintainer to confirm.)_
+- **NETWORK-40** A pins file the write bound (NETWORK-25) accepted, even at its JSON limit, is read
+  back whole at the next start: the cut when reading counts the JSON length exactly as it is
+  written (braces, commas and all), not a few characters more. _(#464: a file at the limit lost its
+  oldest note.)_
+- **NETWORK-41** A game's list over the per-game limit (500 notes, 2,500 marks) is cut by the same
+  cut as the other bounds, not by the file's schema first, so the file as it was is kept beside it
+  (`.over-cap`, NETWORK-28) and said in the log. _(#464.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's

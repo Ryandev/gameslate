@@ -7,6 +7,7 @@ import {
     objectiveStatuses,
     variantShuffling,
     selectMapLayer,
+    stateWithDrawnActors,
     type CustomMapPin,
     type GameManifest,
     type PackData,
@@ -20,7 +21,9 @@ import {
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
+import { noteLayer } from '../map/map-focus.js';
 import { autoDoneWord } from '../map/pinDone.js';
+import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import {
     boundedActorText,
     findDifficultyLabel,
@@ -31,7 +34,7 @@ import {
 import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
 import { PROMPT_ACTORS_MAX, promptLiveState, type StageObjective } from './prompt-state.js';
 import { floorWithheld } from '../spoilers/floorSpoilers.js';
-import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { inLayer, pinAsShown, pinAsShownOnMap, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -113,6 +116,7 @@ function promptLandmark(lm: MapLandmark, kind: string, floor: string): PromptLan
         coords: lm.world,
         ...(lm.requiresObjective ? { objectiveId: lm.requiresObjective } : {}),
         ...(lm.context ? { context: lm.context } : {}),
+        ...(lm.holds ? { holds: lm.holds } : {}),
         ...(lm.links?.length ? { links: lm.links } : {}),
     };
 }
@@ -236,7 +240,7 @@ function addPlayerNotes(
             const doneKey = makePinKey(cp.locationId, cp.id);
             if (manualDoneForGame?.has(doneKey)) continue;
             if (cp.locationId === state.locationId) {
-                const layerMeta = loc?.map?.layers.find(l => l.id === cp.layerId);
+                const layerMeta = loc?.map ? noteLayer(cp, loc.map.layers) : undefined;
                 /* SPOILERS-36: a note on a floor the Map leaves out doesn't name it */
                 const floor = layerMeta ? floorNameFor(p, layerMeta) : cp.layerId;
                 mapLandmarks.push({
@@ -293,6 +297,7 @@ function focusedPinData(focused: MapLandmark) {
         label: promptPinLabel(focused),
         coords: focused.world,
         ...(focused.context ? { context: focused.context } : {}),
+        ...(focused.holds ? { holds: focused.holds } : {}),
         ...(focused.links?.length ? { links: focused.links } : {}),
     };
 }
@@ -387,7 +392,15 @@ function hintsForLevel<T>(scope: SpoilerScope, hints: T[]): T[] {
     return hints.filter(h => !scope.namesUnseen(JSON.stringify(h)));
 }
 
-export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string {
+export function buildSpoilerSafeSystemPrompt(given: SystemPromptParams): string {
+    /* MAP-152: an actor in a cell the level keeps off the Map is not in what the model is told */
+    const layers = given.manifest.locations[given.state.locationId]?.map?.layers ?? [];
+    logUnnamedCells(given.state.enemies, layers);
+    logUnnamedCells(given.state.npcs, layers);
+    const params: SystemPromptParams = {
+        ...given,
+        state: stateWithDrawnActors(given.state, layers, given.spoilers.level),
+    };
     const { manifest, hintGraph, state, maxTier, pack } = params;
     const shuffling = variantShuffling(state, pack?.catalogue);
     const activeObjectives = stageObjectives(manifest, state, shuffling);
@@ -412,7 +425,8 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
     );
     const otherLocationNotes = addPlayerNotes(params, mapLandmarks);
     const diffLabel = findDifficultyLabel(manifest, state.difficulty);
-    const focused = params.focusedLandmark;
+    const focused =
+        params.focusedLandmark && pinAsShownOnMap(params.focusedLandmark, layers, params);
     return [
         ...guidanceLines(params),
         ...directiveLines(params, mapLandmarks.length),

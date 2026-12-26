@@ -21,7 +21,16 @@ import { entryIconSrc } from '../prompt/guide-context.js';
 import { ActorPicture } from './ActorFactsCard.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
 import { AskAction, EntryIcon, PinAction, StatusMark } from './GuideBits.js';
+import { ActorFilterChips } from './ActorFilterChips.js';
+import {
+    NO_FILTERS,
+    useReferenceFilters,
+    type FilterMemory,
+    type KeptFilters,
+} from './useReferenceFilters.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
+import { PadPanel } from '../pad/PadPanel.js';
+import { padNeedName, padRowView } from '../pad/padSpoilers.js';
 
 export interface ReferenceSectionsProps {
     sections: ReferenceSection[];
@@ -41,7 +50,7 @@ interface EntryProps {
     guide: GuideContext;
 }
 
-/** A row with a summary: the summary always, the rest only once the player taps it open. */
+/** A row with a summary: the summary and its motion (QUEST-96) always, the rest only once the player taps it open. */
 function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
     const [open, setOpen] = useState(false);
     const status = state ? getReferenceEntryStatus(entry, state, ctx) : 'untracked';
@@ -59,6 +68,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
                 <span className="guide-entry-text">
                     <span className="guide-entry-title">{entry.title}</span>
                     <span className="guide-entry-summary">{entry.summary}</span>
+                    {entry.sequence && <Sequence steps={entry.sequence} />}
                 </span>
                 {tracked && <StatusMark status={status} kind={entry.item ? 'item' : 'secret'} />}
             </button>
@@ -151,6 +161,7 @@ function sectionViews(
 const listedViews = (section: ReferenceSection, views: EntryView[]) =>
     section.slots ? views : views.filter(v => v.view !== 'withheld');
 
+/* with no state read, nothing is known to be locked: say nothing (fail-loud) */
 function SectionBody({
     section,
     views,
@@ -159,7 +170,9 @@ function SectionBody({
     guide,
     selected,
     onSelect,
+    memory,
 }: {
+    memory: FilterMemory;
     section: ReferenceSection;
     views: EntryView[];
     state: GameState | null;
@@ -168,14 +181,30 @@ function SectionBody({
     selected: string | null;
     onSelect: (entryId: string | null) => void;
 }) {
+    const { scope } = useSpoilers();
     const listed = listedViews(section, views);
+    const f = useReferenceFilters(section.filters, listed, state, memory);
+    const rows = f.rows;
     return (
         <div className="ref-acc-body">
-            {/* with no state read, nothing is known to be locked: say nothing (fail-loud) */}
             {listed.length === 0 && state !== null && (
                 <p className="empty-note">Nothing unlocked yet.</p>
             )}
             {section.intro && <p className="guide-intro">{section.intro}</p>}
+            {/* PADREF-18: no pad named, nothing here */}
+            <PadPanel
+                pad={section.pad}
+                entries={section.entries}
+                view={e => views.find(v => v.entry.id === e.id)?.view ?? 'withheld'}
+                rowView={padRowView(state, ctx)}
+                needName={padNeedName(scope, guide.itemLabel, state, ctx)}
+            />
+            {f.filters.length > 0 && (
+                <ActorFilterChips filters={f.filters} held={f.held} state={state} onPick={f.pick} />
+            )}
+            {f.activeWords.length > 0 && rows.length === 0 && (
+                <p className="empty-note actor-none">Nothing matches {f.activeWords.join(', ')}.</p>
+            )}
             {section.slots ? (
                 <ReferenceSlotGrid
                     selected={selected}
@@ -189,7 +218,7 @@ function SectionBody({
                 />
             ) : (
                 <div className="mm-song-list ref-rows">
-                    {listed.map(v =>
+                    {rows.map(v =>
                         v.view === 'masked' ? (
                             <UnseenRow
                                 key={v.entry.id}
@@ -224,6 +253,8 @@ export function ReferenceSections({
 }: ReferenceSectionsProps) {
     /* one picked slot on the page: a tap in one section's grid moves the cursor from another */
     const [selected, setSelected] = useState<string | null>(null);
+    /* the chips of each section, kept while the page is open as the enemy list's are */
+    const [kept, setKept] = useState<Record<string, KeptFilters>>({});
     const { scope } = useSpoilers();
     return (
         <>
@@ -258,6 +289,10 @@ export function ReferenceSections({
                                     guide={guide}
                                     selected={selected}
                                     onSelect={setSelected}
+                                    memory={{
+                                        kept: kept[sec.id] ?? NO_FILTERS,
+                                        keep: next => setKept(k => ({ ...k, [sec.id]: next })),
+                                    }}
                                 />
                             </div>
                         )}

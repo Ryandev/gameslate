@@ -54,7 +54,8 @@ source file anywhere outside `private/`.
   the fact out of the text and list the disagreement in your report. Don't pick one.
 - **Order matters.** Say before or after only when a source states it, and check it against
   why the thing exists: Ruto's letter is what moves King Zora, so it comes *before* Jabu-Jabu
-  (a draft said after, 2026-12-09).
+  (a draft said after, 2026-12-09). List every "first", "next" and "only" under Facts to check.
+- **Directions start where the last step ended,** and a tip that needs an item says "if you have it".
 - **Don't invent from memory.** Every fact in your text comes from a source in
   `private/<game>/sources/` or from the brief. If you know something the sources don't say,
   put it in the report as a question; don't write it in.
