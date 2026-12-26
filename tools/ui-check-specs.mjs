@@ -415,26 +415,23 @@ async function checkDark(page, game, expect) {
     expect(game, s.frame === 'page', `the page frame is "${s.frame}", not the default page`);
 }
 
-/** SETTINGS-02: two levels: sections titled on the gold, items on dark cards, no sub-pages. */
+/** SETTINGS-149: Settings opens at a list of pages; a page (Plugins) shows alone, its items on dark cards. */
 async function checkSettingsLevels(page, game, expect) {
-    const s = await page.evaluate(() => {
-        const clear = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
-        return {
-            nested: document.querySelectorAll('.settings-card .settings-card').length,
-            heads: [...document.querySelectorAll('.settings-card > .ref-acc-head')].map(h =>
-                clear(window.getComputedStyle(h).backgroundColor),
-            ),
-            items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
-                el => window.getComputedStyle(el).backgroundColor,
-            ),
-        };
-    });
-    expect(game, s.nested === 0, 'a Settings section holds another section');
     expect(
         game,
-        s.heads.length > 0 && s.heads.every(Boolean),
-        'a section title sits on its own panel, not the gold',
+        (await page.locator('.settings-row').count()) >= 9,
+        'Settings does not open at its list of pages',
     );
+    await page.locator('.settings-row', { hasText: 'Plugins' }).click();
+    const s = await page.evaluate(() => ({
+        nested: document.querySelectorAll('.settings-card .settings-card').length,
+        crumbs: [...document.querySelectorAll('.settings-crumbs li')].map(li => li.textContent),
+        items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
+            el => window.getComputedStyle(el).backgroundColor,
+        ),
+    }));
+    expect(game, s.nested === 0, 'a Settings page holds another page');
+    expect(game, s.crumbs.join('/') === 'Settings/Plugins', `breadcrumbs read ${s.crumbs}`);
     for (const bg of s.items)
         expect(
             game,

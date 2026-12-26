@@ -26,11 +26,13 @@ export async function panelTabs(page) {
     return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
 }
 
-/** Opens Settings (the bar's cog) and the section named, which starts closed. */
+/** Opens Settings (the bar's cog) and the page named: from the list, so from the first
+ * breadcrumb when a page is already shown (SETTINGS-149). */
 export async function openSettings(page, section) {
     await page.locator('[data-panel-tab="settings"]').first().click();
-    const head = page.locator('.settings-card > .ref-acc-head', { hasText: section });
-    if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+    const home = page.locator('.settings-crumbs a', { hasText: 'Settings' });
+    if ((await home.count()) > 0) await home.first().click();
+    await page.locator('.settings-row', { hasText: section }).first().click();
 }
 
 /* How long the whole opening has: the wait for the tab to be live, the click and the wait for it to

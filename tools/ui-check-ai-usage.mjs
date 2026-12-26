@@ -78,8 +78,6 @@ export async function checkAiUsageBars(page, game, expect, outDir) {
         await tab.goto(page.url());
         await tab.waitForSelector('[data-panel-tab]');
         await tab.locator('[data-panel-tab="settings"]').first().click();
-        const head = tab.locator('.settings-card > .ref-acc-head', { hasText: 'Chat AI' });
-        const wasOpen = (await head.getAttribute('aria-expanded')) === 'true';
         await openSettings(tab, 'Chat AI');
         await setLimits(tab, String(DAY_LIMIT), String(MONTH_LIMIT));
         await tab.waitForTimeout(150);
@@ -129,8 +127,6 @@ export async function checkAiUsageBars(page, game, expect, outDir) {
             .locator('.ai-usage')
             .screenshot({ path: path.join(outDir, `demo-${game}-ai-usage.png`) });
         await setLimits(tab, '', '');
-        /* the open sections are remembered on the device (SETTINGS-03): leave it as found */
-        if (!wasOpen) await head.click();
     } finally {
         await tab.close();
         await page.evaluate(

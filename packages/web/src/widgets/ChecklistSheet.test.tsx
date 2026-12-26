@@ -749,6 +749,7 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 .map(spokenText)
                 .join(''),
             title: head.querySelector('[title]')?.getAttribute('title') ?? null,
+            named: head.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null,
             words: head.textContent,
         }));
     };
@@ -860,8 +861,9 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
             ['Not yet', ''],
             ['Who knows', '[Not tracked]'],
         ]);
-        /* the unknown mark says its name on a long press, and never as words on the row */
-        expect(got[2]?.title).toBe('Not tracked');
+        /* the unknown mark says its name to a screen reader (no tooltip, SETTINGS-156), and never as words on the row */
+        expect(got[2]?.named).toBe('Not tracked');
+        expect(got[2]?.title).toBeNull();
         expect(got.map(r => r.words)).not.toContainEqual(expect.stringMatching(/not tracked/i));
     });
 });

@@ -1,0 +1,232 @@
+/* Settings' shell (#546): its own look, the list of pages, breadcrumbs, buttons and the popup. */
+
+/*
+ * Settings' own look (SETTINGS-147): charcoal, white and the app icon's red, whatever game is
+ * playing. A game's theme moves the variables on the root; these override them for Settings and
+ * its popups only, so nothing of the game's colours reaches them.
+ */
+:root {
+    /* the red of the app icon (packages/web/public/icon.svg), named once here;
+     * packages/web/src/panels/settings-look.test.ts fails when the two differ */
+    --brand-red: #c83e2b;
+    /* amber means one thing, "waiting on you" (docs/game-skins.md); nothing else uses it */
+    --waiting: #f2b33d;
+}
+.settings-own,
+.settings-popup-backdrop {
+    --app-bg: #141414;
+    --panel-bg: #1a1a1a;
+    --map-bg: #1a1a1a;
+    --surface: #1f1f1f;
+    --surface-subtle: #2a2a2a;
+    --input-bg: #181818;
+    --border: #3a3a3a;
+    --border-subtle: #2f2f2f;
+    --border-strong: #5c5c5c;
+    --ink: #f2f2f2;
+    --ink-strong: #ffffff;
+    --muted: #b8b8b8;
+    --accent: var(--brand-red);
+    --accent-text: #ffffff;
+    --accent-soft: color-mix(in srgb, var(--brand-red) 18%, transparent);
+    --accent-border: var(--brand-red);
+    --ink-on-accent: #ffffff;
+    --danger: var(--brand-red);
+    --danger-text: #f08a7d;
+    --trim: #5c5c5c;
+    --cursor: #ffffff;
+    --highlight: #ffffff;
+    --secondary: #ffffff;
+    --active-bg: #f2f2f2;
+    --active-ink: #141414;
+    --page-top: #1f1f1f;
+    --page-bottom: #1f1f1f;
+    --page-rim: #5c5c5c;
+    --page-ink: #f2f2f2;
+    --slot-bg: #1f1f1f;
+    --slot-bg-subtle: #2a2a2a;
+    --slot-ink: #f2f2f2;
+    --slot-ink-strong: #ffffff;
+    --slot-muted: #b8b8b8;
+    --font-heading: var(--font-body);
+    --font-title: var(--font-body);
+    --font-kicker: var(--font-body);
+    font-family: var(--font-body);
+    color: var(--ink);
+}
+.settings-own {
+    gap: 8px;
+    background: var(--app-bg);
+    /* one column on every screen, the phone's layout (SETTINGS-148) */
+    align-items: center;
+}
+.settings-own > * {
+    width: 100%;
+    max-width: 560px;
+    box-sizing: border-box;
+}
+
+/* breadcrumbs: the steps from Settings to the page; the last is where you are */
+.settings-crumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 15px;
+}
+.settings-crumbs li {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+}
+.settings-crumbs li + li::before {
+    content: '/';
+    margin: 0 8px;
+    color: var(--muted);
+}
+.settings-crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink);
+    text-decoration: underline;
+}
+.settings-crumbs [aria-current='page'] {
+    color: var(--ink-strong);
+    font-weight: 600;
+}
+
+/* the list of pages: one row each, a title and, for a state, a mark and a word */
+.settings-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+}
+.settings-list li + li {
+    border-top: 1px solid var(--border);
+}
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 16px;
+    color: var(--ink);
+    text-decoration: none;
+}
+.settings-row:focus-visible,
+.settings-crumbs a:focus-visible {
+    outline: 2px solid var(--ink-strong);
+    outline-offset: -2px;
+}
+.settings-row-title {
+    font-weight: 600;
+}
+.settings-state {
+    color: var(--muted);
+    font-size: 15px;
+    text-align: right;
+}
+
+.settings-page-title {
+    margin: 0 0 8px;
+    font-size: 21px;
+    color: var(--ink-strong);
+}
+
+/* buttons (SETTINGS-155): words only; solid red for the next step; outlined for the rest; a red
+ * outline and a red word for Delete and Remove, always and only */
+.settings-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.settings-btn-next {
+    border-color: var(--brand-red);
+    background: var(--brand-red);
+    color: #ffffff;
+}
+.settings-btn-danger {
+    border-color: var(--brand-red);
+    color: var(--danger-text);
+}
+.settings-btn:focus-visible {
+    outline: 3px solid var(--ink-strong);
+    outline-offset: 2px;
+}
+.settings-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+/* buttons that belong together: one width (the widest's), stacked, on the right */
+.settings-btns {
+    display: grid;
+    justify-content: end;
+    justify-items: stretch;
+    gap: 10px;
+}
+
+/* the popup (SETTINGS-152 to 154); the page behind does not scroll */
+.settings-popup-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.72);
+    overscroll-behavior: contain;
+}
+.settings-popup {
+    box-sizing: border-box;
+    width: min(440px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--pop-shadow);
+}
+.settings-popup h2 {
+    margin: 0;
+    font-size: 21px;
+    color: var(--ink-strong);
+}
+.settings-popup-says {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+}
+.settings-popup-says dt {
+    font-weight: 600;
+}
+.settings-popup-says dd {
+    margin: 0 0 8px;
+    color: var(--muted);
+}
+html.settings-popup-open,
+html.settings-popup-open body,
+html.settings-popup-open .settings-page {
+    overflow: hidden;
+}
