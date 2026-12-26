@@ -982,3 +982,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+- **MAP-372** The pin whose card is open is ringed like a spotlit pin (the `is-spotlight` ring), and only
+  that pin: four pins named "Small Key Chest" can't be told apart by their card, so the one tapped
+  stands out until the card is closed or another pin is tapped. It is a mark only: the open pin's
+  place in the spoiler levels and the labels' layout stays as it was. _(#568 item 6)_
