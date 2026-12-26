@@ -48,7 +48,7 @@ typed in". One sdk function, `supportStars`, serves the site, the README table a
 
 - **SUPPORT-11** A feature is `yes` (1), `partial` (0.5), `no` (0) or `na` (left
   out). A group's share is its features' mean, and the score is the groups' shares weighted Map 50,
-  Items 15, Missions 15, Ref 15, Chat 5. A group whose features are all `na` drops out
+  Items 15, Missions 15, Manual 15, Chat 5. A group whose features are all `na` drops out
   and the others are scaled up to fill its weight.
 - **SUPPORT-12** The score gives stars: 5 at 95%, 4.5 at 88%, 4 at 78%, 3.5 at 68%, 3 at 56%, 2.5
   at 45%, 2 at 34%, 1.5 at 23%, 1 at 12%, 0.5 for anything above 0, else 0. A score exactly at a
@@ -88,7 +88,7 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
 
 - **SUPPORT-22** The sdk holds the list once (`support-features.ts`): 66 ids, each with a label, a
   group and its place in the order. Map has 32 (looks 11, live 5, actors 8, places 8), Items 9,
-  Missions 8, Ref 14, Chat 3. A record's `features` is an object keyed by id, each `{ state, note?,
+  Missions 8, Manual 14, Chat 3. A record's `features` is an object keyed by id, each `{ state, note?,
   seen? }`. An id left out fails the parse and names it, and so does one not in the list. Each id
   says whether a pack can show it (`readFromPack`); seven can, and the check holds the file to them.
 - **SUPPORT-23** The README's old 27 flags map onto ids as data in `support-legacy.ts`; `move-support`

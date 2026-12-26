@@ -1,1 +1,0 @@
-- **NEXT** (SETTINGS-147, #707): a plugin version's parts are at most 9 digits each (`PluginVersionSchema`, and the plain version `minSdk` is read as before the schema), so a long number is no version and cannot reach the compare or a refusal sentence. A pack check refusing a longer version is not a `minSdk` matter.

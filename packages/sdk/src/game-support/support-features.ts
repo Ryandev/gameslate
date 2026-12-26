@@ -15,7 +15,7 @@ export const GROUP_LABEL: Record<FeatureGroup, string> = {
     map: 'Map',
     items: 'Items',
     missions: 'Missions',
-    ref: 'Ref',
+    ref: 'Manual',
     chat: 'Chat',
 };
 

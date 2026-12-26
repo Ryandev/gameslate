@@ -97,8 +97,45 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.43.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.44.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.44.0** (SUPPORT-01 to SUPPORT-25, #427): a game's support record can be a file,
+  `plugin/<game>/support.json`, in place of the YAML at the top of its README. Its
+  `features` holds the sdk's 66 ids (`FEATURE_LIST`), each required and each `yes`, `partial`, `no`
+  or `na` (a score leaves `na` out, and the record's `notInGameReasons` says why, by id: a missing
+  reason is refused). A `partial` has a `note`; a `yes` on an id no pack can show has a `seen`;
+  `map.notes` and `map.follow` are the app's and filled in as `yes`. `supportGroups(file)` lists
+  every id by group for the popup, with each group counted. The stars are worked
+  out from the features, never typed in: `supportStars(file)` returns the stars, the percent, the
+  features not yet `yes` by name and what is not in the game with its reason, and
+  `supportStarsText` is the popup's words (Map 50, Items 15, Missions 15, Manual 15, Chat 5; 5 stars
+  only with a `playthrough: { date }` on record, else 4.5; the weights and cut-offs are constants
+  in `support-stars.ts`). The README's generated block carries the stars line. It adds what was tested (version, system, what it runs in, how, by `human` or `AI`), the name
+  to show, official links (https only, never a game or archive file) and an empty `pictures` field.
+  `gameslate-plugin support` reads the file when there is one, else the README's YAML, says which
+  it read, and keeps the README's generated block in step. `gameslate-plugin move-support
+  <gamesDir>` moves a plugin's READMEs over, and a new plugin starts with the file. Exports
+  `SupportFileSchema`, `parseSupportFile`, `supportScore`, `moveSupportToFiles` and the block
+  helpers; a plugin using the file requires this version, since an older `support` command would
+  find no YAML.
+- **0.44.0** (QUEST-98, QUEST-99, #523): a catalogue actor-filter choice may carry `locationIds`, a list
+  of several of the state's `locationId`s, in place of the one `locationId` (a boss room and the
+  floors around it). A choice that names both, or an empty list, is refused. A filter that
+  `startsOnHere` is valid when any choice names either, and its list opens on the choice that holds
+  the player's place.
+- **0.44.0** (MAP-453, #584): new export `strokesAtEveryHeight(drawing)` lists the indexes of the layers
+  of a floorplan drawing with `heights` that Hybrid would draw at every height: a stroked layer that
+  is not marked `ground` or `walls`, has paths, is no cell-areas layer, and is in an ink the app does
+  not keep for fills. It lists nothing for a drawing with no `heights`; a plugin tests that it
+  returns none, so a temple's outline does not show every storey's edges at once.
+- **0.44.0** (SETTINGS-147, #707): `minSdkProblemOfRaw` reads a manifest's `minSdk` before its schema is parsed, and `readPluginManifest` and the core's install use it, so a plugin made for a newer GameSlate is refused with "This plugin needs a newer GameSlate" and not a schema error from a shape the older core can't read. `minSdkProblem`'s sentence is now that one.
+- **0.44.0** (SETTINGS-147, #707): a plugin version's parts are at most 9 digits each (`PluginVersionSchema`, and the plain version `minSdk` is read as before the schema), so a long number is no version and cannot reach the compare or a refusal sentence. A pack check refusing a longer version is not a `minSdk` matter.
+- **0.44.0** (SETTINGS-151 to SETTINGS-154, #708): a game in a plugin's manifest may carry `mapsSince`, the first plugin version whose built maps and pictures for that game come out as the installed ones do (`MAPS_SINCE_SDK`, 0.44.0: a plugin using it declares `minSdk` 0.44.0 or later, since an older core's strict schema refuses the key; its value is a plain `major.minor.patch` not later than the plugin's own version). The core asks to rebuild a game's maps only when they were built by an earlier plugin version than `mapsSince`, or by other asset code where the game has none; a release that changes only a game's text, or another game's maps, no longer asks. Raise it only in a release whose asset code changes that game's maps (`yarn release-plugins --maps <id>/<game>=changed|same` sets it).
+- **0.44.0** (MAP-457, #626): a live enemy, a live NPC or a landmark may carry `notes`, a key of the
+  pack's actor notes file, so two kinds that share a name (two Axe Knights) each draw their own
+  entry, card and token picture; without it the card uses its label's key as before, `notes` on a
+  kind that is not an enemy or NPC is ignored, and it shows only where the pin itself shows. A
+  plugin using it requires the sdk that holds it.
 - **0.43.0** (QUEST-97, #642): two item guide entries may name one item when every one of them has a
   `when`; the slot's detail takes the first whose `when` holds. The pack check still refuses two
   for one item when any of them has no `when`.
