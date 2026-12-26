@@ -3,12 +3,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ALLOWED, findBinaries, sniffBinary } from '../tools/tracked-binaries.mjs';
+import {
+    ALLOW_FILE,
+    findBinaries,
+    readAllowlist,
+    sniffBinary,
+    unusedAllowed,
+} from '../tools/tracked-binaries.mjs';
 
 /*
  * No pictures, sound, archives, ROMs or PDFs in the repo that we didn't make (.claude/rules/data-licensing.md),
  * found by their first bytes, so a `.txt` that is really a PNG still fails (TEMPLATE-16, #306).
- * `tests/tracked-documents.test.ts` is the name-based half.
+ * `tests/tracked-documents.test.ts` is the name-based half. The allowlist is the repo's own
+ * `tools/tracked-binaries.allow.json`, which the plugin sync does not overwrite.
  *
  * The same file is the core's `tests/tracked-binaries.test.ts` and the plugin template's
  * `plugin/tracked-binaries.test.ts`; the template test fails when they differ.
@@ -93,7 +100,20 @@ describe('tracked binaries', () => {
             execFileSync('git', ['add', 'tracked.dat'], { cwd: dir, env: outsideGit });
             const paths = repoPaths(dir, outsideGit);
             expect(paths).toContain('notes.txt');
-            expect(findBinaries(dir, paths).sort((a, b) => a.path.localeCompare(b.path))).toEqual([
+            fs.mkdirSync(path.join(dir, 'tools'), { recursive: true });
+            fs.writeFileSync(
+                path.join(dir, ALLOW_FILE),
+                JSON.stringify({
+                    allowed: [
+                        { path: '^tests/ui-baselines/[^/]+\\.png$', why: 'screenshots of ours' },
+                    ],
+                }),
+            );
+            expect(
+                findBinaries(dir, paths, readAllowlist(dir)).sort((a, b) =>
+                    a.path.localeCompare(b.path),
+                ),
+            ).toEqual([
                 { path: 'game', kind: 'n64-rom' },
                 { path: 'notes.txt', kind: 'png' },
                 { path: 'tracked.dat', kind: 'zip' },
@@ -103,18 +123,62 @@ describe('tracked binaries', () => {
         }
     });
 
+    it('TEMPLATE-16: an allow-file entry lets a matching archive through, and only that one', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tracked-binaries-'));
+        try {
+            const zip = Buffer.from('PK\u0003\u0004');
+            fs.mkdirSync(path.join(dir, 'tools'));
+            fs.mkdirSync(path.join(dir, 'tests'));
+            fs.writeFileSync(path.join(dir, 'tests/mine.zip'), zip);
+            fs.writeFileSync(path.join(dir, 'tests/other.zip'), zip);
+            const paths = ['tests/mine.zip', 'tests/other.zip'];
+            expect(findBinaries(dir, paths, [])).toHaveLength(2);
+            fs.writeFileSync(
+                path.join(dir, ALLOW_FILE),
+                JSON.stringify({
+                    allowed: [{ path: '^tests/mine\\.zip$', why: 'a test archive we made' }],
+                }),
+            );
+            expect(findBinaries(dir, paths, readAllowlist(dir))).toEqual([
+                { path: 'tests/other.zip', kind: 'zip' },
+            ]);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('TEMPLATE-16: an allow-file entry that matches no file is reported', () => {
+        const entries = [
+            { path: '^a\\.zip$', why: 'ours' },
+            { path: '^gone\\.zip$', why: 'deleted since' },
+        ];
+        expect(unusedAllowed(entries, ['a.zip', 'b.txt'])).toEqual([entries[1]]);
+    });
+
+    it('TEMPLATE-16: a repo with no allow file has an empty list, and a malformed one is an error', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tracked-binaries-'));
+        try {
+            expect(readAllowlist(dir)).toEqual([]);
+            fs.mkdirSync(path.join(dir, 'tools'));
+            fs.writeFileSync(
+                path.join(dir, ALLOW_FILE),
+                JSON.stringify({ allowed: [{ path: 'x' }] }),
+            );
+            expect(() => readAllowlist(dir)).toThrow('each entry needs');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     it('TEMPLATE-16: a tracked path deleted from the working tree is skipped, not an error', () => {
         expect(findBinaries(ROOT, ['no/such/file.png'])).toEqual([]);
     });
 
-    it('TEMPLATE-16: every allowlist entry still matches a file the repo has, in the core', () => {
-        /* a plugin repo has none of the core's pictures, so this holds only where the core's are */
-        if (!fs.existsSync(path.join(ROOT, 'packages/web'))) return;
-        const paths = repoPaths(ROOT);
-        for (const allowed of ALLOWED) expect(paths.some(p => allowed.test(p))).toBe(true);
+    it('TEMPLATE-16: every entry of this repo’s allow file still matches a file it has', () => {
+        expect(unusedAllowed(readAllowlist(ROOT), repoPaths(ROOT))).toEqual([]);
     });
 
     it('TEMPLATE-16: no unlisted image, audio, archive, ROM or PDF is tracked or about to be', () => {
-        expect(findBinaries(ROOT, repoPaths(ROOT))).toEqual([]);
+        expect(findBinaries(ROOT, repoPaths(ROOT), readAllowlist(ROOT))).toEqual([]);
     });
 });

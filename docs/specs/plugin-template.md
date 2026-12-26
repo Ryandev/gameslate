@@ -24,4 +24,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-16** The core and every new plugin repo carry a test that fails on a tracked file, or a new
   one git doesn't ignore, whose first bytes say image, audio, archive, ROM or PDF (PNG, JPEG, GIF, ICO,
   WebP/WAV/AVI, OGG, FLAC, MP3, ZIP, 7z, gzip, RAR, NES, N64 in all three byte orders), whatever its
-  name, unless the path is on a short allowlist of our own pictures, each with a comment (#306).
+  name, unless the path is on the repo's own allowlist, `tools/tracked-binaries.allow.json`, each entry
+  with a `why` (#306). The scanner is the core's byte-equal copy; the allow file is not one, so the
+  sync never overwrites it: a repo that tracks test archives lists them there, a repo with no such
+  file has an empty list, the template ships an empty one, and an entry matching no file fails the
+  test.

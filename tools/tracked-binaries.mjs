@@ -4,7 +4,8 @@
  * (`tests/tracked-documents.test.ts`) misses a picture saved as `notes.txt` or a ROM with no
  * extension; the bytes can't be renamed away.
  *
- * The same file is the core's `tools/tracked-binaries.mjs` and the plugin template's; the test
+ * The same file is the core's `tools/tracked-binaries.mjs` and the plugin template's; the allowlist
+ * is not: each repo has its own `tools/tracked-binaries.allow.json`. The test
  * (`tests/tracked-binaries.test.ts`, `plugin/tracked-binaries.test.ts`) runs it over the repo.
  */
 import fs from 'node:fs';
@@ -43,18 +44,36 @@ const RIFF = [0x52, 0x49, 0x46, 0x46];
 /* what a RIFF container holds, by its form type; any other form is still a RIFF media file */
 const RIFF_FORMS = { WEBP: 'webp', WAVE: 'wav', 'AVI ': 'avi' };
 
+/** The repo's own allowlist, which the copy of this file never overwrites (TEMPLATE-16). */
+export const ALLOW_FILE = 'tools/tracked-binaries.allow.json';
+
 /**
- * What our own tracked pictures are. By path, one comment each; a new entry says what the file is
- * and why it may be published.
+ * The repo's allowlist: what its own tracked pictures are, `{ path, why }` each, `path` a pattern
+ * matched against the file's path. Read from `ALLOW_FILE` under `root`; a repo with no such file
+ * has none, so every picture, sound, archive, ROM or PDF it tracks is found.
  */
-export const ALLOWED = [
-    /* the iPhone's home-screen icon, drawn from our icon.svg by tools/ (SHELL-18) */
-    /^packages\/web\/public\/apple-touch-icon\.png$/,
-    /* the Windows installer's and tray's icon, drawn from icon.svg (TRAY-10) */
-    /^deploy\/windows\/gameslate\.ico$/,
-    /* approved screenshots of the app on made-up data (`yarn ui:demo`, tests/ui-baselines) */
-    /^tests\/ui-baselines\/[^/]+\.png$/,
-];
+export function readAllowlist(root) {
+    let text;
+    try {
+        text = fs.readFileSync(path.join(root, ALLOW_FILE), 'utf8');
+    } catch (error) {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+    }
+    const entries = JSON.parse(text).allowed;
+    if (!Array.isArray(entries)) throw new Error(`${ALLOW_FILE}: "allowed" must be a list`);
+    for (const e of entries)
+        if (typeof e?.path !== 'string' || typeof e?.why !== 'string' || e.why === '')
+            throw new Error(
+                `${ALLOW_FILE}: each entry needs a "path" and a "why": ${JSON.stringify(e)}`,
+            );
+    return entries;
+}
+
+/** The entries of `allowed` that match none of `paths`: a file gone, or a pattern that never fit. */
+export function unusedAllowed(allowed, paths) {
+    return allowed.filter(a => !paths.some(p => new RegExp(a.path).test(p)));
+}
 
 const startsWith = (head, bytes) => bytes.every((b, i) => head[i] === b);
 
@@ -87,13 +106,14 @@ function readHead(file) {
 
 /**
  * The `{ path, kind }` of every file among `paths` (relative to `root`) whose bytes say image,
- * audio, archive, ROM or PDF and which the allowlist doesn't name. A path that isn't a regular
+ * audio, archive, ROM or PDF and which `allowed` (`readAllowlist`) doesn't name. A path that isn't a regular
  * file (a link, a folder git lists as `name/`) is skipped.
  */
-export function findBinaries(root, paths) {
+export function findBinaries(root, paths, allowed = []) {
+    const patterns = allowed.map(a => new RegExp(a.path));
     const found = [];
     for (const p of paths) {
-        if (ALLOWED.some(allowed => allowed.test(p))) continue;
+        if (patterns.some(re => re.test(p))) continue;
         const file = path.join(root, p);
         const stat = fs.lstatSync(file, { throwIfNoEntry: false });
         if (stat === undefined || !stat.isFile()) continue;
