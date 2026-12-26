@@ -72,6 +72,8 @@ function rig(
     const ends: Array<() => void> = [];
     /* the places the running build was told of (MAP-332) */
     const entered: Array<string | null> = [];
+    /* how often the running build was told its game quit (MAP-464) */
+    const hurries: boolean[] = [];
     const world = loaded();
     const game = world.plugins[0]?.manifest.games[0];
     if (game && opts.inputs) game.inputs = opts.inputs as typeof game.inputs;
@@ -94,7 +96,12 @@ function rig(
             const done = opts.hold
                 ? new Promise<JobResult>(resolve => ends.push(() => resolve(result)))
                 : Promise.resolve(result);
-            return { done, cancel: () => {}, enterPlace: place => entered.push(place) };
+            return {
+                done,
+                cancel: () => {},
+                enterPlace: place => entered.push(place),
+                hurry: () => void hurries.push(job.gentle === true),
+            };
         },
         downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
         settings: new PluginSettings(configDir),
@@ -114,7 +121,7 @@ function rig(
             return Promise.resolve();
         },
     });
-    return { control, lines, starts, specs, ends, entered, refreshes: () => refreshes };
+    return { control, lines, starts, specs, ends, entered, hurries, refreshes: () => refreshes };
 }
 
 describe('building a game by itself when it launches', () => {
@@ -505,5 +512,44 @@ describe('the player entering a place while a build runs', () => {
         await settle();
         control.placeEntered('g', 'after');
         expect(entered).toEqual(['temple', 'town']);
+    });
+});
+
+describe('the game a gentle build is for quitting', () => {
+    it("MAP-464: the build is told, and reads as an ordinary one; another game's quit, or one after it ended, tells nothing", async () => {
+        const { control, hurries, ends } = rig({ hold: true });
+        control.gameStopped('g');
+        await buildOnLaunch(control, 'g');
+        await settle();
+        await settle();
+        expect(control.currentJob()).toMatchObject({ gentle: true });
+        control.gameStopped('h');
+        expect(hurries).toEqual([]);
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+        expect(control.currentJob()).toMatchObject({ gentle: false, resting: false });
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+        for (const end of ends) end();
+        await settle();
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+    });
+
+    it("MAP-464: a build that is not gentle (the player's press before the game) is told nothing", async () => {
+        const { control, hurries } = rig({ hold: true });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        control.gameStopped('g');
+        expect(hurries).toEqual([]);
+    });
+
+    it('MAP-465: a game that quits while the worker is not yet started gets an ordinary build', async () => {
+        const { control, specs } = rig({ hold: true, live: 'somewhere' });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        control.gameStopped('g');
+        await settle();
+        await settle();
+        expect(specs[0]?.gentle).toBeFalsy();
     });
 });

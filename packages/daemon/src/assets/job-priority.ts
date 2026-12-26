@@ -22,8 +22,10 @@ export function bringForward(
 
 /** The part of the cog's job the place concerns. */
 interface PlaceJob {
-    status: { state: string; gameId: string };
-    running: { enterPlace?(place: string | null): void } | null;
+    status: { state: string; gameId: string; gentle?: boolean; resting?: boolean };
+    running: { enterPlace?(place: string | null): void; hurry?(): void } | null;
+    /** the game quit before the worker started: it starts as an ordinary build (MAP-465) */
+    hurried?: boolean;
     /** the place the player entered since the job began, for a worker not started yet */
     enteredPlace?: string | null;
 }
@@ -37,9 +39,24 @@ export function tellPlace(job: PlaceJob, gameId: string, place: string | null): 
     job.running?.enterPlace?.(place);
 }
 
-/** The job's `firstLocation` when the player entered a place before its worker started. */
-export function startingAt(job: PlaceJob): { firstLocation?: string } {
-    return job.enteredPlace ? { firstLocation: job.enteredPlace } : {};
+/** `gameId` quit: its running gentle build stops resting and reads as an ordinary one (MAP-464),
+ * or starts as one when its worker is not started yet (MAP-465). Any other job is left alone. */
+export function tellGameStopped(job: PlaceJob | null, gameId: string): void {
+    if (!job || job.status.state !== 'running' || job.status.gameId !== gameId) return;
+    if (job.status.gentle !== true) return;
+    job.hurried = true;
+    job.status.gentle = false;
+    job.status.resting = false;
+    job.running?.hurry?.();
+}
+
+/** What the player did before the job's worker started: the place entered (`firstLocation`), and
+ * the game quitting, which makes the build an ordinary one (MAP-465). */
+export function startingAt(job: PlaceJob): { firstLocation?: string; gentle?: false } {
+    return {
+        ...(job.enteredPlace ? { firstLocation: job.enteredPlace } : {}),
+        ...(job.hurried ? { gentle: false } : {}),
+    };
 }
 
 const PLACE_MESSAGE = 'gameslate-place';

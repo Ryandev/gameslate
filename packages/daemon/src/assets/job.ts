@@ -133,6 +133,8 @@ export interface AssetBuilder {
 type Hooks = {
     onEvent: (e: JobEvent) => void;
     isCancelled: () => boolean;
+    /** the game a gentle build was for has quit: rests end and stop (MAP-464) */
+    isHurried?: () => boolean;
     log: (l: string) => void;
     /** hands over the way to tell the run the player entered a place (MAP-330) */
     watchPlace?: (move: (place: string | null) => void) => void;
@@ -180,9 +182,10 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
         if (!builder.isAlive()) return;
         /* a build beside a running game takes half the thread's time: Node sets no priority for
          * one thread, so it rests as long as each part took, in rests of a few seconds (MAP-322) */
-        const restFor = nextRest(queue.length, monotonicMs() - began);
+        const hurried = () => run.hooks.isHurried?.() === true;
+        const restFor = hurried() ? 0 : nextRest(queue.length, monotonicMs() - began);
         if (restFor > 0) run.hooks.onEvent({ kind: 'resting' });
-        await rest(restFor, () => run.hooks.isCancelled());
+        await rest(restFor, () => run.hooks.isCancelled() || hurried());
     }
 }
 

@@ -20,7 +20,7 @@ import { hasMaps } from '../assets/job-format.js';
 import { applyJobEvent, endStatus, jobFailureWords } from './job-status.js';
 import { startAssetJob } from '../assets/job-worker.js';
 import type { ActiveJob } from './active-job.js';
-import { startingAt, tellPlace } from '../assets/job-priority.js';
+import { startingAt, tellGameStopped, tellPlace } from '../assets/job-priority.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
@@ -346,6 +346,9 @@ export class PluginControl {
     placeEntered(gameId: string, place: string | null): void {
         if (this.job) tellPlace(this.job, gameId, place);
     }
+
+    /** `gameId` quit: its gentle build stops resting and reads as an ordinary one (MAP-464, MAP-465). */
+    gameStopped = (gameId: string): void => tellGameStopped(this.job, gameId);
 
     cancelJob(): void {
         if (this.job?.status.state !== 'running') return;
