@@ -15,6 +15,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-map-bars.mjs',
     'ui-check-map-crossfade.mjs',
     'ui-check-map-lit-end.mjs',
+    'ui-check-next-mark.mjs',
     'ui-check-pad-phone.mjs',
 ];
 
