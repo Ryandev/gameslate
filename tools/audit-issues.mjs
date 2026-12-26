@@ -1,5 +1,5 @@
 /*
- * The nightly audit's issue sync (docs/specs/audit.md): from what `yarn audit:deps --json` said
+ * The nightly audit's issue sync (docs/specs/audit.md (in the core repo)): from what `yarn audit:deps --json` said
  * and the audit issues that are open, the list of things to do to the issues. Pure: no gh, no
  * clock, no files; `tools/audit-sync.mjs` writes them as files. Everything the registry or yarn
  * printed is written into a body inside a fenced block (no mention, link or markup survives as
