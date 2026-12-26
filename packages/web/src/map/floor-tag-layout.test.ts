@@ -1,19 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { overlaps, type Box } from './map-labels.js';
-import { layoutTags, TAP_PAD, type TagPlace, type TagToPlace } from './floor-tag-layout.js';
+import { overlaps, type Box } from './label-box.js';
+import {
+    layoutTags,
+    MARK_TAP,
+    TAP_PAD,
+    type TagPlace,
+    type TagToPlace,
+} from './floor-tag-layout.js';
 
 const bounds: Box = { left: 0, top: 0, width: 390, height: 600 };
 const dot = (x: number, y: number): Box => ({ left: x - 4, top: y - 4, width: 8, height: 8 });
-const tag = (x: number, y: number, width = 62): TagToPlace => ({
+/* words 62 px wide, the short form (arrow and floor name) 34 */
+const tag = (x: number, y: number, width = 62, shortWidth = 34): TagToPlace => ({
     anchor: dot(x, y),
     width,
+    shortWidth,
     height: 22,
 });
 const centre = (b: Box) => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
 const hits = (b: Box, p: { x: number; y: number }) =>
     p.x >= b.left && p.x < b.left + b.width && p.y >= b.top && p.y < b.top + b.height;
+const grown = (b: Box, pad: number): Box => ({
+    left: b.left - pad,
+    top: b.top - pad,
+    width: b.width + 2 * pad,
+    height: b.height + 2 * pad,
+});
 
-/* Fire-like: ten ways within a few dozen pixels, several to the same and to nearby floors */
+/* Fire-like: ten signs within a few dozen pixels, several to the same and to nearby floors */
 const FIRE = [
     [120, 300],
     [140, 312],
@@ -34,7 +48,39 @@ const pairs = (placed: readonly TagPlace[], bad: (a: TagPlace, b: TagPlace) => b
     );
 
 describe('layoutTags', () => {
-    it('MAP-369: no two tap areas overlap and each tag centre is its own, on a crowded floor', () => {
+    it('MAP-369: a sign with room keeps its words, on the first free side', () => {
+        const [p] = layoutTags([tag(100, 100)], [], bounds);
+        expect(p?.form).toBe('full');
+        expect(p?.side).toBe('right');
+        expect(p?.tap).toEqual(grown(p!.label, TAP_PAD));
+    });
+
+    it('MAP-369: with room only for the shorter form, it takes that, never different words', () => {
+        /* 62 px of words fit on no side of this dot, 34 fit on its right */
+        const narrow: Box = { left: 0, top: 0, width: 100, height: 30 };
+        const [p] = layoutTags([tag(40, 15)], [], narrow);
+        expect(p?.form).toBe('short');
+        expect(p?.label.width).toBe(34);
+    });
+
+    it('MAP-369: with no room for either, the arrow alone in a round mark with a 24 px tap square', () => {
+        const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
+        const [p] = layoutTags([tag(100, 100)], wall, bounds);
+        expect(p?.form).toBe('mark');
+        expect(p?.side).toBe('mark');
+        expect(p?.tap.width).toBe(MARK_TAP);
+        expect(p?.tap.height).toBe(MARK_TAP);
+        expect(hits(p!.tap, { x: 100, y: 100 })).toBe(true);
+    });
+
+    it('MAP-369: a neighbour that stops it takes a mark its square, never an overlap', () => {
+        const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
+        const placed = layoutTags([tag(100, 100), tag(112, 100)], wall, bounds);
+        expect(pairs(placed, (a, b) => overlaps(a.tap, b.tap))).toEqual([]);
+        expect(Math.min(...placed.map(p => p.tap.width))).toBeLessThan(MARK_TAP);
+    });
+
+    it('MAP-369: no two tap areas overlap and each sign centre is its own, on a crowded floor', () => {
         const placed = layoutTags(
             FIRE.map(([x, y]) => tag(x, y)),
             [],
@@ -42,30 +88,33 @@ describe('layoutTags', () => {
         );
         expect(placed).toHaveLength(10);
         expect(pairs(placed, (a, b) => overlaps(a.tap, b.tap))).toEqual([]);
-        const own = (a: TagPlace) => centre(a.side === 'dot' ? a.tap : a.label);
+        const own = (a: TagPlace) => centre(a.form === 'mark' ? a.tap : a.label);
         expect(placed.filter(a => !hits(a.tap, own(a)))).toEqual([]);
         expect(pairs(placed, (a, b) => hits(b.tap, own(a)))).toEqual([]);
     });
 
-    it('MAP-369: a tag with room keeps its words, on the first free side, and its tap area is the label plus a pad', () => {
-        const [p] = layoutTags([tag(100, 100)], [], bounds);
-        expect(p?.side).toBe('right');
-        expect(p?.tap).toEqual({
-            left: p!.label.left - TAP_PAD,
-            top: p!.label.top - TAP_PAD,
-            width: p!.label.width + 2 * TAP_PAD,
-            height: p!.label.height + 2 * TAP_PAD,
-        });
+    it('MAP-369: on that floor every tap square is 24 px unless a neighbour stops it, and most signs keep words', () => {
+        const placed = layoutTags(
+            FIRE.map(([x, y]) => tag(x, y)),
+            [],
+            bounds,
+        );
+        const marks = placed.filter(p => p.form === 'mark');
+        const unstopped = marks.filter(
+            m =>
+                m.tap.width < MARK_TAP &&
+                !placed.some(
+                    o =>
+                        o !== m &&
+                        (overlaps(grown(m.anchor, 8), o.tap) ||
+                            overlaps(grown(m.anchor, 8), o.anchor)),
+                ),
+        );
+        expect(unstopped).toEqual([]);
+        expect(placed.filter(p => p.form !== 'mark').length).toBeGreaterThanOrEqual(5);
     });
 
-    it('MAP-369: with no room for its words a tag keeps its dot, a tap area on its own point', () => {
-        const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
-        const [p] = layoutTags([tag(100, 100)], wall, bounds);
-        expect(p?.side).toBe('dot');
-        expect(hits(p!.tap, { x: 100, y: 100 })).toBe(true);
-    });
-
-    it("MAP-369: no tap area covers another tag's point", () => {
+    it("MAP-369: no tap area covers another sign's point", () => {
         const placed = layoutTags([tag(100, 100), tag(140, 100), tag(150, 100)], [], bounds);
         expect(pairs(placed, (a, b) => hits(a.tap, centre(b.anchor)))).toEqual([]);
     });

@@ -356,13 +356,13 @@ describe('arrangeMapLabels', () => {
         expect(pin.dataset.labelSide).not.toBe('right');
     });
 
-    it('MAP-369: with no side free a tag still shows, as its dot with a tap area of its own', () => {
+    it('MAP-369: with no side free a tag still shows, as a mark on its dot', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, box(0, 0, 100, 40));
         const tag = tagEl(box(46, 16, 8, 8));
         viewport.append(tag);
         arrangeMapLabels(viewport);
-        expect(tag.dataset.labelSide).toBe('dot');
+        expect(tag.dataset.labelSide).toBe('mark');
     });
 
     it('MAP-369: with every side taken, a tag never runs off the map or under a pin', () => {
@@ -373,6 +373,6 @@ describe('arrangeMapLabels', () => {
         const tag = tagEl(box(96, 28, 8, 8));
         viewport.append(pin, tag);
         arrangeMapLabels(viewport);
-        expect(tag.dataset.labelSide).toBe('dot');
+        expect(tag.dataset.labelSide).toBe('mark');
     });
 });

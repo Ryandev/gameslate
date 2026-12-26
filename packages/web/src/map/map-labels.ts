@@ -193,19 +193,35 @@ function arrangePlaceNames(
 function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {
     const anchors = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')];
     /* measure the words, not the dot a tag was left with */
-    for (const el of anchors) delete el.dataset.labelSide;
+    for (const el of anchors) {
+        delete el.dataset.labelSide;
+        delete el.dataset.labelForm;
+    }
     const tags = anchors.flatMap(el => {
         const label = el.querySelector('.map-floor-label');
         if (!label || !isShown(label)) return [];
         const { width, height } = boxOf(label);
-        return [{ anchor: boxOf(el), width, height, el }];
+        /* the shorter form drops the "To " (`.map-floor-to`); a tag with none has no shorter form */
+        const to = el.querySelector('.map-floor-to');
+        const shortWidth = to ? width - boxOf(to).width : undefined;
+        return [{ anchor: boxOf(el), width, height, ...(shortWidth ? { shortWidth } : {}), el }];
     });
     const placed = layoutTags(tags, obstacles, boxOf(viewport));
     placed.forEach((p, i) => {
         const el = tags[i]?.el;
         guard(el, 'a placed tag without its element');
         el.dataset.labelSide = p.side;
-        el.style.setProperty('--tag-dy', `${p.shift}px`);
+        el.dataset.labelForm = p.form;
+        /* how far the tap area reaches past the label, and a mark's tap square */
+        const [l, r] = [
+            p.label.left - p.tap.left,
+            p.tap.left + p.tap.width - p.label.left - p.label.width,
+        ];
+        const [t, b] = [
+            p.label.top - p.tap.top,
+            p.tap.top + p.tap.height - p.label.top - p.label.height,
+        ];
+        el.style.setProperty('--tag-inset', `-${t}px -${r}px -${b}px -${l}px`);
         el.style.setProperty('--tag-tap', `${p.tap.width}px`);
     });
     return [...tags.map(t => t.anchor), ...placed.map(p => p.label)];
