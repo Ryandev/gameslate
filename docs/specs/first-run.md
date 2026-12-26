@@ -3,16 +3,17 @@
 The website's last page says "1 Install, 2 Scan, 3 Play" (#428). The maintainer: "3 steps sells it
 as really easy, reading our instructions is not. I want scan simplified", and for step 3, "can we
 get the game to present both popups for allow + build? (2 separate popups is fine)". Part of #308,
-beside #707 (what goes wrong). **Spec first, nothing built**: both parts change what a press
+beside #707 (what goes wrong). **Spec first**: both parts change what a press
 covers, so the security lens reads this before any code (`.claude/rules/security-design.md`).
 
 **Not decided here, kept as it is:** the network's default stays off until turned on (the
 maintainer, 2026-12-18, `network-access.md`). This spec is written for a press. Whether other
 devices may connect from the start is the maintainer's, see "Open questions for the lead".
 
-Every criterion below is a promise not yet built, so it is in italics and the trace asks no test
-of it (`README.md`, "A promise not built yet"); building one makes it bold, with its test, in the
-same change.
+The Scan criteria (FIRSTRUN-01 to 09) are built, bold, each held by a test (the trace asks for it).
+The Play criteria (FIRSTRUN-10 to 15) are a promise not yet built, so they are in italics and the
+trace asks no test of them (`README.md`, "A promise not built yet"); building one makes it bold,
+with its test, in the same change.
 
 ## What goes out, what changes (`security-design.md`)
 
@@ -98,7 +99,7 @@ player's yes to reading, the build question is the only one.
 
 ### Scan: one button
 
-- _FIRSTRUN-01 (not built: #727, spec first) The PC's own page has a **Connect a phone or tablet**
+- **FIRSTRUN-01** The PC's own page has a **Connect a phone or tablet**
   button where a first-time player sees it: the page the install opens, and the empty Map while no
   other device has ever connected. The press is the yes, so beside the button, before it, the page
   says what it does: "Devices on your network will be able to see your game." and NETWORK-13's
@@ -106,17 +107,17 @@ player's yes to reading, the build question is the only one.
   where to turn it off. One press lets other devices connect (the switch of NETWORK-03) and shows
   the code (the QR code and link of NETWORK-10), and the card then says: "Devices on your network
   can now see your game. Turn this off in Settings." with a way to turn it off there and then. The
-  button is offered only once the page's claim (PAIRING-59) has been answered (FIRSTRUN-04)._
-- _FIRSTRUN-02 (not built: #727) The install ends by opening that page on the PC, on Windows
+  button is offered only once the page's claim (PAIRING-59) has been answered (FIRSTRUN-04).
+- **FIRSTRUN-02** The install ends by opening that page on the PC, on Windows
   (the installer's Finish) and on Linux with a desktop (`install-open`, #194), since the website
   says "GameSlate opens on your PC when it's installed". It opens the page and nothing more: no
-  token or secret in the address, and the network stays off (LINUXINSTALL-26)._
-- _FIRSTRUN-03 (not built: #727) The tray menu has **Connect a phone or tablet** (after Open
+  token or secret in the address, and the network stays off (LINUXINSTALL-26).
+- **FIRSTRUN-03** The tray menu has **Connect a phone or tablet** (after Open
   GameSlate, TRAY-03). It opens GameSlate's own page on the PC, which shows the card, so the way in
   is still there after the first day. The tray has no room for the warning, so the page it opens
   says it (FIRSTRUN-01). The same words in the page's button and the tray, and never close to "Add
-  a device" (pairing). Windows only, as the tray is._
-- _FIRSTRUN-04 (not built: #727) Choosing it in the tray is the player's yes, but it never opens
+  a device" (pairing). Windows only, as the tray is.
+- **FIRSTRUN-04** Choosing it in the tray is the player's yes, but it never opens
   the network before there is a main device. With a main device (PAIRING-59), the tray's choice
   (a call inside the daemon, as Factory reset, TRAY-13) turns the network on and opens the page
   with the code. **With no main device**, the tray turns nothing on: it opens the PC's page, which
@@ -130,27 +131,30 @@ player's yes to reading, the build question is the only one.
   on. Tests: no main device, choose the tray entry, the network is still off; the page at every
   address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;
   a page on another device is told nothing, and the PC's page is told once and not again after
-  the minute._
-- _FIRSTRUN-05 (not built: #727) On Linux the Linux installer writes no menu entry, so `gameslate
+  the minute. With a game showing, the card comes up over it, with a Close button, only when the
+  PC says it just asked; with no game the empty page holds the card already, so it is never twice.
+- **FIRSTRUN-05** On Linux the Linux installer writes no menu entry, so `gameslate
   connect` is the whole of this: it asks the daemon, over the loopback route with NETWORK-03's
   checks (as `gameslate pairing reset` asks today), for the same act as the tray's choice
   (FIRSTRUN-04, including doing nothing to the network while there is no main device), and opens
   the page. Another program running as the player could send that too; it can already edit the
-  settings file, so it gains nothing._
-- _FIRSTRUN-06 (not built: #727) Only the PC's own page can press the button, as with the switch
+  settings file, so it gains nothing.
+- **FIRSTRUN-06** Only the PC's own page can press the button, as with the switch
   today (NETWORK-03). The switch stays in Settings → Share with another device, under its own
   name ("Let other devices on this network connect"), and turns it off again. On another device
-  the card has no button and says the PC does it._
-- _FIRSTRUN-07 (not built: #727) Where the service keeps the network on (the gaming PC,
+  the card has no button and says the PC does it.
+- **FIRSTRUN-07** Where the service keeps the network on (the gaming PC,
   NETWORK-08), the button only shows the code: it turns nothing on and says nothing that is
-  false about being able to turn it off (NETWORK-14)._
-- _FIRSTRUN-08 (not built: #727) The code card says when a device has connected: "A device
-  connected." It stays open, with a **Done** button, because scanning only connects (it does not
-  pair, so there is no core-made name yet) and any device on the network can load the page. It
-  names a device only when that device is paired (PAIRING-13's name), never text the device sent._
-- _FIRSTRUN-09 (not built: #727) On an iPhone or iPad the certificate steps still follow the scan
+  false about being able to turn it off (NETWORK-14).
+- **FIRSTRUN-08** The code card says when a device has connected: "A device connected." It is
+  told by the PC's count of open screens rising while the code is up (a screen open before the code
+  came up is not a new device). It stays open, with a **Done** button, because scanning only
+  connects (it does not pair, so there is no core-made name yet) and any device on the network can
+  load the page. It names no device: a name a device sent is never shown, and the paired name
+  (PAIRING-13) is not given to a card that appears before pairing.
+- **FIRSTRUN-09** On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short
-  steps")._
+  steps").
 
 ### Play: two questions, one after the other
 
