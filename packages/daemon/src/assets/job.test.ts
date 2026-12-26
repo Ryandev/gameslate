@@ -1453,4 +1453,16 @@ globalThis.__gsAssets = {
         ]);
         expect(listed(out)).toEqual(['m1', 'm2', 'm3']);
     });
+
+    it('MAP-140: a part that lists walk data and no place says how many entries it listed, and a map part says none', async () => {
+        const nav = await run({});
+        const built = nav.events.flatMap(e => (e.kind === 'built' ? [e] : []));
+        expect(built.map(e => [e.id, e.locations.length, e.entries])).toEqual([
+            ['a', 0, 1],
+            ['c', 0, 1],
+        ]);
+        const maps = await run({ code: PLACES });
+        const places = maps.events.flatMap(e => (e.kind === 'built' ? [e.entries] : []));
+        expect(places).toEqual([0, 0, 0]);
+    });
 });

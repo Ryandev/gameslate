@@ -71,3 +71,22 @@ function isThere(file: string): boolean {
 /** whether an earlier build left maps in the folder */
 export const hasMaps = (outDir: string) =>
     [MANIFEST, ASSETS_MANIFEST].some(f => isThere(path.join(outDir, f)));
+
+/** The `built` event of a part just stored: the places it wrote into the index (MAP-52) and how many
+ * other things it listed (MAP-140). */
+export function builtEvent(
+    asset: { id: string; label: string },
+    done: number,
+    total: number,
+    index: { locations: string[]; entries: readonly unknown[] },
+) {
+    return {
+        kind: 'built' as const,
+        id: asset.id,
+        label: asset.label,
+        done,
+        total,
+        locations: index.locations,
+        entries: index.entries.length,
+    };
+}
