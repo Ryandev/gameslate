@@ -7,6 +7,7 @@ import { contrast } from './css-colour.mjs';
 import {
     SETTINGS_PAGE_IDS,
     forEachSubtab,
+    openFolds,
     openPanel,
     openSettingsPage,
     panelTabs,
@@ -81,13 +82,7 @@ async function checkTextOnPages(page, game, expect) {
 }
 
 export async function checkTextOnGold(page, game, where, expect) {
-    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
-    for (
-        let left = await closed.count(), n = 0;
-        left > 0 && n < 60;
-        left = await closed.count(), n++
-    )
-        await closed.first().click();
+    await openFolds(page);
     await page.waitForTimeout(300);
     const bad = await page.evaluate(() => {
         const out = [];

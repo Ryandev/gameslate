@@ -37,12 +37,12 @@ export function loaded(
     extra: Record<string, unknown> = {},
 ): LoadedPlugins {
     const manifest = PluginManifestSchema.parse({
+        testedWith: ['1.0.0'],
         ...extra,
         id: 'demo',
         name: 'Demo plugin',
         version: '1.0.0',
         sdkApi: 3,
-        testedWith: ['1.0.0'],
         code: { file: 'live.js', sha256: 'a'.repeat(64) },
         assets: { file: 'assets.js', sha256: 'a'.repeat(64) },
         games: [

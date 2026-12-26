@@ -188,20 +188,29 @@ async function failureMessage(page, label, id, clicks) {
 const isTimeout = cause =>
     cause instanceof Error && (cause.name === 'TimeoutError' || cause.message.includes('Timeout'));
 
+/** Opens everything folded on the page shown: the sections, and the cards under a manual's pad. */
+export async function openFolds(page) {
+    const closed = page.locator(
+        '.ref-acc-head[aria-expanded="false"]:visible, .ctl-card:not([open]) > summary:visible',
+    );
+    for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
+        await closed.first().click();
+}
+
 /*
- * Runs `visit` on each of the open page's sub-tabs (Missions' Main and Side Quests), with the
- * tab's name, or once with null when it has none. Whichever an earlier check left picked hides
+ * Runs `visit` on each of the open page's sub-tabs (Missions' Main and Side Quests, the pages of a
+ * Ref that is a manual), with the tab's name, or once with null when it has none. Whichever an earlier check left picked hides
  * the others: Main Quests' Next box went unmeasured until 2026-12-09, and an empty objectives
  * line on the gold until 2026-12-10.
  */
 export async function forEachSubtab(page, visit) {
     const tabs = page.locator(
-        'main .inv-subtab:not(:disabled):visible, .fm-main .inv-subtab:not(:disabled):visible',
+        ':is(main, .fm-main) :is(.inv-subtab:not(:disabled), .ref-bar-entry):visible',
     );
     const names = await tabs.allTextContents();
     if (names.length === 0) return visit(null);
-    for (const name of names) {
-        await tabs.filter({ hasText: name }).first().click();
+    for (const [i, name] of names.entries()) {
+        await tabs.nth(i).click();
         await page.waitForTimeout(250);
         await visit(name.trim());
     }

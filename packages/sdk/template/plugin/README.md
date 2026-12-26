@@ -1,65 +1,27 @@
----
-gameId: {{id}}-game
-title: {{name}}
-builds:
-  - id: '0000000000000000000000000000000000000000'
-    label: example build
-    verification: unit_only
-map:
-  status: open
-  assetSource: local_files
-  geometry: none
-  layers: none
-  controls:
-    panZoom: false
-    rotate2d: false
-    tilt3d: false
-  player:
-    position: false
-    heading: false
-    roomOrFloor: false
-  actors:
-    enemies: none
-    npcs: none
-    rivalsOrPlayers: none
-  pins:
-    exits: false
-    collectiblesOrItems: false
-    objectives: false
-    pointsOfInterest: false
-    autoHideCollected: false
-    customNotes: false
-    wayfinding: false
-panels:
-  vitals: [health]
-  inventory:
-    items: none
-    equipment: false
-    counters: true
-    icons: rom
-  missions:
-    main: false
-    side: false
-    collectibles: false
-  reference: []
-  timelines: false
-  ai:
-    stateFacts: true
-    chips: false
-    curatedHints: false
-    wayfindNudges: false
----
-
 <!--
   The example game's support README: what a player gets, checked against the built code by
   `yarn support` (part of `yarn run check`), which also writes this game's row in the top
-  README's table. The frontmatter is the sdk's GameSupportSchema; the five `##` headings below
-  are required, in this order. In a plugin of several games each has its own
-  `plugin/<game-id>/README.md`. Take every fact from the code, never from memory. Delete these
-  comments once the game is real.
+  README's table. The facts are in `support.json` beside this file (the sdk's SupportFileSchema:
+  each of the sdk's 66 features yes, partial, no or na); the block under the title is generated from it
+  (`yarn gameslate-plugin support plugin --built dist/<id> --write` rewrites it), so edit the file, never the block. The five `##`
+  headings below are required, in this order. In a plugin of several games each has its own
+  `plugin/<game-id>/README.md` and `support.json`. Take every fact from the code, never from
+  memory. Add no screenshot of a game to `pictures`. Delete these comments once the game is real.
 -->
 
 # {{name}}
+
+<!-- gameslate:game-support:start -->
+
+| Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
+|---|---|---|---|---|---|---|---|
+| [{{name}}](README.md) | `00000000…` (unit) | _open_ | pan/zoom | — | notes | game icons; no missions | — |
+
+**0.5 stars: 3%**
+
+Map 2 of 32, Items 0 of 9, Missions 0 of 8, Ref 0 of 14, Chat 0 of 3
+
+<!-- gameslate:game-support:end -->
 
 ## Builds & Asset Extraction
 

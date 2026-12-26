@@ -26,9 +26,9 @@ type Props = Pick<PageProps, 'state' | 'ctx' | 'guide'> & {
 
 /** A grid is for a list that is mostly pictures; one with few is cards, not empty boxes (REFMAN-31). */
 export const mostlyPictures = (props: Pick<Props, 'views' | 'guide'>): boolean => {
-    const shown = props.views.filter(v => v.view === 'shown');
-    const pictured = shown.filter(v => entryIconSrc(props.guide, v.entry) !== null);
-    return pictured.length * 2 > shown.length;
+    /* the held-back ones count too, or a page with nothing found yet is tall "?" cards */
+    const pictured = props.views.filter(v => entryIconSrc(props.guide, v.entry) !== null);
+    return pictured.length * 2 > props.views.length;
 };
 
 export function EntryGrid(props: Props) {

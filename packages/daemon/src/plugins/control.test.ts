@@ -19,6 +19,7 @@ import {
 import type { PinnedSource } from '../config/build-pins.js';
 import { recordRun } from '../assets/build-record.js';
 import type { JobResult } from '../assets/job.js';
+import { errorFromWorker, LISTING_FAILED, LISTING_FAILED_CODE } from '../assets/job-listing.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     assetJobFor,
@@ -75,6 +76,8 @@ function control(
         gameFolders?: () => PcGameFolders;
         refreshFolders?: () => Promise<void>;
         reading?: PluginControlOptions['reading'];
+        /* the job ends with this error instead of a result */
+        fails?: Error;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -96,7 +99,10 @@ function control(
                 fs.mkdirSync(job.outDir, { recursive: true });
                 fs.writeFileSync(path.join(job.outDir, name), text);
             }
-            return { done: Promise.resolve(result), cancel: () => {} };
+            return {
+                done: opts.fails ? Promise.reject(opts.fails) : Promise.resolve(result),
+                cancel: () => {},
+            };
         },
         downloads: noDownloads,
         settings: new PluginSettings(configDir),
@@ -136,13 +142,66 @@ describe('PluginControl', () => {
         const [view] = control().list();
         expect(view).toMatchObject({
             id: 'demo',
-            untested: true,
+            /* tested with 1.0.0 only, the core is 2.0.0: older, so nothing for the player to do */
+            untested: false,
             features: {
                 live: { available: true, on: true },
                 assets: { available: true, on: true },
             },
             games: [{ id: 'g', sources: [{ label: 'Steam copy', folder: '~/Games/g' }] }],
         });
+    });
+
+    it('SETTINGS-150: the card is marked not tested only when a newer core is listed that the player can update to', () => {
+        const markedFor = (testedWith: string[]) =>
+            control({ manifest: { testedWith } }).list()[0]?.untested;
+        expect(markedFor(['3.0.0'])).toBe(true);
+        expect(markedFor(['1.0.0'])).toBe(false);
+        expect(markedFor([])).toBe(false);
+        expect(markedFor(['2.0.0', '3.0.0'])).toBe(false);
+    });
+
+    it('FILES-32: lists the files and folders the manifest looks in for a game that can build maps, even when none exists', () => {
+        const [view] = control().list();
+        const lines = view?.games[0]?.lookedFor;
+        expect(lines?.map(l => l.folder).sort()).toEqual(
+            ['~/Games/g', '~/ROMs/g', '~/roms/missing'].sort(),
+        );
+        expect(lines?.every(l => l.files.length > 0)).toBe(true);
+        expect(view?.games[0]?.sources).toEqual([]);
+    });
+
+    it('SETTINGS-148: a build that listed nothing to build ends Failed saying so, never Done with 0 built', async () => {
+        const nothing = {
+            built: 0,
+            upToDate: 0,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        };
+        const job = await finishedJob(control({ result: nothing }));
+        expect(job).toMatchObject({
+            state: 'failed',
+            error: 'Nothing in that folder is a Game file.',
+        });
+        /* a run that kept everything up to date is not this */
+        const kept = await finishedJob(control({ result: { ...nothing, upToDate: 3 } }));
+        expect(kept?.state).toBe('done');
+    });
+
+    it("SETTINGS-149: a listing that couldn't read the file says it isn't one of the game's, and never the plugin's own words", async () => {
+        const job = await finishedJob(
+            control({
+                fails: errorFromWorker({ message: LISTING_FAILED, code: LISTING_FAILED_CODE }),
+            }),
+        );
+        expect(job).toMatchObject({ state: 'failed', error: "This isn't a Game file." });
+        /* the same words with no code are only words: any other failure keeps its own */
+        const said = await finishedJob(control({ fails: new Error(LISTING_FAILED) }));
+        expect(said).toMatchObject({ state: 'failed', error: LISTING_FAILED });
+        /* any other failure keeps its own words */
+        const other = await finishedJob(control({ fails: new Error('the disk is full') }));
+        expect(other).toMatchObject({ state: 'failed', error: 'the disk is full' });
     });
 
     it("SETTINGS-53: lists the manifest's author and credits, and none for a manifest without them", () => {

@@ -301,7 +301,22 @@ describe('parseManifest: minSdk', () => {
 
     it('SETTINGS-66: refuses, at install, a plugin that needs a newer sdk, naming both versions', () => {
         expect(() => parseManifest(manifestWith('99.0.0'), 'the manifest')).toThrow(
-            `the manifest: demo needs GameSlate with sdk 99.0.0 or later (this one has ${SDK_VERSION}); update GameSlate`,
+            `the manifest: This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk 99.0.0 or later; this one has ${SDK_VERSION}).`,
+        );
+    });
+
+    it('SETTINGS-147: refuses, before the schema is read, a manifest that needs a newer GameSlate', () => {
+        /* a field an older core's schema doesn't know: the schema error would hide the reason */
+        const newer = { ...manifestWith('99.0.0'), aFieldFromTheFuture: { shape: 'unknown' } };
+        expect(() => parseManifest(newer, 'the manifest')).toThrow(
+            /^the manifest: This plugin needs a newer GameSlate/,
+        );
+        expect(() => parseManifest({ ...newer, id: 5 }, 'the manifest')).toThrow(
+            /This plugin needs a newer GameSlate/,
+        );
+        /* without minSdk the schema's own words stand */
+        expect(() => parseManifest({ id: 5 }, 'the manifest')).toThrow(
+            /isn't a valid plugin manifest/,
         );
     });
 

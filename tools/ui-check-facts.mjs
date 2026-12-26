@@ -6,7 +6,7 @@
  */
 
 import { closeRouted } from './close-routed.mjs';
-import { openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
+import { forEachSubtab, openFolds, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
 import {
     CHECK_ICON,
     checkRefIcons,
@@ -153,9 +153,7 @@ async function routeCheckViews(page) {
 
 /** Opens every closed section on the page shown. */
 export async function openAllSections(page) {
-    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
-    for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
-        await closed.first().click();
+    await openFolds(page);
     await page.waitForTimeout(200);
 }
 
@@ -169,17 +167,37 @@ async function expectTiers(page, { game, at, scope, expect }) {
     ); /* ITEMS-35 */
 }
 
-/* QUEST-07: the first Ref card with a summary, opened */
+/* A manual's first card or opened tile with facts, as a selector, on the page left showing. */
+async function openManualFacts(page) {
+    const pages = page.locator('.ref-bar-entry');
+    for (let i = 0; i < (await pages.count()); i++) {
+        await pages.nth(i).click();
+        await page.waitForTimeout(100);
+        const tile = page.locator('.ref-page .actor-tile-btn').first();
+        if (await tile.count()) await tile.click();
+        for (const scope of ['.actor-details', '.ref-page .relic-card:first-child'])
+            if (await page.locator(`${scope} .facts`).count()) return scope;
+    }
+    return null;
+}
+
+/* QUEST-07: the first Ref card with a summary, opened, or a manual's card */
 async function checkRefEntry(page, { game, expect }) {
     if (!(await page.locator('[data-panel-tab="reference"]').count())) return 0;
     await openPanel(page, 'Ref');
     await page.waitForTimeout(250);
     await openAllSections(page);
-    const head = page.locator('.guide-entry-head:visible').first();
-    if (!(await head.count())) return 0;
-    await head.click();
+    let scope = '.guide-entry:has(> .guide-entry-body)';
+    if (await page.locator('.ref-bar').count()) {
+        scope = await openManualFacts(page);
+        expect(game, scope !== null, 'Ref: no page of the manual shows an entry with facts');
+        if (scope === null) return 0;
+    } else {
+        const head = page.locator('.guide-entry-head:visible').first();
+        if (!(await head.count())) return 0;
+        await head.click();
+    }
     await page.waitForTimeout(150);
-    const scope = '.guide-entry:has(> .guide-entry-body)';
     const reached = await checkFactLines(page, { game, at: 'Ref:', scope, expect });
     expect(game, reached === 1, 'Ref: an opened entry shows no labelled facts'); /* QUEST-07 */
     await expectTiers(page, { game, at: 'Ref:', scope, expect });
@@ -340,7 +358,7 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
         if (refFacts)
             await shoot(
                 page,
-                '.guide-entry:has(> .guide-entry-body)',
+                '.guide-entry:has(> .guide-entry-body), .actor-details, .ref-page .relic-card',
                 `${outDir}/demo-${game}-facts-ref.png`,
             );
         const refIcons = await checkRefIcons(page, { game, expect, withoutItem });
@@ -379,36 +397,51 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
  */
 const WHERE_GAMES = new Set(['ship-of-harkinian', 'wind-waker']);
 
+/* the first Where line on the page shown: a slot's details, a tile's, or a card's own */
+async function findWhereLine(page) {
+    await openAllSections(page);
+    const readLine = () =>
+        page.evaluate(() => {
+            const el = [
+                ...document.querySelectorAll(
+                    ':is(.mm-mask-detail, .actor-details, .relic-card) .fact.is-where',
+                ),
+            ].find(e => e.getClientRects().length > 0);
+            if (!el) return null;
+            const probe = document.createElement('i');
+            probe.style.color = 'var(--ink)';
+            el.parentElement.append(probe);
+            const ink = window.getComputedStyle(probe).color;
+            probe.style.color = 'var(--muted)';
+            const muted = window.getComputedStyle(probe).color;
+            probe.remove();
+            const lbl = el.previousElementSibling;
+            return {
+                color: window.getComputedStyle(el).color,
+                label: lbl?.textContent,
+                labelColor: lbl ? window.getComputedStyle(lbl).color : null,
+                ink,
+                muted,
+            };
+        });
+    let line = await readLine();
+    const slots = page.locator('.mm-mask-slot:visible, .ref-page .actor-tile-btn:visible');
+    for (let i = 0, n = await slots.count(); i < n && !line; i++) {
+        await slots.nth(i).click();
+        line = await readLine();
+    }
+    return line;
+}
+
 export async function checkWhereLines(page, game, expect) {
     /* the pages this game has: Doom has no Ref */
     const shown = new Set(await panelTabs(page));
     for (const label of [PANEL_LABEL.inventory, PANEL_LABEL.reference].filter(l => shown.has(l))) {
         await openPanel(page, label);
-        await openAllSections(page);
-        const slots = page.locator('.mm-mask-slot:visible');
         let line = null;
-        for (let i = 0, n = await slots.count(); i < n && !line; i++) {
-            await slots.nth(i).click();
-            line = await page.evaluate(() => {
-                const el = document.querySelector('.mm-mask-detail .fact.is-where');
-                if (!el || !el.getClientRects().length) return null;
-                const probe = document.createElement('i');
-                probe.style.color = 'var(--ink)';
-                el.parentElement.append(probe);
-                const ink = window.getComputedStyle(probe).color;
-                probe.style.color = 'var(--muted)';
-                const muted = window.getComputedStyle(probe).color;
-                probe.remove();
-                const lbl = el.previousElementSibling;
-                return {
-                    color: window.getComputedStyle(el).color,
-                    label: lbl?.textContent,
-                    labelColor: lbl ? window.getComputedStyle(lbl).color : null,
-                    ink,
-                    muted,
-                };
-            });
-        }
+        await forEachSubtab(page, async () => {
+            if (!line) line = await findWhereLine(page);
+        });
         if (!line) {
             expect(game, !WHERE_GAMES.has(game), `${label}: no tapped slot shows where to get it`);
             continue;

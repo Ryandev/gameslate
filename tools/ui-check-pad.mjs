@@ -8,7 +8,7 @@
 
 import { contrast } from './css-colour.mjs';
 import { IPAD_LANDSCAPE } from './ui-check-slots.mjs';
-import { openPanel } from './ui-check-nav.mjs';
+import { forEachSubtab, openFolds, openPanel } from './ui-check-nav.mjs';
 
 const TAP_MIN = 44;
 const TEXT_MIN = 14;
@@ -318,7 +318,19 @@ async function checkBoard(page, i, { game, engine, size, expect }) {
     }
 }
 
-/** Every pad on the Ref page, at each size. */
+/** One pad with a set of moves for each form: each set picked in turn, or the one it has. */
+async function checkSets(page, i, opts) {
+    const sets = page.locator('.pad-board').nth(i).locator('.pad-switch-btn');
+    const n = await sets.count();
+    if (n === 0) return checkBoard(page, i, opts);
+    for (let s = 0; s < n; s++) {
+        await sets.nth(s).click();
+        const name = (await sets.nth(s).textContent())?.trim();
+        await checkBoard(page, i, { ...opts, size: `${opts.size}, ${name}` });
+    }
+}
+
+/** Every pad on the Ref page, or on each page of a Ref that is a manual, at each size. */
 export async function checkPad({ browser, engine, game, url, ready, expect }) {
     for (const [size, viewport] of SIZES) {
         const ctx = await browser.newContext({ viewport });
@@ -327,12 +339,13 @@ export async function checkPad({ browser, engine, game, url, ready, expect }) {
             await page.goto(url);
             await ready(page);
             await openPanel(page, 'Ref');
-            const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
-            while ((await heads.count()) > 0) await heads.first().click();
-            const boards = await page.locator('.pad-board').count();
-            if (boards > 0) seenIn.add(game);
-            for (let i = 0; i < boards; i++)
-                await checkBoard(page, i, { game, engine, size, expect });
+            await forEachSubtab(page, async () => {
+                await openFolds(page);
+                const boards = await page.locator('.pad-board').count();
+                if (boards > 0) seenIn.add(game);
+                for (let i = 0; i < boards; i++)
+                    await checkSets(page, i, { game, engine, size, expect });
+            });
         } finally {
             await ctx.close();
         }

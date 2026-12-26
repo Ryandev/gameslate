@@ -20,7 +20,7 @@ import {
     type InspectOptions,
 } from '@gameslate/sdk/host';
 import { PLATFORMS } from '@gameslate/sources';
-import { assetCodeHash, type AssetCode } from '../assets/build-record.js';
+import { assetCodeHash, type InstalledAssetCode } from '../assets/build-record.js';
 import {
     headerOnlyGames,
     headerOnlyWarning,
@@ -49,7 +49,7 @@ export interface GameAssets {
     pluginId: string;
     code: string;
     /** the code's plugin and pinned hash: what a build records it was built with (SETTINGS-46) */
-    assetCode: AssetCode;
+    assetCode: InstalledAssetCode;
     wasm: WasmFile[];
     /** the pin categories its pack declares, which extracted pins are checked against */
     pinCategories: DeclaredPinCategories;
@@ -200,6 +200,23 @@ function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
     for (const [id, sandbox] of part.sandboxes) out.sandboxes.set(id, sandbox);
 }
 
+/** One game's asset code as installed: the plugin's hash and version, with the game's own
+ * `mapsSince` (SETTINGS-152), which the manifest leaves out for a game whose maps it never says. */
+export function assetCodeOf(
+    manifest: PluginManifest,
+    gameId: string,
+    assetsSha256: string,
+): InstalledAssetCode {
+    const mapsSince = manifest.games.find(g => g.id === gameId)?.mapsSince;
+    return {
+        pluginId: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        sha256: assetCodeHash(assetsSha256, manifest.wasm ?? []),
+        ...(mapsSince === undefined ? {} : { mapsSince }),
+    };
+}
+
 /** The loaded parts of one plugin that passed `loadOne`. */
 function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins {
     const part: LoadedPlugins = {
@@ -218,12 +235,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
             part.assets.set(game, {
                 pluginId: candidate.manifest.id,
                 code: inspected.assets.code,
-                assetCode: {
-                    pluginId: candidate.manifest.id,
-                    name: candidate.manifest.name,
-                    version: candidate.manifest.version,
-                    sha256: assetCodeHash(inspected.assets.sha256, candidate.manifest.wasm ?? []),
-                },
+                assetCode: assetCodeOf(candidate.manifest, game, inspected.assets.sha256),
                 wasm: inspected.assets.wasm,
                 pinCategories: declaredPinCategories(inspected.live.packs, game),
             });

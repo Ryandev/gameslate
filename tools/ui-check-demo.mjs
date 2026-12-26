@@ -3,7 +3,7 @@
  * Offline UI check (`yarn ui:demo`, no PC): each game's `tools/demo-session.mjs` state in a
  * phone-sized headless browser, asserting on the structural UI (not live game data):
  *   - every game: tab bar fits at 360px, health/magic meters, zero page/console errors
- *   - Zelda: Ref accordion + songs, MM mask grid / OoT Quest Status, OoT side quests,
+ *   - Zelda: Ref's sections or pages + songs, MM mask grid / OoT Quest Status, OoT side quests,
  *     hiding Ref in Settings removes the tab
  *   - Doom: map from local assets (Freedoom fixture) with pins, level-stats strip, weapon grid,
  *     pack chat chips (a chip answers offline and the turn survives a reload)
