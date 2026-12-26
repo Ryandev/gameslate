@@ -10,7 +10,7 @@ When to run it: `git fetch origin`, then `yarn spec:next-id ITEMS` before writin
 `yarn spec:next-id --check` before pushing. It reads `docs/specs/*.md` on the working tree and on
 every `origin` ref without checking anything out, and prints when it last fetched.
 
-- **SPECID-01** `spec-next-id <PREFIX> [count]` prints the next free ids for the prefix: above
+- **SPECID-01** `spec-next-id <prefix> [count]` prints the next free ids for the prefix: above
   every number the working tree and any `origin` branch uses, so an id another open branch took is
   skipped, and so is one only promised (italic, not built).
 - **SPECID-02** `spec-next-id --check` fails, naming the id and the refs, when a criterion this
