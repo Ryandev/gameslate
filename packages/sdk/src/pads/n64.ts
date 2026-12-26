@@ -40,7 +40,7 @@ export const N64_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M38 94C48 58 76 36 110 35C121 35 126 40 126 49L126 70Z' },
+                    attrs: { d: 'M46 80C56 52 80 36 110 35C121 35 126 40 126 49L126 70Z' },
                 },
                 {
                     kind: 'letter',
@@ -64,7 +64,7 @@ export const N64_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M362 94C352 58 324 36 290 35C279 35 274 40 274 49L274 70Z' },
+                    attrs: { d: 'M354 80C344 52 320 36 290 35C279 35 274 40 274 49L274 70Z' },
                 },
                 {
                     kind: 'letter',
@@ -221,8 +221,8 @@ export const N64_PAD: Pad = {
             y: 154,
             side: 'right',
             route: [
-                [284, 86],
-                [402, 86],
+                [284, 90],
+                [402, 90],
             ],
             hit: { cx: 260, cy: 159, r: 28 },
             layer: 'front',
