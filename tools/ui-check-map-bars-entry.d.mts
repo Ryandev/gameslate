@@ -1,6 +1,8 @@
 export function drawn(): Promise<{
     bars: (v: {
         floors: boolean;
+        floorCount?: number;
+        stageHeight?: number;
         bosses: number;
         level: boolean;
         unvisited?: boolean;

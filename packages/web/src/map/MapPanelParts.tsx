@@ -17,6 +17,7 @@ import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
+import { MapFloorUnvisited } from './MapFloorUnvisited.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
 import { actorsOfCard, enemyBarsFor } from './cardActor.js';
@@ -68,13 +69,14 @@ export interface MapPartProps {
 export function MapChromeLayer({
     p,
     activeLayer,
+    playerLayer,
     floors,
     pop,
     pins,
     v,
     manualLayerId,
     setManualLayerId,
-}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins' | 'v'> & {
+}: Pick<MapPartProps, 'p' | 'activeLayer' | 'playerLayer' | 'pop' | 'pins' | 'v'> & {
     /** the floors the list draws (SPOILERS-36) */
     floors: readonly MapLayer[];
     manualLayerId: string | null;
@@ -100,6 +102,12 @@ export function MapChromeLayer({
                 onToggleOptions={p.onToggleOptions}
             >
                 <MapStatusBars p={p} />
+                <MapFloorUnvisited
+                    p={p}
+                    activeLayer={activeLayer}
+                    playerLayer={playerLayer}
+                    v={v}
+                />
             </MapTopBar>
             {p.optionsOpen && (
                 <MapOptionsPopover

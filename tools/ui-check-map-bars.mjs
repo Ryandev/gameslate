@@ -149,18 +149,19 @@ function judgeViewed(label, m, { name, plainBarH }, fail) {
     }
 }
 
-/* MAP-377: the line over a floor nobody has been on lies in the middle of the Map, on one row, and
- * meets no other label: not the place's plate, the floor buttons, the tools, the level bar */
+/* MAP-377, MAP-387: the line for a floor nobody has been on is a row of its own at the bottom of the
+ * top bar, on one row, and meets no other label: not the place's plate, the floor buttons, the
+ * tools, the level bar, however tall those make the bar (the Map's room under it can be short) */
 function judgeUnvisited(label, m, fail) {
     const line = m.unvisited;
     fail(Boolean(line), `${label}: no "floor not visited" line drawn`);
     if (!line) return;
     fail(m.unvisitedRows === 1, `${label}: the line is ${m.unvisitedRows} rows, wanted one`);
     fail(inside(line, m.stage), `${label}: the line leaves the Map`);
+    /* centred across the bar, and under every other part of it */
     fail(
-        Math.abs((line.left + line.right) / 2 - (m.stage.left + m.stage.right) / 2) <= 1 &&
-            Math.abs((line.top + line.bottom) / 2 - (m.stage.top + m.stage.bottom) / 2) <= 1,
-        `${label}: the line is not in the middle of the Map`,
+        Math.abs((line.left + line.right) / 2 - (m.stage.left + m.stage.right) / 2) <= 1,
+        `${label}: the line is not centred across the Map`,
     );
     for (const [what, r] of [
         ['place plate', m.caption],
@@ -281,9 +282,19 @@ async function main() {
                 /* MAP-377: a floor nobody has been on, with a place plate and floor buttons */
                 { floors: true, bosses: 0, level: true, unvisited: true, title: 'Fire Temple' },
                 { floors: false, bosses: 0, level: false, unvisited: true, title: LONG_NAME },
+                /* #687: Fire Temple's many floors wrap the bar to several rows, its plate low down */
+                ...['Fire Temple', 'Great Bay Temple', "Ganon's Castle"].map(title => ({
+                    floors: true,
+                    floorCount: 9,
+                    stageHeight: 200,
+                    bosses: 0,
+                    level: true,
+                    unvisited: true,
+                    title,
+                })),
             ];
             for (const v of variants) {
-                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.viewed ? ' + another place' : ''}${v.unvisited ? ' + floor not visited' : ''}`;
+                const label = `${win.name} ${v.floors ? 'with' : 'no'} floor buttons, ${v.bosses} bosses${v.level ? ' + level' : ''}${v.viewed ? ' + another place' : ''}${v.unvisited ? ` + floor not visited (${v.title}, ${v.floorCount ?? 3} floors)` : ''}`;
                 let plainBarH = null;
                 if (v.viewed) {
                     await page.setContent(html(bars({ ...v, viewed: undefined })));

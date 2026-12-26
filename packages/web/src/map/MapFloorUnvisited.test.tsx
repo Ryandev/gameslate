@@ -129,6 +129,20 @@ describe('MAP-377: the Map says it', () => {
         expect(text(r)).toContain(LINE);
     });
 
+    it('MAP-387: the real panel draws the line as a row of its own inside the top bar', async () => {
+        const r = draw('found', NONE, pos(0, 12, 0), twoFloors());
+        await settle();
+        const f1 = [...r.container.querySelectorAll('button')].find(b => b.textContent === 'f1');
+        act(() => f1?.click());
+        await settle();
+        const row = r.container.querySelector('.map-bar-top .map-floor-unvisited-row');
+        expect(row?.textContent).toBe(LINE);
+        expect(r.container.querySelectorAll('.map-floor-unvisited')).toHaveLength(1);
+        expect(row?.parentElement?.classList.contains('map-bar-top')).toBe(true);
+        /* the bar's last row: nothing of the bar comes after it */
+        expect(row?.nextElementSibling).toBeNull();
+    });
+
     it('is quiet on the floor the player is on, even viewing another and back', async () => {
         const r = draw('found', NONE, pos(0, 2, 0), twoFloors());
         await settle();
