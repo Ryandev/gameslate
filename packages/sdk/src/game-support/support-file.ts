@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GameSupportSchema, type GameSupport } from './game-support.js';
+import { FEATURE_VALUES, featureEntries } from './support-features.js';
 import { supportShape, SupportVerificationSchema } from './support-shape.js';
 
 /*
@@ -9,10 +10,33 @@ import { supportShape, SupportVerificationSchema } from './support-shape.js';
  * `supportFromFile`, which turns it back into the shape `checkSupportAgainstCode` reads.
  */
 
-/** yes: the game has it; not_yet: it could and doesn't; not_in_this_game: it makes no sense here
- * (a puzzle game's map), so a score leaves it out instead of marking the game down. */
-export const FeatureSchema = z.enum(['yes', 'not_yet', 'not_in_this_game']);
+/** yes: the game has it; partial: half of it; not_yet: it could and doesn't; not_in_this_game: it
+ * makes no sense here (a puzzle game's map), so a score leaves it out instead of marking the game
+ * down, and the record says why (`notInGameReasons`). */
+export const FeatureSchema = z.enum(FEATURE_VALUES);
 export type Feature = z.infer<typeof FeatureSchema>;
+
+/** Words a reason for `not_in_this_game` must have at least: "the board is flat", not "n/a". */
+export const MIN_REASON_WORDS = 2;
+
+const wordCount = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
+
+/* a day that exists: 2026-02-30 is refused, not rolled over to March */
+const realDay = (text: string): boolean => {
+    const day = new Date(`${text}T00:00:00Z`);
+    return (
+        /^\d{4}-\d{2}-\d{2}$/.test(text) &&
+        !Number.isNaN(day.getTime()) &&
+        day.toISOString().startsWith(text)
+    );
+};
+
+const PlaythroughSchema = z
+    .object({
+        /** the day a person finished the game with GameSlate beside them (YYYY-MM-DD) */
+        date: z.string().refine(realDay, 'must be a real day written YYYY-MM-DD'),
+    })
+    .strict();
 
 /* a link to a game or an archive of one is never a link we show (data-licensing.md) */
 const GAME_FILE_EXTENSIONS = [
@@ -136,8 +160,37 @@ export const SupportFileSchema = supportShape(FeatureSchema)
         fogOfWar: FeatureSchema.optional(),
         tested: TestedSchema.optional(),
         pictures: z.array(PictureSchema).default([]),
+        /** why each `not_in_this_game` is so, by the feature's path (`map.controls.tilt3d`) */
+        notInGameReasons: z.record(z.string(), z.string()).default({}),
+        /** absent: nobody has played it through, and the stars stop at 4.5 */
+        playthrough: PlaythroughSchema.optional(),
     })
-    .strict();
+    .strict()
+    .superRefine((file, ctx) => {
+        const notInGame = new Set(
+            featureEntries(file)
+                .filter(e => e.value === 'not_in_this_game')
+                .map(e => e.path),
+        );
+        for (const path of notInGame) {
+            if (wordCount(file.notInGameReasons[path] ?? '') < MIN_REASON_WORDS) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['notInGameReasons'],
+                    message: `${path} is not_in_this_game and needs a reason of at least ${MIN_REASON_WORDS} words`,
+                });
+            }
+        }
+        for (const path of Object.keys(file.notInGameReasons)) {
+            if (!notInGame.has(path)) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['notInGameReasons'],
+                    message: `${path} has a reason but is not marked not_in_this_game`,
+                });
+            }
+        }
+    });
 export type SupportFile = z.infer<typeof SupportFileSchema>;
 
 /** Reads a `support.json`'s text, naming every field that is wrong. */
@@ -177,7 +230,20 @@ function mapFlags(
 }
 
 const isBoolean = (v: unknown): boolean => typeof v === 'boolean';
-const isFeature = (v: unknown): boolean => FeatureSchema.safeParse(v).success;
+
+/* the file's features turned into booleans, found by path: the record has plain words of its own
+ * (`map.status: 'partial'`) that no value test can tell from a feature */
+function featuresToBooleans(file: SupportFile): { map: unknown; panels: unknown } {
+    const paths = new Set(featureEntries(file).map(e => e.path));
+    const walk = (node: unknown, path: string): unknown => {
+        if (paths.has(path)) return node === 'yes';
+        if (!isRecord(node)) return node;
+        return Object.fromEntries(
+            Object.entries(node).map(([k, v]) => [k, walk(v, path === '' ? k : `${path}.${k}`)]),
+        );
+    };
+    return { map: walk(file.map, 'map'), panels: walk(file.panels, 'panels') };
+}
 
 /** The README YAML's shape as a record: true is yes, false is not_yet (it can't know "not in this game"). */
 export function fileFromSupport(support: GameSupport): SupportFile {
@@ -191,18 +257,7 @@ export function fileFromSupport(support: GameSupport): SupportFile {
 
 /** What the code check compares: a feature is true when the record says yes, false otherwise. */
 export function supportFromFile(file: SupportFile): GameSupport {
-    const asBoolean = (v: unknown) => v === 'yes';
-    return GameSupportSchema.parse({
-        ...file,
-        map: mapFlags(file.map, isFeature, asBoolean),
-        panels: mapFlags(file.panels, isFeature, asBoolean),
-    });
-}
-
-function collectFeatures(node: unknown, into: Feature[]): void {
-    const feature = FeatureSchema.safeParse(node);
-    if (feature.success) into.push(feature.data);
-    else if (isRecord(node)) for (const v of Object.values(node)) collectFeatures(v, into);
+    return GameSupportSchema.parse({ ...file, ...featuresToBooleans(file) });
 }
 
 /** How much a game supports: yes over everything that counts. `not_in_this_game` is left out of
@@ -212,10 +267,7 @@ export function supportScore(file: SupportFile): {
     counted: number;
     notInGame: number;
 } {
-    const features: Feature[] = [];
-    for (const part of [file.map, file.panels, file.mapType, file.fogOfWar]) {
-        collectFeatures(part, features);
-    }
+    const features: Feature[] = featureEntries(file).map(e => e.value);
     const notInGame = features.filter(f => f === 'not_in_this_game').length;
     return {
         yes: features.filter(f => f === 'yes').length,

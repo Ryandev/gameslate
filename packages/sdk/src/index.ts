@@ -56,6 +56,7 @@ export * from './n64-address.js';
 export * from './game-support/game-support.js';
 export * from './game-support/support-file.js';
 export * from './game-support/support-render.js';
+export * from './game-support/support-stars.js';
 export * from './theme/colours.js';
 export * from './pack/icons.js';
 export * from './spoilers.js';

@@ -1,6 +1,7 @@
 import { guard } from '../guard.js';
 import { renderSupportTable } from './game-support.js';
 import { supportFromFile, type SupportFile } from './support-file.js';
+import { supportStars, supportStarsText } from './support-stars.js';
 
 /*
  * What a game's README shows of its `support.json`: a block between two markers, generated, so
@@ -34,13 +35,24 @@ function linkLines(file: SupportFile): string[] {
     return ['', '**Links**', '', ...file.links.map(l => `- [${l.label}](${l.url})`)];
 }
 
-/** The generated block, markers included: the game's table row, what was tested, the links. */
+function starsLines(file: SupportFile): string[] {
+    const stars = supportStars(file);
+    const lines = ['', `**${supportStarsText(stars)}**`];
+    if (stars.notInGame.length > 0) {
+        const list = stars.notInGame.map(n => `${n.name} (${n.reason})`).join('; ');
+        lines.push('', `Not in this game: ${list}`);
+    }
+    return lines;
+}
+
+/** The generated block, markers included: the game's table row, its stars, what was tested, the links. */
 export function renderGameSupportBlock(file: SupportFile): string {
     const support = { ...supportFromFile(file), title: file.displayName ?? file.title };
     return [
         GAME_SUPPORT_START,
         '',
         renderSupportTable([{ support, readmeRelPath: 'README.md' }]),
+        ...starsLines(file),
         ...testedLines(file),
         ...linkLines(file),
         '',

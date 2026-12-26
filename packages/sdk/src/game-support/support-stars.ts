@@ -1,0 +1,137 @@
+import {
+    featureEntries,
+    FEATURE_GROUPS,
+    type FeatureEntry,
+    type FeatureGroup,
+    type FeatureValue,
+} from './support-features.js';
+import type { SupportFile } from './support-file.js';
+
+/*
+ * A game's stars, worked out from its feature list and never typed in (the maintainer, 2026-12-26;
+ * docs/specs/game-support.md, SUPPORT-11 to SUPPORT-16). One function for the site, the README
+ * table and the gap table. Every number the lead may tune is a named constant here.
+ */
+
+/** How much of the score each group is worth, out of 100 (units: percentage points). */
+export const GROUP_WEIGHT_PERCENT: Record<FeatureGroup, number> = {
+    map: 50,
+    items: 15,
+    missions: 15,
+    ref: 15,
+    chat: 5,
+};
+
+/** A feature's share of its group: yes is whole, partial a half, not_yet nothing. */
+export const FEATURE_SHARE: Record<Exclude<FeatureValue, 'not_in_this_game'>, number> = {
+    yes: 1,
+    partial: 0.5,
+    not_yet: 0,
+};
+
+/** The score (percent) a game needs for each star count, highest first. Anything above 0 below
+ * the last is half a star. */
+export const STAR_CUTOFFS_PERCENT: readonly { minPercent: number; stars: number }[] = [
+    { minPercent: 95, stars: 5 },
+    { minPercent: 88, stars: 4.5 },
+    { minPercent: 78, stars: 4 },
+    { minPercent: 68, stars: 3.5 },
+    { minPercent: 56, stars: 3 },
+    { minPercent: 45, stars: 2.5 },
+    { minPercent: 34, stars: 2 },
+    { minPercent: 23, stars: 1.5 },
+    { minPercent: 12, stars: 1 },
+];
+
+export const MIN_STARS_ABOVE_ZERO = 0.5;
+/** Where a game stops with no playthrough on record, whatever its score. */
+export const STARS_WITHOUT_PLAYTHROUGH = 4.5;
+const FULL_STARS = 5;
+
+/* a float sum (50 * 12 / 13 ...) lands a hair under the whole it is, so a score at a cut-off is
+ * rounded to this many decimals before it is compared */
+const PERCENT_DECIMALS = 9;
+
+export interface SupportStars {
+    stars: number;
+    /** the score, 0 to 100, not rounded (the popup rounds it down) */
+    percent: number;
+    /** the features that are not `yes`, by name: what the popup lists after "Not yet" */
+    missing: string[];
+    /** each feature left out of the score, with the record's reason (the gap table lists them) */
+    notInGame: { name: string; reason: string }[];
+}
+
+/** The stars a score earns; `hasPlaythrough` lifts the 4.5 limit. */
+export function starsForPercent(percent: number, hasPlaythrough: boolean): number {
+    const cut = STAR_CUTOFFS_PERCENT.find(c => percent >= c.minPercent);
+    const earned = cut?.stars ?? (percent > 0 ? MIN_STARS_ABOVE_ZERO : 0);
+    return hasPlaythrough || earned < FULL_STARS ? earned : STARS_WITHOUT_PLAYTHROUGH;
+}
+
+/* the features the record has no flag for, read from what it lists: the item list is a word, the
+ * reference sections a list. Each says yes, partial or not_yet like a flag. */
+function derivedEntries(file: SupportFile): FeatureEntry[] {
+    const items = file.panels.inventory.items;
+    const itemsValue: FeatureValue =
+        items === 'full' ? 'yes' : items === 'partial' ? 'partial' : 'not_yet';
+    return [
+        {
+            path: 'panels.inventory.items',
+            name: 'Item list',
+            group: 'items',
+            value: itemsValue,
+        },
+        {
+            path: 'panels.reference',
+            name: 'Reference',
+            group: 'ref',
+            value: file.panels.reference.length > 0 ? 'yes' : 'not_yet',
+        },
+    ];
+}
+
+/** The groups' mean shares, weighted; a group with nothing counted drops out and the rest fill its weight. */
+function scorePercent(entries: readonly FeatureEntry[]): number {
+    let points = 0;
+    let weight = 0;
+    for (const group of FEATURE_GROUPS) {
+        const counted = entries.filter(e => e.group === group && e.value !== 'not_in_this_game');
+        if (counted.length === 0) continue;
+        let share = 0;
+        for (const e of counted) {
+            if (e.value === 'not_in_this_game') continue;
+            share += FEATURE_SHARE[e.value];
+        }
+        points += (GROUP_WEIGHT_PERCENT[group] * share) / counted.length;
+        weight += GROUP_WEIGHT_PERCENT[group];
+    }
+    if (weight === 0) return 0;
+    const percent = (points / weight) * 100;
+    const scale = 10 ** PERCENT_DECIMALS;
+    return Math.round(percent * scale) / scale;
+}
+
+/** The stars, the score, and what is missing, for a record. */
+export function supportStars(file: SupportFile): SupportStars {
+    const entries = [...featureEntries(file), ...derivedEntries(file)];
+    const percent = scorePercent(entries);
+    return {
+        stars: starsForPercent(percent, file.playthrough !== undefined),
+        percent,
+        missing: entries
+            .filter(e => e.value !== 'yes' && e.value !== 'not_in_this_game')
+            .map(e => e.name),
+        notInGame: entries
+            .filter(e => e.value === 'not_in_this_game')
+            .map(e => ({ name: e.name, reason: file.notInGameReasons[e.path] ?? '' })),
+    };
+}
+
+/** "4.5 stars: 91%. Not yet: 3D tilt, ...". The percent is rounded down, so it never shows a
+ * cut-off the stars didn't reach. */
+export function supportStarsText(result: SupportStars): string {
+    const unit = result.stars === 1 ? 'star' : 'stars';
+    const head = `${result.stars} ${unit}: ${Math.floor(result.percent)}%`;
+    return result.missing.length === 0 ? head : `${head}. Not yet: ${result.missing.join(', ')}`;
+}

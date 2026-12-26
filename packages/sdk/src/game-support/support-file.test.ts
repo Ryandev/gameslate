@@ -46,6 +46,12 @@ describe('the support record file', () => {
                 },
             },
             fogOfWar: 'not_in_this_game',
+            notInGameReasons: {
+                'map.controls.panZoom': 'a single screen',
+                'map.controls.rotate2d': 'a single screen',
+                'map.controls.tilt3d': 'a single screen',
+                fogOfWar: 'a single screen',
+            },
         };
         const parsed = parseSupportFile(text(puzzle));
         /* two of the three controls were yes; the three leave the count, and so do their yes */
@@ -63,6 +69,7 @@ describe('the support record file', () => {
                 timelines: 'not_in_this_game',
                 ai: { ...file.panels.ai, chips: 'not_yet' },
             },
+            notInGameReasons: { 'panels.timelines': 'no timed events' },
         };
         const back = supportFromFile(parseSupportFile(text(odd)));
         expect(back.panels.timelines).toBe(false);
@@ -87,6 +94,7 @@ describe('map type and fog of war', () => {
             ...sample(),
             mapType: { outline: 'yes', flatColour: 'not_yet', tilt3d: 'not_in_this_game' },
             fogOfWar: 'not_yet',
+            notInGameReasons: { 'mapType.tilt3d': 'a flat board' },
         };
         const parsed = parseSupportFile(text(file));
         expect(parsed.mapType?.flatColour).toBe('not_yet');

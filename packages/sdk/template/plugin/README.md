@@ -17,6 +17,8 @@
 |---|---|---|---|---|---|---|---|
 | [{{name}}](README.md) | `00000000…` (unit) | _open_ | — | — | — | counters+game icons; no missions | — |
 
+**0.5 stars: 6%. Not yet: Pan and zoom, 2D rotation, 3D tilt, Player position, Player heading, Room or floor, Exit pins, Collectible pins, Objective pins, Points of interest, Hiding found pins, Your own notes on the map, Wayfinding, Equipment, Main missions, Side missions, Collectibles, Timelines, Chat chips, Written hints, Wayfinding in chat, Item list, Reference**
+
 <!-- gameslate:game-support:end -->
 
 ## Builds & Asset Extraction
