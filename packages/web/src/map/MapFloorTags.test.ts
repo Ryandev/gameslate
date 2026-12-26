@@ -14,12 +14,12 @@ const change = (direction: FloorChange['direction'], needs: string | null): Floo
 describe('floorChangeLabel', () => {
     it.each([
         ['up', null, 'Up to Floor 2'],
-        ['up', 'a small key', 'Up to Floor 2 · needs a small key'],
+        ['up', 'a small key', 'Up to Floor 2'],
         ['down', null, 'Down to Floor 2'],
-        ['down', 'a small key', 'Down to Floor 2 · needs a small key'],
+        ['down', 'a small key', 'Down to Floor 2'],
         ['level', null, 'To Floor 2'],
-        ['level', 'the boss key', 'To Floor 2 · needs the boss key'],
-    ] as const)('MAP-13: %s, needing %s, reads "%s"', (direction, needs, label) => {
+        ['level', 'the boss key', 'To Floor 2'],
+    ] as const)('MAP-463: %s, needing %s, reads only "%s"', (direction, needs, label) => {
         expect(floorChangeLabel(change(direction, needs), 'Floor 2')).toBe(label);
     });
 });
