@@ -21,3 +21,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   step's title names), so the template's next-step test and a pack's own tests import one copy.
   Nothing a plugin's `live.ts` imports from `@gameslate/sdk` or `@gameslate/sdk/plugin` reaches it,
   and the template's next-step test carries no copy of the walk.
+- **TEMPLATE-16** The core and every new plugin repo carry a test that fails on a tracked file, or a new
+  one git doesn't ignore, whose first bytes say image, audio, archive, ROM or PDF (PNG, JPEG, GIF, ICO,
+  WebP/WAV/AVI, OGG, FLAC, MP3, ZIP, 7z, gzip, RAR, NES, N64 in all three byte orders), whatever its
+  name, unless the path is on a short allowlist of our own pictures, each with a comment (#306).
