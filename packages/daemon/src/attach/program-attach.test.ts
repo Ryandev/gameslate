@@ -251,6 +251,20 @@ describe('WINGAME-05, WINGAME-10: nothing is read before Allow, and a run is ide
         expect(r.sessions.opened).toBe(0);
     });
 
+    it.each([
+        ['one with no releasePinned at all', { releasePinned: undefined }],
+        ['one pinned for another plugin id', { pluginId: 'other' }],
+        ['one pinned for another game', { gameId: 'h' }],
+    ])('WINGAME-02: %s is never asked about', (_name, change) => {
+        const r = rig();
+        r.attach.setPlugins([{ ...r.plugin, ...change }]);
+        r.step();
+        r.step();
+        expect(rightsOf(r)).toEqual([LIMITED]);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        expect(r.attach.streaming).toBe(false);
+    });
+
     it('WINGAME-02: a plugin that is not this release’s pinned one is never asked about', () => {
         const r = rig();
         r.attach.setPlugins([{ ...r.plugin, releasePinned: false }]);
@@ -518,6 +532,22 @@ describe('WINGAME-08: when the answer is taken away, nothing more is read and th
         expect(r.game.log.reads).toBe(reads);
         expect(r.attach.streaming).toBe(false);
         expect(r.sessions.closed).toBe(1);
+    });
+
+    it('WINGAME-08: closing the reader stops the session, ends the game and lets the handles go', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        r.step();
+        expect(r.attach.streaming).toBe(true);
+        const [readHandle] = r.game.readHandles;
+        r.attach.close();
+        expect(r.attach.streaming).toBe(false);
+        expect(r.sessions.closed).toBe(1);
+        expect(r.game.log.closed).toContain(readHandle);
+        /* the identification's handle goes too */
+        expect(r.game.log.closed.length).toBeGreaterThanOrEqual(2);
+        expect(r.reading.list()).toEqual([]);
     });
 
     it('WINGAME-08: a program that exits ends the game, once', () => {

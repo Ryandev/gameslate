@@ -218,6 +218,10 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
         expect(problems([entry({ liveCodeSha256: HASH('e') })]).join()).toMatch(
             /live code differs/,
         );
+        /* one module, another hash: the same count as the reviewed one */
+        expect(problems([entry({ wasmSha256: [HASH('f')] })]).join()).toMatch(
+            /WebAssembly modules differ/,
+        );
         expect(problems([entry({ wasmSha256: [] })]).join()).toMatch(/WebAssembly modules differ/);
         expect(problems([entry({ wasmSha256: [HASH('b'), HASH('f')] })]).join()).toMatch(/differ/);
     });
