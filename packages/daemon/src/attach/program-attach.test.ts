@@ -12,7 +12,14 @@ import { windowsHost } from '../game-folders/windows-rule.js';
 import { manifestOf } from '../testing/consent.js';
 import { fakeDisk } from '../testing/fake-windows-disk.js';
 import { fakePe } from '../../../sources/src/testing/fake-pe.js';
-import { gameRig, GAME_BUILD, GAME_FILE, HEAP } from '../testing/windows-game-rig.js';
+import {
+    gameRig,
+    GAME_BUILD,
+    GAME_FILE,
+    GAME_PATH,
+    HEAP,
+    START,
+} from '../testing/windows-game-rig.js';
 import { ConsentDesk } from './consent-desk.js';
 import { readingHooks } from './consent-wiring.js';
 import { ReadingNow } from './reading-now.js';
@@ -346,16 +353,21 @@ describe('review of #726: a run, its question, and what is listed as read', () =
         expect(r.attach.streaming).toBe(true);
     });
 
-    it('WINGAME-07: a plugin that never starts is said after several tries, and then left alone', () => {
-        const stuck = rig({ declines: 99 });
+    it('WINGAME-25: a plugin that never starts is said after five looks, and is still tried at the next', () => {
+        const stuck = rig({ declines: 6 });
         stuck.step();
         stuck.allow();
         for (let i = 0; i < 4; i++) stuck.step();
         expect(stuck.notices).toEqual([]);
         stuck.step();
         expect(stuck.notices.at(-1)).toMatch(/plugin did not start/);
+        expect(stuck.attach.streaming).toBe(false);
+        /* the sixth look still declines, the seventh starts it, and the notice goes */
         stuck.step();
-        expect(stuck.sessions.opened).toBe(0);
+        stuck.step();
+        expect(stuck.attach.streaming).toBe(true);
+        expect(stuck.notices.at(-1)).toBeNull();
+        expect(stuck.sessions.opened).toBe(1);
     });
 
     it('WINGAME-05: a program file that can’t be read for a moment is tried again, up to a limit', () => {
@@ -371,6 +383,65 @@ describe('review of #726: a run, its question, and what is listed as read', () =
         const never = rig({ read: () => ({ success: false, kind: 'unreadable' }) });
         for (let i = 0; i < 6; i++) never.step();
         expect(never.identifications()).toBe(3);
+    });
+
+    it.each([
+        ['gone', (r: ReturnType<typeof rig>) => r.game.game.pids.delete(700)],
+        ['changed', (r: ReturnType<typeof rig>) => void (r.game.game.startTime += 1n)],
+    ])(
+        'WINGAME-24: a run that ends while it is being opened (%s) takes its question with it',
+        (_why, end) => {
+            const r = rig();
+            r.step();
+            r.allow();
+            end(r);
+            r.step();
+            expect(r.attach.streaming).toBe(false);
+            /* the Allow went with the question: this run is no longer one that may be read */
+            const run = {
+                gameId: 'g',
+                pid: 700,
+                buildId: GAME_BUILD,
+                startTime: String(START),
+                path: GAME_PATH,
+            };
+            expect(r.desk.mayReadRun(run)).toBe(false);
+        },
+    );
+
+    it('WINGAME-24: a copy that can’t be read (run as administrator) gives up the game’s one slot, so a second copy that can is read', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        r.game.game.readFails.set(700, 5);
+        r.game.game.pids.add(701);
+        r.game.processes.push({ pid: 701, parentPid: 1, exeName: 'soh.exe' });
+        r.step();
+        expect(r.attach.streaming).toBe(true);
+        expect(r.reading.list().map(x => x.pid)).toEqual([701]);
+    });
+
+    it('WINGAME-25: one failed answer when the program is opened is tried again, as identifying is', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        r.game.game.readFails.set(700, 6);
+        r.step();
+        expect(r.notices).toEqual([]);
+        r.game.game.readFails.delete(700);
+        r.step();
+        expect(r.attach.streaming).toBe(true);
+    });
+
+    it('WINGAME-25: three failed answers in a row are said', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        r.game.game.readFails.set(700, 6);
+        for (let i = 0; i < 2; i++) r.step();
+        expect(r.notices).toEqual([]);
+        r.step();
+        expect(r.notices.at(-1)).toMatch(/refused: failed/);
     });
 
     it('WINGAME-06: a copy that isn’t the one checked is said in one fixed sentence, with no path or hash', () => {

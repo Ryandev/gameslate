@@ -127,6 +127,18 @@ what waits is in italics, with why.
   goes when its program quits, and takes back only its own text, never another reader's. _(its
   process id, build and the rest of its detail wait)_
 
+- **WINGAME-24** A run that ends while it is being opened for reading (Windows says it is `gone`,
+  or its start time `changed`) takes its question with it, as a run that leaves the process list
+  does (WINGAME-12), so none is left for a program that has gone. A copy that can't be read (run
+  as administrator, or any refusal that is not `gone`/`changed`) gives up the game's one question
+  slot, so a second copy of the game that can be read is asked about and read.
+- **WINGAME-25** One `failed` answer when the program is opened for reading is tried again at the
+  next look, as identifying a program is (WINGAME-06): after three in a row it is said. A plugin
+  that doesn't start is said after five looks and is still tried at every look after (the notice
+  goes when it starts).
+- **WINGAME-26** "You chose Never" goes when the program's run ends, like the other notices
+  (SHELL-33), and takes back only its own text.
+
 ## The reader's own rules (built in #719, tested)
 
 - **WINGAME-02** An entry works only for the plugin code this GameSlate release pins, however it
