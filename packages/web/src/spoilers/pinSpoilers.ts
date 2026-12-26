@@ -207,5 +207,7 @@ export function unseenPin(lm: MapLandmark): MapLandmark {
         world: lm.world,
         kind: effectiveLandmarkKind(lm),
         ...(lm.category ? { category: lm.category } : {}),
+        /* MAP-442: what Next names rings it while it is still a "?" */
+        ...(lm.goal ? { goal: lm.goal } : {}),
     };
 }

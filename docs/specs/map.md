@@ -1220,8 +1220,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-423** A goal pin whose `goal` names no goal pin that the game's walkthrough knows (a
   `pinId` missing from that place's goal pins, a typo) is a problem the pack's checks list in
   plain words (`goalPinProblems`), since it would never be drawn.
-- _Release convention, not a criterion:_ a plugin that uses `goal` declares `minSdk` 0.42.0 or
-  later, since a core older than that drops the field when it reads the registry. Nothing ties a
+- _Release convention, not a criterion:_ a plugin that uses `goal` declares `minSdk` 0.43.0 or
+  later: a core older than 0.42.0 drops the field when it reads the registry, and 0.42.0 draws
+  every goal pin at once; 0.43.0 is the first to draw them only while Next names them. Nothing ties a
   field to a version (`minSdkProblem` only compares what a plugin declares), so no test holds it;
   MAP-420's test holds that the field is kept.
 - **MAP-425** The caller of `goalPinVisible` and `goalPinMarked` passes `null` whenever Next shows nothing: no
@@ -1263,7 +1264,7 @@ nothing out of the registry's pins: the web leaves it out where Next is not that
 - **MAP-442** A drawn goal pin is the pin Next marks exactly when `goalPinMarked(pin, nextGoal)`:
   it has the second ring, is never in a group, and says "Next: <name>" by the label rules of
   MAP-389 to MAP-399 and MAP-426; an `always` pin drawn while Next is elsewhere is drawn plain.
-  The pin Next names on the place shown (MAP-388) is marked too, as before.
+  The pin Next names on the place shown (MAP-388) is marked too, as before. A goal pin the level shows as a "?" (MAP-392) is marked too, still saying nothing but the "?"; the follow-up buttons' check of names kept back (SPOILERS-25) leaves out a goal pin Next does not name.
 - **MAP-443** In a real browser, with the built stylesheet: on the Whole map a goal pin is drawn with
   its ring and its "Next: <name>" label while Next is its goal, is not drawn at all when Next names
   another goal or nothing, an `always` pin is drawn in both cases and ringed only when Next is it,

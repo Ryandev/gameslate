@@ -7,6 +7,7 @@ import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
 import { spotlightFocus } from './map-focus.js';
+import { replyNamesKept } from '../ai/reply-filters.js';
 import { pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { section } from '../testing/promptState.js';
@@ -38,7 +39,11 @@ const landmarks = [
 const TOWER: NextGoal = { locationId: 'tower', pinId: 'door' };
 const SAVE: NextGoal = { locationId: 'keep', pinId: 'save' };
 
-function whole(next: NextGoal | null, spotlight?: { landmarkId: string; label: string }) {
+function whole(
+    next: NextGoal | null,
+    spotlight?: { landmarkId: string; label: string },
+    level: Parameters<typeof scopeAt>[0] = 'all',
+) {
     return render(
         underSpoilers(
             <MapPanel
@@ -50,7 +55,7 @@ function whole(next: NextGoal | null, spotlight?: { landmarkId: string; label: s
                     spotlight: spotlight ? { target: spotlight, seq: 1 } : null,
                 })}
             />,
-            scopeAt('all', { state: here, nextGoal: next }),
+            scopeAt(level, { state: here, nextGoal: next }),
         ),
     );
 }
@@ -207,5 +212,74 @@ describe('MAP-441: a spotlight does not bring a goal pin NEXT has not named', ()
         expect(
             spotlightFocus(target, layer, [layer], { customPins: [], held: () => true }),
         ).toBeNull();
+    });
+});
+
+describe('MAP-442: a goal pin still a "?" is ringed when Next names it', () => {
+    const boss = pin('tower_mark', {
+        label: 'Clock Tower',
+        revealWhen: { flag: 'seen' },
+        world: [40, 0, 40],
+        goal: { locationId: 'tower', pinId: 'door' },
+    });
+    const unseen = state({ position: null, locationId: 'whole', flags: { seen: false } });
+    const draw = (next: NextGoal | null) =>
+        render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        locationId: 'whole',
+                        gameState: unseen,
+                        mapConfig: oneLayerMap([boss]),
+                        getSpotHint: () => null,
+                    })}
+                />,
+                scopeAt('left', { state: unseen, nextGoal: next }),
+            ),
+        );
+
+    it('rings the "?" at the level that masks it, its label "Next" and no name', () => {
+        const r = draw(TOWER);
+        expect(names(r.container)).toEqual(['Next']);
+        expect(marked(r.container)).toEqual(['Next']);
+        expect(r.container.textContent).not.toMatch(/Clock Tower/);
+    });
+
+    it('draws no ring on the "?" of a goal NEXT does not name', () => {
+        expect(marked(draw(SAVE).container)).toEqual([]);
+    });
+});
+
+describe('MAP-441: a follow-up may name a goal pin that is not drawn', () => {
+    const hidden = state({ position: null, locationId: 'whole', flags: { seen: false } });
+    const secret = pin('secret', {
+        label: 'Vault Door',
+        world: [30, 0, 30],
+        revealWhen: { flag: 'seen' },
+    });
+    const kept = (next: NextGoal | null) =>
+        replyNamesKept(
+            {
+                spoilers: scopeAt('left', { state: hidden, nextGoal: next }),
+                manifest: {
+                    schemaVersion: 1,
+                    gameId: 'game',
+                    requiresStateSchema: 2,
+                    title: 'Game',
+                    capabilities: [],
+                    locations: {
+                        whole: { name: 'Whole', map: oneLayerMap([...landmarks, secret]) },
+                    },
+                    items: {},
+                },
+            },
+            hidden,
+        );
+
+    it('keeps the name of a goal pin that is not Next, and still drops one really unseen', () => {
+        const drops = kept(null);
+        expect(drops('the nearest Save Room is close')).toBe(false);
+        expect(drops('try the Clock Tower next')).toBe(false);
+        expect(drops('the Vault Door hides it')).toBe(true);
     });
 });
