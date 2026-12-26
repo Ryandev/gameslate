@@ -116,14 +116,14 @@ export function linesProblems(lines) {
 export function measureLabels() {
     const clear = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
     return [...document.querySelectorAll('.pad-label')].map(l => {
-        const name = l.querySelector('.pad-label-name');
+        const use = l.querySelector('.pad-label-text');
         const more = l.querySelector('.pad-label-more');
         const words = l.querySelector('.pad-label-words');
         const outer = window.getComputedStyle(l);
         const inner = words ? window.getComputedStyle(words) : null;
         return {
             lit: l.classList.contains('is-lit'),
-            weight: name ? Number(window.getComputedStyle(name).fontWeight) : 700,
+            weight: use ? Number(window.getComputedStyle(use).fontWeight) : 0,
             pill: more ? !clear(window.getComputedStyle(more).backgroundColor) : true,
             outerFrame: !clear(outer.borderTopColor) && parseFloat(outer.borderTopWidth) > 0,
             innerFrame: inner
@@ -136,7 +136,7 @@ export function measureLabels() {
 /** A label that looks switched off, or a frame wider than the words it is round. */
 export function labelProblems(labels) {
     const out = [];
-    if (labels.some(l => l.weight < 600)) out.push('a label has lost its bold name');
+    if (labels.some(l => l.weight < 600)) out.push('a label has lost its bold use');
     if (labels.some(l => !l.pill)) out.push('a "+N more" has lost its pill');
     if (labels.some(l => l.lit && l.outerFrame))
         out.push("a tapped label's frame is its whole box, not its words");

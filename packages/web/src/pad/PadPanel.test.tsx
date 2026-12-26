@@ -187,10 +187,16 @@ describe('PADREF-14: the N64 C buttons open together, each with its own words', 
         expect(box(r)?.textContent).toContain('Turn in full');
     });
 
-    it('PADREF-30: two C buttons on one line share one label, "Left and right C"', () => {
-        const r = board();
-        expect(label(r, 'cleft')?.textContent).toContain('Left and right C');
-        expect(label(r, 'cright')).toBeNull();
+    it('PADREF-30, PADREF-90: two C buttons on one line share one label, with both pictures', () => {
+        for (const [width, sel] of [
+            [WIDE, '.pad-label'],
+            [PHONE, '.pad-row'],
+        ] as const) {
+            const l = board(MOVES, { width }).container.querySelector(`${sel}[data-label="cleft"]`);
+            expect(l?.querySelectorAll('.pad-glyph')).toHaveLength(2);
+            expect(l?.getAttribute('aria-label')).toBe('Left and right C: Turn');
+        }
+        expect(label(board(), 'cright')).toBeNull();
     });
 });
 
@@ -284,12 +290,59 @@ describe('PADREF-08: several sets of moves get a switch above the pad', () => {
 });
 
 describe('PADREF-09: a button underneath is dashed and says so', () => {
-    it("labels the N64's Z 'Z, underneath' and dashes its line", () => {
+    it("says 'Underneath' on the N64's Z and dashes its line", () => {
         const r = board();
-        expect(label(r, 'Z')?.textContent).toContain('Z, underneath');
+        expect(label(r, 'Z')?.textContent).toBe('UnderneathCrouch');
+        expect(label(r, 'Z')?.getAttribute('aria-label')).toBe('Z, underneath: Crouch');
         expect(r.container.querySelector('[data-line="Z"]')?.getAttribute('class')).toContain(
             'is-underneath',
         );
+    });
+});
+
+describe("PADREF-90: a button's name isn't written beside its picture or its line", () => {
+    const uses = (...ids: string[]) => [
+        entry(
+            'all',
+            ids.map((id, i) => row(`Move ${i}`, [id])),
+        ),
+    ];
+    const words = (pad: string, width: number, ...ids: string[]) =>
+        [
+            ...board(uses(...ids), { pad, width }).container.querySelectorAll(
+                width === PHONE ? '.pad-row' : '.pad-label',
+            ),
+        ].map(l => [l.getAttribute('data-label'), l.querySelector('.pad-label-name')?.textContent]);
+
+    it('neither beside the pad nor in the list, and still says it to a screen reader', () => {
+        for (const width of [WIDE, PHONE]) {
+            const r = board(uses('Cross', 'L1', 'dpad'), { pad: 'ps', width });
+            const l = r.container.querySelector(
+                '.pad-label[data-label="Cross"], .pad-row[data-label="Cross"]',
+            );
+            expect(l?.textContent).toBe('Move 0');
+            expect(l?.getAttribute('aria-label')).toBe('Cross: Move 0');
+        }
+    });
+
+    it('but keeps it in the list where two pictures look alike, or one is a plain circle', () => {
+        expect(words('ps', PHONE, 'L3', 'R3', 'start', 'select').sort()).toEqual([
+            ['L3', 'Left stick'],
+            ['R3', 'Right stick'],
+            ['select', undefined],
+            ['start', undefined],
+        ]);
+        expect(words('n64', PHONE, 'start', 'stick', 'cup')).toEqual([
+            ['start', 'Start'],
+            ['stick', undefined],
+            ['cup', undefined],
+        ]);
+        expect(words('xbox', PHONE, 'view', 'menu', 'A').map(w => w[1])).toEqual([
+            'View',
+            'Menu',
+            undefined,
+        ]);
+        expect(words('ps', WIDE, 'L3', 'R3').map(w => w[1])).toEqual([undefined, undefined]);
     });
 });
 
