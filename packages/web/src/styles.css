@@ -1208,6 +1208,29 @@ select {
     text-decoration: underline;
 }
 
+/* SHELL-57: the next steps in the body while no game is live, plain ink on the page like the
+ * unsupported-version screen below, every long word broken so nothing runs off a 360 px screen. */
+.no-game-steps {
+    overflow-y: auto;
+    padding: 20px max(16px, env(safe-area-inset-right, 16px)) 20px
+        max(16px, env(safe-area-inset-left, 16px));
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.no-game-steps-title {
+    margin: 0 0 8px;
+    font-size: 17px;
+}
+
+.no-game-steps-list {
+    margin: 0;
+    padding-left: 22px;
+    max-width: 34rem;
+}
+
 /* SHELL-32 to 41: a game found in a version no plugin checked, said in the page's body where the
  * Map would be. Plain ink on the page, the link and the buttons at a finger's size, the build id
  * selectable in one tap, every long word broken so nothing runs off a 360 px screen. */
@@ -4841,7 +4864,8 @@ select {
     padding-left: 18px;
 }
 /* a folder a plugin reads (FILES-06): apart from the words, in the path style */
-.plugin-files-folder {
+.plugin-files-folder,
+.plugin-looked-folder {
     font-family: var(--font-mono);
     overflow-wrap: anywhere;
 }

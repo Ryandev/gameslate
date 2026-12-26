@@ -1,11 +1,12 @@
-import type { MapsBuilt, PluginView } from '@gameslate/sdk';
-import { pluginPermissions } from '@gameslate/sdk';
+import type { FileLine, MapsBuilt, PluginView } from '@gameslate/sdk';
+import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
 import { agreedLines, gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
 import { hasNotices } from './notices.js';
+import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
 import type { PluginSettings } from './settings.js';
 import { folderIsBlocked, type BlocksNow } from '../attach/reading-blocks.js';
@@ -20,6 +21,18 @@ export interface PluginViewContext {
     log: (line: string) => void;
     fileGrants: FileGrants;
     mapsBuilt: (gameId: string) => MapsBuilt;
+}
+
+type ManifestGame = LoadedPlugins['plugins'][number]['manifest']['games'][number];
+
+/** The files a game's maps are built from and the folders its manifest looks in, one line per
+ * folder (FILES-32): the manifest's own declarations, never a path found on this PC. */
+function lookedForLines(game: ManifestGame): FileLine[] {
+    const grants = game.inputs.flatMap(input => {
+        const patterns = declaredFiles(input);
+        return input.folders.flatMap(folder => patterns.map(pattern => ({ folder, pattern })));
+    });
+    return fileLines(grants);
 }
 
 /** One plugin as GET /api/plugins lists it: its switches, what it may read, and each game with
@@ -40,7 +53,7 @@ export function pluginViewOf(
         id: manifest.id,
         name: manifest.name,
         version: manifest.version,
-        untested: !manifest.testedWith.includes(ctx.coreVersion),
+        untested: untestedToSay(manifest.testedWith, ctx.coreVersion),
         updateNotices: updateNotices(manifest),
         installed: ctx.install?.installer.info(manifest.id, dir) ?? null,
         notices: hasNotices(manifest.id, dir, ctx.log),
@@ -68,6 +81,7 @@ export function pluginViewOf(
                 ...choices,
                 sources: choices.sources.map(f => ({ ...f, blocked: folderBlocked(f.folder) })),
                 blocked: gameBlocked(g.id),
+                ...(loaded.assets.has(g.id) ? { lookedFor: lookedForLines(g) } : {}),
                 maps: ctx.mapsBuilt(g.id),
             };
         }),

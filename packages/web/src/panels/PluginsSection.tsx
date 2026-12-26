@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
+import { NotFoundNote } from './NotFoundNote.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { mapsAreOlder, olderMapsNote } from '../map/mapsCode.js';
@@ -125,6 +126,7 @@ const shownGames = (plugin: PluginView, job: JobStatus | null) =>
                 g.sources.length > 0 ||
                 g.unoffered.length > 0 ||
                 g.found != null ||
+                (g.lookedFor?.length ?? 0) > 0 ||
                 job?.gameId === g.id ||
                 g.maps.state === 'unknown' ||
                 lastBuildFailed(g.maps) ||
@@ -187,11 +189,14 @@ function GameMaps(props: {
             ))}
             {/* while no folder is offered to any game (FILES-19) the section says why, once */}
             {game.sources.length === 0 && !api.data?.foldersError && !(mayChange && game.found) && (
-                <p className="plugin-job-note">
-                    {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
-                    No game files found in the usual places. Build them on the PC with: gameslate
-                    extract-assets {game.id} --input-dir &lt;folder&gt;
-                </p>
+                <>
+                    <NotFoundNote lookedFor={game.lookedFor ?? []} />
+                    <p className="plugin-job-note">
+                        {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
+                        Or build them on the PC with: gameslate extract-assets {game.id} --input-dir
+                        &lt;folder&gt;
+                    </p>
+                </>
             )}
             {mayChange && game.found && (
                 <FoundFolder

@@ -429,8 +429,35 @@
   stamps it, so a plugin that uses nothing new still loads on an older core. _(#19, raised from
   the nav-floors review, 2026-12-12)_
 - **SETTINGS-66** A core refuses a plugin whose `minSdk` is newer than its own sdk, at install
-  and at every load, and the cog's reason names both versions: "needs GameSlate with sdk X or later
-  (this one has Y); update GameSlate". _(#19)_
+  and at every load, and the cog's reason names both versions: "This plugin needs a newer
+  GameSlate: update GameSlate and try again (it needs sdk X or later; this one has Y)." _(#19,
+  worded for a player, #707)_
+- **SETTINGS-147** That refusal is made **before** the manifest's schema is parsed, from the
+  manifest's own `minSdk` when it is a plain `major.minor.patch` string, at install and at load: a
+  plugin made for a newer GameSlate may carry a shape an older core's schema refuses ("games.0.inputs.0.folders.2
+  not a game folder…"), and the player is told to update GameSlate, not shown the schema's words.
+  A manifest with no such `minSdk` is judged by the schema as before. A version's parts are
+  at most 9 digits each, so the sentence is short and the compare never reads a number too big
+  to order (one longer is no version: the schema refuses it). _(#707)_
+- **SETTINGS-148** A map build whose listing finds nothing in the folder (no part built and none
+  kept up to date) ends **Failed**, never Done, and says "Nothing in that folder is a <game
+  title> file." A folder with no file for the game is not "Maps built": the record stays as it
+  was (the build's `recordEnded` 'failed'), and the maps line says no maps are built yet. _(#707)_
+- **SETTINGS-149** A build whose plugin listing throws (a file it can't read as the game's, such
+  as a zip error) fails with "This isn't a <game title> file." The plugin's own error text is
+  never shown: it goes to the log only (`gameslate:assets`), since it is the plugin's text
+  (`.claude/rules/security-design.md`). Only the plugin's own throw reads that way: what the host
+  stopped (the time or memory limit, a read budget, a switched-off sandbox, a file refused as not
+  the player's own) keeps its own words, and the worker carries the case as a code, not as words.
+  Any other failure of a job keeps its own words. _(#707)_
+- **SETTINGS-150** A plugin's card says "not tested with this version" only where the player can
+  do something about it, which is updating GameSlate: the plugin's `testedWith` lists a core
+  version **newer** than this core's and does not list this core's. A plugin that lists no
+  versions, or only older cores (not re-tested yet: the 2.4.2 tester build marked every
+  plugin), is not marked; nor is one whose entries are not plain `major.minor.patch` versions
+  (not comparable), or a core with no plain version. The plugin author's log line (the loader's
+  "wasn't tested with core X") is unchanged: `testedWith` stays exact versions (decided
+  2026-12-19, `docs/plugin-architecture.md`). _(#707)_
 - **SETTINGS-67** A plugin with no `minSdk`, or one at or below the core's sdk, installs and loads
   as before. _(#19)_
 - **SETTINGS-68** The core's sdk version (`SDK_VERSION`) is the sdk package's own version: a test

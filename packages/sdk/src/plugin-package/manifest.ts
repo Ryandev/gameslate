@@ -304,10 +304,14 @@ export const WasmFileSchema = z
     })
     .strict();
 
+/** A version's parts are up to 9 digits (a date such as 20261226 fits): a longer one is no version,
+ * and would turn to Infinity in a compare and into a long line in a refusal. */
+export const VERSION_PATTERN = /^\d{1,9}\.\d{1,9}\.\d{1,9}$/;
+
 /** major.minor.patch, the only form `compareVersions` orders. */
 export const PluginVersionSchema = z
     .string()
-    .regex(/^\d+\.\d+\.\d+$/, 'version is major.minor.patch');
+    .regex(VERSION_PATTERN, 'version is major.minor.patch (each up to 9 digits)');
 
 /** The first sdk whose core reads `minSdk`: an older core refuses a manifest carrying the key (its
  * schema is strict), and a core with it already has every older feature, so a lower value can
