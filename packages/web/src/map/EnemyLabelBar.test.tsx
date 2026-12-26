@@ -152,7 +152,9 @@ describe('the bar is readable and above (MAP-302)', () => {
         const plain = enemy({ id: 'p' });
         expect(drawOrder([boss, hurt, plain]).map(e => e.id)).toEqual(['p', 'h', 'b']);
         expect(drawOrder([hurt, plain, boss]).map(e => e.id)).toEqual(['p', 'h', 'b']);
-        expect(css).not.toContain('is-boss');
+        /* a boss's own pin (MAP-364) has `is-boss-ring`; a live actor never gets a boss class */
+        expect(css).not.toMatch(/is-live-enemy[^{]*is-boss|is-boss[^{]*is-live-enemy/);
+        expect(css).not.toMatch(/enemy-bar[^{]*is-boss|is-boss[^{]*enemy-bar/);
     });
 
     it('marks the pin that has a bar, never a boss: a "?" boss reads as any "?" with a bar', () => {
