@@ -175,6 +175,11 @@ see if the code were wrong.
   and one floor of 73 changed (2026-12-26).
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
+- **"Nothing is X unless Y" is a claim about order,** so its test watches the calls as they come, not what is
+  left at the end. An installer unpacked a download before checking its signature, and every test passed
+  because the folder was cleaned up after (#736, 2026-12-26).
+- **A page that shows what the daemon holds is tested with it changing under an open page:** two tabs and one
+  real daemon. A card with a fixed state in its tests said the network was off while it was on (#738).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
