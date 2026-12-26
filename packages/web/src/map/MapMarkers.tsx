@@ -223,6 +223,7 @@ function LiveActors(props: {
     view: MapView3D;
     token: (id: string, kind: string, label: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
+    openId?: string;
 }) {
     const { view, token, onOpen } = props;
     return (
@@ -235,6 +236,7 @@ function LiveActors(props: {
                     view={view}
                     tokenUrl={token(np.id, 'npc', np.label)}
                     onOpen={onOpen}
+                    isOpen={np.id === props.openId}
                 />
             ))}
             {drawOrder(props.enemies).map(en => (
@@ -245,6 +247,7 @@ function LiveActors(props: {
                     view={view}
                     tokenUrl={token(en.id, 'enemy', en.label)}
                     onOpen={onOpen}
+                    isOpen={en.id === props.openId}
                 />
             ))}
         </>
@@ -315,6 +318,7 @@ export function MapMarkers(props: {
                 view={view}
                 token={token}
                 onOpen={onOpen}
+                openId={props.openId}
             />
             {grouping &&
                 clusters.map(c => (

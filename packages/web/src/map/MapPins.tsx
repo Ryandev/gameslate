@@ -120,6 +120,8 @@ export function LiveActorPin(props: {
     kind: 'npc' | 'enemy';
     view: MapView3D;
     tokenUrl: string | null | undefined;
+    /** its card is open: the open mark (MAP-372, #647), following it as it moves */
+    isOpen?: boolean;
     onOpen: (lm: MapLandmark) => void;
 }) {
     const { actor, kind, view, tokenUrl } = props;
@@ -139,7 +141,7 @@ export function LiveActorPin(props: {
         <>
             <button
                 type="button"
-                className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}`}
+                className={`map-landmark ${look.className} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}`}
                 style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
                 title={`${actor.label} (${look.title})`}
                 onClick={e =>
