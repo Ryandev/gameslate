@@ -83,9 +83,12 @@ export function unmarkedByRoute(
     );
 }
 
-/** Two heights at a door this close are one (MAP-383): they are floats from level data, and floors
- * stand hundreds of world units apart. */
-export const DOOR_LEVEL_TOLERANCE = 1;
+/** Two areas' floor heights this close are one (MAP-383), in the Zelda games' world units: measured
+ * on all 192 ways between floors in both games' built maps, doors with a sill of 10 to 20 units are
+ * level to a player, and the smallest real stair is 29 (Gerudo Training Ground), so 25 separates
+ * them. Another game whose floors stand closer than that needs the number from its pack, not this
+ * one (a metre-scale game would lose a real step's arrow). */
+export const DOOR_LEVEL_TOLERANCE = 25;
 
 /** A floor's height range, as the map's layers give it (`yRange`). */
 type Floor = { id: string; yRange?: readonly [number, number] | undefined };

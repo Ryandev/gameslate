@@ -13,7 +13,11 @@ import {
 import type { FloorChange } from './navMap.js';
 import { NavMap } from './navMap.js';
 
-const square = (floor: number) => ({ floor, loops: [[0, 0, 100, 0, 100, 100, 0, 100]] });
+/* a storey is 100 units: a step under 25 is a door sill (MAP-383) */
+const square = (floor: number) => ({
+    floor: floor * 10,
+    loops: [[0, 0, 100, 0, 100, 100, 0, 100]],
+});
 const graph = (floor: number, links: NavLink[]): NavGraph => ({
     schemaVersion: 1,
     areas: [square(floor)],
@@ -331,8 +335,8 @@ describe('a door level on both sides (MAP-383, MAP-384)', () => {
     });
 
     it('MAP-383: heights that differ keep the arrow the floors give', () => {
-        expect(dir(door('level', [100, 120]))).toBe('up');
-        expect(dir(door('up', [120, 100]))).toBe('up');
+        expect(dir(door('level', [100, 150]))).toBe('up');
+        expect(dir(door('up', [150, 100]))).toBe('up');
     });
 
     it('MAP-383: a drop stays a drop at equal heights', () => {
@@ -387,5 +391,34 @@ describe('a level way beside a stair, through the marks (MAP-383)', () => {
 
     it('MAP-383: the same pair seen from the other floor: the level way is level, the stair down', () => {
         expect(marks('f2')).toEqual(['level@10', 'down@12']);
+    });
+});
+
+describe("the tolerance is the Zelda games' own, 25 units (MAP-383)", () => {
+    const floors = [
+        { id: 'low', yRange: [-5, 5] as [number, number] },
+        { id: 'high', yRange: [5, 15] as [number, number] },
+    ];
+    const via2 = (at: number, arrive: number) =>
+        directionByHeights(
+            {
+                from: 'low',
+                to: 'high',
+                direction: 'down',
+                at: [0, at, 0] as [number, number, number],
+                arrive: [0, arrive, 0] as [number, number, number],
+            },
+            floors,
+        ).direction;
+
+    it.each<[string, number, number, string]>([
+        ['a sill of 20 (Jabu-Jabu -320 -> -340) is level', -320, -340, 'level'],
+        ['a sill of 10 is level', -300, -310, 'level'],
+        ['exactly 25 is level', 0, 25, 'level'],
+        ['25.01 keeps the arrow the floors give', 0, 25.01, 'up'],
+        ['the smallest real stair, 29 (Gerudo Training Ground), keeps its arrow', 0, 29, 'up'],
+        ['the same stair coming down keeps it too', 29, 0, 'up'],
+    ])('%s', (_name, at, arrive, expected) => {
+        expect(via2(at, arrive)).toBe(expected);
     });
 });
