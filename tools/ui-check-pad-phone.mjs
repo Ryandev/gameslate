@@ -18,6 +18,7 @@ import { chromium } from 'playwright';
 import {
     boxProblems,
     boxInView,
+    centreCountProblems,
     centreProblems,
     glyphProblems,
     labelProblems,
@@ -51,6 +52,13 @@ const SIZES = [
     { name: 'ipad', width: 1180, height: 820, card: 760 },
 ];
 
+/** Start and Select's centres, and that a PlayStation pad gave both. */
+async function centreResult(page) {
+    const centres = await page.evaluate(measureCentres);
+    const ps = (await page.locator('.pad-board .pad-svg [data-button="L3"]').count()) > 0;
+    return [...centreCountProblems(ps, centres), ...centreProblems(centres)];
+}
+
 /** One set: each label or row tapped in turn, the page measured with its box open. */
 async function tapSet(page, where, failures) {
     const taps = page.locator('.pad-label, .pad-row');
@@ -72,7 +80,7 @@ async function tapSet(page, where, failures) {
                   ...glyphProblems(await page.evaluate(measureGlyphs)),
                   ...linesProblems(await page.evaluate(measureLines)),
                   ...labelProblems(await page.evaluate(measureLabels)),
-                  ...centreProblems(await page.evaluate(measureCentres)),
+                  ...(await centreResult(page)),
               ]
             : ['no box'];
         for (const p of problems) failures.push(`${where} tap ${t + 1}: ${p}`);

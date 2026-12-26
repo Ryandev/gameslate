@@ -56,3 +56,8 @@ export function boxInView(): boolean;
 
 export function measureCentres(): { id: string; off: number }[];
 export function centreProblems(centres: ReturnType<typeof measureCentres>): string[];
+
+export function centreCountProblems(
+    isPlayStation: boolean,
+    centres: ReturnType<typeof measureCentres>,
+): string[];

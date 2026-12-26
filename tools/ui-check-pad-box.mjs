@@ -151,6 +151,14 @@ export function boxInView() {
     return r.bottom <= window.innerHeight + 0.5 || (r.height > window.innerHeight && r.top >= -0.5);
 }
 
+/** A PlayStation pad (it has an L3) whose Start and Select were not both measured: the check
+ * would otherwise pass on a renamed class or button id having measured nothing (PADREF-76). */
+export function centreCountProblems(isPlayStation, centres) {
+    return isPlayStation && centres.length < 2
+        ? [`only ${centres.length} of Start and Select measured on a PlayStation pad, wanted 2`]
+        : [];
+}
+
 /**
  * Runs in the page: where Start and Select sit against the controller's middle band. The band is
  * the body's fill at the button's own x, from its first filled point down to the end of that run,

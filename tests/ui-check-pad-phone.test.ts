@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     boxProblems,
+    centreCountProblems,
     centreProblems,
     labelProblems,
     linesProblems,
@@ -93,6 +94,14 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
         for (const [, title, pad] of sets)
             expect(title, `the ${pad} set`).toBe(onConsole(pad ?? ''));
         expect(Object.keys(CONSOLE).sort()).toEqual(['n64', 'ps']);
+    });
+
+    it('PADREF-76: a PlayStation pad with fewer than two centres measured is a failure', () => {
+        const one = [{ id: 'select', off: 0 }];
+        expect(centreCountProblems(true, one).join('|')).toContain('only 1 of Start and Select');
+        expect(centreCountProblems(true, [])).toHaveLength(1);
+        expect(centreCountProblems(true, [...one, { id: 'start', off: 0 }])).toEqual([]);
+        expect(centreCountProblems(false, [])).toEqual([]);
     });
 
     it('PADREF-65: names a letter that sticks out of its outline', () => {
