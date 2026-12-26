@@ -32,13 +32,13 @@ import { vitalsFor } from './vitals.js';
 import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
-import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
+import { aiAsk } from './chat/canAsk.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
-import { SpoilersProvider } from './widgets/Spoilers.js';
+import { PageContexts } from './PageContexts.js';
 
 /** What the map needs to know about the player's extracted assets. */
 function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
@@ -157,8 +157,8 @@ function ChatSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
             onClearTrail={() => live.broadcastTrail(null)}
             contextualPrompts={contextualPrompts}
             askCompanion={chat.askCompanion}
-            aiReady={settingsProblem(prefs.llmSettings) === null}
-            aiNeedsLimit={limitNeeded(prefs.llmSettings)}
+            aiReady={aiAsk(prefs.llmSettings).setUp}
+            aiNeedsLimit={aiAsk(prefs.llmSettings).needsLimit}
             onOpenSettings={m.openSettings}
         />
     );
@@ -221,7 +221,7 @@ function PageBody(props: {
     const askSpoilersFor = spoilerQuestionFor(m);
     const unsupportedVersion = versionToSay(m.live);
     return (
-        <SpoilersProvider value={m.spoilers}>
+        <PageContexts m={m}>
             {/* PAIRING-17, MAP-82: a page that may not change plugins is offered no button the PC would refuse */}
             <MayChange.Provider value={mayChangeOf(pairing.view) === true}>
                 {page === null ? (
@@ -253,7 +253,7 @@ function PageBody(props: {
                 {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
                 {live && <CollectibleSheetSlot m={m} />}
             </MayChange.Provider>
-        </SpoilersProvider>
+        </PageContexts>
     );
 }
 

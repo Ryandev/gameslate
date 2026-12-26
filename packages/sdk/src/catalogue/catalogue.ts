@@ -24,7 +24,7 @@ import {
     ReferenceSectionSchema,
     WalkthroughSchema,
 } from '../guide.js';
-import { ManualSchema, manualProblems } from '../ref-manual.js';
+import { ManualSchema, manualProblems, manualReachProblems } from '../ref-manual.js';
 import { RewardSchema } from '../facts.js';
 import { counterProblems } from '../counter-opens.js';
 import { MapCellIdSchema } from '../registry.js';
@@ -486,7 +486,11 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
     for (const e of (cat.itemGuide ?? []).filter(x => !x.item))
         problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
     for (const p of counterProblems(cat)) problems.push(p);
-    for (const p of [...collectibleProblems(cat, known.items), ...manualProblems(cat)])
+    for (const p of [
+        ...collectibleProblems(cat, known.items),
+        ...manualProblems(cat),
+        ...manualReachProblems(cat),
+    ])
         problems.push(p);
     for (const p of guideFactProblems(guideSections(cat.reference, cat.itemGuide)))
         problems.push(p);

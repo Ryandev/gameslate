@@ -7,6 +7,17 @@ import { barFill } from './enemyHealth.js';
 import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
+import {
+    NEXT_BREAK_CLASS,
+    NEXT_COLON_CLASS,
+    NEXT_FIRST_CLASS,
+    NEXT_NAME_CLASS,
+    NEXT_PIN_CLASS,
+    NEXT_SECOND_CLASS,
+    NEXT_WORD_CLASS,
+    splitName,
+    type NextPin,
+} from './next-pin.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
 
@@ -66,12 +77,37 @@ function pinButtonClasses(
         fought?: readonly string[];
         isSpotlighted: boolean;
         isOpen?: boolean;
+        next?: NextPin;
         glyph?: { role: PinRole } | null;
     },
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}`;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`;
+}
+
+/* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
+ * whole has no room (MAP-426); a "?" goal is "Next" alone. The words read as `nextLabel` says. */
+function NextWords({ name, next }: { name: string; next: NextPin }) {
+    if (next === 'unnamed') return <>Next</>;
+    const halves = splitName(name);
+    return (
+        <>
+            <span className={NEXT_WORD_CLASS}>Next</span>
+            <span className={NEXT_COLON_CLASS}>: </span>
+            <span className={NEXT_NAME_CLASS}>
+                {halves ? (
+                    <>
+                        <span className={NEXT_FIRST_CLASS}>{halves[0]}</span>
+                        <span className={NEXT_BREAK_CLASS}> </span>
+                        <span className={NEXT_SECOND_CLASS}>{halves[1]}</span>
+                    </>
+                ) : (
+                    name
+                )}
+            </span>
+        </>
+    );
 }
 
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
@@ -86,6 +122,8 @@ export function MapPinButton(props: {
     isSpotlighted: boolean;
     /** the pin whose card is open: its own ring, not the spotlight's (MAP-372) */
     isOpen?: boolean;
+    /** the pin NEXT names (MAP-388): ringed, and labelled "Next: <name>" */
+    next?: NextPin;
     done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
@@ -126,7 +164,9 @@ export function MapPinButton(props: {
             ) : (
                 <span className="landmark-dot">{tick}</span>
             )}
-            <span className="landmark-tag">{props.label}</span>
+            <span className="landmark-tag">
+                {props.next ? <NextWords name={props.label} next={props.next} /> : props.label}
+            </span>
         </button>
     );
 }
@@ -162,6 +202,8 @@ export function LiveActorPin(props: {
     tokenUrl: string | null | undefined;
     /** its card is open: the open mark (MAP-372, #647), following it as it moves */
     isOpen?: boolean;
+    /** it stands in for the goal pin NEXT names (MAP-399): ringed and labelled "Next: <name>" */
+    next?: NextPin;
     onOpen: (lm: MapLandmark) => void;
 }) {
     const { actor, kind, view, tokenUrl } = props;
@@ -182,7 +224,7 @@ export function LiveActorPin(props: {
         <>
             <button
                 type="button"
-                className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}`}
+                className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`}
                 style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
                 data-actor-id={actor.id}
                 title={`${actor.label} (${look.title})`}
@@ -218,7 +260,7 @@ export function LiveActorPin(props: {
                     </GlyphToken>
                 )}
                 <span className="landmark-tag">
-                    {actor.label}
+                    {props.next ? <NextWords name={actor.label} next={props.next} /> : actor.label}
                     {fill !== null && <EnemyBar fill={fill} />}
                 </span>
             </button>

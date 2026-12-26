@@ -127,3 +127,16 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     /* poi: Stray Fairies, Skulltulas, secret walls, caches */
     return ctx.mapOptions.showSecrets;
 }
+
+/**
+ * Whether a pin is left out only because a live person or enemy is drawn in its room instead
+ * (`isNpcVisible`, `isEnemyVisible`): with no live actor covering rooms it would show (MAP-399).
+ */
+export function hiddenByLiveActors(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
+    if (isPinVisible(lm, ctx)) return false;
+    return isPinVisible(lm, {
+        ...ctx,
+        liveNpcCoveredRooms: new Set(),
+        liveCoveredRooms: new Set(),
+    });
+}

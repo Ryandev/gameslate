@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
-import { PackConditionSchema, type Condition } from './condition.js';
+import { PackConditionSchema, type Condition, type ConditionResult } from './condition.js';
 import type { ReferenceEntry, ReferenceSection } from './guide.js';
 import { entryPad } from './ref-pad.js';
 import { PadIdSchema } from './pads/index.js';
@@ -41,14 +41,21 @@ export const CALLOUT_MIN_GAP = 0.05;
 
 const Unit = z.number().min(0).max(1);
 
+/** No two of the places are closer than `CALLOUT_MIN_GAP`. */
+const apart = (places: readonly (readonly [number, number])[]): boolean =>
+    places.every((a, i) =>
+        places.every((b, j) => i >= j || Math.hypot(a[0] - b[0], a[1] - b[1]) >= CALLOUT_MIN_GAP),
+    );
+
 /** One note on the game's display. Its number is its place in the list and the core draws it at
  * `at` (REFMAN-10): the pack paints no number into the picture. */
 export const ManualCalloutSchema = z
     .object({
         label: z.string().min(1).max(40),
         text: z.string().min(1),
-        /** where on the picture: [x, y], 0 to 1 from the top left */
-        at: z.tuple([Unit, Unit]),
+        /** where on the picture: [x, y], 0 to 1 from the top left; none is a note that points at
+         * nothing, listed under the picture with no number */
+        at: z.tuple([Unit, Unit]).optional(),
         icon: IconId.optional(),
     })
     .strict();
@@ -61,6 +68,9 @@ const base = {
     title: z.string().min(1).max(MANUAL_TITLE_MAX),
     /** the section is listed only while this holds (as a Reference section's `when`) */
     when: PackConditionSchema.optional(),
+    /** the section is left out until this holds, unless the spoiler level shows everything; unknown
+     * counts as unmet, as a title can be a spoiler (REFMAN-46) */
+    revealWhen: PackConditionSchema.optional(),
     /** Totals: `found` says "13 found" and never how many there are; `ofAll` says "13 of 28".
      * Absent: `found` (REFMAN-17) */
     totals: ManualTotalsSchema.optional(),
@@ -100,15 +110,7 @@ const ManualSectionBase = z.discriminatedUnion('kind', [
                 .min(1)
                 .max(MANUAL_CALLOUTS_MAX)
                 .refine(
-                    cs =>
-                        cs.every((a, i) =>
-                            cs.every(
-                                (b, j) =>
-                                    i >= j ||
-                                    Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) >=
-                                        CALLOUT_MIN_GAP,
-                            ),
-                        ),
+                    cs => apart(cs.flatMap(c => (c.at ? [c.at] : []))),
                     'two callouts on one spot',
                 ),
         })
@@ -190,6 +192,42 @@ export function manualProblems(refs: ManualRefs): string[] {
             ? ['manual: a logo opens the story section, and there is none']
             : []),
     ];
+}
+
+/** What the manual leaves out (REFMAN-39): a Reference section no page names, or an actor list no
+ * bestiary draws, would lose its text when Ref is drawn as a manual. A pack with no manual is
+ * drawn as before, so nothing is left out. */
+export function manualReachProblems(refs: ManualRefs): string[] {
+    const { manual } = refs;
+    if (!manual) return [];
+    const named = new Set(
+        manual.sections.flatMap(s =>
+            s.kind === 'onScreen' ? [] : s.kind === 'story' && s.soFar ? [s.ref, s.soFar] : [s.ref],
+        ),
+    );
+    const actors = refs.actorNotes?.reference?.id;
+    return [
+        ...refs.reference
+            .filter(r => !named.has(r.id))
+            .map(
+                r =>
+                    `manual: reference section "${r.id}" is on no manual page, so its text would be lost`,
+            ),
+        ...(actors !== undefined && !named.has(actors)
+            ? [
+                  `manual: the actor list "${actors}" is on no manual page, so its enemies would be lost`,
+              ]
+            : []),
+    ];
+}
+
+/** Whether a manual section's own `revealWhen` lets it be drawn: no `revealWhen`, or the level
+ * shows everything, or it is met. Unknown is unmet (REFMAN-46). */
+export function manualSectionRevealed(
+    section: { id: string; revealWhen?: Condition | undefined },
+    now: { result: ConditionResult; showsAll: boolean },
+): boolean {
+    return section.revealWhen === undefined || now.showsAll || now.result === 'met';
 }
 
 /** What `listedManualSections` needs of the web: which entries are shown now, how many actors. */

@@ -120,6 +120,25 @@ describe('layoutLandmarks (#12)', () => {
         expect(layout({ radius: 20 }, 'ammo2').clusters).toEqual([]);
     });
 
+    it('MAP-390: keeps the pin NEXT names out of every group, at any radius, drawn on top', () => {
+        const next = (grouping: { radius: number }) =>
+            layoutLandmarks({
+                landmarks: pins,
+                view,
+                categories,
+                isSpotlit: () => false,
+                grouping,
+                nextId: 'ammo2',
+            });
+        for (const radius of [20, 60, 300]) {
+            const { singles, clusters } = next({ radius });
+            expect(clusters.flatMap(c => c.ids)).not.toContain('ammo2');
+            expect(singles.map(p => p.id)).toContain('ammo2');
+        }
+        expect(layout({ radius: 20 }).clusters.flatMap(c => c.ids)).toContain('ammo2');
+        expect(next({ radius: 20 }).singles.at(-1)?.id).toBe('ammo2');
+    });
+
     it('draws every pin on its own when zoomed in, priority pins on top', () => {
         const { singles, clusters } = layout(null);
         expect(clusters).toEqual([]);

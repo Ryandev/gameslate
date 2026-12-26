@@ -16,6 +16,7 @@ const DEFAULT_ON = new Set<MapOptionKey>([
     'showPlaceNames',
     'showHealthBars',
     'showFloorExits',
+    'showNextMark',
 ]);
 type OptionRow = readonly [MapOptionKey, string];
 /* MAP-33: the switches for how the map is drawn, apart from which pins show */
@@ -24,6 +25,8 @@ const HEALTH_BARS_ROW: OptionRow = ['showHealthBars', 'Health bars'];
 const LEVEL_BAR_ROW: OptionRow = ['showLevelBar', 'Level bar'];
 /* MAP-316 */
 const FLOOR_EXITS_ROW: OptionRow = ['showFloorExits', 'Ways to other floors'];
+/* MAP-394 */
+const NEXT_MARK_ROW: OptionRow = ['showNextMark', 'Mark where Next is'];
 const VIEW_ROWS: readonly OptionRow[] = [
     ['showWalkedTrail', 'Walked trail'],
     ['enable3dGestures', 'Two-finger rotate & 3D tilt'],
@@ -46,9 +49,14 @@ const barRows = (p: { hasHealthBars?: boolean; hasLevelBar?: boolean }): OptionR
 ];
 
 /* MAP-31, MAP-316: the switches for what the map draws on it, each offered only where it applies */
-const drawingRows = (p: { hasPlaceNames: boolean; hasFloorExits?: boolean }): OptionRow[] => [
+const drawingRows = (p: {
+    hasPlaceNames: boolean;
+    hasFloorExits?: boolean;
+    hasNextMark?: boolean;
+}): OptionRow[] => [
     ...(p.hasPlaceNames ? [AREA_NAMES_ROW] : []),
     ...(p.hasFloorExits ? [FLOOR_EXITS_ROW] : []),
+    ...(p.hasNextMark ? [NEXT_MARK_ROW] : []),
 ];
 
 /** MAP-29, MAP-33: a list of map cells' switch: "Areas not explored", the list named when several. */
@@ -157,12 +165,7 @@ function MapModeRows(props: {
     ));
 }
 
-/**
- * How the map is drawn ("Map view": Render, Outline or Hybrid, area names, areas not explored, the
- * trail, grouping, gestures), then which pins show ("POIs"); also resets the pins marked done by
- * hand. A switch shows only where the map has what it turns (MAP-33).
- */
-export function MapOptionsPopover(props: {
+interface MapOptionsPopoverProps {
     options: MapOptions;
     onChange: (next: MapOptions) => void;
     /** the modes the shown floor has (MAP-211, MAP-218): none or one, and the row isn't offered */
@@ -175,6 +178,8 @@ export function MapOptionsPopover(props: {
     hasLevelBar?: boolean;
     /** whether the place has more than one floor (MAP-316): "Ways to other floors" turns their tags */
     hasFloorExits?: boolean;
+    /** whether the pack has a walkthrough, whose NEXT the map can mark (MAP-394): "Mark where Next is" */
+    hasNextMark?: boolean;
     markedPinCount: number;
     onResetMarkedPins: () => void;
     onClose: () => void;
@@ -184,7 +189,14 @@ export function MapOptionsPopover(props: {
     /** each list whose rows are map cells, and whether its switch is on (MAP-29) */
     cellLists: ReadonlyArray<{ id: string; title: string; shown: boolean }>;
     onToggleCellList: (id: string, shown: boolean) => void;
-}) {
+}
+
+/**
+ * How the map is drawn ("Map view": Render, Outline or Hybrid, area names, areas not explored, the
+ * trail, grouping, gestures), then which pins show ("POIs"); also resets the pins marked done by
+ * hand. A switch shows only where the map has what it turns (MAP-33).
+ */
+export function MapOptionsPopover(props: MapOptionsPopoverProps) {
     const { options, onChange } = props;
     const drawing = drawingRows(props);
     return (

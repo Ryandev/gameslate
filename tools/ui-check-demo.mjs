@@ -32,8 +32,8 @@ import {
     checkMapNotes,
     checkPinGroups,
     shownPinCount,
-    tapPin,
 } from './ui-check-gestures.mjs';
+import { checkPinPopover } from './ui-check-pin-card.mjs';
 import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
@@ -149,7 +149,7 @@ async function checkGame(browser, game, demo) {
      * checks until 2026-12-10, and an empty objectives line on the gold went unseen) */
     await checkTheme(page, game, expect);
     if (game in DEMO_LOCAL_ASSETS) {
-        await checkPinPopover(page, game);
+        await checkPinPopover(page, game, expect);
         await checkPinAnchors(page, game, expect);
         await checkMapNotes(page, game, expect);
         await checkMapGestures(page, game, expect);
@@ -164,47 +164,6 @@ async function checkGame(browser, game, demo) {
 
     expect(game, errors.length === 0, `page errors: ${errors.join(' | ')}`);
     await ctx.close();
-}
-
-/* Tapping a pin opens its card (hint, Mark as done, Ask AI); its X closes it, and there is no Dismiss (MAP-355). */
-async function checkPinPopover(page, game) {
-    await openPanel(page, 'Map');
-    const pins = page.locator('.map-landmark');
-    await pins
-        .first()
-        .waitFor({ timeout: 5000 })
-        .catch(() => undefined);
-    if ((await pins.count()) === 0) return; // this demo map has no pins
-    let opened = false;
-    for (let i = 0; i < (await pins.count()) && !opened; i++) {
-        if (!(await tapPin(pins.nth(i)))) continue;
-        opened = await page
-            .locator('.spot-popover')
-            .waitFor({ timeout: 1000 })
-            .then(() => true)
-            .catch(() => false);
-    }
-    expect(game, opened, 'no map pin a player could tap opened its card');
-    if (!opened) return;
-    const card = page.locator('.spot-popover');
-    const buttons = text => card.locator('button', { hasText: text }).count();
-    expect(game, (await buttons('Ask AI')) > 0, 'pin card has no Ask AI');
-    expect(game, (await buttons('Dismiss')) === 0, 'pin card has a Dismiss beside its X (MAP-355)');
-    const guided = card.locator('button', { hasText: 'Guided step' });
-    if (await guided.count()) {
-        await guided.click();
-        expect(
-            game,
-            (await card.locator('.spot-hint-copy.step2').count()) > 0,
-            'Guided step showed nothing',
-        );
-    }
-    await card.locator('button[aria-label="Close hint card"]').click();
-    expect(
-        game,
-        (await page.locator('.spot-popover').count()) === 0,
-        'the X left the pin card open',
-    );
 }
 
 /* Routes follow walkable ground (the extracted navigation graph), not a straight line through

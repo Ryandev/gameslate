@@ -1,4 +1,5 @@
 import type { CollectibleEntry, CollectibleStatus, MapLandmark } from '@gameslate/sdk';
+import { AskOnly } from '../chat/canAsk.js';
 import { useState } from 'react';
 import { IconChat, IconMap, IconRoute } from '../icons.js';
 import type { ChecklistSheetProps } from './ChecklistSheet.js';
@@ -84,14 +85,16 @@ function ChecklistRowBody({
                         <span>Wayfind</span>
                     </button>
                 )}
-                <button
-                    type="button"
-                    className="tool-btn"
-                    onClick={() => props.onAsk(entry, needs)}
-                >
-                    <IconChat />
-                    <span>Ask in Chat</span>
-                </button>
+                <AskOnly>
+                    <button
+                        type="button"
+                        className="tool-btn"
+                        onClick={() => props.onAsk(entry, needs)}
+                    >
+                        <IconChat />
+                        <span>Ask in Chat</span>
+                    </button>
+                </AskOnly>
             </div>
         </div>
     );

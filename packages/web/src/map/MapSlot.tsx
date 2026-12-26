@@ -7,6 +7,7 @@ import { useLeaveViewedAreaOf, useViewedAreaOf } from '../hooks/useViewedArea.js
 import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
+import { nextPinOfModel } from './nextMark.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
 import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
@@ -75,6 +76,7 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             gameState={gameState}
             givesHealth={givesHealth}
             catalogue={pack?.catalogue}
+            nextPinId={nextPinOfModel(m, viewed)}
             manualDoneForGame={pins.manualDoneForGame}
             customPinsForLocation={pins.customPinsForLocation}
             onUpsertCustomPin={pins.upsertPin}
