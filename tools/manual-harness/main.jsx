@@ -327,13 +327,7 @@ createRoot(document.getElementById('app')).render(
             {query.get('bar') === 'many' ? (
                 <section className="standalone-panel inv-panel quickref-panel ref-manual">
                     <div className="p-body">
-                        <ManualBar
-                            sections={many}
-                            current="s7"
-                            onPick={() => undefined}
-                            logoSrc={gem}
-                            onLogo={() => undefined}
-                        />
+                        <ManualBar sections={many} current="s7" onPick={() => undefined} />
                     </div>
                 </section>
             ) : (

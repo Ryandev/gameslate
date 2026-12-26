@@ -8,12 +8,11 @@ plugin that uses `manual` or `area` sets `minSdk` to the sdk that ships this cha
 the schemas are strict, so an older core refuses the whole pack.
 
 - **REFMAN-01** `manual` is optional on a catalogue. A catalogue without it parses and checks as
-  before and Ref is drawn as today (stacked sections). `manual` takes `logo` (optional) and
-  `sections` (1 to 12); any other key is refused.
+  before and Ref is drawn as today (stacked sections). `manual` takes `logo` (optional) and `sections` (1 to 16); any other key is refused.
 - **REFMAN-02** A section has `id`, `title` (1 to 24 characters: the bar's label), `kind`, and
   optionally `when`, `revealWhen` (REFMAN-46) and `totals`. A section is one of the kinds `story`, `people`, `controls`,
   `onScreen`, `items`, `moves`, `bestiary`, `obstacles`; another kind or a key its kind does not
-  take is refused. More than 12 sections is refused.
+  take is refused. More than 16 sections is refused.
 - **REFMAN-03** The bar lists sections in the order the pack gives them; the check reads the
   pack's order, none is sorted.
 - **REFMAN-04** A section with nothing shown is not listed: its Reference section has no entry
@@ -44,8 +43,8 @@ the schemas are strict, so an older core refuses the whole pack.
   way past (mist, or a bat) uses `done`; one with only `needsText` never says "Open to you" by
   itself. A needed item not found yet is named only as far as the spoiler setting allows ("?" when
   hidden), as anywhere else. No new field. _(#540)_
-- **REFMAN-12** `logo` is an icon id and optional. With it, the manual has a `story` section for it
-  to open; without one it is a problem.
+- **REFMAN-12** `logo` is an icon id and optional. With it, the manual has a `story` section;
+  without one it is a problem. It is checked and no longer drawn (REFMAN-21).
 - **REFMAN-13** A Reference entry takes `area` (1 to 40 characters): the area it lives in, a few
   words. It is all a nudge says of a held-back entry besides its silhouette (REFMAN-15). Blank or
   longer is refused.
@@ -72,8 +71,10 @@ bar; each kind is its own small component, registered by `kind`.
   its `title`, in the pack's order, and only the page of the picked one is drawn (not the stacked
   fold-outs). It stays at the top while the page scrolls; on a phone it slides sideways with the
   current entry in view. Every entry is a 44 px touch target (THEME-05).
-- **REFMAN-21** No contents page and no previous/next links; the logo (an icon id), over a moon we
-  draw, opens the `story` section.
+- **REFMAN-21** The bar is its entries alone: no contents page, no previous/next links and no picture;
+  it starts at its first entry, which opens the story. _(the maintainer, 2026-12-26: "Whats with the
+  moon+logo icon", "why the moon icon on the ref page?"; a moon we drew under the logo was a second
+  way to the story, and the logo is at the top of the page already. This retires REFMAN-37.)_
 - **REFMAN-22** A manual page looks like a manual: a frame drawn by us, a heading face, pale paper
   (the maintainer, 2026-12-25), our own drawings. The pale is for the Ref tab's pages only: the
   bars around them and every other tab stay dark, and text on the paper is 4.5:1 or better.
@@ -136,8 +137,6 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-36** `controls`: on an iPad (820 px) the page is wide enough for the pad's labelled drawing
   (696 px, PADREF-29): the Controls page's side margins are small, so the labels are drawn beside
   the pad as in Ref today, and on a phone the pad is drawn narrow. _(#540)_
-- **REFMAN-37** The logo over the moon in the bar is drawn only where it is no wider than about 2:1
-  (28 px of a wide wordmark is a smear): a wider one leaves the moon alone. _(#540)_
 - **REFMAN-38** On the Controls page the button list under the pad and the picked set's switch are
   drawn in the paper's own colours, not the game page's cold grey or the accent's lavender; their
   text keeps 4.5:1. _(#540)_

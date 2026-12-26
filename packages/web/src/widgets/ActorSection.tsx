@@ -293,9 +293,7 @@ export function ActorSection({
                     filters={filters}
                     held={held}
                     state={state}
-                    onPick={(id, choice) =>
-                        setPicks(pickChoice({ filters, picks, held }, id, choice))
-                    }
+                    onPick={pick => setPicks(pickChoice(filters, pick))}
                 />
             )}
             {nothingLeft && (

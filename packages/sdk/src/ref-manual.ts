@@ -27,7 +27,7 @@ export type ManualKind = z.infer<typeof ManualKindSchema>;
 
 /** The most sections (the bar must fit a phone's swipe), the longest bar label, the most
  * callouts on one picture (REFMAN-02, REFMAN-10, REFMAN-14). */
-export const MANUAL_SECTIONS_MAX = 12;
+export const MANUAL_SECTIONS_MAX = 16;
 export const MANUAL_TITLE_MAX = 24;
 export const MANUAL_CALLOUTS_MAX = 12;
 
@@ -126,7 +126,7 @@ export const ManualSectionSchema = ManualSectionBase;
 
 export const ManualSchema = z
     .object({
-        /** the game's logo: an icon id; tapping it opens the `story` section (REFMAN-12) */
+        /** the game's logo: an icon id. Checked but no longer drawn: the page's top bar has it (REFMAN-21) */
         logo: IconId.optional(),
         /** in the bar's order (REFMAN-03) */
         sections: z.array(ManualSectionSchema).min(1).max(MANUAL_SECTIONS_MAX),

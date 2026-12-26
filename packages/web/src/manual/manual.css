@@ -65,45 +65,6 @@
     border-bottom-color: var(--accent);
 }
 
-.ref-logo {
-    flex: none;
-    position: relative;
-    width: 52px;
-    min-height: 44px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-}
-
-.ref-moon {
-    position: absolute;
-    inset: 2px 6px;
-    width: 40px;
-    height: 40px;
-}
-
-.ref-moon-disc {
-    fill: #d9cfae;
-}
-
-.ref-moon-bite {
-    fill: var(--panel-bg);
-}
-
-.ref-moon-crater {
-    fill: #b3a782;
-}
-
-.ref-logo-img {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 28px;
-    height: 28px;
-    transform: translate(-50%, -50%);
-    object-fit: contain;
-}
-
 /* the page: pale paper in a frame, a heading face (REFMAN-22). Text 4.5:1 on the paper. */
 .ref-page {
     position: relative;

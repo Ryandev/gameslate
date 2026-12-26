@@ -82,6 +82,8 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
 - A core UI change is looked at on a real game's data too, on a phone and an iPad: the area name lay
   over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
+  One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on
+  Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
 - A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
   `tests/ui-baselines/`, and commit the images with the change.
 

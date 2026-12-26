@@ -37,7 +37,9 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-10** A screen reader gets the same list of buttons and uses, and the keyboard reaches
   each button: each label (or, on a phone, row) is a button named by its button, plain use and
   count, the drawing is hidden from it, and the box is a polite live region.
-- **PADREF-11** The drawings are ours: nothing traced, no logo, no maker's name or colours (the
+- **PADREF-11** The drawings are ours or, for the N64's outline and where its buttons
+  sit, traced from a scan whose licence allows it, credited in `THIRD_PARTY_NOTICES.md` (the
+  maintainer, 2026-12-26; it was "nothing traced"): no logo, no maker's name or colours (the
   drawing's colours are the app's tokens, none of its own; its text is only button letters). The
   four PlayStation shapes only label buttons, never decorate.
 ## The contract (an sdk minor)

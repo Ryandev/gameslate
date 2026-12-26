@@ -96,7 +96,7 @@ describe('a pick lets go of a place held on its own (QUEST-65)', () => {
         );
     }
 
-    it('QUEST-65: Bosses lists the bosses in a place with none; a tapped place stays', () => {
+    it('QUEST-65: Bosses lists the bosses in a place with none, after a tap on a place too', () => {
         const auto = listAt('keep');
         expect(names(auto)).toEqual(['Bat', 'Zombie', 'Plain']);
         auto.click(auto.button('Bosses'));
@@ -104,7 +104,7 @@ describe('a pick lets go of a place held on its own (QUEST-65)', () => {
         const tapped = listAt('keep');
         tapped.click(tapped.button('Keep'));
         tapped.click(tapped.button('Bosses'));
-        expect(names(tapped)).toEqual([]);
+        expect(names(tapped)).toEqual(['Dracula']);
     });
 });
 
@@ -200,7 +200,7 @@ describe('a held chip over rows that are kept back (QUEST-63)', () => {
                     id: 'b',
                     title: 'Beta',
                     summary: 'x',
-                    filters: { kind: ['common'], area: ['cave'] },
+                    filters: { kind: ['common'], area: ['keep'] },
                 },
                 {
                     id: 's',
@@ -212,12 +212,11 @@ describe('a held chip over rows that are kept back (QUEST-63)', () => {
             ],
         };
         const r = list(two, 'left', { never: false });
-        r.click(r.button('Bosses'));
         r.click(r.button('Cave'));
         expect(names(r)).toEqual([]);
         expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
         expect(r.container.querySelector('.actor-none')?.textContent).toBe(
-            'Nothing matches Kind: Bosses, Area: Cave.',
+            'Nothing matches Area: Cave.',
         );
     });
 
