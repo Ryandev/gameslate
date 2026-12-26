@@ -145,6 +145,96 @@ describe('MAP-396: no side free, the label goes', () => {
     });
 });
 
+/* MAP-426: the Map never says less with the mark on: "Next: <name>", else "<name>", else "Next" */
+describe('MAP-426: the words the Next label falls back to', () => {
+    const PARTS = { word: 30, colon: 10, name: 70 };
+    const HEIGHT = 16;
+    /* the pin hangs its words as the page draws them: "Next", ": " and the name, one after another */
+    function namedNext(at: Box) {
+        const pin = pinEl('is-next-pin', at, {
+            width: PARTS.word + PARTS.colon + PARTS.name,
+            height: HEIGHT,
+        });
+        const tag = pin.querySelector('.landmark-tag');
+        for (const [cls, width] of [
+            ['next-word', PARTS.word],
+            ['next-colon', PARTS.colon],
+            ['next-name', PARTS.name],
+        ] as const) {
+            const span = document.createElement('span');
+            span.className = cls;
+            placeAt(span, box(0, 0, width, HEIGHT));
+            tag?.append(span);
+        }
+        return pin;
+    }
+    /* the pin near the left edge: nothing fits left, above or below once the others are blocked,
+     * and how far the right is free depends on the blocker */
+    const AT = box(10, 190, 20, 20);
+    const above = () => pinEl('role-item', box(0, 150, 60, 25));
+    const below = () => pinEl('role-item', box(0, 225, 60, 20));
+    const crowded = (blockerLeft: number) => {
+        const next = namedNext(AT);
+        arrange(above(), below(), pinEl('role-item', box(blockerLeft, 190, 20, 20)), next);
+        return next;
+    };
+
+    it('says "Next: <name>" where it fits', () => {
+        const next = crowded(300);
+        expect(next.dataset.labelSide).toBe('right');
+        expect(next.dataset.nextForm).toBe('full');
+    });
+
+    it('falls to the name alone where only that fits', () => {
+        /* right of the ring from 46: 46 to 140 is 94 wide, the full words are 110, the name 70 */
+        const next = crowded(140);
+        expect(next.dataset.labelSide).toBe('right');
+        expect(next.dataset.nextForm).toBe('name');
+    });
+
+    it('falls to "Next" where only that fits', () => {
+        /* 46 to 90 is 44 wide: the name (70) does not fit, "Next" (30) does */
+        const next = crowded(90);
+        expect(next.dataset.labelSide).toBe('right');
+        expect(next.dataset.nextForm).toBe('word');
+    });
+
+    it('has no label only when not even "Next" fits', () => {
+        /* 46 to 70 is 24 wide */
+        const next = crowded(70);
+        expect(next.dataset.labelSide).toBe('hidden');
+    });
+
+    it('goes straight to "Next" for a pin the level draws "?": it has no name to fall back to', () => {
+        const next = pinEl('is-next-pin', AT, { width: PARTS.word, height: HEIGHT });
+        arrange(above(), below(), pinEl('role-item', box(140, 190, 20, 20)), next);
+        expect(next.dataset.labelSide).toBe('right');
+        /* its one form, "Next": no name part to show or keep */
+        expect(next.dataset.nextForm).toBe('full');
+        expect(next.querySelector('.next-name')).toBeNull();
+    });
+
+    it('measures the full words again each pass, so a freed side brings the full label back', () => {
+        const next = namedNext(AT);
+        const blocker = pinEl('role-item', box(140, 190, 20, 20));
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        viewport.append(above(), below(), blocker, next);
+        arrangeMapLabels(viewport);
+        expect(next.dataset.nextForm).toBe('name');
+        placeAt(blocker, box(300, 190, 20, 20));
+        placeAt(blocker.firstElementChild as Element, box(300, 190, 20, 20));
+        arrangeMapLabels(viewport);
+        expect(next.dataset.nextForm).toBe('full');
+        /* and when nothing fits any more, no form is left from the pass before */
+        placeAt(blocker, box(70, 190, 20, 20));
+        placeAt(blocker.firstElementChild as Element, box(70, 190, 20, 20));
+        arrangeMapLabels(viewport);
+        expect(next.dataset.labelSide).toBe('hidden');
+        expect(next.dataset.nextForm).toBeUndefined();
+    });
+});
+
 /* MAP-397: a boss fight puts the pin's name back (MAP-366), but the Next pin's label is placed once */
 describe('MAP-397: a fought boss pin that is the Next pin', () => {
     const fought = (at: Box) => {
@@ -266,5 +356,22 @@ describe('MAP-395, MAP-396, MAP-398: the stylesheet follows the label pass', () 
                 css,
             ),
         ).toBe(true);
+    });
+});
+
+describe('MAP-426: the stylesheet shows the form the label pass chose', () => {
+    const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+
+    it('hides "Next" and the colon for the name alone, the colon and the name for "Next"', () => {
+        const rule = /([^{}]*data-next-form[^{}]*)\{([^}]*)\}/.exec(css);
+        const selector = rule?.[1] ?? '';
+        expect(rule?.[2]).toContain('display: none');
+        for (const [form, part] of [
+            ['name', 'next-word'],
+            ['name', 'next-colon'],
+            ['word', 'next-colon'],
+            ['word', 'next-name'],
+        ])
+            expect(selector).toContain(`[data-next-form='${form}'] .${part}`);
     });
 });

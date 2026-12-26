@@ -1145,7 +1145,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-389** The marked pin's name label reads "Next: <the name the pin has>", in the accent
   colour (`nextLabel`). The label pass places it before every other pin label, and before the
   place names, which move round it or give way; no place name lies over it. It is shown whenever a
-  side of the pin has room (MAP-396 says what happens when none has). _(#635)_
+  side of the pin has room, in as many words as there is room for (MAP-396, MAP-426). _(#635)_
 - **MAP-390** The marked pin is never drawn inside a number (a group's count bubble), at any zoom or
   grouping setting: it stays out of every group, and a bubble that would cover it is drawn clear
   of it, as one is of a secret or a key (`layoutLandmarks`). _(#635)_
@@ -1171,10 +1171,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   it never cuts through the ring; and every other label and place name keeps clear of the ring
   as of a pin. _(#635; the lead's trial: the ring cut through its own label above and below)_
 - **MAP-396** When no side of the ring is free of every other pin, every number (a group's count
-  bubble) and the player's arrow, and inside the map, the ring stays and the label goes
-  (`data-label-side="hidden"`, hidden by the stylesheet whatever else shows it): it never covers a
-  number, the player or another pin. Other labels and place names, placed after it, move for it.
-  _(#635; changes MAP-389's "never hidden")_
+  bubble) and the player's arrow, and inside the map, for even the shortest words (MAP-426), the ring stays
+  and the label goes (`data-label-side="hidden"`, hidden by the stylesheet whatever else shows
+  it): it never covers a number, the player or another pin. Other labels and place names, placed
+  after it, move for it. Which words it tries first is MAP-426. _(#635; changes MAP-389's "never
+  hidden")_
 - **MAP-397** In a boss fight the pin keeps or gives up its name as MAP-366 says, but the Next pin
   is skipped by that pass: its label is placed once, by the pass of MAP-389, and a label
   that had no room stays hidden. _(#635)_
@@ -1190,3 +1191,13 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   leaves it out, no live actor is marked. A pin left out for any other reason (its category
   off, "Hide completed", the level) gets no stand-in. _(#635; the lead's trial: "Show Mido
   you're ready" never got its ring in Kokiri Forest)_
+- **MAP-426** The Map never says less with the mark on than with it off. The label of a goal whose
+  name the level shows takes the first of these that has a free side (MAP-396): "Next: <name>", the
+  name alone (the ring says it is the goal), then "Next"; only when not even "Next" fits does the
+  label go. The words are the label pass's choice (`data-next-form`: `full`, `name`, `word`; the
+  parts are `next-word`, `next-colon`, `next-name`), measured whole each pass so a freed side
+  brings the whole back. A goal the level draws "?" has one form, "Next" alone (MAP-392).
+  `tools/ui-check-next-mark.mjs` draws a long name with no room for the whole beside the same
+  map with the switch off, and checks that every name the map shows without the mark it shows
+  with it. _(#635; the lead's trial: with the mark on, "The Keep's throne room" fitted nowhere,
+  so a ring and no word)_

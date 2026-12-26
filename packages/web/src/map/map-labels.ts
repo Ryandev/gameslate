@@ -7,7 +7,14 @@
 import { guard } from '@gameslate/sdk';
 import { labelBox, overlaps, type Box } from './label-box.js';
 import { layoutTags } from './floor-tag-layout.js';
-import { NEXT_PIN_CLASS, nextRingBox } from './next-pin.js';
+import {
+    NEXT_COLON_CLASS,
+    NEXT_NAME_CLASS,
+    NEXT_PIN_CLASS,
+    NEXT_WORD_CLASS,
+    nextRingBox,
+    type NextForm,
+} from './next-pin.js';
 
 export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
 
@@ -181,25 +188,52 @@ function playerBoxes(viewport: HTMLElement): Box[] {
     return player && player.style.opacity !== '0' && isShown(player) ? [boxOf(player)] : [];
 }
 
+/* The words a named Next label can take, widest first (MAP-426): "Next: <name>", the name alone (the
+ * ring says it is the goal), then "Next". A pin drawn "?" has only "Next", its one form. */
+function nextForms(pin: HTMLElement, full: number): Array<{ form: NextForm; width: number }> {
+    const parts = [NEXT_WORD_CLASS, NEXT_COLON_CLASS, NEXT_NAME_CLASS].map(c =>
+        pin.querySelector(`.${c}`),
+    );
+    const [word, colon, name] = parts.map(el => (el ? boxOf(el).width : undefined));
+    if (word === undefined || colon === undefined || name === undefined)
+        return [{ form: 'full', width: full }];
+    return [
+        { form: 'full', width: full },
+        { form: 'name', width: full - word - colon },
+        { form: 'word', width: full - colon - name },
+    ];
+}
+
 /* MAP-389: the label of the pin NEXT names is placed before the place names and every other label,
- * which then keep clear of it. It takes a side free of every pin, number and the player (the other
- * labels and names are placed after it, so they move); with none free the ring stays and the label
- * goes (`hidden`, MAP-396): it never covers a number, the player or another pin. Returns the boxes it took. */
+ * which then keep clear of it. It takes the first of its forms (`nextForms`) that has a side free of
+ * every pin, number and the player (the other labels and names are placed after it, so they move);
+ * with none free for even "Next" the ring stays and the label goes (`hidden`, MAP-396). Returns the
+ * boxes it took. */
 function arrangeNextLabels(
     pins: readonly HTMLElement[],
     obstacles: readonly Box[],
     bounds: Box,
 ): Box[] {
-    const labels = pins.flatMap(pin => {
+    const taken: Box[] = [];
+    for (const pin of pins) {
         const tag = pin.querySelector('.landmark-tag');
-        if (!pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
+        if (!pin.classList.contains(NEXT_PIN_CLASS) || !tag) continue;
+        /* measure the whole words, not the form the last pass left */
+        delete pin.dataset.nextForm;
+        if (!isShown(tag)) continue;
         const { width, height } = boxOf(tag);
-        return [{ anchor: nextRingBox(boxOf(pin)), width, height, pin }];
-    });
-    return placeLabels(labels, obstacles, bounds).flatMap(({ label, side }) => {
-        label.pin.dataset.labelSide = side;
-        return side === 'hidden' ? [] : [labelBox(label.anchor, label, side)];
-    });
+        const anchor = nextRingBox(boxOf(pin));
+        const forms = nextForms(pin, width).map(f => ({ ...f, anchor, height, pin }));
+        const chosen = forms.flatMap(f => {
+            const [placed] = placeLabels([f], obstacles, bounds);
+            return placed && placed.side !== 'hidden' ? [{ form: f, side: placed.side }] : [];
+        })[0];
+        pin.dataset.labelSide = chosen?.side ?? 'hidden';
+        if (!chosen) continue;
+        pin.dataset.nextForm = chosen.form.form;
+        taken.push(labelBox(anchor, { width: chosen.form.width, height }, chosen.side));
+    }
+    return taken;
 }
 
 /* Places the names (`.map-place-name`, a point holding its text) in the order drawn: each one's

@@ -2048,6 +2048,14 @@ select {
     visibility: hidden !important;
 }
 
+/* the label's shorter forms, which the label pass chose (MAP-426): the name alone, or "Next" alone */
+.map-landmark.is-next-pin[data-next-form='name'] .next-word,
+.map-landmark.is-next-pin[data-next-form='name'] .next-colon,
+.map-landmark.is-next-pin[data-next-form='word'] .next-colon,
+.map-landmark.is-next-pin[data-next-form='word'] .next-name {
+    display: none;
+}
+
 /* the label hangs off the ring, not the pin: its gap (5 px, 2 px above and below, as labelBox has
  * it) is from the ring's edge, 7 px out (NEXT_RING_PAD_PX) (MAP-395) */
 .map-landmark.is-next-pin .landmark-tag {

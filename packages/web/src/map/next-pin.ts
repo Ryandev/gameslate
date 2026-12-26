@@ -30,6 +30,13 @@ export function nextRingBox(pin: Box): Box {
 /** The pin NEXT names: whether the level lets its name show (`named`) or draws it as a "?". */
 export type NextPin = 'named' | 'unnamed';
 
+/* The parts of "Next: <name>" as the page draws them, so the label pass can show fewer (MAP-426):
+ * the whole, the name alone (`data-next-form="name"`) or "Next" alone (`"word"`). */
+export const NEXT_WORD_CLASS = 'next-word';
+export const NEXT_COLON_CLASS = 'next-colon';
+export const NEXT_NAME_CLASS = 'next-name';
+export type NextForm = 'full' | 'name' | 'word';
+
 /** What the Next pin's label says (MAP-389): its name, or "Next" alone where the level keeps it back. */
 export const nextLabel = (name: string, next: NextPin): string =>
     next === 'named' ? `Next: ${name}` : 'Next';

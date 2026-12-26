@@ -87,6 +87,30 @@ window.mountMap = () => {
     );
     arrangeMapLabels(document.getElementById('viewport'));
 };
+/* MAP-426: one goal with a long name beside a wall of pins, with the mark off and on: the whole
+ * "Next: <name>" has no room, and the goal must still say its name */
+window.mountCrowded = wallAt => {
+    const scene = (id, next) => (
+        <div id={id} className="map-viewport" style={{ position: 'relative', width: 320, height: 120, margin: 12 }}>
+            <Name text="Throne Hall" left="250px" top="20px" />
+            <Pin id={id + '-goal'} label="The Keep's throne room" left="30px" top="70px" next={next} />
+            <Pin id={id + '-wall'} label="Wall" left={wallAt + 'px'} top="70px" />
+        </div>
+    );
+    const host = document.createElement('div');
+    host.id = 'crowded';
+    host.style.cssText = 'display:block';
+    document.body.append(host);
+    flushSync(() =>
+        createRoot(host).render(
+            <div>
+                <div>{scene('crowded-off', undefined)}</div>
+                <div>{scene('crowded-on', 'named')}</div>
+            </div>,
+        ),
+    );
+    for (const id of ['crowded-off', 'crowded-on']) arrangeMapLabels(document.getElementById(id));
+};
 `;
 
 async function script() {
@@ -178,6 +202,36 @@ function measure() {
     };
 }
 
+/* runs in the page: the words each pin and name shows now, and the Next label's box */
+function measureCrowded() {
+    const read = id => {
+        const view = document.getElementById(id);
+        const r = view.getBoundingClientRect();
+        const goal =
+            view.querySelector('button[title$="throne room"]') ??
+            view.querySelector('button.map-landmark');
+        const tag = goal.querySelector('.landmark-tag');
+        const t = tag.getBoundingClientRect();
+        return {
+            viewport: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+            words: [...view.querySelectorAll('.landmark-tag, .map-place-name-text')]
+                .map(el => el.innerText.trim())
+                .filter(w => w !== ''),
+            goalWords: tag.innerText.trim(),
+            form: goal.dataset.nextForm,
+            side: goal.dataset.labelSide,
+            tag: { left: t.left, top: t.top, right: t.right, bottom: t.bottom },
+            markers: [...view.querySelectorAll('button.map-landmark')]
+                .filter(b => b !== goal)
+                .map(b => {
+                    const m = b.firstElementChild.getBoundingClientRect();
+                    return { left: m.left, top: m.top, right: m.right, bottom: m.bottom };
+                }),
+        };
+    };
+    return { off: read('crowded-off'), on: read('crowded-on') };
+}
+
 const overlaps = (a, b) =>
     a.left < b.right - SLACK &&
     b.left < a.right - SLACK &&
@@ -252,6 +306,31 @@ function judge(label, m, fail) {
     fail(m.names.filter(n => n.shown).length >= 1, `${label}: every area name is hidden`);
 }
 
+function judgeCrowded(label, c, fail) {
+    fail(
+        c.off.goalWords === "The Keep's throne room",
+        `${label}: the switch-off goal says "${c.off.goalWords}"`,
+    );
+    /* the scene is the case it is for: the whole words have no room, a shorter form has */
+    fail(
+        c.on.form === 'name',
+        `${label}: the crowded goal took the form "${c.on.form}", not the name alone`,
+    );
+    fail(c.on.goalWords !== '', `${label}: the goal has a ring and no word`);
+    fail(
+        c.on.goalWords === "The Keep's throne room",
+        `${label}: with the mark on the goal says "${c.on.goalWords}", not its name alone`,
+    );
+    for (const w of c.off.words)
+        fail(
+            c.on.words.some(o => o.includes(w)),
+            `${label}: "${w}" is shown with the mark off and not with it on`,
+        );
+    fail(inside(c.on.tag, c.on.viewport), `${label}: the goal's words leave the Map`);
+    for (const k of c.on.markers)
+        fail(!overlaps(c.on.tag, k), `${label}: the goal's words lie over a pin`);
+}
+
 async function main() {
     const sheet = builtStylesheet(ASSETS, SRC_CSS);
     const live = await script();
@@ -273,6 +352,13 @@ async function main() {
             const m = await page.evaluate(measure);
             measured++;
             judge(win.name, m, (ok, msg) => ok || failures.push(msg));
+            await page.evaluate(() => window.mountCrowded(229));
+            measured++;
+            judgeCrowded(
+                win.name,
+                await page.evaluate(measureCrowded),
+                (ok, msg) => ok || failures.push(msg),
+            );
             await page.close();
         }
     } finally {

@@ -7,7 +7,13 @@ import { barFill } from './enemyHealth.js';
 import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
-import { NEXT_PIN_CLASS, nextLabel, type NextPin } from './next-pin.js';
+import {
+    NEXT_COLON_CLASS,
+    NEXT_NAME_CLASS,
+    NEXT_PIN_CLASS,
+    NEXT_WORD_CLASS,
+    type NextPin,
+} from './next-pin.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
 
@@ -76,6 +82,19 @@ function pinButtonClasses(
     return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`;
 }
 
+/* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
+ * whole has no room (MAP-426); a "?" goal is "Next" alone. The words read as `nextLabel` says. */
+function NextWords({ name, next }: { name: string; next: NextPin }) {
+    if (next === 'unnamed') return <>Next</>;
+    return (
+        <>
+            <span className={NEXT_WORD_CLASS}>Next</span>
+            <span className={NEXT_COLON_CLASS}>: </span>
+            <span className={NEXT_NAME_CLASS}>{name}</span>
+        </>
+    );
+}
+
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
 export function MapPinButton(props: {
     lm: MapLandmark;
@@ -131,7 +150,7 @@ export function MapPinButton(props: {
                 <span className="landmark-dot">{tick}</span>
             )}
             <span className="landmark-tag">
-                {props.next ? nextLabel(props.label, props.next) : props.label}
+                {props.next ? <NextWords name={props.label} next={props.next} /> : props.label}
             </span>
         </button>
     );
@@ -226,7 +245,7 @@ export function LiveActorPin(props: {
                     </GlyphToken>
                 )}
                 <span className="landmark-tag">
-                    {props.next ? nextLabel(actor.label, props.next) : actor.label}
+                    {props.next ? <NextWords name={actor.label} next={props.next} /> : actor.label}
                     {fill !== null && <EnemyBar fill={fill} />}
                 </span>
             </button>
