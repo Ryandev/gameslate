@@ -268,19 +268,19 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-76** On a pad with both, Start and Select sit in the middle of the controller's centre
   band (the body between the two sides), found from the body's own shape, not a fixed offset: the
   offline check measures each one's centre against the body's fill at its x, within a pixel, on a
-  phone and an iPad. The tap areas stay 56 units across and clear of each other and of the sticks'. _(the maintainer, 2026-12-25)_
+  phone and an iPad. The tap areas stay 56 units across and clear of each other and of the sticks'. _(the maintainer, 2026-12-26)_
 - **PADREF-77** The D-pad's cross has a touch of corner radius on its eight outer corners, an eighth
-  of the arm's width, the four joins where the arms meet kept sharp. _(the maintainer, 2026-12-25)_
+  of the arm's width, the four joins where the arms meet kept sharp. _(the maintainer, 2026-12-26)_
 - **PADREF-78** On the PlayStation pad, L2 and R2 are centred horizontally on L1 and R1 (the same
-  centre x), nothing else about them changed: an experiment the maintainer asked for. _(the maintainer, 2026-12-25)_
+  centre x), nothing else about them changed: an experiment the maintainer asked for. _(the maintainer, 2026-12-26)_
 - **PADREF-79** The offline check's set about a console is titled with that console's name, derived
   from the pad it draws ("On the PlayStation", "On the N64"), never another's.
 - **PADREF-84** A label's line ends at its words: the last point is no more than a pixel or two
   from the words' panel on the side it runs to, so on an iPad no line stops short of its box and
   each box reads as the end of its own button's line. The label's own box has no inset (the words
   sit on its edge). The offline check measures the gap on every tap, on a phone and an iPad.
-  _(the lead's pictures of #641, ticket #639)_
+  _(the lead's pictures of #641, ticket #639, 2026-12-26)_
 - **PADREF-85** Each "+" is one unit with the picture after it, and the press with what is held
   with it is one group that never wraps, so on a phone no line ends with a "+" and its picture
   starts the next (nor does one start with it; this amends PADREF-69). The offline check names a
-  line that ends or starts with "+". _(the lead's pictures of #641, ticket #639: "Throw your sub-weapon")_
+  line that ends or starts with "+". _(the lead's pictures of #641, ticket #639, 2026-12-26: "Throw your sub-weapon")_
