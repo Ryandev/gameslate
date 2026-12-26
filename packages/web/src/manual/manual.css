@@ -376,3 +376,36 @@
     gap: 6px;
     color: var(--paper-muted);
 }
+
+/* the obstacles page: what bars the way, what it needs (REFMAN-34) */
+.obstacle-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.obstacle-card p {
+    margin: 0;
+}
+
+.obstacle-card.is-held .ref-note-title {
+    color: var(--paper-muted);
+}
+
+.obstacle-needs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-style: italic;
+    color: var(--paper-muted);
+}
+
+.obstacle-needs li.is-owned::after {
+    content: ' ✓';
+}

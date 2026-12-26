@@ -38,12 +38,41 @@ const pack = (): PackData =>
                     },
                 ],
             },
+            {
+                id: 'castle',
+                title: 'Castle',
+                entries: [
+                    {
+                        id: 'gate',
+                        title: 'The Iron Gate',
+                        summary: 'Barred from within.',
+                        needs: ['key', 'lamp'],
+                    },
+                    {
+                        id: 'mist',
+                        title: 'The Mist',
+                        summary: 'Thick as wool.',
+                        needs: ['lamp'],
+                        done: { flag: 'mist' },
+                    },
+                    { id: 'wall', title: 'The Cracked Wall', needsText: 'Something that bursts.' },
+                    {
+                        id: 'vault',
+                        title: 'The Vault',
+                        summary: 'Sealed.',
+                        needs: ['key'],
+                        area: 'The vault',
+                        revealWhen: { flag: 'vault' },
+                    },
+                ],
+            },
         ],
         actorNotes: { file: 'enemies.json', reference: { id: 'enemies', title: 'Enemies' } },
         manual: {
             sections: [
                 { id: 'spells', title: 'Spells', kind: 'moves', ref: 'spells' },
                 { id: 'enemies', title: 'Enemies', kind: 'bestiary', ref: 'enemies' },
+                { id: 'castle', title: 'Castle', kind: 'obstacles', ref: 'castle' },
             ],
         },
     });
@@ -70,7 +99,10 @@ function panel(
                 gameState={gameState}
                 refOpen={{}}
                 onToggleSection={() => undefined}
-                guide={stubGuide({ iconSrc: id => `/icons/${id}.png`, itemLabel: id => id })}
+                guide={stubGuide({
+                    iconSrc: id => `/icons/${id}.png`,
+                    itemLabel: id => (id === 'key' ? 'Brass Key' : 'The Lamp'),
+                })}
                 actorNotes={NOTES}
                 actorPictureSrc={p => (p ? `/actors/${p}.png` : null)}
             />,
@@ -150,5 +182,64 @@ describe('the bestiary page (REFMAN-33)', () => {
         expect(
             r.container.querySelector('.ref-page input, .ref-page [role="searchbox"]'),
         ).toBeNull();
+    });
+});
+
+describe('the obstacles page (REFMAN-34)', () => {
+    const open = (level: SpoilerLevel, over: { flags?: Record<string, boolean>; has?: string[] }) =>
+        panel(level, over, 'Castle');
+    const card = (r: ReturnType<typeof open>, title: string) =>
+        [...r.container.querySelectorAll('.obstacle-card')].find(c =>
+            c.textContent?.includes(title),
+        );
+
+    it('REFMAN-34: a card each with what it is, what it needs, in words and in items', () => {
+        const r = open('all', { flags: { vault: true } });
+        expect(r.container.querySelectorAll('.obstacle-card')).toHaveLength(4);
+        expect(card(r, 'The Iron Gate')?.textContent).toContain('Barred from within.');
+        expect(card(r, 'The Iron Gate')?.textContent).toContain('Brass Key');
+        expect(card(r, 'The Iron Gate')?.textContent).toContain('The Lamp');
+        expect(card(r, 'The Cracked Wall')?.textContent).toContain('Something that bursts.');
+    });
+
+    it('REFMAN-11 REFMAN-34: "Open to you" once every item it needs is owned, not before', () => {
+        const one = open('all', { has: ['key'] });
+        expect(card(one, 'The Iron Gate')?.textContent).not.toContain('Open to you');
+        const both = open('all', { has: ['key', 'lamp'] });
+        expect(card(both, 'The Iron Gate')?.textContent).toContain('Open to you');
+    });
+
+    it('REFMAN-11 REFMAN-34: "Open to you" when its done holds, whatever it needs', () => {
+        expect(card(open('all', {}), 'The Mist')?.textContent).not.toContain('Open to you');
+        const r = open('all', { flags: { mist: true } });
+        expect(card(r, 'The Mist')?.textContent).toContain('Open to you');
+    });
+
+    it('REFMAN-11 REFMAN-34: one with only words never says "Open to you" by itself', () => {
+        const r = open('all', { has: ['key', 'lamp'], flags: { mist: true } });
+        expect(card(r, 'The Cracked Wall')?.textContent).not.toContain('Open to you');
+    });
+
+    it('REFMAN-11 REFMAN-34: an item not found yet is named only as far as the setting allows', () => {
+        const r = open('found', { has: ['key'] });
+        const text = card(r, 'The Iron Gate')?.textContent ?? '';
+        expect(text).toContain('Brass Key');
+        expect(text).not.toContain('The Lamp');
+        expect(text).toContain('?');
+    });
+
+    it('REFMAN-15 REFMAN-34: a held-back obstacle is "?" and its area, never its name or needs', () => {
+        const r = open('left', {});
+        const held = r.container.querySelector('.obstacle-card.is-held');
+        expect(held?.textContent).toContain('The vault');
+        expect(held?.textContent).toContain('?');
+        expect(r.text()).not.toContain('The Vault');
+        expect(held?.textContent).not.toContain('Brass Key');
+    });
+
+    it('REFMAN-34: at the most hidden setting the held-back obstacle has no card', () => {
+        expect(open('found', {}).container.querySelectorAll('.obstacle-card.is-held')).toHaveLength(
+            0,
+        );
     });
 });

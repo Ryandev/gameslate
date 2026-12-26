@@ -136,14 +136,11 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
     it('REFMAN-26: a kind the core does not draw yet is not offered in the bar', () => {
         const entries = [...panel(catalogue(true)).container.querySelectorAll('.ref-bar-entry')];
         expect(entries.map(e => e.textContent)).toEqual(['Story', 'Characters', 'Controls']);
-        const undrawn = MANUAL_KINDS.filter(k => !DRAWN_KINDS.includes(k));
-        const pages = undrawn.map(kind => {
-            const s = { id: 'x', title: 'X', kind, ref: 'lore' } as unknown as ManualSection;
-            const props = { reference: [], state: null, ctx: {}, guide: stubGuide(), actors: null };
-            return [hasPage(s), drawPage(s, props)];
-        });
-        expect(undrawn.length).toBeGreaterThan(0);
-        expect(pages.every(([has, page]) => has === false && page === null)).toBe(true);
+        /* every kind the sdk knows is drawn now; one it does not know is neither offered nor drawn */
+        expect(MANUAL_KINDS.every(k => DRAWN_KINDS.includes(k))).toBe(true);
+        const s = { id: 'x', title: 'X', kind: 'mystery', ref: 'lore' } as unknown as ManualSection;
+        const props = { reference: [], state: null, ctx: {}, guide: stubGuide(), actors: null };
+        expect([hasPage(s), drawPage(s, props)]).toEqual([false, null]);
     });
 
     it('REFMAN-21: the game logo is over the moon in the bar', () => {
@@ -173,7 +170,8 @@ describe('Ref with a manual (REFMAN-20 to 26)', () => {
 
     it('REFMAN-25: a manual with no page the core draws falls back to the stacked Ref', () => {
         const pack = catalogue(true);
-        const only = { sections: sections.filter(s => !DRAWN_KINDS.includes(s.kind)) };
+        const mystery = { id: 'x', title: 'X', kind: 'mystery', ref: 'lore' };
+        const only = { sections: [mystery] } as unknown as typeof pack.catalogue.manual;
         const r = panel({ ...pack, catalogue: { ...pack.catalogue, manual: only } });
         expect(r.container.querySelector('.ref-bar')).toBeNull();
         expect(r.container.querySelector('.ref-acc')).not.toBeNull();

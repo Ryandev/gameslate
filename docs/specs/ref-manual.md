@@ -39,11 +39,11 @@ the schemas are strict, so an older core refuses the whole pack.
   written and never painted into the picture: the core draws it at `at`. An `at` outside the
   picture, or two callouts less than 0.05 apart (one spot), is refused; a section with none, or 13,
   is refused. It takes no `ref`.
-- _REFMAN-11 (not built, web) Obstacles: an entry is "Open to you" when its `done` holds, else
+- **REFMAN-11** Obstacles: an entry is "Open to you" when its `done` holds, else
   when every item in its `needs` is owned. `needs` means all of them, so an obstacle with another
   way past (mist, or a bat) uses `done`; one with only `needsText` never says "Open to you" by
   itself. A needed item not found yet is named only as far as the spoiler setting allows ("?" when
-  hidden), as anywhere else. No new field._
+  hidden), as anywhere else. No new field. _(#540)_
 - **REFMAN-12** `logo` is an icon id and optional. With it, the manual has a `story` section for it
   to open; without one it is a problem.
 - **REFMAN-13** A Reference entry takes `area` (1 to 40 characters): the area it lives in, a few
@@ -82,7 +82,7 @@ bar; each kind is its own small component, registered by `kind`.
   the save through each entry's own `revealWhen` and `when`.
 - **REFMAN-25** A pack without `manual`, or whose listed sections the core cannot yet draw, shows
   Ref as before: the stacked fold-outs, spoiler behaviour, filters and the enemy grid unchanged.
-- **REFMAN-26** A section of a kind the core does not draw yet is not offered in the bar, and the
+- **REFMAN-26** A section of a kind the core does not draw is not offered in the bar, and the
   bar never lists a section `listedManualSections` leaves out.
 
 - **REFMAN-24** The pages are checked in a real browser on a phone (390 px) and an iPad (820 px),
@@ -119,4 +119,7 @@ bar; each kind is its own small component, registered by `kind`.
   drawn under the page's own heading with no fold-out head: its tiles, its filter chips, a tap that
   opens an enemy's facts, all as that list draws them at each spoiler setting (an enemy not met
   yet is a "?" tile with no name or picture, QUEST-87). The core draws no second grid. _(#540)_
-- _REFMAN-27 (not built, web) `obstacles`: what each needs, "Open to you" when held._
+- **REFMAN-34** `obstacles` (Castle): a card each in the section's order with its name, what it is,
+  what it needs (`needsText` in words, `needs` item by item, an owned one ticked) and "Open to you"
+  when REFMAN-11 says so. An entry held back (REFMAN-15) is a "?" and its `area`, never its name or
+  needs; at the most hidden setting it has no card. _(#540)_

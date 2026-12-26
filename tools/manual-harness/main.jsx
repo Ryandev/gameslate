@@ -22,7 +22,10 @@ const gem = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 
 const pack = packData({
-    items: [{ id: 'lamp', label: 'Lamp' }],
+    items: [
+        { id: 'lamp', label: 'Lamp' },
+        { id: 'key', label: 'Brass Key' },
+    ],
     reference: [
         {
             id: 'lore',
@@ -127,6 +130,34 @@ const pack = packData({
             ],
         },
         {
+            id: 'castle',
+            title: 'Castle',
+            entries: [
+                {
+                    id: 'gate',
+                    title: 'The Iron Gate',
+                    summary: 'Barred from within, and rusted shut.',
+                    needs: ['key', 'lamp'],
+                },
+                {
+                    id: 'mist',
+                    title: 'The Mist',
+                    summary: 'Thick as wool; no lamp can pierce it.',
+                    needs: ['lamp'],
+                    done: { flag: 'mist' },
+                },
+                { id: 'wall', title: 'The Cracked Wall', needsText: 'Something that bursts.' },
+                {
+                    id: 'vault',
+                    title: 'The Vault',
+                    summary: 'Sealed since the winter.',
+                    needs: ['key'],
+                    area: 'The cellar',
+                    revealWhen: { flag: 'cellar' },
+                },
+            ],
+        },
+        {
             id: 'pad',
             title: 'Pad',
             pad: 'ps',
@@ -169,6 +200,7 @@ const pack = packData({
             { id: 'relics', title: 'Relics', kind: 'items', ref: 'relics' },
             { id: 'spells', title: 'Spells', kind: 'moves', ref: 'spells' },
             { id: 'enemies', title: 'Enemies', kind: 'bestiary', ref: 'enemies' },
+            { id: 'castle', title: 'Castle', kind: 'obstacles', ref: 'castle' },
         ],
     },
 });
@@ -188,13 +220,16 @@ const many = Array.from('ABCDEFGHI', (c, i) => ({
     kind: 'story',
 }));
 const saved = state({
-    inventory: full ? ['lamp'] : [],
-    flags: { cellar: full, tower: full, bat: true, ghoul: full, skeleton: full },
+    inventory: full ? ['lamp', 'key'] : [],
+    flags: { cellar: full, mist: full, tower: full, bat: true, ghoul: full, skeleton: full },
 });
 const hud = `data:image/svg+xml,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1b1b2a"/><rect x="40" y="14" width="90" height="10" fill="#a33"/><rect x="40" y="46" width="90" height="10" fill="#36a"/><rect x="240" y="14" width="40" height="10" fill="#aa6"/><rect x="240" y="46" width="30" height="24" fill="#888"/></svg>',
 )}`;
-const guide = stubGuide({ iconSrc: id => (id === 'hud' ? hud : gem) });
+const guide = stubGuide({
+    iconSrc: id => (id === 'hud' ? hud : gem),
+    itemLabel: id => pack.catalogue.items.find(i => i.id === id)?.label ?? id,
+});
 createRoot(document.getElementById('app')).render(
     <div className="fm-shell">
         <TopBar

@@ -179,11 +179,31 @@ const WAIT = {
     items: '.relic-card',
     moves: '.move-card',
     bestiary: '.actor-tile',
+    obstacles: '.obstacle-card',
 };
 
 /** The checks that are one kind's own: its cards, what is held back, what it never names. */
-function kindChecks({ kind, m, save, where }, ok) {
-    if (kind === 'bestiary') {
+const KIND_CHECKS = {
+    obstacles({ m, save, where }, ok) {
+        ok(m.obstacles === 4, `REFMAN-34: ${where} has ${m.obstacles} cards, not 4`);
+        ok(
+            m.obstaclesHeld === (save === 'new' ? 1 : 0),
+            `REFMAN-34: ${where} has ${m.obstaclesHeld} held-back cards`,
+        );
+        ok(
+            m.open === (save === 'new' ? 0 : 3),
+            `REFMAN-11: ${where} says "Open to you" on ${m.open} cards`,
+        );
+        ok(
+            save === 'new' || (m.text.includes('Brass Key') && !m.text.includes('?')),
+            `REFMAN-34: ${where} does not name an owned item`,
+        );
+        ok(
+            save === 'full' || !m.text.includes('The Vault'),
+            `REFMAN-34: ${where} names the held-back obstacle`,
+        );
+    },
+    bestiary({ m, save, where }, ok) {
         ok(m.tiles === 3, `REFMAN-33: ${where} has ${m.tiles} tiles, not 3`);
         ok(
             m.tilesHeld === (save === 'new' ? 2 : 0),
@@ -193,8 +213,8 @@ function kindChecks({ kind, m, save, where }, ok) {
             save === 'full' || !/Ghoul|Skeleton/.test(m.text),
             `REFMAN-33: ${where} names a held-back enemy`,
         );
-    }
-    if (kind === 'people') {
+    },
+    people({ m, save, where }, ok) {
         ok(m.cards === 2, `REFMAN-28: ${where} has ${m.cards} cards, not 2`);
         ok(
             m.held === (save === 'new' ? 1 : 0),
@@ -205,14 +225,14 @@ function kindChecks({ kind, m, save, where }, ok) {
             save === 'full' || !m.text.includes('pale duke'),
             `REFMAN-28: ${where} names the held-back person`,
         );
-    }
-    if (kind === 'onScreen') {
+    },
+    onScreen({ m, where }, ok) {
         ok(
             m.marks.length === 4 && m.marks.every(Boolean),
             `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
         );
-    }
-    if (kind === 'items') {
+    },
+    items({ m, save, where }, ok) {
         ok(m.cards === 2, `REFMAN-31: ${where} has ${m.cards} cards, not 2`);
         ok(
             m.held === (save === 'new' ? 1 : 0),
@@ -223,8 +243,8 @@ function kindChecks({ kind, m, save, where }, ok) {
             save === 'full' || !m.text.includes('The Crown'),
             `REFMAN-31: ${where} names the held-back relic`,
         );
-    }
-    if (kind === 'moves') {
+    },
+    moves({ m, save, where }, ok) {
         ok(m.moves === 2, `REFMAN-32: ${where} has ${m.moves} cards, not 2`);
         ok(
             m.movesHeld === (save === 'new' ? 1 : 0),
@@ -238,8 +258,10 @@ function kindChecks({ kind, m, save, where }, ok) {
             save === 'full' || !m.text.includes('Gale'),
             `REFMAN-32: ${where} names the held-back spell`,
         );
-    }
-}
+    },
+};
+
+const kindChecks = (c, ok) => KIND_CHECKS[c.kind]?.(c, ok);
 
 /** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
  * finished one, fit the screen and keep the paper's text readable. */
@@ -253,6 +275,7 @@ async function pageChecks(page, ctx, ok) {
             ['Relics', 'items'],
             ['Spells', 'moves'],
             ['Enemies', 'bestiary'],
+            ['Castle', 'obstacles'],
         ]) {
             await page.goto(`${base}/?save=${save}`);
             await page.waitForSelector('.ref-page');
@@ -274,6 +297,9 @@ async function pageChecks(page, ctx, ok) {
                     }),
                     moves: pageEl.querySelectorAll('.move-card').length,
                     movesHeld: pageEl.querySelectorAll('.move-card.is-held').length,
+                    obstacles: pageEl.querySelectorAll('.obstacle-card').length,
+                    obstaclesHeld: pageEl.querySelectorAll('.obstacle-card.is-held').length,
+                    open: pageEl.querySelectorAll('.obstacle-card .move-cast').length,
                     tiles: pageEl.querySelectorAll('.actor-tile').length,
                     tilesHeld: pageEl.querySelectorAll('.actor-tile-blank.is-unseen').length,
                     arrows: pageEl.querySelectorAll('.move-card [aria-label="sequence"]').length,
