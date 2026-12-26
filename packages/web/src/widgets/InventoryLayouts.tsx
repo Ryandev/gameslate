@@ -287,7 +287,7 @@ function SlotGridHead({
             {/* a pick-one grid is choices, not a collection: no count (ITEMS-19) */}
             {!state.inventory ? (
                 <UnknownMark size={16} className="is-untracked" />
-            ) : layout.pick === 'one' ? null : (
+            ) : layout.pick === 'one' || layout.count === false ? null : (
                 <SlotCountText slots={slots} foundOnly={foundOnly} />
             )}
         </div>

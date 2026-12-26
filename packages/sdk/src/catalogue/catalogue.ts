@@ -172,6 +172,12 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
              * the held one marked as chosen. Needs a core on sdk >= 0.4.4.
              */
             pick: z.literal('one').optional(),
+            /**
+             * `false`: the grid has no total (what is in hand, not a set to fill), so its heading
+             * shows no "2/2"; the slots are drawn as they are (ITEMS-81). Needs sdk 0.40.0
+             * (unreleased).
+             */
+            count: z.literal(false).optional(),
             /** the layout is safe to show before anything in it is held once this holds: until
              * then a "?" at spoiler level 2 and left out at level 1, count and all (SPOILERS-18,
              * sdk 0.6.0) */
