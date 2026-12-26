@@ -72,4 +72,18 @@ describe('the Map bars check draws its page offline (#499)', () => {
         expect(bars({ floors: true, bosses: 2, level: false })).not.toContain('map-status-bars');
         expect(strip()).toContain('vitals-strip');
     }, 60_000);
+
+    it('DEMO-61: each call bundles into a file of its own and leaves none behind', async () => {
+        const harness = path.resolve(import.meta.dirname, '../.harness');
+        const bundles = () =>
+            fs.existsSync(harness)
+                ? fs.readdirSync(harness).filter(f => f.startsWith('map-bars-entry'))
+                : [];
+        const before = bundles();
+        const [a, b] = await Promise.all([drawn(), drawn()]);
+        expect(a.strip()).toContain('vitals-strip');
+        expect(b.strip()).toContain('vitals-strip');
+        expect(bundles()).toEqual(before);
+        expect(fs.existsSync(path.join(harness, 'map-bars-entry.cjs'))).toBe(false);
+    }, 60_000);
 });
