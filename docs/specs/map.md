@@ -1344,3 +1344,8 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
+- **MAP-457** A live enemy may name its own entry in the actor notes (`notes`, a key of the file, sdk
+  field on the enemy), for two kinds that share a name (two Axe Knights of 32 and 42 HP). Its card
+  draws that entry's facts, not the one its name's key holds; the name is only the fallback when it
+  names none, or names a key the file lacks. The note it names is never sent to the chat. _(#626
+  item 4)_

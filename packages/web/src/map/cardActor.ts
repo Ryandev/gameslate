@@ -1,6 +1,6 @@
 import { actorLabelToSlug, type ActorFacts, type MapLandmark } from '@gameslate/sdk';
 import { isBossPin } from './bossPins.js';
-import { findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
+import { actorNotesKey, findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
 import type { MapPanelProps } from './map-types.js';
 
 /* What the card of a live enemy's pin is given besides its hint: facts and picture (MAP-20,
@@ -33,7 +33,8 @@ export function actorsFor(lm: MapLandmark | undefined, p: CardProps, hidden: boo
         picture: pictureSrc(facts.picture),
     });
     const own = findActorFacts(notes, lm);
-    if (own) return [card(actorLabelToSlug(lm.label), own)];
+    const ownKey = actorNotesKey(notes, lm);
+    if (own && ownKey !== undefined) return [card(ownKey, own)];
     if (!isBossPin(lm)) return [];
     /* the keys are `actorLabelToSlug`'s, so the pin's name is slugged the same way, and a key
      * belongs to it when its words are a run of the name's (MAP-386) */

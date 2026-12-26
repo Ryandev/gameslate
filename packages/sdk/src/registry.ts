@@ -67,6 +67,9 @@ export const LandmarkSchema = z.object({
     /** which story layer of the area it belongs to (the characters of one chapter), for a pack's
      * pin rule to match (`match.storyLayer`) and hide while another layer is live (sdk 0.6.0) */
     storyLayer: z.string().min(1).optional(),
+    /** a live actor's own entry in the actor notes (MAP-457, #626): carried from its state entry
+     * to its card, which falls back to its label's key */
+    notes: z.string().min(1).optional(),
     /** the walkthrough goal this pin stands for (the goal's place and pin id, as a step names
      * them): drawn only while Next is that goal (MAP-420, sdk 0.42.0); with `always` it is drawn
      * by the normal rules and only marked while Next is that goal (MAP-427) */

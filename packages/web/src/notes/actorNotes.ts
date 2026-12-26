@@ -65,6 +65,13 @@ export function findActorFacts(
     if (!notes || !lm) return undefined;
     const kind = effectiveLandmarkKind(lm);
     if (kind !== 'enemy' && kind !== 'npc') return undefined;
+    const key = actorNotesKey(notes, lm);
+    return key === undefined ? undefined : notes[key];
+}
+
+/** The notes entry of an actor: the one it names, else its label's key; none when the file lacks both. */
+export function actorNotesKey(notes: ActorNotes, lm: MapLandmark): string | undefined {
+    if (lm.notes !== undefined && Object.hasOwn(notes, lm.notes)) return lm.notes;
     const key = actorLabelToSlug(lm.label);
-    return Object.hasOwn(notes, key) ? notes[key] : undefined;
+    return Object.hasOwn(notes, key) ? key : undefined;
 }
