@@ -1,6 +1,7 @@
 import debug from 'debug';
 import '../styles.css';
 import '../widgets/guide.css';
+import '../pad/pad.css';
 import type { DemoData } from './demoData.js';
 import './demo.css';
 import { openMapBuilder } from './buildMap.js';

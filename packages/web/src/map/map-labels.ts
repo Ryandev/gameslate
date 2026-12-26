@@ -143,7 +143,11 @@ const boxOf = (el: Element): Box => {
 
 const isShown = (el: Element) => el.getClientRects().length > 0;
 
-const spotRank = (pin: HTMLElement) => (pin.classList.contains('is-spotlight') ? 0 : 1);
+/** Who places a label first: a spotlit pin, then a boss not yet beaten, then the rest (MAP-365). */
+export function labelPriority(pin: HTMLElement): number {
+    if (pin.classList.contains('is-spotlight')) return 0;
+    return pin.classList.contains('role-boss') && !pin.classList.contains('is-done') ? 1 : 2;
+}
 
 /** What every label keeps clear of: pin markers and group bubbles. */
 function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[] {
@@ -247,7 +251,7 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
         return [{ anchor: boxOf(mark), width, height, pin }];
     });
     /* spotlit pins first, then the rest top-most first (priority pins are drawn last) */
-    const ordered = [...pins].reverse().sort((a, b) => spotRank(a) - spotRank(b));
+    const ordered = [...pins].reverse().sort((a, b) => labelPriority(a) - labelPriority(b));
     const labels = ordered.flatMap(pin => {
         const tag = pin.querySelector('.landmark-tag');
         if (!tag || !isShown(tag)) return [];

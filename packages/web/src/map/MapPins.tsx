@@ -75,13 +75,16 @@ export function MapPinButton(props: {
     onOpen: (lm: MapLandmark) => void;
     /** the glyph and ring when there's no token image */
     glyph?: { glyph: GlyphId; role: PinRole } | null;
+    /** a boss pin whose boss is live on the Map: it steps back (MAP-366) */
+    fought?: boolean;
 }) {
     const { lm, kind, tokenUrl, done, glyph } = props;
+    const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
     const tick = done.done ? <IconCheck size={8} /> : null;
     return (
         <button
             type="button"
-            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
@@ -91,7 +94,7 @@ export function MapPinButton(props: {
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
             {tokenUrl ? (
-                <span className={`landmark-token ${PIN_RING_CLASS[kind] ?? 'is-item-ring'}`}>
+                <span className={`landmark-token ${ring}`}>
                     <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
                     {tick && <span className="token-done-pip">{tick}</span>}
                 </span>

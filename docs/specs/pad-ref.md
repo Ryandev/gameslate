@@ -6,34 +6,40 @@ of the controller and lines coming off telling you what each button was for"; on
 would be nice to be able to tap on each button for all the details … shoulder button labels are
 drawn above, not to the side, 'd-pad' not directional pad, and the n64 controller is 'a little
 off' for the shape of it"). Criteria 01 to 11 are the ticket's, in its order. The sdk holds the
-data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones).
+data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 and 28 to 31).
 
-- _PADREF-01 (not built: the drawing) A row with buttons is joined to them on the pad; a button
-  with no row has no line and is faint. (The join is PADREF-12, the faint button PADREF-14.)_
-- _PADREF-02 (not built: the drawing) Every button that does something can be tapped, on the pad
-  and on its label or row, and shows all its uses in one box right under the pad, on an iPad and a
-  phone alike; the tapped button lights up. (Which buttons can be tapped is PADREF-14.)_
-- _PADREF-03 (not built: the drawing) Shoulder buttons are labelled above the pad, not at the
-  side. The label is "D-pad". (The sdk's pads say both: PADREF-16.)_
-- _PADREF-04 (not built: the drawing) No line crosses another line or another button, and no text
-  lies over the drawing, checked offline on the drawn page._
-- _PADREF-05 (not built: the drawing) The picture's text is at least 14 px, tap areas at least
-  44 px._
-- _PADREF-06 (not built: the drawing) A button with several uses shows its plain use and a count.
-  (The count and the plain use are PADREF-13.)_
+- **PADREF-01** A row with buttons is joined to them on the pad; a button with no row has no line
+  and is faint. (The join is PADREF-12, the faint button PADREF-14; buttons sharing a line share a
+  label: PADREF-30.)
+- **PADREF-02** Every button that does something can be tapped, on the pad and on its label or
+  row, and shows all its uses in one box right under the pad, on an iPad and a phone alike; the
+  tapped button lights up, the other labels step back in the muted ink (4.5:1), and a tap on a
+  row far down the list brings the box into view. A second tap closes it. (Which buttons can be
+  tapped is PADREF-14.)
+- **PADREF-03** Shoulder buttons are labelled above the pad, not at the side. The label is
+  "D-pad". (The sdk's pads say both: PADREF-16.)
+- **PADREF-04** No line crosses another line or another button, and no text lies over the
+  drawing, from the pads' data (a unit test on the drawn geometry) and on the drawn page
+  (`tools/ui-check-pad.mjs`, PADREF-31).
+- **PADREF-05** The picture's text is at least 14 px, tap areas at least 44 px: the labels, rows
+  and areas are padded to 44, a letter drawn on the pad is sized up so it is 14 px once the pad is
+  scaled, and on a phone the pad takes the card's whole width (PADREF-29).
+- **PADREF-06** A button with several uses shows its plain use and a count ("+2 more"). (The
+  count and the plain use are PADREF-13.)
 - **PADREF-07** Uses follow the spoiler level and `revealWhen` as their entries do: a move not
   learnt is neither shown nor counted, whichever level.
-- _PADREF-08 (not built: the drawing) An entry with several sets of moves (Sonic Unleashed by day
-  and by night) gets a switch above the pad. Which entries are one set is PADREF-25: entries under
-  a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its own, plus the
-  shared ones, and two such sets are switched between, never merged._
-- _PADREF-09 (not built: the drawing) A button underneath (the N64's Z) is dashed and says
-  "underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)_
-- _PADREF-10 (not built: the drawing) A screen reader gets the same list of buttons and uses, and
-  the keyboard reaches each button._
-- _PADREF-11 (not built: the drawing) The drawings are ours: nothing traced, no logo, no maker's
-  name or colours. The four PlayStation shapes only label buttons, never decorate._
-
+- **PADREF-08** An entry with several sets of moves (Sonic Unleashed by day and by night) gets a
+  switch above the pad, its buttons wrapping on a phone. Which entries are one set is PADREF-25:
+  entries under a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its
+  own, plus the shared ones, and two such sets are switched between, never merged.
+- **PADREF-09** A button underneath (the N64's Z) is dashed, its line too, and says
+  "underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)
+- **PADREF-10** A screen reader gets the same list of buttons and uses, and the keyboard reaches
+  each button: each label (or, on a phone, row) is a button named by its button, plain use and
+  count, the drawing is hidden from it, and the box is a polite live region.
+- **PADREF-11** The drawings are ours: nothing traced, no logo, no maker's name or colours (the
+  drawing's colours are the app's tokens, none of its own; its text is only button letters). The
+  four PlayStation shapes only label buttons, never decorate.
 ## The contract (an sdk minor)
 
 - **PADREF-12** A Ref entry's rows take optional `buttons` (ids on the pad, or a group's id such
@@ -82,6 +88,18 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
   refuses a row whose label is only its button's name and that has no `short`.
 - **PADREF-27** A group's id in `buttons` or `with` (the N64's `C`) is all the group's buttons,
   and the pack check accepts it where the pad has that group.
+- **PADREF-28** Buttons pressed together read "L1 + R1", not "L1 while holding R1", unless the
+  row's `when` says `held` ("Holding R1"); any of several buttons reads "L1 or R1"; a whole group
+  reads as its name ("C buttons").
+- **PADREF-29** The pad is drawn wide (labels in two columns, shoulder labels above, lines between)
+  from 696 px; narrower it is drawn alone at the card's whole width (the card's padding is
+  crossed, so 360 px keeps 316 px of pad) above a list of rows, each led by the button's own
+  letter or shape, with the box between pad and list.
+- **PADREF-30** Buttons whose lines end at the same place share one label and one line ("Left and
+  right C"); a tap on it opens its group, each button with its own words.
+- **PADREF-31** The drawn page is checked offline (`tools/ui-check-pad.mjs`): no two lines cross,
+  no label lies over the drawing or a line, labels, rows and areas are 44 px, text 14 px, a faded
+  label 4.5:1, at iPad landscape and 360 px, in both engines.
 - **PADREF-33** A row takes `needs` (1 to 6 item ids): what a move takes, **all** of them (swimming
   takes three relics); a move with another way is another row. The pack check refuses an item the
   catalogue lacks, as an entry's `needs`. A row with `needs` is no button's plain use (PADREF-38).
@@ -103,13 +121,14 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
   a note the web prints as text). The pack check refuses a row with `sequence` and no `buttons`.
 - **PADREF-38** A row with `needs` or `also` is never a button's plain use (PADREF-13); when every row of a button has one, the plain use is
   the button's first row, as PADREF-13 says for rows that all have a `when`.
-- _PADREF-39 (not built: the drawing) A row's `needs` are named as far as the spoiler setting
-  allows, as anywhere else: a needed item not found is "?" when hidden. The page never prints the
-  item's id, or any stand-in for its name, where it may not show the name: the text of a hidden
-  need is exactly "?" and contains neither the id nor the item's label. `also` is shown at every
-  level._
-- _PADREF-40 (not built: the drawing) A use shows its `sequence` as arrows before its button, and
-  its `needs` and `also` on its line in the box under the pad._
+- **PADREF-39** A row's `needs` are named as far as the spoiler setting allows, as anywhere else:
+  a needed item not found is "?" when hidden. The page never prints the item's id, or any stand-in
+  for its name, where it may not show the name: the text of a hidden need is exactly "?" and
+  neither it nor any attribute of the page (a title, an aria name) holds the id or the item's
+  label. An item the catalogue lacks is "?" too, at every level. `also` is shown at every level.
+- **PADREF-40** A use shows its `sequence` as arrows before its button, and its `needs` and `also`
+  on its line in the box under the pad (PADREF-41 to 46).
+
 - **PADREF-53** A row takes `withDirection` (#540): the way a held D-pad is held, one of `up`,
   `down`, `left`, `right`, `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back`
   (case ignored, handed to the web lowercased; `a` is not a direction). Castlevania's "Cross +
@@ -125,6 +144,121 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
 - **PADREF-67** The pack check names both fields when a row has a `withDirection` and neither
   `buttons` nor `with` holds the D-pad, and a `PadUse` of a D-pad-in-`buttons` row carries its
   direction (lowercased) beside `buttons`, so the web can caption the arrow "hold" or "single tap".
+
+## The web half: needs, motions and sets in the box (#540)
+
+The box under a tapped button is a component of its own (`PadPanel`: a pad, its entries, the spoiler
+views), so a manual's Controls page embeds it as it is.
+
+- **PADREF-41** In a use's line each needed item is one chip, in the pack's order, named by the
+  page's spoiler path (the item's own view: found, the reveal, the level, Reveal on it): the name
+  when it may be shown, else exactly "?". Nothing else stands in for the name.
+- **PADREF-42** A row with three needs is one use, not three; its `also` words are chips of their
+  own beside the items, shown whatever the level and whatever the items show.
+- **PADREF-43** A row's `revealWhen` is read as the page reads any reveal: it holds the row back
+  unless it is met, whatever the level, and unknown never reveals. A row held back is not in the
+  box, the count ("+1 more") or the plain use, and a set whose every row is held back draws no pad.
+- **PADREF-44** A use's `sequence` is drawn with the arrows spells use (`Sequence`) ahead of its
+  button's name; `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` are
+  arrows too, each named for a screen reader ("forward"), and a word the arrows lack is printed as
+  text, as for a spell. A use with no motion draws none.
+- **PADREF-45** "pressed again" is a double tap: the press's picture twice and the caption "double
+  tap" (PADREF-56, PADREF-57).
+- **PADREF-46** Entries naming their own pad are sets (PADREF-25): the switch lists each by its
+  entry's title ("On foot", "As a bat"), and a tap swaps the pad and its uses.
+- **PADREF-47** The page names a need by the item's spoiler view: found or revealed is shown; the
+  level "everything" shows it; otherwise "?" (unknown is shown, as for any find). A row's reveal
+  that is unknown or unmet holds the row back.
+- **PADREF-48** The drawn pad and its box on a phone (390 px) keep every tap area at 44 px, the
+  labels at 14 px and the need chips readable (4.5:1), proven offline on the built page
+  (`tools/ui-check-pad.mjs`).
+
+## Pale pages, either of, held, motions' lines (#540)
+
+- **PADREF-49** What the pad writes beside its drawing (the labels, the rows, the lines) is in the
+  page's own ink wherever the card or page is pale: a game's `data-frame='page'`, a manual's paper.
+  Every word is 4.5:1 on it, on the darker end of a gradient page too, measured from the real
+  styles on a dark card, a lavender page and a gold page (`tools/ui-check-pad-phone.mjs`). The
+  drawing and the box keep their dark surfaces and light ink; the drawing's letters are read on
+  their buttons' fills, and the demo run's own "text on the gold page" check passes on the page
+  (the same check, run offline).
+- **PADREF-50** A button's picture in a row on a phone shows whole: a shoulder button's, drawn off
+  its tap area, is framed on its shapes (L1, L2, R1, R2), checked on the built page.
+- **PADREF-51** A use of either of two buttons with a held one reads "(Square or Circle) + D-pad",
+  never all three as if pressed together; one button reads "L1 + L2", unchanged (PADREF-28). The
+  box's left column draws the button pictures and the arrow of a held D-pad's direction instead of
+  these words (PADREF-56 to PADREF-58); the words stay on the cell for a screen reader.
+- **PADREF-52** Opening a button's box scrolls it into view only when its top is off the screen: a
+  long box no longer carries the pad out of sight. A line starts at its button's edge: the buttons
+  are drawn over the lines' start, never the lines over a button's symbol.
+
+## Pictures, not names, in the box; the shoulders (#540)
+
+- **PADREF-56** The box's left column holds the buttons' own pictures, never a button's name in
+  words ("Cross", "D-pad"): the press as its picture (two for a second press, any of two buttons
+  with a slash), then "+" and what is held. The cell's words are for a screen reader (its
+  `aria-label`, naming the buttons) and for nothing else.
+- **PADREF-57** A small caption in italics says how: "single tap" for a plain press, "hold",
+  "double tap", then the row's other words ("in the air"). A press with a held button or a motion has
+  no tap word, only its other words. No game's name is in these words.
+- **PADREF-58** A held D-pad is always the arrow of its `withDirection` (the arrows spells use),
+  never the word "D-pad"; with no direction, the whole D-pad's picture. A motion is arrows ahead of
+  the press: (down)(up)(X).
+- **PADREF-59** A pad's second-row shoulder buttons are drawn behind the first row's: L2 and R2
+  before L1 and R1, every one opaque (a faint button is dimmer in colour, not see-through), and the
+  back one's bottom edge unstroked, so only its sides and top show above the front one. Checked on
+  the built page on every skin (`tools/ui-check-pad-phone.mjs`).
+
+- **PADREF-60** Several labels may open one box (the N64's C buttons: "Top C", "Left and right C"
+  all open the group). A tap on a label closes the box only when that same label (or pad area) was
+  the last tapped; a tap on another label of the open group keeps it open and moves on. The demo
+  check taps every label in turn and expects a box after each.
+
+## Moves, wrapped and spoken; lines and pictures (#540)
+
+- **PADREF-61** The caption says only what is true: "single tap" only for a plain press of a button
+  that is tapped (not a D-pad or stick: leaned on), never beside "tapped fast" (its own word) or a
+  held button or a motion; a double-tapped, held press says "double tap, hold".
+- **PADREF-62** The cell's spoken name has all the picture says: the motion, the press and "twice",
+  what is held and its direction, the caption: "Down, up, then Cross", "Cross plus D-pad down, in
+  the air", "Cross twice, in the air".
+- **PADREF-63** A motion of the longest a pack may write (8 steps) wraps inside the left column and
+  never runs under the move's name, nor does a "+" end a line with its arrow on the next. Checked
+  on the built page at a phone's width.
+- **PADREF-64** Each line has a halo of the paper's colour under it on a pale page, so a dark line
+  shows where it crosses the dark pad: 3:1 against the pad on its own or through its halo.
+- **PADREF-65** The letter on a small button picture (L1, R1) sits inside its outline: a picture's
+  letter grows at most one and a half times to reach a legible size. A diagonal arrow has a shaft, so
+  its corner is plain. The words beside the pad sit on a panel their own size, not their box's.
+- **PADREF-68** A row with a motion made while a button is held draws the held press first, then
+  the arrows, and says "hold, then let go"; a long motion has the box's width above the move's words,
+  so no icon sits alone on a line. A motion ended by the press (down, up, then Cross) is unchanged.
+  _(the lead, #540, Wing Smash)_
+- **PADREF-69** The "+" stays with the press before it, so a wrapped line never starts with it.
+- **PADREF-70** A use whose second line only repeats its picture ("Jump" over "Cross") leaves the line out.
+- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six.
+- **PADREF-72** Tapping a button does not switch the other labels off: they keep their ink, their
+  bold name and the pill on "+N more"; the tapped one is told apart by its frame.
+- **PADREF-73** The tapped label's frame is round its words, not round the whole box its words sit
+  in (which was twice their width on an iPad).
+- **PADREF-74** A box that opens past the end of the screen is scrolled into view, as an item's
+  details are (ITEMS-05), also when the tap is on another label of the box that is already open; a
+  box taller than the screen is left with its top where it is. No smooth scroll for a player who
+  asks for reduced motion. _(the lead, #540: iPad on its side)_
+- **PADREF-80** Buttons a use needs held together (`with`) are drawn with "+" between them, after
+  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. _(the
+  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`)_
+- **PADREF-81** Moving a stick has no "single tap" under it on the PlayStation and Xbox pads
+  either, where the sticks are L3 and R3; a click of the stick (`pressed in`) is a tap and keeps
+  it. _(the lead's review of #605: Legend of Mana, Vagrant Story)_
+- **PADREF-82** A row whose `buttons` hold the D-pad and that names a `withDirection` (a move that
+  presses the D-pad by itself, 0.39.0, PADREF-66 and 67) draws that direction as its arrow in
+  place of the plain D-pad and is said "D-pad down"; the line under the use is kept then, since the
+  arrow is not what it repeats. A D-pad with no direction is as it was. _(the lead's review of #605: Duck)_
+- **PADREF-83** The demo's pad check lists the games whose packs name a pad (both games of the
+  pinned Ship of Harkinian pack), and a full `yarn ui:demo` fails when one of them drew no pad,
+  naming it: the check cannot pass with no pad drawn at all. A run over some games is excused, and the
+  message says what was seen. _(the lead's review of #605)_
 - **PADREF-75** A pad's second shoulder buttons (the PS pad's L2 and R2, the Xbox pad's LT and RT)
   run their sides down until they end under the first shoulder button's fill (L1 and R1, LB and
   RB), which is drawn over them, so the picture shows the second button's side curves and top and

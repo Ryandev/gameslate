@@ -497,3 +497,44 @@ describe('SPOILERS-44: a chip gives the prompt a pin as the Map shows it', () =>
         expect(mapList.map(lm => lm.id)).toEqual(['chest', 'plain_chest']);
     });
 });
+
+describe('chip words by width', () => {
+    const LONG = 'Kokiri Forest Training Grounds and the Lost Woods Gate';
+    const build = (m: GameManifest, s: GameState) =>
+        buildContextualChatPrompts({
+            pack,
+            manifest: m,
+            state: s,
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+
+    it('CHAT-11: the general chips do not repeat the place, but their questions name it', () => {
+        const chips = build(manifest('temple', LONG), state('temple', {}));
+        const next = chips.find(c => c.id === 'next-step-temple');
+        const secrets = chips.find(c => c.id === 'room-overlooked-temple');
+        expect(next?.label).toBe('Next step here');
+        expect(secrets?.label).toBe('Secrets here');
+        expect(next?.prompt).toContain(LONG);
+        expect(secrets?.prompt).toContain(LONG);
+    });
+
+    it('CHAT-12: a label holds the whole text, never cut to a count of letters', () => {
+        const chips = build(
+            {
+                ...manifest('temple', 'Temple'),
+                locations: {
+                    temple: {
+                        name: 'Temple',
+                        map: oneLayerMap([pin('long', { label: `${LONG} Side Chest` })]),
+                    },
+                },
+            },
+            baseState(),
+        );
+        expect(chips.find(c => c.id === 'poi-long')?.label).toBe(`${LONG} Side`);
+        for (const c of chips) expect(c.label).not.toContain('…');
+    });
+});

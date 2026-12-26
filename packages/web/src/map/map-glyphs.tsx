@@ -1,5 +1,6 @@
 import type { MapLandmark, PinCategory, PinGlyph } from '@gameslate/sdk';
 import type { ReactElement } from 'react';
+import { isBossPin } from './bossPins.js';
 
 /*
  * Small map glyphs for pins that have no extracted token image: what kind of thing it is at a
@@ -12,7 +13,7 @@ export type GlyphId = PinGlyph;
 
 /** Which ring a token gets: red enemies, blue inventory, green NPCs, neutral places and
  * mechanisms (doors, switches), gold secrets. A pin's tint (a key colour) overrides it. */
-export type PinRole = 'enemy' | 'npc' | 'item' | 'place' | 'secret' | 'mechanism';
+export type PinRole = 'enemy' | 'boss' | 'npc' | 'item' | 'place' | 'secret' | 'mechanism';
 
 const P = {
     fill: 'none',
@@ -124,6 +125,10 @@ export function glyphFor(
     kind: string,
     categories: readonly PinCategory[],
 ): { glyph: GlyphId; role: PinRole } | null {
+    /* a boss's pin is a skull whatever icon its category names (MAP-364) */
+    if (isBossPin(lm) && categories.some(c => c.id === lm.category)) {
+        return { glyph: 'enemy', role: 'boss' };
+    }
     if (kind === 'enemy') return { glyph: 'enemy', role: 'enemy' };
     if (kind === 'npc') return { glyph: 'npc', role: 'npc' };
     if (kind === 'entry') return { glyph: 'start', role: 'place' };

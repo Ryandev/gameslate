@@ -1,4 +1,4 @@
-import type { NavLink } from '@gameslate/sdk';
+import { cellWithheld, type CellView, type NavLink } from '@gameslate/sdk';
 import type { FloorChange, NavMap, RoutePoint } from './navMap.js';
 
 /*
@@ -24,6 +24,8 @@ export interface FloorExit extends Omit<FloorChange, 'direction'> {
     direction: FloorChange['direction'] | 'drop';
     /** where each way merged into this tag is (absent: the tag's own place) */
     members?: readonly RoutePoint[];
+    /** the map cell its link names (MAP-340); absent: it names none */
+    cell?: string;
 }
 
 const mean = (points: readonly RoutePoint[]): RoutePoint => {
@@ -117,11 +119,18 @@ export function floorExitsToMark(p: {
     /** where a point is on the screen at this zoom (MAP-313) */
     toScreen: ToScreen;
     routeChanges: readonly FloorChange[];
+    /** what the level draws of the shown floor's cells (MAP-99); none: every cell */
+    cellView?: CellView;
+    /** the shown floor holds rooms back, for a link that names no cell (MAP-350) */
+    cellsHeld?: boolean;
 }): FloorExit[] {
     if (!p.nav) return [];
+    /* MAP-370: a link's own cell is the rule; the floor as a whole only where it names none */
+    const held = (e: FloorExit) =>
+        e.cell === undefined ? p.cellsHeld === true : cellWithheld(p.cellView, e.cell);
     const listed = p.nav
         .exits(p.layerId, p.canPass)
-        .filter(e => p.drawn.includes(e.to))
+        .filter(e => p.drawn.includes(e.to) && !held(e))
         .map(e => directionByHeights(e, p.layers));
     return unmarkedByRoute(mergeExits(listed, p.toScreen), p.routeChanges, p.toScreen);
 }
