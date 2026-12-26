@@ -171,8 +171,12 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   is the hung one), at most 20. The limit is ~8 times the longest single file in a healthy
   local run (36 s, the 2026-12-26 run of 154 files in 48 s); it was not measured on the PC.
   The stop is a `ended: silence` record and "stopped: no output", not a failing test: the
-  laptop says to run it again and commits nothing, as for a lapsed lease (REMOTE-27). _(a worker
+  laptop says to run it again and commits nothing, as for a lapsed lease (REMOTE-27). The group
+  is ended first and the files named after: an error in naming them (`git ls-files` failing, a
+  hang record that isn't JSON) is said as "couldn't name the files: …" and the stop stands, with
+  the check gone. _(a worker
   spun 16 minutes with every file but one reported, 2026-12-26)_
 - **REMOTE-30** A file named as unreported in a silence stop on this repo before is a bug of its
   own: the runner keeps the files of each repo's last silence stops (`hangs/<repo>.json`), and
-  when one comes again the stop's text says "hung before: a bug to ticket, not a flake to rerun".
+  when one comes again the stop's text says "hung before: a bug to ticket, not a flake to rerun". The record is written whole: to a temporary file that is renamed over it, since up to three
+  checks run at once.

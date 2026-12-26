@@ -62,9 +62,12 @@ export function recordHangs(file, files) {
     const after = { ...before };
     for (const name of files) after[name] = (after[name] ?? 0) + 1;
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(file, JSON.stringify({ version: HANGS_VERSION, files: after }), {
+    /* whole or not at all: up to three checks run at once, and a write in place can be read half done */
+    const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify({ version: HANGS_VERSION, files: after }), {
         mode: 0o600,
     });
+    fs.renameSync(temporary, file);
     return repeats;
 }
 

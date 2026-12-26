@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +13,7 @@ import {
     recordHangs,
     reportedFile,
     silenceMessage,
+    silenceOptions,
     silentFor,
     unreportedFiles,
 } from '../tools/remote-check-silence.mjs';
@@ -111,6 +113,27 @@ describe('what the runner keeps of a hang (REMOTE-30)', () => {
     });
 });
 
+describe('the hang record is written whole (REMOTE-30)', () => {
+    it('REMOTE-30: it goes through a temporary file that is renamed, leaving only the record', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-hangs-'));
+        try {
+            const file = path.join(dir, 'hangs', 'repo.json');
+            recordHangs(file, ['a.test.ts']);
+            recordHangs(file, ['a.test.ts']);
+            expect(fs.readdirSync(path.dirname(file))).toEqual(['repo.json']);
+            expect(JSON.parse(fs.readFileSync(file, 'utf8')).files).toEqual({ 'a.test.ts': 2 });
+            /* the rename is what makes it atomic: a write in place is one write call to the record itself */
+            const source = fs.readFileSync(
+                path.join(import.meta.dirname, '../tools/remote-check-silence.mjs'),
+                'utf8',
+            );
+            expect(source).toContain('fs.renameSync(');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+
 describe('runGroup with a silence limit', () => {
     const OUTPUT_THEN_QUIET = ['sh', '-c', 'echo " ✓ |node| a.test.ts (1 test) 5ms"; sleep 60'];
 
@@ -160,6 +183,82 @@ describe('runGroup with a silence limit', () => {
         expect([...seen]).toEqual(['a.test.ts']);
         expect(out.join('')).toContain('remote check: test files not reported: b.test.ts');
         expect(out.join('')).toContain('stopping the check: no output');
+    }, 30_000);
+
+    /* a check that records its pid, says one file ended and goes quiet */
+    const pidCommand = (pidFile: string) => [
+        'sh',
+        '-c',
+        `echo $$ > ${pidFile}; echo " ✓ |node| a.test.ts (1 test) 5ms"; sleep 60`,
+    ];
+    const gone = (pidFile: string) => {
+        const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+        try {
+            process.kill(pid, 0);
+            return false;
+        } catch {
+            return true;
+        }
+    };
+
+    it('REMOTE-29: an error while naming the files is said as a line, and the stop stands with the check gone', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-silence-'));
+        try {
+            const pidFile = path.join(dir, 'pid');
+            const out: string[] = [];
+            const { state, watchFor, abandoned } = stepped(0, 50);
+            const done = await runGroup(
+                pidCommand(pidFile),
+                {
+                    ...base(out),
+                    watchFor,
+                    abandoned,
+                    onSilence: () => {
+                        throw new Error('git ls-files exited 128');
+                    },
+                },
+                { now: () => state.t, pollMs: 20 },
+            );
+            expect(done.ended).toBe('silence');
+            expect(done.status).not.toBe(0);
+            expect(out.join('')).toContain("couldn't name the files: git ls-files exited 128");
+            expect(gone(pidFile)).toBe(true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 30_000);
+
+    it('REMOTE-30: a hang record that is not JSON does not stop the stop', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-silence-'));
+        try {
+            const repo = path.join(dir, 'repo');
+            fs.mkdirSync(repo);
+            execFileSync('git', ['init', '-q'], { cwd: repo });
+            fs.writeFileSync(path.join(repo, 'b.test.ts'), '');
+            execFileSync('git', ['add', 'b.test.ts'], { cwd: repo });
+            const hangsFile = path.join(dir, 'hangs', 'repo.json');
+            fs.mkdirSync(path.dirname(hangsFile));
+            fs.writeFileSync(hangsFile, '{"version": 1, "files": {');
+            const pidFile = path.join(dir, 'pid');
+            const out: string[] = [];
+            const { state, watchFor, abandoned } = stepped(0, 50);
+            const done = await runGroup(
+                pidCommand(pidFile),
+                {
+                    ...base(out),
+                    cwd: repo,
+                    watchFor,
+                    abandoned,
+                    ...silenceOptions({ cwd: repo, hangsFile }),
+                },
+                { now: () => state.t, pollMs: 20 },
+            );
+            expect(done.ended).toBe('silence');
+            expect(out.join('')).toContain("couldn't name the files");
+            expect(gone(pidFile)).toBe(true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     }, 30_000);
 
     it('REMOTE-29: time paused for a game does not count: five paused polls, then four running ones stop it', async () => {

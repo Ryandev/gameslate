@@ -19,8 +19,9 @@ const signalStatus = signal => 128 + (os.constants.signals[signal] ?? 0);
  * Runs `command` in its own process group (`detached`), its output to `out(chunk)`. `watchFor`
  * makes a gameWatch from the group's signaller, ticked every poll; the budget counts only running
  * time. With `silenceMs`, a step that prints nothing for that much running time (a pause doesn't
- * count) is stopped with `ended: 'silence'`, after `onSilence(reported)` (the test files whose
- * reporter lines were seen) returns the lines to say (REMOTE-29). `abandoned()` true (the laptop
+ * count) is stopped with `ended: 'silence'`, with `onSilence(reported)` (the test files whose
+ * reporter lines were seen) then returning the lines to say (REMOTE-29): the group is ended
+ * first, and an error in naming the files is said as a line, the stop standing. `abandoned()` true (the laptop
  * went away) ends it: SIGCONT, SIGTERM, then SIGKILL. Resolves
  * to `{ status, signal, ended, wasPaused, pausedMs }`: a step that was ended never has status 0,
  * whatever its top process exited with.
@@ -78,8 +79,15 @@ export function runGroup(
             if (now() - started - watch.pausedMs() > budgetMs)
                 return end(`it ran past its ${Math.round(budgetMs / 1000)} s budget`);
             if (ending || silence.check().kind !== 'stop') return;
-            for (const line of onSilence?.(silence.reported) ?? []) out(`remote check: ${line}\n`);
+            /* the group ends first: naming the files may throw, and the check must not outlive it */
             end('no output', 'silence');
+            try {
+                for (const line of onSilence?.(silence.reported) ?? [])
+                    out(`remote check: ${line}\n`);
+            } catch (e) {
+                /* Reported: said as a line of the run's log; the stop stands */
+                out(`remote check: couldn't name the files: ${e.message}\n`);
+            }
         }, deps.pollMs ?? GAME_POLL_MS);
         const finish = result => {
             closed = true;
