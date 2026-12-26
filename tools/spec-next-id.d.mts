@@ -13,7 +13,11 @@ export function parseGrep(output: string, labelOf?: (ref: string) => string): Ma
 export function worktreeIds(root: string): IdFiles;
 export function remoteRefs(root: string): RemoteRef[];
 export function refsBySpecTree(root: string, refs: readonly RemoteRef[]): Map<string, RemoteRef[]>;
-export function remoteIds(root: string, refs: readonly RemoteRef[]): Map<string, IdFiles>;
+export function remoteIds(
+    root: string,
+    refs: readonly RemoteRef[],
+    perGrep?: number,
+): Map<string, IdFiles>;
 export function nextIds(prefix: string, count: number, sources: Iterable<IdFiles>): string[];
 export function collisions(
     mine: IdFiles,

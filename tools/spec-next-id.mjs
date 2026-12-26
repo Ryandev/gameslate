@@ -82,7 +82,7 @@ export function remoteRefs(root) {
         .map(([ref, date]) => ({ ref, name: ref.slice('refs/remotes/'.length), date }));
 }
 
-/* refs grepped per `git grep`: one ref's output is ~100 KB, so a batch stays far below maxBuffer */
+/* trees read per `git grep`: a batch bounds one call's output well below maxBuffer */
 const REFS_PER_GREP = 25;
 
 /** Refs grouped by the tree of their docs/specs: Map<tree sha, refs>. A ref without the folder is left out. */
@@ -107,13 +107,14 @@ export function refsBySpecTree(root, refs) {
 
 /**
  * Ids defined on each remote ref: Map<"origin/name", Map<id, file>>. Refs whose docs/specs is the
- * same tree (most of them: branches that never touched a spec) share one read.
+ * same tree (most of them: branches that never touched a spec) share one read. `perGrep` is how
+ * many trees one `git grep` reads (a test makes it small to cross a batch).
  */
-export function remoteIds(root, refs) {
+export function remoteIds(root, refs, perGrep = REFS_PER_GREP) {
     const groups = [...refsBySpecTree(root, refs).values()];
     const byRef = new Map();
-    for (let i = 0; i < groups.length; i += REFS_PER_GREP) {
-        const batch = groups.slice(i, i + REFS_PER_GREP);
+    for (let i = 0; i < groups.length; i += perGrep) {
+        const batch = groups.slice(i, i + perGrep);
         const out = grep(root, [
             '-n',
             '-E',
