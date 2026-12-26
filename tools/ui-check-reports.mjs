@@ -1,6 +1,8 @@
 /* Offline check of Settings → About → Report a problem (docs/specs/reports.md; ui-check-specs.mjs
  * runs it). `expect(game, ok, message)` records a failure. */
 
+import { openSettingsPage } from './ui-check-nav.mjs';
+
 const MIN_TOUCH_PX = 44;
 const MIN_TEXT_PX = 120;
 
@@ -12,12 +14,7 @@ export async function checkReportSheet(page, game, expect) {
             posts.push(req.url());
     };
     page.on('request', onRequest);
-    const about = page.locator('.settings-card', {
-        has: page.locator('.ref-acc-title', { hasText: /^About$/ }),
-    });
-    const head = about.locator('> .ref-acc-head');
-    const wasOpen = (await head.getAttribute('aria-expanded')) === 'true';
-    if (!wasOpen) await head.click();
+    const about = await openSettingsPage(page, 'about');
     const open = about.getByRole('button', { name: 'Report a problem' });
     await open.scrollIntoViewIfNeeded();
     await open.click();
@@ -57,7 +54,6 @@ export async function checkReportSheet(page, game, expect) {
     expect(game, (await sheet.count()) === 0, "Escape doesn't close the report");
     expect(game, posts.length === 0, 'opening and closing the report marked records as sent');
     page.off('request', onRequest);
-    if (!wasOpen) await head.click();
 }
 
 /* The tester's two pages: a browser on the PC itself (localhost, a secure context, so the
@@ -127,11 +123,7 @@ async function checkReportCopy(browser, { engine, game, url, expect, c }) {
             () => window.isSecureContext && window.navigator.clipboard !== undefined,
         );
         expect(game, secure === !c.plainHttp, `${at} the page's secure context is ${secure}`);
-        await page.locator('[data-panel-tab="settings"]').first().click();
-        const about = page.locator('.settings-card', {
-            has: page.locator('.ref-acc-title', { hasText: /^About$/ }),
-        });
-        await about.locator('> .ref-acc-head').click();
+        const about = await openSettingsPage(page, 'about');
         await about.getByRole('button', { name: 'Report a problem' }).click();
         const sheet = page.getByRole('dialog', { name: 'Report a problem' });
         await sheet.locator('.problem-note textarea').fill(longNote(c.name));
@@ -203,11 +195,7 @@ export async function checkPluginWords({ browser, engine, game, url, expect }) {
         await page.route('**/api/problems/messages', json(PLUGIN_WORDS));
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        await page.locator('[data-panel-tab="settings"]').first().click();
-        const about = page.locator('.settings-card', {
-            has: page.locator('.ref-acc-title', { hasText: /^About$/ }),
-        });
-        await about.locator('> .ref-acc-head').click();
+        const about = await openSettingsPage(page, 'about');
         const said = about.locator('.problem-said');
         await said.waitFor({ timeout: 5000 }).catch(() => {});
         const shown = await said.textContent().catch(() => null);

@@ -163,8 +163,9 @@ select {
     padding: 0;
 }
 .fm-topbar-cog.active {
-    border-color: var(--trim);
-    color: var(--trim);
+    /* the icon's red, not a game's gold (SETTINGS-171; --brand-red: panels/settings-shell.css) */
+    border-color: var(--brand-red);
+    color: var(--brand-red);
 }
 
 .fm-panel-tabs {

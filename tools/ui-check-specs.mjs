@@ -9,7 +9,14 @@ import { checkNetworkSwitch } from './ui-check-network.mjs';
 import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
-import { forEachSubtab, openFolds, openPanel, panelTabs } from './ui-check-nav.mjs';
+import {
+    forEachSubtab,
+    openFolds,
+    openPanel,
+    openSettingsHome,
+    openSettingsPage,
+    panelTabs,
+} from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkGuides } from './ui-check-guides.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
@@ -141,23 +148,26 @@ function measurePicked(shown) {
         );
         return others.length > 0 && others.every(o => fill(o) !== fill(el));
     };
-    return shown
-        .filter(el => el.matches(picked))
-        .map(el => {
-            const s = window.getComputedStyle(el);
-            const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
-            /* a manual's bar underlines the page shown (REFMAN-20) */
-            if (parseFloat(s.borderBottomWidth) > 0) paints.push(s.borderBottomColor);
-            return {
-                name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
-                accent:
-                    (el.closest('.ref-page') !== null && standsOut(el)) ||
-                    paints.includes(accent) ||
-                    paints.includes(active) ||
-                    s.boxShadow.includes(accent),
-                green: paints.includes(green),
-            };
-        });
+    return (
+        shown
+            /* the last breadcrumb says where you are (aria-current), it is not a choice made (SETTINGS-157) */
+            .filter(el => el.matches(picked) && !el.closest('.settings-crumbs'))
+            .map(el => {
+                const s = window.getComputedStyle(el);
+                const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+                /* a manual's bar underlines the page shown (REFMAN-20) */
+                if (parseFloat(s.borderBottomWidth) > 0) paints.push(s.borderBottomColor);
+                return {
+                    name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
+                    accent:
+                        (el.closest('.ref-page') !== null && standsOut(el)) ||
+                        paints.includes(accent) ||
+                        paints.includes(active) ||
+                        s.boxShadow.includes(accent),
+                    green: paints.includes(green),
+                };
+            })
+    );
 }
 
 /** The "not tracked" labels left in words, and each unknown mark's size, ink and dimming, against
@@ -393,7 +403,7 @@ export async function checkSpecs(page, game, expect) {
         await checkEachSubtab(page, game, label, expect);
         if (label === 'Chat') await checkNoAiNote(page, game, expect);
     }
-    await page.locator('[data-panel-tab="settings"]').first().click();
+    await openSettingsHome(page);
     await checkPage(page, { game, label: 'Settings', expect });
     await checkSettingsLevels(page, game, expect);
     await checkQrButton(page, game, expect);
@@ -426,26 +436,23 @@ async function checkDark(page, game, expect) {
     expect(game, s.frame === 'page', `the page frame is "${s.frame}", not the default page`);
 }
 
-/** SETTINGS-02: two levels: sections titled on the gold, items on dark cards, no sub-pages. */
+/** SETTINGS-157: Settings opens at a list of pages; a page (Plugins) shows alone, its items on dark cards. */
 async function checkSettingsLevels(page, game, expect) {
-    const s = await page.evaluate(() => {
-        const clear = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
-        return {
-            nested: document.querySelectorAll('.settings-card .settings-card').length,
-            heads: [...document.querySelectorAll('.settings-card > .ref-acc-head')].map(h =>
-                clear(window.getComputedStyle(h).backgroundColor),
-            ),
-            items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
-                el => window.getComputedStyle(el).backgroundColor,
-            ),
-        };
-    });
-    expect(game, s.nested === 0, 'a Settings section holds another section');
     expect(
         game,
-        s.heads.length > 0 && s.heads.every(Boolean),
-        'a section title sits on its own panel, not the gold',
+        (await page.locator('.settings-row').count()) >= 9,
+        'Settings does not open at its list of pages',
     );
+    await openSettingsPage(page, 'plugins');
+    const s = await page.evaluate(() => ({
+        nested: document.querySelectorAll('.settings-card .settings-card').length,
+        crumbs: [...document.querySelectorAll('.settings-crumbs li')].map(li => li.textContent),
+        items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
+            el => window.getComputedStyle(el).backgroundColor,
+        ),
+    }));
+    expect(game, s.nested === 0, 'a Settings page holds another page');
+    expect(game, s.crumbs.join('/') === 'Settings/Plugins', `breadcrumbs read ${s.crumbs}`);
     for (const bg of s.items)
         expect(
             game,

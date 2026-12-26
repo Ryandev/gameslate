@@ -9,6 +9,7 @@
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
+import { openSettingsPage } from './ui-check-nav.mjs';
 
 const TOUCH_PX = 44;
 /* a host at CREDIT_HOST_MAX (packages/sdk/src/plugin-package/credits.ts) */
@@ -209,8 +210,7 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         const page = await ctx.newPage();
         await page.goto(`http://localhost:${port}/`);
         await page.waitForSelector('[data-panel-tab]');
-        await page.locator('[data-panel-tab="settings"]').first().click();
-        await page.locator('.settings-card > .ref-acc-head', { hasText: 'Plugins' }).click();
+        await openSettingsPage(page, 'plugins');
         /* the page asks for /api/plugins as Settings renders: read the name once the route has
          * answered, not at the click, which raced it (2026-12-15) */
         const name = await waitForName(pluginName);
@@ -255,7 +255,7 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         });
         await card.screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
 
-        await page.locator('.settings-card > .ref-acc-head', { hasText: 'About' }).click();
+        await openSettingsPage(page, 'about');
         const about = page.locator('.about-plugin', {
             has: page.locator('.about-plugin-name', { hasText: name }),
         });

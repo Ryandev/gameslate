@@ -50,7 +50,7 @@ import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
-import { openPanel, openSettings, panelTabs } from './ui-check-nav.mjs';
+import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
@@ -376,7 +376,7 @@ async function checkZeldaPanels(page, game) {
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game, expect, OUT_DIR);
     /* every page is always on: Settings has no switches for them (2026-12-09) */
-    await openSettings(page, 'Connection');
+    await openSettingsPage(page, 'connection');
     expect(
         game,
         (await page.locator('.panel-toggle-row').count()) === 0,

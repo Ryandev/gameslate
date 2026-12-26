@@ -1,4 +1,5 @@
 import type { UnsupportedVersion } from '@gameslate/sdk';
+import type { SettingsPageId } from '../settings/settings-route.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { consentSpeaksOf } from './ConsentBanners.js';
 
@@ -30,7 +31,7 @@ export function UnsupportedVersionScreen({
     onOpenSettings,
 }: {
     version: UnsupportedVersion;
-    onOpenSettings: () => void;
+    onOpenSettings: (page: SettingsPageId) => void;
 }) {
     return (
         <main className="fm-main unsupported-version">
@@ -46,7 +47,7 @@ export function UnsupportedVersionScreen({
                     <button
                         type="button"
                         className="unsupported-version-button"
-                        onClick={onOpenSettings}
+                        onClick={() => onOpenSettings('plugins')}
                     >
                         Open Settings
                     </button>

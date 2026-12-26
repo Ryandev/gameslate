@@ -50,3 +50,25 @@ describe("REPORTS-25: a stopped line's Details", () => {
         expect(hook.result.current.problemFocus).toBeNull();
     });
 });
+
+describe('SETTINGS-158: an address that names Settings opens it', () => {
+    const at = (hash: string) => {
+        window.location.hash = hash;
+        return renderHook(() => useShellState()).result.current.showGlobalSettings;
+    };
+
+    it.each(['#settings', '#settings/about', '#settings/nope'])(
+        'SETTINGS-158: %s opens the Settings tab',
+        hash => {
+            expect(at(hash)).toBe(true);
+        },
+    );
+
+    it.each(['', '#pair=abc', '#panels=map', '#token=x'])(
+        'SETTINGS-158: %j opens nothing: a pairing link and an older link are left as they are',
+        hash => {
+            expect(at(hash)).toBe(false);
+            expect(window.location.hash).toBe(hash);
+        },
+    );
+});

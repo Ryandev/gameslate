@@ -110,7 +110,7 @@ describe('ReferenceSections: guide rows', () => {
     it('says an unread state with the unknown mark, never as an empty ring', () => {
         const r = renderSections([secrets], state({ flags: {} }));
         expect(marks(r)).toEqual([]);
-        expect(r.container.querySelector('.unknown-mark')?.getAttribute('title')).toBe(
+        expect(r.container.querySelector('.unknown-mark')?.getAttribute('aria-label')).toBe(
             'Not tracked',
         );
     });

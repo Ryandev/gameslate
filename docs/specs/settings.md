@@ -1,13 +1,11 @@
 # Settings and plugins
 
-- **SETTINGS-01** Settings' sections are, in order: Connection, Plugins, Share with another
-  device, This screen, Spoilers, Chat AI, How to read GameSlate, About, Uninstall GameSlate.
-  _(the maintainer, 2026-12-09; About added 2026-12-12; How to read GameSlate 2026-12-15;
-  Spoilers 2026-12-16, SPOILERS-01; Uninstall GameSlate 2026-12-18, #23, UNINSTALL-01)_
-- **SETTINGS-02** Two levels at most: a section is a gold card titled on the gold, its items are
-  dark cards; nothing opens a sub-page. _(the maintainer, 2026-12-09)_
-- **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;
-  the sections left open are remembered on that device. _(the maintainer, 2026-12-09)_
+- _SETTINGS-01 (the order of Settings' sections) is replaced by SETTINGS-157, which lists the
+  same pages as rows; its id stays unused._ _(#546, 2026-12-25)_
+- _SETTINGS-02 (two levels, no sub-pages) and SETTINGS-03 (sections start closed, Connection
+  opens itself, open sections remembered) are withdrawn and their ids stay unused: Settings is a
+  list of pages with breadcrumbs (SETTINGS-157 to 159), and a state shows beside its row
+  (SETTINGS-165). The maintainer approved the mock-up on 2026-12-25, #546._
 - _SETTINGS-04 (an unpaired screen is warned in Connection and in Plugins) is withdrawn and its id
   stays unused: pairing came back on 2026-12-18 with its own criteria (`pairing.md`, PAIRING-17)._
 - **SETTINGS-05** Each plugin is its own dark card. The plugin of the game being played comes
@@ -1069,3 +1067,78 @@ core: an older core carries older pins, and moving a PC to an older core is the 
    the same way. Why: SETTINGS-02 allows two levels at most, and the add-by-URL form is already
    at the foot of the section.
 4. **Not now** (SETTINGS-101): per game until Settings, as proposed.
+
+## Settings as pages (#546, the maintainer approved the mock-up on 2026-12-25)
+
+The shell only: the list of pages, breadcrumbs, addresses, the pop-up and the look. What each
+page holds is the ticket's later changes. Replaces SETTINGS-01 to 03 and the rule "Two levels,
+no sub-pages" (`docs/game-skins.md`).
+
+- **SETTINGS-155** Settings always wears GameSlate's own look, whatever game is playing:
+  charcoal, white and the app icon's red. The red is named once (`--brand-red`) and is the
+  icon's. Nothing a game's theme sets (its colours, its heading font) reaches Settings or its
+  popups.
+- **SETTINGS-156** Settings is one column on every screen, the phone's layout: on a tablet the
+  page is no wider than a phone's column. The cog stays on the right, apart from the centred
+  tabs (SHELL-01 to 06, unchanged).
+- **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
+  device (This screen, Spoilers, Chat AI), Your PC (Connection, Plugins, Share with another
+  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, About)
+  and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
+  title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
+  under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
+  There is no back button. The page the shell asks for (a stopped line's Details: About, REPORTS-25;
+  a pause's link: Plugins, SETTINGS-115) opens at once, again on a second ask. Every control the
+  sections held is on its page.
+- **SETTINGS-158** Each page has its own address, `#settings/<page>`, and the list is
+  `#settings`. Going to a page adds a history step, a reload or a link opens Settings at the page (a pairing link or an older link's hash is no Settings address and is left as it is), and
+  leaving Settings takes the address off. The address is read against the closed list of pages:
+  anything else (an unknown page, a path, markup) opens the list, and is never used to build a
+  path or HTML. A page that is not there (Updates outside the tester's build) opens the list and the
+  address says so. Back and Forward follow the address: a Settings address opens Settings at
+  that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
+  (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
+  The shell reads what the event says changed, never the address as another listener left it. Whatever promises a page ("Settings → Chat AI")
+  opens that page, named from the closed list.
+- **SETTINGS-159** Returning to the list by a breadcrumb step, or Back, returns to the same
+  place in it: the list is scrolled as it was and the row that was opened has the focus.
+- **SETTINGS-160** A popup is for one short question or answer. Tapping outside it or pressing
+  Escape cancels the popup and nothing else: Settings stays open behind it. A popup is never opened over a popup: that is a bug, and fails loudly.
+- **SETTINGS-161** A popup puts the focus on Cancel first, keeps Tab inside it (over every link, button and field in
+  it) and gives the focus back to what opened it when it closes. The page
+  behind it doesn't scroll while it is open.
+- **SETTINGS-162** A popup says what goes and what stays before it asks, and is the only
+  confirmation: its button does the thing, with no second question.
+- **SETTINGS-163** A Settings button is words only (no icon; the exceptions are "Add a phone or
+  tablet", the page's one lead action, and × to close or dismiss). Solid red is the next step
+  (Update, Install); outlined is everything else; a red outline and a red word is Delete and
+  Remove, always and only. Buttons that belong together are the same width, stacked, on the right.
+- **SETTINGS-164** No page of Settings has a tooltip (`title`): a phone or tablet can't hover.
+  What a tooltip said is said on the page.
+- **SETTINGS-166** Lettering on Settings' shell (the breadcrumbs, the rows, the buttons, the
+  popup) is 4.5:1 or better against what it sits on, and everything tapped is at least 44 px
+  high and wide.
+- **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
+  "●" and its word.
+- **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
+  title, or "No game playing"), how many devices are connected, and the page's one lead action,
+  "Add a phone or tablet", solid red, which opens Share with another device.
+- **SETTINGS-168** Under the header card, "Needs you" lists only what the app knows waits on the
+  player now: a plugin update that wants a new permission ("Review the <plugin> update", "It wants
+  to read something new"), and the plugin updates that are ready to install ("Install <n>
+  updates"). An update that cannot be installed yet is never listed. Each item is one tap from its
+  fix (the Plugins page) and has a dismiss (x, at least 44 px). Dismissing removes the item, and
+  the amber dot on the row that leads there, on this device, after a reload too; it returns only
+  for something new (another version, another set). With nothing waiting nothing is drawn: no
+  heading, no empty box and no dot. Amber (`--waiting`) is used for nothing else.
+- **SETTINGS-169** Each row of the list has an icon, its title and, at the right, its value and a
+  chevron; the rows of a group share one card, and the Danger zone's card and heading are red.
+- **SETTINGS-170** A row's value is the live state of what it opens: Connection says Connected,
+  Connecting or Offline; Plugins the number installed; Share with another device the number of
+  devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
+  "Limit needed" when it needs one; Updates its state; About the version. A value that is not
+  known is left out, never made up.
+- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold.
+- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up: a number on the
+  cog, Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
+  and Factory reset rows and their pages. Each waits on its own security review or ticket._

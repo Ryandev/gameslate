@@ -103,7 +103,8 @@ describe('Chat with no usage limit chosen', () => {
             'Set a usage limit in Settings → Chat AI to start chatting.',
         );
         r.click(r.button('Open Settings → Chat AI'));
-        expect(onOpenSettings).toHaveBeenCalled();
+        /* the page it promises, named from the closed list (SETTINGS-158) */
+        expect(onOpenSettings).toHaveBeenCalledExactlyOnceWith('ai');
     });
 });
 

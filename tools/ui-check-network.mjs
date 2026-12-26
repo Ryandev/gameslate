@@ -4,6 +4,7 @@
  * `expect(game, ok, message)` records a failure. */
 
 import { luminance } from './css-colour.mjs';
+import { openSettingsPage } from './ui-check-nav.mjs';
 
 const MIN_TOUCH_PX = 44;
 const LABEL = 'Let other devices on this network connect';
@@ -35,16 +36,8 @@ async function measureShare(share) {
  * QR code's link is the landing page on the PC's .local name, not this page's localhost; off again, the QR code goes; a refusal
  * reads in the warning red. */
 export async function checkNetworkSwitch(page, game, expect) {
-    const card = page.locator('.settings-card', {
-        has: page.locator('.ref-acc-title', { hasText: /^Share with another device$/ }),
-    });
     /* the checks before may have left Settings (the report sheet's Escape) */
-    if ((await card.count()) === 0)
-        await page.locator('[data-panel-tab="settings"]').first().click();
-    await card.waitFor({ timeout: 5000 });
-    const head = card.locator('> .ref-acc-head');
-    const wasOpen = (await head.getAttribute('aria-expanded')) === 'true';
-    if (!wasOpen) await head.click();
+    const card = await openSettingsPage(page, 'share');
     const share = card.locator('.share-section');
     const toggle = share.getByRole('button', { name: LABEL });
     await toggle.waitFor();
@@ -120,5 +113,4 @@ export async function checkNetworkSwitch(page, game, expect) {
         `the switch's refusal is in ${ink}, not the warning red`,
     ); /* NETWORK-09 */
     await page.unroute('**/api/network', refuse);
-    if (!wasOpen) await head.click();
 }
