@@ -246,8 +246,10 @@ views), so a manual's Controls page embeds it as it is.
   box taller than the screen is left with its top where it is. No smooth scroll for a player who
   asks for reduced motion. _(the lead, #540: iPad on its side)_
 - **PADREF-80** Buttons a use needs held together (`with`) are drawn with "+" between them, after
-  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. _(the
-  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`)_
+  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. A held
+  D-pad drawn as the arrow of its `withDirection` has its "+" as well as every other held button
+  (`Cross + arrow + R1`). _(the
+  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`; ticket #639)_
 - **PADREF-81** Moving a stick has no "single tap" under it on the PlayStation and Xbox pads
   either, where the sticks are L3 and R3; a click of the stick (`pressed in`) is a tap and keeps
   it. _(the lead's review of #605: Legend of Mana, Vagrant Story)_
