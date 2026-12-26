@@ -4853,7 +4853,7 @@ select {
 
 .map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) + .enemy-bar-layer,
 .map-stage:not(.is-detail-zoom)
-    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .map-landmark.kind-enemy:not(.is-live-boss):not(.is-spotlight):not(:hover)
     + .enemy-bar-layer {
     display: block;
 }
