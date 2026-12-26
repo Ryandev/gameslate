@@ -1,0 +1,1 @@
+- **NEXT** (ITEMS-81, #655): a `slotGrid` layout may say `count: false`: its heading shows no "2/2" total, for a grid of what is in hand ("Carrying now") rather than a set to fill. A plugin using it needs `minSdk` 0.40.0.
