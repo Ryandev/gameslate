@@ -1041,3 +1041,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+- **MAP-381** A guide's "here" (`pinHere`, the Reference and Walkthrough rows' pin and the checklist's
+  Ask) names no pin its pack hides now with `hiddenWhen` (an NPC on another day, a secret until
+  found): the pin the Map leaves off is not offered, shown, described or handed to the chat prompt
+  from a guide, at any spoiler level, since `hiddenWhen` says the thing is not there and is no
+  spoiler rule. _(#387)_
+- **MAP-382** A pin whose `hiddenWhen` does not hold (or that has none) is still found by a guide's
+  "here" as before, so the rule above hides nothing else. _(#387)_
