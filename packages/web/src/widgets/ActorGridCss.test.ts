@@ -34,12 +34,25 @@ describe('the enemy grid’s stylesheet', () => {
         expect(rule('.actor-tile')).toContain('display: flex');
     });
 
-    it('QUEST-95: on a phone the tick leaves the name’s line, small on the picture’s corner', () => {
+    it('QUEST-93: at every width the tick is on the picture’s corner, full size, 8px in, name centred', () => {
+        expect(rule('.actor-tile-label')).toContain('display: block');
+        const mark = rule('.actor-tile-label .guide-mark,\n.actor-tile-label .unknown-mark');
+        expect(mark).toContain('position: absolute');
+        expect(mark).toContain('top: 8px');
+        expect(mark).toContain('right: 8px');
+        expect(mark).not.toContain('scale');
+    });
+
+    it('QUEST-93: the unknown mark has a fill of its own, to read over a light picture', () => {
+        expect(rule('.actor-tile-label .unknown-mark')).toContain('background: var(--surface)');
+    });
+
+    it('QUEST-95: on a phone the tick is small, on the picture’s corner, 6px in', () => {
         const at = css.indexOf('@media (max-width: 699px) {\n    .actor-tile-label');
         expect(at).toBeGreaterThan(0);
         const phone = css.slice(at, css.indexOf('\n}\n', at));
-        expect(phone).toContain('display: block');
-        expect(phone).toContain('position: absolute');
+        expect(phone).toContain('top: 6px');
+        expect(phone).toContain('right: 6px');
         expect(phone).toContain('scale(0.7)');
     });
 });
