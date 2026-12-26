@@ -8,6 +8,7 @@ import {
     STANDALONE_CHECKS,
     runStandaloneChecks,
     runsItself,
+    standaloneFailures,
 } from '../tools/ui-check-standalone.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
@@ -38,10 +39,27 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
         expect(scripts.filter(f => !STANDALONE_CHECKS.includes(f))).toEqual([]);
     });
 
-    it('DEMO-58: every file in the list exists and ui-check-demo.mjs runs the list', () => {
+    it('DEMO-58: every file in the list exists', () => {
         for (const f of STANDALONE_CHECKS) expect(fs.existsSync(path.join(TOOLS, f))).toBe(true);
+    });
+
+    it('DEMO-63: the gate runs the list, except with a game subset, and passes failures through', () => {
+        const ran: string[] = [];
+        const run = () => {
+            ran.push('ran');
+            return ['ui-check-map-bars.mjs exited 1'];
+        };
+        expect(standaloneFailures({ GAMESLATE_DEMO_GAMES: 'doom' }, run)).toEqual([]);
+        expect(ran).toEqual([]);
+        expect(standaloneFailures({}, run)).toEqual(['ui-check-map-bars.mjs exited 1']);
+        expect(ran).toEqual(['ran']);
+    });
+
+    it('DEMO-63: ui-check-demo.mjs calls the gate once, at the top level, not inside a condition', () => {
+        const calls = read('ui-check-demo.mjs').match(/standaloneFailures\(/g) ?? [];
+        expect(calls).toHaveLength(1);
         expect(read('ui-check-demo.mjs')).toMatch(
-            /failures\.push\(\.\.\.runStandaloneChecks\(\)\)/,
+            /^failures\.push\(\.\.\.standaloneFailures\(\)\);$/m,
         );
     });
 });

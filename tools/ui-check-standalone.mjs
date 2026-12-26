@@ -16,6 +16,14 @@ export const STANDALONE_CHECKS = ['ui-check-map-bars.mjs', 'ui-check-pad-phone.m
 /** A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)` at its top level), not a library. */
 export const runsItself = source => /^(?:await |void )?main\(\)(?:\.catch\(|;?\s*$)/m.test(source);
 
+/**
+ * What the full demo adds from the standalone checks (DEMO-63): nothing with a game subset
+ * (GAMESLATE_DEMO_GAMES is not the gate), else each failing script's line.
+ */
+export function standaloneFailures(env = process.env, run = runStandaloneChecks) {
+    return env.GAMESLATE_DEMO_GAMES ? [] : run();
+}
+
 /* a check measures a few pages in Chromium: minutes at most, so a longer one is hung */
 export const STANDALONE_TIMEOUT_MS = 10 * 60 * 1000;
 
