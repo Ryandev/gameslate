@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { builtStylesheet } from '../tools/ui-check-built-css.mjs';
 import { drawn } from '../tools/ui-check-map-bars-entry.mjs';
 import {
     STANDALONE_CHECKS,
@@ -43,10 +44,6 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
             /failures\.push\(\.\.\.runStandaloneChecks\(\)\)/,
         );
     });
-
-    it('DEMO-58: the bars script refuses a stylesheet older than the source', () => {
-        expect(read('ui-check-map-bars.mjs')).toContain('older than styles.css');
-    });
 });
 
 describe('a standalone check that hangs does not hang the run (DEMO-60)', () => {
@@ -61,6 +58,47 @@ describe('a standalone check that hangs does not hang the run (DEMO-60)', () => 
         });
         expect(failures).toEqual(['hang.mjs timed out after 1500 ms', 'bad.mjs exited 1']);
     }, 30_000);
+});
+
+describe('the built stylesheet the checks measure (DEMO-62)', () => {
+    const SECOND = 1000;
+    const build = (files: Record<string, number>, sourceAt: number) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'built-css-'));
+        const src = path.join(dir, 'styles.css');
+        fs.writeFileSync(src, 'src');
+        fs.utimesSync(src, sourceAt, sourceAt);
+        const assets = path.join(dir, 'assets');
+        fs.mkdirSync(assets);
+        for (const [name, at] of Object.entries(files)) {
+            const file = path.join(assets, name);
+            fs.writeFileSync(file, name);
+            fs.utimesSync(file, at, at);
+        }
+        return { assets, src };
+    };
+    const now = Date.now() / SECOND;
+
+    it('DEMO-62: takes the newest stylesheet, not the first one listed', () => {
+        const { assets, src } = build({ 'a-old.css': now - 100, 'b-new.css': now - 5 }, now - 50);
+        expect(builtStylesheet(assets, src)).toBe('b-new.css');
+    });
+
+    it('DEMO-62: refuses a newest stylesheet older than its source, naming the build', () => {
+        const { assets, src } = build({ 'a.css': now - 100, 'b.css': now - 90 }, now - 5);
+        expect(() => builtStylesheet(assets, src)).toThrow(
+            /older than styles\.css: run `yarn build:web`/,
+        );
+    });
+
+    it('DEMO-62: says so when there is no stylesheet', () => {
+        const { assets, src } = build({ 'x.js': now }, now);
+        expect(() => builtStylesheet(assets, src)).toThrow(/no built stylesheet/);
+    });
+
+    it('DEMO-62: both scripts take it from the shared helper', () => {
+        for (const f of ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs'])
+            expect(read(f)).toMatch(/builtStylesheet\(ASSETS, SRC_CSS\)/);
+    });
 });
 
 describe('the Map bars check draws its page offline (#499)', () => {
