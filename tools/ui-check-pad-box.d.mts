@@ -1,0 +1,55 @@
+export interface BoxInk {
+    px: number;
+    fg: string;
+    bg: string;
+}
+export interface BoxMeasure {
+    chips: (BoxInk & { text: string | null })[];
+    words: BoxInk[];
+    arrows: number;
+    columns: { name: string; gap: number; spills: boolean; over: boolean }[];
+    cells: (string | null)[];
+    shoulders: Shoulder[];
+    right: number;
+    viewport: number;
+    scrolls: boolean;
+    html: string;
+}
+export function measureBox(): BoxMeasure | null;
+export function boxProblems(m: BoxMeasure): string[];
+export interface GlyphMeasure {
+    vb: number[];
+    bb: number[];
+    letter?: number[] | null;
+    outline?: number[] | null;
+}
+export function measureGlyphs(): GlyphMeasure[];
+export function glyphProblems(glyphs: GlyphMeasure[]): string[];
+export interface Shoulder {
+    id: string;
+    index: number;
+    opacity: number;
+    edgeFill?: string;
+    fillStroke?: string;
+}
+export function shoulderProblems(shoulders: Shoulder[]): string[];
+
+export function measureLines(): {
+    name: string;
+    long: boolean;
+    alone: number;
+    count: number;
+    plusFirst: boolean;
+}[];
+export function linesProblems(lines: ReturnType<typeof measureLines>): string[];
+
+export function measureLabels(): {
+    lit: boolean;
+    weight: number;
+    pill: boolean;
+    outerFrame: boolean;
+    innerFrame: boolean;
+}[];
+export function labelProblems(labels: ReturnType<typeof measureLabels>): string[];
+
+export function boxInView(): boolean;

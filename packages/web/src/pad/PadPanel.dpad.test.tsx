@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { cellOf, row, when } from './padTestCell.js';
+
+describe('PADREF-82: a D-pad pressed in a direction draws and says it', () => {
+    const rows = [row('Duck', ['dpad'], { withDirection: 'down' }), { ...row('Walk', ['dpad']) }];
+    it('draws the direction as an arrow, not a plain D-pad, and says "D-pad down"', () => {
+        const u = cellOf('ps', 'dpad', rows, 'Duck');
+        const c = when(u);
+        expect(c.querySelectorAll('.oca-note')).toHaveLength(1);
+        expect(c.querySelectorAll('.pad-glyph')).toHaveLength(0);
+        expect(c.getAttribute('aria-label')).toBe('D-pad down');
+    });
+
+    it('keeps the D-pad picture where the row names no direction', () => {
+        const c = when(cellOf('ps', 'dpad', rows, 'Walk'));
+        expect(c.querySelectorAll('.pad-glyph')).toHaveLength(1);
+    });
+
+    it('keeps the line under the use when it only says "D-pad" and a direction was drawn', () => {
+        const same = [{ ...row('Duck', ['dpad'], { withDirection: 'down' }), detail: 'D-pad' }];
+        expect(cellOf('ps', 'dpad', same, 'Duck').querySelector('.pad-use-detail')).not.toBeNull();
+    });
+});
