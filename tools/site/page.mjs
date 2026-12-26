@@ -97,7 +97,6 @@ export const SHOTS = [
             'Find secret 1 of 4, about 8 m north-west of the Strength Symbiote',
             'Reach the exit',
             'On Map',
-            'Ask Guide',
         ],
         height: MISSIONS_HEIGHT,
     },
