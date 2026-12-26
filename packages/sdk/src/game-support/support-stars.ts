@@ -1,9 +1,11 @@
 import {
     featureEntries,
     FEATURE_GROUPS,
+    GROUP_LABEL,
     type FeatureEntry,
     type FeatureGroup,
     type FeatureValue,
+    type MapSubgroup,
 } from './support-features.js';
 import type { SupportFile } from './support-file.js';
 
@@ -22,11 +24,11 @@ export const GROUP_WEIGHT_PERCENT: Record<FeatureGroup, number> = {
     chat: 5,
 };
 
-/** A feature's share of its group: yes is whole, partial a half, not_yet nothing. */
-export const FEATURE_SHARE: Record<Exclude<FeatureValue, 'not_in_this_game'>, number> = {
+/** A feature's share of its group: yes is whole, partial a half, no nothing. */
+export const FEATURE_SHARE: Record<Exclude<FeatureValue, 'na'>, number> = {
     yes: 1,
     partial: 0.5,
-    not_yet: 0,
+    no: 0,
 };
 
 /** The score (percent) a game needs for each star count, highest first. Anything above 0 below
@@ -71,39 +73,17 @@ export function starsForPercent(percent: number, hasPlaythrough: boolean): numbe
     return hasPlaythrough || earned < FULL_STARS ? earned : STARS_WITHOUT_PLAYTHROUGH;
 }
 
-/* the features the record has no flag for, read from what it lists: the item list is a word, the
- * reference sections a list. Each says yes, partial or not_yet like a flag. */
-function derivedEntries(file: SupportFile): FeatureEntry[] {
-    const items = file.panels.inventory.items;
-    const itemsValue: FeatureValue =
-        items === 'full' ? 'yes' : items === 'partial' ? 'partial' : 'not_yet';
-    return [
-        {
-            path: 'panels.inventory.items',
-            name: 'Item list',
-            group: 'items',
-            value: itemsValue,
-        },
-        {
-            path: 'panels.reference',
-            name: 'Reference',
-            group: 'ref',
-            value: file.panels.reference.length > 0 ? 'yes' : 'not_yet',
-        },
-    ];
-}
-
 /** The groups' mean shares, weighted; a group with nothing counted drops out and the rest fill its weight. */
 function scorePercent(entries: readonly FeatureEntry[]): number {
     let points = 0;
     let weight = 0;
     for (const group of FEATURE_GROUPS) {
-        const counted = entries.filter(e => e.group === group && e.value !== 'not_in_this_game');
+        const counted = entries.filter(e => e.group === group && e.state !== 'na');
         if (counted.length === 0) continue;
         let share = 0;
         for (const e of counted) {
-            if (e.value === 'not_in_this_game') continue;
-            share += FEATURE_SHARE[e.value];
+            if (e.state === 'na') continue;
+            share += FEATURE_SHARE[e.state];
         }
         points += (GROUP_WEIGHT_PERCENT[group] * share) / counted.length;
         weight += GROUP_WEIGHT_PERCENT[group];
@@ -116,7 +96,7 @@ function scorePercent(entries: readonly FeatureEntry[]): number {
 
 /** The stars, the score, and what is missing, for a record. */
 export function supportStars(file: SupportFile, today?: string): SupportStars {
-    const entries = [...featureEntries(file), ...derivedEntries(file)];
+    const entries = featureEntries(file);
     const percent = scorePercent(entries);
     /* a playthrough dated after `today` is not one that happened (SUPPORT-13) */
     const played =
@@ -126,12 +106,10 @@ export function supportStars(file: SupportFile, today?: string): SupportStars {
         stars,
         needsPlaythrough: !played && starsForPercent(percent, true) > stars,
         percent,
-        missing: entries
-            .filter(e => e.value !== 'yes' && e.value !== 'not_in_this_game')
-            .map(e => e.name),
+        missing: entries.filter(e => e.state !== 'yes' && e.state !== 'na').map(e => e.label),
         notInGame: entries
-            .filter(e => e.value === 'not_in_this_game')
-            .map(e => ({ name: e.name, reason: file.notInGameReasons[e.path] ?? '' })),
+            .filter(e => e.state === 'na')
+            .map(e => ({ name: e.label, reason: file.notInGameReasons[e.id] ?? '' })),
     };
 }
 
@@ -144,4 +122,61 @@ export function supportStarsText(result: SupportStars): string {
     return result.missing.length === 0
         ? capped
         : `${capped}. Not yet: ${result.missing.join(', ')}`;
+}
+
+export interface SupportGroupEntry {
+    id: string;
+    label: string;
+    state: Exclude<FeatureValue, 'na'>;
+    /** a partial's words for players */
+    note?: string;
+    subgroup?: MapSubgroup;
+}
+
+export interface SupportGroup {
+    group: FeatureGroup;
+    label: string;
+    /** the features that are `yes` */
+    have: number;
+    /** the features listed: all but the `na` ones */
+    of: number;
+    /** every listed feature in list order, `na` left out; `no` is "not yet" where it is shown */
+    entries: SupportGroupEntry[];
+}
+
+/** The popup's lists: every group with its features and its count, `na` left out (SUPPORT-24). */
+export function supportGroups(file: SupportFile): SupportGroup[] {
+    const entries = featureEntries(file);
+    return FEATURE_GROUPS.map(group => {
+        const listed = entries.flatMap((e: FeatureEntry): SupportGroupEntry[] =>
+            e.group !== group || e.state === 'na'
+                ? []
+                : [
+                      {
+                          id: e.id,
+                          label: e.label,
+                          state: e.state,
+                          ...(e.note !== undefined ? { note: e.note } : {}),
+                          ...(e.subgroup !== undefined ? { subgroup: e.subgroup } : {}),
+                      },
+                  ],
+        );
+        return {
+            group,
+            label: GROUP_LABEL[group],
+            have: listed.filter(e => e.state === 'yes').length,
+            of: listed.length,
+            entries: listed,
+        };
+    });
+}
+
+/** What the phone shows of a folded group: "Map 27 of 32". */
+export const supportGroupCount = (g: SupportGroup): string => `${g.label} ${g.have} of ${g.of}`;
+
+/** One feature as the popup writes it: "3D tilt: not yet", "Enemy health bars: partial, not on bosses". */
+export function supportEntryText(e: SupportGroupEntry): string {
+    if (e.state === 'yes') return e.label;
+    if (e.state === 'no') return `${e.label}: not yet`;
+    return `${e.label}: partial${e.note !== undefined ? `, ${e.note}` : ''}`;
 }

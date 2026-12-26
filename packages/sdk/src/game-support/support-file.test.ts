@@ -2,81 +2,185 @@ import { describe, expect, it } from 'vitest';
 import { GameSupportSchema } from './game-support.js';
 import {
     checkSupportFileExtras,
-    fileFromSupport,
     parseSupportFile,
     supportFromFile,
     supportScore,
-    type SupportFile,
 } from './support-file.js';
-import { parseSupportYaml } from './yaml.js';
+import { FEATURE_IDS, FEATURE_LIST, IDS_NOT_READ_FROM_PACK } from './support-features.js';
+import { LEGACY_FLAGS } from './support-legacy.js';
+import { sampleFile as sample } from './testing/sample-file.js';
 import { SAMPLE_YAML } from './testing/sample-game.js';
+import { parseSupportYaml } from './yaml.js';
 
-const sample = (): SupportFile =>
-    fileFromSupport(GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML)));
 const text = (file: unknown): string => JSON.stringify(file);
+const withFeature = (id: string, entry: unknown) => {
+    const file = sample();
+    return text({ ...file, features: { ...file.features, [id]: entry } });
+};
+const without = (id: string) => {
+    const file = sample();
+    const { [id]: _gone, ...rest } = file.features;
+    return text({ ...file, features: rest });
+};
+
+describe('the feature list', () => {
+    it('SUPPORT-22: has 66 ids in five groups, the Map in four parts, each with a label, once', () => {
+        expect(FEATURE_LIST).toHaveLength(66);
+        expect(new Set(FEATURE_IDS).size).toBe(66);
+        const count = (group: string) => FEATURE_LIST.filter(f => f.group === group).length;
+        expect([
+            count('map'),
+            count('items'),
+            count('missions'),
+            count('ref'),
+            count('chat'),
+        ]).toEqual([32, 9, 8, 14, 3]);
+        const subs = FEATURE_LIST.filter(f => f.group === 'map').map(f => f.subgroup);
+        expect(subs.filter(x => x === 'looks')).toHaveLength(11);
+        expect(subs.filter(x => x === 'live')).toHaveLength(5);
+        expect(subs.filter(x => x === 'actors')).toHaveLength(8);
+        expect(subs.filter(x => x === 'places')).toHaveLength(8);
+        for (const f of FEATURE_LIST) expect(f.label.length, f.id).toBeGreaterThan(0);
+    });
+
+    it('SUPPORT-22: says which ids no pack can tell: the rest are read from the built code', () => {
+        expect(FEATURE_LIST.filter(f => f.readFromPack).map(f => f.id)).toEqual([
+            'map.tilt3d',
+            'items.carried',
+            'missions.main',
+            'missions.side',
+            'missions.collectibles',
+            'missions.timeline',
+            'chat.suggestions',
+        ]);
+        expect(IDS_NOT_READ_FROM_PACK).toHaveLength(59);
+    });
+});
 
 describe('the support record file', () => {
-    it('SUPPORT-03: marks every feature yes, not_yet or not_in_this_game, and nothing else', () => {
-        const ok = sample();
-        expect(parseSupportFile(text(ok)).map.controls.panZoom).toBe('yes');
-        for (const bad of [true, false, 'maybe', 'no', 'not in this game', null]) {
-            const file = {
-                ...ok,
-                map: { ...ok.map, controls: { ...ok.map.controls, panZoom: bad } },
-            };
-            expect(() => parseSupportFile(text(file)), String(bad)).toThrow(
-                /map\.controls\.panZoom/,
-            );
+    it('SUPPORT-03: marks every feature yes, partial, no or na, and nothing else', () => {
+        for (const state of ['yes', 'no']) {
+            const parsed = parseSupportFile(withFeature('map.rotate', { state, seen: 'a test' }));
+            expect(parsed.features['map.rotate']?.state).toBe(state);
         }
-        const none = { ...ok, map: { ...ok.map, status: 'puzzle_panel' } };
+        for (const bad of [true, false, 'maybe', 'not_yet', 'not in this game', null]) {
+            expect(
+                () => parseSupportFile(withFeature('map.rotate', { state: bad })),
+                String(bad),
+            ).toThrow(/features\.map\.rotate\.state/);
+        }
+        const none = { ...sample(), map: { ...sample().map, status: 'puzzle_panel' } };
         expect(parseSupportFile(text(none)).map.status).toBe('puzzle_panel');
     });
 
-    it('SUPPORT-03: a score leaves not_in_this_game out of both sides', () => {
-        const file = sample();
-        expect(supportScore(file)).toEqual({ yes: 12, counted: 23, notInGame: 0 });
-        const puzzle = {
-            ...file,
-            map: {
-                ...file.map,
-                controls: {
-                    panZoom: 'not_in_this_game',
-                    rotate2d: 'not_in_this_game',
-                    tilt3d: 'not_in_this_game',
-                },
-            },
-            fogOfWar: 'not_in_this_game',
-            notInGameReasons: {
-                'map.controls.panZoom': 'a single screen',
-                'map.controls.rotate2d': 'a single screen',
-                'map.controls.tilt3d': 'a single screen',
-                fogOfWar: 'a single screen',
-            },
-        };
-        const parsed = parseSupportFile(text(puzzle));
-        /* two of the three controls were yes; the three leave the count, and so do their yes */
-        expect(supportScore(parsed)).toEqual({ yes: 10, counted: 20, notInGame: 4 });
+    it('SUPPORT-22: every id is required: a record missing one fails, naming it', () => {
+        for (const id of ['map.hybrid', 'ref.moves', 'chat.hints']) {
+            expect(() => parseSupportFile(without(id)), id).toThrow(
+                new RegExp(`features\\.${id.replace('.', '\\.')}: is required`),
+            );
+        }
+        const { features: _none, ...bare } = sample();
+        expect(() => parseSupportFile(text(bare))).toThrow(/features/);
     });
 
-    it('SUPPORT-01: reads back as the legacy shape the code check compares (yes is true, the rest false)', () => {
-        const legacy = GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML));
-        const file = parseSupportFile(text(fileFromSupport(legacy)));
-        expect(supportFromFile(file)).toEqual(legacy);
-        const odd = {
-            ...file,
-            panels: {
-                ...file.panels,
-                timelines: 'not_in_this_game',
-                ai: { ...file.panels.ai, chips: 'not_yet' },
-            },
-            notInGameReasons: { 'panels.timelines': 'no timed events' },
+    it('SUPPORT-22: an id that is not in the list is refused, and a field of an entry that is not one', () => {
+        expect(() => parseSupportFile(withFeature('map.madeUp', { state: 'yes' }))).toThrow(
+            /features\.map\.madeUp: is not a feature/,
+        );
+        expect(() =>
+            parseSupportFile(withFeature('map.rotate', { state: 'no', extra: 1 })),
+        ).toThrow(/features\.map\.rotate/);
+    });
+
+    it('SUPPORT-22: what the app gives every game is filled in, and a file may not say otherwise', () => {
+        const file = sample();
+        const { 'map.notes': _a, 'map.follow': _b, ...rest } = file.features;
+        const parsed = parseSupportFile(text({ ...file, features: rest }));
+        expect(parsed.features['map.notes']).toEqual({ state: 'yes' });
+        expect(parsed.features['map.follow']).toEqual({ state: 'yes' });
+        for (const state of ['no', 'partial', 'na']) {
+            expect(
+                () => parseSupportFile(withFeature('map.follow', { state, note: 'x' })),
+                state,
+            ).toThrow(/features\.map\.follow/);
+        }
+    });
+
+    it('SUPPORT-24: a partial needs a note in words, and a yes no pack can show needs a "seen"', () => {
+        expect(() => parseSupportFile(withFeature('map.rotate', { state: 'partial' }))).toThrow(
+            /features\.map\.rotate\.note/,
+        );
+        const ok = parseSupportFile(
+            withFeature('map.rotate', { state: 'partial', note: 'Not on bosses' }),
+        );
+        expect(ok.features['map.rotate']?.note).toBe('Not on bosses');
+        expect(() => parseSupportFile(withFeature('map.rotate', { state: 'yes' }))).toThrow(
+            /features\.map\.rotate\.seen/,
+        );
+        /* an id the pack shows needs none: the check fails when the file disagrees */
+        expect(parseSupportFile(withFeature('missions.main', { state: 'yes' })).gameId).toBe(
+            'sample-game',
+        );
+    });
+
+    it('SUPPORT-03: a score leaves na out of both sides', () => {
+        const file = sample();
+        const before = supportScore(file);
+        expect(before.counted).toBe(66);
+        const features = {
+            ...file.features,
+            'map.tilt3d': { state: 'na' },
+            'map.rotate': { state: 'na' },
         };
-        const back = supportFromFile(parseSupportFile(text(odd)));
-        expect(back.panels.timelines).toBe(false);
-        expect(back.panels.ai.chips).toBe(false);
-        expect(back.panels.ai.stateFacts).toBe(true);
-        expect(back.panels.vitals).toEqual(['hp', 'gold']);
-        expect(back.title).toBe('Sample Game');
+        const parsed = parseSupportFile(
+            text({
+                ...file,
+                features,
+                notInGameReasons: { 'map.tilt3d': 'a flat board', 'map.rotate': 'a flat board' },
+            }),
+        );
+        const after = supportScore(parsed);
+        expect(after.notInGame).toBe(2);
+        expect(after.counted).toBe(64);
+        expect(after.yes).toBe(before.yes - 1);
+    });
+
+    it('SUPPORT-23: reads back as the old flags the code check compares (yes and partial are true)', () => {
+        const legacy = GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML));
+        const file = sample();
+        const back = supportFromFile(file);
+        /* the flags the YAML held come back as they were, but for the app's own pan and zoom */
+        expect(back).toEqual({
+            ...legacy,
+            map: { ...legacy.map, pins: { ...legacy.map.pins, customNotes: true } },
+        });
+        const odd = parseSupportFile(
+            text({
+                ...file,
+                features: {
+                    ...file.features,
+                    'missions.timeline': { state: 'na' },
+                    'chat.suggestions': { state: 'no' },
+                    'chat.hints': { state: 'partial', note: 'A few places' },
+                },
+                notInGameReasons: { 'missions.timeline': 'no timed events' },
+            }),
+        );
+        const flags = supportFromFile(odd);
+        expect(flags.panels.timelines).toBe(false);
+        expect(flags.panels.ai.chips).toBe(false);
+        expect(flags.panels.ai.curatedHints).toBe(true);
+        expect(flags.panels.ai.stateFacts).toBe(true);
+        expect(flags.panels.vitals).toEqual(['hp', 'gold']);
+        expect(flags.title).toBe('Sample Game');
+    });
+
+    it('SUPPORT-23: every old flag has an id of the list, and the rest start as no', () => {
+        for (const row of LEGACY_FLAGS) expect(FEATURE_IDS, row.id).toContain(row.id);
+        const file = sample();
+        const fromYaml = LEGACY_FLAGS.filter(r => r.writes !== false).map(r => r.id);
+        const rest = FEATURE_LIST.filter(d => !fromYaml.includes(d.id) && !('appGives' in d));
+        expect(rest.map(d => file.features[d.id]?.state)).toEqual(rest.map(() => 'no'));
     });
 
     it('SUPPORT-01: names the field of a record that is wrong, not just that it is', () => {
@@ -88,32 +192,16 @@ describe('the support record file', () => {
     });
 });
 
-describe('map type and fog of war', () => {
-    it('SUPPORT-04: takes the three map types and fog of war, each in the three words', () => {
-        const file = {
-            ...sample(),
-            mapType: { outline: 'yes', flatColour: 'not_yet', tilt3d: 'not_in_this_game' },
-            fogOfWar: 'not_yet',
-            notInGameReasons: { 'mapType.tilt3d': 'a flat board' },
-        };
-        const parsed = parseSupportFile(text(file));
-        expect(parsed.mapType?.flatColour).toBe('not_yet');
-        expect(parsed.fogOfWar).toBe('not_yet');
-        expect(() => parseSupportFile(text({ ...file, fogOfWar: true }))).toThrow(/fogOfWar/);
-        expect(() =>
-            parseSupportFile(text({ ...file, mapType: { outline: 'yes', flatColour: 'yes' } })),
-        ).toThrow(/mapType\.tilt3d/);
-    });
-
+describe('the map', () => {
     it('SUPPORT-04: a map that tilts in 3D needs a 3D mesh, and not before', () => {
         const base = sample();
         const tilting = {
             ...base,
-            mapType: { outline: 'not_yet', flatColour: 'not_yet', tilt3d: 'yes' },
+            features: { ...base.features, 'map.tilt3d': { state: 'yes' } },
         };
         const flat = parseSupportFile(text(tilting));
         expect(checkSupportFileExtras(flat)).toEqual([
-            'mapType.tilt3d is "yes" but map.geometry is "vector_surfaces", not "3d_mesh"',
+            'map.tilt3d is "yes" but map.geometry is "vector_surfaces", not "3d_mesh"',
         ]);
         const mesh = parseSupportFile(
             text({ ...tilting, map: { ...base.map, geometry: '3d_mesh' } }),

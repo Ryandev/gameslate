@@ -1,26 +1,25 @@
 import { z } from 'zod';
-import { GameSupportSchema, type GameSupport } from './game-support.js';
-import { FEATURE_VALUES, featureEntries } from './support-features.js';
-import { supportShape, SupportVerificationSchema } from './support-shape.js';
+import { type GameSupport } from './game-support.js';
+import { FEATURE_LIST, featureEntries, type FeatureValue } from './support-features.js';
+import {
+    featureProblems,
+    FeaturesSchema,
+    withAppGiven,
+    type Features,
+} from './support-features-schema.js';
+import { flagsFromStates, statesFromFlags } from './support-legacy.js';
+import { supportFacts, SupportVerificationSchema } from './support-shape.js';
 import { NAME_MAX_CHARS, REASON_MAX_CHARS, textField } from './support-text.js';
 
+export { FeatureSchema, MIN_REASON_WORDS, type Feature } from './support-features-schema.js';
+
 /*
- * A game's support record as `plugin/<game>/support.json` (docs/specs/game-support.md): the same
- * facts the README's YAML held, each feature in three words instead of two, and the fields the
- * YAML had no place for. The code check still compares the record with the built code through
- * `supportFromFile`, which turns it back into the shape `checkSupportAgainstCode` reads.
+ * A game's support record as `plugin/<game>/support.json` (docs/specs/game-support.md): what the
+ * README's YAML held, except that each feature is its own entry in `features` (SUPPORT-22), and
+ * the fields the YAML had no place for. The code check still compares the record with the built
+ * code through `supportFromFile`, which turns the features back into the flags
+ * `checkSupportAgainstCode` reads (support-legacy.ts).
  */
-
-/** yes: the game has it; partial: half of it; not_yet: it could and doesn't; not_in_this_game: it
- * makes no sense here (a puzzle game's map), so a score leaves it out instead of marking the game
- * down, and the record says why (`notInGameReasons`). */
-export const FeatureSchema = z.enum(FEATURE_VALUES);
-export type Feature = z.infer<typeof FeatureSchema>;
-
-/** Words a reason for `not_in_this_game` must have at least: "the board is flat", not "n/a". */
-export const MIN_REASON_WORDS = 2;
-
-const wordCount = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
 
 /* a day that exists: 2026-02-30 is refused, not rolled over to March */
 const realDay = (text: string): boolean => {
@@ -186,49 +185,33 @@ const PicturesSchema = z.array(
     z.never({ message: 'must stay empty: no picture of a game is committed' }),
 );
 
-export const SupportFileSchema = supportShape(FeatureSchema)
-    .extend({
-        /** what to call the game on a page (Ship of Harkinian, not Ocarina of Time) */
-        displayName: textField(NAME_MAX_CHARS).optional(),
-        links: z.array(SupportLinkSchema).default([]),
-        /* absent: not recorded yet, never read as "no" */
-        mapType: z
-            .object({ outline: FeatureSchema, flatColour: FeatureSchema, tilt3d: FeatureSchema })
-            .optional(),
-        fogOfWar: FeatureSchema.optional(),
-        tested: TestedSchema.optional(),
-        pictures: PicturesSchema.default([]),
-        /** why each `not_in_this_game` is so, by the feature's path (`map.controls.tilt3d`) */
-        notInGameReasons: z.record(z.string(), textField(REASON_MAX_CHARS)).default({}),
-        /** absent: nobody has played it through, and the stars stop at 4.5 */
-        playthrough: PlaythroughSchema.optional(),
-    })
-    .strict()
+const record = () => {
+    const facts = supportFacts();
+    return z
+        .object({
+            ...facts,
+            /** what to call the game on a page (Ship of Harkinian, not Ocarina of Time) */
+            displayName: textField(NAME_MAX_CHARS).optional(),
+            links: z.array(SupportLinkSchema).default([]),
+            /** every feature of the list, by id (support-features.ts) */
+            features: FeaturesSchema,
+            tested: TestedSchema.optional(),
+            pictures: PicturesSchema.default([]),
+            /** why each `na` is so, by the feature's id */
+            notInGameReasons: z.record(z.string(), textField(REASON_MAX_CHARS)).default({}),
+            /** absent: nobody has played it through, and the stars stop at 4.5 */
+            playthrough: PlaythroughSchema.optional(),
+        })
+        .strict();
+};
+
+export const SupportFileSchema = record()
     .superRefine((file, ctx) => {
-        const notInGame = new Set(
-            featureEntries(file)
-                .filter(e => e.value === 'not_in_this_game')
-                .map(e => e.path),
-        );
-        for (const path of notInGame) {
-            if (wordCount(file.notInGameReasons[path] ?? '') < MIN_REASON_WORDS) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['notInGameReasons'],
-                    message: `${path} is not_in_this_game and needs a reason of at least ${MIN_REASON_WORDS} words`,
-                });
-            }
+        for (const [path, message] of featureProblems(file.features, file.notInGameReasons)) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
         }
-        for (const path of Object.keys(file.notInGameReasons)) {
-            if (!notInGame.has(path)) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['notInGameReasons'],
-                    message: `${path} has a reason but is not marked not_in_this_game`,
-                });
-            }
-        }
-    });
+    })
+    .transform(file => ({ ...file, features: withAppGiven(file.features) }));
 export type SupportFile = z.infer<typeof SupportFileSchema>;
 
 /** Reads a `support.json`'s text, naming every field that is wrong. */
@@ -253,63 +236,73 @@ export function parseSupportFile(text: string): SupportFile {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/* every flag inside a subtree changed, the rest (enum words, lists of ids) kept: the schema parse
- * after it is what says the result is whole */
-function mapFlags(
-    node: unknown,
-    isFlag: (v: unknown) => boolean,
-    change: (v: unknown) => unknown,
-): unknown {
-    if (isFlag(node)) return change(node);
-    if (!isRecord(node)) return node;
-    return Object.fromEntries(
-        Object.entries(node).map(([k, v]) => [k, mapFlags(v, isFlag, change)]),
-    );
-}
+/** What a moved `yes` says where the pack cannot show it. */
+const MOVED_SEEN = "moved from the README's YAML, not looked at again";
 
-const isBoolean = (v: unknown): boolean => typeof v === 'boolean';
-
-/* the file's features turned into booleans, found by path: the record has plain words of its own
- * (`map.status: 'partial'`) that no value test can tell from a feature */
-function featuresToBooleans(file: SupportFile): { map: unknown; panels: unknown } {
-    const paths = new Set(featureEntries(file).map(e => e.path));
-    const walk = (node: unknown, path: string): unknown => {
-        if (paths.has(path)) return node === 'yes';
-        if (!isRecord(node)) return node;
-        return Object.fromEntries(
-            Object.entries(node).map(([k, v]) => [k, walk(v, path === '' ? k : `${path}.${k}`)]),
-        );
-    };
-    return { map: walk(file.map, 'map'), panels: walk(file.panels, 'panels') };
-}
-
-/** The README YAML's shape as a record: true is yes, false is not_yet (it can't know "not in this game"). */
+/** The README YAML as a record: each flag's id is `yes` (true) or `no` (false), with a `seen` where
+ * the pack cannot show it; every other id starts as `no`. */
 export function fileFromSupport(support: GameSupport): SupportFile {
-    const asFeature = (v: unknown) => (v === true ? 'yes' : 'not_yet');
+    const states = statesFromFlags(support);
+    const features: Features = Object.fromEntries(
+        FEATURE_LIST.map(def => {
+            const state: FeatureValue = 'appGives' in def ? 'yes' : (states.get(def.id) ?? 'no');
+            const seen = state === 'yes' && !def.readFromPack && !('appGives' in def);
+            return [def.id, { state, ...(seen ? { seen: MOVED_SEEN } : {}) }];
+        }),
+    );
     return SupportFileSchema.parse({
-        ...support,
-        map: mapFlags(support.map, isBoolean, asFeature),
-        panels: mapFlags(support.panels, isBoolean, asFeature),
+        gameId: support.gameId,
+        title: support.title,
+        builds: support.builds,
+        map: {
+            status: support.map.status,
+            assetSource: support.map.assetSource,
+            geometry: support.map.geometry,
+            layers: support.map.layers,
+            actors: support.map.actors,
+        },
+        vitals: support.panels.vitals,
+        icons: support.panels.inventory.icons,
+        reference: support.panels.reference,
+        features,
     });
 }
 
-/** What the code check compares: a feature is true when the record says yes, false otherwise. */
+/** What the code check compares: the flags the features stand for, true where the game has it
+ * (a `yes` or a `partial`: the pack has what the record says it half has). */
 export function supportFromFile(file: SupportFile): GameSupport {
-    return GameSupportSchema.parse({ ...file, ...featuresToBooleans(file) });
+    const states = new Map<string, FeatureValue>(
+        Object.entries(file.features).map(([id, entry]) => [id, entry.state]),
+    );
+    const flags = flagsFromStates(states);
+    return {
+        gameId: file.gameId,
+        title: file.title,
+        builds: file.builds,
+        map: { ...file.map, ...flags.map },
+        panels: {
+            vitals: file.vitals,
+            inventory: { ...flags.panels.inventory, icons: file.icons },
+            missions: flags.panels.missions,
+            reference: file.reference,
+            timelines: flags.panels.timelines,
+            ai: flags.panels.ai,
+        },
+    };
 }
 
-/** How much a game supports: yes over everything that counts. `not_in_this_game` is left out of
- * both sides, so a puzzle game with no map isn't marked down for having none. */
+/** How much a game supports: yes over everything that counts. `na` is left out of both sides, so
+ * a puzzle game with no map isn't marked down for having none. */
 export function supportScore(file: SupportFile): {
     yes: number;
     counted: number;
     notInGame: number;
 } {
-    const features: Feature[] = featureEntries(file).map(e => e.value);
-    const notInGame = features.filter(f => f === 'not_in_this_game').length;
+    const states = featureEntries(file).map(e => e.state);
+    const notInGame = states.filter(f => f === 'na').length;
     return {
-        yes: features.filter(f => f === 'yes').length,
-        counted: features.length - notInGame,
+        yes: states.filter(f => f === 'yes').length,
+        counted: states.length - notInGame,
         notInGame,
     };
 }
@@ -322,9 +315,10 @@ export function checkSupportFileExtras(file: SupportFile, today?: string): strin
             `playthrough.date ${file.playthrough.date} is in the future (today is ${today})`,
         );
     }
-    if (file.mapType?.tilt3d === 'yes' && file.map.geometry !== '3d_mesh') {
+    const tilt = file.features['map.tilt3d']?.state;
+    if ((tilt === 'yes' || tilt === 'partial') && file.map.geometry !== '3d_mesh') {
         problems.push(
-            `mapType.tilt3d is "yes" but map.geometry is "${file.map.geometry}", not "3d_mesh"`,
+            `map.tilt3d is "${tilt}" but map.geometry is "${file.map.geometry}", not "3d_mesh"`,
         );
     }
     return problems;

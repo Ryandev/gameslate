@@ -40,8 +40,8 @@ const withText = (nasty: string): SupportFile => {
                     testedBy: 'human',
                 },
             ],
-            map: { ...base.map, controls: { ...base.map.controls, tilt3d: 'not_in_this_game' } },
-            notInGameReasons: { 'map.controls.tilt3d': nasty.length < 2 ? 'a b' : `a b ${nasty}` },
+            features: { ...base.features, 'map.rotate': { state: 'na' } },
+            notInGameReasons: { 'map.rotate': nasty.length < 2 ? 'a b' : `a b ${nasty}` },
         }),
     );
 };
@@ -104,8 +104,8 @@ describe('SUPPORT-18: the block markers are refused in any text field', () => {
             /version/,
         );
         expect(bad({ tested: [{ ...row, version: '1', runsIn: marker }] })).toThrow(/runsIn/);
-        const na = { ...base.map, controls: { ...base.map.controls, tilt3d: 'not_in_this_game' } };
-        expect(bad({ map: na, notInGameReasons: { 'map.controls.tilt3d': marker } })).toThrow(
+        const na = { ...base.features, 'map.rotate': { state: 'na' } };
+        expect(bad({ features: na, notInGameReasons: { 'map.rotate': marker } })).toThrow(
             /notInGameReasons/,
         );
     });
@@ -122,11 +122,11 @@ describe('SUPPORT-19: every text field has a length cap', () => {
         const row = { system: 'linux', how: 'live_played', testedBy: 'human' };
         expect(bad({ tested: [{ ...row, version: long, runsIn: 'x' }] })).toThrow(/version/);
         expect(bad({ tested: [{ ...row, version: 'x', runsIn: long }] })).toThrow(/runsIn/);
-        expect(bad({ panels: { ...base.panels, vitals: [long] } })).toThrow(/vitals/);
-        const na = { ...base.map, controls: { ...base.map.controls, tilt3d: 'not_in_this_game' } };
+        expect(bad({ vitals: [long] })).toThrow(/vitals/);
+        const na = { ...base.features, 'map.rotate': { state: 'na' } };
         const reason = (n: number) => ({
-            map: na,
-            notInGameReasons: { 'map.controls.tilt3d': `a b ${'x'.repeat(n - 4)}` },
+            features: na,
+            notInGameReasons: { 'map.rotate': `a b ${'x'.repeat(n - 4)}` },
         });
         expect(parseSupportFile(text({ ...base, ...reason(REASON_MAX_CHARS) })).gameId).toBe(
             base.gameId,

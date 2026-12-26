@@ -14,53 +14,213 @@
     "assetSource": "local_files",
     "geometry": "none",
     "layers": "none",
-    "controls": {
-      "panZoom": "not_yet",
-      "rotate2d": "not_yet",
-      "tilt3d": "not_yet"
-    },
-    "player": {
-      "position": "not_yet",
-      "heading": "not_yet",
-      "roomOrFloor": "not_yet"
-    },
     "actors": {
       "enemies": "none",
       "npcs": "none",
       "rivalsOrPlayers": "none"
-    },
-    "pins": {
-      "exits": "not_yet",
-      "collectiblesOrItems": "not_yet",
-      "objectives": "not_yet",
-      "pointsOfInterest": "not_yet",
-      "autoHideCollected": "not_yet",
-      "customNotes": "not_yet",
-      "wayfinding": "not_yet"
     }
   },
-  "panels": {
-    "vitals": ["health"],
-    "inventory": {
-      "items": "none",
-      "equipment": "not_yet",
-      "counters": "yes",
-      "icons": "rom"
+  "vitals": ["health"],
+  "icons": "rom",
+  "reference": [],
+  "features": {
+    "map.render": {
+      "state": "no"
     },
-    "missions": {
-      "main": "not_yet",
-      "side": "not_yet",
-      "collectibles": "not_yet"
+    "map.outline": {
+      "state": "no"
     },
-    "reference": [],
-    "timelines": "not_yet",
-    "ai": {
-      "stateFacts": "yes",
-      "chips": "not_yet",
-      "curatedHints": "not_yet",
-      "wayfindNudges": "not_yet"
+    "map.hybrid": {
+      "state": "no"
+    },
+    "map.tilt3d": {
+      "state": "no"
+    },
+    "map.rotate": {
+      "state": "no"
+    },
+    "map.heightShading": {
+      "state": "no"
+    },
+    "map.floors": {
+      "state": "no"
+    },
+    "map.floorNames": {
+      "state": "no"
+    },
+    "map.floorsBelow": {
+      "state": "no"
+    },
+    "map.wholeMap": {
+      "state": "no"
+    },
+    "map.everyArea": {
+      "state": "no"
+    },
+    "map.playerPosition": {
+      "state": "no"
+    },
+    "map.playerHeading": {
+      "state": "no"
+    },
+    "map.follow": {
+      "state": "yes"
+    },
+    "map.fogOfWar": {
+      "state": "no"
+    },
+    "map.secretAreasHidden": {
+      "state": "no"
+    },
+    "map.enemies": {
+      "state": "no"
+    },
+    "map.enemyPictures": {
+      "state": "no"
+    },
+    "map.enemyHealthBars": {
+      "state": "no"
+    },
+    "map.enemyTips": {
+      "state": "no"
+    },
+    "map.bosses": {
+      "state": "no"
+    },
+    "map.bossTips": {
+      "state": "no"
+    },
+    "map.people": {
+      "state": "no"
+    },
+    "map.rivals": {
+      "state": "no"
+    },
+    "map.items": {
+      "state": "no"
+    },
+    "map.exits": {
+      "state": "no"
+    },
+    "map.stairLinks": {
+      "state": "no"
+    },
+    "map.pointsOfInterest": {
+      "state": "no"
+    },
+    "map.clearsFound": {
+      "state": "no"
+    },
+    "map.nextMarked": {
+      "state": "no"
+    },
+    "map.routes": {
+      "state": "no"
+    },
+    "map.notes": {
+      "state": "yes"
+    },
+    "items.carried": {
+      "state": "no"
+    },
+    "items.equipment": {
+      "state": "no"
+    },
+    "items.counts": {
+      "state": "no"
+    },
+    "items.vitals": {
+      "state": "no"
+    },
+    "items.level": {
+      "state": "no"
+    },
+    "items.gamePictures": {
+      "state": "no"
+    },
+    "items.details": {
+      "state": "no"
+    },
+    "items.whereToFind": {
+      "state": "no"
+    },
+    "items.showOnMap": {
+      "state": "no"
+    },
+    "missions.main": {
+      "state": "no"
+    },
+    "missions.walkthrough": {
+      "state": "no"
+    },
+    "missions.side": {
+      "state": "no"
+    },
+    "missions.optionalBosses": {
+      "state": "no"
+    },
+    "missions.requirements": {
+      "state": "no"
+    },
+    "missions.collectibles": {
+      "state": "no"
+    },
+    "missions.showOnMap": {
+      "state": "no"
+    },
+    "missions.timeline": {
+      "state": "no"
+    },
+    "ref.controls": {
+      "state": "no"
+    },
+    "ref.controllerPicture": {
+      "state": "no"
+    },
+    "ref.onScreen": {
+      "state": "no"
+    },
+    "ref.howToPlay": {
+      "state": "no"
+    },
+    "ref.moves": {
+      "state": "no"
+    },
+    "ref.moveButtons": {
+      "state": "no"
+    },
+    "ref.enemies": {
+      "state": "no"
+    },
+    "ref.enemyPictures": {
+      "state": "no"
+    },
+    "ref.enemyWeaknesses": {
+      "state": "no"
+    },
+    "ref.enemyFilters": {
+      "state": "no"
+    },
+    "ref.storySoFar": {
+      "state": "no"
+    },
+    "ref.backstory": {
+      "state": "no"
+    },
+    "ref.people": {
+      "state": "no"
+    },
+    "ref.fillsInAsYouPlay": {
+      "state": "no"
+    },
+    "chat.knowsYourGame": {
+      "state": "no"
+    },
+    "chat.suggestions": {
+      "state": "no"
+    },
+    "chat.hints": {
+      "state": "no"
     }
-  },
-  "links": [],
-  "pictures": []
+  }
 }

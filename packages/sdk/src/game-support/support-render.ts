@@ -1,7 +1,12 @@
 import { guard } from '../guard.js';
 import { renderSupportTable } from './game-support.js';
 import { supportFromFile, type SupportFile } from './support-file.js';
-import { supportStars, supportStarsText } from './support-stars.js';
+import {
+    supportGroupCount,
+    supportGroups,
+    supportStars,
+    supportStarsText,
+} from './support-stars.js';
 import { GAME_SUPPORT_END, GAME_SUPPORT_START, markdownText } from './support-text.js';
 
 /*
@@ -42,7 +47,9 @@ function linkLines(file: SupportFile): string[] {
 
 function starsLines(file: SupportFile, today?: string): string[] {
     const stars = supportStars(file, today);
-    const lines = ['', `**${supportStarsText(stars)}**`];
+    /* the stars and the count of each group; the list of what is missing is the popup's */
+    const counts = supportGroups(file).map(supportGroupCount).join(', ');
+    const lines = ['', `**${supportStarsText({ ...stars, missing: [] })}**`, '', counts];
     if (stars.notInGame.length > 0) {
         const list = stars.notInGame.map(n => `${n.name} (${markdownText(n.reason)})`).join('; ');
         lines.push('', `Not in this game: ${list}`);

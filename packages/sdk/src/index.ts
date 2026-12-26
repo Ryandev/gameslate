@@ -54,6 +54,8 @@ export * from './mono.js';
 export * from './unity-place.js';
 export * from './n64-address.js';
 export * from './game-support/game-support.js';
+export * from './game-support/support-features.js';
+export * from './game-support/support-features-schema.js';
 export * from './game-support/support-file.js';
 export * from './game-support/support-render.js';
 export * from './game-support/support-stars.js';

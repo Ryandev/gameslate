@@ -112,13 +112,28 @@ describe('a game read from its support.json', () => {
         const file = sampleFile();
         const lying = {
             ...file,
-            panels: { ...file.panels, missions: { ...file.panels.missions, side: 'yes' as const } },
+            features: { ...file.features, 'missions.side': { state: 'yes' as const } },
         };
         const { problems } = verify(fileFolder(lying));
         expect(problems).toEqual([
             expect.stringMatching(
                 /support\.json: panels\.missions\.side \(true\) disagrees with side missions/,
             ),
+        ]);
+    });
+
+    it('SUPPORT-24: a partial feature the pack has passes the check, and one it does not have fails', () => {
+        const file = sampleFile();
+        const partial = (id: string, state: 'partial' | 'no') => ({
+            ...file,
+            features: { ...file.features, [id]: { state, note: 'On a few pages' } },
+        });
+        /* the pack has chips: "partial" says some of it is there, so the flag is true */
+        expect(verify(fileFolder(partial('chat.suggestions', 'partial')), true).problems).toEqual(
+            [],
+        );
+        expect(verify(fileFolder(partial('chat.suggestions', 'no'))).problems).toEqual([
+            expect.stringMatching(/panels\.ai\.chips \(false\) != catalogue\.chips \(true\)/),
         ]);
     });
 

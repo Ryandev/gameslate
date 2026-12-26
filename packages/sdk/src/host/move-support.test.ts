@@ -28,19 +28,23 @@ function plugin(files: Record<string, string>): string {
 const read = (dir: string, name: string): string => fs.readFileSync(path.join(dir, name), 'utf8');
 
 describe('moving a README’s YAML into support.json', () => {
-    it('SUPPORT-09: writes the file from the YAML: true is yes, false is not_yet, the rest as it was', () => {
+    it('SUPPORT-09: writes the file from the YAML: true is yes, false is no, and every other id no', () => {
         const dir = plugin({ 'plugin/sample-game/README.md': SAMPLE_README });
         const result = moveSupportToFiles({ gamesDir: path.join(dir, 'plugin') });
         expect(result.problems).toEqual([]);
         expect(result.moved).toEqual(['sample-game']);
         const file = parseSupportFile(read(dir, 'plugin/sample-game/support.json'));
-        expect(file.map.controls).toEqual({ panZoom: 'yes', rotate2d: 'yes', tilt3d: 'not_yet' });
+        expect(file.features['map.rotate']?.state).toBe('yes');
+        expect(file.features['map.tilt3d']?.state).toBe('no');
+        /* an id the YAML has no flag for starts as no, and what the app gives is yes */
+        expect(file.features['map.hybrid']).toEqual({ state: 'no' });
+        expect(file.features['map.notes']).toEqual({ state: 'yes' });
+        /* a yes no pack can show says where it came from */
+        expect(file.features['map.rotate']?.seen).toMatch(/README's YAML/);
         expect(file.pictures).toEqual([]);
         expect(file.links).toEqual([]);
         /* nothing it can't know is made up */
         expect(file.tested).toBeUndefined();
-        expect(file.mapType).toBeUndefined();
-        expect(file.fogOfWar).toBeUndefined();
         expect(supportFromFile(file)).toEqual(
             GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML)),
         );

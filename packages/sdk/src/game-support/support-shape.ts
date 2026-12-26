@@ -30,32 +30,62 @@ export const SupportBuildSchema = z.object({
     verification: SupportVerificationSchema,
 });
 
-export function supportShape<Flag extends z.ZodTypeAny>(flag: Flag) {
-    return z.object({
-        gameId: z
+/* what a game's record says besides its features: what the map is made of and what it lists */
+const mapFacts = () =>
+    z.object({
+        status: z.enum(['done', 'partial', 'puzzle_panel', 'open']),
+        assetSource: z.enum(['local_rom', 'local_files', 'registry', 'none']),
+        geometry: z.enum([
+            '3d_mesh',
+            'textured_2d',
+            'vector_surfaces',
+            'vector_walls',
+            'route_lanes',
+            'none',
+        ]),
+        layers: z.enum(['multi_floor', 'per_room', 'mode_switched', 'single', 'none']),
+        actors: z.object({
+            enemies: z.enum(['tokens', 'dots', 'none']),
+            npcs: z.enum(['tokens', 'dots', 'none']),
+            rivalsOrPlayers: z.enum(['dots', 'none']),
+        }),
+    });
+
+/** extracted_hd: a port's HD pack; rom: decoded from the game's own files (a cartridge ROM's HUD
+ * and menu pictures); glyphs: drawn by the app; none */
+const ICONS = z.enum(['extracted_hd', 'rom', 'glyphs', 'none']);
+
+/** The facts every record has, features aside: `gameId`, `title`, `builds`, the map's make and
+ * the lists (`vitals`, `reference`) and the icons. Shared by the README YAML and `support.json`. */
+export function supportFacts() {
+    const [gameId, title] = [
+        z
             .string()
             .refine(isSafeGameId, 'must be a plain folder name: no /, \\ or .., no leading dot'),
-        title: textField(NAME_MAX_CHARS),
+        textField(NAME_MAX_CHARS),
+    ];
+    return {
+        gameId,
+        title,
         builds: z.array(SupportBuildSchema).min(1),
-        map: z.object({
-            status: z.enum(['done', 'partial', 'puzzle_panel', 'open']),
-            assetSource: z.enum(['local_rom', 'local_files', 'registry', 'none']),
-            geometry: z.enum([
-                '3d_mesh',
-                'textured_2d',
-                'vector_surfaces',
-                'vector_walls',
-                'route_lanes',
-                'none',
-            ]),
-            layers: z.enum(['multi_floor', 'per_room', 'mode_switched', 'single', 'none']),
+        map: mapFacts(),
+        vitals: z.array(textField(NAME_MAX_CHARS)),
+        icons: ICONS,
+        reference: z.array(textField(NAME_MAX_CHARS)),
+    };
+}
+
+/** The README YAML's shape, with the type of each feature flag left to the caller (the YAML's
+ * is a plain true or false): the old flags, which the code check compares with the built code. */
+export function supportShape<Flag extends z.ZodTypeAny>(flag: Flag) {
+    const facts = supportFacts();
+    return z.object({
+        gameId: facts.gameId,
+        title: facts.title,
+        builds: facts.builds,
+        map: mapFacts().extend({
             controls: z.object({ panZoom: flag, rotate2d: flag, tilt3d: flag }),
             player: z.object({ position: flag, heading: flag, roomOrFloor: flag }),
-            actors: z.object({
-                enemies: z.enum(['tokens', 'dots', 'none']),
-                npcs: z.enum(['tokens', 'dots', 'none']),
-                rivalsOrPlayers: z.enum(['dots', 'none']),
-            }),
             pins: z.object({
                 exits: flag,
                 collectiblesOrItems: flag,
@@ -69,17 +99,15 @@ export function supportShape<Flag extends z.ZodTypeAny>(flag: Flag) {
             }),
         }),
         panels: z.object({
-            vitals: z.array(textField(NAME_MAX_CHARS)),
+            vitals: facts.vitals,
             inventory: z.object({
                 items: z.enum(['full', 'partial', 'none']),
                 equipment: flag,
                 counters: flag,
-                /** extracted_hd: a port's HD pack; rom: decoded from the game's own files (a
-                 * cartridge ROM's HUD and menu pictures); glyphs: drawn by the app; none */
-                icons: z.enum(['extracted_hd', 'rom', 'glyphs', 'none']),
+                icons: facts.icons,
             }),
             missions: z.object({ main: flag, side: flag, collectibles: flag }),
-            reference: z.array(textField(NAME_MAX_CHARS)),
+            reference: facts.reference,
             timelines: flag,
             ai: z.object({
                 stateFacts: flag,

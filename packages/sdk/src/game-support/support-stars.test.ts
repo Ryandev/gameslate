@@ -1,95 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { GameSupportSchema } from './game-support.js';
-import {
-    checkSupportFileExtras,
-    fileFromSupport,
-    parseSupportFile,
-    type SupportFile,
-} from './support-file.js';
+import { type FeatureValue } from './support-features.js';
+import { checkSupportFileExtras } from './support-file.js';
 import {
     GROUP_WEIGHT_PERCENT,
     STAR_CUTOFFS_PERCENT,
     starsForPercent,
+    supportEntryText,
+    supportGroupCount,
+    supportGroups,
     supportStars,
     supportStarsText,
 } from './support-stars.js';
 import { renderGameSupportBlock } from './support-render.js';
-import { SAMPLE_YAML } from './testing/sample-game.js';
-import { parseSupportYaml } from './yaml.js';
+import { allIn, idsOf, withFeatures } from './testing/sample-file.js';
 
-type Value = 'yes' | 'partial' | 'not_yet' | 'not_in_this_game';
-
-const sample = (): SupportFile =>
-    fileFromSupport(GameSupportSchema.parse(parseSupportYaml(SAMPLE_YAML)));
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-    typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/* a copy of the record with each named feature set, read back through the schema */
-function withFeatures(changes: Record<string, Value>, extra: Record<string, unknown> = {}) {
-    const copy: unknown = JSON.parse(JSON.stringify(sample()));
-    guardRecord(copy);
-    for (const [path, value] of Object.entries(changes)) {
-        const keys = path.split('.');
-        const last = keys.pop() ?? '';
-        let node: unknown = copy;
-        for (const key of keys) {
-            guardRecord(node);
-            if (!isRecord(node[key])) node[key] = {};
-            node = node[key];
-        }
-        guardRecord(node);
-        node[last] = value;
-    }
-    return parseSupportFile(JSON.stringify({ ...copy, ...extra }));
-}
-
-function guardRecord(v: unknown): asserts v is Record<string, unknown> {
-    if (!isRecord(v)) throw new Error('not a record');
-}
-
+type Value = FeatureValue;
+const all = allIn;
+/* what the app gives every game cannot be marked down */
 const GROUP_PATHS = {
-    map: [
-        'map.controls.panZoom',
-        'map.controls.rotate2d',
-        'map.controls.tilt3d',
-        'map.player.position',
-        'map.player.heading',
-        'map.player.roomOrFloor',
-        'map.pins.exits',
-        'map.pins.collectiblesOrItems',
-        'map.pins.objectives',
-        'map.pins.pointsOfInterest',
-        'map.pins.autoHideCollected',
-        'map.pins.customNotes',
-        'map.pins.wayfinding',
-    ],
-    items: ['panels.inventory.equipment', 'panels.inventory.counters'],
-    missions: [
-        'panels.missions.main',
-        'panels.missions.side',
-        'panels.missions.collectibles',
-        'panels.timelines',
-    ],
-    chat: [
-        'panels.ai.stateFacts',
-        'panels.ai.chips',
-        'panels.ai.curatedHints',
-        'panels.ai.wayfindNudges',
-    ],
-} as const;
-
-const all = (value: Value): Record<string, Value> => {
-    const out: Record<string, Value> = {};
-    for (const paths of Object.values(GROUP_PATHS)) for (const p of paths) out[p] = value;
-    return out;
+    map: idsOf('map').filter(id => id !== 'map.follow' && id !== 'map.notes'),
+    chat: idsOf('chat'),
 };
 
-/* every feature yes, the inventory's item list full and a reference section present */
+/* every feature yes: the schema fills the rest in */
 const perfect = (extra: Record<string, unknown> = {}) => withFeatures(all('yes'), extra);
 
 describe('the stars: the score', () => {
-    it('SUPPORT-11: yes is 1, partial a half, not_yet 0, and the weights are 50/15/15/15/5', () => {
+    it('SUPPORT-11: yes is 1, partial a half, no 0, and the weights are 50/15/15/15/5', () => {
         expect(GROUP_WEIGHT_PERCENT).toEqual({
             map: 50,
             items: 15,
@@ -98,23 +35,20 @@ describe('the stars: the score', () => {
             chat: 5,
         });
         expect(supportStars(perfect()).percent).toBe(100);
-        /* the map alone at half: 25 of the 100 points, the other four groups whole */
+        /* the map at half but for what the app gives (2 of 32): the other four groups whole */
         const halfMap = withFeatures({
             ...all('yes'),
             ...Object.fromEntries(GROUP_PATHS.map.map(p => [p, 'partial' as const])),
         });
-        expect(supportStars(halfMap).percent).toBe(75);
+        expect(supportStars(halfMap).percent).toBeCloseTo(50 + 50 * (17 / 32), 9);
         const noChat = withFeatures({
             ...all('yes'),
-            ...Object.fromEntries(GROUP_PATHS.chat.map(p => [p, 'not_yet' as const])),
+            ...Object.fromEntries(GROUP_PATHS.chat.map(p => [p, 'no' as const])),
         });
         expect(supportStars(noChat).percent).toBe(95);
-        /* a partial counts half: Items has three features (the item list, equipment, counters) */
-        const items = withFeatures({
-            ...all('yes'),
-            'panels.inventory.counters': 'partial',
-        });
-        expect(supportStars(items).percent).toBeCloseTo(100 - 15 * (0.5 / 3), 9);
+        /* a partial counts half: Items has nine features */
+        const items = withFeatures({ ...all('yes'), 'items.counts': 'partial' });
+        expect(supportStars(items).percent).toBeCloseTo(100 - 15 * (0.5 / 9), 9);
     });
 
     it('SUPPORT-11: a group that is all not_in_this_game drops out and the rest are scaled up', () => {
@@ -125,7 +59,7 @@ describe('the stars: the score', () => {
             Object.fromEntries(
                 [...Object.keys(all('yes'))].map(p => [
                     p,
-                    GROUP_PATHS.chat.some(c => c === p) ? 'not_in_this_game' : 'yes',
+                    GROUP_PATHS.chat.some(c => c === p) ? 'na' : 'yes',
                 ]),
             ),
             { notInGameReasons: reasons },
@@ -137,16 +71,16 @@ describe('the stars: the score', () => {
                 Object.keys(all('yes')).map(p => [
                     p,
                     GROUP_PATHS.chat.some(c => c === p)
-                        ? 'not_in_this_game'
+                        ? 'na'
                         : GROUP_PATHS.map.some(m => m === p)
-                          ? 'not_yet'
+                          ? 'no'
                           : 'yes',
                 ]),
             ),
             { notInGameReasons: reasons },
         );
-        /* 45 of the 95 left is 100 - 50/95 */
-        expect(supportStars(half).percent).toBeCloseTo((45 / 95) * 100, 9);
+        /* the map holds only what the app gives (2 of 32): 3.125 + 45 of the 95 left */
+        expect(supportStars(half).percent).toBeCloseTo(((3.125 + 45) / 95) * 100, 9);
     });
 });
 
@@ -182,10 +116,10 @@ describe('the stars: the cut-offs', () => {
     });
 
     it('SUPPORT-12: a whole record lands on the cut-off its score is at', () => {
-        /* nothing yes but the item list and the reference: Items 1/3 of 15, Ref 15 */
-        const low = supportStars(withFeatures(all('not_yet')));
-        expect(low.percent).toBeCloseTo(20, 9);
-        expect(low.stars).toBe(1);
+        /* nothing yes but what the app gives every game: 2 of the Map's 32 */
+        const low = supportStars(withFeatures(all('no')));
+        expect(low.percent).toBeCloseTo((50 * 2) / 32, 9);
+        expect(low.stars).toBe(0.5);
         expect(supportStars(perfect()).stars).toBe(4.5);
     });
 });
@@ -206,10 +140,12 @@ describe('the stars: the playthrough limit', () => {
         const early = supportStars(future, '2026-12-26');
         expect(early.stars).toBe(4.5);
         expect(early.needsPlaythrough).toBe(true);
-        expect(checkSupportFileExtras(future, '2026-12-26')).toEqual([
+        const dated = (today: string) =>
+            checkSupportFileExtras(future, today).filter(p => p.startsWith('playthrough'));
+        expect(dated('2026-12-26')).toEqual([
             'playthrough.date 2026-12-30 is in the future (today is 2026-12-26)',
         ]);
-        expect(checkSupportFileExtras(future, '2026-12-30')).toEqual([]);
+        expect(dated('2026-12-30')).toEqual([]);
     });
 
     it('SUPPORT-13: a playthrough is not dated before 2020-01-01', () => {
@@ -225,47 +161,47 @@ describe('the stars: the playthrough limit', () => {
 });
 
 describe('not in this game', () => {
-    const naChanges: Record<string, Value> = { 'map.controls.tilt3d': 'not_in_this_game' };
+    const naChanges: Record<string, Value> = { 'map.tilt3d': 'na' };
 
     it('SUPPORT-14: a not_in_this_game with no reason is refused, naming it', () => {
-        expect(() => withFeatures(naChanges)).toThrow(/notInGameReasons.*map\.controls\.tilt3d/);
+        expect(() => withFeatures(naChanges)).toThrow(/notInGameReasons.*map\.tilt3d/);
+        expect(() => withFeatures(naChanges, { notInGameReasons: { 'map.tilt3d': '  ' } })).toThrow(
+            /map\.tilt3d/,
+        );
         expect(() =>
-            withFeatures(naChanges, { notInGameReasons: { 'map.controls.tilt3d': '  ' } }),
-        ).toThrow(/map\.controls\.tilt3d/);
-        expect(() =>
-            withFeatures(naChanges, { notInGameReasons: { 'map.controls.tilt3d': 'flat' } }),
-        ).toThrow(/map\.controls\.tilt3d/);
+            withFeatures(naChanges, { notInGameReasons: { 'map.tilt3d': 'flat' } }),
+        ).toThrow(/map\.tilt3d/);
     });
 
     it('SUPPORT-14: a reason for a feature that is not not_in_this_game is refused', () => {
         expect(() =>
-            withFeatures({}, { notInGameReasons: { 'map.controls.panZoom': 'no need for this' } }),
-        ).toThrow(/map\.controls\.panZoom/);
+            withFeatures({}, { notInGameReasons: { 'map.rotate': 'no need for this' } }),
+        ).toThrow(/map\.rotate/);
     });
 
     it('SUPPORT-14: a reason of a few words is accepted', () => {
         const file = withFeatures(naChanges, {
-            notInGameReasons: { 'map.controls.tilt3d': 'the board is flat' },
+            notInGameReasons: { 'map.tilt3d': 'the board is flat' },
         });
-        expect(file.notInGameReasons['map.controls.tilt3d']).toBe('the board is flat');
+        expect(file.notInGameReasons['map.tilt3d']).toBe('the board is flat');
     });
 });
 
 describe('what the stars say', () => {
     it('SUPPORT-15: returns the stars, the percent, what is not yes by name, and what is not in the game', () => {
         const file = withFeatures(
-            { ...all('yes'), 'map.controls.tilt3d': 'not_yet', 'panels.timelines': 'partial' },
+            { ...all('yes'), 'map.tilt3d': 'no', 'missions.timeline': 'partial' },
             {},
         );
         const result = supportStars(file);
         expect(result.stars).toBe(4.5);
         expect(result.percent).toBeGreaterThan(88);
         expect(result.missing).toContain('3D tilt');
-        expect(result.missing).toContain('Timelines');
-        expect(result.missing).not.toContain('Pan and zoom');
+        expect(result.missing).toContain('Timeline');
+        expect(result.missing).not.toContain('Rotate');
         const na = withFeatures(
-            { ...all('yes'), 'map.controls.tilt3d': 'not_in_this_game' },
-            { notInGameReasons: { 'map.controls.tilt3d': 'the board is flat' } },
+            { ...all('yes'), 'map.tilt3d': 'na' },
+            { notInGameReasons: { 'map.tilt3d': 'the board is flat' } },
         );
         expect(supportStars(na).notInGame).toEqual([
             { name: '3D tilt', reason: 'the board is flat' },
@@ -313,14 +249,6 @@ describe('what the stars say', () => {
         });
         expect(text).toBe('4 stars: 87%');
     });
-
-    it('SUPPORT-15: a missing feature that is the reference list is named', () => {
-        const base = withFeatures(all('yes'));
-        const none = parseSupportFile(
-            JSON.stringify({ ...base, panels: { ...base.panels, reference: [] } }),
-        );
-        expect(supportStars(none).missing).toContain('Reference');
-    });
 });
 
 describe('the README block', () => {
@@ -328,13 +256,49 @@ describe('the README block', () => {
         const file = withFeatures(
             {
                 ...all('yes'),
-                'map.controls.tilt3d': 'not_in_this_game',
-                'panels.timelines': 'not_yet',
+                'map.tilt3d': 'na',
+                'missions.timeline': 'no',
             },
-            { notInGameReasons: { 'map.controls.tilt3d': 'the board is flat' } },
+            { notInGameReasons: { 'map.tilt3d': 'the board is flat' } },
         );
         const block = renderGameSupportBlock(file);
-        expect(block).toContain(`**${supportStarsText(supportStars(file))}**`);
+        expect(block).toContain(`**${supportStarsText({ ...supportStars(file), missing: [] })}**`);
+        expect(block).toContain(
+            'Map 31 of 31, Items 9 of 9, Missions 7 of 8, Ref 14 of 14, Chat 3 of 3',
+        );
         expect(block).toContain('Not in this game: 3D tilt (the board is flat)');
+    });
+});
+
+describe('the popup lists', () => {
+    it('SUPPORT-25: lists every id by group, na left out, with each group counted', () => {
+        const file = withFeatures(
+            { ...all('yes'), 'map.tilt3d': 'na', 'map.rotate': 'no', 'map.hybrid': 'partial' },
+            { notInGameReasons: { 'map.tilt3d': 'the board is flat' } },
+        );
+        const groups = supportGroups(file);
+        expect(groups.map(g => g.group)).toEqual(['map', 'items', 'missions', 'ref', 'chat']);
+        const map = groups[0];
+        expect(map?.entries).toHaveLength(31);
+        expect(map?.entries.map(e => e.id)).not.toContain('map.tilt3d');
+        /* "Map 29 of 31": the yes ones of the listed (a partial and a no are not yet whole) */
+        expect(map && supportGroupCount(map)).toBe('Map 29 of 31');
+        expect(groups.map(supportGroupCount)).toEqual([
+            'Map 29 of 31',
+            'Items 9 of 9',
+            'Missions 8 of 8',
+            'Ref 14 of 14',
+            'Chat 3 of 3',
+        ]);
+        expect(groups.flatMap(g => g.entries)).toHaveLength(65);
+    });
+
+    it('SUPPORT-25: writes a no as "not yet" and a partial with its note beside it', () => {
+        const file = withFeatures({ ...all('yes'), 'map.rotate': 'no', 'map.hybrid': 'partial' });
+        const entries = supportGroups(file).flatMap(g => g.entries);
+        const text = (id: string) => entries.filter(e => e.id === id).map(supportEntryText)[0];
+        expect(text('map.rotate')).toBe('Rotate: not yet');
+        expect(text('map.hybrid')).toBe('Outline over the picture: partial, Not everywhere');
+        expect(text('map.outline')).toBe('Outline map');
     });
 });

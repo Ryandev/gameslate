@@ -2,7 +2,7 @@
   The example game's support README: what a player gets, checked against the built code by
   `yarn support` (part of `yarn run check`), which also writes this game's row in the top
   README's table. The facts are in `support.json` beside this file (the sdk's SupportFileSchema:
-  each feature yes, not_yet or not_in_this_game); the block under the title is generated from it
+  each of the sdk's 66 features yes, partial, no or na); the block under the title is generated from it
   (`yarn gameslate-plugin support plugin --built dist/<id> --write` rewrites it), so edit the file, never the block. The five `##`
   headings below are required, in this order. In a plugin of several games each has its own
   `plugin/<game-id>/README.md` and `support.json`. Take every fact from the code, never from
@@ -15,9 +15,11 @@
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [{{name}}](README.md) | `00000000…` (unit) | _open_ | — | — | — | counters+game icons; no missions | — |
+| [{{name}}](README.md) | `00000000…` (unit) | _open_ | pan/zoom | — | notes | game icons; no missions | — |
 
-**0.5 stars: 6%. Not yet: Pan and zoom, 2D rotation, 3D tilt, Player position, Player heading, Room or floor, Exit pins, Collectible pins, Objective pins, Points of interest, Hiding found pins, Your own notes on the map, Wayfinding, Equipment, Main missions, Side missions, Collectibles, Timelines, Chat chips, Written hints, Wayfinding in chat, Item list, Reference**
+**0.5 stars: 3%**
+
+Map 2 of 32, Items 0 of 9, Missions 0 of 8, Ref 0 of 14, Chat 0 of 3
 
 <!-- gameslate:game-support:end -->
 
