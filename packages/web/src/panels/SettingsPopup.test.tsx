@@ -37,6 +37,39 @@ const press = (key: string) =>
     });
 
 describe('SettingsPopup', () => {
+    it('SETTINGS-161: Tab stays inside over every focusable thing, not its buttons only', () => {
+        const { r } = popup();
+        const box = r.container.querySelector<HTMLElement>('.settings-popup');
+        const field = document.createElement('input');
+        box?.querySelector('dl')?.after(field);
+        const last = r.button('Delete maps');
+        last?.focus();
+        const tab = (shiftKey: boolean) =>
+            act(() => {
+                document.activeElement?.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }),
+                );
+            });
+        tab(false);
+        expect(document.activeElement).toBe(field);
+        field.focus();
+        tab(true);
+        expect(document.activeElement).toBe(last);
+    });
+
+    it('SETTINGS-161: the focus goes back to what opened the popup when it closes', () => {
+        const opener = document.createElement('button');
+        document.body.append(opener);
+        opener.focus();
+        const { r } = popup();
+        /* the popup is in the document now: the focus is in it, as autofocus puts it */
+        r.button('Cancel')?.focus();
+        expect(r.button('Cancel')).toBe(document.activeElement);
+        r.unmount();
+        expect(document.activeElement).toBe(opener);
+        opener.remove();
+    });
+
     it('SETTINGS-160: Escape cancels', () => {
         const { onCancel, onConfirm } = popup();
         press('Escape');

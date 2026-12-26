@@ -51,7 +51,8 @@ describe('the unsupported version screen', () => {
         const r = screen(SOH, open);
         expect(r.text()).toContain('Check Settings → Plugins for a newer plugin');
         r.click(r.button('Open Settings'));
-        expect(open).toHaveBeenCalledTimes(1);
+        /* SETTINGS-158: the page the sentence names */
+        expect(open).toHaveBeenCalledExactlyOnceWith('plugins');
         const link = r.container.querySelector('a');
         expect(link?.textContent).toBe('See the support page');
         expect(link?.getAttribute('href')).toBe(SOH.supportUrl);

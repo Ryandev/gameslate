@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { guard } from '@gameslate/sdk';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 
 /* how many popups are open: a second one is a bug, never a popup on a popup (SETTINGS-160) */
 let openPopups = 0;
 const SCROLL_LOCK_CLASS = 'settings-popup-open';
+const FOCUSABLE =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** What the popup says before it asks, what it asks, and what it does. */
 export interface SettingsPopupProps {
@@ -23,7 +25,7 @@ export interface SettingsPopupProps {
 
 /**
  * A popup is one short question or answer (SETTINGS-160 to 162): never over another popup;
- * tapping outside it or Escape cancels; Cancel has the focus first; the page behind doesn't
+ * tapping outside it or Escape cancels; Cancel has the focus first and the opener has it back on closing; the page behind doesn't
  * scroll; it says what goes and what stays before it asks, and it is the only confirmation, so
  * its button does the thing.
  */
@@ -40,23 +42,38 @@ export function SettingsPopup(props: SettingsPopupProps) {
             document.documentElement.classList.remove(SCROLL_LOCK_CLASS);
         };
     }, []);
+    /* the focus goes back to what opened the popup when it closes (SETTINGS-161): read in the
+     * first render, before Cancel's autofocus takes it */
+    const [opener] = useState(() => document.activeElement);
+    useEffect(
+        () => () => {
+            if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+        },
+        [opener],
+    );
+    /* Escape cancels the popup and nothing else: taken in the capture phase and stopped, so the
+     * shell's own Escape (which leaves Settings) never sees it */
     useEffect(() => {
         const onKey = (ev: globalThis.KeyboardEvent) => {
-            if (ev.key === 'Escape') onCancel();
+            if (ev.key !== 'Escape') return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            onCancel();
         };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
     }, [onCancel]);
-    /* Tab stays inside the popup */
+    /* Tab stays inside the popup: over everything that can take the focus, not its buttons only */
     const keepFocusIn = (ev: KeyboardEvent) => {
         if (ev.key !== 'Tab') return;
-        const buttons = [...(box.current?.querySelectorAll('button') ?? [])];
-        const first = buttons[0];
-        const last = buttons[buttons.length - 1];
-        if (ev.shiftKey && document.activeElement === first) {
+        const inside = [...(box.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+        const first = inside[0];
+        const last = inside[inside.length - 1];
+        const at = document.activeElement;
+        if (ev.shiftKey && (at === first || !box.current?.contains(at))) {
             ev.preventDefault();
             last?.focus();
-        } else if (!ev.shiftKey && document.activeElement === last) {
+        } else if (!ev.shiftKey && (at === last || !box.current?.contains(at))) {
             ev.preventDefault();
             first?.focus();
         }

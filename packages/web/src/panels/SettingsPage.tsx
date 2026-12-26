@@ -12,6 +12,7 @@ import { limitNeeded } from '../ai/ai-settings.js';
 import { useSettingsPlace } from '../hooks/useSettingsPlace.js';
 import {
     hashOfPlace,
+    isSettingsHash,
     SETTINGS_PAGES,
     type SettingsPageId,
     type SettingsPlace,
@@ -135,11 +136,22 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
  * spoilers, the AI, how to read the marks, About ...) and the page opened from it, each with
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
 export function SettingsPage(props: SettingsPageProps) {
-    const { place, go } = useSettingsPlace(askedPlace(props));
+    const { place, go, correct } = useSettingsPlace(askedPlace(props));
     useOnNewSeq(props.pluginFocus?.seq, () => go('plugins'));
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const share = useShare();
-    const rows = useSettingsRows(props, share);
+    const { rows, settled } = useSettingsRows(props, share);
+    /* an address for a page that isn't there (Updates outside the tester's build) shows the list,
+     * and the address says so, once the list is known */
+    useEffect(() => {
+        /* an address that names no page of the list at all is corrected at once */
+        const hash = window.location.hash;
+        if (isSettingsHash(hash) && hash !== hashOfPlace(place)) correct(place);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the start: `place` then is what the address read as
+    }, []);
+    useEffect(() => {
+        if (settled && place !== null && !rows.has(place)) correct(null);
+    }, [settled, place, rows, correct]);
     const page = useRef<HTMLDivElement>(null);
     useKeptPlace(place, page);
     const row = place === null ? undefined : rows.get(place);
@@ -196,17 +208,40 @@ export function SettingsPage(props: SettingsPageProps) {
 }
 
 /** Every page's row, in the home list's order: the closed list's pages that exist now (Updates
- * only in the tester's build, UPDATES-08). */
+ * only in the tester's build, UPDATES-08), and whether the list is settled (the Updates row is
+ * not still waiting for the PC's answer). */
 function useSettingsRows(
     props: SettingsPageProps,
     share: ReturnType<typeof useShare>,
-): ReadonlyMap<SettingsPageId, Row> {
-    const aiNeedsLimit = limitNeeded(props.llmSettings);
+): { rows: ReadonlyMap<SettingsPageId, Row>; settled: boolean } {
     const disc = useDisc(props.connStatus === 'live');
-    const plugins = props.plugins.data?.plugins;
     const updates = useUpdates();
     const mayChange = mayChangeOf(props.pairing.view);
     const made: Record<Exclude<SettingsPageId, 'updates'>, Row> = {
+        ...firstRows(props, share, disc, mayChange),
+        ...lastRows(props),
+    };
+    const updatesRow = updatesRowOf(updates, mayChange);
+    const rows = new Map(
+        SETTINGS_PAGES.flatMap((id): [SettingsPageId, Row][] => {
+            if (id !== 'updates') return [[id, made[id]]];
+            return updatesRow ? [[id, updatesRow]] : [];
+        }),
+    );
+    return { rows, settled: updates.data !== null || updates.error !== null };
+}
+
+type RowsOf<K extends SettingsPageId> = Record<K, Row>;
+
+/** Connection to Spoilers. */
+function firstRows(
+    props: SettingsPageProps,
+    share: ReturnType<typeof useShare>,
+    disc: ReturnType<typeof useDisc>,
+    mayChange: boolean | undefined,
+): RowsOf<'connection' | 'plugins' | 'share' | 'screen' | 'spoilers'> {
+    const plugins = props.plugins.data?.plugins;
+    return {
         connection: {
             title: 'Connection',
             badge: CONN_BADGE[props.connStatus],
@@ -248,9 +283,15 @@ function useSettingsRows(
             body: <ScreenSection {...props} />,
         },
         spoilers: { title: 'Spoilers', body: <SpoilerSection {...props.spoilers} /> },
+    };
+}
+
+/** Chat AI to Uninstall (Updates is its own, last). */
+function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'about' | 'uninstall'> {
+    return {
         ai: {
             title: 'Chat AI',
-            badge: aiNeedsLimit ? 'Limit needed' : undefined,
+            badge: limitNeeded(props.llmSettings) ? 'Limit needed' : undefined,
             isState: true,
             body: <AiSection {...props} />,
         },
@@ -267,13 +308,6 @@ function useSettingsRows(
         },
         uninstall: { title: 'Uninstall GameSlate', body: <UninstallSection /> },
     };
-    const updatesRow = updatesRowOf(updates, mayChange);
-    return new Map(
-        SETTINGS_PAGES.flatMap((id): [SettingsPageId, Row][] => {
-            if (id !== 'updates') return [[id, made[id]]];
-            return updatesRow ? [[id, updatesRow]] : [];
-        }),
-    );
 }
 
 /* Updates, in the tester's build only (UPDATES-08); a PC that didn't answer shows why, since a

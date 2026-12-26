@@ -60,6 +60,12 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
     };
 }
 
+/** What leaving Settings does to the page and the address (the shell strips the address). */
+function leave(r: { unmount: () => void }) {
+    r.unmount();
+    window.location.hash = '';
+}
+
 function settings(over: Partial<SettingsPageProps> = {}) {
     return render(<SettingsPage {...props(over)} />);
 }
@@ -145,10 +151,24 @@ describe('SettingsPage', () => {
         return r;
     }
 
+    it('SETTINGS-158: an address for Updates when the PC has no updater shows the list, and the address says so', async () => {
+        window.location.hash = '#settings/updates';
+        const r = await withUpdates({ updater: false });
+        expect(r.container.querySelector('.settings-row')).not.toBeNull();
+        expect(window.location.hash).toBe('#settings');
+    });
+
+    it('SETTINGS-158: an address for a page that is not in the list shows the list, and the address says so', async () => {
+        window.location.hash = '#settings/nope';
+        const r = await withUpdates({ updater: false });
+        expect(r.container.querySelector('.settings-row')).not.toBeNull();
+        expect(window.location.hash).toBe('#settings');
+    });
+
     it('UPDATES-08: an Updates card, before About, only when the PC has an updater', async () => {
         const none = await withUpdates({ updater: false });
         expect(heads(none).map(h => h[0])).not.toContain('Updates');
-        none.unmount();
+        leave(none);
         const tester = await withUpdates({
             updater: true,
             installed: '2.4.0',
@@ -169,7 +189,7 @@ describe('SettingsPage', () => {
             'About',
             'Uninstall GameSlate',
         ]);
-        tester.unmount();
+        leave(tester);
         /* a PC that doesn't answer: the card says so, rather than vanish as if there were no updater */
         vi.stubGlobal(
             'fetch',
@@ -242,11 +262,13 @@ describe('SettingsPage', () => {
         },
     );
 
-    it('SETTINGS-158: leaving Settings takes its address off, so the next open is the home list', () => {
+    it('SETTINGS-158: the page does not take the address off when it goes: the shell does, on leaving Settings', () => {
         const r = settings();
         open(r, 'About');
         r.unmount();
-        expect(window.location.hash).toBe('');
+        expect(window.location.hash).toBe('#settings/about');
+        /* the shell's part, so the next open is the home list (hooks/settings-address.test.tsx) */
+        window.location.hash = '';
         expect(shown(settings())).toBeNull();
     });
 
@@ -272,7 +294,7 @@ describe('SettingsPage', () => {
             /* a page the PC left out (Updates, without an updater) is simply not there */
             for (const el of r.container.querySelectorAll('[title]'))
                 tooltips.push(`${place ?? 'list'}: ${el.tagName} ${el.getAttribute('title')}`);
-            r.unmount();
+            leave(r);
         }
         expect(tooltips).toEqual([]);
     });
@@ -412,7 +434,7 @@ describe('SettingsPage', () => {
                 open(r, head);
                 expect(r.container.querySelector('input[type="password"]')).toBeNull();
                 expect(r.container.textContent).not.toMatch(/token|paired|pair this/i);
-                r.unmount();
+                leave(r);
             }
         }
     });
@@ -523,7 +545,7 @@ describe('SettingsPage', () => {
         open(r, 'This screen');
         r.click(r.button(/Keep the screen awake/));
         expect(onToggleStayAwake).toHaveBeenCalledOnce();
-        r.unmount();
+        leave(r);
         expect(heads(settings({ stayAwakeOn: true }))[3]).toEqual(['This screen', '● Awake']);
     });
 

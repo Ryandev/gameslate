@@ -1045,12 +1045,17 @@ no sub-pages" (`docs/game-skins.md`).
   `#settings`. Going to a page adds a history step, a reload or a link opens Settings at the page (a pairing link or an older link's hash is no Settings address and is left as it is), and
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
-  path or HTML.
+  path or HTML. A page that is not there (Updates outside the tester's build) opens the list and the
+  address says so. Back and Forward follow the address: a Settings address opens Settings at
+  that page, an empty one (Back out of Settings) closes it, and any other (a pairing link's) leaves
+  Settings as it is and is not taken off. Whatever promises a page ("Settings → Chat AI")
+  opens that page, named from the closed list.
 - **SETTINGS-159** Returning to the list by a breadcrumb step, or Back, returns to the same
   place in it: the list is scrolled as it was and the row that was opened has the focus.
 - **SETTINGS-160** A popup is for one short question or answer. Tapping outside it or pressing
-  Escape cancels. A popup is never opened over a popup: that is a bug, and fails loudly.
-- **SETTINGS-161** A popup puts the focus on Cancel first and keeps Tab inside it. The page
+  Escape cancels the popup and nothing else: Settings stays open behind it. A popup is never opened over a popup: that is a bug, and fails loudly.
+- **SETTINGS-161** A popup puts the focus on Cancel first, keeps Tab inside it (over every link, button and field in
+  it) and gives the focus back to what opened it when it closes. The page
   behind it doesn't scroll while it is open.
 - **SETTINGS-162** A popup says what goes and what stays before it asks, and is the only
   confirmation: its button does the thing, with no second question.
