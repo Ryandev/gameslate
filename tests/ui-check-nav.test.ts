@@ -2,48 +2,66 @@ import { describe, expect, it } from 'vitest';
 import type { TabState } from '../tools/ui-check-nav.mjs';
 import { openPanel } from '../tools/ui-check-nav.mjs';
 
-/* A page whose clicked tab becomes current after `opensAfterMs`, or never (null). */
+/*
+ * A page on a virtual clock (`now`, `sleep`: no real waiting), whose tab for `id`:
+ * - is not live until `enabledAt`, and the pack not loaded until `packAt`;
+ * - when clicked while live, becomes current `opensAfter` later, unless that click is one of the
+ *   first `lose` live clicks (swallowed: a bar redrawn under it);
+ * - a click while not live changes nothing (no handler: SHELL-24).
+ */
 function fakePage(
-    opensAfterMs: number | null,
-    state: TabState = {
-        current: 'map',
-        tabs: ['map', 'inventory', 'reference'],
-        packPending: false,
-    },
+    o: {
+        id?: string;
+        enabledAt?: number | null;
+        packAt?: number;
+        opensAfter?: number;
+        lose?: number;
+        otherTabs?: string[];
+        disabledAgain?: [number, number];
+    } = {},
 ) {
-    let clickedAt: number | null = null;
-    const clicks: string[] = [];
-    const clickOptions: unknown[] = [];
-    const waits: string[] = [];
+    const id = o.id ?? 'inventory';
+    const enabledAt = o.enabledAt === undefined ? 0 : o.enabledAt;
+    const clock = { t: 0 };
+    let liveClicks = 0;
+    let openAt: number | null = null;
+    const clicks: Array<{ at: number; live: boolean }> = [];
+    const live = () =>
+        enabledAt !== null &&
+        clock.t >= enabledAt &&
+        !(o.disabledAgain && clock.t >= o.disabledAgain[0] && clock.t < o.disabledAgain[1]);
+    const state = (): TabState => ({
+        current: openAt !== null && clock.t >= openAt ? id : 'map',
+        tabs: ['map', ...(o.otherTabs ?? ['inventory', 'reference'])],
+        enabled: live(),
+        packPending: clock.t < (o.packAt ?? 0),
+    });
     return {
+        clock,
         clicks,
-        clickOptions,
-        waits,
-        click(selector: string, options?: { timeout: number }) {
-            clicks.push(selector);
-            clickOptions.push(options);
-            clickedAt = Date.now();
+        now: () => clock.t,
+        sleep: (ms: number) => {
+            clock.t += ms;
             return Promise.resolve();
         },
-        evaluate: () => Promise.resolve(state),
-        async waitForSelector(selector: string, options: { timeout: number }) {
-            waits.push(selector);
-            const start = Date.now();
-            while (Date.now() - start < options.timeout) {
-                if (
-                    opensAfterMs !== null &&
-                    clickedAt !== null &&
-                    Date.now() - clickedAt >= opensAfterMs &&
-                    selector === `${clicks[0]}[aria-current="page"]`
-                ) {
-                    return;
-                }
-                await new Promise(resolve => setTimeout(resolve, 5));
+        click(selector: string, options?: { timeout: number }) {
+            expect(selector).toBe(`[data-panel-tab="${id}"]`);
+            expect(options?.timeout).toBeGreaterThan(0);
+            const isLive = live();
+            clicks.push({ at: clock.t, live: isLive });
+            if (isLive) {
+                liveClicks++;
+                if (liveClicks > (o.lose ?? 0)) openAt = clock.t + (o.opensAfter ?? 0);
             }
-            throw new Error(`Timeout ${options.timeout}ms exceeded`);
+            return Promise.resolve();
         },
+        evaluate: (_fn: unknown, _id: string) => Promise.resolve(state()),
     };
 }
+
+const quick = { timeoutMs: 60_000, retryMs: 4_000, pollMs: 100 };
+const run = (page: ReturnType<typeof fakePage>, label = 'Inventory', extra = {}) =>
+    openPanel(page, label, { ...quick, now: page.now, sleep: page.sleep, ...extra });
 
 /* the error a promise rejects with */
 async function failure(promise: Promise<unknown>): Promise<Error> {
@@ -55,125 +73,129 @@ async function failure(promise: Promise<unknown>): Promise<Error> {
     throw new Error('expected a rejection');
 }
 
-describe('openPanel', () => {
-    it('SHELL-42: a tab that never opens throws, naming the tab', async () => {
-        const page = fakePage(null);
-        await expect(openPanel(page, 'Inventory', { timeoutMs: 100 })).rejects.toThrow(
-            "Inventory tab didn't open",
-        );
-        expect(page.clicks).toEqual(['[data-panel-tab="inventory"]']);
+describe('openPanel waits for what the click needs (DEMO-64)', () => {
+    it('DEMO-64: a tab disabled for a while, then live and current after a late render, passes with one click', async () => {
+        const page = fakePage({ enabledAt: 12_000, opensAfter: 3_000 });
+        await expect(run(page)).resolves.toBeUndefined();
+        expect(page.clicks).toHaveLength(1);
+        /* not clicked while it was disabled, where the app swallows the click */
+        expect(page.clicks[0]?.live).toBe(true);
+        expect(page.clicks[0]?.at).toBeGreaterThanOrEqual(12_000);
     });
 
-    it('SHELL-42: the failure names the current tab, the tabs shown and the pack', async () => {
-        const page = fakePage(null, {
-            current: 'map',
-            tabs: ['map', 'reference'],
-            packPending: true,
-        });
-        const err = await failure(openPanel(page, 'Inventory', { timeoutMs: 50 }));
+    it('DEMO-64: the pack still loading holds the click back too', async () => {
+        const page = fakePage({ packAt: 8_000 });
+        await run(page);
+        expect(page.clicks).toHaveLength(1);
+        expect(page.clicks[0]?.at).toBeGreaterThanOrEqual(8_000);
+    });
+
+    it('DEMO-64: a click swallowed once, the tab live and not current, is made again and then takes', async () => {
+        const page = fakePage({ lose: 1 });
+        await run(page);
+        expect(page.clicks).toHaveLength(2);
+        expect(page.clicks.every(c => c.live)).toBe(true);
+        /* paced by retryMs, not clicked on every read */
+        expect((page.clicks[1]?.at ?? 0) - (page.clicks[0]?.at ?? 0)).toBeGreaterThanOrEqual(4_000);
+    });
+
+    it('DEMO-64: a tab that goes disabled after a lost click is not clicked until it is live again', async () => {
+        const page = fakePage({ lose: 1, disabledAgain: [100, 9_000] });
+        await run(page);
+        expect(page.clicks).toHaveLength(2);
+        expect(page.clicks.every(c => c.live)).toBe(true);
+        expect(page.clicks[1]?.at).toBeGreaterThanOrEqual(9_000);
+    });
+
+    it('DEMO-64: a tab that is never enabled fails, saying so with the state, and was never clicked', async () => {
+        const page = fakePage({ enabledAt: null, packAt: 1 });
+        const err = await failure(run(page, 'Inventory', { timeoutMs: 5_000 }));
         expect(err.message).toBe(
-            "Inventory tab didn't open (current tab: map; tabs shown: map, reference; pack loaded: no)",
+            'Inventory tab never became enabled (current tab: map; tabs shown: map, inventory, reference; pack loaded: yes)',
         );
-        /* the budget left after the click is what the wait is given (49 ms on a loaded runner), so
-         * the number isn't asserted, only that the cause is the wait's timeout */
+        expect(page.clicks).toEqual([]);
+        expect(page.clock.t).toBeLessThanOrEqual(5_200);
+    });
+
+    it('DEMO-64: the deadline is monotonic time, one for the waits and the clicks together', async () => {
+        const page = fakePage({ enabledAt: 4_000, lose: 99 });
+        const err = await failure(run(page, 'Inventory', { timeoutMs: 20_000 }));
+        expect(err.message).toContain("Inventory tab didn't open");
+        expect(page.clock.t).toBeLessThanOrEqual(20_200);
+        /* clicked at 4 s, then every retryMs while live: 5 tries in 20 s, not one a read */
+        expect(page.clicks.length).toBeGreaterThan(2);
+        expect(page.clicks.length).toBeLessThanOrEqual(5);
+    });
+});
+
+describe('openPanel', () => {
+    it('SHELL-42: a tab that is live but never opens throws, naming the tab, the tabs and the pack', async () => {
+        const page = fakePage({ lose: 99, packAt: 0 });
+        const err = await failure(run(page, 'Inventory', { timeoutMs: 6_000 }));
+        expect(err.message).toBe(
+            "Inventory tab didn't open (current tab: map; tabs shown: map, inventory, reference; tab live: yes; pack loaded: yes)",
+        );
         expect((err.cause as Error).message).toMatch(/^Timeout \d+ms exceeded$/);
-        const none = await failure(
-            openPanel(fakePage(null, { current: null, tabs: [], packPending: false }), 'Ref', {
-                timeoutMs: 50,
-            }),
-        );
-        expect(none.message).toContain('(current tab: none; tabs shown: none; pack loaded: yes)');
     });
 
-    it('SHELL-42: a tab that opens late passes', async () => {
-        const page = fakePage(150);
-        await expect(openPanel(page, 'Ref', { timeoutMs: 2000 })).resolves.toBeUndefined();
+    it('SHELL-42: a pack that never loads is named in the failure', async () => {
+        const page = fakePage({ packAt: 1e9 });
+        const err = await failure(run(page, 'Inventory', { timeoutMs: 1_000 }));
+        expect(err.message).toContain('pack loaded: no');
     });
 
-    it('SHELL-42: the wait is for the clicked tab, current (the id is in the selector)', async () => {
-        const page = fakePage(0);
-        await openPanel(page, 'Inventory', { timeoutMs: 500 });
-        expect(page.waits).toEqual(['[data-panel-tab="inventory"][aria-current="page"]']);
-        /* mutation proof: a selector without the id never matches the fake's exact one */
-        const bare = fakePage(0);
-        const wait = bare.waitForSelector.bind(bare);
-        bare.waitForSelector = (_selector: string, options: { timeout: number }) =>
-            wait('[data-panel-tab][aria-current="page"]', options);
-        await expect(openPanel(bare, 'Inventory', { timeoutMs: 50 })).rejects.toThrow(
+    it('SHELL-42: the wait is for the clicked tab, current (its id is in what is read)', async () => {
+        const page = fakePage({ id: 'reference' });
+        await run(page, 'Ref');
+        expect(page.clicks).toHaveLength(1);
+        /* another tab being current is not this tab opening */
+        const other = fakePage({ id: 'inventory', lose: 99 });
+        other.evaluate = () =>
+            Promise.resolve({
+                current: 'reference',
+                tabs: ['reference', 'inventory'],
+                enabled: true,
+                packPending: false,
+            });
+        await expect(run(other, 'Inventory', { timeoutMs: 1_000 })).rejects.toThrow(
             "Inventory tab didn't open",
         );
-    });
-
-    it("SHELL-42: the click shares the wait's deadline", async () => {
-        const page = fakePage(0);
-        await openPanel(page, 'Map', { timeoutMs: 400 });
-        const { timeout } = page.clickOptions[0] as { timeout: number };
-        expect(timeout).toBeGreaterThan(0);
-        expect(timeout).toBeLessThanOrEqual(400);
-
-        /* a click that waits for an unrendered tab until its timeout fails within timeoutMs in all */
-        const slow = fakePage(null);
-        slow.click = async (_selector: string, options?: { timeout: number }) => {
-            await new Promise(resolve => setTimeout(resolve, options?.timeout));
-            throw Object.assign(new Error('locator.click: Timeout exceeded'), {
-                name: 'TimeoutError',
-            });
-        };
-        const start = Date.now();
-        const err = await failure(openPanel(slow, 'Inventory', { timeoutMs: 200 }));
-        expect(Date.now() - start).toBeLessThan(380);
-        expect(err.message).toContain("Inventory tab didn't open");
     });
 
     it('SHELL-42: only a timeout means the tab did not open; other errors go up unchanged', async () => {
         const closed = new Error('Target page, context or browser has been closed');
-        const page = fakePage(0);
+        const page = fakePage();
         page.click = () => Promise.reject(closed);
-        expect(await failure(openPanel(page, 'Inventory', { timeoutMs: 50 }))).toBe(closed);
+        expect(await failure(run(page))).toBe(closed);
 
-        const gone = fakePage(0);
-        gone.waitForSelector = () => Promise.reject(closed);
-        expect(await failure(openPanel(gone, 'Inventory', { timeoutMs: 50 }))).toBe(closed);
+        const gone = fakePage();
+        gone.evaluate = () => Promise.reject(closed);
+        expect(await failure(run(gone))).toBe(closed);
 
-        const named = fakePage(0);
+        const named = fakePage({ lose: 99 });
         const timeout = Object.assign(new Error('waiting failed'), { name: 'TimeoutError' });
-        named.waitForSelector = () => Promise.reject(timeout);
-        const err = await failure(openPanel(named, 'Inventory', { timeoutMs: 50 }));
+        named.click = () => Promise.reject(timeout);
+        const err = await failure(run(named));
         expect(err.message).toContain("Inventory tab didn't open");
         expect(err.cause).toBe(timeout);
     });
 
-    it('SHELL-42: a click lost to a redraw or a tab not yet live is made again, within the deadline', async () => {
-        /* the first click lands on a bar redrawn or not yet live and takes no effect; the second takes */
-        const page = fakePage(0);
-        const take = page.click.bind(page);
-        const wait = page.waitForSelector.bind(page);
-        let tries = 0;
+    it('SHELL-42: the click shares the one deadline (its own timeout is what is left)', async () => {
+        const page = fakePage({ enabledAt: 10_000 });
+        const seen: number[] = [];
+        const click = page.click.bind(page);
         page.click = (selector: string, options?: { timeout: number }) => {
-            tries++;
-            return tries === 1 ? Promise.resolve() : take(selector, options);
+            seen.push(options?.timeout ?? 0);
+            return click(selector, options);
         };
-        page.waitForSelector = (selector: string, options: { timeout: number }) =>
-            tries === 1
-                ? new Promise<void>((_, reject) =>
-                      setTimeout(
-                          () => reject(new Error(`Timeout ${options.timeout}ms exceeded`)),
-                          options.timeout,
-                      ),
-                  )
-                : wait(selector, options);
-        await expect(
-            openPanel(page, 'Inventory', { timeoutMs: 2000, retryMs: 30 }),
-        ).resolves.toBeUndefined();
-        expect(tries).toBe(2);
+        await run(page, 'Inventory', { timeoutMs: 30_000 });
+        expect(seen[0]).toBeLessThanOrEqual(20_000);
+        expect(seen[0]).toBeGreaterThan(0);
     });
 
-    it('SHELL-42: clicks that never take stop at the one deadline, not at every try', async () => {
-        const page = fakePage(null);
-        const start = Date.now();
-        const err = await failure(openPanel(page, 'Inventory', { timeoutMs: 300, retryMs: 50 }));
-        expect(Date.now() - start).toBeLessThan(600);
-        expect(page.clicks.length).toBeGreaterThan(1);
-        expect(err.message).toContain("Inventory tab didn't open");
+    it('SHELL-42: with no clock given it reads real monotonic time and really waits', async () => {
+        const page = fakePage({ opensAfter: 0 });
+        await openPanel(page, 'Inventory', { timeoutMs: 2_000, pollMs: 5 });
+        expect(page.clicks).toHaveLength(1);
     });
 });
