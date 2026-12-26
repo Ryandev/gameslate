@@ -305,12 +305,20 @@ export function Walkthrough(
     const ordered = orderChapters(props.walkthrough.chapters, next?.chapter.id);
     const reach = walkthroughReach(props.walkthrough, props.state, props.ctx);
     const viewOf = (c: WalkthroughChapter) => chapterView(scope, reach, c, props);
-    const recent = ordered.recent.filter(shown);
-    const ahead = ordered.ahead.filter(shown).map(chapter => ({
-        chapter,
-        view: viewOf(chapter),
-        found: reach.chapter(chapter.id),
-    }));
+    /* MISSIONS-39: a chapter after the current one that is finished (done out of order, an
+     * optional one) goes with the finished chapters, newest first, never under "Still ahead" */
+    const finishedAhead = ordered.ahead
+        .filter(c => isChapterFinished(c, props.state, props.ctx, pastNext(c)))
+        .reverse();
+    const [current, ...behind] = ordered.recent;
+    const recent = (current ? [current, ...finishedAhead, ...behind] : finishedAhead).filter(shown);
+    const ahead = ordered.ahead
+        .filter(c => !finishedAhead.includes(c) && shown(c))
+        .map(chapter => ({
+            chapter,
+            view: viewOf(chapter),
+            found: reach.chapter(chapter.id),
+        }));
     /* MISSIONS-16, SPOILERS-10: level 1 counts the chapters it keeps back, never naming them;
      * SPOILERS-22: one whose reach isn't read isn't counted (walkthroughReach reads a chapter
      * after the next step as not reached, so today there is none) */

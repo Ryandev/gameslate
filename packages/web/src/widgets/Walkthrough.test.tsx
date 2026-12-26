@@ -437,6 +437,43 @@ describe('Walkthrough chapters', () => {
         expect(titles(r)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern"]);
     });
 
+    it('MISSIONS-39: a chapter finished out of order is not under "Still ahead", and is not counted there', () => {
+        const early = state({ inventory: ['sword'], flags: { gohma: false, kd: true } });
+        const withJabu: WalkthroughData = {
+            chapters: [
+                ...story.chapters,
+                {
+                    id: 'jabu',
+                    title: 'Jabu-Jabu',
+                    steps: [
+                        {
+                            id: 'fish',
+                            title: 'Feed the fish',
+                            text: 'Fish.',
+                            done: { flag: 'fed' },
+                        },
+                    ],
+                },
+            ],
+        };
+        /* every chapter ahead finished: no "Still ahead" line at all */
+        const done = show(early);
+        expect(done.container.querySelector('.guide-ahead')).toBeNull();
+        expect(titles(done)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern", 'Kokiri Forest']);
+        /* an unfinished one still is, and the count leaves the finished one out */
+        const r = show(early, { walkthrough: withJabu, level: 'found' });
+        expect(r.container.querySelector('.guide-ahead')?.textContent).toBe(
+            'Still ahead: 1 more chapter',
+        );
+        expect(titles(r)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern", 'Kokiri Forest']);
+        expect(titles(show(early, { walkthrough: withJabu }))).toEqual([
+            'Inside the Deku Tree',
+            "Dodongo's Cavern",
+            'Kokiri Forest',
+            'Jabu-Jabu',
+        ]);
+    });
+
     it('MISSIONS-16, SPOILERS-10: level 1 counts the chapters still to come without naming them', () => {
         const r = show(midway, { level: 'found' });
         expect(titles(r)).toEqual(['Inside the Deku Tree', 'Kokiri Forest']);
