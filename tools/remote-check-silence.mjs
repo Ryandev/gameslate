@@ -16,6 +16,10 @@ import path from 'node:path';
 export const SILENCE_LIMIT_MS = 5 * 60_000;
 /* the files a stop names, so a run that never got going doesn't print the whole suite */
 export const MAX_NAMED_FILES = 20;
+/* The most test files vitest runs at once on a machine the check runs on (a worker per core, less
+ * one): what is left of a run is what could have hung only when it is no more than this, and
+ * nothing is left over unnamed. A stop earlier names files still queued, which never ran. */
+export const MAX_RUNNING_FILES = 16;
 
 /** Milliseconds of running time since the last output: time spent paused doesn't count. */
 export function silentFor({ now, lastOutputAt, pausedMs, pausedMsAtOutput }) {
@@ -127,7 +131,9 @@ export function testFilesOf(cwd) {
 /** What is said when a silent check is stopped; the files it names are kept for REMOTE-30. */
 export function silenceLines({ cwd, hangsFile, reported, limitMs = SILENCE_LIMIT_MS }) {
     const { named, more } = unreportedFiles(testFilesOf(cwd), reported);
-    const repeats = recordHangs(hangsFile, named);
+    /* REMOTE-30: only what is left of a run that could be what hung is kept and compared */
+    const couldHaveHung = more === 0 && named.length <= MAX_RUNNING_FILES;
+    const repeats = couldHaveHung ? recordHangs(hangsFile, named) : [];
     return silenceMessage({ limitMs, named, more, repeats });
 }
 

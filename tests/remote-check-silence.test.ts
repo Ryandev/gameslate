@@ -7,11 +7,13 @@ import { runGroup } from '../tools/remote-check-group.mjs';
 import { checkOnceMoreAfterPause } from '../tools/remote-check-runner.mjs';
 import {
     MAX_NAMED_FILES,
+    MAX_RUNNING_FILES,
     SILENCE_LIMIT_MS,
     endedOf,
     decideSilence,
     recordHangs,
     reportedFile,
+    silenceLines,
     silenceMessage,
     silenceOptions,
     silentFor,
@@ -110,6 +112,46 @@ describe('what the runner keeps of a hang (REMOTE-30)', () => {
             repeats: ['a.test.ts'],
         });
         expect(lines.join('\n')).toContain('a.test.ts hung before: a bug to ticket');
+    });
+});
+
+describe('only files that could have hung are recorded (REMOTE-30)', () => {
+    const repoWith = (n: number) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-hangs-'));
+        const repo = path.join(dir, 'repo');
+        fs.mkdirSync(repo);
+        execFileSync('git', ['init', '-q'], { cwd: repo });
+        const names = Array.from({ length: n }, (_, i) => `f${String(i).padStart(2, '0')}.test.ts`);
+        for (const name of names) fs.writeFileSync(path.join(repo, name), '');
+        execFileSync('git', ['add', ...names], { cwd: repo });
+        return { dir, repo, hangsFile: path.join(dir, 'hangs', 'repo.json'), names };
+    };
+
+    it('REMOTE-30: a stop with 30 files unreported records none, and never says one hung before', () => {
+        const { dir, repo, hangsFile } = repoWith(30);
+        try {
+            const first = silenceLines({ cwd: repo, hangsFile, reported: new Set() });
+            const second = silenceLines({ cwd: repo, hangsFile, reported: new Set() });
+            expect(fs.existsSync(hangsFile)).toBe(false);
+            expect(first.join('\n')).not.toContain('hung before');
+            expect(second.join('\n')).not.toContain('hung before');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('REMOTE-30: a stop with no more files left than there are workers records them', () => {
+        const { dir, repo, hangsFile, names } = repoWith(30);
+        try {
+            const reported = new Set(names.slice(0, 30 - MAX_RUNNING_FILES));
+            silenceLines({ cwd: repo, hangsFile, reported });
+            const again = silenceLines({ cwd: repo, hangsFile, reported });
+            expect(again.join('\n')).toContain(`${names[29]} hung before`);
+            expect(MAX_RUNNING_FILES).toBeGreaterThan(0);
+            expect(MAX_RUNNING_FILES).toBeLessThanOrEqual(MAX_NAMED_FILES);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
 

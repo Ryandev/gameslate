@@ -178,5 +178,8 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   spun 16 minutes with every file but one reported, 2026-12-26)_
 - **REMOTE-30** A file named as unreported in a silence stop on this repo before is a bug of its
   own: the runner keeps the files of each repo's last silence stops (`hangs/<repo>.json`), and
-  when one comes again the stop's text says "hung before: a bug to ticket, not a flake to rerun". The record is written whole: to a temporary file that is renamed over it, since up to three
+  when one comes again the stop's text says "hung before: a bug to ticket, not a flake to rerun". Only a stop whose
+  unreported files could be what hung is kept and compared: none left over unnamed, and no more than
+  16 (`MAX_RUNNING_FILES`, the files vitest runs at once). An earlier stop (the typecheck, the first
+  seconds of the tests) names files still queued, which never ran: it records none. The record is written whole: to a temporary file that is renamed over it, since up to three
   checks run at once.

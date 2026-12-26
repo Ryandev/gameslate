@@ -1,5 +1,6 @@
 export const SILENCE_LIMIT_MS: number;
 export const MAX_NAMED_FILES: number;
+export const MAX_RUNNING_FILES: number;
 export function silentFor(a: {
     now: number;
     lastOutputAt: number;
