@@ -235,7 +235,11 @@ function PageBody(props: {
                             onOpenSettings={m.openSettings}
                         />
                     ) : (
-                        <NoGameSteps lastPlayed={lastPlayedOf(m, m.live.stream)} />
+                        <NoGameSteps
+                            lastPlayed={lastPlayedOf(m, m.live.stream)}
+                            pairing={pairing.view}
+                            screens={m.live.connectedClients}
+                        />
                     )
                 ) : page === 'settings' ? (
                     <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
@@ -345,6 +349,7 @@ export function App() {
                 stream={stream}
                 lastPlayed={lastPlayed}
                 mayChange={mayChangeOf(pairing.view) === true}
+                pairing={pairing.view}
             />
 
             <PageBody

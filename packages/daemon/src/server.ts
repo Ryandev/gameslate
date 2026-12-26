@@ -28,6 +28,7 @@ import { clearUnsupported, setUnsupported, unsupportedFrame } from './live-unsup
 import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
+import { daemonConnect, type ConnectPhone } from './pairing/connect-phone.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
@@ -81,6 +82,8 @@ export class GameSlateDaemon {
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
     readonly pairing: Pairing;
+    /** the PC's ask for the Connect a phone or tablet card: the tray's choice, `gameslate connect` (FIRSTRUN-04) */
+    readonly connect: ConnectPhone;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
@@ -240,6 +243,7 @@ export class GameSlateDaemon {
             broadcast: msg => this.broadcast(msg),
         };
         this.pairing = daemonPairing(opts.configDir, () => this.network);
+        this.connect = daemonConnect(this.pairing, () => this.network);
         const serving = { network: () => this.network, wss: this.wss, ws: this.wsHost };
         this.network = daemonNetwork(opts, {
             serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
@@ -306,6 +310,7 @@ export class GameSlateDaemon {
             network: this.network,
             https: this.network.httpsFacts(this.policy.hostname),
             pairing: this.pairing,
+            connect: this.connect,
         };
     }
 

@@ -1231,6 +1231,62 @@ select {
     max-width: 34rem;
 }
 
+/* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
+ * and over a game's page when the tray or `gameslate connect` asked for it. Its words are the
+ * plate's ink, every long word broken so nothing runs off a 360 px screen. */
+.connect-card {
+    max-width: 34rem;
+    margin: 16px 0 0;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.connect-card h2 {
+    margin: 0;
+    font-size: 16px;
+}
+.connect-card p {
+    margin: 0;
+}
+.connect-card .network-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.connect-card .qr-help,
+.connect-card .share-url {
+    color: var(--muted);
+}
+.connect-card .tool-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+}
+.connect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.connect-problem {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+.connect-joined {
+    font-weight: 700;
+}
+.connect-banner {
+    padding: 0 max(16px, env(safe-area-inset-right, 16px)) 0
+        max(16px, env(safe-area-inset-left, 16px));
+}
+
 /* SHELL-32 to 41: a game found in a version no plugin checked, said in the page's body where the
  * Map would be. Plain ink on the page, the link and the buttons at a finger's size, the build id
  * selectable in one tap, every long word broken so nothing runs off a 360 px screen. */

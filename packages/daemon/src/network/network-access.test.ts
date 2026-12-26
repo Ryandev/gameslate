@@ -429,6 +429,45 @@ describe('turning it on', () => {
     });
 });
 
+describe("turning it on as the PC's own act, with no page (FIRSTRUN-04)", () => {
+    it('FIRSTRUN-04: lets the network in, saved, as the button does, and a second call changes nothing', async () => {
+        const { daemon, port, tmp } = await startDaemon();
+        expect(await daemon.connect.fromPc()).toEqual({
+            network: 'left-off',
+            problem: null,
+        });
+        expect(await answers(LAN, port)).toBe(false);
+        /* a main device first: the PC's own page claims */
+        expect(
+            (
+                await request('127.0.0.1', port, {
+                    method: 'POST',
+                    path: '/api/pairing/claim',
+                    body: '{}',
+                })
+            ).status,
+        ).toBe(200);
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+        expect(await answers(LAN, port)).toBe(true);
+        expect(daemon.lanAccess).toBe(true);
+        expect(JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8')).lanAccess).toBe(
+            true,
+        );
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+    });
+
+    it('FIRSTRUN-07: where the service keeps the network on, it only says it is on', async () => {
+        const { daemon } = await startDaemon({ fixed: true });
+        await request('127.0.0.1', daemon.port, {
+            method: 'POST',
+            path: '/api/pairing/claim',
+            body: '{}',
+        });
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+        expect(daemon.lanAccess).toBe(true);
+    });
+});
+
 describe('turning it off', () => {
     it('NETWORK-04, PAIRING-03: from another device, over plain http too, answers, then closes every network connection and refuses new ones', async () => {
         const { port, tmp } = await startDaemon({ saved: true });

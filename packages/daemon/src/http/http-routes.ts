@@ -16,7 +16,8 @@ import type { PluginControl } from '../plugins/control.js';
 import type { ProblemRoutes } from '../problems/problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from '../network/network-access.js';
-import { refusalFor, type Pairing } from '../pairing/pairing.js';
+import { ONLY_PC, refusalFor, type Pairing } from '../pairing/pairing.js';
+import { connectRoutes, type ConnectPhone } from '../pairing/connect-phone.js';
 import type { UpdateRoutes } from '../updates/update-routes.js';
 import type { UninstallRoutes } from '../cli/uninstall.js';
 import {
@@ -55,6 +56,8 @@ export interface HttpContext {
     https: HttpsFacts;
     /** who may change what the PC runs or reads (pairing.ts) */
     pairing: Pairing;
+    /** the PC's ask for the Connect a phone or tablet card (FIRSTRUN-04); absent where nothing asks */
+    connect?: ConnectPhone;
 }
 
 const debug = createDebug('gameslate:ws');
@@ -169,6 +172,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.uninstall.routes(),
         ...ctx.network.routes(),
         ...ctx.pairing.routes(),
+        ...(ctx.connect ? connectRoutes(ctx.connect, ONLY_PC) : []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', who: 'anyone', handle: (_req, res) => serveHealth(ctx, res) },
         {

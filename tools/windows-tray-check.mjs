@@ -213,6 +213,7 @@ async function readMenu(u, hwnd, status) {
         /* Windows reports a separator as grayed too */
         { label: '', separator: true, grayed: true, isDefault: false },
         { label: 'Open GameSlate', separator: false, grayed: false, isDefault: true },
+        { label: 'Connect a phone or tablet', separator: false, grayed: false, isDefault: false },
         { label: 'Restart GameSlate', separator: false, grayed: false, isDefault: false },
         { label: 'Factory reset…', separator: false, grayed: false, isDefault: false },
         { label: 'Quit GameSlate', separator: false, grayed: false, isDefault: false },

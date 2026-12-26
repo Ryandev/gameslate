@@ -160,6 +160,18 @@ describe('the landing page', () => {
         expect(text).not.toMatch(/Proceed to|unsafe/);
     });
 
+    it('FIRSTRUN-09: on an iPhone or iPad, says how many steps there are before the first one, and the number is the list’s', () => {
+        openAs(UA.ipadAsMac, 5);
+        const section = document.querySelector('[data-for="apple"]');
+        const intro = section?.querySelector('p')?.textContent ?? '';
+        const steps = section?.querySelectorAll('ol > li').length;
+        expect(intro).toContain(`There are ${steps} short steps.`);
+        expect(section?.firstElementChild?.tagName).toBe('P');
+        expect(section?.querySelector('ol')?.previousElementSibling).toBe(
+            section?.querySelector('p'),
+        );
+    });
+
     it('PAIRING-32: on Android or a computer, leads with Continue, says what the warning is, and offers the certificate', () => {
         openAs(UA.android, 5);
         const section = document.querySelector('[data-for="android computer"]');
