@@ -82,11 +82,53 @@ export function remoteRefs(root) {
         .map(([ref, date]) => ({ ref, name: ref.slice('refs/remotes/'.length), date }));
 }
 
-/** Ids defined on each remote ref: Map<"origin/name", Map<id, file>>. */
+/* refs grepped per `git grep`: one ref's output is ~100 KB, so a batch stays far below maxBuffer */
+const REFS_PER_GREP = 25;
+
+/** Refs grouped by the tree of their docs/specs: Map<tree sha, refs>. A ref without the folder is left out. */
+export function refsBySpecTree(root, refs) {
+    const input = refs.map(r => `${r.ref}:docs/specs\n`).join('');
+    const out = execFileSync('git', ['-C', root, 'cat-file', '--batch-check'], {
+        encoding: 'utf8',
+        input,
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    const groups = new Map();
+    out.split('\n')
+        .filter(Boolean)
+        .forEach((line, i) => {
+            const [sha, type] = line.split(' ');
+            if (type !== 'tree') return;
+            groups.set(sha, [...(groups.get(sha) ?? []), refs[i]]);
+        });
+    return groups;
+}
+
+/**
+ * Ids defined on each remote ref: Map<"origin/name", Map<id, file>>. Refs whose docs/specs is the
+ * same tree (most of them: branches that never touched a spec) share one read.
+ */
 export function remoteIds(root, refs) {
-    if (refs.length === 0) return new Map();
-    const out = grep(root, ['-n', '-E', GREP_LINE, ...refs.map(r => r.ref), '--', 'docs/specs']);
-    return parseGrep(out, ref => ref.slice('refs/remotes/'.length));
+    const groups = [...refsBySpecTree(root, refs).values()];
+    const byRef = new Map();
+    for (let i = 0; i < groups.length; i += REFS_PER_GREP) {
+        const batch = groups.slice(i, i + REFS_PER_GREP);
+        const out = grep(root, [
+            '-n',
+            '-E',
+            GREP_LINE,
+            ...batch.map(g => g[0].ref),
+            '--',
+            'docs/specs',
+        ]);
+        const read = parseGrep(out, ref => ref.slice('refs/remotes/'.length));
+        for (const group of batch) {
+            const ids = read.get(group[0].name) ?? new Map();
+            for (const r of group) byRef.set(r.name, ids);
+        }
+    }
+    return byRef;
 }
 
 /**

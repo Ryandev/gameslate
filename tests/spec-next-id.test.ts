@@ -4,7 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collisions, idsIn, nextIds, parseGrep } from '../tools/spec-next-id.mjs';
+import {
+    collisions,
+    idsIn,
+    nextIds,
+    parseGrep,
+    refsBySpecTree,
+    remoteRefs,
+} from '../tools/spec-next-id.mjs';
 
 /* `tools/spec-next-id.mjs`, SPECID-01 to SPECID-04: ids across open branches. */
 
@@ -148,6 +155,32 @@ describe('spec-next-id', () => {
         expect(r.stderr).not.toContain('Error');
         expect(run(clone, '--check').status).toBe(0);
     });
+
+    it('SPECID-05: 400 refs with big spec files still give the answer, and an identical tree is read once', () => {
+        const clone = repo();
+        const filler = 'x'.repeat(2000);
+        const lines = Array.from(
+            { length: 99 },
+            (_, i) => `- **ITEMS-${String(i + 1).padStart(2, '0')}** ${filler}`,
+        );
+        git(clone, 'checkout', '-q', '-B', 'big', 'origin/main');
+        write(clone, 'items.md', spec(...lines));
+        commit(clone, 'big');
+        const refspecs = Array.from({ length: 400 }, (_, i) => `HEAD:refs/heads/same-${i}`);
+        git(clone, 'push', '-q', 'origin', ...refspecs);
+        /* one more branch whose spec tree differs by a single id */
+        write(clone, 'items.md', spec(...lines, `- **ITEMS-${lines.length + 1}** Extra.`));
+        commit(clone, 'extra');
+        git(clone, 'push', '-q', 'origin', 'HEAD:refs/heads/extra');
+        git(clone, 'fetch', '-q', 'origin');
+        const groups = [...refsBySpecTree(clone, remoteRefs(clone)).values()];
+        const sizes = groups.map(g => g.length).sort((a, b) => a - b);
+        /* main's tree, the extra branch's tree, and 400 same-* refs sharing one (big's own ref is not pushed) */
+        expect(sizes).toEqual([1, 1, 400]);
+        const r = run(clone, 'ITEMS');
+        expect(r.status).toBe(0);
+        expect(r.stdout.trim()).toBe(`ITEMS-${lines.length + 2}`);
+    }, 60_000);
 
     it('reads bold and italic ids from grep output, and finds clashes by id', () => {
         expect(idsIn('- **A-01** x\n- _A-02 (not built: y) z_\nA-03')).toEqual(['A-01', 'A-02']);
