@@ -29,6 +29,7 @@ export interface RemoteDemoDeps {
     pushUrl: string;
     repo: string;
     runId: string;
+    guard(runId: string): { done(): void };
     token: string;
     serveWebkit(token: string): Promise<{ socket: string; close(): void }>;
     sshConfig(): string;
