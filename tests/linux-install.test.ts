@@ -383,7 +383,7 @@ function pcTools(without: string[]): string {
                 '  *restart*) if [ -f "$FAKE_STATE/restart-fails" ]; then rm -f "$FAKE_STATE/active"; exit 1; fi; if [ -f "$FAKE_STATE/restart-fails-once" ]; then rm -f "$FAKE_STATE/restart-fails-once" "$FAKE_STATE/active"; exit 1; fi; touch "$FAKE_STATE/active" ;;',
                 '  *restart*|*start*) [ ! -f "$FAKE_STATE/restart-fails" ] || exit 1; touch "$FAKE_STATE/active" ;;',
                 /* int-on-stop: Ctrl-C reaches the installer while it waits for the stop */
-                '  *stop*) [ ! -f "$FAKE_STATE/stop-fails" ] || exit 1; [ ! -f "$FAKE_STATE/int-on-stop" ] || kill -INT "$PPID"; rm -f "$FAKE_STATE/active" ;;',
+                '  *stop*) [ ! -f "$FAKE_STATE/stop-fails" ] || exit 1; [ ! -f "$FAKE_STATE/stop-fails-down" ] || { rm -f "$FAKE_STATE/active"; exit 1; }; [ ! -f "$FAKE_STATE/int-on-stop" ] || kill -INT "$PPID"; rm -f "$FAKE_STATE/active" ;;',
                 'esac',
             ].join('\n'),
         );
@@ -1259,6 +1259,32 @@ describe('updates, reruns and what they leave behind', () => {
             expect(active(pc)).toBe(true);
         });
 
+        it('LINUXINSTALL-34: a service that was off and a new release that cannot be started keep the old install, and say where', async () => {
+            const pc = await installedTwo();
+            fs.rmSync(path.join(pc.state, 'active'));
+            write(path.join(pc.state, 'restart-fails'), '');
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't start GameSlate");
+            const kept = fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'));
+            expect(kept).toHaveLength(1);
+            expect(read(dataOf(pc), kept[0] ?? '', 'web/index.html').toString()).toContain('1.2.3');
+            expect(run.err).toContain(kept[0] ?? 'no folder');
+        });
+
+        it('LINUXINSTALL-33: a stop that fails after it took the service down starts GameSlate again, and says so', async () => {
+            const pc = await installedTwo();
+            write(path.join(pc.state, 'stop-fails-down'), '');
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't stop GameSlate");
+            expect(run.err).toContain('GameSlate is running again');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(active(pc)).toBe(true);
+        });
+
         it('LINUXINSTALL-33: a version record that cannot be moved aside is still there afterwards', async () => {
             const pc = await installedTwo();
             server.publish(build('1.3.0'));
@@ -1269,13 +1295,13 @@ describe('updates, reruns and what they leave behind', () => {
             expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
         });
 
-        it('LINUXINSTALL-33: a folder that cannot be made (a read-only parent) ends with "Nothing was changed"', async () => {
+        it('LINUXINSTALL-33: a folder that cannot be made (a read-only parent) ends with "Nothing of GameSlate was changed"', async () => {
             const pc = newPc(server);
             fs.chmodSync(pc.home, 0o555);
             server.publish(build('1.2.3'));
             const run = await pc.run();
             expect(run.code).toBe(1);
-            expect(run.err).toContain('Nothing was changed');
+            expect(run.err).toContain('Nothing of GameSlate was changed');
             expect(pc.calls().some(c => /stop|restart/.test(c))).toBe(false);
         });
 

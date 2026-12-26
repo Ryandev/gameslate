@@ -165,7 +165,7 @@ echo "Installing GameSlate $VERSION into $DATA"
 
 # --- the folders, including the three the service's sandbox needs to exist before it starts ----------
 for dir in "$DATA" "$DATA/installed" "$DATA/local-assets" "$DATA/downloads" "$BIN" "$UNIT_DIR"; do
-  if [ -d "$dir" ]; then : ; else mkdir -p "$dir" || die "couldn't make $dir (is its parent read-only?). Nothing was changed."; did "made $dir"; fi
+  if [ -d "$dir" ]; then : ; else mkdir -p "$dir" || die "couldn't make $dir (is its parent read-only?). Nothing of GameSlate was changed."; did "made $dir"; fi
 done
 
 # --- what differs: every file of the program and of Node, compared with this release ------------------
@@ -296,6 +296,17 @@ back_to_old() {
   die "$1. $BACK_NOTE"
 }
 swap_failed() { back_to_old "couldn't $1"; }
+# keep_old_note: when this run's .old-<pid> holds anything it is kept, and `kept` says where
+keep_old_note() {
+  kept=''
+  for held in "$OLD"/* "$OLD"/.[!.]*; do
+    if [ -e "$held" ]; then
+      KEEP_OLD=yes
+      kept=" The old install is kept in $OLD."
+      break
+    fi
+  done
+}
 
 if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
   clear_stage
@@ -326,7 +337,8 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
   SWAP_OPEN=yes
   if service_active; then WAS_ACTIVE=yes; fi
   if [ -n "$NEW_PROGRAM$NEW_NODE" ] && [ -n "$WAS_ACTIVE" ]; then
-    systemctl --user stop "$SERVICE" || back_to_old "couldn't stop GameSlate to replace it"
+    # a stop that ends with an error may still have taken the service down: then it is this run's to start again
+    systemctl --user stop "$SERVICE" || { if ! service_active; then STOPPED=yes; fi; back_to_old "couldn't stop GameSlate to replace it"; }
     STOPPED=yes
     did "stopped GameSlate to replace it"
   fi
@@ -372,8 +384,10 @@ if [ -n "$NEW_UNIT" ]; then did "wrote the $SERVICE user service"; else unchange
 post_fail() {
   if [ -n "$STOPPED" ]; then back_to_old "$1"; fi
   SWAP_OPEN=''
-  clear_stage
-  die "$1. $2"
+  # the old install may be the only working copy: kept, and named, like a release that doesn't answer
+  keep_old_note
+  rm -rf "$NEW"
+  die "$1. $2$kept"
 }
 systemctl --user daemon-reload || post_fail "systemd's user manager refused 'daemon-reload'" "The files are in place: run this again once it answers, and GameSlate is restarted then."
 systemctl --user enable "$SERVICE" > /dev/null 2>&1 || post_fail "couldn't enable $SERVICE" "See 'systemctl --user status $SERVICE'. Run this again once that is fixed."
@@ -407,10 +421,7 @@ trap 'exit 1' INT TERM HUP
 if [ -z "$answered" ]; then
   # the old install may be the only working copy (a run killed half way leaves the service off, so
   # the next run is this case): it is kept, with whatever older ones are, until a release has answered
-  kept=''
-  for held in "$OLD"/* "$OLD"/.[!.]*; do
-    if [ -e "$held" ]; then KEEP_OLD=yes; kept=" The old install is kept in $OLD."; break; fi
-  done
+  keep_old_note
   echo "GameSlate was installed but didn't answer within $WAIT_SECONDS seconds: see 'journalctl --user -u gameslate'.$kept" >&2
   exit 1
 fi
