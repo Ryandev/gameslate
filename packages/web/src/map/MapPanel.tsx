@@ -5,7 +5,6 @@ import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFol
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
-import { MapFloorUnvisited } from './MapFloorUnvisited.js';
 import { useMapPopovers, type MapPopovers } from '../hooks/useMapPopovers.js';
 import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
@@ -155,7 +154,6 @@ export function MapPanel(p: MapPanelProps) {
                 <MapChromeLayer {...parts} {...layer} />
                 <MapPopoverLayer {...parts} nav={routing.nav} canPass={routing.canPass} />
                 <MapViewport {...parts} floorTags={floorTags} />
-                <MapFloorUnvisited {...parts} />
                 <MapBottomBar
                     {...parts}
                     bannerLabel={bannerLabelFor(p)}

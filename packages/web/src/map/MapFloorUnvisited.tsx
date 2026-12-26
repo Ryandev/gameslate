@@ -4,7 +4,7 @@ import { floorUnvisited } from './floorUnvisited.js';
 import type { MapPanelProps } from './map-types.js';
 import type { MapPartProps } from './MapPanelParts.js';
 
-/* MAP-377: the line over a floor the player hasn't been on. With no position read the floor they
+/* MAP-377, MAP-387: the line for a floor the player hasn't been on. With no position read the floor they
  * are "on" is a guess (and may be one the floor list hides, SPOILERS-42): nothing is said. */
 export function MapFloorUnvisited(p: {
     p: Pick<MapPanelProps, 'gameState' | 'positionRef'>;
@@ -25,11 +25,14 @@ export function MapFloorUnvisited(p: {
     return <FloorUnvisitedLine />;
 }
 
-/** The line itself, in the middle of the empty floor (MAP-377); the offline layout check draws it too. */
+/** The line itself, its own row at the bottom of the Map's top bar (MAP-387); the offline layout
+ * check draws it too. */
 export function FloorUnvisitedLine() {
     return (
-        <p className="empty-note map-floor-unvisited" role="status">
-            You haven&apos;t been on this floor yet.
-        </p>
+        <div className="map-floor-unvisited-row">
+            <p className="empty-note map-floor-unvisited" role="status">
+                You haven&apos;t been on this floor yet.
+            </p>
+        </div>
     );
 }

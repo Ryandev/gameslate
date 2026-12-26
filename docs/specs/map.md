@@ -950,12 +950,16 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   found, so the grid is empty: a cell the floor's `exploredWhen` doesn't name is always drawn, so
   a floor whose drawing has one is not empty, and nor is one whose drawing isn't read), and the
   player is not on it, the Map says "You haven't been on this
-  floor yet." as a line in the middle of the Map (centred over the empty grid, on one row,
-  its own width, never wider than the Map less its edges, so no bar, name plate or floor button
-  reaches it at any width). A floor with one cell found, the floor the player is on, a
+  floor yet." as a line in its own place (MAP-387). A floor with one cell found, the floor the player is on, a
   floor that holds no cells back, and every floor at "Everything" have no such line. With no state
   read, or no position (the floor the player is "on" is then a guess, and may be one the floor
   list hides, SPOILERS-42), it is not said (unknown is not "not been"). _(#568 item 10)_
+- **MAP-387** The MAP-377 line is the last row of the Map's top bar, under the floor buttons, the
+  place's name plate and the bars (not over the empty grid, where a tall bar of many floors reached
+  it, #568): centred across the Map, on one row and never wider than the bar, its own box meeting
+  no other label's (the plate, the floor buttons, the tools, the level and status bars), at phone
+  width with a long place name ("Great Bay Temple", "Ganon's Castle") and at tablet width, however
+  short the Map's room under the bar is. Its words and look are as before. _(#568, #687)_
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_

@@ -3110,20 +3110,22 @@ select {
     color: var(--muted);
 }
 
-/* MAP-377: in the middle of the empty grid, where nothing on the floor can lie over it and no
- * bar, name plate or floor button reaches, at any width: on one row, and narrower than the Map */
+/* MAP-377, MAP-387: the line is the last row of the Map's top bar, under the floor buttons, the
+ * name plate and the bars, whatever height those make, centred, on one row, never wider than the bar */
+.map-bar-top > .map-floor-unvisited-row {
+    flex: 0 0 100%;
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    pointer-events: none;
+}
 .map-floor-unvisited {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
     width: max-content;
-    max-width: calc(100% - 28px);
-    z-index: 3;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 4px 10px;
     border-radius: 6px;
     background: var(--surface, rgba(0, 0, 0, 0.7));
-    pointer-events: none;
 }
 
 /* on a gold card an empty line gets a dark plate, as every item there does (THEME-02): straight
