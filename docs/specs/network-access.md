@@ -168,7 +168,8 @@ address.
 - **NETWORK-23** A page that wakes (`visibilitychange` and `online` together) while its socket is
   still connecting opens no second one. _(#233.)_
 - **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
-  cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
+  cut off, but only when it is still over that line 5 s after it was first seen over, unless
+  progress restarts that grace (NETWORK-42) (a welcome
   is over it as it is sent, and drains); until then it is sent nothing, and once its queue is down
   to 64 KiB (NETWORK-26) it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
   queue is over the line or while it is skipped (NETWORK-26). A trail from a screen has at most 200 waypoints, and the trail's and the
@@ -189,7 +190,8 @@ address.
   over the line would start it again. Until then it is sent nothing: a `resync` and the pins a
   refused note or mark is answered with are not sent either, as the welcome to come carries them
   (the first-time read prompt's one small message stays). Its 5 s grace (NETWORK-24)
-  runs on from when it was first over, so a screen that never drains that far is still cut off.
+  runs on from when it was first over, unless progress restarts it (NETWORK-42), so a screen that
+  never drains that far is still cut off.
   _(#299: 0.9 MB of pins at 12 Mbit/s looped.)_
 - **NETWORK-27** A note written or replaced is its game's newest, as a mark is, so a file read over
   the bounds cuts the oldest games and never the one just written in. _(#299.)_
