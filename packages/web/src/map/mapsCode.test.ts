@@ -1,6 +1,7 @@
 import type { MapsBuilt } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import {
+    LAST_BUILD_FAILED,
     MAPS_BUILDER_UNREADABLE,
     olderMapsNote,
     olderMapsPlugin,
@@ -57,6 +58,47 @@ describe("the Map's line on which asset code built the maps", () => {
         ['no maps', { state: 'none' }, null],
     ])('MAP-17: %s', (_, maps, line) => {
         expect(olderMapsProblem({ plugin, maps })).toBe(line);
+    });
+});
+
+describe("the Map's line when the last rebuild failed too", () => {
+    const failed = { lastBuildFailed: true } as const;
+    const OLDER_LINE =
+        "This game's maps were built with Plugin A 0.5.11, not the installed 0.7.0: rebuild them in the cog (⚙) to update them.";
+    it.each<[string, MapsBuilt, string | null]>([
+        [
+            'older maps, last build failed',
+            { ...older(OLD_A), ...failed },
+            `${OLDER_LINE} The last build failed.`,
+        ],
+        [
+            'unrecorded older maps, last build failed',
+            { ...older(null), ...failed },
+            "This game's maps were built with an older version: rebuild them in the cog (⚙) to get the latest maps. The last build failed.",
+        ],
+        ['older maps, last build not failed', older(OLD_A), OLDER_LINE],
+        [
+            'current maps, last build failed: nothing older to say',
+            { state: 'built', at: AT, code: { state: 'current' }, ...failed },
+            null,
+        ],
+        [
+            'unbuildable maps, last build failed: no rebuild to fail',
+            { state: 'built', at: AT, code: { state: 'unbuildable', builtWith: OLD_A }, ...failed },
+            "This game's maps were built with Plugin A 0.5.11; the installed Plugin A 0.7.0 can't rebuild them.",
+        ],
+        ['no maps, last build failed', { state: 'none', ...failed }, null],
+        [
+            'an unreadable record',
+            { state: 'unknown', reason: 'r', code: null },
+            MAPS_BUILDER_UNREADABLE,
+        ],
+    ])('MAP-455: %s', (_, maps, line) => {
+        expect(olderMapsProblem({ plugin, maps })).toBe(line);
+    });
+
+    it("MAP-455: the sentence is the cog's", () => {
+        expect(LAST_BUILD_FAILED).toBe('The last build failed.');
     });
 });
 
