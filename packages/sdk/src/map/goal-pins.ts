@@ -14,11 +14,17 @@ export interface NextGoal {
     pinId?: string;
 }
 
-/** Whether `pin` is drawn as far as its goal goes: a pin without one always is. */
-export function goalPinVisible(pin: { goal?: GoalRef }, next: NextGoal | null): boolean {
+/**
+ * Whether `pin` is drawn as far as its goal goes: a pin without one always is.
+ *
+ * Spoiler contract (MAP-425): the caller passes `null` (or leaves `next` out) whenever NEXT shows
+ * nothing: no walkthrough, a shuffled or unknown run, every step done, or the level or spoiler
+ * level holding the step back. A goal pin therefore never shows where a held-back goal is.
+ */
+export function goalPinVisible(pin: { goal?: GoalRef }, next?: NextGoal | null): boolean {
     const { goal } = pin;
     if (goal === undefined) return true;
-    if (next === null) return false;
+    if (next === null || next === undefined) return false;
     return next.locationId === goal.locationId && next.pinId === goal.pinId;
 }
 
@@ -37,12 +43,12 @@ export function goalPinProblems(
     for (const pin of pins) {
         const { goal } = pin;
         if (goal === undefined) continue;
-        const place = knownGoalPins.find(known => known.locationId === goal.locationId);
-        if (place === undefined) {
+        const places = knownGoalPins.filter(known => known.locationId === goal.locationId);
+        if (places.length === 0) {
             problems.push(
                 `pin "${pin.id}" stands for a goal in "${goal.locationId}", which has no goal pins, so it would never be drawn`,
             );
-        } else if (!place.pinIds.includes(goal.pinId)) {
+        } else if (!places.some(place => place.pinIds.includes(goal.pinId))) {
             problems.push(
                 `pin "${pin.id}" stands for goal pin "${goal.pinId}", which "${goal.locationId}" does not have, so it would never be drawn`,
             );

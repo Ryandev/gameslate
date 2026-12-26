@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { LandmarkSchema } from '../registry.js';
-import { minSdkProblem } from '../plugin-package/min-sdk.js';
 import type { GoalRef, NextGoal } from './goal-pins.js';
 import { goalPinProblems, goalPinVisible } from './goal-pins.js';
 
@@ -58,11 +57,31 @@ describe('MAP-421, MAP-422: a goal pin is drawn only while Next is that goal', (
                 shown: false,
             },
         ];
+    it('treats an undefined Next as nothing (a caller that has none)', () => {
+        expect(goalPinVisible({ goal }, undefined)).toBe(false);
+        expect(goalPinVisible({}, undefined)).toBe(true);
+    });
     for (const row of rows) {
         it(`${row.name}: ${row.shown ? 'drawn' : 'not drawn'}`, () => {
             expect(goalPinVisible(row.pin, row.next)).toBe(row.shown);
         });
     }
+});
+
+describe('MAP-425: a goal pin never shows where a held-back goal is', () => {
+    it('Next of null (nothing shown) hides every goal pin, whatever its ids', () => {
+        const goals: GoalRef[] = [
+            goal,
+            { locationId: '', pinId: '' },
+            { locationId: 'a', pinId: 'b' },
+        ];
+        for (const g of goals) expect(goalPinVisible({ goal: g }, null)).toBe(false);
+    });
+
+    it('a goal pin stays hidden while Next is another goal, so a held-back goal is never shown', () => {
+        const heldBack: GoalRef = { locationId: 'castle_keep', pinId: 'throne' };
+        expect(goalPinVisible({ goal: heldBack }, { ...goal })).toBe(false);
+    });
 });
 
 describe('MAP-423: a goal that names no known goal pin is a problem', () => {
@@ -86,11 +105,17 @@ describe('MAP-423: a goal that names no known goal pin is a problem', () => {
     it('is empty with nothing to check', () => {
         expect(goalPinProblems([], known)).toEqual([]);
     });
-});
 
-describe('MAP-424: a plugin using goal needs the sdk that keeps it', () => {
-    it('a core before sdk 0.42.0 is refused a plugin whose minSdk is 0.42.0', () => {
-        expect(minSdkProblem({ minSdk: '0.42.0' }, '0.41.0')).not.toBeNull();
-        expect(minSdkProblem({ minSdk: '0.42.0' }, '0.42.0')).toBeNull();
+    it('consults every entry for one place, not only the first', () => {
+        const split = [
+            { locationId: 'castle_keep', pinIds: ['throne'] },
+            { locationId: 'castle_keep', pinIds: ['save_room'] },
+        ];
+        expect(goalPinProblems([{ id: 'ok', goal }], split)).toEqual([]);
+    });
+
+    it('an empty known list makes a goal pin a problem, and a goal-less pin none', () => {
+        expect(goalPinProblems([{ id: 'p', goal }], [])).toHaveLength(1);
+        expect(goalPinProblems([{ id: 'plain' }], [])).toEqual([]);
     });
 });

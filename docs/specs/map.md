@@ -1150,6 +1150,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-423** A goal pin whose `goal` names no goal pin that the game's walkthrough knows (a
   `pinId` missing from that place's goal pins, a typo) is a problem the pack's checks list in
   plain words (`goalPinProblems`), since it would never be drawn.
-- **MAP-424** A core older than sdk 0.42.0 drops the `goal` field when it reads the registry, so
-  such a pin would be drawn always or never as that core decides: a plugin that uses `goal`
-  requires sdk 0.42.0 or later (`minSdk`).
+- _Release convention, not a criterion:_ a plugin that uses `goal` declares `minSdk` 0.42.0 or
+  later, since a core older than that drops the field when it reads the registry. Nothing ties a
+  field to a version (`minSdkProblem` only compares what a plugin declares), so no test holds it;
+  MAP-420's test holds that the field is kept.
+- **MAP-425** The caller of `goalPinVisible` passes `null` whenever Next shows nothing: no
+  walkthrough, a shuffled or unknown run, every step done, or the level or spoiler level holding the
+  step back. A goal pin therefore never shows where a held-back goal is.
