@@ -256,6 +256,9 @@ describe('what unpaired devices may use, and the worst character', () => {
         const notes = { a: [note('n1'), note('n2')], b: [note('n3')] };
         const exactNotes = JSON.stringify(notes).length;
         expect(boundCustomPins(notes, { ...PIN_LIMITS, customChars: exactNotes })).toEqual(notes);
+        const overNotes = boundCustomPins(notes, { ...PIN_LIMITS, customChars: exactNotes - 1 });
+        expect(overNotes.a?.map(n => n.id)).toEqual(['n2']);
+        expect(overNotes.b).toHaveLength(1);
     });
 
     it('NETWORK-25: an over-full file keeps its newest games and entries, not its first', () => {
