@@ -83,6 +83,10 @@ export function unmarkedByRoute(
     );
 }
 
+/** Two heights at a door this close are one (MAP-383): they are floats from level data, and floors
+ * stand hundreds of world units apart. */
+export const DOOR_LEVEL_TOLERANCE = 1;
+
 /** A floor's height range, as the map's layers give it (`yRange`). */
 type Floor = { id: string; yRange?: readonly [number, number] | undefined };
 
@@ -96,11 +100,20 @@ const contains = (a: readonly [number, number], b: readonly [number, number]) =>
  * other (or they are equal, or one is not given) the stair's own direction, from the heights at it,
  * stands, and a level one has no arrow. A drop stays a drop.
  */
-export function directionByHeights<T extends { from: string; to: string; direction: string }>(
-    way: T,
-    floors: readonly Floor[],
-): T {
+export function directionByHeights<
+    T extends {
+        from: string;
+        to: string;
+        direction: string;
+        at?: RoutePoint;
+        arrive?: RoutePoint;
+    },
+>(way: T, floors: readonly Floor[]): T {
     if (way.direction === 'drop') return way;
+    /* MAP-383: the heights at the door itself beat the floors' ranges; MAP-384: none given, none made up */
+    if (way.at && way.arrive && Math.abs(way.arrive[1] - way.at[1]) <= DOOR_LEVEL_TOLERANCE) {
+        return { ...way, direction: 'level' };
+    }
     const [from, to] = [floors.find(f => f.id === way.from), floors.find(f => f.id === way.to)];
     const [a, b] = [from?.yRange, to?.yRange];
     if (!a || !b || contains(a, b) || contains(b, a)) return way;

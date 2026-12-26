@@ -301,3 +301,45 @@ describe('directionByHeights', () => {
         expect(dir(way('high', 'low', 'drop'), stacked)).toBe('drop');
     });
 });
+
+describe('a door level on both sides (MAP-383, MAP-384)', () => {
+    /* ranges that are not nested and differ, so MAP-351 alone would say up */
+    const floors = [
+        { id: 'low', yRange: [-5, 5] as [number, number] },
+        { id: 'high', yRange: [5, 15] as [number, number] },
+    ];
+    const door = (direction: string, heights?: [number, number]) => ({
+        from: 'low',
+        to: 'high',
+        direction,
+        ...(heights
+            ? {
+                  at: [0, heights[0], 0] as [number, number, number],
+                  arrive: [0, heights[1], 0] as [number, number, number],
+              }
+            : {}),
+    });
+    const dir = (w: ReturnType<typeof door>) => directionByHeights(w, floors).direction;
+
+    it('MAP-383: equal heights at the door are level, whatever the rooms average', () => {
+        expect(dir(door('level', [100, 100]))).toBe('level');
+    });
+
+    it('MAP-383: heights within the tolerance are level, over a stair that reads up or down', () => {
+        expect(dir(door('up', [100, 100.5]))).toBe('level');
+        expect(dir(door('down', [100.5, 100]))).toBe('level');
+    });
+
+    it('MAP-383: heights that differ keep the arrow the floors give', () => {
+        expect(dir(door('level', [100, 120]))).toBe('up');
+        expect(dir(door('up', [120, 100]))).toBe('up');
+    });
+
+    it('MAP-383: a drop stays a drop at equal heights', () => {
+        expect(dir(door('drop', [100, 100]))).toBe('drop');
+    });
+
+    it('MAP-384: no heights at the door falls back on the floors', () => {
+        expect(dir(door('down'))).toBe('up');
+    });
+});
