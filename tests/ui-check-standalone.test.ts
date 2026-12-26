@@ -1,8 +1,13 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { drawn } from '../tools/ui-check-map-bars-entry.mjs';
-import { STANDALONE_CHECKS, runsItself } from '../tools/ui-check-standalone.mjs';
+import {
+    STANDALONE_CHECKS,
+    runStandaloneChecks,
+    runsItself,
+} from '../tools/ui-check-standalone.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
 const read = (f: string) => fs.readFileSync(path.join(TOOLS, f), 'utf8');
@@ -42,6 +47,20 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
     it('DEMO-58: the bars script refuses a stylesheet older than the source', () => {
         expect(read('ui-check-map-bars.mjs')).toContain('older than styles.css');
     });
+});
+
+describe('a standalone check that hangs does not hang the run (DEMO-60)', () => {
+    it('DEMO-60: a script past its limit is killed and named, one that exits 0 passes, one that exits 1 fails', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'standalone-'));
+        fs.writeFileSync(path.join(dir, 'hang.mjs'), 'setInterval(() => undefined, 1000);\n');
+        fs.writeFileSync(path.join(dir, 'ok.mjs'), 'process.exitCode = 0;\n');
+        fs.writeFileSync(path.join(dir, 'bad.mjs'), 'process.exitCode = 1;\n');
+        const failures = runStandaloneChecks(['ok.mjs', 'hang.mjs', 'bad.mjs'], {
+            dir,
+            timeoutMs: 1500,
+        });
+        expect(failures).toEqual(['hang.mjs timed out after 1500 ms', 'bad.mjs exited 1']);
+    }, 30_000);
 });
 
 describe('the Map bars check draws its page offline (#499)', () => {
