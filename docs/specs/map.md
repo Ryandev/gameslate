@@ -1211,6 +1211,19 @@ Nothing is read from a game or a plugin.
 - **MAP-438** The new floor is drawn whole, at full strength, under the old one from the first
   frame; only the old one fades. So the ground, on either floor, never dims in the middle of the
   fade, and the new floor's ground beyond the old one's edge shows at once.
+- **MAP-450** After a tap on a floor's tag, the tag at the other end of that way on the new floor is
+  the one that lights: the way there that leads back to the floor just left, nearest to where the
+  tapped way comes out (one at the same spot first). It is found from the walk data's links and the
+  floors they join, never from a game's ids, and a merged tag counts every way it stands for. Nothing
+  lights for a way with no way back, for a tap that stays on its floor, or after a floor button; a
+  floor or way the level holds back lights nothing (it is not among the tags). In the real maps 92
+  ways pair end to end and 16 have no way back. _(#694)_
+- **MAP-451** The lit tag is gold for 1.5 s and then as usual: its edge and fill are the theme's
+  accent and its dot has a ring of it (the colour the map's dots already use, no colour of its own),
+  and the light goes at once when another floor is shown. There are no numbers on tags. _(#694)_
+- **MAP-452** In a real browser, with the built stylesheet: the lit tag's edge and its dot's ring are
+  the theme's accent and the other tag is as usual; with nothing lit both are as usual; with reduce
+  motion asked for the colour applies and nothing animates. _(#694, `tools/ui-check-map-lit-end.mjs`)_
 - **MAP-429** A floor tapped again while the fade is running starts the fade afresh: the floor just
   left is held at full strength and fades out over the whole 200 ms, not carrying on from where the
   last fade had got to. The two layers are separate elements for each floor, not one reused. _(#597)_

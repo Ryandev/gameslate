@@ -188,6 +188,7 @@ describe('FloorExitTags', () => {
                     pivotY: 0,
                 }}
                 onShowFloor={shown}
+                lit={null}
             />,
         );
         const tag = r.container.querySelector<HTMLElement>('.map-floor-exit');
@@ -616,6 +617,7 @@ describe('a way that needs nothing has no lock (MAP-352)', () => {
                     pivotY: 0,
                 }}
                 onShowFloor={vi.fn()}
+                lit={null}
             />,
         );
         expect(r.container.querySelector('.map-floor-exit-lock')).toBeNull();

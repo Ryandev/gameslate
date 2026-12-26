@@ -21,7 +21,13 @@ export interface FloorTags {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
     onShowFloor: (to: ShowFloor) => void;
+    /** the far end of the way just taken, for a moment (MAP-450): the place of its link */
+    lit: RoutePoint | null;
 }
+
+/** Whether a tag stands for the lit link: at its place, or at one of the ways merged into it. */
+const isLit = (lit: RoutePoint | null, at: RoutePoint, members?: readonly RoutePoint[]) =>
+    lit !== null && (members ?? [at]).some(m => m.every((n, k) => n === lit[k]));
 
 /* A floor's name in a tag is its button's (MAP-15); the tags' floors are the map's own. */
 const nameOf = (layers: readonly MapLayer[], id: string) =>
@@ -33,6 +39,7 @@ function TagButton({
     className,
     label,
     arrow,
+    lit,
     onTap,
     children,
 }: {
@@ -42,6 +49,7 @@ function TagButton({
     label?: string;
     /** what the round mark shows where the words do not fit (MAP-369): the way's arrow */
     arrow: string;
+    lit: boolean;
     onTap: () => void;
     children: React.ReactNode;
 }) {
@@ -49,7 +57,7 @@ function TagButton({
     return (
         <button
             type="button"
-            className={`map-floor-anchor ${className}`}
+            className={`map-floor-anchor ${className}${lit ? ' is-lit' : ''}`}
             aria-label={label}
             data-arrow={arrow || '⇄'}
             style={{
@@ -76,11 +84,13 @@ export function FloorExitTags({
     layers,
     view,
     onShowFloor,
+    lit,
 }: {
     exits: readonly FloorExit[];
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
+    lit: RoutePoint | null;
 }) {
     return (
         <>
@@ -94,6 +104,7 @@ export function FloorExitTags({
                         className="map-floor-exit"
                         label={spoken}
                         arrow={arrow}
+                        lit={isLit(lit, e.at, e.members)}
                         onTap={() => onShowFloor({ floor: e.to, focus: e.arrive })}
                     >
                         {arrow && (
@@ -129,6 +140,7 @@ export function FloorChangeTags({
     layers,
     view,
     onShowFloor,
+    lit,
 }: {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
@@ -136,6 +148,7 @@ export function FloorChangeTags({
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
+    lit: RoutePoint | null;
 }) {
     const tags = changes.flatMap((c, i) => {
         if (c.from === layer.id)
@@ -170,12 +183,19 @@ export function FloorChangeTags({
                     className="map-floor-tag"
                     label={t.label}
                     arrow={t.arrow}
+                    lit={isLit(lit, t.at)}
                     onTap={() => onShowFloor(t.to)}
                 >
                     <span className="wayfind-title-txt">{t.label}</span>
                 </TagButton>
             ))}
-            <FloorExitTags exits={exits} layers={layers} view={view} onShowFloor={onShowFloor} />
+            <FloorExitTags
+                exits={exits}
+                layers={layers}
+                view={view}
+                onShowFloor={onShowFloor}
+                lit={lit}
+            />
         </>
     );
 }
