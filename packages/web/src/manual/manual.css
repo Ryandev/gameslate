@@ -325,3 +325,22 @@
     height: 28px;
     object-fit: contain;
 }
+
+/* the items page: a number on each card (REFMAN-31) */
+.relic-card {
+    position: relative;
+    padding-left: 38px;
+}
+
+.relic-number {
+    position: absolute;
+    left: 10px;
+    top: 12px;
+    font: 600 15px var(--font-heading);
+    color: var(--paper-muted);
+}
+
+.relic-where {
+    font-style: italic;
+    color: var(--paper-muted);
+}

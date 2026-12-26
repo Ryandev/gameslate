@@ -8,6 +8,7 @@ import type {
 } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { ControlsPage } from './ControlsPage.js';
+import { ItemsPage } from './ItemsPage.js';
 import { OnScreenPage } from './OnScreenPage.js';
 import { PeoplePage } from './PeoplePage.js';
 import { StoryPage } from './StoryPage.js';
@@ -42,6 +43,7 @@ export function drawPage(section: ManualSection, props: PageProps): ReactNode {
     if (section.kind === 'people') return <PeoplePage section={section} {...props} />;
     if (section.kind === 'controls') return <ControlsPage section={section} {...props} />;
     if (section.kind === 'onScreen') return <OnScreenPage section={section} {...props} />;
+    if (section.kind === 'items') return <ItemsPage section={section} {...props} />;
     return null;
 }
 

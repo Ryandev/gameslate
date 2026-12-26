@@ -3,6 +3,7 @@ import { entryIconSrc } from '../prompt/guide-context.js';
 import { listedViews, sectionViews, type EntryView } from '../widgets/ReferenceSections.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import type { PageProps } from './pages.js';
+import { Silhouette } from './Silhouette.js';
 
 type People = Extract<ManualSection, { kind: 'people' }>;
 
@@ -11,10 +12,7 @@ type People = Extract<ManualSection, { kind: 'people' }>;
 function HeldCard({ area }: { area: string | undefined }) {
     return (
         <article className="person-card is-held">
-            <svg className="person-silhouette" viewBox="0 0 48 64" aria-hidden="true">
-                <circle cx="24" cy="18" r="11" />
-                <path d="M4 64c0-18 8-28 20-28s20 10 20 28z" />
-            </svg>
+            <Silhouette />
             <div className="person-text">
                 <h4 className="ref-note-title">?</h4>
                 {area && <p className="person-area">{area}</p>}
@@ -30,10 +28,7 @@ function PersonCard({ view, portrait }: { view: EntryView; portrait: string | nu
             {portrait ? (
                 <img className="person-portrait" src={portrait} alt="" loading="lazy" />
             ) : (
-                <svg className="person-silhouette" viewBox="0 0 48 64" aria-hidden="true">
-                    <circle cx="24" cy="18" r="11" />
-                    <path d="M4 64c0-18 8-28 20-28s20 10 20 28z" />
-                </svg>
+                <Silhouette />
             )}
             <div className="person-text">
                 <h4 className="ref-note-title">{entry.title}</h4>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Ref as a game manual, looked at in a real browser (docs/specs/ref-manual.md, REFMAN-20 to 22, 24, 28 to 30):
+ * Ref as a game manual, looked at in a real browser (docs/specs/ref-manual.md, REFMAN-20 to 22, 24, 28 to 31):
  * the bar sticks, its entries are touch targets, the paper's text is readable and the bars around
  * it stay dark, at a phone's width and an iPad's. The demo's packs have no manual (they come from
  * released plugins), so this draws the real Ref panel and top bar from the built stylesheets over
@@ -176,6 +176,7 @@ const WAIT = {
     people: '.person-card',
     controls: '.pad-figure',
     onScreen: '.screen-mark',
+    items: '.relic-card',
 };
 
 /** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
@@ -187,6 +188,7 @@ async function pageChecks(page, ctx, ok) {
             ['Characters', 'people'],
             ['Controls', 'controls'],
             ['On screen', 'onScreen'],
+            ['Relics', 'items'],
         ]) {
             await page.goto(`${base}/?save=${save}`);
             await page.waitForSelector('.ref-page');
@@ -230,6 +232,18 @@ async function pageChecks(page, ctx, ok) {
                 ok(
                     m.marks.length === 4 && m.marks.every(Boolean),
                     `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
+                );
+            }
+            if (kind === 'items') {
+                ok(m.cards === 2, `REFMAN-31: ${where} has ${m.cards} cards, not 2`);
+                ok(
+                    m.held === (save === 'new' ? 1 : 0),
+                    `REFMAN-31: ${where} has ${m.held} held-back cards`,
+                );
+                ok(m.heldHasImage === 0, `REFMAN-31: ${where}: a held-back card has a picture`);
+                ok(
+                    save === 'full' || !m.text.includes('The Crown'),
+                    `REFMAN-31: ${where} names the held-back relic`,
                 );
             }
             if (shots)

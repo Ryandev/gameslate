@@ -6,7 +6,7 @@ import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
-/* REFMAN-28 to REFMAN-30: the people, controls and on-screen pages. Every name and line is made up. */
+/* REFMAN-28 to REFMAN-31: the people, controls, on-screen and items pages. Every name and line is made up. */
 
 const pack = (): PackData =>
     packData({
@@ -28,6 +28,28 @@ const pack = (): PackData =>
                         id: 'late',
                         title: 'The Pale Duke',
                         summary: 'Waits below.',
+                        area: 'The cellar',
+                        revealWhen: { flag: 'cellar' },
+                    },
+                ],
+            },
+            {
+                id: 'relics',
+                title: 'Relics',
+                entries: [
+                    {
+                        id: 'lamp',
+                        title: 'The Lamp',
+                        icon: 'lamp',
+                        summary: 'Lights dark rooms.',
+                        where: 'In the gate house',
+                        area: 'The gate',
+                    },
+                    {
+                        id: 'crown',
+                        title: 'The Crown',
+                        icon: 'crown',
+                        summary: 'Heavy and cold.',
                         area: 'The cellar',
                         revealWhen: { flag: 'cellar' },
                     },
@@ -61,6 +83,7 @@ const pack = (): PackData =>
                         { label: 'Hearts', text: 'Ammunition.', at: [0.8, 0.1] },
                     ],
                 },
+                { id: 'relics', title: 'Relics', kind: 'items', ref: 'relics' },
             ],
         },
     });
@@ -139,7 +162,7 @@ describe('the controls page (REFMAN-29)', () => {
         const names = [...panel('all').container.querySelectorAll('.ref-bar-entry')].map(
             e => e.textContent,
         );
-        expect(names).toEqual(['Characters', 'Controls', 'On screen']);
+        expect(names).toEqual(['Characters', 'Controls', 'On screen', 'Relics']);
     });
 });
 
@@ -197,5 +220,43 @@ describe('the on-screen page (REFMAN-30)', () => {
         expect(none.container.querySelector('.screen-figure img')).toBeNull();
         expect(none.container.querySelector('.screen-frame')).not.toBeNull();
         expect(none.container.querySelectorAll('.screen-mark')).toHaveLength(3);
+    });
+});
+
+describe('the items page (REFMAN-31)', () => {
+    const open = (level: SpoilerLevel, flags?: Record<string, boolean>) => {
+        const r = panel(level, flags);
+        r.click(r.button('Relics'));
+        return r;
+    };
+
+    it('REFMAN-31: a card with number, icon, name, what it does and where', () => {
+        const r = open('all', { cellar: true });
+        const cards = [...r.container.querySelectorAll('.relic-card')];
+        expect(cards).toHaveLength(2);
+        expect(cards[0]?.querySelector('.relic-number')?.textContent).toBe('1');
+        expect(cards[0]?.querySelector('img')?.getAttribute('src')).toBe('/icons/lamp.png');
+        expect(cards[0]?.textContent).toContain('The Lamp');
+        expect(cards[0]?.textContent).toContain('Lights dark rooms.');
+        expect(cards[0]?.textContent).toContain('In the gate house');
+        expect(cards[1]?.querySelector('.relic-number')?.textContent).toBe('2');
+    });
+
+    it('REFMAN-31: a held-back relic is a silhouette, its number, "?" and its area only', () => {
+        const r = open('left');
+        const held = r.container.querySelector('.relic-card.is-held');
+        expect(held?.querySelector('.relic-number')?.textContent).toBe('2');
+        expect(held?.querySelector('.person-silhouette')).not.toBeNull();
+        expect(held?.textContent).toContain('?');
+        expect(held?.textContent).toContain('The cellar');
+        expect(r.text()).not.toContain('The Crown');
+        expect(r.text()).not.toContain('Heavy and cold.');
+        expect(held?.querySelector('img')).toBeNull();
+    });
+
+    it('REFMAN-31: at the most hidden setting the held-back relic has no card', () => {
+        const r = open('found');
+        expect(r.container.querySelectorAll('.relic-card')).toHaveLength(1);
+        expect(r.text()).not.toContain('The cellar');
     });
 });

@@ -83,6 +83,28 @@ const pack = packData({
             ],
         },
         {
+            id: 'relics',
+            title: 'Relics',
+            entries: [
+                {
+                    id: 'lamp',
+                    title: 'The Lamp',
+                    icon: 'crest',
+                    summary: 'Lights the dark rooms of the keep and shows the hidden stairs.',
+                    where: 'In the gate house',
+                    area: 'The gate',
+                },
+                {
+                    id: 'crown',
+                    title: 'The Crown',
+                    icon: 'crest',
+                    summary: 'Heavy and cold, and not meant for living heads.',
+                    area: 'The cellar',
+                    revealWhen: { flag: 'cellar' },
+                },
+            ],
+        },
+        {
             id: 'pad',
             title: 'Pad',
             pad: 'ps',
@@ -121,6 +143,7 @@ const pack = packData({
                     { label: 'Sub-weapon', text: 'The one you hold now.', at: [0.82, 0.3] },
                 ],
             },
+            { id: 'relics', title: 'Relics', kind: 'items', ref: 'relics' },
         ],
     },
 });

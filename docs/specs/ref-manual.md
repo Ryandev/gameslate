@@ -104,6 +104,11 @@ bar; each kind is its own small component, registered by `kind`.
   label, text and its `icon` where it has one. It is always shown at every spoiler setting. The
   number is the callout's place in the list; nothing is copied from a printed manual or the game's
   art. _(#540)_
+- **REFMAN-31** `items` (Relics, Weapons, Spells: one page for any entry list): a card each in the
+  section's order with its icon, name and what it does (summary, notes, and its Where line). Each
+  card carries its number, its place in the section. An entry held back (REFMAN-15) is a silhouette,
+  its number, a "?" and its `area`, never its name, picture or text; at the most hidden setting it
+  has no card. Found on its `revealWhen` as everywhere. _(#540)_
 - _REFMAN-27 (not built, web) The other kinds' pages, one criterion each as they are built:
   `moves`: arrows, name, once cast. `bestiary`: the grid of #533. `obstacles`: what each needs,
   "Open to you" when held._
