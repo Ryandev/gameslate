@@ -45,4 +45,18 @@ describe('the node-free extraction core', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+
+    it('DEMO-20: the walk finds a require, a dynamic import and a subpath of a package', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-walk-'));
+        try {
+            fs.writeFileSync(
+                path.join(dir, 'a.ts'),
+                "export const a = require('node:fs');\nexport const b = require(`node:vm`);\nexport const c = () => import('debug/src/browser');\n",
+            );
+            const { packages } = walk('a.ts', dir);
+            expect(packages).toEqual(['debug/src/browser', 'node:fs', 'node:vm']);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
 });

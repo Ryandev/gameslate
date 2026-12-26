@@ -8,10 +8,11 @@ import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
-/* `import x from 'm'`, `export * from 'm'`, `import('m')`, and the side-effect form `import 'm'` (the
- * sandbox installs Node's watchdog with exactly that kind of line) */
+/* `import x from 'm'`, `export * from 'm'`, `import('m')`, `require('m')` (quotes or backticks), and
+ * the side-effect form `import 'm'` (the sandbox installs Node's watchdog with exactly that kind of
+ * line) */
 const IMPORT =
-    /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g;
+    /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|(?:import|require)\(\s*['"`]([^'"`]+)['"`]\s*\)|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g;
 
 /** Every file reachable from `entry` by relative imports, and every bare specifier they name. */
 export function walk(entry: string, root: string = ROOT): { files: string[]; packages: string[] } {
