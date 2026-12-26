@@ -1036,3 +1036,13 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+- **MAP-379** A place name whose nearest spots (MAP-31) are all taken tries spots further out, in the
+  same eight directions, a name's size more at each of five rings, nearest first, before it
+  fades out: on a phone's crowded map at "Everything" a name is hidden only when none of them is
+  free (inside the map, off pins, bubbles and other names), and no two names ever overlap. A name
+  doesn't learn which area's rooms it lands on: the drawing doesn't say which area a cell
+  belongs to, so keeping a name off another area's rooms needs that data from the pack. _(#565
+  item 6, #626 item 5: 5 of 14 area names dropped on a phone)_
+- **MAP-380** Every name takes a spot among its nearest ones before any name takes a further one
+  (MAP-379), in the order MAP-31 gives (the player's area first), so one name's far spot never
+  costs a later name its own point. _(#565, #626)_

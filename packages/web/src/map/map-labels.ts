@@ -7,6 +7,7 @@
 import { guard } from '@gameslate/sdk';
 import { labelBox, overlaps, type Box } from './label-box.js';
 import { layoutTags } from './floor-tag-layout.js';
+import { farNameSpots } from './far-name-spots.js';
 
 export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
 
@@ -125,14 +126,28 @@ export function placeNames<T extends PlaceNameLabel>(
     const placed: Box[] = [];
     const free = (box: Box, avoid: readonly Box[]) =>
         inside(box, bounds) && !avoid.some(o => overlaps(box, o));
-    return names.map(name => {
-        const spots = nameSpots(name).map(spot => ({ spot, box: nameBox(name.at, name, spot) }));
+    type Found = { spot: { dx: number; dy: number }; box: Box };
+    const tryNames = (
+        name: T,
+        spotsOf: (size: { width: number; height: number }) => Array<{ dx: number; dy: number }>,
+    ): Found | undefined => {
+        const spots = spotsOf(name).map(spot => ({ spot, box: nameBox(name.at, name, spot) }));
         const hard = [...placed, ...obstacles];
-        const found =
-            spots.find(s => free(s.box, [...hard, ...soft])) ?? spots.find(s => free(s.box, hard));
-        if (!found) return { name, spot: 'hidden', box: null };
-        placed.push(found.box);
-        return { name, ...found };
+        return (
+            spots.find(s => free(s.box, [...hard, ...soft])) ?? spots.find(s => free(s.box, hard))
+        );
+    };
+    /* MAP-380: every name has its near spots before any takes a far one */
+    const found = names.map(name => {
+        const near = tryNames(name, nameSpots);
+        if (near) placed.push(near.box);
+        return near;
+    });
+    return names.map((name, i) => {
+        const spot = found[i] ?? tryNames(name, size => farNameSpots(size, NAME_GAP_PX));
+        if (!spot) return { name, spot: 'hidden', box: null };
+        if (!found[i]) placed.push(spot.box);
+        return { name, ...spot };
     });
 }
 
