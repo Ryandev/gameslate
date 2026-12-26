@@ -751,11 +751,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
 - **MAP-210** The place name's plate in the map's corner shows whole lines only: a name too long
-for two lines ends the second in an ellipsis, with nothing of a third line showing under it, at
-phone size in both browser engines. _(#492, seen 2026-12-25: "Dragon Roost Cavern Gohma Boss
-Room" at 390 x 844 showed the top of a third line)_ The full name of a clamped place stays
-unreachable here: reading it needs a tap-to-expand design call (not built).
-
+  for two lines ends the second in an ellipsis, with nothing of a third line showing under it, at
+  phone size in both browser engines. _(#492, seen 2026-12-25: "Dragon Roost Cavern Gohma Boss
+  Room" at 390 x 844 showed the top of a third line; `tools/ui-check-place-plate.mjs`)_ The full
+  name of a clamped place stays unreachable here: reading it needs a tap-to-expand design call
+  (not built).
 - **MAP-211** The Map has three modes, named Render, Outline and Hybrid in every game, replacing
   the two of MAP-28 ("Drawn" is gone from the app): Render is the game's own picture alone,
   Outline the plan of its rooms with its height shading, Hybrid the Render with the Outline's
