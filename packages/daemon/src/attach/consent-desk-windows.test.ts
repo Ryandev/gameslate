@@ -248,6 +248,13 @@ describe('WINGAME-12: a question belongs to its run', () => {
         expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
 
+    it('WINGAME-12: the same process id with another start time (a new run) keeps the question of the run in hand', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.runEnded({ ...run, startTime: '133000000000000009' });
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
     it('WINGAME-12: a run that was being read stops being read when it ends', () => {
         const r = rig();
         r.desk.fromProgram(program());

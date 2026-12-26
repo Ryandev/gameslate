@@ -458,6 +458,70 @@ describe('review of #726: a run, its question, and what is listed as read', () =
         expect(r.notices.at(-1)).toMatch(/refused: failed/);
     });
 
+    it('WINGAME-25: failed answers that are not in a row are not counted together, so a game that is loading is not given up on', () => {
+        const r = rig({ declines: 2 });
+        r.step();
+        r.allow();
+        for (let round = 0; round < 3; round++) {
+            r.game.game.readFails.set(700, 6);
+            r.step();
+            r.game.game.readFails.delete(700);
+            r.step();
+        }
+        expect(r.notices).toEqual([]);
+        expect(r.attach.streaming).toBe(true);
+    });
+
+    it('WINGAME-25: an open that throws (a region query failing) is a failed answer: said after three looks, not logged at every one', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        r.game.k32.queryRegion = () => {
+            throw new Error('koffi failed');
+        };
+        for (let i = 0; i < 2; i++) r.step();
+        expect(r.notices).toEqual([]);
+        r.step();
+        expect(r.notices.at(-1)).toMatch(/refused: failed/);
+        const said = r.notices.length;
+        for (let i = 0; i < 3; i++) r.step();
+        expect(r.notices.length).toBe(said);
+    });
+
+    it('WINGAME-24: when its program is gone while it is being opened, a second copy is asked about at once', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        r.game.game.pids.add(701);
+        r.game.processes.push({ pid: 701, parentPid: 1, exeName: 'soh.exe' });
+        r.game.game.readFails.set(700, 87);
+        r.step();
+        /* the yes is the build's, so the second copy is read in the same look */
+        expect(r.reading.list().map(x => x.pid)).toEqual([701]);
+    });
+
+    it('WINGAME-24: a run whose start time changed is identified again at the next look', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        const before = r.identifications();
+        r.game.game.startTime += 1n;
+        r.step();
+        r.step();
+        expect(r.identifications()).toBeGreaterThan(before);
+    });
+
+    it('WINGAME-07: "the plugin did not start" goes when the yes is taken back', () => {
+        const r = rig({ declines: 99 });
+        r.step();
+        r.allow();
+        for (let i = 0; i < 5; i++) r.step();
+        expect(r.notices.at(-1)).toMatch(/plugin did not start/);
+        r.desk.forget('a', 'g');
+        r.step();
+        expect(r.notices.at(-1)).toBeNull();
+    });
+
     it('WINGAME-06: a copy that isn’t the one checked is said in one fixed sentence, with no path or hash', () => {
         const r = rig({ file: fakePe(GAME_BUILD, 9) });
         r.step();
