@@ -826,8 +826,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   room with no live enemy still says it), the card of an enemy's pin that is not live (no live enemy has its id
   and name) says "Its health shows once you're near it" where the bar goes. _(#599, the
   maintainer, 2026-12-25: "no enemy health bar on tap still")_
-- **MAP-376** What MAP-344 learns, it learns from every state the Map receives, whether or not a
-  card is open, and keeps for the game for the session: health seen with no card open, then a card
+- **MAP-376** What MAP-344 learns, it learns from every state the app receives, whether or not the
+  Map is shown or a card is open, and keeps for the game for the session: health seen with no card open, then a card
   opened in a room with no enemies, says the line. Learning is never a write during a render.
   _(#620)_
 - **MAP-345** The line is not said with "Health bars" off, in a game whose live enemies carry no
