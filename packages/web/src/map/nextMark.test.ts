@@ -1,0 +1,137 @@
+import { createEvaluationContext, type GameManifest, type Walkthrough } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { packData, state } from '../testing/fixtures.js';
+import { scopeAt } from '../testing/spoilers.js';
+import { nextPinId, type NextPinAsk } from './nextMark.js';
+
+/* MAP-388, MAP-391, MAP-392, MAP-393: which pin NEXT's step marks on the Map. */
+
+const walkthrough: Walkthrough = {
+    chapters: [
+        {
+            id: 'forest',
+            title: 'Kokiri Forest',
+            steps: [
+                { id: 'sword', title: 'Get the sword', text: 'Crawl.', done: { has: 'sword' } },
+                {
+                    id: 'shield',
+                    title: 'Get the shield',
+                    text: 'Buy it.',
+                    done: { has: 'shield' },
+                    pinId: 'shield_chest',
+                },
+            ],
+        },
+        {
+            id: 'deku',
+            title: 'Inside the Deku Tree',
+            locationId: 'deku_tree',
+            steps: [
+                {
+                    id: 'slingshot',
+                    title: 'Find the Slingshot',
+                    text: 'Upstairs.',
+                    done: { has: 'slingshot' },
+                    pinId: 'chest_1',
+                },
+            ],
+        },
+    ],
+};
+
+const catalogue = packData({
+    items: [
+        { id: 'sword', label: 'Kokiri Sword' },
+        { id: 'shield', label: 'Deku Shield' },
+        { id: 'slingshot', label: 'Slingshot' },
+    ],
+}).catalogue;
+
+const manifest: GameManifest = {
+    schemaVersion: 1,
+    gameId: 'game',
+    requiresStateSchema: 2,
+    title: 'Game',
+    capabilities: ['location'],
+    locations: { deku_tree: { name: 'Deku Tree' }, cellar: { name: 'Shadow Cellar' } },
+    items: {},
+};
+
+function ask(over: { inventory?: string[]; wt?: Walkthrough; place?: string } = {}): NextPinAsk {
+    const s = state({ inventory: over.inventory ?? ['sword'], locationId: 'deku_tree' });
+    return {
+        walkthrough: over.wt ?? walkthrough,
+        shuffling: 'plain',
+        state: s,
+        ctx: createEvaluationContext(catalogue, s),
+        scope: scopeAt('found', { catalogue, state: s, manifest }),
+        shownLocationId: over.place ?? 'deku_tree',
+    };
+}
+
+describe('MAP-388: the pin of the step NEXT shows', () => {
+    it('is the next step’s pin, in the place the step is in', () => {
+        expect(nextPinId(ask({ inventory: ['sword', 'shield'] }))).toBe('chest_1');
+    });
+
+    it('follows NEXT: the first step not done, whatever pin a later step has', () => {
+        expect(nextPinId(ask({ inventory: ['sword'] }))).toBe('shield_chest');
+        expect(nextPinId(ask({ inventory: [] }))).toBeNull();
+    });
+});
+
+describe('MAP-391: a step in another place is marked on that place’s map', () => {
+    it('marks nothing on a map of another place than its chapter’s', () => {
+        expect(nextPinId(ask({ inventory: ['sword', 'shield'], place: 'cellar' }))).toBeNull();
+    });
+
+    it('marks a step with no place of its own on the place the Map shows', () => {
+        const a = ask({ inventory: ['sword'], wt: { chapters: [walkthrough.chapters[0]!] } });
+        expect(nextPinId({ ...a, shownLocationId: 'anywhere' })).toBe('shield_chest');
+    });
+});
+
+describe('MAP-392: it says no more than NEXT does', () => {
+    const marked = ask({ inventory: ['sword', 'shield'] });
+
+    it.each<[string, Partial<NextPinAsk>]>([
+        ['no walkthrough', { walkthrough: undefined }],
+        ['no game state', { state: null }],
+        ['no evaluation context', { ctx: null }],
+        ['a shuffled run', { shuffling: 'shuffled' }],
+        ['a run the pack does not know', { shuffling: 'unknown' }],
+    ])('marks nothing with %s', (_name, over) => {
+        expect(nextPinId(marked)).toBe('chest_1');
+        expect(nextPinId({ ...marked, ...over })).toBeNull();
+    });
+
+    it('marks nothing when every step is done', () => {
+        expect(nextPinId(ask({ inventory: ['sword', 'shield', 'slingshot'] }))).toBeNull();
+    });
+
+    it.each(['masked', 'withheld'] as const)(
+        'marks nothing when the level draws the step as %s',
+        view => {
+            /* a step NEXT shows is reached, which every level draws: the level is stood in for */
+            const a = ask({ inventory: ['sword', 'shield'] });
+            expect(nextPinId({ ...a, scope: { ...a.scope, view: () => 'shown' } })).toBe('chest_1');
+            expect(nextPinId({ ...a, scope: { ...a.scope, view: () => view } })).toBeNull();
+        },
+    );
+});
+
+describe('MAP-393: a step with no pin marks nothing', () => {
+    it('is null for the step the Slingshot chapter holds without a pin', () => {
+        const bare: Walkthrough = {
+            chapters: [
+                {
+                    id: 'c',
+                    title: 'C',
+                    locationId: 'deku_tree',
+                    steps: [{ id: 's', title: 'Wait', text: 'Wait.', done: { has: 'slingshot' } }],
+                },
+            ],
+        };
+        expect(nextPinId(ask({ wt: bare }))).toBeNull();
+    });
+});

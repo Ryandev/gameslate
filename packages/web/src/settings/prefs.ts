@@ -35,6 +35,7 @@ const SavedMapOptionsSchema = z
         showLevelBar: optBool,
         levelBarChosen: optBool,
         showFloorExits: optBool,
+        showNextMark: optBool,
         groupPinsBelowZoom: z
             .number()
             .min(GROUP_BELOW_ZOOM.min)
@@ -118,6 +119,7 @@ export function mapOptionsFromSaved(raw: unknown): MapOptions {
             showHealthBars: onUnlessOff(saved.showHealthBars),
             ...levelBarFromSaved(saved),
             showFloorExits: onUnlessOff(saved.showFloorExits),
+            showNextMark: onUnlessOff(saved.showNextMark),
             groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
             ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),
             ...(saved.cellsLeft ? { cellsLeft: saved.cellsLeft } : {}),
