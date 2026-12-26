@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { chromium } from 'playwright';
 import { contrast, luminance } from './css-colour.mjs';
+import { kindChecks } from './ui-check-manual-kinds.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HARNESS = path.join(ROOT, 'tools/manual-harness');
@@ -183,111 +184,6 @@ const WAIT = {
     obstacles: '.obstacle-card',
 };
 
-/** The checks that are one kind's own: its cards, what is held back, what it never names. */
-const KIND_CHECKS = {
-    obstacles({ m, save, where }, ok) {
-        ok(m.obstacles === 4, `REFMAN-34: ${where} has ${m.obstacles} cards, not 4`);
-        ok(
-            m.obstaclesHeld === (save === 'new' ? 1 : 0),
-            `REFMAN-34: ${where} has ${m.obstaclesHeld} held-back cards`,
-        );
-        ok(
-            m.open === (save === 'new' ? 0 : 3),
-            `REFMAN-11: ${where} says "Open to you" on ${m.open} cards`,
-        );
-        ok(
-            save === 'new' || (m.text.includes('Brass Key') && !m.text.includes('?')),
-            `REFMAN-34: ${where} does not name an owned item`,
-        );
-        ok(
-            save === 'full' || !m.text.includes('The Vault'),
-            `REFMAN-34: ${where} names the held-back obstacle`,
-        );
-    },
-    bestiary({ m, save, where }, ok) {
-        ok(m.tiles === 3, `REFMAN-33: ${where} has ${m.tiles} tiles, not 3`);
-        ok(
-            m.tilesHeld === (save === 'new' ? 2 : 0),
-            `REFMAN-33: ${where} has ${m.tilesHeld} held-back tiles`,
-        );
-        ok(
-            save === 'full' || !/Ghoul|Skeleton/.test(m.text),
-            `REFMAN-33: ${where} names a held-back enemy`,
-        );
-    },
-    people({ m, save, where }, ok) {
-        ok(m.cards === 2, `REFMAN-28: ${where} has ${m.cards} cards, not 2`);
-        ok(
-            m.held === (save === 'new' ? 1 : 0),
-            `REFMAN-28: ${where} has ${m.held} held-back cards`,
-        );
-        ok(m.heldHasImage === 0, `REFMAN-28: ${where}: a held-back card has a picture`);
-        ok(
-            save === 'full' || !m.text.includes('pale duke'),
-            `REFMAN-28: ${where} names the held-back person`,
-        );
-    },
-    controls({ m, save, where, width }, ok) {
-        ok(m.ctl === 2, `REFMAN-29: ${where} has ${m.ctl} text cards under the pad, not 2`);
-        ok(
-            m.ctlHeld === (save === 'new' ? 1 : 0),
-            `REFMAN-29: ${where} has ${m.ctlHeld} held-back text cards`,
-        );
-        ok(
-            save === 'full' || !m.text.includes('Poison'),
-            `REFMAN-29: ${where} names the held-back text`,
-        );
-        /* REFMAN-36: the iPad's page is wide enough for the labelled pad (696 px), a phone's draws it narrow */
-        ok(
-            m.lines > 0 === width >= 700,
-            `REFMAN-36: ${where}: ${m.lines} label lines on a ${m.pageWidth} px page`,
-        );
-    },
-    onScreen({ m, where }, ok) {
-        ok(
-            m.marks.length === 4 && m.marks.every(Boolean),
-            `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
-        );
-        ok(
-            Math.abs(m.pictureShape - 1024 / 960) < 0.02,
-            `REFMAN-30: ${where}: the picture is ${m.pictureShape.toFixed(2)} wide to tall, not its own 1.07`,
-        );
-        ok(m.unnumbered === 1, `REFMAN-30: ${where}: ${m.unnumbered} unnumbered callouts, not 1`);
-    },
-    items({ m, save, where }, ok) {
-        ok(m.tiles === 2, `REFMAN-31: ${where} has ${m.tiles} tiles, not 2`);
-        ok(
-            m.tilesHeld === (save === 'new' ? 1 : 0),
-            `REFMAN-31: ${where} has ${m.tilesHeld} held-back tiles`,
-        );
-        ok(
-            save === 'full' || !m.text.includes('The Crown'),
-            `REFMAN-31: ${where} names the held-back relic`,
-        );
-    },
-    weapons({ m, where }, ok) {
-        ok(m.tiles === 63, `REFMAN-31: ${where} has ${m.tiles} tiles, not 63`);
-        ok(m.pageHeight < 3400, `REFMAN-31: ${where}: 63 weapons are ${m.pageHeight} px tall`);
-    },
-    moves({ m, save, where }, ok) {
-        ok(m.moves === 2, `REFMAN-32: ${where} has ${m.moves} cards, not 2`);
-        ok(
-            m.movesHeld === (save === 'new' ? 1 : 0),
-            `REFMAN-32: ${where} has ${m.movesHeld} held-back cards`,
-        );
-        ok(
-            m.arrows === 2 - m.movesHeld,
-            `REFMAN-32: ${where}: ${m.arrows} arrows, a held-back card must have none`,
-        );
-        ok(
-            save === 'full' || !m.text.includes('Gale'),
-            `REFMAN-32: ${where} names the held-back spell`,
-        );
-    },
-};
-
-const kindChecks = (c, ok) => KIND_CHECKS[c.kind]?.(c, ok);
-
 /** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
  * finished one, fit the screen and keep the paper's text readable. */
 async function pageChecks(page, ctx, ok) {
@@ -386,6 +282,26 @@ async function scrollCheck(page, base, ok) {
     ok(at === 0, `REFMAN-35: a new page opens ${at} px down`);
 }
 
+/** The manual loses no text Ref shows today: every title the pack's Reference has (and the enemies'
+ * names) is on some page of a nearly finished save (REFMAN-39). */
+async function titleCheck(page, base, ok) {
+    await page.goto(`${base}/?save=full`);
+    await page.waitForSelector('.ref-page');
+    const wanted = await page.evaluate(() => window.__refTitles);
+    const entries = await page.$$eval('.ref-bar-entry', es => es.map(e => e.textContent));
+    let seen = '';
+    for (const name of entries) {
+        await page.getByRole('button', { name, exact: true }).click();
+        await page.waitForTimeout(50);
+        seen += `\n${await page.$eval('.ref-page', el => el.textContent)}`;
+    }
+    const lost = wanted.filter(t => !seen.includes(t));
+    ok(
+        lost.length === 0,
+        `REFMAN-39: the manual lost ${lost.length} titles of Ref: ${lost.join(', ')}`,
+    );
+}
+
 async function checkSize({ browser, base, shots, failures }, name, size) {
     const page = await browser.newPage({ viewport: size });
     await page.goto(`${base}/?save=full`);
@@ -405,6 +321,7 @@ async function checkSize({ browser, base, shots, failures }, name, size) {
     }
     await pageChecks(page, { base, name, shots }, ok);
     await scrollCheck(page, base, ok);
+    await titleCheck(page, base, ok);
     if (size.width < 500) await slideChecks(page, base, ok);
     await page.close();
 }

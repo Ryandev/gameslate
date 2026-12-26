@@ -140,3 +140,8 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-38** On the Controls page the button list under the pad and the picked set's switch are
   drawn in the paper's own colours, not the game page's cold grey or the accent's lavender; their
   text keeps 4.5:1. _(#540)_
+- **REFMAN-39** A manual cannot lose Ref's text: every Reference section of the catalogue is named by a
+  manual section (`ref`, or a story's `soFar`), and the actor list by a `bestiary`, or the catalogue
+  check says which is on no page (`manualReachProblems`, run by `checkCatalogue`). In the browser,
+  every title Ref shows today (an entry on the pad by its rows' names, and the enemies' names) is on
+  some page of a nearly finished save (`node tools/ui-check-manual.mjs`). _(#540)_

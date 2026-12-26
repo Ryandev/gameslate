@@ -191,6 +191,33 @@ export function manualProblems(refs: ManualRefs): string[] {
     ];
 }
 
+/** What the manual leaves out (REFMAN-39): a Reference section no page names, or an actor list no
+ * bestiary draws, would lose its text when Ref is drawn as a manual. A pack with no manual is
+ * drawn as before, so nothing is left out. */
+export function manualReachProblems(refs: ManualRefs): string[] {
+    const { manual } = refs;
+    if (!manual) return [];
+    const named = new Set(
+        manual.sections.flatMap(s =>
+            s.kind === 'onScreen' ? [] : s.kind === 'story' && s.soFar ? [s.ref, s.soFar] : [s.ref],
+        ),
+    );
+    const actors = refs.actorNotes?.reference?.id;
+    return [
+        ...refs.reference
+            .filter(r => !named.has(r.id))
+            .map(
+                r =>
+                    `manual: reference section "${r.id}" is on no manual page, so its text would be lost`,
+            ),
+        ...(actors !== undefined && !named.has(actors)
+            ? [
+                  `manual: the actor list "${actors}" is on no manual page, so its enemies would be lost`,
+              ]
+            : []),
+    ];
+}
+
 /** What `listedManualSections` needs of the web: which entries are shown now, how many actors. */
 export interface ManualShown {
     shown: (entry: ReferenceEntry) => boolean;

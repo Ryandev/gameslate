@@ -244,6 +244,18 @@ const actors = {
     skeleton: { name: 'Skeleton', hp: 6, seenWhen: { flag: 'skeleton' }, picture: 'skeleton' },
 };
 
+/* what Ref shows today, for the browser check that the manual loses none of it: the entries'
+ * titles, an entry drawn on the pad by its rows' names, and the enemies' names */
+window.__refTitles = [
+    ...pack.catalogue.reference.flatMap(s =>
+        s.entries.flatMap(e => {
+            const drawn = (e.rows ?? []).filter(r => (r.buttons?.length ?? 0) > 0);
+            return drawn.length > 0 ? drawn.map(r => r.label) : [e.title];
+        }),
+    ),
+    ...Object.values(actors).map(a => a.name),
+];
+
 const query = new URLSearchParams(location.search);
 const full = query.get('save') === 'full';
 /* only the story page is built so far, so a bar long enough to slide is the bar alone */
