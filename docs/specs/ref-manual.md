@@ -98,7 +98,12 @@ bar; each kind is its own small component, registered by `kind`.
   Reference section and its `pad` (or the section's own), with the moves under it as that panel
   draws them; the core draws no second pad. Which moves show follows the spoiler setting as the
   pad panel's own rule does (PADREF-07). _(#540)_
+- **REFMAN-30** `onScreen`: the game's own display, drawn by us from the pack's data: the section's
+  `picture` (the pack's drawing, when the player's assets have built it, else a plain frame of ours)
+  with each callout's number drawn at its `at`, and under it a list of the callouts in order: number,
+  label, text and its `icon` where it has one. It is always shown at every spoiler setting. The
+  number is the callout's place in the list; nothing is copied from a printed manual or the game's
+  art. _(#540)_
 - _REFMAN-27 (not built, web) The other kinds' pages, one criterion each as they are built:
-  `onScreen`: the picture with the callouts' numbers drawn at their `at`. `items`: icon, name, what
-  it does, on finding it. `moves`: arrows, name, once cast. `bestiary`: the grid of #533.
-  `obstacles`: what each needs, "Open to you" when held._
+  `moves`: arrows, name, once cast. `bestiary`: the grid of #533. `obstacles`: what each needs,
+  "Open to you" when held._

@@ -254,3 +254,74 @@
     font-style: italic;
     color: var(--paper-muted);
 }
+
+/* the on-screen page: a picture of the display with numbers on it (REFMAN-30) */
+.screen-figure {
+    position: relative;
+    width: 100%;
+}
+
+.screen-picture,
+.screen-frame {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+}
+
+.screen-frame {
+    border: 2px solid var(--paper-rule);
+    background: var(--surface);
+}
+
+.screen-mark {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    min-width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: var(--paper-ink);
+    color: var(--paper);
+    font: 600 14px/24px var(--font-heading);
+    text-align: center;
+}
+
+.screen-callouts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    counter-reset: callout;
+}
+
+.screen-callout {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.screen-callout::before {
+    content: counter(callout);
+    counter-increment: callout;
+    flex: none;
+    min-width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: var(--paper-ink);
+    color: var(--paper);
+    font: 600 14px/24px var(--font-heading);
+    text-align: center;
+}
+
+.screen-callout p {
+    margin: 0;
+}
+
+.callout-icon {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+}

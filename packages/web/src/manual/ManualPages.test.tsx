@@ -6,7 +6,7 @@ import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
-/* REFMAN-28, REFMAN-29: the people and controls pages. Every name and line is made up. */
+/* REFMAN-28 to REFMAN-30: the people, controls and on-screen pages. Every name and line is made up. */
 
 const pack = (): PackData =>
     packData({
@@ -50,6 +50,17 @@ const pack = (): PackData =>
             sections: [
                 { id: 'cast', title: 'Characters', kind: 'people', ref: 'cast' },
                 { id: 'pad', title: 'Controls', kind: 'controls', ref: 'pad', pad: 'ps' },
+                {
+                    id: 'screen',
+                    title: 'On screen',
+                    kind: 'onScreen',
+                    picture: 'hud',
+                    callouts: [
+                        { label: 'Life', text: 'Your life bar.', at: [0.2, 0.1] },
+                        { label: 'Magic', text: 'Spent on spells.', at: [0.2, 0.3], icon: 'gem' },
+                        { label: 'Hearts', text: 'Ammunition.', at: [0.8, 0.1] },
+                    ],
+                },
             ],
         },
     });
@@ -128,6 +139,63 @@ describe('the controls page (REFMAN-29)', () => {
         const names = [...panel('all').container.querySelectorAll('.ref-bar-entry')].map(
             e => e.textContent,
         );
-        expect(names).toEqual(['Characters', 'Controls']);
+        expect(names).toEqual(['Characters', 'Controls', 'On screen']);
+    });
+});
+
+describe('the on-screen page (REFMAN-30)', () => {
+    const open = (level: SpoilerLevel) => {
+        const r = panel(level);
+        r.click(r.button('On screen'));
+        return r;
+    };
+
+    it.each(['found', 'left', 'all'] as const)(
+        'REFMAN-30: at %s the callouts are numbered on the picture and listed in order',
+        level => {
+            const r = open(level);
+            const marks = [...r.container.querySelectorAll('.screen-mark')];
+            expect(marks.map(m => m.textContent)).toEqual(['1', '2', '3']);
+            const first = marks[0] as HTMLElement;
+            expect(first.style.left).toBe('20%');
+            expect(first.style.top).toBe('10%');
+            const rows = [...r.container.querySelectorAll('.screen-callout')];
+            expect(rows.map(c => c.querySelector('.callout-label')?.textContent)).toEqual([
+                'Life',
+                'Magic',
+                'Hearts',
+            ]);
+            expect(rows[1]?.textContent).toContain('Spent on spells.');
+            expect(rows[1]?.querySelector('img')?.getAttribute('src')).toBe('/icons/gem.png');
+        },
+    );
+
+    it('REFMAN-30: the pack’s picture is drawn when built, and a plain frame when not', () => {
+        const r = open('all');
+        expect(r.container.querySelector('.screen-figure img')?.getAttribute('src')).toBe(
+            '/icons/hud.png',
+        );
+        const none = render(
+            underSpoilers(
+                <ReferencePanel
+                    titleStrip={null}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={() => undefined}
+                    pack={pack()}
+                    packLoading={false}
+                    gameState={state({ flags: {} })}
+                    refOpen={{}}
+                    onToggleSection={() => undefined}
+                    guide={stubGuide({ iconSrc: () => null })}
+                    actorNotes={null}
+                    actorPictureSrc={() => null}
+                />,
+                scopeAt('all'),
+            ),
+        );
+        none.click(none.button('On screen'));
+        expect(none.container.querySelector('.screen-figure img')).toBeNull();
+        expect(none.container.querySelector('.screen-frame')).not.toBeNull();
+        expect(none.container.querySelectorAll('.screen-mark')).toHaveLength(3);
     });
 });

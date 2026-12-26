@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Ref as a game manual, looked at in a real browser (docs/specs/ref-manual.md, REFMAN-20 to 22, 24, 28, 29):
+ * Ref as a game manual, looked at in a real browser (docs/specs/ref-manual.md, REFMAN-20 to 22, 24, 28 to 30):
  * the bar sticks, its entries are touch targets, the paper's text is readable and the bars around
  * it stay dark, at a phone's width and an iPad's. The demo's packs have no manual (they come from
  * released plugins), so this draws the real Ref panel and top bar from the built stylesheets over
@@ -172,6 +172,12 @@ async function slideChecks(page, base, ok) {
     ok(slide.inView && slide.scrollLeft > 0, 'REFMAN-20: the current entry is not in view');
 }
 
+const WAIT = {
+    people: '.person-card',
+    controls: '.pad-figure',
+    onScreen: '.screen-mark',
+};
+
 /** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
  * finished one, fit the screen and keep the paper's text readable. */
 async function pageChecks(page, ctx, ok) {
@@ -180,11 +186,12 @@ async function pageChecks(page, ctx, ok) {
         for (const [entry, kind] of [
             ['Characters', 'people'],
             ['Controls', 'controls'],
+            ['On screen', 'onScreen'],
         ]) {
             await page.goto(`${base}/?save=${save}`);
             await page.waitForSelector('.ref-page');
             await page.getByRole('button', { name: entry }).click();
-            await page.waitForSelector(kind === 'people' ? '.person-card' : '.pad-figure');
+            await page.waitForSelector(WAIT[kind]);
             await page.evaluate(() => document.fonts.ready);
             const m = await page.evaluate(() => {
                 const pageEl = document.querySelector('.ref-page');
@@ -194,6 +201,11 @@ async function pageChecks(page, ctx, ok) {
                     overflowX: document.documentElement.scrollWidth - window.innerWidth,
                     figureFits: fig ? fig.left >= box.left - 1 && fig.right <= box.right + 1 : true,
                     cards: pageEl.querySelectorAll('.person-card').length,
+                    marks: [...pageEl.querySelectorAll('.screen-mark')].map(m => {
+                        const r = m.getBoundingClientRect();
+                        const f = pageEl.querySelector('.screen-figure').getBoundingClientRect();
+                        return r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1;
+                    }),
                     held: pageEl.querySelectorAll('.person-card.is-held').length,
                     heldHasImage: pageEl.querySelectorAll('.person-card.is-held img').length,
                     text: pageEl.textContent,
@@ -212,6 +224,12 @@ async function pageChecks(page, ctx, ok) {
                 ok(
                     save === 'full' || !m.text.includes('pale duke'),
                     `REFMAN-28: ${where} names the held-back person`,
+                );
+            }
+            if (kind === 'onScreen') {
+                ok(
+                    m.marks.length === 4 && m.marks.every(Boolean),
+                    `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
                 );
             }
             if (shots)

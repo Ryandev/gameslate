@@ -105,6 +105,22 @@ const pack = packData({
             { id: 'story', title: 'Story', kind: 'story', ref: 'lore', soFar: 'sofar' },
             { id: 'cast', title: 'Characters', kind: 'people', ref: 'cast' },
             { id: 'pad', title: 'Controls', kind: 'controls', ref: 'pad', pad: 'ps' },
+            {
+                id: 'screen',
+                title: 'On screen',
+                kind: 'onScreen',
+                picture: 'hud',
+                callouts: [
+                    { label: 'Life', text: 'The red bar: how much you can take.', at: [0.18, 0.1] },
+                    { label: 'Magic', text: 'The blue bar, spent on spells.', at: [0.18, 0.3] },
+                    {
+                        label: 'Hearts',
+                        text: 'The small count, spent on the sub-weapon.',
+                        at: [0.82, 0.1],
+                    },
+                    { label: 'Sub-weapon', text: 'The one you hold now.', at: [0.82, 0.3] },
+                ],
+            },
         ],
     },
 });
@@ -118,7 +134,10 @@ const many = Array.from('ABCDEFGHI', (c, i) => ({
     kind: 'story',
 }));
 const saved = state({ inventory: full ? ['lamp'] : [], flags: { cellar: full } });
-const guide = stubGuide({ iconSrc: () => gem });
+const hud = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1b1b2a"/><rect x="40" y="14" width="90" height="10" fill="#a33"/><rect x="40" y="46" width="90" height="10" fill="#36a"/><rect x="240" y="14" width="40" height="10" fill="#aa6"/><rect x="240" y="46" width="30" height="24" fill="#888"/></svg>',
+)}`;
+const guide = stubGuide({ iconSrc: id => (id === 'hud' ? hud : gem) });
 createRoot(document.getElementById('app')).render(
     <div className="fm-shell">
         <TopBar
