@@ -2,6 +2,13 @@
   "//": "Preset plugins built in their own repositories: yarn build fetches each release, checks its sha256 and unpacks it into dist/plugins/<id>/.",
   "plugins": [
     {
+      "id": "blasphemous",
+      "repo": "Ryandev/gameslate-blasphemous",
+      "version": "0.2.0",
+      "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.2.0/blasphemous-0.2.0.zip",
+      "sha256": "9bd39818b2ab0930d2d57fe78e7701fdd4b6a97a8c2d027b9fac155e65d249e1"
+    },
+    {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
       "version": "0.3.1",
