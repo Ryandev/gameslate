@@ -152,6 +152,12 @@ The maintainer allows the emulator on the dev machine (2026-12-06): TAS replays 
 reach deep moments (verify skill, §2). Close its windows when the run is done. Why: on 2026-12-01
 BizHawk error dialogs left open from a test run were taken for a broken game.
 
+**Every game or emulator a test starts is silent**, on the laptop and the PC: set its own volume to 0
+in its settings before it starts, and say so in the brief of any agent that starts one. At night mute
+the machine's output too, and tell the maintainer, who has to unmute it. Why: on 2026-12-26 at 22:25 a
+Windows test's 2 Ship played its music beside the sleeping maintainer, who had to ask three times for
+silence (#737 makes headless runs silent by themselves).
+
 **Decided (the maintainer, 2026-12-07): attract demos and shared saves, never live play.** Besides
 TAS replays, a run here may be a game's attract demos (`gameslate drive attract`, no input) or a
 save someone shared online, loaded through a **boot recipe**: a timed list of presses from
