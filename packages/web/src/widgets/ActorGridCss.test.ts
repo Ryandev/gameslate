@@ -44,7 +44,9 @@ describe('the enemy grid’s stylesheet', () => {
     });
 
     it('QUEST-93: the unknown mark has a fill of its own, to read over a light picture', () => {
-        expect(rule('.actor-tile-label .unknown-mark')).toContain('background: var(--surface)');
+        const own = css.indexOf('\n.actor-tile-label .unknown-mark {\n    background');
+        expect(own).toBeGreaterThan(0);
+        expect(css.slice(own, css.indexOf('}', own))).toContain('background: var(--surface)');
     });
 
     it('QUEST-95: on a phone the tick is small, on the picture’s corner, 6px in', () => {
