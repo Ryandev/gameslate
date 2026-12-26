@@ -280,11 +280,23 @@ export function padUnseen(onlyGames, seen, wanted) {
  * so the check cannot pass with no pad drawn at all. */
 export const PAD_DEMO_GAMES = ['2ship2harkinian', 'ship-of-harkinian'];
 
+/** What a run over some games says of the pads: which games measured one and which did not
+ * (PADREF-87). */
+export function padSeenNote(onlyGames, seen, wanted) {
+    const measured = wanted.filter(game => seen.has(game));
+    const not = wanted.filter(game => !seen.has(game));
+    return [
+        `ui-check-pad: ${onlyGames ? `run over ${onlyGames}` : 'full run'}`,
+        `a pad was measured in ${measured.join(', ') || 'none'}`,
+        ...(not.length > 0 ? [`not measured in ${not.join(', ')}`] : []),
+    ].join('; ');
+}
+
 /** The run's failures for the games in PAD_DEMO_GAMES that never showed a pad. */
 export function padMissed(onlyGames) {
     const missed = padUnseen(onlyGames, seenIn, PAD_DEMO_GAMES);
-    if (!onlyGames && missed.length === 0)
-        console.log(`ui-check-pad: a pad was drawn and measured in ${PAD_DEMO_GAMES.join(', ')}`);
+    if (onlyGames || missed.length === 0)
+        console.log(padSeenNote(onlyGames, seenIn, PAD_DEMO_GAMES));
     return missed;
 }
 

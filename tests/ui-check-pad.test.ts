@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PAD_DEMO_GAMES, padMissed, padPageProblems, padUnseen } from '../tools/ui-check-pad.mjs';
+import {
+    PAD_DEMO_GAMES,
+    padMissed,
+    padPageProblems,
+    padSeenNote,
+    padUnseen,
+} from '../tools/ui-check-pad.mjs';
 
 const box = (x: number, y: number, w = 100, h = 60) => ({ x, y, w, h });
 const base = {
@@ -149,5 +155,18 @@ describe('PADREF-83: the demo fails when a pad-bearing pack draws no pad', () =>
         expect(missed).toHaveLength(2);
         expect(missed.join('|')).toContain('ship-of-harkinian');
         expect(padMissed('ship-of-harkinian')).toEqual([]);
+    });
+});
+
+describe('PADREF-87: a run over some games says which pads were measured', () => {
+    it('names the games measured and the ones not, in a partial run', () => {
+        const seen = new Set(['ship-of-harkinian']);
+        const note = padSeenNote('ship-of-harkinian', seen, PAD_DEMO_GAMES);
+        expect(note).toContain('measured in ship-of-harkinian');
+        expect(note).toContain('not measured in 2ship2harkinian');
+    });
+
+    it('says so when none of the wanted games drew a pad', () => {
+        expect(padSeenNote('x', new Set(), PAD_DEMO_GAMES)).toContain('not measured in');
     });
 });
