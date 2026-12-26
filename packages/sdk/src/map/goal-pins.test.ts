@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { LandmarkSchema } from '../registry.js';
 import type { GoalRef, NextGoal } from './goal-pins.js';
+import type {
+    GoalRef as IndexGoalRef,
+    KnownGoalPins,
+    NextGoal as IndexNextGoal,
+} from '../index.js';
 import { goalPinMarked, goalPinProblems, goalPinVisible } from './goal-pins.js';
 
 const goal: GoalRef = { locationId: 'castle_keep', pinId: 'save_room' };
@@ -179,6 +184,13 @@ describe('MAP-427: a goal pin that is `always` is drawn anyway and only marked w
 });
 
 describe('MAP-428: the goal-pin functions and types are in the sdk entry', () => {
+    it('exports the types: values typed by them compile (`yarn tsc -p tests` fails if one goes)', () => {
+        const ref: IndexGoalRef = { locationId: 'a', pinId: 'b', always: true };
+        const next: IndexNextGoal = { locationId: 'a' };
+        const known: KnownGoalPins = { locationId: 'a', pinIds: ['b'] };
+        expect([ref.pinId, next.locationId, known.pinIds]).toEqual(['b', 'a', ['b']]);
+    });
+
     it('exports goalPinVisible, goalPinMarked and goalPinProblems from the index', async () => {
         const sdk = await import('../index.js');
         expect(sdk.goalPinVisible).toBe(goalPinVisible);

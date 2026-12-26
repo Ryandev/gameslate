@@ -1154,13 +1154,14 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   later, since a core older than that drops the field when it reads the registry. Nothing ties a
   field to a version (`minSdkProblem` only compares what a plugin declares), so no test holds it;
   MAP-420's test holds that the field is kept.
+- **MAP-425** The caller of `goalPinVisible` and `goalPinMarked` passes `null` whenever Next shows nothing: no
+  walkthrough, a shuffled or unknown run, every step done, or the level or spoiler level holding the
+  step back. A goal pin therefore never shows where a held-back goal is.
 - **MAP-427** A goal may say `always: true` (optional boolean; anything else is refused). Such a pin
   is drawn by the normal rules whatever Next is (`goalPinVisible` is true), and is only marked
   while Next is that goal: `goalPinMarked(pin, next)` is true when the pin has a `goal`, Next names
   a goal, and both its `locationId` and `pinId` equal it (`always` does not matter). No Next
-  (`null` or none) marks nothing, as MAP-425. _(sdk 0.42.0)_
+  (`null` or none) marks nothing, as MAP-425, and the mark is the spoiler-sensitive part: an `always`
+  pin is always drawn, so a mark that leaks is visible. _(sdk 0.42.0)_
 - **MAP-428** `goalPinVisible`, `goalPinMarked`, `goalPinProblems` and their types (`GoalRef`,
   `NextGoal`, `KnownGoalPins`) are exported from the sdk's entry, as the sibling `map/` modules are.
-- **MAP-425** The caller of `goalPinVisible` passes `null` whenever Next shows nothing: no
-  walkthrough, a shuffled or unknown run, every step done, or the level or spoiler level holding the
-  step back. A goal pin therefore never shows where a held-back goal is.

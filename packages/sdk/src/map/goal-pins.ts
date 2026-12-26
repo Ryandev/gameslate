@@ -33,6 +33,9 @@ export function goalPinVisible(pin: { goal?: GoalRef }, next?: NextGoal | null):
 /**
  * Whether `pin` is the mark of the goal Next names (MAP-427): it has a `goal`, Next names a goal,
  * and both ids equal; `always` does not matter. `null` or no Next never marks (MAP-425).
+ *
+ * The mark is the spoiler-sensitive part: an `always` pin is always drawn, so a mark that leaks is
+ * visible. The caller passes `null` whenever NEXT shows nothing, as for `goalPinVisible`.
  */
 export function goalPinMarked(pin: { goal?: GoalRef }, next?: NextGoal | null): boolean {
     const { goal } = pin;
