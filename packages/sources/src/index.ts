@@ -9,6 +9,18 @@ export * from './memory.js';
 export * from './os/current.js';
 export * from './os/os.js';
 export * from './os/windows/windows-kernel32.js';
+/* only what the daemon may hold: the emulator names, and the narrow way to identify a program (the
+ * rest of kernel32, and every access right, stay in the OS layer: OSPROC-06) */
+export { isEmulatorExecutable } from './os/windows/windows-memory.js';
+export {
+    checkProgramFile,
+    programOpener,
+    type ListedProgram,
+    type OpenedProgram,
+    type ProgramFileVerdict,
+    type ProgramOpener,
+    type ReadProgram,
+} from './os/windows/windows-program.js';
 export * from './png.js';
 /* the plugin contract lives in the sdk (what plugins build against); re-exported for the core */
 export * from '@gameslate/sdk/plugin';

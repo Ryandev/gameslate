@@ -102,6 +102,12 @@ function fakeK32(table: Array<{ pid: number; parentPid: number; exeName: string 
         readMemory: () => 0,
         exitCode: () => 259,
         closeHandle: () => {},
+        imagePath: () => {
+            throw new Error('this test does not ask for a program path');
+        },
+        startTime: () => {
+            throw new Error('this test does not ask for a start time');
+        },
         lastError: () => 0,
     };
 }

@@ -54,6 +54,12 @@ function fakeKernel32(opts: {
         },
         exitCode: () => exit,
         closeHandle: h => void calls.closed.push(h),
+        imagePath: () => {
+            throw new Error('this test does not ask for a program path');
+        },
+        startTime: () => {
+            throw new Error('this test does not ask for a start time');
+        },
         /* a query past the regions fails as Windows' past the address space's end does (87) */
         lastError: () => opts.refuse ?? opts.queryError ?? 87,
     };

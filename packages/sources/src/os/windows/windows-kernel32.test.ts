@@ -9,6 +9,7 @@ import { childrenOf, findProcesses } from '../os.js';
 import { memoryJob, MemorySearches } from '../../platforms/common/ram-search.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import { emulatorProcesses, WindowsProcessMemory } from './windows-memory.js';
+import { openProgram } from './windows-program.js';
 
 /*
  * WINMEM-11: the real reader on Windows, through the koffi.node named by GAMESLATE_KOFFI_NODE (the
@@ -161,4 +162,25 @@ describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => 
         },
         LIVE_TIMEOUT_MS,
     );
+});
+
+describe.runIf(LIVE)('a program identified through koffi (GAMESLATE_KOFFI_NODE)', () => {
+    it('WINGAME-05: this very process, opened with the limited right, gives its own path and a start time', () => {
+        if (process.platform !== 'win32' || !KOFFI) {
+            throw new Error('GAMESLATE_KOFFI_NODE is for Windows: it names a Windows koffi.node');
+        }
+        const k32 = loadKernel32(KOFFI);
+        const opened = openProgram(k32, process.pid);
+        if ('refused' in opened) throw new Error(`refused (error ${opened.code})`);
+        try {
+            expect(opened.path.toLowerCase()).toBe(
+                fs.realpathSync.native(process.execPath).toLowerCase(),
+            );
+            expect(opened.startTime).toBeGreaterThan(0n);
+            /* the start time is the same each time it is asked */
+            expect(openProgram(k32, process.pid)).toMatchObject({ startTime: opened.startTime });
+        } finally {
+            opened.close();
+        }
+    });
 });

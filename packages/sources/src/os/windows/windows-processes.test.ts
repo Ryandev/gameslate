@@ -34,6 +34,12 @@ function fakeKernel32(table = TABLE) {
         readMemory: () => 0,
         exitCode: () => 259,
         closeHandle: () => void calls.close++,
+        imagePath: () => {
+            throw new Error('this test does not ask for a program path');
+        },
+        startTime: () => {
+            throw new Error('this test does not ask for a start time');
+        },
         lastError: () => 5,
     };
     return { k32, calls };
