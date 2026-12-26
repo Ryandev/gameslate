@@ -12,6 +12,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+/** The folders a run writes into, owner-only, made once when it starts. */
+export function makeRunnerFolders(layout) {
+    const folders = [layout.results, layout.logs, layout.runs, layout.homes, layout.tmps];
+    for (const dir of [...folders, layout.sockets, layout.runsPresets, layout.pids])
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+}
+
 /* caches kept per repo, newest first: a lockfile change makes a new one */
 export const KEEP_CACHES = 3;
 export const RUN_REF = runId => `refs/gameslate-runs/${runId}`;
