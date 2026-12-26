@@ -1,4 +1,5 @@
 import { autoDoneWord, doneStatusWord } from './pinDone.js';
+import { AskOnly } from '../chat/canAsk.js';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type {
     ActorFacts,
@@ -126,18 +127,19 @@ function ReplyButtons(props: SpotPopoverProps) {
                                 <span>Wayfind: {act.targetName}</span>
                             </button>
                         ) : (
-                            <button
-                                key={act.id}
-                                type="button"
-                                className="reply-act-btn is-followup"
-                                onClick={() => {
-                                    setSpotCard(null);
-                                    onContinueNudgeInChat(act.prompt, act.tierOverride);
-                                }}
-                            >
-                                <IconChat size={13} />
-                                <span>{act.label}</span>
-                            </button>
+                            <AskOnly key={act.id}>
+                                <button
+                                    type="button"
+                                    className="reply-act-btn is-followup"
+                                    onClick={() => {
+                                        setSpotCard(null);
+                                        onContinueNudgeInChat(act.prompt, act.tierOverride);
+                                    }}
+                                >
+                                    <IconChat size={13} />
+                                    <span>{act.label}</span>
+                                </button>
+                            </AskOnly>
                         ),
                     )}
                 </div>
@@ -362,14 +364,16 @@ function SpotActions(props: SpotPopoverProps) {
             )}
             <RouteAllButton routeAll={props.routeAll} close={() => setSpotCard(null)} />
             {customPin && <NoteActions {...props} customPin={customPin} />}
-            <button
-                type="button"
-                className="spot-action-btn primary"
-                disabled={spotCard.aiLoading}
-                onClick={() => void askAiAboutSpot(props)}
-            >
-                {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
-            </button>
+            <AskOnly>
+                <button
+                    type="button"
+                    className="spot-action-btn primary"
+                    disabled={spotCard.aiLoading}
+                    onClick={() => void askAiAboutSpot(props)}
+                >
+                    {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
+                </button>
+            </AskOnly>
         </div>
     );
 }

@@ -8,6 +8,8 @@ import type {
     GameState,
     ReferenceEntry,
 } from '@gameslate/sdk';
+import { AskOnly } from '../chat/canAsk.js';
+import { AskGuideButton } from './AskGuideButton.js';
 import {
     belongsNow,
     createEvaluationContext,
@@ -234,19 +236,17 @@ function SlotDetail({
             )}
             {item.source && <div className="bomber-meta">{item.source}</div>}
             {status === 'missing' && (
-                <div className="bomber-actions">
-                    <button
-                        type="button"
-                        className="bomber-ask-btn"
-                        onClick={() =>
-                            onAsk(
-                                `How do I obtain ${item.label}${item.source ? ` (${item.source})` : ''} from my current progress?`,
-                            )
-                        }
-                    >
-                        Ask Guide
-                    </button>
-                </div>
+                <AskOnly>
+                    <div className="bomber-actions">
+                        <AskGuideButton
+                            onAsk={() =>
+                                onAsk(
+                                    `How do I obtain ${item.label}${item.source ? ` (${item.source})` : ''} from my current progress?`,
+                                )
+                            }
+                        />
+                    </div>
+                </AskOnly>
             )}
         </div>
     );

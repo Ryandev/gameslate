@@ -1090,6 +1090,39 @@ select {
     user-select: none;
 }
 
+/* a floor's base map: the shown one and, while it fades out (MAP-335), the one just left; the fade's
+ * length is set inline from FADE_MS, so the two stay together */
+.map-floor-layer {
+    position: absolute;
+    inset: 0;
+}
+
+.map-floor-layer.is-leaving {
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+
+/* the new floor lies whole underneath and is never faded: only the old one goes, so the ground
+ * (on both floors) keeps its brightness all through */
+.map-floor-layer.is-fading-out {
+    animation: map-floor-out ease-out forwards;
+}
+
+@keyframes map-floor-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .map-floor-layer.is-fading-out {
+        animation: none;
+    }
+}
+
 .map-viewport {
     /* the thin dark edge under Hybrid's lines, and round what stands over a picture (MAP-213, MAP-219) */
     --hybrid-edge: rgba(8, 12, 20, 0.85);
@@ -6601,4 +6634,14 @@ select {
     gap: 12px;
     flex-wrap: wrap;
     margin: 8px 0 0;
+}
+
+/* CHAT-13: a row whose only buttons asked the chat is left empty with no AI set up: it closes up, with its
+ * margin and rule, rather than leave a gap at a card's foot */
+.guide-acts:empty,
+.bomber-actions:empty,
+.reply-actions:empty,
+.spot-actions:empty,
+.nudge-suggestions-stack:empty {
+    display: none;
 }

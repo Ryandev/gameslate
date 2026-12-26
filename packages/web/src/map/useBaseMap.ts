@@ -14,6 +14,7 @@ import {
     stableCells,
 } from './height-shade.js';
 import type { MapPartProps } from './MapPanelParts.js';
+import type { BaseMapProps } from './MapLayers.js';
 
 const log = debug('gameslate:map');
 
@@ -90,5 +91,25 @@ export function useBaseMap(
         lifted: meshLifted(v.base),
         cellView,
         shading: groundShading(v.vectorFloorplan, heights, reference, shown),
+    };
+}
+
+/** What the base map draws for the shown floor: `useBaseMap`'s answer and the view's own. */
+export function baseMapProps(
+    p: MapPartProps['p'],
+    v: MapPartProps['v'],
+    shown: ReturnType<typeof useBaseMap>,
+): BaseMapProps {
+    return {
+        ...shown,
+        view: v.view3d,
+        gameId: p.gameId,
+        assetRev: p.localAssetsRev ?? '',
+        imageExt: p.localImageExt,
+        tilted: v.isTiltedOrRotated,
+        renderedUrl: v.base.renderedMapUrl,
+        rawSvgUrl: v.base.rawSvgUrl,
+        plan: v.vectorFloorplan,
+        onCenterYLoaded: v.setMeshCenterY,
     };
 }
