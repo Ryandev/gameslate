@@ -7,6 +7,7 @@ import {
     findPinContextRevealWhen,
     findPinHoldsRevealWhen,
     findPinRevealWhen,
+    goalPinVisible,
     isPinFindable,
     spoilerKey,
     spoilerView,
@@ -76,6 +77,8 @@ export function pinSpoilerView(
     c: PinSpoilerContext,
 ): SpoilerView {
     const { scope, state } = c;
+    /* MAP-441: a pin standing for a goal waits for Next to name it, for the map and the chat alike */
+    if (!goalPinVisible(lm, scope.nextGoal)) return 'withheld';
     /* MAP-99: a pin in a cell the level leaves out goes with it, unless it is found: no name,
      * no "?", for the map, the cards, the chips, the buttons and the model alike. An opened door
      * (MAP-62) is no find, so it goes with its room until the room is entered. */
@@ -204,5 +207,7 @@ export function unseenPin(lm: MapLandmark): MapLandmark {
         world: lm.world,
         kind: effectiveLandmarkKind(lm),
         ...(lm.category ? { category: lm.category } : {}),
+        /* MAP-442: what Next names rings it while it is still a "?" */
+        ...(lm.goal ? { goal: lm.goal } : {}),
     };
 }

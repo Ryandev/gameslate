@@ -44,13 +44,33 @@ describe('PADREF-78: L2 and R2 are centred on L1 and R1', () => {
                 centreX(outlineOf('ps', front)),
                 5,
             );
-            const letter = PADS.ps.buttons
-                .find(x => x.id === back)
-                ?.shapes.find(x => x.kind === 'letter')?.attrs.x;
-            expect(Number(letter), `${back}'s letter`).toBeCloseTo(
-                centreX(outlineOf('ps', back)),
-                1,
-            );
+            for (const id of [back, front]) {
+                const letter = PADS.ps.buttons
+                    .find(x => x.id === id)
+                    ?.shapes.find(x => x.kind === 'letter')?.attrs.x;
+                expect(Number(letter), `${id}'s letter`).toBeCloseTo(
+                    centreX(outlineOf('ps', id)),
+                    1,
+                );
+            }
         }
+    });
+});
+
+describe('PADREF-76: the PlayStation pad has Start and Select beside each other, level with Square', () => {
+    it('one height, mirrored about the middle, closer to each other than one is wide', () => {
+        const shapeOf = (id: string) => PADS.ps.buttons.find(b => b.id === id)?.shapes[0]?.attrs;
+        const [square, select] = [shapeOf('Square'), shapeOf('select')];
+        const [x, y, w, h] = [select?.x, select?.y, select?.width, select?.height].map(Number);
+        const start = [...String(shapeOf('start')?.d).matchAll(/(\d+) (\d+)/g)].map(m => [
+            Number(m[1]),
+            Number(m[2]),
+        ]);
+        const xs = start.map(p => p[0] ?? NaN);
+        const ys = start.map(p => p[1] ?? NaN);
+        expect((y ?? NaN) + (h ?? NaN) / 2).toBe(square?.cy);
+        expect((Math.min(...ys) + Math.max(...ys)) / 2).toBe(square?.cy);
+        expect(200 - ((x ?? NaN) + (w ?? NaN))).toBe(Math.min(...xs) - 200);
+        expect(Math.min(...xs) - ((x ?? NaN) + (w ?? NaN))).toBeLessThan(w ?? NaN);
     });
 });

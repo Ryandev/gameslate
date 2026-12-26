@@ -56,11 +56,18 @@ GameSlate is public, so data goes in three tiers:
   limit, a health maximum or a cap a code doubles (Banjo-Kazooie's eggs 100/200, feathers 50/100)
   is a rule the player reads off the screen, not a copied asset. Copied assets (graphics, models,
   audio, text dumps) and the gameplay tables above stay local.
-- **Pad drawings are ours: nothing traced, no logo, no maker's name or colours.** The four PlayStation
+- **Pad drawings are ours, or traced from a source whose licence allows it and that is credited (the N64's outline: `THIRD_PARTY_NOTICES.md`): no logo, no maker's name or colours.** The four PlayStation
   shapes only label buttons, never decorate. Why: a pad's look and marks are its maker's (#537,
   2026-12-25).
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
   down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
+
+- **Decided (the maintainer, 2026-12-26): the website may show screenshots of three games**
+  (Castlevania: Symphony of the Night, Ocarina of Time, Majora's Mask), of the game and of GameSlate,
+  few and credited. They live in a repository that holds nothing but pictures, never in this one, a
+  plugin's, a release, npm or a ticket, and the maintainer sees each before it's uploaded. Terms:
+  core #427. Why apart: in 2024 GitHub answered a notice about one project's picture and sound
+  folders by removing the whole repository and its forks.
 
 ## Walkthroughs and guides
 

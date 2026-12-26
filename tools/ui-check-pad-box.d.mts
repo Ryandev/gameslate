@@ -22,6 +22,8 @@ export interface GlyphMeasure {
     bb: number[];
     letter?: number[] | null;
     outline?: number[] | null;
+    shoulder?: boolean;
+    capitals?: number | null;
 }
 export function measureGlyphs(): GlyphMeasure[];
 export function glyphProblems(glyphs: GlyphMeasure[]): string[];

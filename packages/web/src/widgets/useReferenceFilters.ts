@@ -26,11 +26,11 @@ export const NO_FILTERS: KeptFilters = { picks: {} };
 export interface ReferenceFilters<T> {
     filters: ActorFilter[];
     held: Record<string, string>;
-    /** the rows that pass every choice held */
+    /** the rows that pass the choice held */
     rows: T[];
     /** what is on, for the line that says why nothing is left */
     activeWords: string[];
-    pick: (filterId: string, choiceId: string | null) => void;
+    pick: (pick: { filterId: string; choiceId: string } | null) => void;
 }
 
 export function useReferenceFilters<T extends { entry: ReferenceEntry; view: SpoilerView }>(
@@ -58,7 +58,6 @@ export function useReferenceFilters<T extends { entry: ReferenceEntry; view: Spo
         held,
         rows,
         activeWords: activeFilterWords(filters, held),
-        pick: (id, choice) =>
-            keep({ ...kept, picks: pickChoice({ filters, picks, held }, id, choice) }),
+        pick: pick => keep({ ...kept, picks: pickChoice(filters, pick) }),
     };
 }

@@ -929,6 +929,18 @@ select {
     display: inline-flex;
 }
 
+/* the far end of the way just taken is gold for a moment (MAP-451): the tag, and a ring round its dot */
+.map-floor-anchor.is-lit .map-floor-label {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 35%, var(--surface));
+}
+
+.map-floor-anchor.is-lit .trail-dot {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
 /* a tap target of 44 px around the label, however small it's drawn */
 .map-floor-label::after {
     content: '';
@@ -4619,6 +4631,14 @@ select {
     letter-spacing: 0;
 }
 
+/* ITEMS-86: a row that opens another list, its arrow on the right as a counter card's */
+.collect-opens-go {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 10px;
+    padding-right: 3px;
+}
+
 .collect-place-go {
     width: 100%;
     min-height: 44px;
@@ -4988,18 +5008,12 @@ select {
     background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 
-/* The chips above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
-.actor-filters {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-
+/* The chips above Ref's list of enemies (QUEST-23): one row, touch-sized */
 .actor-filter-row {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    margin-bottom: 10px;
     position: relative;
 }
 
@@ -5011,7 +5025,7 @@ select {
         scrollbar-width: none;
         /* the scroll box clips: room for a chip's focus ring, taken back so nothing moves */
         padding: 4px;
-        margin: -4px;
+        margin: -4px -4px 6px;
     }
     .actor-chip {
         flex: none;

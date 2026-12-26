@@ -147,14 +147,26 @@ function missionView(
     return { view, found };
 }
 
+/** Whether a mission's `when` reads unmet: it is not on the page at all, so nothing hints at it
+ * (MISSIONS-41). One an availableWhen locks is not this: it is hinted at, as kept back. */
+export function hiddenByWhen(
+    m: CatalogueMission,
+    state: Parameters<typeof evaluate>[1],
+    ctx: Parameters<typeof evaluate>[2],
+): boolean {
+    return m.when !== undefined && evaluate(m.when, state, ctx) === 'unmet';
+}
+
 /**
  * What a section shows: its listed quests' statuses (its count, MISSIONS-19), the rows left
  * showing, a "?" for each the level masks, and how many it keeps back (MISSIONS-21, SPOILERS-10):
  * a listed quest left out at level 1, and one locked by its open rule. Locked quests are counted
  * only at level 1.
  */
-function sectionView(list: CatalogueMission[], props: MissionListProps, scope: SpoilerScope) {
+function sectionView(all: CatalogueMission[], props: MissionListProps, scope: SpoilerScope) {
     const { state, ctx, hideDone } = props;
+    /* MISSIONS-41: a mission its `when` hides is no part of the section, nor of what it keeps back */
+    const list = all.filter(m => !hiddenByWhen(m, state, ctx));
     const listed = list
         .filter(m => isMissionAvailable(m, state, ctx))
         .map(mission => ({

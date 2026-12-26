@@ -2,8 +2,6 @@ import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
 import { MapHost } from './map/MapSlot.js';
-import { showCellsOnMap } from './map/map-cell-lists.js';
-import { collectiblePinOnMap } from './chat/nudge.js';
 import {
     contextNotInStrip,
     guideFor,
@@ -15,7 +13,7 @@ import {
     type Place,
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
-import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
+import { CollectibleSheetSlot } from './panels/CollectibleSheetSlot.js';
 import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
 import { MayChange } from './panels/PluginFiles.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
@@ -31,7 +29,6 @@ import { guideIdOf, guidePageOf, isGuidePage } from './guides/guides.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
-import { makeIconUrl } from './widgets/common.js';
 import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
@@ -187,65 +184,6 @@ function CurrentPanel({
             {currentPanel === 'reference' && <ReferenceSlot m={m} chrome={chrome} />}
             {currentPanel === 'chat' && <ChatSlot m={m} chrome={chrome} />}
         </main>
-    );
-}
-
-function CollectibleSheetSlot({ m }: { m: AppModel }) {
-    const {
-        prefs,
-        shell,
-        gameState,
-        setActivePanel,
-        manifest,
-        loc,
-        locMap,
-        collectibleLoad,
-        setCollectSheet,
-        chat,
-        way,
-        pack,
-    } = m;
-    const sheetSet = pack?.catalogue.collectibles.find(c => c.id === shell.collectSheet);
-    if (!(
-        pack &&
-        shell.collectSheet &&
-        sheetSet &&
-        gameState &&
-        collectibleLoad.status === 'ready'
-    ))
-        return null;
-    return (
-        <CollectiblesSheet
-            set={sheetSet}
-            entries={collectibleLoad.bySet[sheetSet.id] ?? []}
-            gameState={gameState}
-            manifest={manifest}
-            locationTitle={loc.locationTitle}
-            hintTier={prefs.chatOptions.hintTier}
-            chatEnabled={m.nav.enabledPanels.includes('chat')}
-            collectiblePin={entry => collectiblePinOnMap(locMap, gameState.locationId, entry)}
-            onSetWaypoint={act => way.setWaypointFromAction(act)}
-            onShowChat={() => setActivePanel('chat')}
-            askCompanion={chat.askCompanion}
-            hideFound={prefs.inventoryOptions.hideFound}
-            onClose={() => setCollectSheet(null)}
-            onShowCells={cells =>
-                showCellsOnMap({
-                    cells,
-                    setId: sheetSet.id,
-                    gameId: m.gameId,
-                    locationId: gameState.locationId,
-                    options: prefs.mapOptions,
-                    setMapOptions: prefs.setMapOptions,
-                    focusCells: shell.focusCells,
-                    closeSheet: () => setCollectSheet(null),
-                    showMap: () => setActivePanel('map'),
-                })
-            }
-            catalogue={pack.catalogue}
-            guide={guideFor(m)}
-            iconUrl={makeIconUrl(m.gameId, m.localAssets.icons, m.localAssets.imageExt)}
-        />
     );
 }
 

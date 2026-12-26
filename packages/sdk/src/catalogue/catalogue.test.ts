@@ -369,6 +369,22 @@ describe('checkCatalogue', () => {
 
     it.each([
         [
+            "a mission's when naming an unknown item (MISSIONS-41)",
+            {
+                ...valid,
+                missions: [
+                    {
+                        id: 'm',
+                        title: 'M',
+                        group: 'main',
+                        done: { flag: 'f' },
+                        when: { has: 'nope' },
+                    },
+                ],
+            },
+            'mission m.when: unknown item "nope"',
+        ],
+        [
             'condition referencing an unknown item',
             { ...valid, missions: [{ id: 'm', title: 'M', group: 'main', done: { has: 'nope' } }] },
             'mission m.done: unknown item "nope"',
