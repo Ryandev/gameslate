@@ -118,6 +118,7 @@ export function MapChromeLayer({
                     hasHealthBars={p.gameState?.enemies?.some(e => e.health) ?? false}
                     hasLevelBar={p.catalogue?.levelProgress !== undefined}
                     hasFloorExits={p.mapConfig.layers.length > 1}
+                    hasNextMark={p.catalogue?.walkthrough !== undefined}
                     markedPinCount={p.manualDoneForGame.size}
                     {...pinCategoryOptions(p, pins.categoryShown)}
                     {...cellListOptions(p.cellLists, mapOptions, gameId, p.onChangeMapOptions)}
@@ -327,6 +328,10 @@ export function MapViewport({
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
                 placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
+                nextActorId={pins.nextActorId}
+                nextPinId={
+                    p.mapOptions.showNextMark === false ? undefined : (p.nextPinId ?? undefined)
+                }
             />
             {/* after the pins, so a tag is over them and takes its own tap (MAP-353) */}
             <FloorChangeTags
