@@ -67,13 +67,18 @@ let host: HTMLDivElement;
 let root: Root;
 
 let place: unknown = 'temple';
-function show(layer: MapLayer, camera: FloorCamera, tilted = false) {
+function show(
+    layer: MapLayer,
+    camera: FloorCamera,
+    tilted = false,
+    over: Partial<BaseMapProps> = {},
+) {
     act(() =>
         root.render(
             <MapBaseFloors
                 layer={layer}
                 place={place}
-                base={base(layer)}
+                base={{ ...base(layer), ...over }}
                 viewBox={VB}
                 tilted={tilted}
                 camera={camera}
@@ -91,7 +96,7 @@ Object.defineProperty(HTMLImageElement.prototype, 'complete', {
 const drawPictures = () =>
     act(() => {
         picturesDrawn = true;
-        for (const img of host.querySelectorAll('img')) img.dispatchEvent(new Event('load'));
+        for (const img of host.querySelectorAll('img, image')) img.dispatchEvent(new Event('load'));
     });
 
 const live = () => host.querySelector('.map-floor-layer:not(.is-leaving)');
@@ -301,5 +306,129 @@ describe('MapBaseFloors', () => {
             vi.advanceTimersByTime(FADE_MS);
         });
         expect(calls).toEqual(['centre 700,600']);
+    });
+
+    describe('MAP-466: the old floor is held for every way the Map draws a floor', () => {
+        const plan = {
+            shapes: [
+                {
+                    kind: 'rect' as const,
+                    paint: {},
+                    cell: 'c1',
+                    attrs: { x: '0', y: '0', width: '9', height: '9' },
+                },
+            ],
+            cellAreas: [],
+            activePolys: [],
+        };
+        /* each kind's new floor, as it is while its picture or its plan is still on the way */
+        const KINDS: [string, (layer: MapLayer) => Partial<BaseMapProps>][] = [
+            ['rendered (an <img>)', () => ({})],
+            [
+                'rendered-cells (an SVG <image>)',
+                () => ({ kind: 'rendered-cells', plan, renderedUrl: '/cells.webp' }),
+            ],
+        ];
+        it.each(KINDS)('MAP-466: %s is held until its picture is drawn, then fades', (_k, over) => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            show(floor('b1'), camera);
+            picturesDrawn = false;
+            show(floor('f1'), camera, false, over(floor('f1')));
+            act(() => {
+                vi.advanceTimersByTime(FADE_MS * 3);
+            });
+            expect(leaving()).not.toBeNull();
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+            drawPictures();
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
+        });
+
+        it('MAP-466: an SVG <image> that says load is drawn, probe or no', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            const cells = { kind: 'rendered-cells', plan, renderedUrl: '/cells.webp' } as const;
+            show(floor('b1'), camera);
+            picturesDrawn = false;
+            show(floor('f1'), camera, false, cells);
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+            /* the load event on the <image> alone: nothing else tells the probe it is done */
+            act(() => {
+                host.querySelector('image')?.dispatchEvent(new Event('load'));
+            });
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
+        });
+
+        it('MAP-466: a floor whose plan is being fetched holds the old one until it comes', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            show(floor('b1'), camera);
+            /* hidden rooms, plan not fetched: the base kind is none and the layer is empty */
+            show(floor('f1'), camera, false, { kind: 'none', plan: null, planPending: true });
+            act(() => {
+                vi.advanceTimersByTime(FADE_MS * 3);
+            });
+            expect(leaving()).not.toBeNull();
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+            /* the plan arrives: the cells' picture is now what it waits for */
+            picturesDrawn = false;
+            show(floor('f1'), camera, false, {
+                kind: 'rendered-cells',
+                plan,
+                renderedUrl: '/cells.webp',
+            });
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+            drawPictures();
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
+        });
+
+        it('MAP-466: a plan that never comes holds the old floor only up to the limit', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            show(floor('b1'), camera);
+            show(floor('f1'), camera, false, { kind: 'none', plan: null, planPending: true });
+            act(() => {
+                vi.advanceTimersByTime(HOLD_LIMIT_MS + FADE_MS);
+            });
+            expect(leaving()).toBeNull();
+        });
+
+        it('MAP-466: a floor that has no plan to wait for (none, not pending) is not held', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            show(floor('b1'), camera);
+            show(floor('f1'), camera, false, { kind: 'none', plan: null });
+            act(() => {
+                vi.advanceTimersByTime(FADE_MS + 20);
+            });
+            expect(leaving()).toBeNull();
+        });
+    });
+
+    it('MAP-467: a second tap while the first is awaited holds the last floor drawn', () => {
+        const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+        const alt = (layer: MapLayer) => host.querySelector(`.is-leaving img[alt="${layer.id}"]`);
+        show(floor('b1'), camera);
+        picturesDrawn = false;
+        show(floor('f1'), camera);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS);
+        });
+        expect(alt(floor('b1'))).not.toBeNull();
+        /* f1 was never drawn: tapping on to f2 holds b1, not the blank f1 */
+        show(floor('f2'), camera);
+        expect(alt(floor('b1'))).not.toBeNull();
+        expect(alt(floor('f1'))).toBeNull();
+        expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+        drawPictures();
+        expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
+    });
+
+    it('MAP-467: a floor that was drawn is held as before when it is left', () => {
+        const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+        const alt = (layer: MapLayer) => host.querySelector(`.is-leaving img[alt="${layer.id}"]`);
+        show(floor('b1'), camera);
+        show(floor('f1'), camera);
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS * 2);
+        });
+        expect(leaving()).toBeNull();
+        show(floor('f2'), camera);
+        expect(alt(floor('f1'))).not.toBeNull();
     });
 });

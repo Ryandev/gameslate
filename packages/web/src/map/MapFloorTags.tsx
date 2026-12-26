@@ -4,10 +4,13 @@ import { arrowOf, floorExitLabel, type FloorExit } from '../nav/floorExits.js';
 import type { FloorChange, RoutePoint } from '../nav/navMap.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
-/** What a floor change's tag says where the route leaves: "Up to Floor 3 · needs a small key". */
-export function floorChangeLabel(change: FloorChange, toName: string): string {
+/**
+ * What a floor change's tag says where the route leaves: only where it goes, "Up to Floor 3", as
+ * every other tag does; what the way needs is in the route line's own words (MAP-469).
+ */
+export function floorChangeLabel(change: Pick<FloorChange, 'direction'>, toName: string): string {
     const verb = { up: 'Up to', down: 'Down to', level: 'To' }[change.direction];
-    return `${verb} ${toName}${change.needs ? ` · needs ${change.needs}` : ''}`;
+    return `${verb} ${toName}`;
 }
 
 /** A tag's tap: the floor to show, and the world point to centre it on (MAP-315). */

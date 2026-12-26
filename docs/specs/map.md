@@ -47,8 +47,8 @@
   both its staircases were dropped)_
 - **MAP-13** Each stretch of a route is drawn on its own floor. The map keeps showing the
   player's floor; where the route leaves it, a tag in the route banner's style at the stairs or
-  door says where it goes ("Up to Floor 3", "Down to Floor 1", with "· needs a small key" when the
-  way is locked), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
+  door says where it goes ("Up to Floor 3", "Down to Floor 1", only that: what a locked way needs
+  is in the route line, MAP-469), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
   Tapping a tag shows the floor it names, until the player reaches that floor; then the map follows
   their floor again. A stop that names no floor is on the floor whose walk data holds it, for the
   route, the map and the distance readout alike. A route the walk data can't take between floors
@@ -588,8 +588,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   steps back: its token is faint and its name isn't drawn, at every zoom, for the live boss's
   own name is drawn at every zoom (MAP-374), so the name shows once, on the live boss. If none
   of the fight's live bosses got a place for its name (the labels compete, and a live boss's is
-  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own. It all
-  comes back when the boss is gone. _(#600; #568 item 7)_
+  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own, where there is
+  room for it (MAP-468). It all comes back when the boss is gone. _(#600; #568 item 7)_
 - **MAP-374** A live enemy the game marks as a boss, whose name isn't given as "?", is drawn at
   the boss pin's size (MAP-364) and keeps its name at the opening zoom, where an ordinary live
   enemy's name waits for the detail zoom. Nothing else about it changes, and an ordinary enemy is
@@ -1005,8 +1005,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
   2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
   the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
-  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, keeps its
-  "· needs <what>", and the route line says it). So a tag is as short as the floor's name and never
+  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, is the same,
+  MAP-469, and the route line says what is needed). So a tag is as short as the floor's name and never
   runs off a phone. A tap shows the floor (MAP-315), locked or not. _(#596, review)_
 - **MAP-353** A tag has its place in the label layout (the same pass as the pins' names, MAP-31):
   its dot sits at the way, and its label hangs off the dot on the first free side (right, left,
@@ -1311,7 +1311,7 @@ Nothing is read from a game or a plugin.
   picture in its layer loaded or failed, and the plan an Outline or Hybrid floor waits for fetched),
   or 1.5 s have gone, whichever is first; only then does it fade (so a floor first visited on a slow
   connection is never faded to a blank). A floor tapped again while the first is awaited holds the
-  one just left.
+  last floor that was drawn (MAP-467).
 - **MAP-438** The new floor is drawn whole, at full strength, under the old one from the first
   frame; only the old one fades. So the ground, on either floor, never dims in the middle of the
   fade, and the new floor's ground beyond the old one's edge shows at once.
@@ -1344,6 +1344,55 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
+- **MAP-466** MAP-437's "drawn" holds for every way the Map draws a floor. A picture drawn as an SVG
+  `<image>` (a floor with rooms hidden at the usual spoiler level, cut to its cells) counts as
+  drawn once it has loaded or failed, as an `<img>` does; and a floor whose plan is still being
+  fetched, which draws nothing until it arrives, is awaited like a plan-drawn floor. A floor that
+  has no plan to wait for is not held. _(#698)_
+- **MAP-467** A floor tapped again while the first is still awaited holds the last floor that was
+  fully drawn, not the one just left, which has nothing drawn yet. A floor that was drawn is held as
+  before. _(#698)_
+- **MAP-468** The name a boss's pin keeps when no live boss of its fight got one (MAP-366) is
+  promised where there is room, and room is made for it: when every side of the pin is taken by
+  the ordinary labels, the name ranks after every live boss's label and before the ordinary
+  and done ones, and the labels are placed again, so an ordinary label gives way, never the name
+  and never a live boss's label (the name shows once, MAP-366). When nothing is taken the pin's side is as it was; when the map has no side at all
+  (the edge, or markers all round) it stays unnamed, as nothing is moved for it. _(#657)_
+- **MAP-469** A route's tag where it leaves a floor says only where it goes, as every other floor
+  tag does ("Up to Floor 3", "Down to Floor 1", "To Floor 2"), its accessible name the same: never
+  "· needs a small key". What the route needs is in the route's own line, which says "· needs <what>"
+  after its distance as it did (MAP-13). _(#629 item 3)_
+
+### The Map says where Next is when it is on another floor or in the next area (#689)
+
+The ring (MAP-388) marks Next's pin on its own floor. Where Next is out of sight, the Map changes
+something it already draws and adds nothing: the floor's button gets the ring's double line, and
+the way out that leads straight to Next's place gets the ring and "Next: <its label>". What the
+level holds back (MAP-425) and the "Mark where Next is" switch rule these as they rule the ring:
+`nextGoal` is null then, and every criterion below marks nothing.
+
+- **MAP-460** `nextFloorId(goal, shownLocationId, layers)` is the id of the floor whose pins hold
+  the goal's pin, when the goal's place is the place shown; none when `goal` is null, the goal is in
+  another place, or no floor of the place holds the pin. Over a hand-made place of four floors and
+  every one of its pins as the goal, it names the floor of each.
+- **MAP-461** The floor button of that floor (tab, with the floors as buttons) carries the class
+  `is-next-floor`, and the floor control as a dropdown carries it, with the option of that floor
+  marked `data-next-floor`; no other button or option does, and the labels, tooltips and
+  accessible names are the same as without it.
+- **MAP-462** `nextExitPinId({ goal, shownLocationId, landmarks, from })` is the id of the shown
+  floor's pin of kind `exit` whose `area` is the goal's place, when that place is not the one shown;
+  of several, the nearest to `from` (the player's position, in the map's own world); with several
+  and no position, none. A pin of another kind, an exit to a place that is not Next's (a place
+  further on), and any exit when the goal is in the place shown give none.
+- **MAP-463** On the Map, with Next in another place, that exit is drawn as the ring marks a pin:
+  it carries `is-next-pin` and says "Next: <its label>" (a "?" exit says "Next" alone, MAP-392), no
+  other pin is marked, and nothing is added to the page. With Next's own pin on the shown floor, the
+  exit is not marked.
+- **MAP-464** With the "Mark where Next is" switch off, or Next held back by the level, no floor
+  button, dropdown option or exit is marked.
+- **MAP-465** The mark of a floor button is the ring's colour (the accent) as a double line, in the
+  stylesheet, for the buttons and for the dropdown. _(`packages/web/src/map/MapNextFloor.test.tsx`
+  reads the built rule; a picture on a real map waits for a browser)_
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)
 
