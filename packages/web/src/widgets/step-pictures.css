@@ -243,3 +243,22 @@
     /* a 16 px icon is scaled up without smoothing; a large model keeps its smoothing */
     image-rendering: pixelated;
 }
+
+/* 5: a "?" in place of a step the level keeps back (SPOILERS-56): the same size as the rest */
+.step-pic.is-unseen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #171829;
+}
+.step-grid .step-pic.is-card.is-unseen {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-xs);
+}
+.step-trail .step-pic.is-round.is-unseen {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 4px solid var(--border-strong);
+}

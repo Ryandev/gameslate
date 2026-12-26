@@ -18,11 +18,11 @@ import { useState } from 'react';
 import { DoneMark } from './GuideBits.js';
 import { NextCard } from './NextCard.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
-import { keptBack, UnseenRow, useSpoilers } from './Spoilers.js';
+import { keptBack, useSpoilers } from './Spoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { mayShowArt } from './step-art.js';
 import { StepPic } from './StepPic.js';
-import { guideView } from './WalkthroughPassedOver.js';
+import { guideView, stepView } from './WalkthroughPassedOver.js';
 import { ChapterSteps, type Shared, type StepRowView } from './WalkthroughSteps.js';
 
 /**
@@ -124,7 +124,7 @@ function ChapterCard(
                     {...props}
                     nextId={nextId}
                     rows={chapter.steps.flatMap((step): StepRowView[] => {
-                        const view = guideView(
+                        const view = stepView(
                             scope,
                             {
                                 key: spoilerKey.step(step.id),
@@ -176,11 +176,19 @@ function chapterView(
     seen: Pick<Shared, 'state' | 'ctx'>,
 ) {
     const found = reach.chapter(c.id);
-    return guideView(
+    const view = guideView(
         scope,
-        { key: spoilerKey.chapter(c.id), found, revealWhen: c.revealWhen, title: c.title },
+        {
+            key: spoilerKey.chapter(c.id),
+            found,
+            revealWhen: c.revealWhen,
+            title: c.title,
+            kind: 'find',
+        },
         seen,
     );
+    /* SPOILERS-54: a chapter ahead is counted, never a "?" row that opens */
+    return view === 'masked' ? 'withheld' : view;
 }
 
 /** The walkthrough: the next step, then the chapters from the current one back, crossed off from the save. */
@@ -253,24 +261,16 @@ export function Walkthrough(
                         : 'Still ahead'}
                 </p>
             )}
-            {listedAhead.map(({ chapter, view }) =>
-                view === 'masked' ? (
-                    <UnseenRow
-                        key={chapter.id}
-                        className="ref-acc guide-chapter"
-                        revealKey={spoilerKey.chapter(chapter.id)}
-                    />
-                ) : (
-                    <ChapterCard
-                        key={chapter.id}
-                        {...props}
-                        reach={reach}
-                        chapter={chapter}
-                        current={false}
-                        past={pastNext(chapter)}
-                    />
-                ),
-            )}
+            {listedAhead.map(({ chapter }) => (
+                <ChapterCard
+                    key={chapter.id}
+                    {...props}
+                    reach={reach}
+                    chapter={chapter}
+                    current={false}
+                    past={pastNext(chapter)}
+                />
+            ))}
         </div>
     );
 }

@@ -100,7 +100,13 @@ function StepCards({ rows, arts, ...props }: ChapterStepsProps & { arts: (StepAr
             unseen: held,
             dom: `step-${i}`,
             className: step.id === props.nextId ? 'is-next' : '',
-            art: held ? undefined : <StepPic art={arts[i] ?? null} variant="card" />,
+            art: held ? (
+                <span className="step-pic is-card is-unseen">
+                    <UnseenMark />
+                </span>
+            ) : (
+                <StepPic art={arts[i] ?? null} variant="card" />
+            ),
             badge: !held && status !== 'not_done' && <StatusMark status={status} kind="step" />,
             row,
         };
@@ -134,6 +140,27 @@ function StepCards({ rows, arts, ...props }: ChapterStepsProps & { arts: (StepAr
     );
 }
 
+/* SPOILERS-56: a "?" in the list, or a "?" stop on the trail, with the step's Reveal */
+function UnseenStop({ step, pictured }: { step: WalkthroughStep; pictured: boolean }) {
+    if (!pictured)
+        return (
+            <li className="guide-step">
+                <UnseenRow revealKey={spoilerKey.step(step.id)} />
+            </li>
+        );
+    return (
+        <li className="guide-step step-stop" data-unseen={spoilerKey.step(step.id)}>
+            <div className="guide-entry-head">
+                <span className="step-pic is-round is-unseen">
+                    <UnseenMark />
+                </span>
+                <span className="guide-entry-title">Not seen yet</span>
+                <RevealButton revealKey={spoilerKey.step(step.id)} />
+            </div>
+        </li>
+    );
+}
+
 /**
  * A chapter's steps: picture cards on a wide screen and a trail on a phone (MISSIONS-45, 46),
  * the plain list when no step the level draws has a picture (MISSIONS-50). A step's picture is
@@ -155,9 +182,7 @@ export function ChapterSteps(props: ChapterStepsProps) {
         <ol className={`guide-steps ${pictured ? 'step-trail' : ''}`}>
             {props.rows.map(({ step, view }, i) =>
                 view === 'masked' ? (
-                    <li key={step.id} className="guide-step">
-                        <UnseenRow revealKey={spoilerKey.step(step.id)} />
-                    </li>
+                    <UnseenStop key={step.id} step={step} pictured={pictured} />
                 ) : (
                     <StepRow
                         key={step.id}

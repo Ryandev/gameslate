@@ -3,7 +3,7 @@ import { findNextStep, type WalkthroughReach } from '@gameslate/sdk';
 import { useState } from 'react';
 import { splitOnNames } from './key-names.js';
 import { useSpoilers } from './Spoilers.js';
-import { hasArt, mayShowArt } from './step-art.js';
+import { artAllowance, hasArt } from './step-art.js';
 import { StepPic } from './StepPic.js';
 import { StepDetails, type Shared } from './WalkthroughSteps.js';
 import { PassedOver } from './WalkthroughPassedOver.js';
@@ -26,9 +26,15 @@ export function NextCard(
             </div>
         );
     }
-    const art = mayShowArt(scope.level, { done: false, next: true }, shown)
-        ? props.guide.stepArt?.(next.step, next.chapter.locationId)
-        : null;
+    /* SPOILERS-54: the directions are open at once below Hint's level */
+    const open = shown || scope.level !== 'found';
+    const where = next.step.locationId ?? next.chapter.locationId ?? scope.here;
+    const visited = where !== undefined && (scope.visited.has(where) || scope.here === where);
+    const allowed = artAllowance(scope.level, { done: false, next: true }, open, visited);
+    const full =
+        allowed === 'none' ? null : props.guide.stepArt?.(next.step, next.chapter.locationId);
+    /* SPOILERS-55: before Hint at the first level, the place if it has been visited, never who */
+    const art = allowed === 'place' && full ? { ...full, subjects: [] } : full;
     return (
         <div className={`guide-next ${hasArt(art) ? 'has-pic' : ''}`}>
             {hasArt(art) && <StepPic art={art} variant="hero" />}
@@ -46,7 +52,7 @@ export function NextCard(
                 )}
             </p>
             <PassedOver {...props} steps={next.passedOver} />
-            {shown ? (
+            {open ? (
                 <>
                     {!next.tracked && (
                         <p className="guide-next-note">

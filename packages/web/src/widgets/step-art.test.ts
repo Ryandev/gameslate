@@ -2,7 +2,7 @@ import type { SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hasArt, isSmallArt, mayShowArt } from './step-art.js';
+import { artAllowance, hasArt, isSmallArt, mayShowArt } from './step-art.js';
 
 describe('SPOILERS-53: which steps may have a picture', () => {
     const later = { done: false, next: false };
@@ -48,5 +48,23 @@ describe('MISSIONS-52: small icons are scaled without smoothing, large models ar
         expect(selectors.filter(s => s !== '.step-pic-subjects img.is-small-art')).toEqual([
             '.step-pic-place',
         ]);
+    });
+});
+
+describe('SPOILERS-55: how much of a picture is drawn', () => {
+    const next = { done: false, next: true };
+    it.each<[SpoilerLevel, boolean, boolean, string]>([
+        ['found', false, true, 'place'],
+        ['found', false, false, 'none'],
+        ['found', true, false, 'full'],
+        ['left', false, false, 'full'],
+        ['all', false, false, 'full'],
+    ])('SPOILERS-55: %s, hinted %s, place visited %s -> %s', (level, hinted, visited, drawn) => {
+        expect(artAllowance(level, next, hinted, visited)).toBe(drawn);
+    });
+
+    it('SPOILERS-55: a later step is never given any, visited or not', () => {
+        expect(artAllowance('found', { done: false, next: false }, true, true)).toBe('none');
+        expect(artAllowance('left', { done: false, next: false }, true, true)).toBe('none');
     });
 });

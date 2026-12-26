@@ -12,7 +12,7 @@ import {
 } from './spoiler-prefs.js';
 
 describe('spoiler settings', () => {
-    it('SPOILERS-02: a game starts at "What\'s left, not what it is" on a new device', () => {
+    it('SPOILERS-02: a game starts at "Where to go next" on a new device', () => {
         const prefs = spoilerPrefsFromSaved(null, null, null);
         expect(levelFor(prefs, 'g')).toBe('left');
         expect(wasAsked(prefs, 'g')).toBe(false);
@@ -42,6 +42,13 @@ describe('spoiler settings', () => {
         const prefs = spoilerPrefsFromSaved(saved, { hideNotFound: false }, {});
         expect(levelFor(prefs, 'g')).toBe('all');
         expect(levelFor(prefs, 'other')).toBe('found');
+    });
+
+    it('SPOILERS-57: a choice saved as the middle level (before the rename) is still that level', () => {
+        const saved = { startLevel: 'left', games: { g: { level: 'left', reveals: [] } } };
+        const prefs = spoilerPrefsFromSaved(saved, null, null);
+        expect(levelFor(prefs, 'g')).toBe('left');
+        expect(levelFor(prefs, 'other')).toBe('left');
     });
 
     it('SPOILERS-01, SPOILERS-03: a level is per game, and choosing one marks the game asked', () => {

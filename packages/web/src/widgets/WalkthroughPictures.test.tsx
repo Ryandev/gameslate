@@ -44,7 +44,9 @@ const ART: StepArt = {
     subjects: ['/boss.png'],
 };
 
-function draw(opts: { art?: (id: string) => StepArt | null; level?: SpoilerLevel } = {}) {
+function draw(
+    opts: { art?: (id: string) => StepArt | null; level?: SpoilerLevel; visited?: string[] } = {},
+) {
     const asked: string[] = [];
     const guide: GuideContext = stubGuide({
         stepArt: step => {
@@ -61,7 +63,7 @@ function draw(opts: { art?: (id: string) => StepArt | null; level?: SpoilerLevel
                 guide={guide}
                 shuffling="plain"
             />,
-            scopeAt(opts.level ?? 'all', { state: midway }),
+            scopeAt(opts.level ?? 'all', { state: midway, visited: opts.visited, here: 'temple' }),
         ),
     );
     return { r, asked };
@@ -253,5 +255,64 @@ describe('SPOILERS-53: a picture is a spoiler of its own', () => {
         expect(r.container.querySelector('.guide-next.has-pic')).toBeNull();
         r.click(r.button('Hint'));
         expect(r.container.querySelector('.guide-next.has-pic')).not.toBeNull();
+    });
+});
+
+describe('SPOILERS-54: Next at the middle level, SPOILERS-55: its picture at the first', () => {
+    it('SPOILERS-54: the directions and the picture are open at once at the middle level, behind Hint at the first', () => {
+        const middle = draw({ level: 'left' }).r;
+        expect(middle.button('Hint')).toBeUndefined();
+        expect(middle.container.querySelector('.guide-next .guide-step-text')?.textContent).toBe(
+            'Upstairs.',
+        );
+        expect(middle.container.querySelector('.guide-next.has-pic')).not.toBeNull();
+        const first = draw({ level: 'found' }).r;
+        expect(first.button('Hint')).toBeDefined();
+        expect(first.container.querySelector('.guide-next .guide-step-text')).toBeNull();
+    });
+
+    it('SPOILERS-55: before Hint the place only, and only when the area has been visited', () => {
+        const place = (r: ReturnType<typeof draw>['r']) =>
+            r.container.querySelector('.guide-next .step-pic-place');
+        const subjects = (r: ReturnType<typeof draw>['r']) =>
+            r.container.querySelector('.guide-next .step-pic-subjects');
+        const been = draw({ level: 'found', visited: ['deku_tree'] }).r;
+        expect(place(been)).not.toBeNull();
+        expect(subjects(been)).toBeNull();
+        const notBeen = draw({ level: 'found' }).r;
+        expect(place(notBeen)).toBeNull();
+        expect(notBeen.container.querySelector('.guide-next.has-pic')).toBeNull();
+        been.click(been.button('Hint'));
+        expect(subjects(been)).not.toBeNull();
+    });
+});
+
+describe('SPOILERS-56: "?" cards and stops', () => {
+    it('SPOILERS-56: a card is a "?" the size of the others, and opens to its Reveal', () => {
+        screen(true);
+        const { r } = draw({ level: 'left' });
+        const tiles = [...r.container.querySelectorAll<HTMLElement>('.step-grid .actor-tile')];
+        expect(tiles.length).toBe(3);
+        expect(tiles[1]?.querySelector('.step-pic.is-card.is-unseen')).not.toBeNull();
+        expect(tiles[1]?.textContent).not.toContain('Gohma');
+        r.click(tiles[1]?.querySelector<HTMLElement>('.actor-tile-btn') ?? undefined);
+        expect(r.container.querySelector('.actor-details')?.textContent).toContain('Reveal');
+    });
+
+    it('SPOILERS-56: the phone trail has a "?" stop with its Reveal', () => {
+        screen(false);
+        const { r } = draw({ level: 'left' });
+        const stop = r.container.querySelector('ol.step-trail > li[data-unseen="step:gohma"]');
+        expect(stop?.querySelector('.step-pic.is-round.is-unseen')).not.toBeNull();
+        expect(stop?.textContent).toContain('Reveal');
+        expect(stop?.textContent).not.toContain('Gohma');
+    });
+
+    it('SPOILERS-56: a list with no picture at all keeps its "?" rows', () => {
+        const { r } = draw({ level: 'left', art: () => null });
+        expect(r.container.querySelector('.step-pic')).toBeNull();
+        expect(
+            r.container.querySelector('ol.guide-steps [data-unseen="step:gohma"]'),
+        ).not.toBeNull();
     });
 });

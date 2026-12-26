@@ -203,7 +203,7 @@ SETTINGS-63.
 11. **The app shows only what the player has seen.** Anything ahead is a count, a "?" or a tap to
     reveal, never a name, picture or place, unless the game's spoiler level allows it. One
     setting per game decides it for every page, the map and the chat: a dropdown in Settings →
-    Spoilers of three levels, "Only what I've found", "What's left, not what it is" (the default)
+    Spoilers of three levels, "Only what I've found", "Where to go next" (the default)
     and "Everything", asked once the first time a game is opened. Every "?" has a Reveal under
     it, which shows that one thing, accepting the spoiler, remembered per game and thing, undone
     by "Hide revealed again" in Settings; the chat may then name it. A pack says when a thing is

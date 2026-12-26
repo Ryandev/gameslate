@@ -45,3 +45,19 @@ export const SMALL_ART_PX = 48;
 /** `naturalHeight` is 0 until the picture has loaded, which is no size to judge by. */
 export const isSmallArt = (naturalHeight: number): boolean =>
     naturalHeight > 0 && naturalHeight <= SMALL_ART_PX;
+
+export type ArtAllowance = 'full' | 'place' | 'none';
+
+/**
+ * SPOILERS-53, SPOILERS-55: how much of a step's picture is drawn. Before Hint at "Only what I've
+ * found" the next step's picture is its place alone, and only once the place has been visited.
+ */
+export function artAllowance(
+    level: SpoilerLevel,
+    step: { done: boolean; next: boolean },
+    hinted: boolean,
+    placeVisited: boolean,
+): ArtAllowance {
+    if (mayShowArt(level, step, hinted)) return 'full';
+    return level === 'found' && step.next && placeVisited ? 'place' : 'none';
+}

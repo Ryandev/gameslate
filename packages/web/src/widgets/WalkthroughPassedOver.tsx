@@ -16,22 +16,37 @@ export function guideView(
         found: ReturnType<WalkthroughReach['step']>;
         revealWhen: WalkthroughStep['revealWhen'];
         title: string;
+        /** a step is a find (a "?" until reached); a chapter's title is drawn at level 2 */
+        kind?: 'find' | 'title';
     },
     { state, ctx }: Seen,
 ): SpoilerView {
-    const { key, found, revealWhen, title } = thing;
+    const { key, found, revealWhen, title, kind = 'title' } = thing;
     return scope.view(
         key,
-        { found, safe: revealWhen ? evaluate(revealWhen, state, ctx) : undefined, kind: 'title' },
+        { found, safe: revealWhen ? evaluate(revealWhen, state, ctx) : undefined, kind },
         [title],
     );
+}
+
+/**
+ * SPOILERS-54: a step not reached is a "?" at both first levels, never left out, so a chapter's
+ * steps keep their places. Its pack's reveal and a Reveal press draw it, as for any "?".
+ */
+export function stepView(
+    scope: SpoilerScope,
+    thing: Omit<Parameters<typeof guideView>[1], 'kind'>,
+    seen: Seen,
+): SpoilerView {
+    const view = guideView(scope, { ...thing, kind: 'find' }, seen);
+    return view === 'withheld' ? 'masked' : view;
 }
 
 /* MISSIONS-37: the steps NEXT went past, each as the chapter list draws it at this level */
 export function PassedOver(props: Seen & { steps: WalkthroughStep[]; reach: WalkthroughReach }) {
     const { scope } = useSpoilers();
     const rows = props.steps.flatMap(step => {
-        const view = guideView(
+        const view = stepView(
             scope,
             {
                 key: spoilerKey.step(step.id),

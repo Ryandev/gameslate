@@ -75,6 +75,7 @@ function measure() {
         ),
         mini: mini && { box: box(mini), radius: window.getComputedStyle(mini).borderTopLeftRadius },
         trailInk: all('.step-trail .guide-entry-title').map(t => window.getComputedStyle(t).color),
+        unseen: all('.step-pic.is-unseen').length,
         pictures: all('.step-pic').length,
         grids: all('.step-grid, .step-trail').length,
         listRows: all('ol.guide-steps > li').length,
@@ -237,6 +238,10 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
     const size = SIZES[name];
     const art = drawn({ wide, withArt: true });
     const m = await inPage(browser, sheet, art, { size });
+    /* SPOILERS-56: at the middle level the steps after the next are "?" cards or stops, the same size */
+    const left = await inPage(browser, sheet, drawn({ wide, withArt: true, level: 'left' }), {
+        size,
+    });
     const plain = await inPage(browser, sheet, drawn({ wide, withArt: false }), { size });
     /* MISSIONS-52: on pale paper the trail's names, a finished one's too, take the page's ink */
     const paper = wide ? null : await inPage(browser, sheet, art, { size, frame: 'page' });
@@ -249,8 +254,13 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
             paper !== null && (paper.trailInk.length < 6 || paper.trailInk.some(c => c !== INK)),
             'MISSIONS-52: on a page frame the trail names are not the page ink',
         ],
+        [
+            left.unseen !== 3,
+            `SPOILERS-56: ${left.unseen} "?" drawn at the middle level, wanted three`,
+        ],
     ])
         .concat(drawnProblems(m, size, wide))
+        .concat(drawnProblems(left, size, wide).map(p => `at the middle level: ${p}`))
         .map(p => `${name}: ${p}`);
 }
 

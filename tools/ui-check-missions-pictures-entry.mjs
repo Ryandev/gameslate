@@ -32,13 +32,13 @@ const walkthrough = { chapters: [
 ] };
 const s = state({ flags: { c1: true, c2: true, k1: true, k2: true, k3: false, k4: false, k5: false, k6: false } });
 
-/** the walkthrough as drawn on a wide or a narrow screen; withArt false is a pack with no pictures */
-export function drawn({ wide, withArt }) {
+/** the walkthrough as drawn on a wide or a narrow screen at a spoiler level; withArt false is a pack with no pictures */
+export function drawn({ wide, withArt, level = 'all' }) {
     globalThis.matchMedia = () => ({ matches: wide, addEventListener: () => undefined, removeEventListener: () => undefined });
     const guide = stubGuide(withArt ? { stepArt: () => ART } : {});
     return renderToStaticMarkup(underSpoilers(
         <Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={guide} shuffling="plain" />,
-        scopeAt('all', { state: s }),
+        scopeAt(level, { state: s }),
     ));
 }
 `;
