@@ -28,6 +28,16 @@ const git = (root, args) =>
         stdio: ['ignore', 'pipe', 'ignore'],
     });
 
+/** `git grep`: no match (exit 1) is an empty result, not an error. */
+const grep = (root, args) => {
+    try {
+        return git(root, ['grep', ...args]);
+    } catch (e) {
+        if (e.status === 1) return '';
+        throw e;
+    }
+};
+
 /** Ids in spec text: the bold ones spec-trace reads, plus the italic planned ones. */
 export function idsIn(text) {
     const planned = text
@@ -53,15 +63,7 @@ export function parseGrep(output, labelOf = ref => ref) {
 
 /** Ids defined by the working tree (tracked and new files, unstaged edits included). */
 export function worktreeIds(root) {
-    const out = git(root, [
-        'grep',
-        '-n',
-        '-E',
-        '--untracked',
-        GREP_LINE,
-        '--',
-        'docs/specs',
-    ]).trim();
+    const out = grep(root, ['-n', '-E', '--untracked', GREP_LINE, '--', 'docs/specs']).trim();
     return parseGrep(out.replace(/^/gm, 'worktree:'), r => r).get('worktree') ?? new Map();
 }
 
@@ -83,15 +85,7 @@ export function remoteRefs(root) {
 /** Ids defined on each remote ref: Map<"origin/name", Map<id, file>>. */
 export function remoteIds(root, refs) {
     if (refs.length === 0) return new Map();
-    const out = git(root, [
-        'grep',
-        '-n',
-        '-E',
-        GREP_LINE,
-        ...refs.map(r => r.ref),
-        '--',
-        'docs/specs',
-    ]);
+    const out = grep(root, ['-n', '-E', GREP_LINE, ...refs.map(r => r.ref), '--', 'docs/specs']);
     return parseGrep(out, ref => ref.slice('refs/remotes/'.length));
 }
 
@@ -108,10 +102,9 @@ export function forkIds(root) {
         return new Map();
     }
     return (
-        parseGrep(
-            git(root, ['grep', '-n', '-E', GREP_LINE, sha, '--', 'docs/specs']),
-            () => 'fork',
-        ).get('fork') ?? new Map()
+        parseGrep(grep(root, ['-n', '-E', GREP_LINE, sha, '--', 'docs/specs']), () => 'fork').get(
+            'fork',
+        ) ?? new Map()
     );
 }
 

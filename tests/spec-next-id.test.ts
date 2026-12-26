@@ -131,6 +131,24 @@ describe('spec-next-id', () => {
         expect(nextIds('A', 1, [byRef.get('o/x') ?? new Map()])).toEqual(['A-101']);
     });
 
+    it('SPECID-01: a tree with no spec lines at all gives the first id, not a stack trace', () => {
+        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-specid-')));
+        dirs.push(root);
+        const origin = path.join(root, 'origin.git');
+        const clone = path.join(root, 'clone');
+        git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+        git(root, 'clone', '-q', origin, clone);
+        git(clone, 'checkout', '-q', '-B', 'main');
+        fs.writeFileSync(path.join(clone, 'README.md'), 'nothing here\n');
+        commit(clone, 'base');
+        git(clone, 'push', '-q', 'origin', 'main');
+        const r = run(clone, 'ITEMS');
+        expect(r.status).toBe(0);
+        expect(r.stdout.trim()).toBe('ITEMS-01');
+        expect(r.stderr).not.toContain('Error');
+        expect(run(clone, '--check').status).toBe(0);
+    });
+
     it('reads bold and italic ids from grep output, and finds clashes by id', () => {
         expect(idsIn('- **A-01** x\n- _A-02 (not built: y) z_\nA-03')).toEqual(['A-01', 'A-02']);
         const grep =
