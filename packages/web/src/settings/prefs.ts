@@ -33,6 +33,7 @@ const SavedMapOptionsSchema = z
         showPlaceNames: optBool,
         showHealthBars: optBool,
         showLevelBar: optBool,
+        levelBarChosen: optBool,
         showFloorExits: optBool,
         groupPinsBelowZoom: z
             .number()
@@ -90,6 +91,16 @@ function savedMapMode(saved: { mapMode?: MapMode; preferRenderedMaps?: boolean }
 
 const onUnlessOff = (saved: boolean | undefined) => saved ?? true;
 
+/* The whole object is saved on any change, so a saved `true` alone may be a default: on only where
+ * the player set it (MAP-360, MAP-361). */
+function levelBarFromSaved(saved: { showLevelBar?: boolean; levelBarChosen?: boolean }) {
+    const chosen = saved.levelBarChosen === true;
+    return {
+        showLevelBar: chosen && saved.showLevelBar === true,
+        ...(chosen ? { levelBarChosen: true } : {}),
+    };
+}
+
 export function mapOptionsFromSaved(raw: unknown): MapOptions {
     const saved = SavedMapOptionsSchema.parse(raw);
     return withMapMode(
@@ -105,7 +116,7 @@ export function mapOptionsFromSaved(raw: unknown): MapOptions {
             showWalkedTrail: saved.showWalkedTrail ?? true,
             showPlaceNames: saved.showPlaceNames ?? true,
             showHealthBars: onUnlessOff(saved.showHealthBars),
-            showLevelBar: onUnlessOff(saved.showLevelBar),
+            ...levelBarFromSaved(saved),
             showFloorExits: onUnlessOff(saved.showFloorExits),
             groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
             ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),

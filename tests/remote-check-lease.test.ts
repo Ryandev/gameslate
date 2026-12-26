@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetRun, recordRun } from '../tools/remote-check-cancel.mjs';
 import {
     BEAT_EVERY_MS,
@@ -127,6 +127,25 @@ describe('the lease on the PC', () => {
         });
         expect(abandoned()).toBe(true);
         expect(abandoned.lapsed()).toBe(false);
+    });
+
+    it('REMOTE-28: with no clock passed in, a wall clock that steps past the ttl ends nothing', () => {
+        const layout = pc();
+        touchedAt(layout, 1_000_000);
+        const wall = vi.spyOn(Date, 'now');
+        try {
+            let stepped = 0;
+            wall.mockImplementation(() => (stepped += LEASE_TTL_MS * 10));
+            const lapsed = leaseWatcher(layout, RUN);
+            expect(lapsed()).toBe(false);
+            expect(lapsed()).toBe(false);
+            const abandoned = withLease(() => false, layout, RUN, { log: () => undefined });
+            expect(abandoned()).toBe(false);
+            expect(abandoned()).toBe(false);
+            expect(abandoned.lapsed()).toBe(false);
+        } finally {
+            wall.mockRestore();
+        }
     });
 
     it('REMOTE-24: a closed connection still abandons the run with a fresh lease', () => {

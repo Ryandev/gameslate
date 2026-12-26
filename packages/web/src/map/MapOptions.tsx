@@ -15,7 +15,6 @@ const DEFAULT_ON = new Set<MapOptionKey>([
     'enable3dGestures',
     'showPlaceNames',
     'showHealthBars',
-    'showLevelBar',
     'showFloorExits',
 ]);
 type OptionRow = readonly [MapOptionKey, string];
@@ -116,7 +115,13 @@ function OptionRows(props: {
                 key={key}
                 label={label}
                 on={checked}
-                onToggle={() => props.onChange({ ...options, [key]: !checked })}
+                onToggle={() =>
+                    props.onChange({
+                        ...options,
+                        [key]: !checked,
+                        ...(key === 'showLevelBar' ? { levelBarChosen: true } : {}),
+                    })
+                }
             />
         );
     });

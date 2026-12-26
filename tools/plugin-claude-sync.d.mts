@@ -27,7 +27,21 @@ export interface SyncPart {
     to: string;
     files: readonly string[] | undefined;
     targetOf: (file: string) => string;
+    /* a part read from elsewhere than the template: the core's own copies */
+    base?: string;
+    earlierOf?: (file: string) => readonly string[];
 }
+export function copiesPart(options: {
+    base: string;
+    copies: ReadonlyArray<readonly [string, string]>;
+    earlierOf: (file: string) => readonly string[];
+}): SyncPart;
+export function driftLines(options: {
+    repo: string;
+    templateDir: string;
+    companions: ReadonlyArray<readonly [string, string]>;
+}): string[];
+export function targetRepos(argv: readonly string[], discovered: () => string[]): string[];
 export interface StatusEntry {
     tracked: boolean;
     path: string;
@@ -63,6 +77,7 @@ interface SyncOptions {
     earlierOf: (file: string) => readonly string[];
     write: boolean;
     commit?: { message: string; committer?: Committer; git?: GitRunner };
+    companions?: ReadonlyArray<readonly [string, string]>;
 }
 export function syncRepo(options: SyncOptions): { lines: string[]; stale: number };
 export function syncRepoReported(options: SyncOptions): { lines: string[]; stale: number };
