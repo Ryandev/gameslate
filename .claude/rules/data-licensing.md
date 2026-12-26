@@ -62,6 +62,13 @@ GameSlate is public, so data goes in three tiers:
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
   down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
 
+- **Decided (the maintainer, 2026-12-26): the website may show screenshots of three games**
+  (Castlevania: Symphony of the Night, Ocarina of Time, Majora's Mask), of the game and of GameSlate,
+  few and credited. They live in a repository that holds nothing but pictures, never in this one, a
+  plugin's, a release, npm or a ticket, and the maintainer sees each before it's uploaded. Terms:
+  core #427. Why apart: in 2024 GitHub answered a notice about one project's picture and sound
+  folders by removing the whole repository and its forks.
+
 ## Walkthroughs and guides
 
 - Walkthroughs, FAQs and briefings downloaded to fact-check hints (GameFAQs PDFs, BellaOnline or

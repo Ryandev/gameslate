@@ -1,7 +1,7 @@
 import { viewportClass, withMapMode } from './map-mode.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
-import { useBaseMap } from './useBaseMap.js';
+import { baseMapProps, useBaseMap } from './useBaseMap.js';
 import { guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
 import { IconClose } from '../icons.js';
 import { RevealButton } from '../widgets/Spoilers.js';
@@ -9,7 +9,8 @@ import type { NavMap } from '../nav/navMap.js';
 import { FloorChangeTags, type FloorTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { BaseMap, MapOverlay, RouteWaypoints } from './MapLayers.js';
+import { MapOverlay, RouteWaypoints } from './MapLayers.js';
+import { MapBaseFloors } from './MapBaseFloors.js';
 import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
 import { localPinArt, MapMarkers, type PinGrouping } from './MapMarkers.js';
@@ -272,7 +273,7 @@ export function MapViewport({
     el,
     floorTags,
 }: MapPartProps & { floorTags: FloorTags }) {
-    const { gameState, manualDoneForGame, pinRules, gameId } = p;
+    const { gameState, manualDoneForGame, pinRules } = p;
     const tilted = v.isTiltedOrRotated;
     const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
     /* Each render, labels clear the player as drawn then; a label shown by hover or tap stays over. */
@@ -283,17 +284,13 @@ export function MapViewport({
     });
     return (
         <div ref={el.viewport} className={viewportClass(v.base.mode, v.base.modes)}>
-            <BaseMap
-                {...baseMap}
-                view={v.view3d}
-                gameId={gameId}
-                assetRev={p.localAssetsRev ?? ''}
-                imageExt={p.localImageExt}
+            <MapBaseFloors
+                layer={activeLayer}
+                place={p.mapConfig}
+                viewBox={p.mapConfig.viewBox}
                 tilted={tilted}
-                renderedUrl={v.base.renderedMapUrl}
-                rawSvgUrl={v.base.rawSvgUrl}
-                plan={v.vectorFloorplan}
-                onCenterYLoaded={v.setMeshCenterY}
+                camera={v.camera}
+                base={baseMapProps(p, v, baseMap)}
             />
             <ViewportCellMarks plan={v.vectorFloorplan} view={v.view3d} tilted={tilted} marks={p} />
             <MapOverlay

@@ -965,11 +965,16 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   #568 item 10). _(#568 item 10)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
-- **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
-  comes out as near the middle as the map's edges allow (the camera never pans past the map, so
-  that point is always in view, though at an edge not exactly centred), at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
-  on where the route arrives, or for "From <floor>" on the way's own place), and follows the player's
-  floor again once they reach it. _(#596; MAP-13 showed the floor but didn't centre)_
+- **MAP-315** Tapping such a tag shows the floor it names and follows the player's floor again once
+  they reach it. Where the two floors fade into each other (in one frame, or married up, MAP-333,
+  MAP-334) the view is kept as it is, with the same place and zoom (so the stair stays under the
+  same spot) and moves only once the fade is over and only when the way's far end is off the
+  screen (or within 24 px of its edge): then it is centred on it, at the zoom it had. While
+  following the player nothing moves. Otherwise (floors that don't fade, tilted or turned) the
+  camera is centred on where the way comes out as near the middle as the map's edges allow (the
+  camera never pans past the map, so that point is always in view, though at an edge not exactly
+  centred), at least as zoomed in as a tap on the route banner. MAP-13's tags do the same, centred
+  on where the route arrives, or for "From <floor>" on the way's own place. _(#596; MAP-13 showed the floor but didn't centre)_
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
   off and saved on the device like the others, offered only where the place has more than one
   floor. Off, no MAP-312 tag is drawn; a route's own tags (MAP-13) stay. _(#596)_
@@ -1235,3 +1240,53 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin is always drawn, so a mark that leaks is visible. _(sdk 0.42.0)_
 - **MAP-428** `goalPinVisible`, `goalPinMarked`, `goalPinProblems` and their types (`GoalRef`,
   `NextGoal`, `KnownGoalPins`) are exported from the sdk's entry, as the sibling `map/` modules are.
+
+### Tapping between floors crossfades them in place (#597)
+
+Two floors of one place _overlap_ when the world each drawing covers (its viewBox taken back through
+its `affine`) shares a quarter of the smaller one. A floor's drawing is _in one frame_ with another's
+when their affines are the same, and _married up_ when they differ only by a scale and a shift (no
+turn, no mirror) and the two are _stacked_: both give a `yRange` and the two heights share no stretch
+(they may touch), as floors of a building do. Separate rooms drawn each in its own frame (a grotto's
+holes, which are all at the ground or give no height) are never married up, whatever the overlap.
+Nothing is read from a game or a plugin.
+
+- **MAP-333** Changing between two floors in one frame leaves the camera where it is: the same
+  place and zoom, so a staircase stays under the same spot of the screen.
+- **MAP-334** Changing between two overlapping floors married up keeps the place at the centre of
+  the stage and the size of a stretch of the world: the camera moves to the new drawing's spot for it
+  and zooms by the ratio of the drawings' scales, and the old drawing is laid on the new one's frame
+  for the fade. While following the player the follow decides the view, and nothing moves.
+- **MAP-335** The old floor fades out over the new one for 200 ms, drawn in Render, Outline and
+  Hybrid; #596's tags and every pin are not in either layer, so they show at full strength
+  throughout. A floor tapped again mid-fade holds the one just left, and none is held once the fade
+  is over.
+- **MAP-336** Floors that don't overlap, aren't stacked (MAP-334), are turned or mirrored against
+  each other, or whose affine can't be inverted change at once and the camera is left, as before.
+  So does a change to a floor of another place (the Map of another place, a viewed area): the old
+  place is never faded over the new one, and the floors of two places are not compared at all.
+- **MAP-337** Once the fade is over, a kept place that is well outside what the new floor draws (its
+  landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent; before the
+  fade is over the view doesn't move to it.
+- **MAP-338** With the device set to reduce motion there is no fade and no old drawing held, but the
+  place and zoom are kept as in MAP-333 and MAP-334 (the off-floor check of MAP-337 runs at once).
+- **MAP-339** Tilted or turned, a change of floor is as it was, with no fade and no kept place: the
+  tilted view is left for later (#597). The old floor's 3D mesh never sets the pivot the new floor
+  turns around.
+- **MAP-437** The old floor is held at full strength until the new floor's picture is drawn (every
+  picture in its layer loaded or failed, and the plan an Outline or Hybrid floor waits for fetched),
+  or 1.5 s have gone, whichever is first; only then does it fade (so a floor first visited on a slow
+  connection is never faded to a blank). A floor tapped again while the first is awaited holds the
+  one just left.
+- **MAP-438** The new floor is drawn whole, at full strength, under the old one from the first
+  frame; only the old one fades. So the ground, on either floor, never dims in the middle of the
+  fade, and the new floor's ground beyond the old one's edge shows at once.
+- **MAP-429** A floor tapped again while the fade is running starts the fade afresh: the floor just
+  left is held at full strength and fades out over the whole 200 ms, not carrying on from where the
+  last fade had got to. The two layers are separate elements for each floor, not one reused. _(#597)_
+- **MAP-430** In a real browser, with the built stylesheet: the held layer lies over the new one in the
+  same box, takes no touch, waits at full strength for the new picture, and then fades 1 to 0 and
+  stays at nothing; the new layer is at full strength at every moment (no moment where both are part
+  faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
+  nothing animates; and the pins and labels, which are in neither layer, stay at full strength
+  throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_

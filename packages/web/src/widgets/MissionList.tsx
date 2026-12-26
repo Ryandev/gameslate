@@ -1,4 +1,5 @@
 import { FactLines } from './FactLines.js';
+import { AskGuideButton } from './AskGuideButton.js';
 import { MissionSteps, missionProgress } from './MissionSteps.js';
 import { DoneMark, UnknownMark } from './GuideBits.js';
 import type {
@@ -91,13 +92,7 @@ function MissionRow({
             <div className="goal-item-right">
                 <StatusTag status={status} />
                 {status !== 'done' && mission.ask && (
-                    <button
-                        type="button"
-                        className="bomber-ask-btn"
-                        onClick={() => onAsk(mission.ask ?? mission.title)}
-                    >
-                        Ask Guide
-                    </button>
+                    <AskGuideButton onAsk={() => onAsk(mission.ask ?? mission.title)} />
                 )}
             </div>
             <MissionFacts mission={mission} />
@@ -288,13 +283,7 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
                     {TIMELINE_PILL_TEXT[e.status] ?? e.status}
                 </span>
                 {e.ask && e.status !== 'done' && (
-                    <button
-                        type="button"
-                        className="bomber-ask-btn"
-                        onClick={() => onAsk(e.ask ?? e.title)}
-                    >
-                        Ask Guide
-                    </button>
+                    <AskGuideButton onAsk={() => onAsk(e.ask ?? e.title)} />
                 )}
             </div>
             {hasFacts && (
