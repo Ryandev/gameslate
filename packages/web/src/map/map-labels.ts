@@ -176,10 +176,15 @@ const boxOf = (el: Element): Box => {
 
 const isShown = (el: Element) => el.getClientRects().length > 0;
 
-/** Who places a label first: a spotlit pin, then a boss not yet beaten, then the rest (MAP-365). */
+/**
+ * Who places a label first: a spotlit pin, then a boss not yet beaten (MAP-365), then a pin not
+ * done, then the done ones (MAP-373). `is-done` is the pin's own done flag (`done.done`).
+ */
 export function labelPriority(pin: HTMLElement): number {
+    const done = pin.classList.contains('is-done');
     if (pin.classList.contains('is-spotlight')) return 0;
-    return pin.classList.contains('role-boss') && !pin.classList.contains('is-done') ? 1 : 2;
+    if (pin.classList.contains('role-boss') && !done) return 1;
+    return done ? 3 : 2;
 }
 
 /** What every label keeps clear of: pin markers and group bubbles. */
