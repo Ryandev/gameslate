@@ -202,8 +202,11 @@ describe('reply waypoints skip pins from a category the player does not show', (
             categoryShown: categoryShownForCase(c),
             spoilers: EVERYTHING_SCOPE,
         });
-        const routed = [...(r.trail?.waypoints ?? []).map(w => w.label), ...waypointTargets(r)];
-        expect(routed.includes('Supply Cache')).toBe(c.offered);
+        const routed = [
+            ...(r.trail?.waypoints ?? []).map(w => w.landmarkId),
+            ...waypointTargets(r),
+        ];
+        expect(routed.includes('cache') || routed.includes('Supply Cache')).toBe(c.offered);
     });
 
     it('still routes to a hidden-category pin the player tapped', () => {
@@ -219,7 +222,7 @@ describe('reply waypoints skip pins from a category the player does not show', (
             categoryShown: categoryShownForCase(hidden),
             spoilers: EVERYTHING_SCOPE,
         });
-        expect(r.trail?.waypoints.map(w => w.label)).toContain('Supply Cache');
+        expect(r.trail?.waypoints.map(w => w.landmarkId)).toContain('cache');
     });
 });
 

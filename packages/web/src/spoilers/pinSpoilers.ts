@@ -191,6 +191,30 @@ export function pinAsNamed(
     return pinAsShown(lm, locationId, c);
 }
 
+/** What a pin the level keeps back is called (SPOILERS-60): the Map's own "?". */
+export const HELD_PIN_NAME = '?';
+
+/** SPOILERS-60: the one answer to "what is this pin called here": its label where the level
+ * draws it by name, else "?". A route, a toast and a banner all ask here, never the label. */
+export function pinNameAtLevel(lm: MapLandmark, locationId: string, c: PinSpoilerContext): string {
+    return pinSpoilerView(lm, locationId, c) === 'shown' ? lm.label : HELD_PIN_NAME;
+}
+
+/** `pinNameAtLevel` for the pin with this id on any of the map's floors, with its own floor's
+ * cells; undefined when no floor has it (a note of the player's, a pin of another place). */
+export function pinNameOnMap(
+    id: string,
+    layers: readonly MapLayer[],
+    locationId: string,
+    c: PinSpoilerContext,
+): string | undefined {
+    for (const layer of layers) {
+        const lm = layer.landmarks.find(m => m.id === id);
+        if (lm) return pinNameAtLevel(lm, locationId, inLayer(c, layer));
+    }
+    return undefined;
+}
+
 /** The drawn pins a route may go through: never a "?" pin (SPOILERS-12: no route). */
 export function pinsToRoute(
     drawn: readonly MapLandmark[],

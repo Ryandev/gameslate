@@ -153,10 +153,12 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         expect(opens('all')).toContain('vault');
     });
 
-    it('a pin the player routed to is drawn by name, at every level', () => {
+    /* SPOILERS-60 replaces "drawn by name": the route goes there, the pin keeps its "?" */
+    it('a pin the player routed to keeps its "?" below Everything', () => {
         const m = mapAt('found', { spotlit: boss });
-        expect(m.pinNamed('boss door')).toBeDefined();
-        expect(m.pinNamed('?')).toBeUndefined();
+        expect(m.pinNamed('boss door')).toBeUndefined();
+        expect(m.pinNamed('?')).toBeDefined();
+        expect(mapAt('all', { spotlit: boss }).pinNamed('boss door')).toBeDefined();
     });
 
     it('a revealed pin is drawn by name', () => {

@@ -35,6 +35,7 @@ describe('wayfinding on a screen without the map', () => {
             positionRef: { current: null },
             locMap: undefined,
             customPinsForLocation: [],
+            pinName: () => undefined,
             send: () => undefined,
             showSpotlight: () => undefined,
             broadcastTrail: () => undefined,

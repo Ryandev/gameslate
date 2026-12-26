@@ -101,7 +101,7 @@ the app would otherwise draw.
   visited (its pack's `area`, on the pin or a pin rule) is unseen until the area is visited. Areas
   visited are the ones this device has seen the player in (the live state's place and the
   daemon's "entered" events), kept per game; past 2,000 the oldest are forgotten. A pin the
-  player routed to is theirs, and drawn. A drawn pin's links never name a pin the level keeps
+  player routed to keeps its "?" (SPOILERS-60). A drawn pin's links never name a pin the level keeps
   back, and "Route all" never goes through a "?" pin.
 - **SPOILERS-39** A pin whose category is `stillAPlace` (MAP-62) is not something to find, though
   its game tracks it with a `collectedBy`: at level 1 a shut door is drawn when it names nothing
@@ -369,3 +369,20 @@ device and never sent anywhere but as the filter above.
   the chat draw as the middle level drew them. _(#731)_
 - **SPOILERS-58** No page, test, check, README or skill names the middle level by its old name
   ("What's left, not what it is") or says the next step waits for Hint at every level. _(#731)_
+
+## A route's words (#745)
+
+- **SPOILERS-60** One function (`pinNameAtLevel`, `spoilers/pinSpoilers.ts`) says what a pin is
+  called at the level the page is on: its label where the level draws the pin by name, "?" where
+  it draws it as a "?" or not at all. A pin the player routed to is no exception: the route still
+  goes to it, and the pin stays a "?" on the Map, with "Next" alone as its label, until the level
+  or a Reveal names it. (This replaces SPOILERS-12's "a pin the player routed to is theirs, and
+  drawn".) _(#745)_
+- **SPOILERS-61** Every word a route prints on a screen (the Map's route banner, the "Wayfinding
+  to …" and "Waypoint sent to Map: …" toasts) names its pin with that function, at that screen's
+  own level: from the pin's card, Missions, Items, Ref, the chat's waypoint and a nudge alike.
+  _(#745)_
+- **SPOILERS-62** A route or waypoint sent to the other screens carries pin ids and never a pin's
+  name: the trail's label for one pin is the word "Wayfind" and its stop has no label, so a screen
+  at a lower level names the pin as its own level does (SPOILERS-60). A route whose stop that
+  screen keeps back reads "Route" there, whatever label it came with. _(#745)_

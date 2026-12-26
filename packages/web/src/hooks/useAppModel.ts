@@ -30,6 +30,7 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
+import { pinNameOnMap } from '../spoilers/pinSpoilers.js';
 import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
@@ -225,6 +226,7 @@ function useChatAndNudge({
 
 /** Wayfinding and the pin card. */
 function useMapAssistants({
+    spoilers,
     prefs,
     flashToast,
     live,
@@ -246,6 +248,16 @@ function useMapAssistants({
         positionRef: live.positionRef,
         locMap,
         customPinsForLocation: pins.customPinsForLocation,
+        pinName: pinId =>
+            locMap && gameState
+                ? pinNameOnMap(pinId, locMap.layers, gameState.locationId, {
+                      scope: spoilers.scope,
+                      state: gameState,
+                      pinRules,
+                      manualDoneForGame: pins.manualDoneForGame,
+                      pinCategories: pack?.catalogue.pinCategories,
+                  })
+                : undefined,
         send: live.send,
         showSpotlight: live.showSpotlight,
         broadcastTrail: live.broadcastTrail,
