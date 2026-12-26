@@ -4,10 +4,17 @@ export interface Release {
     id: string;
     note: string;
 }
+/* whether a game's maps changed in this release (RELPLUG-03) */
+export interface MapsDeclaration {
+    id: string;
+    game: string;
+    changed: boolean;
+}
 export interface ReleaseArgs {
     releases: Release[];
     summary: string;
     trailers: string[];
+    maps?: MapsDeclaration[];
     /* the demo on the pins and the pin commit's check on the gaming PC */
     remote?: boolean;
 }
@@ -60,4 +67,18 @@ export function waitForRelease(
         now(): number;
     },
 ): Promise<string>;
+export function withMapsSince(text: string, gameId: string, version: string, file: string): string;
+export function checkSameMaps(text: string, gameId: string, file: string): void;
+interface PluginManifestCopy {
+    version: string;
+    assets?: { sha256: string };
+    wasm?: ReadonlyArray<{ file: string; sha256: string }>;
+    games: ReadonlyArray<{ id: string }>;
+}
+export function mapsDeclarationProblem(args: {
+    id: string;
+    previous: PluginManifestCopy;
+    next: PluginManifestCopy;
+    declared: ReadonlyArray<{ game: string; changed: boolean }>;
+}): string | null;
 export function mainCheckout(dir: string, env?: NodeJS.ProcessEnv): string;
