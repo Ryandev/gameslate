@@ -101,3 +101,7 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   otherwise.
 - **SUPPORT-25** `supportGroups` lists every id by group in the list's order, `na` left out; a `no`
   reads "not yet", a `partial` shows its note, and each group is counted ("Map 27 of 32").
+- **SUPPORT-26** `move-support` does not stop on a YAML with `items: partial`, which has no words
+  for a note: it writes that `partial` with an empty `note`, moves the README as for any game, and
+  lists the id ("<game>: items.carried") as to be filled in, at the end of the run. The check still
+  refuses the record until the note is written (SUPPORT-24).
