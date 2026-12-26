@@ -177,7 +177,57 @@ const WAIT = {
     controls: '.pad-figure',
     onScreen: '.screen-mark',
     items: '.relic-card',
+    moves: '.move-card',
 };
+
+/** The checks that are one kind's own: its cards, what is held back, what it never names. */
+function kindChecks({ kind, m, save, where }, ok) {
+    if (kind === 'people') {
+        ok(m.cards === 2, `REFMAN-28: ${where} has ${m.cards} cards, not 2`);
+        ok(
+            m.held === (save === 'new' ? 1 : 0),
+            `REFMAN-28: ${where} has ${m.held} held-back cards`,
+        );
+        ok(m.heldHasImage === 0, `REFMAN-28: ${where}: a held-back card has a picture`);
+        ok(
+            save === 'full' || !m.text.includes('pale duke'),
+            `REFMAN-28: ${where} names the held-back person`,
+        );
+    }
+    if (kind === 'onScreen') {
+        ok(
+            m.marks.length === 4 && m.marks.every(Boolean),
+            `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
+        );
+    }
+    if (kind === 'items') {
+        ok(m.cards === 2, `REFMAN-31: ${where} has ${m.cards} cards, not 2`);
+        ok(
+            m.held === (save === 'new' ? 1 : 0),
+            `REFMAN-31: ${where} has ${m.held} held-back cards`,
+        );
+        ok(m.heldHasImage === 0, `REFMAN-31: ${where}: a held-back card has a picture`);
+        ok(
+            save === 'full' || !m.text.includes('The Crown'),
+            `REFMAN-31: ${where} names the held-back relic`,
+        );
+    }
+    if (kind === 'moves') {
+        ok(m.moves === 2, `REFMAN-32: ${where} has ${m.moves} cards, not 2`);
+        ok(
+            m.movesHeld === (save === 'new' ? 1 : 0),
+            `REFMAN-32: ${where} has ${m.movesHeld} held-back cards`,
+        );
+        ok(
+            m.arrows === 2 - m.movesHeld,
+            `REFMAN-32: ${where}: ${m.arrows} arrows, a held-back card must have none`,
+        );
+        ok(
+            save === 'full' || !m.text.includes('Gale'),
+            `REFMAN-32: ${where} names the held-back spell`,
+        );
+    }
+}
 
 /** REFMAN-24, REFMAN-28, REFMAN-29: the people and controls pages, a new save and a nearly
  * finished one, fit the screen and keep the paper's text readable. */
@@ -189,6 +239,7 @@ async function pageChecks(page, ctx, ok) {
             ['Controls', 'controls'],
             ['On screen', 'onScreen'],
             ['Relics', 'items'],
+            ['Spells', 'moves'],
         ]) {
             await page.goto(`${base}/?save=${save}`);
             await page.waitForSelector('.ref-page');
@@ -208,6 +259,9 @@ async function pageChecks(page, ctx, ok) {
                         const f = pageEl.querySelector('.screen-figure').getBoundingClientRect();
                         return r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1;
                     }),
+                    moves: pageEl.querySelectorAll('.move-card').length,
+                    movesHeld: pageEl.querySelectorAll('.move-card.is-held').length,
+                    arrows: pageEl.querySelectorAll('.move-card [aria-label="sequence"]').length,
                     held: pageEl.querySelectorAll('.person-card.is-held').length,
                     heldHasImage: pageEl.querySelectorAll('.person-card.is-held img').length,
                     text: pageEl.textContent,
@@ -216,36 +270,7 @@ async function pageChecks(page, ctx, ok) {
             const where = `${kind}, ${save} save`;
             ok(m.overflowX <= 0, `REFMAN-24: ${where} is ${m.overflowX} px wider than the screen`);
             ok(m.figureFits, `REFMAN-29: ${where}: the pad is wider than the page`);
-            if (kind === 'people') {
-                ok(m.cards === 2, `REFMAN-28: ${where} has ${m.cards} cards, not 2`);
-                ok(
-                    m.held === (save === 'new' ? 1 : 0),
-                    `REFMAN-28: ${where} has ${m.held} held-back cards`,
-                );
-                ok(m.heldHasImage === 0, `REFMAN-28: ${where}: a held-back card has a picture`);
-                ok(
-                    save === 'full' || !m.text.includes('pale duke'),
-                    `REFMAN-28: ${where} names the held-back person`,
-                );
-            }
-            if (kind === 'onScreen') {
-                ok(
-                    m.marks.length === 4 && m.marks.every(Boolean),
-                    `REFMAN-30: ${where}: ${m.marks.length} marks, not all on the picture`,
-                );
-            }
-            if (kind === 'items') {
-                ok(m.cards === 2, `REFMAN-31: ${where} has ${m.cards} cards, not 2`);
-                ok(
-                    m.held === (save === 'new' ? 1 : 0),
-                    `REFMAN-31: ${where} has ${m.held} held-back cards`,
-                );
-                ok(m.heldHasImage === 0, `REFMAN-31: ${where}: a held-back card has a picture`);
-                ok(
-                    save === 'full' || !m.text.includes('The Crown'),
-                    `REFMAN-31: ${where} names the held-back relic`,
-                );
-            }
+            kindChecks({ kind, m, save, where }, ok);
             if (shots)
                 await page.screenshot({
                     path: path.join(shots, `i540-${kind}-${name}-${save}-save.png`),

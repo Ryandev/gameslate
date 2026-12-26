@@ -105,6 +105,28 @@ const pack = packData({
             ],
         },
         {
+            id: 'spells',
+            title: 'Spells',
+            entries: [
+                {
+                    id: 'spark',
+                    title: 'Spark',
+                    summary: 'A small flash that wakes the lamps.',
+                    sequence: ['down', 'down-forward', 'forward', 'A'],
+                    item: 'lamp',
+                },
+                {
+                    id: 'gale',
+                    title: 'Gale',
+                    summary: 'A wind that blows the mist away.',
+                    notes: ['Costs two hearts.'],
+                    sequence: ['up', 'back', 'forward'],
+                    area: 'The tower',
+                    revealWhen: { flag: 'tower' },
+                },
+            ],
+        },
+        {
             id: 'pad',
             title: 'Pad',
             pad: 'ps',
@@ -144,6 +166,7 @@ const pack = packData({
                 ],
             },
             { id: 'relics', title: 'Relics', kind: 'items', ref: 'relics' },
+            { id: 'spells', title: 'Spells', kind: 'moves', ref: 'spells' },
         ],
     },
 });
@@ -156,7 +179,7 @@ const many = Array.from('ABCDEFGHI', (c, i) => ({
     title: `Section ${c}`,
     kind: 'story',
 }));
-const saved = state({ inventory: full ? ['lamp'] : [], flags: { cellar: full } });
+const saved = state({ inventory: full ? ['lamp'] : [], flags: { cellar: full, tower: full } });
 const hud = `data:image/svg+xml,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1b1b2a"/><rect x="40" y="14" width="90" height="10" fill="#a33"/><rect x="40" y="46" width="90" height="10" fill="#36a"/><rect x="240" y="14" width="40" height="10" fill="#aa6"/><rect x="240" y="46" width="30" height="24" fill="#888"/></svg>',
 )}`;

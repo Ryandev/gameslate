@@ -9,6 +9,7 @@ import type {
 import type { GuideContext } from '../prompt/guide-context.js';
 import { ControlsPage } from './ControlsPage.js';
 import { ItemsPage } from './ItemsPage.js';
+import { MovesPage } from './MovesPage.js';
 import { OnScreenPage } from './OnScreenPage.js';
 import { PeoplePage } from './PeoplePage.js';
 import { StoryPage } from './StoryPage.js';
@@ -35,6 +36,7 @@ export const DRAWN_KINDS: readonly ManualKind[] = [
     'controls',
     'onScreen',
     'items',
+    'moves',
 ];
 
 /** The page of a section, or null for a kind the core does not draw yet. */
@@ -44,6 +46,7 @@ export function drawPage(section: ManualSection, props: PageProps): ReactNode {
     if (section.kind === 'controls') return <ControlsPage section={section} {...props} />;
     if (section.kind === 'onScreen') return <OnScreenPage section={section} {...props} />;
     if (section.kind === 'items') return <ItemsPage section={section} {...props} />;
+    if (section.kind === 'moves') return <MovesPage section={section} {...props} />;
     return null;
 }
 

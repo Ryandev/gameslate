@@ -51,7 +51,7 @@ the schemas are strict, so an older core refuses the whole pack.
   longer is refused.
 - **REFMAN-14** A bar label is 24 characters at most, so the bar fits a phone (a callout's label is
   40: REFMAN-10).
-- _REFMAN-15 (not built, web) Spoilers follow the app's setting and the entry's `revealWhen`, as everywhere (SPOILERS-06): hidden is "?" and the entry's number; a nudge is the silhouette of its picture and its `area`; everything is the entry. The sdk adds only `area`._
+- **REFMAN-15** Spoilers follow the app's setting and the entry's `revealWhen`, as everywhere (SPOILERS-06): hidden is "?" and the entry's number; a nudge is the silhouette of its picture and its `area`; everything is the entry. The sdk adds only `area`. _(#540)_
 - _REFMAN-16 (not built, web) Search never finds an entry that is held back, and the bestiary has no search box._
 - **REFMAN-18** The manual's pictures (`logo`, an `onScreen` `picture`, a callout's `icon`) are counted
   in `iconUse(pack).manual` (keys `logo`, `<section id>`, `<section id>/<n>`), so a pack that shows
@@ -109,6 +109,10 @@ bar; each kind is its own small component, registered by `kind`.
   card carries its number, its place in the section. An entry held back (REFMAN-15) is a silhouette,
   its number, a "?" and its `area`, never its name, picture or text; at the most hidden setting it
   has no card. Found on its `revealWhen` as everywhere. _(#540)_
+- **REFMAN-32** `moves` (Spells with arrows): a card each in the section's order with its name, the
+  arrows of its `sequence` drawn as Ref draws them (the one `Sequence`, so the pad's arrows are not
+  drawn twice), its summary and notes, and a "Cast" mark once its `item` or `done` holds. An entry
+  held back (REFMAN-15) is a "?" and its `area`, never its name, arrows or text; at the most hidden
+  setting it has no card. _(#540)_
 - _REFMAN-27 (not built, web) The other kinds' pages, one criterion each as they are built:
-  `moves`: arrows, name, once cast. `bestiary`: the grid of #533. `obstacles`: what each needs,
-  "Open to you" when held._
+  `bestiary`: the grid of #533. `obstacles`: what each needs, "Open to you" when held._

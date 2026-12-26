@@ -344,3 +344,35 @@
     font-style: italic;
     color: var(--paper-muted);
 }
+
+/* the moves page: a name, its arrows, what it does (REFMAN-32) */
+.move-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.move-card p {
+    margin: 0;
+}
+
+.move-card.is-held .ref-note-title {
+    color: var(--paper-muted);
+}
+
+.move-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.move-cast {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--paper-muted);
+}
