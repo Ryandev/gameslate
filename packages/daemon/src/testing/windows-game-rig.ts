@@ -21,7 +21,7 @@ const PRIVATE = 0x20000;
 const COMMIT = 0x1000;
 const RO = 0x02;
 const RW = 0x04;
-const START = 133_000_000_000_000_000n;
+export const START = 133_000_000_000_000_000n;
 
 export interface GameRig {
     k32: Kernel32;
@@ -34,7 +34,14 @@ export interface GameRig {
     /** the process table: a test changes it */
     processes: ProcessEntry[];
     /** what a test changes about the game */
-    game: { exited: boolean; startTime: bigint; administrator: boolean; pids: Set<number> };
+    game: {
+        exited: boolean;
+        startTime: bigint;
+        administrator: boolean;
+        pids: Set<number>;
+        /** process ids whose open for reading Windows refuses, with the error code it gives */
+        readFails: Map<number, number>;
+    };
     /** handles that opened for reading */
     readHandles: Set<bigint>;
 }
@@ -60,17 +67,30 @@ export function gameRig(): GameRig {
             { pid: 4, parentPid: 0, exeName: 'System' },
             { pid: GAME_PID, parentPid: 1, exeName: 'soh.exe' },
         ],
-        game: { exited: false, startTime: START, administrator: false, pids: new Set([GAME_PID]) },
+        game: {
+            exited: false,
+            startTime: START,
+            administrator: false,
+            pids: new Set([GAME_PID]),
+            readFails: new Map(),
+        },
         readHandles: new Set(),
     };
     let next = 0x100n;
+    let lastCode = 87;
     const owners = new Map<bigint, number>();
     const rig = state;
     const k32: Kernel32 = {
         listProcesses: () => rig.processes,
         openProcess: (access, pid) => {
             rig.log.opened.push({ access, pid });
-            if (!rig.game.pids.has(pid) || (access === READ_ACCESS && rig.game.administrator))
+            const failing = access === READ_ACCESS ? rig.game.readFails.get(pid) : undefined;
+            lastCode = failing ?? (rig.game.administrator ? 5 : 87);
+            if (
+                !rig.game.pids.has(pid) ||
+                failing !== undefined ||
+                (access === READ_ACCESS && rig.game.administrator)
+            )
                 return 0n;
             const handle = next++;
             owners.set(handle, pid);
@@ -109,7 +129,7 @@ export function gameRig(): GameRig {
         closeHandle: h => {
             rig.log.closed.push(h);
         },
-        lastError: () => (rig.game.administrator ? 5 : 87),
+        lastError: () => lastCode,
     };
     return { ...state, k32 };
 }
