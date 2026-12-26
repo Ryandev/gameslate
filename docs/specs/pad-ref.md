@@ -125,3 +125,9 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (the italic ones)
 - **PADREF-67** The pack check names both fields when a row has a `withDirection` and neither
   `buttons` nor `with` holds the D-pad, and a `PadUse` of a D-pad-in-`buttons` row carries its
   direction (lowercased) beside `buttons`, so the web can caption the arrow "hold" or "single tap".
+- **PADREF-75** A pad's second shoulder buttons (the PS pad's L2 and R2, the Xbox pad's LT and RT)
+  run their sides down until they end under the first shoulder button's fill (L1 and R1, LB and
+  RB), which is drawn over them, so the picture shows the second button's side curves and top and
+  no loose corner or gap where the two meet. The second button's sides stay inside the first's
+  width, nothing of it passes the first's lower edge or the drawing's box, and the first is drawn
+  after it.

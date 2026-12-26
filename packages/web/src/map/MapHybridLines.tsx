@@ -1,8 +1,13 @@
+import { useState } from 'react';
 import type { CellView } from '@gameslate/sdk';
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { BaseMapKind } from './base-map-kind.js';
 import { planLines } from './plan-lines.js';
 import { VectorShapeEl } from './MapVectorShapes.js';
+import { HeightShadedGround } from './HeightShadedGround.js';
+import type { GroundShading } from './height-shade.js';
+import { device } from './heights-speed.js';
+import { HYBRID_EDGE_PX, HYBRID_LINE_MAX_PX, HYBRID_LINE_PX } from './hybrid-look.js';
 
 /*
  * Hybrid (MAP-213): the picture with the Outline's lines over it, drawn by the app from the plan
@@ -10,10 +15,7 @@ import { VectorShapeEl } from './MapVectorShapes.js';
  * it reads on bright and on dark ground; both widths are screen pixels (`non-scaling-stroke`), so
  * a line is as thick at any zoom.
  */
-export const HYBRID_LINE_PX = 1.4;
-/* the heaviest a line gets: about what the Outline draws a wall at; a plan's 3-wide backing line is no bolder */
-export const HYBRID_LINE_MAX_PX = 1.5;
-export const HYBRID_EDGE_PX = 3.4;
+export { HYBRID_EDGE_PX, HYBRID_LINE_MAX_PX, HYBRID_LINE_PX };
 const LINE_INK = 'var(--hybrid-line, #f4f7fb)';
 const EDGE_INK = 'var(--hybrid-edge, rgba(8, 12, 20, 0.85))';
 
@@ -59,8 +61,10 @@ export function HybridLines(props: {
     cellView: CellView;
     vbW: number;
     vbH: number;
+    /** false where the card draws the near walls from the heights instead of the `walls` strokes (MAP-244) */
+    walls?: boolean;
 }) {
-    const lines = hybridLines(props.plan, props.cellView);
+    const lines = hybridLines(props.plan, props.cellView, props.walls ?? true);
     if (lines.length === 0) return null;
     /* every edge before any line, so one line's edge never cuts across another's */
     return (
@@ -85,5 +89,42 @@ export function HybridLines(props: {
                 ))}
             </g>
         </svg>
+    );
+}
+
+/**
+ * Hybrid's lines (MAP-213): the plan's strokes, and its walls as the Outline draws them. Where the
+ * card draws the walls from the heights, only the ones near the player's height, it draws them
+ * here too, and the plan's `walls` strokes are left out; where the Outline draws the SVG, so does
+ * Hybrid (MAP-244, MAP-245).
+ */
+export function HybridOverlay(props: {
+    plan: ParsedVectorFloorplan;
+    cellView: CellView;
+    shading: GroundShading | null;
+    vbW: number;
+    vbH: number;
+}) {
+    const [cannot, setCannot] = useState(device.tooSlow);
+    const onCard = props.shading !== null && !cannot;
+    return (
+        <>
+            <HybridLines
+                plan={props.plan}
+                cellView={props.cellView}
+                vbW={props.vbW}
+                vbH={props.vbH}
+                walls={!onCard}
+            />
+            {props.shading !== null && onCard ? (
+                <HeightShadedGround
+                    shading={props.shading}
+                    vbW={props.vbW}
+                    vbH={props.vbH}
+                    hybrid
+                    onUnavailable={() => setCannot(true)}
+                />
+            ) : null}
+        </>
     );
 }

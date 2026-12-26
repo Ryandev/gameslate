@@ -23,7 +23,7 @@ export const XBOX_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M68 34C66 6 80 0 98 0C116 0 124 12 126 34Z' },
+                    attrs: { d: 'M68 60C66 6 80 0 98 0C116 0 124 12 126 60Z' },
                 },
                 {
                     kind: 'letter',
@@ -47,7 +47,7 @@ export const XBOX_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M332 34C334 6 320 0 302 0C284 0 276 12 274 34Z' },
+                    attrs: { d: 'M332 60C334 6 320 0 302 0C284 0 276 12 274 60Z' },
                 },
                 {
                     kind: 'letter',

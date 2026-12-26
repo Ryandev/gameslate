@@ -26,16 +26,19 @@ export function HeightShadedGround({
     vbW,
     vbH,
     rotate,
+    hybrid,
     onUnavailable,
 }: {
     shading: GroundShading;
     vbW: number;
     vbH: number;
     rotate?: string;
+    /** Hybrid: the near walls alone, as lines over the picture (MAP-244) */
+    hybrid?: boolean;
     onUnavailable: () => void;
 }) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
-    const latest = useLatest({ shading, vbW, vbH, rotate, onUnavailable });
+    const latest = useLatest({ shading, vbW, vbH, rotate, hybrid, onUnavailable });
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -113,6 +116,7 @@ interface GroundView {
     vbW: number;
     vbH: number;
     rotate: string | undefined;
+    hybrid: boolean | undefined;
 }
 
 /* the canvas over its part of the map, in shares of it, so it keeps its place as the map moves */
@@ -166,7 +170,7 @@ function drawFrame(
     const size = canvasSizeFor(part.part, part.scale, dpr);
     const pixels = size.pxW * size.pxH;
     const startedAt = performance.now();
-    drawHeights(st, canvas, { you, reach, part: part.part, ...size });
+    drawHeights(st, canvas, { you, reach, part: part.part, ...size, hybrid: v.hybrid });
     Object.assign(drawn, { heights, shown, you, reach, part, dpr });
     if (!isTimed(drawn.speed, pixels)) return 'ok';
     finishDrawing(st);
