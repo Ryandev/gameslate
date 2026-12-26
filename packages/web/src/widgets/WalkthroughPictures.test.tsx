@@ -356,3 +356,68 @@ describe('SPOILERS-53: never an empty box', () => {
         ]);
     });
 });
+
+describe('SPOILERS-59: the next step before Hint has no empty box', () => {
+    /* the sword is done and has its picture; the slingshot, next in the same chapter, waits for Hint */
+    const one: WalkthroughData = {
+        chapters: [
+            {
+                id: 'forest',
+                title: 'Kokiri Forest',
+                locationId: 'forest',
+                steps: [
+                    { id: 'sword', title: 'Get the sword', text: 'Crawl.', done: { has: 'sword' } },
+                    {
+                        id: 'sling',
+                        title: 'Find the Slingshot',
+                        text: 'Up.',
+                        done: { has: 'sling' },
+                    },
+                ],
+            },
+        ],
+    };
+    const drawn = (level: SpoilerLevel) => {
+        const s = state({ inventory: ['sword'] });
+        return render(
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={one}
+                    state={s}
+                    ctx={{}}
+                    guide={stubGuide({ stepArt: () => ART })}
+                    shuffling="plain"
+                />,
+                scopeAt(level, { state: s, here: 'temple' }),
+            ),
+        );
+    };
+    const next = (r: ReturnType<typeof render>, selector: string) =>
+        r.container.querySelector(`${selector} .is-next .step-pic, ${selector}.is-next .step-pic`);
+
+    it('SPOILERS-59: the next step on a card shows its name with a "?" where the picture goes', () => {
+        screen(true);
+        const r = drawn('found');
+        const tile = r.container.querySelector('.step-grid .actor-tile.is-next');
+        expect(tile?.textContent).toContain('Find the Slingshot');
+        expect(tile?.querySelector('.step-pic.is-card.is-unseen')).not.toBeNull();
+        expect(tile?.querySelector('.step-pic.is-bare')).toBeNull();
+    });
+
+    it('SPOILERS-59: the next step on the phone trail has a "?" stop, named', () => {
+        screen(false);
+        const r = drawn('found');
+        const stop = r.container.querySelector('ol.step-trail li.is-next');
+        expect(stop?.textContent).toContain('Find the Slingshot');
+        expect(stop?.querySelector('.step-pic.is-round.is-unseen')).not.toBeNull();
+        expect(next(r, 'ol.step-trail')).not.toBeNull();
+    });
+
+    it('SPOILERS-59: no step of the chapter is drawn as an empty (bare) picture at any level', () => {
+        for (const wide of [true, false]) {
+            screen(wide);
+            for (const level of ['found', 'left', 'all'] as const)
+                expect(drawn(level).container.querySelector('.step-pic.is-bare')).toBeNull();
+        }
+    });
+});

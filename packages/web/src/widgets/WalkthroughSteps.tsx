@@ -50,7 +50,7 @@ export function StepDetails({ chapter, step, state, ctx, guide }: StepProps) {
 }
 
 /** `art` undefined: the plain list row; null or art: a trail stop (MISSIONS-46), bare with null. */
-function StepRow(props: StepProps & { art?: StepArt | null; next: boolean }) {
+function StepRow(props: StepProps & { art?: StepArt | null; next: boolean; held?: boolean }) {
     const [open, setOpen] = useState(false);
     const status = getStepStatus(props.step, props.state, props.ctx);
     return (
@@ -63,7 +63,13 @@ function StepRow(props: StepProps & { art?: StepArt | null; next: boolean }) {
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
-                {props.art !== undefined && <StepPic art={props.art} variant="round" />}
+                {props.held ? (
+                    <span className="step-pic is-round is-unseen">
+                        <UnseenMark />
+                    </span>
+                ) : (
+                    props.art !== undefined && <StepPic art={props.art} variant="round" />
+                )}
                 <span className="guide-entry-title">{props.step.title}</span>
                 <StatusMark status={status} kind="step" />
             </button>
@@ -86,12 +92,19 @@ type ChapterStepsProps = Shared & {
 };
 
 /* MISSIONS-45: a card is its picture, its name and its tick; a tap opens the step's text */
-function StepCards({ rows, arts, ...props }: ChapterStepsProps & { arts: (StepArt | null)[] }) {
+function StepCards({
+    rows,
+    arts,
+    withheld,
+    ...props
+}: ChapterStepsProps & { arts: (StepArt | null)[]; withheld: boolean[] }) {
     const [openKey, setOpenKey] = useState<string | null>(null);
     const tiles: (PictureTile & { row: StepRowView })[] = rows.map((row, i) => {
         const { step, view } = row;
         const status = getStepStatus(step, props.state, props.ctx);
         const held = view === 'masked';
+        /* named, but its picture waits (the next step before Hint): a "?" where it goes */
+        const waits = !held && withheld[i] === true;
         return {
             key: step.id,
             name: held ? '' : step.title,
@@ -100,13 +113,14 @@ function StepCards({ rows, arts, ...props }: ChapterStepsProps & { arts: (StepAr
             unseen: held,
             dom: `step-${i}`,
             className: step.id === props.nextId ? 'is-next' : '',
-            art: held ? (
-                <span className="step-pic is-card is-unseen">
-                    <UnseenMark />
-                </span>
-            ) : (
-                <StepPic art={arts[i] ?? null} variant="card" />
-            ),
+            art:
+                held || waits ? (
+                    <span className="step-pic is-card is-unseen">
+                        <UnseenMark />
+                    </span>
+                ) : (
+                    <StepPic art={arts[i] ?? null} variant="card" />
+                ),
             badge: !held && status !== 'not_done' && <StatusMark status={status} kind="step" />,
             row,
         };
@@ -169,16 +183,22 @@ function UnseenStop({ step, pictured }: { step: WalkthroughStep; pictured: boole
 export function ChapterSteps(props: ChapterStepsProps) {
     const { scope } = useSpoilers();
     const wide = useWide();
-    const arts = props.rows.map(({ step, view }) => {
-        if (view === 'masked' || !props.guide.stepArt) return null;
+    /* a named step whose picture waits (the next one, before Hint): no picture is asked for, and
+     * a "?" stands where it goes, so no box is ever empty (SPOILERS-59) */
+    const withheld = props.rows.map(({ step, view }) => {
         const status = getStepStatus(step, props.state, props.ctx);
         const next = step.id === props.nextId;
-        if (!mayShowArt(scope.level, { done: status === 'done', next, named: !next }, false))
-            return null;
+        return (
+            view !== 'masked' &&
+            !mayShowArt(scope.level, { done: status === 'done', next, named: !next }, false)
+        );
+    });
+    const arts = props.rows.map(({ step, view }, i) => {
+        if (view === 'masked' || withheld[i] || !props.guide.stepArt) return null;
         return props.guide.stepArt(step, props.chapter.locationId);
     });
     const pictured = arts.some(hasArt);
-    if (pictured && wide) return <StepCards {...props} arts={arts} />;
+    if (pictured && wide) return <StepCards {...props} arts={arts} withheld={withheld} />;
     return (
         <ol className={`guide-steps ${pictured ? 'step-trail' : ''}`}>
             {props.rows.map(({ step, view }, i) =>
@@ -191,6 +211,7 @@ export function ChapterSteps(props: ChapterStepsProps) {
                         step={step}
                         next={step.id === props.nextId}
                         art={pictured ? (arts[i] ?? null) : undefined}
+                        held={pictured && withheld[i] === true}
                     />
                 ),
             )}
