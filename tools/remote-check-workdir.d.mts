@@ -32,4 +32,10 @@ export function resetWorkdir(
 ): string | undefined;
 export const STALE_RUN_REF_MS: number;
 export function pruneRunRefs(mirror: string, wallNow: number, env?: NodeJS.ProcessEnv): string[];
+export function cleanUp(
+    layout: RunnerLayout,
+    args: RunArgs,
+    env: NodeJS.ProcessEnv,
+    say: (line: string) => void,
+): void;
 export function removeWorkdir(layout: RunnerLayout, args: RunArgs, env?: NodeJS.ProcessEnv): void;

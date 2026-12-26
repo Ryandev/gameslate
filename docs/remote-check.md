@@ -100,6 +100,22 @@ the game ends. The game is never signalled. A paused check still holds its memor
 core check's peak); a check that failed after a pause runs once more, because the pause can run a
 test past its timeout. The budget of two hours counts only running time.
 
+## A silent check is stopped
+
+A check that prints nothing for 5 minutes of running time (`SILENCE_LIMIT_MS`; pauses for a game
+don't count, and a paused check is never stopped for this) is stopped, long before the two
+hours (REMOTE-29, #668). A vitest worker that never yields can't be interrupted by vitest's own
+30 s timeout: on 2026-12-26 one sat 16 minutes at 100% of a core with every file but one
+reported. The limit is about 8 times the longest single file in a healthy local run (36 s; 154
+files in 48 s); it was not measured on the PC. The runner says `stopped: no output …` and names
+the test files vitest hadn't reported (at most 20: vitest prints a file's line when it ends, so
+a started file can't be told from a queued one, but with the other workers done only the hung
+file is left). The run's record says `ended: silence`, and the laptop reports "stopped: no
+output … run it again", never a failing test; a silent check is not run a second time on the
+spot. If the same file is named in a second stop on the same repo, the text says it hung
+before: that is a bug of its own to ticket, not a flake to rerun (REMOTE-30; the PC keeps
+`hangs/<repo>.json` in the runner folder).
+
 Only the player's games pause (REMOTE-14, #290). An agent's own `gs-game headless` run, in the dev
 profiles, doesn't: it is known by proof, not by name. gs-game writes its gamescope's pid
 (`~/.cache/gameslate/headless/<appid>.pid`) and that process's start time beside it
