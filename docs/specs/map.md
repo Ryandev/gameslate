@@ -1350,7 +1350,6 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
-<<<<<<< HEAD
 - **MAP-466** MAP-437's "drawn" holds for every way the Map draws a floor. A picture drawn as an SVG
   `<image>` (a floor with rooms hidden at the usual spoiler level, cut to its cells) counts as
   drawn once it has loaded or failed, as an `<img>` does; and a floor whose plan is still being
@@ -1369,7 +1368,6 @@ Nothing is read from a game or a plugin.
   tag does ("Up to Floor 3", "Down to Floor 1", "To Floor 2"), its accessible name the same: never
   "· needs a small key". What the route needs is in the route's own line, which says "· needs <what>"
   after its distance as it did (MAP-13). _(#629 item 3)_
-=======
 - **MAP-457** A live enemy, a live NPC or a landmark may name its own entry in the actor notes
   (`notes`, a key of the file, an sdk field on the enemy, NPC and landmark), for two kinds that
   share a name (two Axe Knights of 32 and 42 HP). Its card draws that entry's facts, and its token
@@ -1380,7 +1378,6 @@ Nothing is read from a game or a plugin.
   names another entry on its own pin reaches no more than its label does). The note it names is
   never sent to the chat. _(#626 item 4)_
 
->>>>>>> origin/main
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)
 
