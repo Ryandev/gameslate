@@ -19,6 +19,11 @@ import { PLATFORMS, type GamePlugin, type Platform } from '@gameslate/sources';
 /** A memory source with the builds its game's manifest entry lists, by build id. */
 export interface PinnedSource extends GamePlugin {
     readonly pins: ReadonlyMap<string, BuildPin>;
+    /** the plugin this source came from, set by the loader */
+    readonly pluginId?: string;
+    /** true only when the loaded manifest is this release's own for that plugin (WINGAME-02);
+     * absent means not pinned: a PC game on Windows is never read through it */
+    readonly releasePinned?: boolean;
 }
 
 /** `sources` with their game's listed builds; throws for a game the manifest doesn't list, which

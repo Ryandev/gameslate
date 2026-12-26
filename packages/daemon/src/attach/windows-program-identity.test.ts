@@ -5,7 +5,8 @@ import { fakePe } from '../../../sources/src/testing/fake-pe.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { windowsHost } from '../game-folders/windows-rule.js';
 import { fakeDisk } from '../testing/fake-windows-disk.js';
-import { identifyProgram } from './windows-program-identity.js';
+import { openIdentified } from './windows-game-open.js';
+import { Identified, identifyProgram } from './windows-program-identity.js';
 import type { PathContext } from './windows-program-gate.js';
 import type { WindowsProgram } from './windows-programs.js';
 
@@ -167,5 +168,38 @@ describe('WINGAME-05, WINGAME-06: a listed program is identified without the rig
         });
         expect(opened).toEqual(['D:\\Card\\games\\soh.exe']);
         expect(r).toMatchObject({ identified: { program: { path: 'D:\\Card\\games\\soh.exe' } } });
+    });
+
+    it('WINGAME-05: an Identified is made only by identifying, and the opener is given its run, nothing else', () => {
+        const { k32 } = k32Of(file);
+        const r = identifyProgram(programOpener(k32), candidate, ctx, serve(real));
+        if (!('identified' in r)) throw new Error('not identified');
+        const asked: unknown[] = [];
+        const refused = openIdentified(run => (asked.push(run), { refused: 'gone' }), r.identified);
+        expect(refused).toEqual({ refused: 'gone' });
+        expect(asked).toEqual([
+            { pid: 77, startTime: 133_000_000_000_000_000n, buildId: BUILD, path: file },
+        ]);
+        const { program, entry } = r.identified;
+        expect(() => {
+            // @ts-expect-error the constructor is private to the identification
+            void new Identified(Symbol('x'), program, entry);
+        }).toThrow(/identifyProgram only/);
+    });
+
+    it('WINGAME-05: an object shaped like an Identified is never opened for reading', () => {
+        const { k32 } = k32Of(file);
+        const r = identifyProgram(programOpener(k32), candidate, ctx, serve(real));
+        if (!('identified' in r)) throw new Error('not identified');
+        const { program, entry } = r.identified;
+        const asked: unknown[] = [];
+        const open = (run: unknown) => (asked.push(run), { refused: 'gone' as const });
+        // @ts-expect-error a plain object is not an Identified
+        expect(() => openIdentified(open, { program, entry })).toThrow(/only an identified/);
+        expect(() =>
+            // @ts-expect-error a spread copy of one is not one either
+            openIdentified(open, { ...r.identified }),
+        ).toThrow(/only an identified/);
+        expect(asked).toEqual([]);
     });
 });

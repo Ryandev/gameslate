@@ -173,7 +173,16 @@ describe('Windows behind Os.processes', () => {
 function emulatorKernel32() {
     const { k32, calls } = fakeKernel32();
     k32.queryRegion = (_h, at) =>
-        at === 0n ? { base: 0x1000n, size: 0x2000n, state: 0x1000, protect: 0x04 } : null;
+        at === 0n
+            ? {
+                  base: 0x1000n,
+                  size: 0x2000n,
+                  state: 0x1000,
+                  protect: 0x04,
+                  type: 0x20000,
+                  allocationBase: 0x1000n,
+              }
+            : null;
     k32.lastError = () => ERROR_INVALID_PARAMETER;
     k32.readMemory = (_h, address, target) => {
         target.forEach((_, i) => (target[i] = Number(address + BigInt(i)) & 0xff));

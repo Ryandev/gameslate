@@ -2,7 +2,7 @@ import { guard } from '@gameslate/sdk';
 import { currentOs, processesOf } from '@gameslate/sources';
 import type { PluginControl } from '../plugins/control.js';
 import { programGone, seenProgram } from '../plugins/found-folders.js';
-import { ConsentDesk } from './consent-desk.js';
+import { ConsentDesk, type ConsentDeskDeps } from './consent-desk.js';
 import type { ReadingNow } from './reading-now.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
@@ -26,6 +26,25 @@ export function answeringAt(desk: ConsentDesk, control: PluginControl): PluginCo
         "the plugin routes can't answer this daemon's first-time prompts",
     );
     return control;
+}
+
+/** What the desk does when a program becomes readable or stops being: a launch wrapper's game is
+ * listed at the yes. A PC game's is not: its reader lists it when the program's memory is open
+ * (WINGAME-13), so a refused open or a plugin that doesn't start is never listed. */
+export function readingHooks(
+    reading: Pick<ReadingNow, 'begin' | 'end'>,
+    unread: (gameId: string) => void,
+): Pick<ConsentDeskDeps, 'readable' | 'unreadable'> {
+    return {
+        readable: ({ gameId, program, pid, buildId, run }) => {
+            if (run === undefined)
+                reading.begin(gameId, { program, pid, buildId, how: 'launch wrapper' });
+        },
+        unreadable: gameId => {
+            reading.end(gameId);
+            unread(gameId);
+        },
+    };
 }
 
 /** The daemon's first-time prompt: its files in `configDir`, its journal on stderr, the OS's own
@@ -57,11 +76,6 @@ export function daemonConsent(
         },
         log: line => console.error(line),
         say,
-        readable: ({ gameId, program, pid, buildId }) =>
-            reading.begin(gameId, { program, pid, buildId, how: 'launch wrapper' }),
-        unreadable: gameId => {
-            reading.end(gameId);
-            unread(gameId);
-        },
+        ...readingHooks(reading, unread),
     });
 }

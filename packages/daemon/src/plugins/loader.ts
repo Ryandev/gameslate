@@ -29,6 +29,8 @@ import {
 } from '../config/build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
 import type { PackProvider } from '../pack/pack-views.js';
+import type { KnownEntry } from '../install/known-plugins.js';
+import { releasePinned } from './release-pin.js';
 
 /*
  * Loads plugins from plugin folders (docs/plugin-architecture.md): each `<dir>/<plugin>/` holds a
@@ -89,15 +91,26 @@ export interface LoadOptions {
     /** the game folders on this PC: a plugin asking for a folder that leads somewhere no plugin
      * may read is refused (SETTINGS-41..43), checked on every load since a link may have changed */
     gameFolders: PcGameFolders;
+    /** the release's own index of known plugins (a test gives its own), WINGAME-02 */
+    known?: readonly KnownEntry[];
+    /** only the plugin in this folder is loaded (the developer build's one plugin folder) */
+    only?: string;
 }
 
 type Candidate = { manifest: PluginManifest; dir: string };
+
+/** Whether two folder paths name one folder: Windows' paths differ by letter case alone. */
+export function sameFolder(a: string, b: string, windows = path.sep === '\\'): boolean {
+    const [x, y] = [path.resolve(a), path.resolve(b)];
+    return windows ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
 
 /** Every plugin folder's manifest (for one id, the last folder wins), and the folders whose
  * manifest can't be read. */
 function discover(
     dirs: readonly string[],
     log: LoadOptions['log'],
+    only?: string,
 ): { found: Candidate[]; refused: RefusedPlugin[] } {
     const byId = new Map<string, Candidate>();
     const refused: RefusedPlugin[] = [];
@@ -106,6 +119,7 @@ function discover(
         for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
             if (!entry.isDirectory()) continue;
             const dir = path.join(root, entry.name);
+            if (only !== undefined && !sameFolder(dir, only)) continue;
             const read = readPluginManifest(dir);
             if ('problem' in read) {
                 log(`[plugins] ${dir}: ${read.problem}`);
@@ -218,11 +232,20 @@ export function assetCodeOf(
 }
 
 /** The loaded parts of one plugin that passed `loadOne`. */
-function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins {
+function partOf(
+    candidate: Candidate,
+    inspected: InspectedPlugin,
+    known?: readonly KnownEntry[],
+): LoadedPlugins {
+    const pinned = releasePinned(candidate.manifest, known);
     const part: LoadedPlugins = {
         plugins: [candidate],
         packs: [...inspected.live.packs],
-        sources: pinnedSources(candidate.manifest, inspected.live.sources),
+        sources: pinnedSources(candidate.manifest, inspected.live.sources).map(source => ({
+            ...source,
+            pluginId: candidate.manifest.id,
+            releasePinned: pinned,
+        })),
         assets: new Map(),
         registry: new Map(),
         registryManifests: new Map(),
@@ -272,7 +295,7 @@ export async function loadPlugins(
         refused: [],
         sandboxes: new Map(),
     };
-    const { found, refused } = discover(dirs, opts.log);
+    const { found, refused } = discover(dirs, opts.log, opts.only);
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
     const candidates = found.filter(c => !out.hidden.includes(c));
@@ -293,7 +316,7 @@ export async function loadPlugins(
             out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
             continue;
         }
-        addLoaded(out, partOf(candidate, loaded));
+        addLoaded(out, partOf(candidate, loaded, opts.known));
     }
     return out;
 }

@@ -15,3 +15,10 @@ describe('what Windows tells the player about a refused open', () => {
         );
     });
 });
+
+describe('who may identify and read a PC game', () => {
+    it('WINGAME-05: only Windows has the two narrow openers', () => {
+        expect(osFor('win32').games).toBeDefined();
+        expect(osFor('linux').games).toBeUndefined();
+    });
+});

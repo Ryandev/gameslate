@@ -542,7 +542,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
 
 - **SETTINGS-71** Settings → Plugins starts with "Reading now": each game being read, with the
   program (its process name and PID), the build it matched, how it is read ("launch wrapper",
-  "emulator's memory" or "through RetroArch's network commands"), the plugin (name and version) and since when.
+  "emulator's memory", "program's memory" (a PC game) or "through RetroArch's network commands"), the plugin (name and version) and since when.
   With none it says "GameSlate isn't reading a game." A game whose state the daemon has received
   while no reader has recorded attaching to it is listed as "reading, program unknown", never left
   out or shown as not reading; a record goes when its reader detaches or its game stops. The
