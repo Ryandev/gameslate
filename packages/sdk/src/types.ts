@@ -94,6 +94,11 @@ const EnemyActorShape = z.object({
             full: z.number().int().positive().optional(),
         })
         .optional(),
+    /**
+     * Its own entry in the pack's actor notes, for two kinds that share a name (MAP-457, #626):
+     * a key of that file. Absent, or a key the file lacks, the card uses its label's key.
+     */
+    notes: boundedId().min(1).optional(),
     /** the pack says this one is a boss: while it is live its fight is named on the Map */
     boss: z.literal(true).optional(),
 });

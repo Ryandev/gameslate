@@ -1344,6 +1344,16 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
+- **MAP-457** A live enemy, a live NPC or a landmark may name its own entry in the actor notes
+  (`notes`, a key of the file, an sdk field on the enemy, NPC and landmark), for two kinds that
+  share a name (two Axe Knights of 32 and 42 HP). Its card draws that entry's facts, and its token
+  that entry's picture, not the ones its name's key holds; the name is only the fallback when it
+  names none, or names a key the file lacks. Only an enemy or NPC has such facts: `notes` on any
+  other kind is ignored. The key is bounded like an id and never empty. The entry shows on that
+  pin's card only when the pin itself is shown (a hidden or unseen pin draws none: a plugin that
+  names another entry on its own pin reaches no more than its label does). The note it names is
+  never sent to the chat. _(#626 item 4)_
+
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)
 
