@@ -13,7 +13,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** the console a pad is drawn for: a set about a pad is titled with it, never with another's */
 export const CONSOLE = { ps: 'PlayStation', n64: 'N64' };
-export const onConsole = pad => `On the ${CONSOLE[pad]}`;
+export const onConsole = pad => {
+    if (!(pad in CONSOLE)) throw new Error(`no console name for pad ${pad}`);
+    return `On the ${CONSOLE[pad]}`;
+};
 
 export const ENTRY = `
 import { createRoot } from 'react-dom/client';

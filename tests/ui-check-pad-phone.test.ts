@@ -89,10 +89,13 @@ describe('PADREF-48: the box on a phone (the offline check on the built page)', 
 
     it("PADREF-79: a set titled for a console draws that console's pad", () => {
         expect(onConsole('ps')).toBe('On the PlayStation');
+        expect(onConsole('n64')).toBe('On the N64');
+        /* a pad with no console name is a mistake in the fixture, not "On the undefined" */
+        expect(() => onConsole('xbox')).toThrow(/no console name for pad xbox/);
         const sets = [...ENTRY.matchAll(/title: "(On the [^"]+)",\s*pad: '(\w+)'/g)];
         expect(sets.length).toBeGreaterThan(0);
         for (const [, title, pad] of sets)
-            expect(title, `the ${pad} set`).toBe(onConsole(pad ?? ''));
+            expect(title, `the ${pad} set`).toBe(`On the ${CONSOLE[pad ?? '']}`);
         expect(Object.keys(CONSOLE).sort()).toEqual(['n64', 'ps']);
     });
 
