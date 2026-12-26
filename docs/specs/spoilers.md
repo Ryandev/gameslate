@@ -344,3 +344,30 @@ device and never sent anywhere but as the filter above.
   their pins, the Whole map's names and an exit's label (a pin in or leading to the area). A `reachedWhen` that is unmet or unknown
   (an unread flag) adds nothing: unknown is not reached, and the name stays kept back. _(#565
   item 2)_
+
+## Pictures in Missions (#731)
+
+- **SPOILERS-53** A walkthrough step's picture is a spoiler of its own, apart from its title.
+  Until the middle level's rule is rebuilt (the items below), a picture is drawn, and loaded, only
+  for a step done or the next one, at every level but "Everything": no later step's picture is
+  requested at all, not only hidden. At "Only what I've found" the next step's picture, place
+  and who or what, waits for Hint. _(#731)_
+
+_Not built (they wait on the lead's answers, listed in the pull request):_
+
+- _SPOILERS-54 (not built) The middle level is called "Where to go next", and is the default. In
+  Missions: Next shows its directions, picture and Show on map at once with no Hint tap; the
+  steps after it in the chapter are blank "?" cards with no title, and later chapters are counted
+  ("Still ahead: 8 more chapters"). "Only what I've found": Next shows its title and the rest
+  behind Hint, the later steps "?" cards, later chapters counted. "Everything": every title and
+  picture, every chapter. Its line in the pop-up: "Shows what to do next. Everything after that
+  stays a "?"."_
+- _SPOILERS-55 (not built) At "Only what I've found", before Hint is tapped, Next shows the
+  place only if the player has been there (SPOILERS-12's areas visited), and never who or what._
+- _SPOILERS-56 (not built) A "?" card is the same size as the others, and opens to its Reveal
+  (SPOILERS-13) for that one step; the phone's trail has "?" stops._
+- _SPOILERS-57 (not built) A level already saved keeps its level; only its name and line change.
+  Items, the Map, the Manual and the chat draw as the middle level draws them today._
+- _SPOILERS-58 (not built) The old name and rule are swept from SPOILERS-01, 03 and 10,
+  MISSIONS-03, 16 and 37, the tests, the checks, the README and the skills._
+

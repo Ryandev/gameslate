@@ -8,7 +8,8 @@
   button opens the rest. _(the maintainer, 2026-12-09)_
 - **MISSIONS-04** There is no "You are here" label. _(the maintainer, 2026-12-09)_
 - **MISSIONS-05** A finished step or mission shows a tick and is struck through; a step still to
-  do shows a solid ring (dashed means not tracked, and nothing else). _(the maintainer,
+  do shows a solid ring (dashed means not tracked, and nothing else). A walkthrough's step is not
+  struck through (MISSIONS-47); a mission is. _(the maintainer,
   2026-12-09; solid, the maintainer, 2026-12-15)_
 - **MISSIONS-06** A step the save can't show is marked not tracked, small and quiet, never as
   missing: with the one unknown mark (ITEMS-30), never the words. _(2026-12-09; the mark in
@@ -238,3 +239,41 @@
   is still counted), a section holding only such missions is not drawn, and a Side Quests tab with
   nothing but them is not offered (`MissionListWhen.test.tsx`, `MissionsPanel.test.tsx`). _(#642: a randomizer
   player's pack hid whole quests by `availableWhen`, which also counts as reached)_
+- **MISSIONS-42** The walkthrough's next step is a big picture card. Behind its words sits the
+  piece of the step's place's own map (the Render picture) around the step's pin; in front, at the
+  right, who or what the step is about (MISSIONS-44); with nobody to show, a gold ring marks the
+  spot. A dark fade under the words keeps them readable. On a phone the picture is on top and
+  the words under it. _(the maintainer, 2026-12-26, #731: Missions is "a bit of a slab of text";
+  sketched and approved: "looks good, I'm happy with that")_
+- **MISSIONS-43** A walkthrough step may carry `shows`: one or two of `{ actor: '<actor id>' }`
+  or `{ item: '<item id>' }`, the pictures the pack already has. Refused: an empty list, three,
+  an entry naming both or neither, a key it doesn't know, and an `item` the catalogue doesn't
+  list. It ships in the sdk version that draws it (0.45.0). _(#731; the lead, 2026-12-26)_
+- **MISSIONS-44** A step shows its `shows` pictures, in order, an actor's from the pack's
+  actor notes and an item's from its icon. A step with none uses the picture of the boss, enemy
+  or item its own pin is (the pin's actor notes entry, its item's icon), when the player's assets
+  have it. A picture the assets haven't built is none, never a broken image. _(#731)_
+- **MISSIONS-45** On a wide screen (an iPad) a chapter's steps are picture cards, four across,
+  all the same size: the picture, the name under it, the tick in the card's top right corner
+  (a step still to do has none), the next step outlined in the theme's colour. A tap opens the
+  step's text under its row, as the Enemies grid does (`PictureGrid`). _(#731)_
+- **MISSIONS-46** On a phone a chapter's steps are a trail: round pictures down the page joined
+  by a line, the line and ring green as far as the steps are done and dotted after, the name
+  beside each picture, the next step's ring larger. A tap opens the step's text under it. _(#731)_
+- **MISSIONS-47** A finished walkthrough step is not struck through, in the list and the picture
+  cards and the trail: its tick says it. _(#731; changes MISSIONS-05)_
+- **MISSIONS-48** A finished chapter's closed row has one small round picture before its name,
+  its last step's. An open chapter, one not finished and one whose last step has no picture draw
+  none. _(#731)_
+- **MISSIONS-49** The line under the page's title (the place's name and "Day 1" or "Child") is
+  gone from Missions. _(#731: the maintainer asked why it was there)_
+- **MISSIONS-50** With no map built for a step's place, or no picture to show, the step is drawn
+  as before: the Next card as the plain card, a chapter with no picture at all as the list, never
+  an empty frame. In a chapter where only some steps have one, a step without is the same size
+  with its name alone. _(#731)_
+
+_Not built (the lead is to answer the questions in the pull request):_
+
+- _MISSIONS-51 (not built) "Clear times" has a small picture beside each time, from the same art.
+  It is a pack's own section, so the pack must name the picture of each time (an actor or an item,
+  as `shows` does); the pull request says what._
