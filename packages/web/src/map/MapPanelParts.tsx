@@ -19,6 +19,7 @@ import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
+import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { actorFor, enemyBarsFor } from './cardActor.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
 import { draftOnFloor } from '../notes/note-draft.js';
@@ -184,6 +185,8 @@ export function MapPopoverLayer({
 }) {
     const { gameState, manualDoneForGame, pinRules } = p;
     const { spotCard, noteDraft } = pop;
+    /* learned from every state that arrives, a card open or not (MAP-344, MAP-376) */
+    const givesHealth = useGameGaveHealth(p.gameId, gameState);
     const routable = pinsToRoute(pins.landmarks, pins.unseen.ids);
     return (
         <>
@@ -222,7 +225,7 @@ export function MapPopoverLayer({
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
-                    enemyBars={enemyBarsFor(p)}
+                    enemyBars={enemyBarsFor(p, givesHealth)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
                     pinCategories={p.pinCategories}
