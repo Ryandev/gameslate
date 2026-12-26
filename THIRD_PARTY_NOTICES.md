@@ -54,6 +54,12 @@ in the web app to read a QR code out of a photo (`packages/web/src/panels/qr.ts`
 NOTICE file. The licence text is at <https://www.apache.org/licenses/LICENSE-2.0.txt> and ships
 in the package (`node_modules/jsqr/LICENSE`).
 
+## LambBrainz, N64 Controller Shell (Creative Commons Attribution)
+
+<https://www.thingiverse.com/thing:5859650>, a scan of the controller's shell by LambBrainz
+(<https://www.thingiverse.com/LambBrainz/designs>). The outline of the N64 pad and where its buttons sit (`packages/sdk/src/pads/n64.ts`) are traced from
+it: laid flat, smoothed, mirrored and scaled. The scan itself is not in this repository.
+
 ## cloudflare/doom-wasm (Chocolate Doom), the demo page's game engine: GPL-2.0-or-later
 
 <https://github.com/cloudflare/doom-wasm>, a WebAssembly port of Chocolate Doom, under the GNU

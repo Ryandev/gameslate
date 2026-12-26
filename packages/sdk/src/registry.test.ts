@@ -377,6 +377,28 @@ describe('a map layer’s explored cells', () => {
     });
 });
 
+describe('a map layer’s secret cells', () => {
+    const local = (secretWhen: unknown) =>
+        LocalManifestSchema.safeParse({
+            schemaVersion: 1,
+            locations: {
+                e1m1: {
+                    name: 'Hangar',
+                    map: { viewBox: [10, 10], layers: [{ ...layer, secretWhen }] },
+                },
+            },
+        });
+
+    it('MAP-173: takes a condition a cell, and refuses an id a drawing could not carry', () => {
+        const cells = { r0_c1: { flag: 'wallBroken' } };
+        const parsed = local(cells);
+        expect(parsed.success && parsed.data.locations.e1m1?.map?.layers[0]?.secretWhen).toEqual(
+            cells,
+        );
+        expect(local({ 'a"b': { flag: 'x' } }).success).toBe(false);
+    });
+});
+
 describe('MAP-31: a map layer’s place names', () => {
     const local = (placeNames: unknown) =>
         LocalManifestSchema.safeParse({

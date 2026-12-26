@@ -1,5 +1,4 @@
-import { guardNotNull, type ActorFilter, type SpoilerLevel } from '@gameslate/sdk';
-import { act } from 'react';
+import { type ActorFilter, type SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { state } from '../testing/fixtures.js';
@@ -7,7 +6,7 @@ import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ActorSection } from './ActorSection.js';
 
-/* QUEST-23, QUEST-24: the chips and the search above Ref's list of enemies. */
+/* QUEST-23, QUEST-24: the chips above Ref's list of enemies. */
 
 const FILTERS: ActorFilter[] = [
     {
@@ -45,13 +44,25 @@ function list(
     level: SpoilerLevel = 'all',
     flags: Record<string, boolean> = {},
     locationId = 'cave',
+    unmet: Readonly<Record<string, string>> = {},
 ) {
-    const s = state({ flags, locationId });
+    const s = state({ flags: { ...flags, never: false }, locationId });
+    const notes = Object.fromEntries(
+        Object.entries(NOTES).map(([id, n]) => [
+            id,
+            unmet[id] ? { ...n, seenWhen: { flag: unmet[id] } } : n,
+        ]),
+    );
     return render(
         underSpoilers(
             <ActorSection
-                section={{ id: 'enemies', title: 'Enemies', filters: FILTERS, namesSafe: true }}
-                notes={NOTES}
+                section={{
+                    id: 'enemies',
+                    title: 'Enemies',
+                    filters: FILTERS,
+                    namesSafe: Object.keys(unmet).length === 0,
+                }}
+                notes={notes}
                 state={s}
                 open
                 onToggle={() => undefined}
@@ -61,85 +72,100 @@ function list(
         ),
     );
 }
-/* sets the search box's value the way typing does */
-function typeInto(container: HTMLElement, value: string) {
-    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
-    guardNotNull(input, 'the list has a search box');
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-    act(() => {
-        descriptor?.set?.call(input, value);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-}
 const names = (r: { container: HTMLElement }) =>
     [...r.container.querySelectorAll('.guide-entry-title')].map(e => e.textContent);
-const chips = (r: ReturnType<typeof list>, row: string) =>
-    [...r.container.querySelectorAll(`[aria-label="${row}"] .actor-chip`)].map(e => [
+const chips = (r: ReturnType<typeof list>) =>
+    [...r.container.querySelectorAll('.actor-chip')].map(e => [
         e.textContent,
         e.getAttribute('aria-pressed'),
     ]);
 
 describe('the chips above the list (QUEST-23)', () => {
-    it('QUEST-23: offers All and each choice a row a kind, all held to begin with', () => {
+    it('QUEST-23: one row: All once, the places, then the other kinds', () => {
         const r = list();
-        expect(chips(r, 'Kind')).toEqual([
+        expect(r.container.querySelectorAll('.actor-filter-row')).toHaveLength(1);
+        expect(chips(r)).toEqual([
             ['All', 'true'],
+            ['Keep', 'false'],
+            ['Vault', 'false'],
             ['Bosses', 'false'],
             ['Common', 'false'],
         ]);
         expect(names(r)).toEqual(['Dracula', 'Bat', 'Zombie', 'Plain']);
     });
 
-    it('QUEST-23: a choice narrows the list, kinds combine, All clears the row', () => {
+    it('QUEST-23: a tap narrows the list and lets go of the chip before it; All lists everyone', () => {
         const r = list();
         r.click(r.button('Common'));
         expect(names(r)).toEqual(['Bat', 'Zombie']);
-        r.click(r.button('Keep'));
-        expect(names(r)).toEqual(['Bat', 'Zombie']);
         r.click(r.button('Vault'));
-        expect(names(r)).toEqual(['Bat']);
-        const kindAll = r.container.querySelector<HTMLElement>('[aria-label="Kind"] .actor-chip');
-        r.click(kindAll ?? undefined);
         expect(names(r)).toEqual(['Dracula', 'Bat']);
+        expect(chips(r).filter(c => c[1] === 'true')).toEqual([['Vault', 'true']]);
+        r.click(r.button('All'));
+        expect(names(r)).toHaveLength(4);
     });
 
     it('QUEST-23: an area that starts here opens on the area the player is in', () => {
         const r = list('all', {}, 'keep');
         expect(names(r)).toEqual(['Bat', 'Zombie']);
-        expect(chips(r, 'Area')[1]).toEqual(['Keep', 'true']);
+        expect(chips(r)[1]).toEqual(['Keep', 'true']);
         /* the player's own All stays All */
-        r.click(
-            r.container.querySelector<HTMLElement>('[aria-label="Area"] .actor-chip') ?? undefined,
-        );
+        r.click(r.button('All'));
         expect(names(r)).toHaveLength(4);
+    });
+
+    it('QUEST-65: Bosses lists the bosses, in a place with none and after a tap on a place', () => {
+        /* the player is in the Keep, where no boss is */
+        for (const tapped of [false, true]) {
+            const r = list('all', {}, 'keep');
+            if (tapped) r.click(r.button('Keep'));
+            r.click(r.button('Bosses'));
+            expect(names(r)).toEqual(['Dracula']);
+        }
+    });
+
+    it('QUEST-64: the row scrolls the held chip to the middle of it', () => {
+        const proto = HTMLElement.prototype;
+        const widths = { clientWidth: 300, offsetLeft: 500, offsetWidth: 100 };
+        const restore = Object.entries(widths).map(([key, value]) => {
+            const was = Object.getOwnPropertyDescriptor(proto, key);
+            Object.defineProperty(proto, key, { configurable: true, get: () => value });
+            return () => was && Object.defineProperty(proto, key, was);
+        });
+        try {
+            const r = list('all', {}, 'keep');
+            const row = r.container.querySelector<HTMLElement>('.actor-filter-row');
+            expect(row?.scrollLeft).toBe(400);
+        } finally {
+            restore.forEach(undo => undo());
+        }
     });
 
     it('QUEST-23: with no choice naming the place, no area is held', () => {
         expect(names(list('all', {}, 'elsewhere'))).toHaveLength(4);
     });
 
-    it('QUEST-23: a search narrows by name, and an empty result says what is on', () => {
-        const r = list();
-        typeInto(r.container, 'zom');
-        expect(names(r)).toEqual(['Zombie']);
-        r.click(r.button('Bosses'));
+    it('QUEST-23: an empty result says what is on', () => {
+        /* nobody met yet, so the Keep's two are held back */
+        const r = list('found', {}, 'keep', { bat: 'never', zombie: 'never' });
         expect(names(r)).toEqual([]);
         expect(r.container.querySelector('.actor-none')?.textContent).toBe(
-            'No enemies match Kind: Bosses, "zom".',
+            'No enemies match Area: Keep.',
         );
+    });
+
+    it('QUEST-66: the list draws buttons only, no search box', () => {
+        expect(list().container.querySelector('input')).toBeNull();
     });
 });
 
 describe('what is offered (QUEST-24)', () => {
     it('QUEST-24: below Everything, a choice whose condition is not met is not offered', () => {
-        const r = list('left', { vault_seen: false });
-        expect(chips(r, 'Area').map(c => c[0])).toEqual(['All', 'Keep']);
-        expect(chips(list('left', { vault_seen: true }), 'Area').map(c => c[0])).toEqual([
-            'All',
-            'Keep',
-            'Vault',
-        ]);
-        expect(chips(list('all', { vault_seen: false }), 'Area').map(c => c[0])).toContain('Vault');
+        const words = (r: ReturnType<typeof list>) => chips(r).map(c => c[0]);
+        const others = ['Bosses', 'Common'];
+        expect(words(list('left', { vault_seen: false }))).toEqual(['All', 'Keep', ...others]);
+        expect(words(list('left', { vault_seen: true }))).toContain('Vault');
+        expect(words(list('all', { vault_seen: false }))).toContain('Vault');
     });
 
     it('QUEST-24: a choice held that is no longer offered is let go', () => {
@@ -162,29 +188,6 @@ describe('what is offered (QUEST-24)', () => {
         expect(names(r)).toEqual(['Dracula', 'Bat']);
         r.rerender(draw(false));
         expect(names(r)).toHaveLength(4);
-    });
-
-    it('QUEST-24: a search never matches a name the list keeps back', () => {
-        const s = state({ flags: { met_drac: false } });
-        const notes: ActorNotes = {
-            drac: { name: 'Dracula', seenWhen: { flag: 'met_drac' }, filters: { kind: ['boss'] } },
-        };
-        const r = render(
-            underSpoilers(
-                <ActorSection
-                    section={{ id: 'e', title: 'Enemies', filters: FILTERS }}
-                    notes={notes}
-                    state={s}
-                    open
-                    onToggle={() => undefined}
-                    pictureSrc={() => null}
-                />,
-                scopeAt('left', { state: s }),
-            ),
-        );
-        typeInto(r.container, 'drac');
-        expect(names(r)).toEqual([]);
-        expect(r.container.textContent).not.toContain('Dracula');
     });
 });
 
@@ -218,8 +221,11 @@ describe('a list built before the filters existed (QUEST-24)', () => {
             drac: { name: 'Dracula', filters: { kind: ['boss'] } },
             bat: { name: 'Bat', filters: { kind: ['common'] } },
         });
-        expect(chips(r, 'Kind')[0]).toEqual(['All', 'true']);
-        expect(chips(r, 'Area')).toEqual([]);
+        expect(chips(r)).toEqual([
+            ['All', 'true'],
+            ['Bosses', 'false'],
+            ['Common', 'false'],
+        ]);
         expect(names(r)).toEqual(['Dracula', 'Bat']);
         r.click(r.button('Bosses'));
         expect(names(r)).toEqual(['Dracula']);

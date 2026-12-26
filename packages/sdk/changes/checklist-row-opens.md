@@ -1,0 +1,1 @@
+- **NEXT** (ITEMS-85, #619): a checklist entry takes an optional `opens: { checklist: <set id> }`, as a counter does: its row leads to that list. `gameslate-plugin validate` and the pack contract refuse an `opens` naming no set. A plugin using it declares the `minSdk` of the release that carries it: an older core's strict schema refuses all of the plugin's packs.

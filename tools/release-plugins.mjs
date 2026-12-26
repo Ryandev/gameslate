@@ -115,12 +115,7 @@ export function findRepo(lock, id, reposDir) {
 
 /* what pinning writes: anything uncommitted here before a release starts is someone else's pin */
 export const INDEX_PATH = 'packages/daemon/src/install/known-plugins.json';
-export const PIN_PATHS = [
-    'plugins.lock.json',
-    'tests/fixtures/plugin-manifests',
-    INDEX_PATH,
-    'README.md',
-];
+export const PIN_PATHS = ['plugins.lock.json', 'tests/fixtures/plugin-manifests', INDEX_PATH];
 
 /**
  * Why the core's pins can't be touched now, or null: `git status` lines for PIN_PATHS. The pin
@@ -149,6 +144,26 @@ const printable = text =>
         .join('\n');
 
 /**
+ * Says, before anything is released, which of these repos are out of step with the sdk template
+ * and the core's own copies (`plugin-claude-sync.mjs`'s report: its exit 1), and how to update
+ * them. It warns and goes on: an edited copy or a companion file can't be fixed by a release
+ * (PCSYNC-11). Why: until 2026-12-26 a repo sat on old copies of the core's checks for weeks
+ * and nothing that ran said so (#658).
+ */
+export function warnIfOutOfStep(repos, { run, log, coreDir }) {
+    const sync = run(
+        'node',
+        ['tools/plugin-claude-sync.mjs', ...repos.flatMap(r => ['--repo', r.dir])],
+        { cwd: coreDir },
+    );
+    if (sync.status === 0) return;
+    log(
+        `warning: plugin repos out of step with the template (exit ${sync.status}); ` +
+            `yarn plugins:claude --write updates the older copies:\n${printable(`${sync.stdout}\n${sync.stderr}`).trim()}`,
+    );
+}
+
+/**
  * Runs every step; `deps` gives `run(cmd, args, { cwd })` → `{ status, stdout, stderr }`,
  * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `reposDir` (the plugin repos' folder), `lock`.
  */
@@ -175,6 +190,7 @@ export async function releasePlugins({ releases, summary, trailers, remote = fal
         if (busy) throw new Error(busy);
     };
     refuseOtherPins();
+    warnIfOutOfStep(repos, { run, log, coreDir });
     const released = [];
     try {
         for (const repo of repos) {
@@ -198,7 +214,6 @@ export async function releasePlugins({ releases, summary, trailers, remote = fal
     const paths = [
         'plugins.lock.json',
         INDEX_PATH,
-        'README.md',
         ...released.map(p => `tests/fixtures/plugin-manifests/${p.id}.json`),
     ];
     const subject = `chore(plugins): pin ${released.map(p => `${p.id} ${p.version}`).join(', ')} (${summary})`;

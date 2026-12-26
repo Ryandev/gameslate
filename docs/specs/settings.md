@@ -195,10 +195,31 @@
 - **SETTINGS-40** A plugin may ask to read only game folders: a game's folder in a Steam library
   (Steam's own and every library its `libraryfolders.vdf` lists), ChimeraOS content
   (`~/.local/share/chimera/content`), and emulator, ROM and port folders (`~/Games`, `~/ROMs`,
-  `~/roms`, `~/Emulation`, `~/retrodeck`). _(the maintainer, 2026-12-12, #17: "Narrow what a
+  `~/roms`, `~/Emulation`, `~/retrodeck`), and since 2026-12-24 Ship of Harkinian's own folder
+  (`~/.local/share/soh`, SETTINGS-142). _(the maintainer, 2026-12-12, #17: "Narrow what a
   plugin may ask to read to game folders: the Steam library, ChimeraOS content, emulator and
   port data. Never a bare home folder, Steam's config or the keyrings. This is worth doing even
   before HTTPS lands.")_
+- **SETTINGS-142** Ship of Harkinian's own folder, `~/.local/share/soh`, is a game folder too:
+  from 9.3 its Linux AppImage keeps a new install's files there (`oot.o2r`, `mods/`, saves,
+  settings) instead of beside the game. It is that folder alone and its named subfolders: not
+  `~/.local/share`, not `~/.local/share/soh2`, nothing else beside it. _(the maintainer,
+  2026-12-24, #341: yes, "Add `.local/share/soh` to the game folders"; a decision under SETTINGS-40)_
+- **SETTINGS-143** The rule around that folder is SETTINGS-41 and 42 unchanged: a link in it is
+  judged where it leads (one to `~/.ssh` is refused), the folder itself led by a link into
+  another hidden folder is left out, no hidden folder below it is offered, and a never-readable
+  place wins. A folder `$XDG_DATA_HOME` names is never read: it is a game folder only when it is
+  `~/.local/share/soh` itself. _(#341, the lead's limits)_
+- **SETTINGS-144** A plugin asking for that folder names the files it reads (`files`, FILES-01:
+  `*.o2r`, `*.otr`, `shipofharkinian.json`, `mods/*.o2r`) and not a type such as `.json`, which
+  would take in every `.json` file the game or a mod keeps there. A manifest can say so already,
+  so nothing is added: a location lists its `files`, or its `subfolders` and `extensions`, never
+  both, so a type of the same location can't widen a name. _(#341)_
+- **SETTINGS-145** The screen that asks the player (install, update, Review files) shows that
+  folder as written, `~/.local/share/soh`, with each file asked for in it, as for any folder
+  (FILES-06). _(#341)_
+- **SETTINGS-146** An update whose manifest adds that folder asks again, for its grants alone,
+  and does not install itself even with automatic updates on (FILES-10). _(#341)_
 - **SETTINGS-41** Never readable, even inside a game folder, and wherever a link has put it: the
   home folder or anything holding it; Steam's settings and logins (its `userdata` and `config`,
   and the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`,
@@ -243,6 +264,16 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-140** Whether a game's last build failed is read from its build record, not from the
+  running job, so it survives a daemon restart: `maps` (`MapsBuilt`, `built` and `none`) carries
+  `lastBuildFailed: true` when the record's last run failed and no newer run has started or ended
+  otherwise, and leaves it out otherwise (a cancelled run is not a failure). Older daemons omit
+  it, and the schema allows that. _(#478, from #465's review: after a restart the cog stopped
+  saying the last build failed)_
+- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's row
+  in the cog says "The last build failed." in the attention colour under the maps line, and the
+  row is shown even with no folder found. A failed job on screen for the game keeps its own
+  line with the reason, and the row then adds no second one. _(#478)_
 - **SETTINGS-103** A build from the command line never drops maps another source built, as the
   cog's doesn't: `extract-assets --input` names only some of the game's files, so it is partial;
   a folder build (`--input-dir`, or the folder the plugin offers) is partial when the manifest
@@ -386,6 +417,13 @@
   _(review of 6387e83, 2026-12-16: with 64 GiB inputs only the 600 s per asset bounded the reads;
   measured per builder, Ocarina of Time's build reads at most 0.24 of oot.o2r and 0.07 of its
   3.8 GiB HD pack, The Wind Waker's 0.12 of its disc)_
+- **OUTLIM-01** A map build whose output goes past the output limit (256 MB for one asset) fails
+  with the limit's own words: the asset (the part), how many bytes it had written and the limit,
+  and that the part should be split or its pictures made smaller. The error is the one the build
+  reports, not a schema error from what came back.
+- **OUTLIM-02** The sandbox is switched off once it breaks the output limit, even if the asset's
+  code caught the refusal, as for the read budget (SETTINGS-64): a build made from refused output
+  isn't the plugin's whole build.
 - **SETTINGS-65** A plugin manifest may carry `minSdk` (major.minor.patch): the oldest core sdk
   whose features the plugin uses. A malformed one, or one below 0.14.0 (the first sdk that reads it), fails the manifest schema; the builder never
   stamps it, so a plugin that uses nothing new still loads on an older core. _(#19, raised from
@@ -767,7 +805,8 @@ change what is read.
   `reading-consents.json` can't be read, is damaged or can't be written, is refused, with
   the reason in fixed words naming the file. The plugin stays installed as it was, and nothing is
   read for a plugin that was not there; the folders agreement (GAMEDIR-15) may already be
-  forgotten, which only means asking again. _(#392)_
+  forgotten, and so may the Allows, if the file permissions' own record can't be read or written
+  after the folders agreement went; either only means asking again. _(#392, #440)_
 - **SETTINGS-129** Never answers stay when the plugin goes or is added again. Decided here
   (2026-12-24, from #392's suggestion): keeping one can only refuse, and the player undoes it with
   Forget answer (SETTINGS-119). _(#392)_

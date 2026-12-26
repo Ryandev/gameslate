@@ -1,10 +1,12 @@
-import type { GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import type { CustomMapPin, GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { pos, state } from '../testing/fixtures.js';
 import type { ConnCursor, LiveSink } from './liveMessages.js';
 import {
     appendEvent,
+    dropNote,
     handleServerMessage,
+    nextSavedAt,
     mergeRecentEvents,
     patchState,
     pushTrailPoint,
@@ -38,6 +40,7 @@ function fakeSink(currentGameId: string | null = 'g') {
         showTrail: vi.fn(),
         setCompletedPins: vi.fn(),
         setCustomPins: vi.fn(),
+        dropCustomPin: vi.fn(),
         setPackViews: vi.fn(),
         applyPatch: vi.fn(),
         currentGameId: () => gid,
@@ -426,5 +429,53 @@ describe('handleServerMessage', () => {
         const sink = fakeSink();
         handleServerMessage({ type: 'daemon:shutdown', timestamp: 0 }, cursor(), sink);
         expect(sink.setConnStatus).toHaveBeenLastCalledWith('offline');
+    });
+});
+
+describe('a refused note (NETWORK-31)', () => {
+    const note = (id: string): CustomMapPin => ({
+        id,
+        locationId: 'l',
+        layerId: 'y',
+        u: 0,
+        v: 0,
+        world: [0, 0, 0],
+        label: id,
+        createdAt: 0,
+    });
+
+    it('NETWORK-31: the page drops the one note the daemon named, and asks for nothing', () => {
+        const sink = fakeSink();
+        handleServerMessage(
+            { type: 'ui:pinRefused', timestamp: 0, gameId: 'g', pinId: 'x', savedAt: 7 },
+            cursor(),
+            sink,
+        );
+        expect(sink.dropCustomPin).toHaveBeenCalledWith('g', 'x', 7);
+        expect(sink.setCustomPins).not.toHaveBeenCalled();
+        expect(sink.send).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-31: a refusal drops a note only when it is the save refused, and not one saved again since', () => {
+        const at = (savedAt: number): CustomMapPin => ({ ...note('a'), savedAt });
+        const held = { g: [at(1000)] };
+        expect(dropNote(held, 'g', 'a', 1000)).toEqual({});
+        /* saved again before the answer came (and perhaps kept): a later stamp stays */
+        expect(dropNote({ g: [at(1001)] }, 'g', 'a', 1000)).toEqual({ g: [at(1001)] });
+        /* a note this page never stamped is not the one refused */
+        expect(dropNote({ g: [note('a')] }, 'g', 'a', 1000)).toEqual({ g: [note('a')] });
+        /* two saves in one millisecond still differ */
+        expect(nextSavedAt(at(1000), 1000)).toBe(1001);
+        expect(nextSavedAt(at(1000), 5000)).toBe(5000);
+        expect(nextSavedAt(undefined, 5000)).toBe(5000);
+    });
+
+    it('NETWORK-31: dropNote takes only that note, the game with its last one, and nothing for a note it lacks', () => {
+        const a = { ...note('a'), savedAt: 5 };
+        const held = { g: [a, note('b')], h: [note('c')] };
+        expect(dropNote(held, 'g', 'a', 5)).toEqual({ g: [note('b')], h: [note('c')] });
+        expect(dropNote({ g: [a], h: [note('c')] }, 'g', 'a', 5)).toEqual({ h: [note('c')] });
+        expect(dropNote(held, 'g', 'zzz', 5)).toBe(held);
+        expect(dropNote(held, 'nope', 'a', 5)).toBe(held);
     });
 });

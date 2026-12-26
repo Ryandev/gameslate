@@ -1,10 +1,13 @@
 import {
     cellViewFor,
+    cellWithheld,
     effectiveLandmarkKind,
     evaluate,
     findPinArea,
     findPinContextRevealWhen,
+    findPinHoldsRevealWhen,
     findPinRevealWhen,
+    goalPinVisible,
     isPinFindable,
     spoilerKey,
     spoilerView,
@@ -12,6 +15,7 @@ import {
     type GameState,
     type MapLandmark,
     type MapLayer,
+    type PackData,
     type PinCategory,
     type PinRule,
     type SpoilerView,
@@ -73,11 +77,12 @@ export function pinSpoilerView(
     c: PinSpoilerContext,
 ): SpoilerView {
     const { scope, state } = c;
+    /* MAP-441: a pin standing for a goal waits for Next to name it, for the map and the chat alike */
+    if (!goalPinVisible(lm, scope.nextGoal)) return 'withheld';
     /* MAP-99: a pin in a cell the level leaves out goes with it, unless it is found: no name,
      * no "?", for the map, the cards, the chips, the buttons and the model alike. An opened door
      * (MAP-62) is no find, so it goes with its room until the room is entered. */
-    if (lm.cell !== undefined && c.cellView?.(lm.cell) === 'withheld' && !foundForCell(lm, c))
-        return 'withheld';
+    if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c)) return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
     const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
@@ -118,11 +123,60 @@ export function pinContextShown(
     );
 }
 
-/** The pin as a level draws it: its context left out when that isn't drawn. */
+/** Whether a drawn pin's `holds` line is drawn too (SPOILERS-45): found, its own reveal holding,
+ * or the pin revealed, and naming nothing unseen. A pack that sets no reveal keeps it back until
+ * the pin is found: that is what the line is for. */
+export function pinHoldsShown(lm: MapLandmark, locationId: string, c: PinSpoilerContext): boolean {
+    if (lm.holds === undefined) return false;
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const reveal = c.state ? findPinHoldsRevealWhen(ref, c.pinRules, c.state) : lm.holdsRevealWhen;
+    return (
+        c.scope.view(
+            spoilerKey.pinHolds(locationId, lm.id),
+            {
+                found: pinFound(lm, c),
+                safe: reveal === undefined ? 'unmet' : resultOf(reveal, c.state),
+                kind: 'title',
+            },
+            [lm.holds],
+        ) === 'shown' || c.scope.isRevealed(spoilerKey.pin(locationId, lm.id))
+    );
+}
+
+/** The pin as a level draws it: its context and `holds` line left out when not drawn. */
 export function pinAsShown(lm: MapLandmark, locationId: string, c: PinSpoilerContext): MapLandmark {
-    if (lm.context === undefined || pinContextShown(lm, locationId, c)) return lm;
-    const { context: _context, ...rest } = lm;
-    return rest;
+    const dropContext = lm.context !== undefined && !pinContextShown(lm, locationId, c);
+    const dropHolds = lm.holds !== undefined && !pinHoldsShown(lm, locationId, c);
+    if (!dropContext && !dropHolds) return lm;
+    const { context, holds, ...rest } = lm;
+    return {
+        ...rest,
+        ...(context !== undefined && !dropContext ? { context } : {}),
+        ...(holds !== undefined && !dropHolds ? { holds } : {}),
+    };
+}
+
+/** SPOILERS-44: a pin handed over from outside the Map (a chip, a checklist row) as the Map draws
+ * it, with its own floor's cells. */
+export function pinAsShownOnMap(
+    lm: MapLandmark,
+    layers: readonly MapLayer[],
+    p: {
+        state: GameState;
+        spoilers: SpoilerScope;
+        pack?: PackData;
+        manualDoneForGame?: Set<string>;
+    },
+): MapLandmark {
+    const c = {
+        scope: p.spoilers,
+        state: p.state,
+        pinRules: p.pack?.catalogue.pinRules ?? [],
+        manualDoneForGame: p.manualDoneForGame,
+        pinCategories: p.pack?.catalogue.pinCategories,
+    };
+    const layer = layers.find(l => l.landmarks.some(m => m.id === lm.id));
+    return pinAsShown(lm, p.state.locationId, layer ? inLayer(c, layer) : c);
 }
 
 /** A pin another place may name (a pin's links, the chat): drawn by name, or routed to by the
@@ -153,5 +207,7 @@ export function unseenPin(lm: MapLandmark): MapLandmark {
         world: lm.world,
         kind: effectiveLandmarkKind(lm),
         ...(lm.category ? { category: lm.category } : {}),
+        /* MAP-442: what Next names rings it while it is still a "?" */
+        ...(lm.goal ? { goal: lm.goal } : {}),
     };
 }

@@ -21,6 +21,7 @@ import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
+import { withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -29,7 +30,6 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
-import { buildSpoilerScope } from '../spoilers/spoiler-scope.js';
 import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
@@ -59,18 +59,11 @@ export function useSpoilerScope(
     const { spoilers, updateSpoilers } = prefs;
     const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
+    const next = prefs.mapOptions.showNextMark !== false;
     const scope = useMemo(
         () =>
-            buildSpoilerScope({
-                level,
-                reveals,
-                catalogue: pack?.catalogue,
-                state: gameState,
-                manifest,
-                visited,
-                here,
-            }),
-        [level, reveals, pack, gameState, manifest, visited, here],
+            withNextGoal({ level, reveals, state: gameState, manifest, visited, here }, pack, next),
+        [level, reveals, pack, gameState, manifest, visited, here, next],
     );
     const reveal = (key: string) => {
         if (gameId) updateSpoilers(prev => withReveal(prev, gameId, key));
@@ -86,7 +79,7 @@ function useCore() {
     const pairingLink = usePairingLink(flashToast);
     const prefs = useDevicePrefs();
     const shell = useShellState();
-    const live = useLiveSession();
+    const live = useLiveSession(() => flashToast("That note wasn't kept"));
     const { gameId, gameState, registrySyncTick } = live;
 
     const { packLoad, pack, pinRules, pinCategories } = usePack(gameId, registrySyncTick);
@@ -97,7 +90,7 @@ function useCore() {
         [gameId, mapOptions, pack],
     );
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
-    const nav = usePanelNav(pack, actorLoad.notes !== null);
+    const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
     const { setActivePanel } = nav;
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
@@ -144,6 +137,7 @@ function useCore() {
         assetProblems: [mapsProblem, notesLoad.problem, actorLoad.problem],
         mapsBuild: registry.mapsBuild,
         mapsOlderBy: registry.mapsOlderBy,
+        mapsOlderVersion: registry.mapsOlderVersion,
         registryStatus,
         loc,
         locMap,
@@ -378,6 +372,7 @@ export function useAppModel() {
         assetProblems: m.assetProblems,
         mapsBuild: m.mapsBuild,
         mapsOlderBy: m.mapsOlderBy,
+        mapsOlderVersion: m.mapsOlderVersion,
         registryStatus: m.registryStatus,
         loc: m.loc,
         locMap: m.locMap,

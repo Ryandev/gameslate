@@ -1,5 +1,7 @@
 import type { Catalogue, GameState } from '@gameslate/sdk';
 
+type LevelProgressNames = NonNullable<Catalogue['levelProgress']>;
+
 /* How far the next level is (MAP-116, MAP-123), from the counters the pack names. */
 
 const NUMBER = new Intl.NumberFormat('en-US');
@@ -10,10 +12,28 @@ export const formatAmount = (n: number): string => NUMBER.format(n);
 export interface LevelProgressView {
     /** what is left to the next level, as the game holds it */
     toNext: number;
-    /** "320 to level 14"; at the cap "Top level" */
+    /** "320 to level 14"; 0 left with the step still read "Ready for level 14"; at the cap "Top level" */
     text: string;
-    /** how full the bar is, 0 to 1; null: no bar (no step read, or at the cap) */
+    /** how full the bar is, 0 to 1; null: no bar (no step read, or at the cap); 1 when the next level is ready */
     fill: number | null;
+}
+
+/** 0 left: the step still reported means the next level is due (not the cap) */
+function atZero(
+    names: LevelProgressNames,
+    counters: Record<string, number>,
+    level: number | undefined,
+): LevelProgressView {
+    if (names.step !== undefined && counters[names.step] !== undefined) {
+        const text =
+            level === undefined ? 'Ready for the next level' : `Ready for level ${level + 1}`;
+        return { toNext: 0, text, fill: 1 };
+    }
+    return {
+        toNext: 0,
+        text: level === undefined ? 'Top level' : `Level ${level}, top level`,
+        fill: null,
+    };
 }
 
 /**
@@ -30,13 +50,7 @@ export function levelProgressFor(
     const toNext = counters[names.toNext];
     if (toNext === undefined) return null;
     const level = names.level === undefined ? undefined : counters[names.level];
-    if (toNext === 0) {
-        return {
-            toNext,
-            text: level === undefined ? 'Top level' : `Level ${level}, top level`,
-            fill: null,
-        };
-    }
+    if (toNext === 0) return atZero(names, counters, level);
     const step = names.step === undefined ? undefined : counters[names.step];
     const target = level === undefined ? 'the next level' : `level ${level + 1}`;
     return {

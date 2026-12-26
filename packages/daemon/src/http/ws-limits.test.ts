@@ -8,6 +8,9 @@ import {
     MESSAGE_BURST,
     MESSAGES_PER_SECOND,
     MessageBudget,
+    OVER_THE_LINE_LIMIT_MS,
+    PROGRESS_BYTES,
+    PROGRESS_CHECK_MS,
     REFUSAL_NOTICE_EVERY_MS,
     SocketCounts,
     type SocketLimits,
@@ -29,6 +32,12 @@ describe('the numbers', () => {
         expect(MAX_UNPAIRED_SOCKETS).toBe(60);
         expect(MAX_SOCKETS_TOTAL).toBe(100);
         expect(MAX_BUFFERED_BYTES).toBe(4 * 1024 * 1024);
+    });
+
+    it('NETWORK-42, NETWORK-43: progress is 64 KiB a 1 s check, and the overall limit is 30 s', () => {
+        expect(PROGRESS_BYTES).toBe(64 * 1024);
+        expect(PROGRESS_CHECK_MS).toBe(1_000);
+        expect(OVER_THE_LINE_LIMIT_MS).toBe(30_000);
     });
 
     it('NETWORK-20: a budget made with no numbers takes 50, then 25 a second', () => {

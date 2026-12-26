@@ -67,12 +67,15 @@ export function RevealButton({
 export function UnseenRow({
     revealKey,
     className = '',
+    domKey = revealKey,
 }: {
     revealKey: string;
     className?: string;
+    /** what the page's markup says it is, when the reveal key would name the thing (QUEST-89) */
+    domKey?: string;
 }) {
     return (
-        <div className={`unseen-row ${className}`} data-unseen={revealKey}>
+        <div className={`unseen-row ${className}`} data-unseen={domKey}>
             <UnseenMark />
             <span className="unseen-row-label">Not seen yet</span>
             <RevealButton revealKey={revealKey} />

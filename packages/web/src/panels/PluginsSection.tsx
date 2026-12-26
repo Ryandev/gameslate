@@ -26,7 +26,16 @@ const FINISHED_LABEL = { done: 'Done', failed: 'Failed', cancelled: 'Cancelled' 
 /** One line for a job: progress while running, then what it built (or that all was up to date). */
 export function jobSummary(job: JobStatus): string {
     if (job.state === 'running') {
-        const now = job.building?.length ? job.building.join(', ') : job.current;
+        /* MAP-321: a rest names no part, not even the one that finished last */
+        const now = job.resting
+            ? 'resting'
+            : job.building?.length
+              ? job.building.join(', ')
+              : job.current;
+        if (job.gentle) {
+            const slow = `Building slowly while you play: ${job.done} of ${job.total || '…'}`;
+            return now ? `${slow} · ${now}` : slow;
+        }
         return `Building ${job.done} of ${job.total || '…'}${now ? `: ${now}` : ''}`;
     }
     if (job.state === 'done' && job.built === 0 && job.failed === 0 && job.upToDate > 0) {
@@ -103,6 +112,10 @@ export function mapsStatus(
     }
 }
 
+/* only a `built` or `none` record can say its last run failed; `unknown` has no record to ask */
+const lastBuildFailed = (maps: MapsBuilt): boolean =>
+    maps.state !== 'unknown' && maps.lastBuildFailed === true;
+
 /* the games with a row: a folder to build from, a running build, or maps to say something about
  * with no folder found (older, or unreadable: SETTINGS-45), whose row then says how to build */
 const shownGames = (plugin: PluginView, job: JobStatus | null) =>
@@ -114,6 +127,7 @@ const shownGames = (plugin: PluginView, job: JobStatus | null) =>
                 g.found != null ||
                 job?.gameId === g.id ||
                 g.maps.state === 'unknown' ||
+                lastBuildFailed(g.maps) ||
                 mapsAreOlder(g.maps),
         )
         .sort((a, b) => a.title.localeCompare(b.title));
@@ -123,6 +137,11 @@ const installedOf = (p: PluginView): MapsBuilder => ({
     name: p.name,
     version: p.version,
 });
+
+function RecordedFailure(props: { maps: MapsBuilt; job: JobStatus | null }) {
+    if (!lastBuildFailed(props.maps) || props.job?.state === 'failed') return null;
+    return <p className="plugin-job-note is-error">The last build failed.</p>;
+}
 
 function GameMaps(props: {
     game: Game;
@@ -157,6 +176,9 @@ function GameMaps(props: {
             </p>
             {/* SETTINGS-45: other asset code built them */}
             {older && <p className="plugin-job-note is-error">{older}</p>}
+            {/* SETTINGS-141: the record's word, so it outlives a restart; this game's failed job
+             * on screen says it with its reason (another game's doesn't count: `ours`) */}
+            <RecordedFailure maps={game.maps} job={ours} />
             {game.unoffered.map(u => (
                 /* SETTINGS-43: found, but it leads outside the game folders */
                 <p key={u.folder} className="plugin-job-note is-error">

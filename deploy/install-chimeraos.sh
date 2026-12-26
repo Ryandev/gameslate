@@ -19,6 +19,9 @@ echo "==> Syncing GameSlate bundle and web SPA to $HOST..."
 ssh "$HOST" 'mkdir -p ~/.local/share/gameslate/web ~/.local/bin ~/.config/systemd/user ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads'
 
 scp "$ROOT_DIR/dist/gameslate.mjs" "$HOST:~/.local/share/gameslate/gameslate.mjs"
+# the developer tool `gameslate drive` (gs-game calls it): the gaming PC is the developer's test
+# machine, so it gets the file no player build ships (PRINCIPLES-14, #337)
+scp "$ROOT_DIR/dist/gameslate-drive.mjs" "$HOST:~/.local/share/gameslate/gameslate-drive.mjs"
 scp "$ROOT_DIR/tools/harness/remote-agent.py" "$HOST:~/.local/share/gameslate/harness-agent.py"
 scp -r "$ROOT_DIR/packages/web/dist/"* "$HOST:~/.local/share/gameslate/web/"
 scp "$ROOT_DIR/deploy/gameslate.service" "$HOST:~/.config/systemd/user/gameslate.service"

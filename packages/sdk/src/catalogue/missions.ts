@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
-import { ConditionSchema } from '../condition.js';
+import { PackConditionSchema } from '../condition.js';
 import { entryFactProblems, RewardSchema } from '../facts.js';
 
 /* A catalogue's missions (catalogue.ts re-exports them): split out to keep that file readable. */
@@ -9,7 +9,7 @@ import { entryFactProblems, RewardSchema } from '../facts.js';
 const Id = CatalogueIdSchema;
 
 export const MissionStepSchema = z
-    .object({ id: Id, label: z.string().min(1), done: ConditionSchema })
+    .object({ id: Id, label: z.string().min(1), done: PackConditionSchema })
     .strict();
 
 export const MissionSchema = z
@@ -28,14 +28,17 @@ export const MissionSchema = z
         needsText: z.string().min(1).optional(),
         reward: RewardSchema.optional(),
         detail: z.string().optional(),
-        done: ConditionSchema,
+        done: PackConditionSchema,
         /** the mission reads Failed while this holds and `done` doesn't (a done mission stays
          * done, `getMissionStatus`); absent = the game has no failed state for it */
-        failed: ConditionSchema.optional(),
+        failed: PackConditionSchema.optional(),
         /** shown only while this holds (e.g. adult-only quests) */
-        availableWhen: ConditionSchema.optional(),
+        availableWhen: PackConditionSchema.optional(),
+        /** the mission is on the page only while this isn't unmet, as a Ref entry's `when`; unlike
+         * `availableWhen` it is no sign the player reached the mission (MISSIONS-41) */
+        when: PackConditionSchema.optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         progress: z
             .object({ counter: Id, target: z.number().int().positive() })
             .strict()
@@ -56,7 +59,7 @@ export const MissionSectionSchema = z
         note: z.string().min(1).optional(),
         /** below spoiler level 3 the section, its heading and note and its quests (counts
          * included), is left out until this holds (SPOILERS-29, sdk 0.7.5) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
     })
     .strict()
     .refine(s => s.note !== undefined || s.revealWhen !== undefined, {

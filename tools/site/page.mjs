@@ -31,7 +31,8 @@ const INVENTORY_HEIGHT = 690;
 const FOLLOW = { title: 'Follow player position', reads: /^Follow$/, active: true };
 const NOT_FOLLOWING = { ...FOLLOW, active: false };
 const FLAT = { title: 'Tilt 3D geometry', reads: /^Tilt$/, active: false };
-const DRAWN = { title: 'Switch between the drawn map and the outline', reads: /^Drawn$/ };
+/* the one button steps Render, Outline, Hybrid, round again (MAP-211): `backPresses` presses take it from Outline back to Render */
+const DRAWN = { title: 'Switch between Render, Outline and Hybrid', reads: /^Render$/ };
 
 /**
  * The pictures of the app (tools/site-shots.mjs takes them from the built demo, in this order).
@@ -39,7 +40,7 @@ const DRAWN = { title: 'Switch between the drawn map and the outline', reads: /^
  * title, as packages/web/src/map/MapChrome.tsx has it) and again after, in reverse; the picture is
  * taken only once each button `reads` so (and is `active`, where given). `checks` are buttons it
  * only reads, the same way, without pressing them. Tilt and Follow are
- * pictured with Follow on, close in; Outline as the whole level, to set beside the Drawn one. `quotes` are words the page says of the
+ * pictured with Follow on, close in; Outline as the whole level, to set beside the Render one. `quotes` are words the page says of the
  * tab, which the tool finds on it before the picture; `packQuotes` are words it finds in the
  * labels of the pack's chips the demo recorded (Chat's suggested questions, which the demo, with its chat off,
  * doesn't show). `above` crops the picture to above an element of the panel, which must start
@@ -51,7 +52,7 @@ export const SHOTS = [
         panel: 'map',
         file: 'map.png',
         alt: 'The GameSlate app on a phone, showing the drawn map of Freedoom’s first level with the player’s marker and the pins around it',
-        caption: 'The Map, Drawn: Freedoom’s first level as its own files draw it.',
+        caption: 'The Map, Render: Freedoom’s first level as its own files draw it.',
         checks: [DRAWN, NOT_FOLLOWING, FLAT],
     },
     {
@@ -59,7 +60,7 @@ export const SHOTS = [
         panel: 'map',
         file: 'outline.png',
         alt: 'The Map of Freedoom’s first level as an outline: a clean plan of its rooms, with its pins',
-        toggles: [{ ...DRAWN, reads: /^Outline$/ }],
+        toggles: [{ ...DRAWN, reads: /^Outline$/, backPresses: 2 }],
         checks: [NOT_FOLLOWING, FLAT],
     },
     {
@@ -96,7 +97,6 @@ export const SHOTS = [
             'Find secret 1 of 4, about 8 m north-west of the Strength Symbiote',
             'Reach the exit',
             'On Map',
-            'Ask Guide',
         ],
         height: MISSIONS_HEIGHT,
     },
@@ -121,7 +121,7 @@ const shotById = id => {
 
 /**
  * The app's tabs, in its order and by its names (packages/web/src/panels/ShellChrome.tsx's
- * TAB_LABEL), each a section of the page. Sources: docs/specs/map.md (MAP-28: Drawn and Outline;
+ * TAB_LABEL), each a section of the page. Sources: docs/specs/map.md (MAP-211: Render, Outline and Hybrid;
  * Tilt and Follow, MapChrome.tsx), items.md, missions.md, quest.md (Ref: sections, entries,
  * enemies met), chat.md and packages/web/src/ai/ai-settings.ts (the providers); the Doom plugin
  * (gameslate-idtech1 0.10.0) for Missions' level rows and Chat's questions. Doom's plugin has no
@@ -141,8 +141,8 @@ export const TABS = [
             },
             {
                 id: 'outline',
-                title: 'Drawn or Outline',
-                text: 'Drawn shows the level as your own copy of the game draws it, as at the top of this page. Outline shows a clean plan of its rooms. One tap switches.',
+                title: 'Render, Outline or Hybrid',
+                text: 'Render shows the level as your own copy of the game draws it, as at the top of this page. Outline shows a clean plan of its rooms. Hybrid lays that plan’s lines over the picture. One tap steps to the next.',
             },
             {
                 id: 'follow',

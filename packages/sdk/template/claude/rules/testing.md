@@ -105,7 +105,8 @@ see if the code were wrong.
 
 - **Failed reads abort.** Block each address a decode reads, one at a time, and check every
   failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
-  assert the list is empty and that it read the address under test).
+  assert the list is empty and that it read the address under test; Zelda's `failReadsInTurn` also
+  checks the next sample is whole).
 - **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
   battle unit), give them different values, so the test tells which was read.
 - **Not null first.** A row asserting a field is `undefined` first asserts the state isn't
@@ -133,8 +134,8 @@ Why: on 2026-12-16 `602cbf8` added `deploy/windows/README-tester.txt` (`tracked-
 `c6cbe34` added tests naming a home folder (`machine-paths`); both passed `check-and-commit` and
 failed on CI. New files rather than `GAMESLATE_COMMIT_PATHS` alone, so a plain `yarn check` sees
 them too (`spec-trace` already did). The cost: another agent's new file in a shared tree can fail
-your check; commit from a worktree then (`unattended-work.md`). `lint:caps` still lints only the
-tracked files and the commit's paths, as it says.
+your check; commit from a worktree then (`unattended-work.md`). `lint:caps` lints new files
+too.
 
 ## Time under load
 
@@ -150,8 +151,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   (`inspectPlugin`, `AssetSandbox`) passes it a clock that doesn't move (`now: () => 0`), every
   such call in the file. Why: on 2026-12-18, with the template's live test moved to one, its
   asset test still failed 1 run in 4 at a 50x slowed guest clock ("loading: interrupted").
-- vitest's timeout (30 s in the core, `testTimeout` and `hookTimeout` in `vitest.config.ts`; 5 s in a plugin repo
-  that sets none; or what the test names) holds a synchronous test too: one that finishes late
+- **One pass doesn't prove an intermittent failure gone.** Make it happen first (slow the page, step
+  the clock) and see the fix stop it; else keep the ticket open until several runs pass where it
+  failed. Why: a demo check failed again twice after a fix that had passed (2026-12-24, core #373).
+- vitest's timeout (30 s, `testTimeout` and `hookTimeout` in `vitest.config.ts`, or what the test names) holds a synchronous test too: one that finishes late
   fails. Why 30 s: on 2026-12-23 six ordinary tests that spawn a tool or walk the disk hit the
   5 s default in three loaded full checks, a different one or three each time, and stopped two
   deploys (#248); naming a timeout per test only moved the failure to the next one. A slow synchronous test (a sandbox filling its heap, a search over a whole

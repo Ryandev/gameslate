@@ -7,6 +7,13 @@
 - **CHAT-02** The place is named once: the empty feed's heading names it, and the question box
   doesn't repeat it ("Ask a question…"). _(the UI checklist the maintainer approved, 2026-12-09:
   "say a thing once"; found by the review of Chat)_
+- **CHAT-11** A suggested question doesn't repeat the place: Chat's title strip above it already
+  names it, so the general chips read "Next step here" and "Secrets here". The question sent
+  still names the place. _(#568 item 8: "Next step in Kokiri Forest (Ko…" on an iPad)_
+- **CHAT-12** A suggested question's words are cut by the room the chip has, never by a fixed
+  count of letters: its label holds the whole text, the chip draws it on one line and shows an
+  ellipsis only where it doesn't fit, and its title and accessible name are the whole text.
+  _(#568 item 8)_
 - **CHAT-03** Chat goes straight from the device to the chosen AI; the gaming PC relays nothing.
   _(the maintainer, 2026-12-12)_
 - **CHAT-04** A model that can't produce the suggested replies or quick actions still chats: those
@@ -45,6 +52,20 @@
   in GameSlate's words. The questions GameSlate writes for the player are CHAT-10. _(security
   audit 2026-12-12, L4: the docs promised plugin text was marked as data in the prompt, and it
   wasn't)_
+- **CHAT-13** With no AI set up on the device (`settingsProblem` of the device's AI settings, what
+  Chat itself asks), or with Chat off (DEMO-06), no page draws a button that only asks the chat:
+  "Ask Guide" on a mission, a timeline entry and a missing item, "Ask about this" on Ref's and the
+  walkthrough's cards, "Ask in Chat" on a collectible, "Ask AI" on a map pin's card and the
+  follow-up buttons of its reply, and the "Carry On in Chat" group of the Nudge card. Each reads
+  the one decision, `useCanAsk` (or draws inside `AskOnly`) in `chat/canAsk.tsx`, which the app
+  feeds once for the page; the buttons come as soon as an AI is set up, and go when it is
+  removed, with no reload. The room a hidden button leaves closes up: a row left with nothing in
+  it takes no height, margin or rule (no empty row at a card's foot). Chat's own tab stays, with
+  its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button stays
+  too: with no AI it still answers, with the registry's offline hint and the note (CHAT-05).
+  A test lists every asking button (`chat/askButtons.test.tsx`), and a scan fails a file that
+  draws one without reading the decision; `tools/ui-check-ask-hidden.mjs` measures it in the
+  built CSS. _(#692: "do you think we should hide the ask in chat if its not setup?")_
 - **CHAT-10** A question GameSlate writes for the player (a suggested question, a list entry's or
   an item's Ask, a reply's follow-up button, Ask AI on a map pin) is never sent as the player's
   own words: the AI gets GameSlate's fixed sentence saying the player tapped a question GameSlate

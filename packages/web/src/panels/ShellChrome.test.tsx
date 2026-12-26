@@ -50,6 +50,13 @@ describe('MapPlaceholder', () => {
         expect(t.container.querySelector('[aria-busy=true]')).not.toBeNull();
     });
 
+    it('MAP-320: a gentle build says the level builds slowly while the player plays, with no count', () => {
+        const t = show('not-built', 'in_stage', job({ gentle: true }));
+        expect(t.text()).toContain("Building this level's map slowly while you play…");
+        expect(t.text()).not.toMatch(/12 of 40/);
+        expect(t.container.querySelector('[aria-busy=true]')).not.toBeNull();
+    });
+
     it('MAP-45: before the build has listed its parts there is no bar, only that it is getting ready; a failed build says why', () => {
         const ready = show('not-built', 'in_stage', job({ total: 0, done: 0 }));
         expect(ready.text()).toContain("Getting the game's files ready…");

@@ -16,7 +16,8 @@ const TEXT_CONTRAST = 4.5;
 /*
  * The cards a "Pack error" can be drawn on: the counter row's (ITEMS-39), and an Items counters
  * section's (ITEMS-46), plain and opening a checklist (a button). Each is measured on the first
- * card of its kind with a count shown; the run fails on a kind no demo game showed.
+ * card of its kind with a count shown; the run fails on a kind no demo game showed (the row's has a
+ * stand-in, standInCounterRow).
  */
 const CARDS = [
     { kind: 'row', what: "the counter row's", card: '.counters-grid .counter-cell', shot: '' },
@@ -239,9 +240,30 @@ async function checkCard(page, { kind, what, card, shot }, { game, at, expect })
     }
 }
 
+/**
+ * No demo game declares a counter row since the Zelda ports dropped theirs (0.8.30), and other packs
+ * still do: the page's plain Items card, its real markup, stands in a row as the row's cell.
+ */
+function standInCounterRow() {
+    const card = document.querySelector('.sq-upgrades-grid .sq-upgrade-card:not(.is-tappable)');
+    if (!card || document.querySelector('.counters-grid')) return;
+    const cell = card.cloneNode(true);
+    cell.className = 'counter-cell';
+    const row = document.createElement('div');
+    row.className = 'counters-grid';
+    row.dataset.uiCheckStandIn = '';
+    row.append(cell);
+    card.closest('.sq-upgrades-grid').before(row);
+}
+
 /** Checks the counter row and the Items cards on the page shown, where it has them. */
 export async function checkCounterRow(page, ctx) {
-    for (const card of CARDS) await checkCard(page, card, ctx);
+    await page.evaluate(standInCounterRow);
+    try {
+        for (const card of CARDS) await checkCard(page, card, ctx);
+    } finally {
+        await page.evaluate(() => document.querySelector('[data-ui-check-stand-in]')?.remove());
+    }
 }
 
 /** The run's failures for each kind of card no page showed (a run over some games is excused). */

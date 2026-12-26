@@ -3,7 +3,10 @@ import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /* The chips above Ref's list of enemies (QUEST-23, QUEST-24): which are offered, which holds, which enemies pass. */
 
-/** The player's own picks, by filter id; null is "All". A filter never touched has no entry. */
+/**
+ * The player's own picks, by filter id; null once another chip or "All" is
+ * tapped. Empty until the first tap.
+ */
 export type FilterPicks = Readonly<Record<string, string | null>>;
 
 /**
@@ -12,10 +15,15 @@ export type FilterPicks = Readonly<Record<string, string | null>>;
  */
 export function drawnFilters(
     filters: readonly ActorFilter[],
-    entries: readonly ActorFacts[],
+    entries: readonly Pick<ActorFacts, 'filters'>[],
 ): ActorFilter[] {
-    return filters.filter(f => entries.some(e => (e.filters?.[f.id]?.length ?? 0) > 0));
+    const drawn = filters.filter(f => entries.some(e => (e.filters?.[f.id]?.length ?? 0) > 0));
+    return [...drawn.filter(isPlaces), ...drawn.filter(f => !isPlaces(f))];
 }
+
+/** Places come before the other kinds in the one row: All, the places, Bosses (QUEST-23). */
+const isPlaces = (f: ActorFilter): boolean =>
+    f.startsOnHere === true || f.choices.some(c => c.locationId !== undefined);
 
 /** A filter's choices the player is offered: below "Everything", only those whose condition holds. */
 export function offeredChoices(
@@ -32,8 +40,9 @@ export function offeredChoices(
 }
 
 /**
- * The choice each filter holds now: the player's pick if it is still offered; else, for an area
- * that `startsOnHere` and was never touched, the choice naming the place the player is in.
+ * The one choice held now, by its filter's id, or none for "All" (QUEST-23): the player's pick if
+ * it is still offered; else, while no chip was ever tapped, the place a `startsOnHere` filter
+ * names for where the player is.
  */
 export function heldChoices(
     filters: readonly ActorFilter[],
@@ -41,42 +50,54 @@ export function heldChoices(
     scope: Pick<SpoilerScope, 'level'>,
     state: GameState | null,
 ): Record<string, string> {
-    const held: Record<string, string> = {};
+    const untouched = Object.keys(picks).length === 0;
     for (const f of filters) {
-        const offered = offeredChoices(f, scope, state);
-        const touched = Object.hasOwn(picks, f.id);
-        const wanted = touched
-            ? picks[f.id]
-            : f.startsOnHere && state
-              ? offered.find(c => c.locationId === state.locationId)?.id
-              : undefined;
-        if (wanted && offered.some(c => c.id === wanted)) held[f.id] = wanted;
+        const wanted = offeredChoices(f, scope, state).find(c =>
+            untouched
+                ? f.startsOnHere && state !== null && c.locationId === state.locationId
+                : c.id === picks[f.id],
+        );
+        if (wanted) return { [f.id]: wanted.id };
     }
-    return held;
+    return {};
 }
 
-/** Whether an enemy is in every choice held (kinds combine: all must hold). */
-export function passesFilters(facts: ActorFacts, held: Readonly<Record<string, string>>): boolean {
+/** The picks after a tap: that choice alone, or none at all for "All" (QUEST-23, QUEST-65). */
+export function pickChoice(
+    filters: readonly ActorFilter[],
+    pick: { filterId: string; choiceId: string } | null,
+): FilterPicks {
+    return Object.fromEntries(
+        filters.map(f => [f.id, f.id === pick?.filterId ? pick.choiceId : null]),
+    );
+}
+
+/** Where a chip row scrolls to so the chip sits in the middle of it (never before the start). */
+export function centredScroll(at: {
+    rowWidth: number;
+    chipLeft: number;
+    chipWidth: number;
+}): number {
+    return Math.max(0, at.chipLeft - (at.rowWidth - at.chipWidth) / 2);
+}
+
+/** Whether an enemy is in every choice held (one at most: QUEST-23). */
+export function passesFilters(
+    facts: Pick<ActorFacts, 'filters'>,
+    held: Readonly<Record<string, string>>,
+): boolean {
     return Object.entries(held).every(
         ([filterId, choice]) => facts.filters?.[filterId]?.includes(choice) === true,
     );
 }
 
-/** Whether a name holds the search words, as typed (case and edge spaces aside). */
-export function nameMatches(name: string, search: string): boolean {
-    const words = search.trim().toLowerCase();
-    return words === '' || name.toLowerCase().includes(words);
-}
-
-/** What is on, for the line that says why nothing is left: `Boss`, `Area: Cave`, `"bat"`. */
+/** What is on, for the line that says why nothing is left: `Kind: Boss`, `Area: Cave`. */
 export function activeFilterWords(
     filters: readonly ActorFilter[],
     held: Readonly<Record<string, string>>,
-    search: string,
 ): string[] {
-    const choices = filters.flatMap(f => {
+    return filters.flatMap(f => {
         const label = f.choices.find(c => c.id === held[f.id])?.label;
         return label === undefined ? [] : [`${f.label}: ${label}`];
     });
-    return search.trim() === '' ? choices : [...choices, `"${search.trim()}"`];
 }

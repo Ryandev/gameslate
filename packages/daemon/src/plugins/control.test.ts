@@ -1224,7 +1224,11 @@ describe('PluginControl pin categories', () => {
 describe('PluginControl jobs with downloads', () => {
     function withDownloads(fileFor: (d: { id: string }) => Promise<string>) {
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
-        const jobs: Array<{ namedInputs: unknown; pinCategories: unknown }> = [];
+        const jobs: Array<{
+            namedInputs: unknown;
+            pinCategories: unknown;
+            firstLocation?: string | null;
+        }> = [];
         const fetched: string[] = [];
         const c = new PluginControl({
             loaded: loaded([SOURCE]),
@@ -1247,7 +1251,11 @@ describe('PluginControl jobs with downloads', () => {
             gameFolders: () => pcFolders(),
             refreshFolders: () => Promise.resolve(),
             startAssetJob: (_entry, job) => {
-                jobs.push({ namedInputs: job.namedInputs, pinCategories: job.pinCategories });
+                jobs.push({
+                    namedInputs: job.namedInputs,
+                    pinCategories: job.pinCategories,
+                    firstLocation: job.firstLocation,
+                });
                 return {
                     done: Promise.resolve({
                         built: 1,
@@ -1263,6 +1271,20 @@ describe('PluginControl jobs with downloads', () => {
         c.setFeature('demo', 'assets', true);
         return { c, jobs, fetched };
     }
+
+    it('MAP-332: a place entered while the downloads are fetched is the one the job starts with', async () => {
+        let release: (file: string) => void = () => {};
+        const { c, jobs } = withDownloads(
+            () => new Promise<string>(resolve => (release = resolve)),
+        );
+        c.list();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        c.placeEntered('g', 'temple');
+        release('/cache/bbbb');
+        await settle();
+        expect(jobs[0]?.firstLocation).toBe('temple');
+    });
 
     it('fetches them only when a job starts, and hands each in as downloads/<id>', async () => {
         const { c, jobs, fetched } = withDownloads(() => Promise.resolve('/cache/bbbb'));

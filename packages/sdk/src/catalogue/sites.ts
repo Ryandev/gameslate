@@ -16,6 +16,7 @@ function missionSites(cat: Catalogue): Site[] {
             [`mission ${m.id}.done`, m.done],
             ...siteIf(`mission ${m.id}.failed`, m.failed),
             ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
+            ...siteIf(`mission ${m.id}.when`, m.when),
             ...siteIf(`mission ${m.id}.revealWhen`, m.revealWhen),
             ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
         ])
@@ -32,6 +33,7 @@ function pinRuleSites(cat: Catalogue): Site[] {
         ...siteIf(`pin rule ${r.id}.hiddenWhen`, r.hiddenWhen),
         ...siteIf(`pin rule ${r.id}.revealWhen`, r.revealWhen),
         ...siteIf(`pin rule ${r.id}.contextRevealWhen`, r.contextRevealWhen),
+        ...siteIf(`pin rule ${r.id}.holdsRevealWhen`, r.holdsRevealWhen),
     ]);
 }
 
@@ -67,6 +69,14 @@ function revealSites(cat: Catalogue): Site[] {
     ];
 }
 
+/* REFMAN-47: a manual section's own `when` and `revealWhen` */
+function manualSites(cat: Catalogue): Site[] {
+    return (cat.manual?.sections ?? []).flatMap((s): Site[] => [
+        ...siteIf(`manual section ${s.id}.when`, s.when),
+        ...siteIf(`manual section ${s.id}.revealWhen`, s.revealWhen),
+    ]);
+}
+
 /** Every place a condition appears, labelled for error messages. */
 export function conditionSites(cat: Catalogue): Site[] {
     return [
@@ -79,7 +89,12 @@ export function conditionSites(cat: Catalogue): Site[] {
             cell.kind === 'held' ? [[`counter row ${cell.id}`, cell.held]] : [],
         ),
         ...revealSites(cat),
+        ...manualSites(cat),
         ...slotSites(cat),
+        ...Object.entries(cat.conditions ?? {}).map(([name, cond]): Site => [
+            `condition ${name}`,
+            cond,
+        ]),
     ];
 }
 

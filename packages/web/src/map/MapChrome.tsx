@@ -2,6 +2,8 @@ import type { ReactNode, RefObject } from 'react';
 import { levelAbove, type MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { IconClose, IconCompass, IconLayers, IconLocate, IconPin, IconSliders } from '../icons.js';
+import { MAP_MODE_LABEL, nextMode, type MapMode } from './map-mode.js';
+import { MapViewedTabs } from './MapViewedTabs.js';
 import { MapFloorPicker } from './MapFloorPicker.js';
 import { PlaceCaption } from '../panels/PlaceCaption.js';
 import type { Place } from '../app-props.js';
@@ -68,16 +70,17 @@ type CameraToolsProps = {
     isTiltedOrRotated: boolean;
     angles: Camera3DAngles;
     setAngles: (next: Camera3DAngles | ((prev: Camera3DAngles) => Camera3DAngles)) => void;
-    hasRenderedLayer: boolean;
-    showRendered3d: boolean;
-    onToggleRendered: () => void;
+    /** the modes this level has (none to switch between with the one kind), MAP-211 */
+    modes: readonly MapMode[];
+    mode: MapMode;
+    onChangeMode: (mode: MapMode) => void;
     follow: boolean;
     onToggleFollow: () => void;
     zoomPct: number;
     onResetView: () => void;
 };
 
-/* Tilt (with a 3D mesh) or back to North (after a twist), and the Drawn / Outline switch. */
+/* Tilt (with a 3D mesh) or back to North (after a twist), and the Render / Outline / Hybrid switch. */
 function ViewModeButtons(props: CameraToolsProps) {
     const { angles } = props;
     const tilted = angles.pitchDeg < 85;
@@ -105,15 +108,15 @@ function ViewModeButtons(props: CameraToolsProps) {
                     <span>North</span>
                 </button>
             )}
-            {props.hasRenderedLayer && (
+            {props.modes.length > 1 && (
                 <button
                     type="button"
-                    className={`tool-btn ${props.showRendered3d ? 'active' : ''}`}
-                    title="Switch between the drawn map and the outline"
-                    onClick={props.onToggleRendered}
+                    className={`tool-btn ${props.mode === 'outline' ? '' : 'active'}`}
+                    title="Switch between Render, Outline and Hybrid"
+                    onClick={() => props.onChangeMode(nextMode(props.modes, props.mode))}
                 >
                     <IconLayers />
-                    <span>{props.showRendered3d ? 'Drawn' : 'Outline'}</span>
+                    <span>{MAP_MODE_LABEL[props.mode]}</span>
                 </button>
             )}
         </>
@@ -121,7 +124,7 @@ function ViewModeButtons(props: CameraToolsProps) {
 }
 
 /**
- * Tilt / North, drawn map vs outline, follow the player, and back to the whole map once zoomed.
+ * Tilt / North, Render, Outline or Hybrid, follow the player, and back to the whole map once zoomed.
  * No + and − buttons: the map zooms by pinch, double-tap or double-click, the wheel, and + and −
  * with the keyboard on it (MAP-43); without them the row stays one row on a phone (MAP-44).
  */
@@ -154,6 +157,17 @@ export function CameraTools(props: CameraToolsProps) {
     );
 }
 
+/** Where the place's tab replaces the name plate under floor buttons, the plate's room stays, so
+ * nothing under the bar moves (MAP-310). */
+function PlateRoomKept({ viewed }: { viewed: Place['viewed'] }) {
+    if (!viewed || viewed.tabs.length < 2) return null;
+    return (
+        <div className="map-place-row" aria-hidden="true">
+            <span className="map-place-caption is-ghost">M</span>
+        </div>
+    );
+}
+
 /** Floor tabs, Note and Nudge; in single-panel mode also the panel options and settings. */
 export function MapTopBar(props: {
     floors: readonly MapLayer[];
@@ -169,17 +183,19 @@ export function MapTopBar(props: {
     /** the bars that go under the area name, in the bar's own column (MAP-130) */
     children?: ReactNode;
 }) {
-    const hasFloorButtons = props.floors.length > 1;
+    const hasFloorButtons = props.floors.length > 1 || props.place.viewed !== undefined;
     /* the level above the floor shown, where the pack gives levels and the buttons are there to sit
      * over it (MAP-37); else the place's own name, a lone floor's only name on the map */
     const shown = props.floors.find(f => f.id === props.activeFloorId);
     const captionTitle = (hasFloorButtons && shown && levelAbove(shown)) || props.place.title;
     const placeCaption = <PlaceCaption title={captionTitle} />;
+    const { viewed } = props.place;
     return (
         <div className={`map-bar-top ${hasFloorButtons ? '' : 'has-place-in-corner'}`}>
             <div className="map-floors-and-place">
                 {/* one floor switches nothing: its button only repeated the place (MAP-06) */}
-                {hasFloorButtons && (
+                {viewed && <MapViewedTabs title={props.place.title} viewed={viewed} />}
+                {hasFloorButtons && !viewed && (
                     <MapFloorPicker
                         floors={props.floors}
                         activeFloorId={props.activeFloorId}
@@ -223,7 +239,8 @@ export function MapTopBar(props: {
             </div>
             {/* under the floor buttons, its own row the whole width: beside the tools a phone had
              * no room for both */}
-            {hasFloorButtons && <div className="map-place-row">{placeCaption}</div>}
+            {hasFloorButtons && !viewed && <div className="map-place-row">{placeCaption}</div>}
+            <PlateRoomKept viewed={viewed} />
             {props.children}
         </div>
     );

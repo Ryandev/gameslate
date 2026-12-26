@@ -1,10 +1,7 @@
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
-
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
-import { MapSlot } from './map/MapSlot.js';
-import { showCellsOnMap } from './map/map-cell-lists.js';
-import { collectiblePinOnMap } from './chat/nudge.js';
+import { MapHost } from './map/MapSlot.js';
 import {
     contextNotInStrip,
     guideFor,
@@ -16,7 +13,7 @@ import {
     type Place,
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
-import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
+import { CollectibleSheetSlot } from './panels/CollectibleSheetSlot.js';
 import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
 import { MayChange } from './panels/PluginFiles.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
@@ -32,17 +29,16 @@ import { guideIdOf, guidePageOf, isGuidePage } from './guides/guides.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
-import { makeIconUrl } from './widgets/common.js';
 import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
-import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
+import { aiAsk } from './chat/canAsk.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
-import { SpoilersProvider } from './widgets/Spoilers.js';
+import { PageContexts } from './PageContexts.js';
 
 /** What the map needs to know about the player's extracted assets. */
 function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
@@ -161,8 +157,8 @@ function ChatSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
             onClearTrail={() => live.broadcastTrail(null)}
             contextualPrompts={contextualPrompts}
             askCompanion={chat.askCompanion}
-            aiReady={settingsProblem(prefs.llmSettings) === null}
-            aiNeedsLimit={limitNeeded(prefs.llmSettings)}
+            aiReady={aiAsk(prefs.llmSettings).setUp}
+            aiNeedsLimit={aiAsk(prefs.llmSettings).needsLimit}
             onOpenSettings={m.openSettings}
         />
     );
@@ -181,71 +177,12 @@ function CurrentPanel({
 }) {
     return (
         <main className="fm-main">
-            {currentPanel === 'map' && <MapSlot m={m} place={place} />}
+            <MapHost m={m} place={place} shown={currentPanel === 'map'} />
             {currentPanel === 'inventory' && <InventorySlot m={m} chrome={chrome} />}
             {currentPanel === 'missions' && <MissionsSlot m={m} chrome={chrome} />}
             {currentPanel === 'reference' && <ReferenceSlot m={m} chrome={chrome} />}
             {currentPanel === 'chat' && <ChatSlot m={m} chrome={chrome} />}
         </main>
-    );
-}
-
-function CollectibleSheetSlot({ m }: { m: AppModel }) {
-    const {
-        prefs,
-        shell,
-        gameState,
-        setActivePanel,
-        manifest,
-        loc,
-        locMap,
-        collectibleLoad,
-        setCollectSheet,
-        chat,
-        way,
-        pack,
-    } = m;
-    const sheetSet = pack?.catalogue.collectibles.find(c => c.id === shell.collectSheet);
-    if (!(
-        pack &&
-        shell.collectSheet &&
-        sheetSet &&
-        gameState &&
-        collectibleLoad.status === 'ready'
-    ))
-        return null;
-    return (
-        <CollectiblesSheet
-            set={sheetSet}
-            entries={collectibleLoad.bySet[sheetSet.id] ?? []}
-            gameState={gameState}
-            manifest={manifest}
-            locationTitle={loc.locationTitle}
-            hintTier={prefs.chatOptions.hintTier}
-            chatEnabled={m.nav.enabledPanels.includes('chat')}
-            collectiblePin={entry => collectiblePinOnMap(locMap, gameState.locationId, entry)}
-            onSetWaypoint={act => way.setWaypointFromAction(act)}
-            onShowChat={() => setActivePanel('chat')}
-            askCompanion={chat.askCompanion}
-            hideFound={prefs.inventoryOptions.hideFound}
-            onClose={() => setCollectSheet(null)}
-            onShowCells={cells =>
-                showCellsOnMap({
-                    cells,
-                    setId: sheetSet.id,
-                    gameId: m.gameId,
-                    locationId: gameState.locationId,
-                    options: prefs.mapOptions,
-                    setMapOptions: prefs.setMapOptions,
-                    focusCells: shell.focusCells,
-                    closeSheet: () => setCollectSheet(null),
-                    showMap: () => setActivePanel('map'),
-                })
-            }
-            catalogue={pack.catalogue}
-            guide={guideFor(m)}
-            iconUrl={makeIconUrl(m.gameId, m.localAssets.icons, m.localAssets.imageExt)}
-        />
     );
 }
 
@@ -284,7 +221,7 @@ function PageBody(props: {
     const askSpoilersFor = spoilerQuestionFor(m);
     const unsupportedVersion = versionToSay(m.live);
     return (
-        <SpoilersProvider value={m.spoilers}>
+        <PageContexts m={m}>
             {/* PAIRING-17, MAP-82: a page that may not change plugins is offered no button the PC would refuse */}
             <MayChange.Provider value={mayChangeOf(pairing.view) === true}>
                 {page === null ? (
@@ -316,7 +253,7 @@ function PageBody(props: {
                 {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
                 {live && <CollectibleSheetSlot m={m} />}
             </MayChange.Provider>
-        </SpoilersProvider>
+        </PageContexts>
     );
 }
 
@@ -402,7 +339,12 @@ export function App() {
                 onCheck={() => void hostSwitch.check()}
                 onDismiss={hostSwitch.dismiss}
             />
-            <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
+            <ShellBanners
+                m={m}
+                stream={stream}
+                lastPlayed={lastPlayed}
+                mayChange={mayChangeOf(pairing.view) === true}
+            />
 
             <PageBody
                 m={m}

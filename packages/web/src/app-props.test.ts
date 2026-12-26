@@ -66,6 +66,7 @@ describe("the header's logo and tab icons come from the theme, once the player's
             ...modelWith(undefined, ['gs_token'], 'game', 'png'),
             gameId: 'game',
             way: { plotRouteToLandmark: () => undefined },
+            spoilers: { scope: undefined },
         } as unknown as AppModel;
         expect(guideFor(m).iconSrc('gs_token')).toBe('/local-assets/game/icons/gs_token.png');
     });
@@ -123,6 +124,7 @@ describe("the guide's Ask", () => {
             locMap: null,
             manifest: null,
             way: { plotRouteToLandmark: () => undefined },
+            spoilers: { scope: undefined },
             nav: { enabledPanels: ['chat'] },
             setActivePanel,
             chat: { askCompanion },

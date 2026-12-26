@@ -53,7 +53,10 @@ only from the extractor.
   dungeon item row as in the mockup): its panel and frames are recoloured, nothing moves.
 - **Order:** 1. dark only, gradient panels, title and side plates; 2. corner cursor, name strip,
   text box; 3. the Quest Status layout and the game's font (needs the PC).
-- **Dark only.** The app drops its light mode: dark is the one look, skinned or not.
+- **Dark only.** The app drops its light mode: dark is the one look, skinned or not. One exception
+  (the maintainer, 2026-12-25, "i like the pale, leave as is"): the pages of Ref's game manual
+  (`ref-manual.md`, #540) are pale paper, like a printed manual. The bars around them and every
+  other tab stay dark, and text on the paper still meets 4.5:1.
 - **The art frames, it never sits behind text.** Text goes on a solid dark plate (the game's own
   text box and name strip do the same), at 4.5:1 or better. Why: in the mockup, chapter steps
   on the page art read at 2.0:1 for done steps and were called out as unreadable.

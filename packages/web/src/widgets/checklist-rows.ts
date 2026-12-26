@@ -58,6 +58,22 @@ export interface ChecklistRow {
     status: CollectibleStatus;
     /** what the game's spoiler level draws of it (SPOILERS-09) */
     view: SpoilerView;
+    /** the row's place heading is a real place the level already names, not its own name (ITEMS-82) */
+    placed: boolean;
+}
+
+/**
+ * A "?" row can go under its place's heading when the place is one the level names; the rest,
+ * and every row of a list of what's left (a count, ITEMS-84), stay in the bottom block.
+ */
+export function splitUnseen<R extends { placed: boolean }>(
+    unseen: readonly R[],
+    counted: boolean,
+): { placed: R[]; rest: R[] } {
+    return {
+        placed: counted ? [] : unseen.filter(r => r.placed),
+        rest: counted ? [...unseen] : unseen.filter(r => !r.placed),
+    };
 }
 
 /**
@@ -68,6 +84,8 @@ export interface ChecklistRow {
 export function checklistRows(o: {
     scope: SpoilerScope;
     setId: string;
+    /** the set's `namesSafe` (ITEMS-64): every row's name is safe, found or not */
+    namesSafe?: boolean;
     entries: readonly CollectibleEntry[];
     state: GameState;
     /** the name of the place heading the row's group */
@@ -76,18 +94,42 @@ export function checklistRows(o: {
     return o.entries.flatMap(entry => {
         const status = collectibleRowStatus(entry, o.state);
         if (status === null) return [];
+        const place = o.placeName(entry);
+        const namesSafe = o.namesSafe === true;
         const view = o.scope.view(
             spoilerKey.row(o.setId, entry.id),
             {
                 found: foundOf(status),
-                safe: entry.revealWhen ? evaluate(entry.revealWhen, o.state) : undefined,
+                safe: namesSafe
+                    ? 'met'
+                    : entry.revealWhen
+                      ? evaluate(entry.revealWhen, o.state)
+                      : undefined,
                 kind: 'find',
             },
-            /* its place heads its group: an area not visited keeps the row back (SPOILERS-07) */
-            [entry.name, o.placeName(entry)],
+            /* its place heads its group: an area not visited keeps the row back (SPOILERS-07); a
+             * namesSafe row's own name never does, so a row named for a place (a planet) still
+             * shows, while a different unvisited place heading it still holds it (ITEMS-74) */
+            namesSafe ? (place === entry.name ? [] : [place]) : [entry.name, place],
         );
-        return [{ entry, status, view }];
+        /* a place equal to the entry's own name is the fallback for no place (`entryPlaceName`) */
+        const placed = place !== entry.name && !o.scope.namesUnseen(place);
+        return [{ entry, status, view, placed }];
     });
+}
+
+/** Rows by the place heading naming them, the player's own place first (ITEMS-21). */
+export function groupRows<R extends { entry: CollectibleEntry }>(
+    rows: readonly R[],
+    name: (e: CollectibleEntry) => string,
+    here: string | undefined,
+): [string, R[]][] {
+    const groups = new Map<string, R[]>();
+    for (const r of rows) {
+        const g = name(r.entry);
+        groups.set(g, [...(groups.get(g) ?? []), r]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0));
 }
 
 /** A row's place as its group heading names it: the registry's name, else the entry's own. */

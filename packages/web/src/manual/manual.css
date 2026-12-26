@@ -1,0 +1,564 @@
+/*
+ * Ref as a game manual (docs/specs/ref-manual.md, REFMAN-20 to 22). The one place the app draws
+ * pale paper (the maintainer, 2026-12-25; docs/game-skins.md): the page below the bar. The bar,
+ * the tab bar and every other tab stay dark. Our own drawing: a double rule and corner squares,
+ * made of gradients, no picture.
+ */
+
+.ref-manual {
+    --paper: #f2e9d3;
+    /* a number's disc on a picture: brighter than the paper */
+    --paper-mark: #fffdf6;
+    --paper-ink: #2a2316;
+    --paper-muted: #574c37;
+    --paper-rule: #7a6a47;
+}
+
+/* the page scrolls under the bar; the bar stays (REFMAN-20) */
+.ref-manual .p-body {
+    padding-top: 0;
+    gap: 0;
+}
+
+.ref-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: stretch;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    margin: 0 -16px 14px;
+    padding: 0 8px;
+}
+
+.ref-bar-strip {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+}
+
+.ref-bar-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.ref-bar-entry {
+    flex: none;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 14px;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    font: 600 14px var(--font-heading);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ref-bar-entry[aria-current='page'] {
+    color: var(--accent-text);
+    border-bottom-color: var(--accent);
+}
+
+/* the page: pale paper in a frame, a heading face (REFMAN-22). Text 4.5:1 on the paper. */
+.ref-page {
+    position: relative;
+    background: var(--paper);
+    color: var(--paper-ink);
+    border: 2px solid var(--paper-rule);
+    box-shadow:
+        inset 0 0 0 6px var(--paper),
+        inset 0 0 0 7px var(--paper-rule);
+    padding: 22px 20px 26px;
+    font: 400 16px/1.55 var(--font-body);
+    /* the controls the page reuses are drawn for dark cards: give them the paper's own colours */
+    --ink: var(--paper-ink);
+    --ink-strong: #000;
+    --muted: var(--paper-muted);
+    --surface: #e8dec5;
+    --surface-subtle: #e8dec5;
+    --border: var(--paper-rule);
+    --border-subtle: #b5a77f;
+    --accent-text: #5c4310;
+}
+
+/* corner squares, drawn on the frame's rule */
+.ref-page::before,
+.ref-page::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 14px;
+    pointer-events: none;
+    background:
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 0 0 / 14px 14px no-repeat,
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 100% 0 / 14px 14px no-repeat;
+}
+
+.ref-page::before {
+    top: 0;
+}
+
+.ref-page::after {
+    bottom: 0;
+}
+
+.ref-page-heading {
+    margin: 0 0 12px;
+    font: 600 22px/1.2 var(--font-heading);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--paper-ink);
+}
+
+/* a drawn rule with a diamond under each heading */
+.ref-page-heading::after {
+    content: '';
+    display: block;
+    height: 10px;
+    margin-top: 8px;
+    background:
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 0 50% / calc(50% - 10px) 1px no-repeat,
+        linear-gradient(var(--paper-rule), var(--paper-rule)) 100% 50% / calc(50% - 10px) 1px
+            no-repeat,
+        linear-gradient(45deg, transparent 38%, var(--paper-rule) 38% 62%, transparent 62%) 50%
+            50% / 10px 10px no-repeat,
+        linear-gradient(-45deg, transparent 38%, var(--paper-rule) 38% 62%, transparent 62%) 50%
+            50% / 10px 10px no-repeat;
+}
+
+.ref-page-body {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.ref-passage {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ref-lede {
+    margin: 0;
+    font-style: italic;
+    color: var(--paper-muted);
+}
+
+.ref-note p {
+    margin: 0 0 8px;
+}
+
+.ref-note-title {
+    margin: 0 0 4px;
+    font: 600 17px var(--font-heading);
+    letter-spacing: 0.04em;
+}
+
+.ref-page .unseen-row {
+    color: var(--paper-muted);
+}
+
+@media (min-width: 781px) {
+    .ref-page {
+        padding: 30px 40px 34px;
+    }
+
+    /* the labelled pad needs 696 px (PADREF-29): the Controls page keeps its margins small */
+    .ref-page:has(.pad-set) {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+}
+
+/* the people page: a card each, a portrait and a few lines (REFMAN-28) */
+.person-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.person-card {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.person-portrait,
+.person-silhouette {
+    flex: none;
+    width: 64px;
+    height: 80px;
+    object-fit: contain;
+}
+
+.person-silhouette {
+    fill: var(--paper-muted);
+    padding: 4px 8px;
+}
+
+.person-text {
+    min-width: 0;
+}
+
+.person-text p {
+    margin: 0 0 6px;
+}
+
+.person-card.is-held .ref-note-title {
+    color: var(--paper-muted);
+}
+
+.person-area {
+    font-style: italic;
+    color: var(--paper-muted);
+}
+
+/* the on-screen page: a picture of the display with numbers on it (REFMAN-30) */
+.screen-figure {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+}
+
+/* the picture's own shape sizes it, so the marks sit on the picture and not on a box around it */
+.screen-picture {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.screen-frame {
+    display: block;
+    width: 640px;
+    max-width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 2px solid var(--paper-rule);
+    background: var(--surface);
+}
+
+/* a pale disc in a dark ring: the picture under it may be dark or pale (REFMAN-30) */
+.screen-mark {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    min-width: 28px;
+    height: 28px;
+    border: 2px solid var(--paper-ink);
+    border-radius: 14px;
+    background: var(--paper-mark);
+    color: var(--paper-ink);
+    font: 700 15px/24px var(--font-body);
+    font-variant-numeric: lining-nums;
+    text-align: center;
+}
+
+.screen-callouts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    counter-reset: callout;
+}
+
+.screen-callout {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.screen-callout::before {
+    content: counter(callout);
+    counter-increment: callout;
+    flex: none;
+    box-sizing: border-box;
+    min-width: 28px;
+    height: 28px;
+    border: 2px solid var(--paper-ink);
+    border-radius: 14px;
+    background: var(--paper-mark);
+    color: var(--paper-ink);
+    font: 700 15px/24px var(--font-body);
+    font-variant-numeric: lining-nums;
+    text-align: center;
+}
+
+.screen-callout.is-unplaced::before {
+    content: none;
+}
+
+.screen-callout.is-unplaced {
+    padding-left: 38px;
+}
+
+.screen-callout p {
+    margin: 0;
+}
+
+.callout-icon {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+}
+
+/* the items page: a number on each card (REFMAN-31) */
+.relic-card {
+    position: relative;
+    padding-left: 38px;
+}
+
+.relic-number {
+    position: absolute;
+    left: 10px;
+    top: 12px;
+    font: 600 15px var(--font-heading);
+    color: var(--paper-muted);
+}
+
+.relic-where {
+    font-style: italic;
+    color: var(--paper-muted);
+}
+
+/* the moves page: a name, its arrows, what it does (REFMAN-32) */
+.move-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.move-card p {
+    margin: 0;
+}
+
+.move-card.is-held .ref-note-title {
+    color: var(--paper-muted);
+}
+
+.move-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.move-cast {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--paper-muted);
+}
+
+/* the obstacles page: what bars the way, what it needs (REFMAN-34) */
+.obstacle-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.obstacle-card p {
+    margin: 0;
+}
+
+.obstacle-card.is-held .ref-note-title {
+    color: var(--paper-muted);
+}
+
+.obstacle-needs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-style: italic;
+    color: var(--paper-muted);
+}
+
+.obstacle-needs li.is-owned::after {
+    content: ' ✓';
+}
+
+/* a number on a picture of the grid (REFMAN-31) */
+.ref-page .tile-number {
+    position: absolute;
+    left: 6px;
+    top: 4px;
+    z-index: 1;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--surface);
+    font: 600 12px var(--font-heading);
+    color: var(--paper-muted);
+}
+
+/* the Controls page's text with no button: a folded card each under the pad (REFMAN-29) */
+.ctl-card {
+    padding: 10px 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.ctl-card summary {
+    cursor: pointer;
+    font: 600 17px var(--font-heading);
+    letter-spacing: 0.04em;
+}
+
+.ctl-card p {
+    margin: 6px 0 0;
+}
+
+.ctl-card.is-held {
+    color: var(--paper-muted);
+}
+
+/* the pad's own colours come from the game's page (cold blue-grey, a bright lavender when picked):
+ * on the paper they are the paper's (REFMAN-38) */
+.ref-manual .ref-page .pad-board {
+    --pad-text: var(--paper-ink);
+    --pad-name: var(--paper-ink);
+    --pad-quiet: var(--paper-ink);
+    --pad-line: var(--paper-ink);
+    --pad-line-lit: var(--paper-ink);
+    --pad-soft: #d9cba6;
+    --pad-edge: var(--paper-rule);
+    --pad-panel: #e8dec5;
+    --pad-lit: #d9cba6;
+    --pad-halo: #f2e9d3;
+}
+
+.ref-manual .ref-page .pad-switch-btn[aria-pressed='true'] {
+    background: #d9cba6;
+    border-color: var(--paper-rule);
+    color: var(--paper-ink);
+}
+
+/* the bar says what lies off its ends (REFMAN-42): a fade, where it scrolls */
+.ref-bar-strip.has-after {
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+
+.ref-bar-strip.has-before {
+    mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+
+.ref-bar-strip.has-before.has-after {
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 36px,
+        #000 calc(100% - 36px),
+        transparent
+    );
+}
+
+/* a name on a phone tile keeps its words whole: smaller letters, a hyphen if it must break (REFMAN-43) */
+.ref-page .actor-tile-name {
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+
+@media (max-width: 600px) {
+    .ref-page .actor-tile-name {
+        font-size: 10px;
+        letter-spacing: -0.01em;
+    }
+}
+
+/* the Enemies' chips: the chosen one in the paper's colours, as the Controls' switch (REFMAN-44) */
+.ref-manual .ref-page .actor-chip[aria-pressed='true'] {
+    background: #d9cba6;
+    border-color: var(--paper-rule);
+    color: var(--paper-ink);
+}
+
+/* a touch target is 44 px (REFMAN-45): Reveal, Ask about this, and the whole folded card */
+.ref-page .reveal-btn,
+.ref-page .guide-act {
+    min-height: 44px;
+}
+
+details.ctl-card {
+    padding: 0;
+}
+
+details.ctl-card > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+}
+
+details.ctl-card > :not(summary) {
+    margin: 0;
+    padding: 0 12px 10px;
+}
+
+/* notes are as readable as the page: 15 px in the ink, and the paragraph's own size on Story (REFMAN-48) */
+.ref-page .mm-song-effect {
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--paper-ink);
+}
+
+.ref-page .ref-note .mm-song-effect {
+    font-size: inherit;
+}
+
+/* a folded card says it opens: an arrow at the right that turns (REFMAN-49) */
+details.ctl-card > summary {
+    list-style: none;
+}
+
+details.ctl-card > summary::-webkit-details-marker {
+    display: none;
+}
+
+details.ctl-card > summary::after {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: 0 4px 0 auto;
+    border-right: 2px solid var(--paper-muted);
+    border-bottom: 2px solid var(--paper-muted);
+    transform: rotate(45deg);
+    transition: transform 0.15s;
+}
+
+details.ctl-card[open] > summary::after {
+    transform: rotate(225deg);
+}
+
+/* "Open to you" is the tick alone on a phone, its words kept for a screen reader (REFMAN-50) */
+@media (max-width: 600px) {
+    .obstacle-card .open-words {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

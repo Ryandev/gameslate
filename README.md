@@ -16,61 +16,20 @@ You can try the app in your browser, with nothing to install, at the
 
 ## Supported games and systems
 
-Each system is a plugin in its own repository. A plugin lists the games it can read; this table is
-made from the plugin releases this version of GameSlate bundles, so it names only games a plugin
-exists for. A plugin existing is not a promise that every part of a game is tracked: each plugin's
-README says what it shows and what it does not.
-
-<!-- gameslate:games-table:start -->
-
-| Game | System | Read in | Plugin |
-|---|---|---|---|
-| Doom | Doom | dsda-doom | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) 0.10.17 |
-| Sonic Adventure | Dreamcast | RetroArch (Flycast core) | [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast) 0.3.0 |
-| The Legend of Zelda: The Wind Waker | GameCube | RetroArch (Dolphin core) | [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube) 0.8.30 |
-| Banjo-Kazooie | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Body Harvest | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Bomberman Hero | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Castlevania: Legacy of Darkness | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Conker's Bad Fur Day | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Diddy Kong Racing | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Donkey Kong 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Doom 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Dr. Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| F-Zero X | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| GoldenEye 007 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Harvest Moon 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Kirby 64: The Crystal Shards | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Golf | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Kart 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Party | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Party 3 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Tennis | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Paper Mario | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Pokémon Puzzle League | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Pokémon Stadium | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Quest 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Space Station Silicon Valley | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Star Fox 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Super Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Super Smash Bros. | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Wave Race 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Yoshi's Story | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Perfect Dark | Perfect Dark | the Perfect Dark PC port | [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) 0.5.11 |
-| Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.43 |
-| Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.43 |
-| Chrono Trigger | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.43 |
-| Final Fantasy Tactics | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.43 |
-| Legend of Mana | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.43 |
-| Vagrant Story | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.43 |
-| Xenogears | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.43 |
-| Demon's Souls | PlayStation 3 | RPCS3 | [gameslate-ps3](https://github.com/Ryandev/gameslate-ps3) 0.2.20 |
-| The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.22 |
-| The Legend of Zelda: Ocarina of Time (Ship of Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.22 |
-| TimeSplitters 2 | TimeSplitters 2 | TS2 Redux, under Proton | [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) 0.4.11 |
-| Sonic Unleashed | Xbox 360 | Xenia Canary, under Proton | [gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360) 0.2.27 |
-
-<!-- gameslate:games-table:end -->
+Each system is a plugin in its own repository, and a plugin lists the games it can read:
+[gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast),
+[gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube),
+[gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1),
+[gameslate-n64](https://github.com/Ryandev/gameslate-n64),
+[gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark),
+[gameslate-ps1](https://github.com/Ryandev/gameslate-ps1),
+[gameslate-ps3](https://github.com/Ryandev/gameslate-ps3),
+[gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian),
+[gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) and
+[gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360). Each repository's README names
+its games and says what is shown for each and what is not: a plugin existing for a game is not a
+promise that every part of it is tracked. The app's Settings lists the plugins installed, with their
+versions.
 
 You need your own copy of each game. GameSlate does not come with any game and cannot get one for
 you: its maps and icons are built on your PC from your own files, using the build button in the

@@ -14,7 +14,8 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   Only game folders may be offered (SETTINGS-40..43 in the core, #17, sdk 0.4.9): a game's
   folder in a Steam library (`<library>/steamapps/common/<game>`), ChimeraOS content
   (`~/.local/share/chimera/content`), or a folder under `~/Games`, `~/ROMs`, `~/roms`,
-  `~/Emulation` or `~/retrodeck`, with no hidden folder below those. The manifest schema refuses
+  `~/Emulation` or `~/retrodeck`, or Ship of Harkinian's own `~/.local/share/soh` (sdk 0.41.0: list its
+  files by name), with no hidden folder below those. The manifest schema refuses
   anything else, and the core refuses the plugin at install and at every load when a folder
   leads (through a link) to the home folder, Steam's `userdata` or `config`, keys and keyrings,
   a browser profile, GameSlate's own folders, or a Wine/Proton prefix's `drive_c/users` or
@@ -179,8 +180,9 @@ In the sandbox:
   Never read the whole disc before the first map (Symphony of the Night's went from 81 s to 1.4 s,
   Legend of Mana's from 30 to 3; 2026-12-24).
 - **One asset writes at most 256 MB, counted raw** (RGBA before encoding): a 1200 px render is
-  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Split
-  it into an asset per layer (The Wind Waker's Savage Labyrinth builds a textured asset a room,
+  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Multiply
+  rooms by picture bytes before writing the painter, and split it into an asset per layer, small
+  enough to hold in memory too (The Wind Waker's Savage Labyrinth builds a textured asset a room,
   2026-12-15: "this asset is over its output quota").
 - **A layer's atlas, mesh and render share the layer's id; write the atlas first.** The writer
   takes the first image of a mesh's atlas id as the atlas and refuses a `map` image there ("its

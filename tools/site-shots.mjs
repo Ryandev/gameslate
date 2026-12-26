@@ -112,7 +112,8 @@ try {
         );
         /* a button not there (or not one) is read as missing, and refused below */
         const there = await Promise.all(buttons.map(async b => (await b.count()) === 1));
-        const pressed = buttons.slice(0, shot.toggles?.length ?? 0).filter((_, i) => there[i]);
+        const toggles = shot.toggles ?? [];
+        const pressed = buttons.slice(0, toggles.length).filter((_, i) => there[i]);
         for (const b of pressed) await b.click();
         /* the panel's own drawing settles (the map fits itself, the tilt eases in) */
         await page.waitForTimeout(SETTLE_MS);
@@ -151,7 +152,9 @@ try {
         }
         /* pressed back for the next picture; Follow leaves the map zoomed in, so the pictures
          * of the whole level (the hero, Outline) come before any with Follow */
-        for (const b of pressed.reverse()) await b.click();
+        for (const [i, b] of [...pressed.entries()].reverse()) {
+            for (let n = 0; n < (toggles[i]?.backPresses ?? 1); n++) await b.click();
+        }
         console.log(`${shot.file}: ${shot.alt}`);
     }
 } finally {

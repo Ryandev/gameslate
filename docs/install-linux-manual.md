@@ -21,7 +21,7 @@ finished, so this is still how it is done. The phone must be on the same network
    `gameslate status` then prints the link to open on your phone (`http://<pc>.local:4310/`),
    GameSlate's certificate's fingerprint (to compare, if you like, with the one your phone
    installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
-   on the TV, sets `GAMESLATE_NETWORK_ACCESS=always`, as the `gameslate.service` below does, so
+   on the TV, sets `GAMESLATE_NETWORK_ACCESS=always` (the lines of `gameslate.service` between its `# gaming-pc-only` markers), so
    phones can always connect. A phone opens the link once, installs GameSlate's certificate as
    the page says, and then uses GameSlate over https. Once other devices can connect (the switch on, or the service's
    `always`), any device on your Wi-Fi can see what GameSlate shows and
@@ -30,7 +30,9 @@ finished, so this is still how it is done. The phone must be on the same network
    plugins or build maps. Your AI key stays in your phone's browser and is never
    sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
    addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
-   To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run
+   To start it at login, copy `gameslate.service` into `~/.config/systemd/user/`. On a desktop,
+   first delete the lines from `# gaming-pc-only: begin` to `# gaming-pc-only: end`, which keep the
+   network switch on (the one-step install does this for you). Then run
    `systemctl --user enable --now gameslate`.
 5. Launch games through GameSlate: it reads the memory only of games started through its
    launch wrapper, and adding the wrapper to a game is your consent to read that game (a plugin
@@ -42,7 +44,7 @@ finished, so this is still how it is done. The phone must be on the same network
    `xbox360-gameslate <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. A game GameSlate knows
    but you started another way isn't read: the app says "Launch <game> through GameSlate to read it",
    with that launch option.
-6. The release has the plugins in the README's games table built in. To add another, open the settings (the
+6. The release has the plugins listed in the README's Supported games section built in. To add another, open the settings (the
    cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
    `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
    permissions it shows, and confirm. Added plugins live in `~/.local/share/gameslate/installed/`.

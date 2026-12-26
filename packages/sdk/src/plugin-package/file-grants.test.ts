@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    fileGrantKey,
     fileGrantPermissions,
     fileLines,
     patternWords,
@@ -40,6 +41,55 @@ describe('pluginFileGrants', () => {
             { folder: '~/Games/Soh2', pattern: 'mods/*.o2r' },
             { folder: '~/Games/soh', pattern: '*.z64' },
         ]);
+    });
+
+    it('FILES-29: a * folder grant carries the wide mark, any other does not', () => {
+        const m = manifest([
+            {
+                label: 'Disc',
+                folders: ['~/.local/share/chimera/content/dreamcast'],
+                files: ['*/*.gdi', 'disc/*.gdi', '*.cdi'],
+            },
+        ]);
+        expect(pluginFileGrants(m)).toEqual([
+            {
+                folder: '~/.local/share/chimera/content/dreamcast',
+                pattern: '*/*.gdi',
+                folderNames: 'wide',
+            },
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: 'disc/*.gdi' },
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*.cdi' },
+        ]);
+    });
+
+    it('FILES-29: a yes recorded before the mark does not cover a * folder grant', () => {
+        const wanted = pluginFileGrants(
+            manifest([
+                {
+                    label: 'Disc',
+                    folders: ['~/.local/share/chimera/content/dreamcast'],
+                    files: ['*/*.gdi', '*.cdi'],
+                },
+            ]),
+        );
+        const oldYes = [
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*/*.gdi' },
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*.cdi' },
+        ];
+        expect(unacceptedGrants(wanted, oldYes)).toEqual([
+            {
+                folder: '~/.local/share/chimera/content/dreamcast',
+                pattern: '*/*.gdi',
+                folderNames: 'wide',
+            },
+        ]);
+        expect(unacceptedGrants(wanted, wanted)).toEqual([]);
+    });
+
+    it('FILES-29: the permission key of an unmarked grant is as it was', () => {
+        expect(
+            fileGrantKey({ folder: '~/.local/share/chimera/content/dreamcast', pattern: '*.cdi' }),
+        ).toBe('["~/.local/share/chimera/content/dreamcast","*.cdi"]');
     });
 
     it('FILES-07: a plugin without asset code reads no files', () => {
@@ -134,6 +184,62 @@ describe('fileGrantPermissions', () => {
                 key: 'files:["~/Games/soh","*"]',
                 label: 'Read every file in ~/Games/soh to build maps',
             },
+        ]);
+    });
+});
+
+/* Ship of Harkinian's own folder (SETTINGS-142..146, #341): a plugin may offer it, the player is
+ * shown it with exactly the files asked for, and an update adding it asks again. */
+describe('~/.local/share/soh', () => {
+    const SOH = '~/.local/share/soh';
+    const named = {
+        label: 'Ship',
+        folders: [SOH],
+        files: ['*.o2r', '*.otr', 'shipofharkinian.json', 'mods/*.o2r'],
+    };
+
+    it('SETTINGS-142: a manifest may offer it, with its mods folder', () => {
+        expect(() => manifest([{ ...named, folders: [SOH, `${SOH}/mods`] }])).not.toThrow();
+        expect(() => manifest([{ ...named, folders: [`${SOH}/.cache`] }])).toThrow(/hidden/);
+        expect(() => manifest([{ ...named, folders: ['~/.local/share/other'] }])).toThrow(
+            /not a game folder/,
+        );
+    });
+
+    it('SETTINGS-144: it names the one settings file, and a type of the same location does not widen it', () => {
+        expect(pluginFileGrants(manifest([named])).map(g => g.pattern)).toEqual([
+            '*.o2r',
+            '*.otr',
+            'shipofharkinian.json',
+            'mods/*.o2r',
+        ]);
+        expect(() => manifest([{ ...named, extensions: ['.json'] }])).toThrow(/not both/);
+        expect(() =>
+            manifest([{ label: 'Ship', folders: [SOH], files: ['/etc/passwd'] }]),
+        ).toThrow();
+    });
+
+    it('SETTINGS-145, FILES-31: the player is shown the folder and what is asked in it', () => {
+        expect(fileLines(pluginFileGrants(manifest([named])))).toEqual([
+            {
+                folder: SOH,
+                files: 'every .o2r file, every .otr file, shipofharkinian.json; in its mods folder: every .o2r file',
+            },
+        ]);
+    });
+
+    it('SETTINGS-146, FILES-31: an update adding the folder asks for its grants alone', () => {
+        const before = pluginFileGrants(
+            manifest([{ label: 'Ship', folders: ['~/Games/ShipOfHarkinan'], files: ['*.o2r'] }]),
+        );
+        const after = pluginFileGrants(
+            manifest([
+                { label: 'Ship', folders: ['~/Games/ShipOfHarkinan', SOH], files: ['*.o2r'] },
+            ]),
+        );
+        expect(unacceptedGrants(after, before)).toEqual([{ folder: SOH, pattern: '*.o2r' }]);
+        expect(fileGrantPermissions(unacceptedGrants(after, before)).map(p => p.label)).toEqual([
+            `Read every .o2r file in ${SOH} to build maps`,
         ]);
     });
 });

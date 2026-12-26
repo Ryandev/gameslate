@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import type { Condition } from '../condition.js';
-import { collectReferences, ConditionSchema } from '../condition.js';
+import { collectReferences, PackConditionSchema } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
 import { checkMissions, MissionSchema, MissionSectionSchema } from './missions.js';
-import { PinCategorySchema } from './pin-categories.js';
+import { PinCategorySchema, PinRuleSchema } from './pin-categories.js';
 import { conditionSites } from './sites.js';
+import { resolveNamedConditionsOf } from './resolve-named-conditions.js';
 import {
     actorFilterDeclarationProblems,
     actorFilterSites,
@@ -23,6 +24,7 @@ import {
     ReferenceSectionSchema,
     WalkthroughSchema,
 } from '../guide.js';
+import { ManualSchema, manualProblems, manualReachProblems } from '../ref-manual.js';
 import { RewardSchema } from '../facts.js';
 import { counterProblems } from '../counter-opens.js';
 import { MapCellIdSchema } from '../registry.js';
@@ -53,7 +55,7 @@ export const ItemSchema = z
         /** a counter holding how many the player holds (potions in a pouch): its slot shows ×N */
         count: Id.optional(),
         /** safe to name before it's found once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
     })
     .strict();
 export type CatalogueItem = z.infer<typeof ItemSchema>;
@@ -78,7 +80,7 @@ export const CounterSchema = z
         decimals: z.number().int().min(0).max(3).optional(),
         /** its card is safe to show at spoiler levels 1 and 2 once this holds, or once its value
          * is above nought (SPOILERS-18, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         /** the checklist a tap on its card opens, besides the set naming it as its `counter`:
          * several counts may open one list (rooms explored, rooms here and the map's percentage
          * all open the rooms; ITEMS-41, design rule 12, sdk 0.8.0) */
@@ -127,7 +129,7 @@ export const SlotSchema = z.union([
         .object({
             id: Id,
             /** unmet: the slot isn't drawn (no dead cell); unknown: drawn, not tracked */
-            when: ConditionSchema,
+            when: PackConditionSchema,
         })
         .strict(),
     z
@@ -170,10 +172,15 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
              * the held one marked as chosen. Needs a core on sdk >= 0.4.4.
              */
             pick: z.literal('one').optional(),
+            /**
+             * `false`: the grid has no total (what is in hand, not a set to fill), so its heading
+             * shows no "2/2"; the slots are drawn as they are (ITEMS-81). Needs sdk 0.40.0.
+             */
+            count: z.literal(false).optional(),
             /** the layout is safe to show before anything in it is held once this holds: until
              * then a "?" at spoiler level 2 and left out at level 1, count and all (SPOILERS-18,
              * sdk 0.6.0) */
-            revealWhen: ConditionSchema.optional(),
+            revealWhen: PackConditionSchema.optional(),
         })
         .strict(),
     z
@@ -190,7 +197,7 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
             /** the layout is safe to show before anything in it is held once this holds: until
              * then a "?" at spoiler level 2 and left out at level 1, count and all (SPOILERS-18,
              * sdk 0.6.0) */
-            revealWhen: ConditionSchema.optional(),
+            revealWhen: PackConditionSchema.optional(),
         })
         .strict(),
 ]);
@@ -217,7 +224,7 @@ export const CounterRowCellSchema = z.discriminatedUnion('kind', [
             label: z.string().min(1),
             icon: z.string().optional(),
             /** met: "Yes"; unmet: "—", muted */
-            held: ConditionSchema,
+            held: PackConditionSchema,
         })
         .strict(),
 ]);
@@ -231,7 +238,7 @@ export const CollectibleEntrySchema = z
         locationId: z.string().optional(),
         locationName: z.string().optional(),
         /** absent = this entry's state isn't tracked (shown as "not tracked", never "missing") */
-        collectedBy: ConditionSchema.optional(),
+        collectedBy: PackConditionSchema.optional(),
         /** alternatives, each a list of requirements: [["Child", "a weapon", "at night"]] */
         needs: z.array(z.array(z.string())).optional(),
         /** map pin to wayfind to, when one exists */
@@ -246,15 +253,18 @@ export const CollectibleEntrySchema = z
         /** its picture, an icon the player's assets build: greyed until collected (0.5.14) */
         icon: z.string().min(1).optional(),
         /** safe to name before it's collected once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         /** the row belongs to the list only while this holds (a second castle's rooms once it
          * opens): unmet, it is left out and not counted; unknown, it is drawn not tracked
          * (ITEMS-43, sdk 0.8.0) */
-        when: ConditionSchema.optional(),
+        when: PackConditionSchema.optional(),
         /** the map cell it is (a cell id its place's drawings tag, `data-cell`): a list of places
          * on the map. Map Options' "<title> left" marks it while it's left, and its row opens the
          * map on it (MAP-29, MAP-30, sdk 0.10.0) */
         mapCell: MapCellIdSchema.optional(),
+        /** the list the row opens, as a counter's `opens` does (ITEMS-85): a row that says "13 from
+         * Pieces of Heart" leads to that list. A plugin using it requires the sdk that carries it */
+        opens: z.object({ checklist: Id }).strict().optional(),
     })
     .strict();
 export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;
@@ -274,11 +284,14 @@ export const CollectibleSetSchema = z
         localSource: z.object({ file: z.string(), key: z.string() }).strict().optional(),
         /** the set (its counter card, its checklist) is safe to show once this holds, or once one
          * of it is collected (SPOILERS-18, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         /** `left`: a list of hundreds (a castle's rooms) lists only what's left, each place's
          * found counted in its heading, and below spoiler level 3 what it keeps back is one count,
          * not a "?" each (ITEMS-44, sdk 0.8.0). `all`, the default: every row */
         rows: z.enum(['all', 'left']).optional(),
+        /** the set's names are no spoiler: its rows are named at every level, and gate nothing
+         * a title may name (ITEMS-64, like `actorNotes.reference.namesSafe`, QUEST-14) */
+        namesSafe: z.boolean().optional(),
     })
     .strict();
 export type CollectibleSet = z.infer<typeof CollectibleSetSchema>;
@@ -288,63 +301,15 @@ export const ChipSchema = z
         id: Id,
         label: z.string().min(1),
         prompt: z.string().min(1),
-        when: ConditionSchema.optional(),
+        when: PackConditionSchema.optional(),
         /**
          * Below spoiler level 3 the chip is offered only once this holds, so a chip may name
          * what this reveal keeps back (SPOILERS-26, sdk 0.7.0).
          */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
     })
     .strict();
 export type CatalogueChip = z.infer<typeof ChipSchema>;
-
-/**
- * Status rules for registry map pins the pack knows more about than the registry does
- * (e.g. "an Owl Statue here is activated when owl bit N is set"). A rule applies to every pin it
- * matches; matching fields combine with AND.
- */
-export const PinRuleSchema = z
-    .object({
-        id: Id,
-        match: z
-            .object({
-                at: z.string().min(1).optional(),
-                /* the pin's effective kind (objective, poi, npc, …) */
-                kind: z.string().min(1).optional(),
-                ids: z.array(z.string().min(1)).min(1).optional(),
-                label: z.string().min(1).optional(),
-                labelContains: z.string().min(1).optional(),
-                /** the pin's `storyLayer` (sdk 0.6.0) */
-                storyLayer: z.string().min(1).optional(),
-            })
-            .strict()
-            .refine(m => Object.keys(m).length > 0, 'match needs at least one field'),
-        collectedBy: ConditionSchema.optional(),
-        /* e.g. an NPC that is only in this room on one day of the cycle */
-        hiddenWhen: ConditionSchema.optional(),
-        /* local-assets icon id drawn for the pin when it was extracted on the PC */
-        icon: Id.optional(),
-        /** the pin is safe to name before it's collected once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
-        /** its `context` (what a chest holds) is safe to show before it's collected once this
-         * holds (SPOILERS-19, sdk 0.6.0) */
-        contextRevealWhen: ConditionSchema.optional(),
-        /** the area (location id) the pin is in or leads to, where its map spans several: unvisited,
-         * it is unseen (SPOILERS-12, sdk 0.6.0) */
-        area: z.string().min(1).optional(),
-    })
-    .strict()
-    .refine(
-        r =>
-            r.collectedBy ??
-            r.hiddenWhen ??
-            r.icon ??
-            r.revealWhen ??
-            r.contextRevealWhen ??
-            r.area,
-        'rule needs collectedBy, hiddenWhen, icon, revealWhen, contextRevealWhen or area',
-    );
-export type PinRule = z.infer<typeof PinRuleSchema>;
 
 export const CatalogueSchema = z
     .object({
@@ -352,6 +317,9 @@ export const CatalogueSchema = z
         counters: z.array(CounterSchema),
         /** flag sets the pack's decoder streams (bit and byte conditions may only reference these) */
         flagSets: z.array(Id),
+        /** named conditions: a chain written once, used by `{ ref: '<name>' }` anywhere a
+         * condition goes, evaluated once per state (NAMEDCOND-01; a plugin that uses it needs the sdk release that carries it) */
+        conditions: z.record(Id, PackConditionSchema).optional(),
         inventoryLayouts: z.array(LayoutSchema),
         /** the Inventory panel's top row of key and token counts, in order (sdk 0.3.36) */
         counterRow: z.array(CounterRowCellSchema).optional(),
@@ -364,6 +332,7 @@ export const CatalogueSchema = z
         missionSections: z.array(MissionSectionSchema).optional(),
         collectibles: z.array(CollectibleSetSchema),
         reference: z.array(ReferenceSectionSchema),
+        manual: ManualSchema.optional(),
         /** each item's guide entry (what it does, where it is, needs, pin), shown when its inventory
          * slot is tapped rather than as a Reference section: the slot already shows the item */
         itemGuide: z.array(ReferenceEntrySchema).optional(),
@@ -451,6 +420,19 @@ function checkConditionReferences(where: string, cond: Condition, known: KnownId
     ];
 }
 
+/* Item guide entries may share an item only when every one of them has a `when`: the app takes the
+ * first whose `when` holds (QUEST-47, QUEST-97). Each clashing item is listed twice, once as the
+ * pair `duplicates` reports, however many entries name it. */
+function itemGuideClashes(cat: Catalogue): string[] {
+    const entries = (cat.itemGuide ?? []).flatMap(e =>
+        e.item ? [{ item: e.item, when: e.when }] : [],
+    );
+    const shared = new Set(duplicates(entries.map(e => e.item)));
+    return [...shared]
+        .filter(item => entries.some(e => e.item === item && e.when === undefined))
+        .flatMap(item => [item, item]);
+}
+
 function checkDuplicateIds(cat: Catalogue): string[] {
     const groups: Array<[string, string[]]> = [
         ['item', cat.items.map(i => i.id)],
@@ -464,7 +446,7 @@ function checkDuplicateIds(cat: Catalogue): string[] {
                 ...(cat.actorNotes?.reference ? [cat.actorNotes.reference.id] : []),
             ],
         ],
-        ['item guide item', (cat.itemGuide ?? []).flatMap(e => (e.item ? [e.item] : []))],
+        ['item guide item', itemGuideClashes(cat)],
         ['chip', cat.chips.map(c => c.id)],
         ['pin rule', cat.pinRules.map(r => r.id)],
         ['variant', (cat.variants ?? []).map(v => v.id)],
@@ -514,12 +496,15 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
             .filter(([, id]) => !known.items.has(id))
             .map(([where, id]) => `${where}: unknown item "${id}"`),
     ];
-    for (const e of cat.itemGuide ?? []) {
-        if (!e.item)
-            problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
-    }
+    for (const e of (cat.itemGuide ?? []).filter(x => !x.item))
+        problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
     for (const p of counterProblems(cat)) problems.push(p);
-    for (const p of collectibleProblems(cat, known.items)) problems.push(p);
+    for (const p of [
+        ...collectibleProblems(cat, known.items),
+        ...manualProblems(cat),
+        ...manualReachProblems(cat),
+    ])
+        problems.push(p);
     for (const p of guideFactProblems(guideSections(cat.reference, cat.itemGuide)))
         problems.push(p);
     for (const layout of cat.inventoryLayouts) {
@@ -548,7 +533,10 @@ export function checkCatalogue(input: unknown): string[] {
     if (!parsed.success) {
         return parsed.error.issues.map(i => `schema: ${i.path.join('.')}: ${i.message}`);
     }
-    const cat = parsed.data;
+    /* the names first (NAMEDCOND-04..06): every other rule reads the resolved catalogue */
+    const resolution = resolveNamedConditionsOf(parsed.data);
+    if (!resolution.ok) return resolution.problems;
+    const cat = resolution.catalogue;
     const known: KnownIds = {
         items: new Set(cat.items.map(i => i.id)),
         counters: new Set(cat.counters.map(c => c.id)),
@@ -559,8 +547,9 @@ export function checkCatalogue(input: unknown): string[] {
     return [
         ...checkDuplicateIds(cat),
         ...actorFilterDeclarationProblems(cat.actorNotes?.reference?.filters),
+        /* a name's own chain once, where it is written, not at each place that uses it */
         ...[
-            ...conditionSites(cat),
+            ...conditionSites(parsed.data),
             ...actorFilterSites(cat.actorNotes?.reference?.filters),
         ].flatMap(([where, cond]) => checkConditionReferences(where, cond, known)),
         ...checkStructure(cat, known),

@@ -78,6 +78,17 @@ using about 2 s of the laptop's CPU. A local `yarn check` of the same tree took 
 about 8 of them queued behind two other agents' checks, and 775 s of CPU. A plugin repo's check
 takes 11-35 s on the PC. The PC runs three at once.
 
+## When the laptop vanishes
+
+A check or a demo whose laptop loses power or its Wi-Fi closes nothing the PC can see, so a
+watchdog on the laptop (started before the run, in a process group of its own) sends
+`gs-check beat <run>` at once and every 15 s, which touches a lease file for the run. A run whose
+lease file's time has not changed for 90 s (six beats, counted on the PC's monotonic clock, so a
+step of its wall clock can't end a healthy run) stops its check and gives its slot back. A run
+that never had a beat (no watchdog) is left alone. When the laptop wakes it reads the PC's
+record, which says `ended: lease`, and tells you the PC heard nothing for 90 s: run it again
+(REMOTE-24 to REMOTE-27).
+
 ## Games come first
 
 Before a check starts, and every 5 s while it runs, the runner looks for a game: RetroArch,
@@ -88,6 +99,22 @@ a running check is stopped with SIGSTOP to its own process group, then continued
 the game ends. The game is never signalled. A paused check still holds its memory (about 5 GB at a
 core check's peak); a check that failed after a pause runs once more, because the pause can run a
 test past its timeout. The budget of two hours counts only running time.
+
+## A silent check is stopped
+
+A check that prints nothing for 5 minutes of running time (`SILENCE_LIMIT_MS`; pauses for a game
+don't count, and a paused check is never stopped for this) is stopped, long before the two
+hours (REMOTE-29, #668). A vitest worker that never yields can't be interrupted by vitest's own
+30 s timeout: on 2026-12-26 one sat 16 minutes at 100% of a core with every file but one
+reported. The limit is about 8 times the longest single file in a healthy local run (36 s; 154
+files in 48 s). On the PC healthy checks take 28 to 134 s in all and a healthy core run reads 767 of 767 test files; the run that hung read 766 of 767, so the stop names exactly the one. Five minutes has plenty of room. The runner says `stopped: no output …` and names
+the test files vitest hadn't reported (at most 20: vitest prints a file's line when it ends, so
+a started file can't be told from a queued one, but with the other workers done only the hung
+file is left). The run's record says `ended: silence`, and the laptop reports "stopped: no
+output … run it again", never a failing test; a silent check is not run a second time on the
+spot. If the same file is named in a second stop on the same repo, the text says it hung
+before: that is a bug of its own to ticket, not a flake to rerun (REMOTE-30; the PC keeps
+`hangs/<repo>.json` in the runner folder).
 
 Only the player's games pause (REMOTE-14, #290). An agent's own `gs-game headless` run, in the dev
 profiles, doesn't: it is known by proof, not by name. gs-game writes its gamescope's pid

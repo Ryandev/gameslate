@@ -28,7 +28,9 @@ import {
     CAUGHT_UP_BYTES,
     MAX_BUFFERED_BYTES,
     MessageBudget,
-    OVER_THE_LINE_GRACE_MS,
+    isCutOff,
+    startOverTheLine,
+    type OverTheLine,
     type SocketCounts,
 } from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
@@ -82,8 +84,8 @@ export function sendTo(ws: WebSocket, msg: ServerWsMessage): void {
     }
 }
 
-/* when each screen was first seen over MAX_BUFFERED_BYTES, until it is seen under it again */
-const overTheLineSince = new WeakMap<WebSocket, number>();
+/* each screen over MAX_BUFFERED_BYTES, until it is seen under it again */
+const overTheLine = new WeakMap<WebSocket, OverTheLine>();
 /* the screens skipped while over it: they missed something, and nothing on the page would say so */
 const missedWhileOver = new WeakSet<WebSocket>();
 
@@ -116,16 +118,17 @@ export function broadcastTo(
             /* a screen that doesn't read would make the daemon queue everything it is sent, but
              * one that is reading a big welcome is over the line for a moment: cut it only when
              * it is still over a grace later; it reconnects to a fresh state (NETWORK-25) */
-            const since = overTheLineSince.get(ws) ?? now();
-            overTheLineSince.set(ws, since);
+            const nowMs = now();
+            const state = overTheLine.get(ws) ?? startOverTheLine(nowMs, ws.bufferedAmount);
+            overTheLine.set(ws, state);
             missedWhileOver.add(ws);
-            if (now() - since >= OVER_THE_LINE_GRACE_MS) {
+            if (isCutOff(state, ws.bufferedAmount, nowMs)) {
                 debug('a screen has %d bytes unread: cut off', ws.bufferedAmount);
                 ws.terminate();
             }
             continue;
         }
-        overTheLineSince.delete(ws);
+        overTheLine.delete(ws);
         if (skipped && opts.catchUp) {
             missedWhileOver.delete(ws);
             opts.catchUp(ws);
@@ -297,7 +300,7 @@ function handlePinMessage(
             const next = mayNameGame(host, store.completedPins, msg.gameId)
                 ? setPinDoneWithin(limits, store.completedPins, msg)
                 : null;
-            if (next === null) return refusedPins(host, ws, 'completed');
+            if (next === null) return refusedMarks(host, ws);
             commitCompletedPins(host, next);
             return;
         }
@@ -308,7 +311,7 @@ function handlePinMessage(
             const next = mayNameGame(host, store.customPins, msg.gameId)
                 ? upsertCustomPin(store.customPins, msg.gameId, msg.pin, limits)
                 : null;
-            if (next === null) return refusedPins(host, ws, 'custom');
+            if (next === null) return refusedNote(host, ws, msg);
             commitCustomPins(host, next);
             return;
         }
@@ -351,23 +354,50 @@ function mayNameGame(host: WsHost, held: Record<string, unknown>, gameId: string
     return host.packs().provides(gid) || Object.hasOwn(held, gid);
 }
 
-/* A pin that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
- * is kept, so it isn't left showing a note or mark that the next welcome would drop. Not while its
- * queue is over the line. */
-function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed'): void {
+/* A mark that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
+ * is kept, so it isn't left showing a mark that the next welcome would drop. Not while its queue
+ * is over the line. */
+function refusedMarks(host: WsHost, ws: WebSocket): void {
     if (holdsBack(ws)) return;
-    if (which === 'custom')
-        sendTo(ws, {
+    sendTo(ws, {
+        type: 'ui:completedPins',
+        timestamp: wallClockMs(),
+        completedPins: host.store.completedPins,
+    });
+}
+
+/* A new note that wasn't kept is answered with its id and the page's own stamp of that save, not the
+ * whole list (about 1 MB at the bounds: 36 ms, #377), to a page that sent a stamp. A refused edit of a note the daemon holds is the exception: the screen shows the
+ * edit, so it needs the kept version back, and dropping the note would lose it. */
+function refusedNote(
+    host: WsHost,
+    ws: WebSocket,
+    msg: Extract<PinMessage, { type: 'pin:custom:upsert' }>,
+): void {
+    if (holdsBack(ws)) return;
+    const gameId = msg.gameId.trim();
+    const held = host.store.customPins[gameId]?.some(p => p.id === msg.pin.id) ?? false;
+    if (held)
+        return sendTo(ws, {
             type: 'ui:customPins',
             timestamp: wallClockMs(),
             customPins: host.store.customPins,
         });
-    else
-        sendTo(ws, {
-            type: 'ui:completedPins',
+    /* a page from before ui:pinRefused rejects it as an unknown type, and keeps the note: it is
+     * answered with the list, as it always was. A page that stamps its saves takes the id. */
+    if (msg.pin.savedAt === undefined)
+        return sendTo(ws, {
+            type: 'ui:customPins',
             timestamp: wallClockMs(),
-            completedPins: host.store.completedPins,
+            customPins: host.store.customPins,
         });
+    sendTo(ws, {
+        type: 'ui:pinRefused',
+        timestamp: wallClockMs(),
+        gameId,
+        pinId: msg.pin.id,
+        savedAt: msg.pin.savedAt,
+    });
 }
 
 /** Saves and shares new done marks; null means the request changed nothing. */

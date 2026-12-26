@@ -62,7 +62,7 @@ describe('Map Options grouping slider', () => {
             <MapOptionsPopover
                 options={{ ...mapOptionsFromSaved({}), groupPinsBelowZoom }}
                 onChange={onChange}
-                hasLocalMaps={false}
+                modes={[]}
                 hasPlaceNames={false}
                 markedPinCount={0}
                 onResetMarkedPins={() => {}}

@@ -15,10 +15,14 @@ import type { LocalAssets } from '../session/registryData.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import type { Place } from '../app-props.js';
+import type { MapMode } from './map-mode.js';
 
 /* The map panel's props and the shapes its parts share. */
 
 export interface MapOptions {
+    /** the Map's mode (MAP-211); absent: Render */
+    mapMode?: MapMode;
+    /** written beside `mapMode` (true but for Outline) so a device still on an older app shows what was picked; read only to follow that app's own pick (MAP-212) */
     preferRenderedMaps?: boolean;
     enable3dGestures?: boolean;
     showUncollected: boolean;
@@ -29,8 +33,18 @@ export interface MapOptions {
     showEntryExits: boolean;
     hideCompleted?: boolean;
     showWalkedTrail: boolean;
+    /** the bars under a hurt enemy and the boss bars (MAP-194; absent: on) */
+    showHealthBars?: boolean;
+    /** the Map's level bar (MAP-195, MAP-360; absent: off) */
+    showLevelBar?: boolean;
+    /** the player turned the level bar on or off themselves, so a saved `showLevelBar` is a choice, not a default saved beside another switch (MAP-361) */
+    levelBarChosen?: boolean;
+    /** the tags at each way to another floor (MAP-312, MAP-316; absent: on) */
+    showFloorExits?: boolean;
     /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
     showPlaceNames?: boolean;
+    /** the second ring and "Next: <name>" label on the pin NEXT names (MAP-388, MAP-394; absent: on) */
+    showNextMark?: boolean;
     /** Pins group into count bubbles below this zoom (1: never). */
     groupPinsBelowZoom: number;
     /** The player's choice per pin category, keyed `<gameId>:<categoryId>` (absent: the pack's default). */
@@ -43,6 +57,8 @@ export interface MapOptions {
 export interface CellList {
     id: string;
     title: string;
+    /** the set's `namesSafe` (ITEMS-64, ITEMS-74): the map names its rows as the sheet does */
+    namesSafe?: boolean;
 }
 
 /** The cells a tap on such a list opened the map on (MAP-30): centred on once, then outlined. */
@@ -97,8 +113,12 @@ export interface MapPanelProps {
     roomId?: number;
     yCoord?: number;
     gameState: GameState | null;
+    /** whether the game's enemies carry health, learned from every state (MAP-344, MAP-376) */
+    givesHealth: boolean;
     /** the pack's catalogue, to resolve a floor's `revealWhen` as a counter's is (SPOILERS-40) */
     catalogue?: Catalogue;
+    /** the pin Missions' NEXT names on the place shown (`nextPinId`, MAP-388); none: nothing to mark */
+    nextPinId?: string | null;
     manualDoneForGame: Set<string>;
     /** the game pack's pin rules (status + presence); empty for games without a pack */
     pinRules: readonly PinRule[];
@@ -124,6 +144,14 @@ export interface MapPanelProps {
     onToggleOptions: () => void;
     /** the place shown, named in the map's corner */
     place: Place;
+    /** MAP-310: set while the map shows a place the player isn't in: where they are, and the way back */
+    viewing?: { hereName: string; onFollow: () => void; layerId?: string };
+    /** MAP-311: `now` is kept as whether Follow is on (while the player's own place shows); `resume`, when set on arrival, turns it on once */
+    followMemo?: {
+        now: { current: boolean };
+        resume: { current: boolean };
+        layer: { current: string | null };
+    };
     spotlight?: { target: SpotlightTarget | null; seq: number } | null;
     activeTrail?: { trail: MapTrail | null; seq: number } | null;
     nudgeCard?: NudgeCardState | null;

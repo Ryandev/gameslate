@@ -9,7 +9,7 @@ import type {
     CollectibleEntry,
 } from './catalogue/catalogue.js';
 import type { ReferenceEntry } from './guide.js';
-import type { ConditionResult, EvaluationContext } from './condition.js';
+import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
 import type { ObjectiveView } from './logic.js';
 import { getObjectiveStatus } from './logic.js';
@@ -28,6 +28,7 @@ export function createEvaluationContext(catalogue: Catalogue, state: GameState):
     const cache = new Map<string, ConditionResult>();
     const inProgress = new Set<string>();
     const ctx: EvaluationContext = {
+        shared: new Map<Condition, ConditionResult>(),
         missionStatus: (id: string): ConditionResult => {
             const cached = cache.get(id);
             if (cached) return cached;
@@ -63,13 +64,15 @@ export function getMissionStatus(
     return failed === 'unmet' ? 'active' : 'unknown';
 }
 
-/** Missions shown now: availability unmet hides; unknown availability still shows. */
+/** Missions shown now: availability or `when` unmet hides; unknown still shows (MISSIONS-41). */
 export function isMissionAvailable(
     mission: CatalogueMission,
     state: GameState,
     ctx: EvaluationContext,
 ): boolean {
-    return !mission.availableWhen || evaluate(mission.availableWhen, state, ctx) !== 'unmet';
+    return [mission.availableWhen, mission.when].every(
+        c => !c || evaluate(c, state, ctx) !== 'unmet',
+    );
 }
 
 export type MissionReach = 'reached' | 'ahead' | 'unknown';
@@ -236,12 +239,18 @@ const MS_PER_SECOND = 1000;
 /* a hacked clock below zero is the game's own value, shown signed (ITEMS-40) */
 const isDuration = (ms: number) => Number.isInteger(ms);
 
-/** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000. */
+/** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000; an hour or more reads in
+ * hours without the milliseconds (ITEMS-78): 26_943_200 → 7h 29m 03s. */
 export function formatDuration(signedMs: number): string {
     guard(Number.isInteger(signedMs), `${signedMs} isn't a duration in whole milliseconds`);
     const sign = signedMs < 0 ? '-' : '';
     const ms = Math.abs(signedMs);
     const minutes = Math.floor(ms / MS_PER_MINUTE);
+    if (minutes >= 60) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const secs = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
+        return `${sign}${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m ${pad(secs)}s`;
+    }
     const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
     return `${sign}${minutes}'${String(seconds).padStart(2, '0')}"${String(ms % MS_PER_SECOND).padStart(3, '0')}`;
 }

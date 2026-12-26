@@ -1,15 +1,16 @@
+import { viewportClass, withMapMode } from './map-mode.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
-import { useBaseMap } from './useBaseMap.js';
-import { actorLabelToSlug, guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
-import { findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
+import { baseMapProps, useBaseMap } from './useBaseMap.js';
+import { guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
 import { IconClose } from '../icons.js';
 import { RevealButton } from '../widgets/Spoilers.js';
-import type { FloorChange, NavMap } from '../nav/navMap.js';
-import { FloorChangeTags } from './MapFloorTags.js';
+import type { NavMap } from '../nav/navMap.js';
+import { FloorChangeTags, type FloorTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { BaseMap, MapOverlay, RouteWaypoints } from './MapLayers.js';
+import { MapOverlay, RouteWaypoints } from './MapLayers.js';
+import { MapBaseFloors } from './MapBaseFloors.js';
 import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
 import { localPinArt, MapMarkers, type PinGrouping } from './MapMarkers.js';
@@ -17,9 +18,12 @@ import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
+import { MapFloorUnvisited } from './MapFloorUnvisited.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
+import { actorsOfCard, enemyBarsFor } from './cardActor.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
+import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
 import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
@@ -66,12 +70,14 @@ export interface MapPartProps {
 export function MapChromeLayer({
     p,
     activeLayer,
+    playerLayer,
     floors,
     pop,
     pins,
+    v,
     manualLayerId,
     setManualLayerId,
-}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins'> & {
+}: Pick<MapPartProps, 'p' | 'activeLayer' | 'playerLayer' | 'pop' | 'pins' | 'v'> & {
     /** the floors the list draws (SPOILERS-36) */
     floors: readonly MapLayer[];
     manualLayerId: string | null;
@@ -97,13 +103,23 @@ export function MapChromeLayer({
                 onToggleOptions={p.onToggleOptions}
             >
                 <MapStatusBars p={p} />
+                <MapFloorUnvisited
+                    p={p}
+                    activeLayer={activeLayer}
+                    playerLayer={playerLayer}
+                    v={v}
+                />
             </MapTopBar>
             {p.optionsOpen && (
                 <MapOptionsPopover
                     options={mapOptions}
                     onChange={p.onChangeMapOptions}
-                    hasLocalMaps={(p.localMapLayers?.size ?? 0) > 0}
+                    modes={v.base.modes}
                     hasPlaceNames={namesDrawn}
+                    hasHealthBars={p.gameState?.enemies?.some(e => e.health) ?? false}
+                    hasLevelBar={p.catalogue?.levelProgress !== undefined}
+                    hasFloorExits={p.mapConfig.layers.length > 1}
+                    hasNextMark={p.catalogue?.walkthrough !== undefined}
                     markedPinCount={p.manualDoneForGame.size}
                     {...pinCategoryOptions(p, pins.categoryShown)}
                     {...cellListOptions(p.cellLists, mapOptions, gameId, p.onChangeMapOptions)}
@@ -154,24 +170,12 @@ function heldContextFor(
     const held = pins.heldContext(shown.id);
     return held
         ? {
-              revealKey: spoilerKey.pinContext(locationId, held.id),
-              onRevealed: () => pop.openSpotCardForLandmark(held),
+              revealKey: (held.field === 'holds' ? spoilerKey.pinHolds : spoilerKey.pinContext)(
+                  locationId,
+                  held.lm.id,
+              ),
+              onRevealed: () => pop.openSpotCardForLandmark(held.lm),
           }
-        : null;
-}
-
-/* MAP-20: an enemy's or actor's facts, for the card of its live dot or its pin; QUEST-11 its picture */
-function actorFor(spotCard: NonNullable<MapPopovers['spotCard']>, p: MapPartProps['p']) {
-    const lm = spotCard.payload.landmark;
-    const facts = findActorFacts(p.actorNotes ?? null, lm);
-    const pictureSrc = makeActorPictureSrc(
-        p.gameId,
-        p.localActors,
-        p.localImageExt,
-        p.localAssetsRev,
-    );
-    return lm && facts
-        ? { key: actorLabelToSlug(lm.label), facts, picture: pictureSrc(facts.picture) }
         : null;
 }
 
@@ -190,6 +194,8 @@ export function MapPopoverLayer({
 }) {
     const { gameState, manualDoneForGame, pinRules } = p;
     const { spotCard, noteDraft } = pop;
+    /* learned by the app from every state that arrives, a card open or not (MAP-344, MAP-376) */
+    const { givesHealth } = p;
     const routable = pinsToRoute(pins.landmarks, pins.unseen.ids);
     return (
         <>
@@ -223,11 +229,12 @@ export function MapPopoverLayer({
                 <SpotPopover
                     spotCard={spotCard}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
-                    actor={actorFor(spotCard, p)}
+                    actors={actorsOfCard(spotCard.payload.landmark, p, pins.unseen.ids)}
                     setSpotCard={pop.setSpotCard}
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
+                    enemyBars={enemyBarsFor(p, givesHealth)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
                     pinCategories={p.pinCategories}
@@ -264,39 +271,26 @@ export function MapViewport({
     pins,
     pop,
     el,
-    floorChanges,
-    onShowFloor,
-}: MapPartProps & {
-    floorChanges: readonly FloorChange[];
-    onShowFloor: (layerId: string) => void;
-}) {
-    const { gameState, manualDoneForGame, pinRules, gameId } = p;
+    floorTags,
+}: MapPartProps & { floorTags: FloorTags }) {
+    const { gameState, manualDoneForGame, pinRules } = p;
     const tilted = v.isTiltedOrRotated;
-    const { kind, cellView, shading } = useBaseMap(p, v, activeLayer, playerLayer);
-    /* After every render, so on each state frame (the panel takes the live state) and zoom
-     * change: labels clear the player as the animation loop had drawn it then. Between frames the
-     * arrow glides on without a re-check, and a label shown by hover or tap is meant to show
-     * over the others. */
+    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    /* Each render, labels clear the player as drawn then; a label shown by hover or tap stays over. */
     useLayoutEffect(() => {
         const viewport = el.viewport.current;
         guard(viewport, 'map viewport not mounted after its own render');
         arrangeMapLabels(viewport);
     });
     return (
-        <div ref={el.viewport} className="map-viewport">
-            <BaseMap
-                kind={kind}
-                view={v.view3d}
-                gameId={gameId}
-                assetRev={p.localAssetsRev ?? ''}
-                imageExt={p.localImageExt}
+        <div ref={el.viewport} className={viewportClass(v.base.mode, v.base.modes)}>
+            <MapBaseFloors
+                layer={activeLayer}
+                place={p.mapConfig}
+                viewBox={p.mapConfig.viewBox}
                 tilted={tilted}
-                renderedUrl={v.base.renderedMapUrl}
-                rawSvgUrl={v.base.rawSvgUrl}
-                plan={v.vectorFloorplan}
-                cellView={cellView}
-                shading={shading}
-                onCenterYLoaded={v.setMeshCenterY}
+                camera={v.camera}
+                base={baseMapProps(p, v, baseMap)}
             />
             <ViewportCellMarks plan={v.vectorFloorplan} view={v.view3d} tilted={tilted} marks={p} />
             <MapOverlay
@@ -308,13 +302,6 @@ export function MapViewport({
                 routeCasingRef={el.routeCasing}
             />
             <RouteWaypoints waypoints={pins.waypoints} view={v.view3d} />
-            <FloorChangeTags
-                changes={floorChanges}
-                layer={activeLayer}
-                layers={floorsNamedAsButtons(p.mapConfig.layers, p.place.title)}
-                view={v.view3d}
-                onShowFloor={onShowFloor}
-            />
             <MapMarkers
                 view={v.view3d}
                 npcs={pins.actors.npcs}
@@ -322,10 +309,11 @@ export function MapViewport({
                 partners={pins.partners}
                 landmarks={pins.landmarks}
                 notes={pins.notes}
-                noteDraft={pop.noteDraft}
+                noteDraft={draftOnFloor(pop.noteDraft, p.mapConfig.layers, v.view3d.layer.id)}
                 categories={p.pinCategories}
                 art={localPinArt(p, gameState)}
                 isSpotlit={pins.isSpotlighted}
+                openId={pop.spotCard?.payload.landmark?.id}
                 doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
                 onOpen={(lm, note) => {
                     if (!pins.unseen.ids.has(lm.id)) return pop.openSpotCardForLandmark(lm, note);
@@ -337,6 +325,18 @@ export function MapViewport({
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
                 placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
+                nextActorId={pins.nextActorId}
+                nextGoal={pins.nextGoal}
+                nextPinId={
+                    p.mapOptions.showNextMark === false ? undefined : (p.nextPinId ?? undefined)
+                }
+            />
+            {/* after the pins, so a tag is over them and takes its own tap (MAP-353) */}
+            <FloorChangeTags
+                {...floorTags}
+                layer={activeLayer}
+                layers={floorsNamedAsButtons(p.mapConfig.layers, p.place.title)}
+                view={v.view3d}
             />
         </div>
     );
@@ -400,16 +400,11 @@ export function MapBottomBar({
                 isTiltedOrRotated={v.isTiltedOrRotated}
                 angles={v.angles3d}
                 setAngles={v.setAngles3d}
-                hasRenderedLayer={base.hasTexturedView}
-                showRendered3d={base.showRendered3d}
-                onToggleRendered={() =>
-                    p.onChangeMapOptions({
-                        ...p.mapOptions,
-                        preferRenderedMaps: !base.showRendered3d,
-                    })
-                }
+                modes={base.modes}
+                mode={base.mode}
+                onChangeMode={mapMode => p.onChangeMapOptions(withMapMode(p.mapOptions, mapMode))}
                 follow={hudState.follow}
-                onToggleFollow={camera.toggleFollow}
+                onToggleFollow={p.viewing ? p.viewing.onFollow : camera.toggleFollow}
                 zoomPct={hudState.zoomPct}
                 onResetView={camera.resetView}
             />

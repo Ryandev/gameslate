@@ -951,12 +951,15 @@ globalThis.__gsAssets = {
     it('records a build time only for a run with nothing failed or cancelled', async () => {
         const dir = tmp();
         const { out } = await run({ dir });
-        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ state: 'none' });
+        /* a failed first run records no time, but does say the last build failed (SETTINGS-140) */
+        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ state: 'none', lastBuildFailed: true });
         await run({ dir, code: WHOLE_GUEST });
         const built = readMapsBuilt(out, ASSET_CODE);
         expect(built).toMatchObject({ state: 'built' });
+        expect(built).not.toHaveProperty('lastBuildFailed');
         await run({ dir, code: GUEST.replace("id === 'bad'", "id === 'a'"), input: [7] });
-        expect(readMapsBuilt(out, ASSET_CODE)).toEqual(built);
+        /* the time and code are kept; only the failure flag is new */
+        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ ...built, lastBuildFailed: true });
     });
 
     it('MAP-85: the record that a run began is on disk before the first part is built, and gone when it ends', async () => {

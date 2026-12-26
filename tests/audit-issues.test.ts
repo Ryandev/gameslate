@@ -119,6 +119,26 @@ describe('the audit as JSON', () => {
     });
 });
 
+describe('where the issue text points for triage', () => {
+    const body = (hasSkill?: boolean) => {
+        const [issue] = planActions({
+            run: failed(report()),
+            openIssues: [],
+            ...(hasSkill === undefined ? {} : { hasSkill }),
+        });
+        return issue && 'body' in issue ? issue.body : '';
+    };
+    it('names the audit-deps skill file when the repo has it', () => {
+        expect(body(true)).toContain('.claude/skills/audit-deps/SKILL.md');
+        expect(body()).toContain('.claude/skills/audit-deps/SKILL.md');
+    });
+    it('says the steps are in the core repo when the repo has no such file (a plugin repo)', () => {
+        const text = body(false);
+        expect(text).toContain('Ryandev/gameslate, .claude/skills/audit-deps');
+        expect(text).not.toContain('SKILL.md');
+    });
+});
+
 describe('planActions', () => {
     it('AUDIT-02: opens an issue per failing advisory, titled with package and id', () => {
         const actions = planActions({ run: failed(report()), openIssues: [] });

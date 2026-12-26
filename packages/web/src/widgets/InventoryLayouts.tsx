@@ -8,12 +8,16 @@ import type {
     GameState,
     ReferenceEntry,
 } from '@gameslate/sdk';
+import { AskOnly } from '../chat/canAsk.js';
+import { AskGuideButton } from './AskGuideButton.js';
 import {
+    belongsNow,
     createEvaluationContext,
     findCounterChecklist,
     evaluate,
     layoutCounterIds,
     readCounterView,
+    referenceNow,
     spoilerKey,
 } from '@gameslate/sdk';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
@@ -153,7 +157,7 @@ function CounterCards({
 }
 
 /** An item's guide entry (the item guide's, else a Ref row's), once the player may see it: an
- * unread reveal stays hidden. */
+ * unread reveal stays hidden, and an entry its `when` leaves out is not the one (QUEST-47). */
 function findRevealedItemEntry(
     catalogue: Catalogue,
     itemId: string,
@@ -161,8 +165,8 @@ function findRevealedItemEntry(
     ctx: EvaluationContext,
 ): ReferenceEntry | undefined {
     const entry = [
-        ...(catalogue.itemGuide ?? []),
-        ...catalogue.reference.flatMap(s => s.entries),
+        ...(catalogue.itemGuide ?? []).filter(e => belongsNow(e.when, state, ctx)),
+        ...referenceNow(catalogue.reference, state, ctx).flatMap(s => s.entries),
     ].find(e => e.item === itemId);
     if (!entry) return undefined;
     return !entry.revealWhen || evaluate(entry.revealWhen, state, ctx) === 'met'
@@ -232,19 +236,17 @@ function SlotDetail({
             )}
             {item.source && <div className="bomber-meta">{item.source}</div>}
             {status === 'missing' && (
-                <div className="bomber-actions">
-                    <button
-                        type="button"
-                        className="bomber-ask-btn"
-                        onClick={() =>
-                            onAsk(
-                                `How do I obtain ${item.label}${item.source ? ` (${item.source})` : ''} from my current progress?`,
-                            )
-                        }
-                    >
-                        Ask Guide
-                    </button>
-                </div>
+                <AskOnly>
+                    <div className="bomber-actions">
+                        <AskGuideButton
+                            onAsk={() =>
+                                onAsk(
+                                    `How do I obtain ${item.label}${item.source ? ` (${item.source})` : ''} from my current progress?`,
+                                )
+                            }
+                        />
+                    </div>
+                </AskOnly>
             )}
         </div>
     );
@@ -285,7 +287,7 @@ function SlotGridHead({
             {/* a pick-one grid is choices, not a collection: no count (ITEMS-19) */}
             {!state.inventory ? (
                 <UnknownMark size={16} className="is-untracked" />
-            ) : layout.pick === 'one' ? null : (
+            ) : layout.pick === 'one' || layout.count === false ? null : (
                 <SlotCountText slots={slots} foundOnly={foundOnly} />
             )}
         </div>

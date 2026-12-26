@@ -9,6 +9,7 @@ import {
 } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
+import { collectiblePinOnMap } from '../chat/nudge.js';
 import { oneLayerMap, packData, pin } from '../testing/fixtures.js';
 import { section } from '../testing/promptState.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -686,5 +687,84 @@ describe('MAP-63: a pin of a still-a-place category stays in the AI list once th
     });
     it('drops a door the player ticked off by hand', () => {
         expect(promptFor(['town:blue_door']).includes('"blue_door"')).toBe(false);
+    });
+});
+
+describe('SPOILERS-44: the tapped pin is the pin as the Map draws it', () => {
+    const chest = pin('chest', {
+        kind: 'objective',
+        label: 'Truce Chest',
+        collectedBy: { flag: 'shut' },
+        context: 'Holds Tonic.',
+        contextRevealWhen: { flag: 'opened' },
+    });
+    const focusedPin = (flags: Record<string, boolean>) => {
+        const s = { ...state, locationId: 'town', flags };
+        const m: GameManifest = {
+            ...manifest,
+            locations: { town: { name: 'Town', map: oneLayerMap([chest]) } },
+        };
+        /* a checklist row's Ask: the pin comes from the map as the pack wrote it */
+        const target = collectiblePinOnMap(m.locations.town?.map, 'town', {
+            id: 'c1',
+            name: 'Truce Chest',
+            locationId: 'town',
+            collectedBy: { flag: 'shut' },
+        });
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: m,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: s }),
+            focusedLandmark: target?.lm ?? chest,
+        });
+        const data: { context?: string } = JSON.parse(section(prompt, 'FOCUSED_PIN'));
+        return data;
+    };
+
+    it('leaves out a context whose reveal is unmet, and has it once met', () => {
+        expect(focusedPin({})).not.toHaveProperty('context');
+        expect(focusedPin({ opened: true }).context).toBe('Holds Tonic.');
+    });
+});
+
+describe("SPOILERS-45: a pin's holds line reaches the prompt only when shown", () => {
+    const chest = pin('chest', {
+        kind: 'objective',
+        label: 'Truce Chest',
+        collectedBy: { flag: 'shut' },
+        context: 'Read 600 / 1000 A.D. as the two eras.',
+        holds: 'Holds Tonic.',
+        holdsRevealWhen: { flag: 'opened' },
+    });
+    const promptAt = (flags: Record<string, boolean>) => {
+        const s = { ...state, locationId: 'town', flags };
+        const m: GameManifest = {
+            ...manifest,
+            locations: { town: { name: 'Town', map: oneLayerMap([chest]) } },
+        };
+        return buildSpoilerSafeSystemPrompt({
+            manifest: m,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: s }),
+            focusedLandmark: chest,
+        });
+    };
+    it('keeps it out of the pin list and the tapped pin while held back, the context stays', () => {
+        const prompt = promptAt({});
+        expect(prompt).not.toContain('Tonic');
+        expect(prompt).toContain('600 / 1000 A.D.');
+    });
+    it('gives it to both once its reveal holds', () => {
+        const prompt = promptAt({ opened: true });
+        expect(section(prompt, 'FOCUSED_PIN')).toContain('Holds Tonic.');
+        expect(prompt.split('Holds Tonic.').length - 1).toBeGreaterThanOrEqual(2);
     });
 });

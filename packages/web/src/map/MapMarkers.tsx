@@ -3,18 +3,23 @@ import {
     actorLabelToSlug,
     effectiveLandmarkKind,
     findPinIcon,
+    goalPinMarked,
     type CustomMapPin,
-    type EnemyActor,
+    type PlacedActor,
     type GameState,
     type MapLandmark,
+    type NextGoal,
     type PinCategory,
     type PinRule,
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
-import { autoDoneWord } from './pinDone.js';
-import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
+import { autoDoneWord, isStillAPlace } from './pinDone.js';
+import { MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
+import type { NextPin } from './next-pin.js';
+import { LiveActors } from './MapLiveActors.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
+import { foughtBossPins } from './bossPins.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
 import { PartnerPins } from '../MapPartners.js';
@@ -81,8 +86,13 @@ function LandmarkPin(props: {
     art: LocalPinArt;
     categories: readonly PinCategory[];
     isSpotlighted: boolean;
-    done: { done: boolean; auto: boolean };
+    isOpen: boolean;
+    /** the pin NEXT names (MAP-388) */
+    next: NextPin | undefined;
+    done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
+    /** a boss pin whose boss is live (MAP-366) */
+    fought: readonly string[] | undefined;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
 }) {
@@ -103,10 +113,14 @@ function LandmarkPin(props: {
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
             tokenUrl={unseen ? null : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
             isSpotlighted={props.isSpotlighted}
+            isOpen={props.isOpen}
+            next={props.next}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
+            stillAPlace={isStillAPlace(props.categories, lm)}
             onOpen={props.onOpen}
             glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
+            fought={unseen ? undefined : props.fought}
         />
     );
 }
@@ -135,18 +149,25 @@ export function layoutLandmarks({
     categories,
     isSpotlit,
     grouping,
+    nextId,
+    nextGoal,
 }: {
     landmarks: readonly MapLandmark[];
     view: MapView3D;
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
     grouping: Pick<PinGrouping, 'radius'> | null;
+    /** the pin NEXT names: never in a group (MAP-390) */
+    nextId?: string;
+    /** a pin that stands for the goal NEXT names is never in a group either (MAP-442) */
+    nextGoal?: NextGoal | null;
 }): { singles: MapLandmark[]; clusters: PlacedCluster[] } {
     const isPriority = (lm: MapLandmark) => {
         const kind = effectiveLandmarkKind(lm);
         const glyph = glyphFor(lm, kind, categories)?.glyph;
         return (
             isSpotlit(lm) ||
+            isNextPin(lm, { nextPinId: nextId, nextGoal }) ||
             PRIORITY_KINDS.has(kind) ||
             (glyph !== undefined && PRIORITY_GLYPHS.has(glyph))
         );
@@ -212,55 +233,91 @@ function PlayerPin({ pinRef }: { pinRef: RefObject<HTMLDivElement | null> }) {
     );
 }
 
-/** Live actors streamed from the game's memory. */
-function LiveActors(props: {
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+/** The player's own notes on this floor. */
+function NotePins(props: {
+    notes: readonly CustomMapPin[];
     view: MapView3D;
-    token: (id: string, kind: string, label: string) => string | null;
-    onOpen: (lm: MapLandmark) => void;
+    isSpotlit: (lm: MapLandmark) => boolean;
+    openId?: string;
+    doneState: (lm: MapLandmark) => { done: boolean };
+    onOpen: (lm: MapLandmark, note: CustomMapPin) => void;
 }) {
-    const { view, token, onOpen } = props;
-    return (
-        <>
-            {props.npcs.map(np => (
-                <LiveActorPin
-                    key={np.id}
-                    actor={np}
-                    kind="npc"
-                    view={view}
-                    tokenUrl={token(np.id, 'npc', np.label)}
-                    onOpen={onOpen}
-                />
-            ))}
-            {props.enemies.map(en => (
-                <LiveActorPin
-                    key={en.id}
-                    actor={en}
-                    kind="enemy"
-                    view={view}
-                    tokenUrl={token(en.id, 'enemy', en.label)}
-                    onOpen={onOpen}
-                />
-            ))}
-        </>
-    );
+    return props.notes.map(cp => {
+        const lm = noteLandmark(cp);
+        return (
+            <NotePin
+                key={cp.id}
+                note={cp}
+                view={props.view}
+                isSpotlighted={props.isSpotlit(lm)}
+                isOpen={cp.id === props.openId}
+                done={props.doneState(lm).done}
+                onOpen={props.onOpen}
+            />
+        );
+    });
+}
+
+/** Whether Next marks this pin: the pin of the step on this place, or one standing for its goal. */
+const isNextPin = (
+    lm: MapLandmark,
+    p: { nextPinId?: string | undefined; nextGoal?: NextGoal | null | undefined },
+): boolean => lm.id === p.nextPinId || goalPinMarked(lm, p.nextGoal);
+
+/** The pins drawn one by one, each knowing whether its boss is live (MAP-366). */
+function LandmarkPins(
+    props: Pick<
+        Parameters<typeof MapMarkers>[0],
+        | 'view'
+        | 'art'
+        | 'categories'
+        | 'isSpotlit'
+        | 'openId'
+        | 'doneState'
+        | 'onOpen'
+        | 'unseen'
+        | 'nextPinId'
+        | 'nextGoal'
+    > & { singles: readonly MapLandmark[]; fought: ReadonlyMap<string, readonly string[]> },
+) {
+    /* a "?" pin is marked "Next" alone: its name is the level's to keep (MAP-392) */
+    const nextOf = (lm: MapLandmark): NextPin | undefined =>
+        !isNextPin(lm, props) ? undefined : props.unseen.has(lm.id) ? 'unnamed' : 'named';
+    return props.singles.map(lm => (
+        <LandmarkPin
+            key={lm.id}
+            lm={lm}
+            view={props.view}
+            art={props.art}
+            categories={props.categories}
+            isSpotlighted={props.isSpotlit(lm)}
+            isOpen={lm.id === props.openId}
+            next={nextOf(lm)}
+            done={props.doneState(lm)}
+            onOpen={props.onOpen}
+            fought={props.fought.get(lm.id)}
+            unseen={props.unseen.has(lm.id)}
+        />
+    ));
 }
 
 export function MapMarkers(props: {
     view: MapView3D;
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     /** co-op partners on this floor (COOP-05) */
     partners: readonly PartnerOnMap[];
     landmarks: readonly MapLandmark[];
     notes: readonly CustomMapPin[];
+    /** the note being written, when it is on this floor (`draftOnFloor`) */
     noteDraft: NoteDraft | null;
     art: LocalPinArt;
     /** the pack's pin categories (their glyphs) */
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
-    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean };
+    /** the id of the pin whose card is open, if any (MAP-372) */
+    openId?: string;
+    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark, note?: CustomMapPin) => void;
     playerPinRef: RefObject<HTMLDivElement | null>;
     /** null: every pin drawn on its own (zoomed in) */
@@ -269,9 +326,16 @@ export function MapMarkers(props: {
     unseen: ReadonlySet<string>;
     /** whether the layer's place names are drawn: Map Options' "Area names" (MAP-33) */
     placeNames: boolean;
+    /** the pin NEXT names, where the Map is to mark it (MAP-388): none when the switch is off */
+    nextPinId?: string;
+    /** what NEXT names, for the pins that stand for a goal (MAP-442); none: none is marked */
+    nextGoal?: NextGoal | null;
+    /** the live actor that carries the mark where the goal's own pin is left out for it (MAP-399) */
+    nextActorId?: string;
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
-    const { singles, clusters } = layoutLandmarks({ ...props, view });
+    const { singles, clusters } = layoutLandmarks({ ...props, nextId: props.nextPinId, view });
+    const fought = foughtBossPins(singles, props.enemies, view);
     const token = (id: string, kind: string, label: string) =>
         pinTokenUrl(art, { id, kind, label });
     return (
@@ -280,9 +344,11 @@ export function MapMarkers(props: {
             <LiveActors
                 npcs={props.npcs}
                 enemies={props.enemies}
+                nextActorId={props.nextActorId}
                 view={view}
                 token={token}
                 onOpen={onOpen}
+                openId={props.openId}
             />
             {grouping &&
                 clusters.map(c => (
@@ -293,37 +359,26 @@ export function MapMarkers(props: {
                         onZoomTo={grouping.onZoomTo}
                     />
                 ))}
-            {singles.map(lm => (
-                <LandmarkPin
-                    key={lm.id}
-                    lm={lm}
-                    view={view}
-                    art={art}
-                    categories={props.categories}
-                    isSpotlighted={props.isSpotlit(lm)}
-                    done={props.doneState(lm)}
-                    onOpen={onOpen}
-                    unseen={props.unseen.has(lm.id)}
-                />
-            ))}
+            <LandmarkPins
+                {...props}
+                singles={singles}
+                view={view}
+                art={art}
+                fought={fought}
+                onOpen={onOpen}
+            />
 
-            {/* The player's own notes on this floor */}
-            {props.notes.map(cp => {
-                const lm = noteLandmark(cp);
-                return (
-                    <NotePin
-                        key={cp.id}
-                        note={cp}
-                        view={view}
-                        isSpotlighted={props.isSpotlit(lm)}
-                        done={props.doneState(lm).done}
-                        onOpen={onOpen}
-                    />
-                );
-            })}
+            <NotePins
+                notes={props.notes}
+                view={view}
+                isSpotlit={props.isSpotlit}
+                openId={props.openId}
+                doneState={props.doneState}
+                onOpen={onOpen}
+            />
 
             {/* Where the note being written will go */}
-            {noteDraft && noteDraft.layerId === view.layer.id && (
+            {noteDraft && (
                 <div
                     className="custom-pin-preview"
                     style={{ left: pct(noteDraft.u, view.vbW), top: pct(noteDraft.v, view.vbH) }}

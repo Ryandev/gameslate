@@ -1,0 +1,143 @@
+import {
+    createEvaluationContext,
+    findNextStep,
+    spoilerKey,
+    variantShuffling,
+    walkthroughReach,
+    type EvaluationContext,
+    type GameState,
+    type NextGoal,
+    type VariantShuffling,
+    type MapLandmark,
+    type PackData,
+    type PlacedActor,
+    type Walkthrough,
+} from '@gameslate/sdk';
+import type { AppModel } from '../hooks/useAppModel.js';
+import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
+import { guideView } from '../widgets/WalkthroughPassedOver.js';
+
+/*
+ * Which pin of the Map is the goal Missions' NEXT card names (MAP-388 to MAP-393). It says no more
+ * than NEXT does, so it asks the same things: the walkthrough's `findNextStep`, the run's
+ * shuffling, and the level's view of the step (`guideView`, as the chapter list draws it).
+ */
+
+export interface NextPinAsk {
+    walkthrough: Walkthrough | undefined;
+    shuffling: VariantShuffling;
+    state: GameState | null;
+    ctx: EvaluationContext | null;
+    scope: SpoilerScope;
+    /** the place the Map shows: a step in another place is marked on that place's own map (MAP-391) */
+    shownLocationId: string;
+}
+
+/**
+ * `nextPinId` for the app's own pack, state and level, on the place its Map shows: the one asked
+ * for (`viewed`, MAP-310) else the player's own.
+ */
+export function nextPinOfModel(
+    m: Pick<AppModel, 'pack' | 'gameState' | 'spoilers'>,
+    viewed: { locationId?: string } | null,
+): string | null {
+    const shownLocationId = viewed?.locationId ?? m.gameState?.locationId ?? '';
+    const { pack, gameState } = m;
+    return nextPinId({
+        walkthrough: pack?.catalogue.walkthrough,
+        shuffling: pack && gameState ? variantShuffling(gameState, pack.catalogue) : 'plain',
+        state: gameState,
+        ctx: pack && gameState ? createEvaluationContext(pack.catalogue, gameState) : null,
+        scope: m.spoilers.scope,
+        shownLocationId,
+    });
+}
+
+/**
+ * The id of the pin to mark, or null: NEXT shows nothing, the step is held back, has no pin, or
+ * is in another place. Whether the pin is on the map, and whether its name shows, is the Map's.
+ */
+export function nextPinId(ask: NextPinAsk): string | null {
+    const named = nextGoalStep(ask);
+    if (!named) return null;
+    const placeId = named.step.locationId ?? named.chapter.locationId;
+    if (placeId !== undefined && placeId !== ask.shownLocationId) return null;
+    return named.step.pinId ?? null;
+}
+
+/**
+ * What Next names for the pin rules (MAP-440): the goal `{ locationId, pinId }` of the step NEXT
+ * shows, asked as `nextPinId` asks and without the test of the place shown; null whenever NEXT
+ * shows nothing, as the rules of MAP-425 want.
+ */
+export function nextGoal(ask: NextPinAsk): NextGoal | null {
+    const named = nextGoalStep(ask);
+    if (!named) return null;
+    const { step, chapter } = named;
+    const locationId = step.locationId ?? chapter.locationId;
+    return step.pinId !== undefined && locationId !== undefined
+        ? { locationId, pinId: step.pinId }
+        : null;
+}
+
+/** The step NEXT shows when it has a pin and the level lets it be named, else null. */
+function nextGoalStep(ask: NextPinAsk) {
+    const { walkthrough, state, ctx, scope } = ask;
+    if (!walkthrough || !state || !ctx || ask.shuffling !== 'plain') return null;
+    const next = findNextStep(walkthrough, state, ctx);
+    if (!next || next.step.pinId === undefined) return null;
+    const { step } = next;
+    const view = guideView(
+        scope,
+        {
+            key: spoilerKey.step(step.id),
+            found: walkthroughReach(walkthrough, state, ctx).step(step.id),
+            revealWhen: step.revealWhen,
+            title: step.title,
+        },
+        { state, ctx },
+    );
+    return view === 'shown' ? next : null;
+}
+
+/**
+ * The live actor to carry the mark when the goal's own pin is left out for it (MAP-399): the one
+ * named as the pin is that stands nearest to where the pin is; none when nobody of that name is on
+ * the floor, and the pin keeps the mark itself.
+ */
+export function nextLiveActor(
+    pin: MapLandmark,
+    actors: readonly PlacedActor[],
+): PlacedActor | undefined {
+    const name = pin.label.trim().toLowerCase();
+    const [px, py, pz] = pin.world;
+    const away = (a: PlacedActor) => (a.x - px) ** 2 + (a.y - py) ** 2 + (a.z - pz) ** 2;
+    return actors
+        .filter(a => a.label.trim().toLowerCase() === name)
+        .sort((a, b) => away(a) - away(b))[0];
+}
+
+/**
+ * The spoiler scope with what NEXT names (MAP-440), asked with the scope's own level view of the
+ * step. Null where the pack or state is not known or the Map's "Next mark" option is off.
+ */
+export function withNextGoal(
+    args: Omit<Parameters<typeof buildSpoilerScope>[0], 'catalogue'>,
+    pack: Pick<PackData, 'catalogue'> | undefined,
+    markNext: boolean,
+): SpoilerScope {
+    const scope = buildSpoilerScope({ ...args, catalogue: pack?.catalogue });
+    const state = args.state;
+    const goal =
+        markNext && pack && state
+            ? nextGoal({
+                  walkthrough: pack.catalogue.walkthrough,
+                  shuffling: variantShuffling(state, pack.catalogue),
+                  state,
+                  ctx: createEvaluationContext(pack.catalogue, state),
+                  scope,
+                  shownLocationId: '',
+              })
+            : null;
+    return { ...scope, nextGoal: goal };
+}

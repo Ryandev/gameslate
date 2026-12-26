@@ -2,8 +2,10 @@ import {
     mapPointToWorld,
     worldToMapPoint,
     type CustomMapPin,
+    type MapLayer,
     type Position3D,
 } from '@gameslate/sdk';
+import { noteLayer } from '../map/map-focus.js';
 import { unprojectMap3DToWorld, type MapView3D } from '../map/map-projection.js';
 
 /*
@@ -96,6 +98,18 @@ export function noteDraftToPin(draft: NoteDraft, locationId: string): CustomMapP
         ...(note ? { note } : {}),
         createdAt: draft.createdAt,
     };
+}
+
+/**
+ * The draft, when its note is on this floor (`noteLayer`: a note whose floor is gone is on the one
+ * its place falls on); saving still keeps the floor id it has (MAP-253).
+ */
+export function draftOnFloor(
+    draft: NoteDraft | null,
+    layers: readonly MapLayer[],
+    layerId: string,
+): NoteDraft | null {
+    return draft && noteLayer(draft, layers).id === layerId ? draft : null;
 }
 
 /** A note's card text: its own words, and a reminder of how to bring it back once marked done. */

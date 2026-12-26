@@ -168,7 +168,8 @@ address.
 - **NETWORK-23** A page that wakes (`visibilitychange` and `online` together) while its socket is
   still connecting opens no second one. _(#233.)_
 - **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
-  cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
+  cut off, but only when it is still over that line 5 s after it was first seen over, unless
+  progress restarts that grace (NETWORK-42) (a welcome
   is over it as it is sent, and drains); until then it is sent nothing, and once its queue is down
   to 64 KiB (NETWORK-26) it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
   queue is over the line or while it is skipped (NETWORK-26). A trail from a screen has at most 200 waypoints, and the trail's and the
@@ -180,8 +181,8 @@ address.
   1.5 MiB (notes) and 1.25 MiB (marks) of JSON, which a count can't bound (a control character is
   six characters in JSON). A pin may name only a game a loaded pack provides, or one that already
   holds pins. Unpaired devices may fill 60% of each of those limits (games, notes, marks and JSON length), so the PC's and the paired devices' notes
-  always have room; a pin that isn't kept is answered to its screen with the pins that are. A file
-  over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
+  always have room; a mark that isn't kept is answered to its screen with the marks that are, a note
+  as NETWORK-31 says. A file over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
   (`.over-cap`) and said in the log. A game no pack provides is not dropped first: the packs aren't
   loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
 - **NETWORK-26** A screen that was skipped while over the line is welcomed again only once its queue
@@ -189,7 +190,8 @@ address.
   over the line would start it again. Until then it is sent nothing: a `resync` and the pins a
   refused note or mark is answered with are not sent either, as the welcome to come carries them
   (the first-time read prompt's one small message stays). Its 5 s grace (NETWORK-24)
-  runs on from when it was first over, so a screen that never drains that far is still cut off.
+  runs on from when it was first over, unless progress restarts it (NETWORK-42), so a screen that
+  never drains that far is still cut off.
   _(#299: 0.9 MB of pins at 12 Mbit/s looped.)_
 - **NETWORK-27** A note written or replaced is its game's newest, as a mark is, so a file read over
   the bounds cuts the oldest games and never the one just written in. _(#299.)_
@@ -204,6 +206,35 @@ address.
   next save would have lost every note.)_
 - **NETWORK-30** A done mark that isn't kept is answered with the marks that are, as a refused note
   is answered with the notes, except to a skipped screen (NETWORK-26). _(#464.)_
+- **NETWORK-31** A new note the daemon doesn't keep (NETWORK-25) is answered to its screen with a
+  small `ui:pinRefused { gameId, pinId, savedAt }`, and the page drops only that note from what it
+  shows, not with the whole note list (about 1 MB at the bounds). `savedAt` is the stamp the page
+  put on that save of the note (it is a field of the note, later on every save); the page drops the note only if it is still the note's latest
+  save, so a note saved again before the answer arrives (and perhaps kept) is not dropped. A page
+  that sends no stamp (one from before this) is answered with the list, as it rejects an unknown
+  message type. A refused edit of a note the daemon already holds is answered with the list, as the
+  screen shows the edit and must get the kept note back; a refused done mark is too. The page
+  drops nothing for a note it doesn't hold, and a skipped screen is answered nothing (NETWORK-26).
+  _(#377: 36 ms and 0.94 MB per refusal.)_
+- **NETWORK-32** When the page drops a note the daemon refused (NETWORK-31), it says so on the
+  screen with a toast, "That note wasn't kept", so the note doesn't vanish unexplained. The
+  refusal always drops that save, even before the page has rendered it; the toast is said only
+  when the page was showing the note as that save: a refusal of a note saved again since, or not
+  held, says nothing. _(#508; wording proposed, the maintainer to confirm.)_
+- **NETWORK-40** A pins file the write bound (NETWORK-25) accepted, even at its JSON limit, is read
+  back whole at the next start: the cut when reading counts the JSON length exactly as it is
+  written (braces, commas and all), not a few characters more. A game whose list is empty holds nothing: the cut drops it without
+  keeping a copy. _(#464: a file at the limit lost its oldest note; #510.)_
+- **NETWORK-41** A game's list over the per-game limit (500 notes, 2,500 marks) is cut by the same
+  cut as the other bounds, not by the file's schema first, so the file as it was is kept beside it
+  (`.over-cap`, NETWORK-28) and said in the log. _(#464.)_
+- **NETWORK-42** A screen over the line (NETWORK-24) whose queue has drained by at least 64 KiB since
+  the last check, checks being at least 1 s apart, starts its 5 s grace again, so a phone reading steadily is not cut
+  and does not reconnect; one that drains less than that is cut at the grace as before. _(#464: draining 4 MiB to
+  64 KiB in 5 s needs about 6.6 Mbit/s; a phone reading at 5 Mbit/s was cut.)_
+- **NETWORK-43** The grace restarting (NETWORK-42) has an overall limit: a screen still over the line
+  (NETWORK-24) or skipped (NETWORK-26) 30 s after it was first seen over is cut off however much it has
+  drained, so a screen that trickles forever does not hold its queue. _(#464.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's

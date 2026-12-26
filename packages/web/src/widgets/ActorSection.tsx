@@ -15,10 +15,11 @@ import {
     activeFilterWords,
     drawnFilters,
     heldChoices,
-    nameMatches,
     passesFilters,
+    pickChoice,
     type FilterPicks,
 } from './actorFilters.js';
+import { ActorGrid, type GridTile } from './ActorGrid.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
 import { useSpoilers } from './Spoilers.js';
 
@@ -39,6 +40,8 @@ export interface ActorSectionProps {
     onToggle: (open: boolean) => void;
     /** each actor's picture, once built (QUEST-11) */
     pictureSrc: ActorPictureSrc;
+    /** the manual's bestiary page (REFMAN-33): the grid and its chips alone, no fold-out head */
+    bare?: boolean;
 }
 
 interface ActorRow {
@@ -122,6 +125,24 @@ function ActorEntry({
     );
 }
 
+/* QUEST-80, QUEST-85: the shown rows as tiles, or none when no row has a picture to draw */
+function gridTiles(rows: readonly ActorRow[], pictureSrc: ActorPictureSrc): GridTile[] | null {
+    const tiles = rows.map((r, i) => {
+        const unseen = r.view !== 'shown';
+        return {
+            key: r.key,
+            name: unseen ? '' : r.name,
+            facts: r.facts,
+            mark: MARK[r.met],
+            /* a held-back one draws no picture, as it draws no name (QUEST-11) */
+            picture: unseen ? null : pictureSrc(r.facts.picture),
+            unseen,
+            dom: unseen ? `unseen-${i}` : r.key,
+        };
+    });
+    return tiles.some(t => t.picture) ? tiles : null;
+}
+
 /* "met/listed" over the rows whose record is read; level 1 counts the met alone (SPOILERS-09) */
 function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null {
     const read = rows.filter(r => r.met !== 'unknown');
@@ -129,6 +150,19 @@ function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null
     const met = read.filter(r => r.met === 'met').length;
     return foundOnly ? `${met}` : `${met}/${read.length}`;
 }
+
+/* the head's badge, and whether any entry has a record of being met (none: one mark by the title) */
+function headFacts(rows: readonly ActorRow[], foundOnly: boolean) {
+    return { badge: badgeText(rows, foundOnly), noRecords: rows.every(r => !r.facts.seenWhen) };
+}
+
+/* the manual's page has its intro large and in italics, as the other pages do (REFMAN-44) */
+function Intro({ text, bare }: { text: string | undefined; bare: boolean }) {
+    if (!text) return null;
+    return <p className={bare ? 'ref-lede' : 'guide-intro'}>{text}</p>;
+}
+
+const hasChips = (section: ActorNotesReference) => (section.filters?.length ?? 0) > 0;
 
 /* on the Ref page's own plate, as its other notes are: a bare kicker sits on the page's colour */
 function KeptCount({
@@ -151,15 +185,71 @@ function KeptCount({
 }
 
 /* The whole list's counts, as it is without any chip: never counted from the chips, and drawn only
- * while none is held and no search is typed, since the whole list's number under a filtered one
+ * while none is held, since the whole list's number under a filtered one
  * reads as a mistake (QUEST-23). */
-function KeptCounts({ rows }: { rows: readonly ActorRow[] }) {
+function KeptCounts({ rows, unmet }: { rows: readonly ActorRow[]; unmet: boolean }) {
     const masked = rows.filter(r => r.view === 'masked');
     const notMet = masked.filter(r => r.met === 'unmet').length;
     return (
         <>
-            <KeptCount label="Not met yet" count={notMet} />
+            {unmet && <KeptCount label="Not met yet" count={notMet} />}
             <KeptCount label="Not tracked" count={masked.length - notMet} unknown />
+        </>
+    );
+}
+
+/* QUEST-80: the grid of pictures; QUEST-85: none with a picture built stays the one-column list */
+function ActorRows({
+    rows,
+    pictureSrc,
+    state,
+    openKey,
+    onOpen,
+    showMark,
+    kept,
+}: {
+    /** the whole list, for its counts of what is kept back; none while a chip or word narrows it */
+    kept: readonly ActorRow[] | null;
+    /** the rows to draw: those shown, and in the grid the held-back ones among them (QUEST-87) */
+    rows: readonly ActorRow[];
+    pictureSrc: ActorPictureSrc;
+    state: GameState | null;
+    openKey: string | null;
+    onOpen: (key: string | null) => void;
+    showMark: boolean;
+}) {
+    const tiles = gridTiles(rows, pictureSrc);
+    /* QUEST-94: where "?" tiles show what is kept back, the count of the unmet only repeats them */
+    const counts = kept && <KeptCounts rows={kept} unmet={!tiles} />;
+    if (tiles)
+        return (
+            <>
+                <ActorGrid
+                    tiles={tiles}
+                    state={state}
+                    openKey={openKey}
+                    onOpen={onOpen}
+                    showMark={showMark}
+                />
+                {counts}
+            </>
+        );
+    return (
+        <>
+            {rows
+                .filter(r => r.view === 'shown')
+                .map(r => (
+                    <ActorEntry
+                        key={r.key}
+                        row={r}
+                        pictureSrc={pictureSrc}
+                        state={state}
+                        open={openKey === r.key}
+                        onToggle={() => onOpen(openKey === r.key ? null : r.key)}
+                        showMark={showMark}
+                    />
+                ))}
+            {counts}
         </>
     );
 }
@@ -171,12 +261,12 @@ export function ActorSection({
     open,
     onToggle,
     pictureSrc,
+    bare = false,
 }: ActorSectionProps) {
     const { scope } = useSpoilers();
     const [openKey, setOpenKey] = useState<string | null>(null);
     /* kept while the page is open, not after a reload (QUEST-23) */
     const [picks, setPicks] = useState<FilterPicks>({});
-    const [search, setSearch] = useState('');
     const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
     const filters = drawnFilters(
@@ -185,15 +275,44 @@ export function ActorSection({
     );
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
-    const shown = inFilters.filter(r => r.view === 'shown' && nameMatches(r.name, search));
+    const shown = inFilters.filter(r => r.view === 'shown');
     const withheld = inFilters.some(r => r.view === 'withheld' && r.met === 'unmet');
     /* something is on and nothing is shown: say what is on, not a bare empty list (QUEST-23) */
-    const activeWords = activeFilterWords(filters, held, search);
+    const activeWords = activeFilterWords(filters, held);
     const filtered = activeWords.length > 0;
+    /* QUEST-87: a held-back one is a "?" tile in its place, until a chip or word narrows the list */
+    const drawn = inFilters.filter(r => shown.includes(r) || (r.view === 'masked' && !filtered));
     const nothingLeft = filtered && shown.length === 0;
-    const badge = badgeText(rows, scope.level === 'found');
     /* no entry has a record of being met: one mark by the title, not the same "?" on every row */
-    const noRecords = rows.every(r => !r.facts.seenWhen);
+    const { badge, noRecords } = headFacts(rows, scope.level === 'found');
+    const body = (
+        <>
+            <Intro text={section.intro} bare={bare} />
+            {hasChips(section) && (
+                <ActorFilterChips
+                    filters={filters}
+                    held={held}
+                    state={state}
+                    onPick={pick => setPicks(pickChoice(filters, pick))}
+                />
+            )}
+            {nothingLeft && (
+                <p className="empty-note actor-none">No enemies match {activeWords.join(', ')}.</p>
+            )}
+            <ActorRows
+                rows={drawn}
+                pictureSrc={pictureSrc}
+                state={state}
+                openKey={openKey}
+                onOpen={setOpenKey}
+                showMark={!noRecords}
+                kept={filtered ? null : rows}
+            />
+
+            {withheld && <p className="empty-note">More not met yet</p>}
+        </>
+    );
+    if (bare) return body;
     return (
         <section className={`ref-acc ${open ? 'is-open' : ''}`}>
             <button
@@ -210,35 +329,7 @@ export function ActorSection({
             </button>
             {open && (
                 <div id={`ref-acc-${section.id}`} className="ref-acc-body">
-                    {section.intro && <p className="guide-intro">{section.intro}</p>}
-                    {(section.filters?.length ?? 0) > 0 && (
-                        <ActorFilterChips
-                            filters={filters}
-                            held={held}
-                            state={state}
-                            search={search}
-                            onPick={(id, choice) => setPicks({ ...picks, [id]: choice })}
-                            onSearch={setSearch}
-                        />
-                    )}
-                    {nothingLeft && (
-                        <p className="empty-note actor-none">
-                            No enemies match {activeWords.join(', ')}.
-                        </p>
-                    )}
-                    {shown.map(r => (
-                        <ActorEntry
-                            key={r.key}
-                            row={r}
-                            pictureSrc={pictureSrc}
-                            state={state}
-                            open={openKey === r.key}
-                            onToggle={() => setOpenKey(openKey === r.key ? null : r.key)}
-                            showMark={!noRecords}
-                        />
-                    ))}
-                    {!filtered && <KeptCounts rows={rows} />}
-                    {withheld && <p className="empty-note">More not met yet</p>}
+                    {body}
                 </div>
             )}
         </section>

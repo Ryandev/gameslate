@@ -2,8 +2,9 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.22",
+    "version": "0.8.32",
     "sdkApi": 5,
+    "minSdk": "0.41.0",
     "games": [
         {
             "id": "ship-of-harkinian",
@@ -13,15 +14,15 @@
                     "label": "Ship of Harkinian's oot.o2r",
                     "folders": [
                         "~/Games/ShipOfHarkinan",
-                        "~/Games/ShipOfHarkinian"
+                        "~/Games/ShipOfHarkinian",
+                        "~/.local/share/soh"
                     ],
-                    "subfolders": [
-                        "mods"
-                    ],
-                    "extensions": [
-                        ".o2r",
-                        ".otr",
-                        ".json"
+                    "files": [
+                        "*.o2r",
+                        "*.otr",
+                        "shipofharkinian.json",
+                        "mods/*.o2r",
+                        "mods/*.otr"
                     ]
                 },
                 {
@@ -80,13 +81,12 @@
                         "~/Games/2Ship2Harkinan",
                         "~/Games/2Ship2Harkinian"
                     ],
-                    "subfolders": [
-                        "mods"
-                    ],
-                    "extensions": [
-                        ".o2r",
-                        ".otr",
-                        ".json"
+                    "files": [
+                        "*.o2r",
+                        "*.otr",
+                        "2ship2harkinian.json",
+                        "mods/*.o2r",
+                        "mods/*.otr"
                     ]
                 },
                 {
@@ -192,10 +192,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "7d74dfa2e2e4f2e890b591f662ceaa30f653bf6d75183c27752df28675df768f"
+        "sha256": "b67311645fe9cb2c8c50bcd24d152dfb243adf6e9377988134aa07444ebf1276"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "cc6b34ff6c177a88295c57ae5be7cda2d86f094be20c39f622e4e05e3a71cb4f"
+        "sha256": "ef26e4fd1d40a856c3f2fc46bd69c0595e00a880a20d4dd77169b198d69ab184"
     }
 }

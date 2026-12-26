@@ -67,6 +67,16 @@ export const LandmarkSchema = z.object({
     /** which story layer of the area it belongs to (the characters of one chapter), for a pack's
      * pin rule to match (`match.storyLayer`) and hide while another layer is live (sdk 0.6.0) */
     storyLayer: z.string().min(1).optional(),
+    /** the walkthrough goal this pin stands for (the goal's place and pin id, as a step names
+     * them): drawn only while Next is that goal (MAP-420, sdk 0.42.0); with `always` it is drawn
+     * by the normal rules and only marked while Next is that goal (MAP-427) */
+    goal: z
+        .object({
+            locationId: z.string().min(1),
+            pinId: z.string().min(1),
+            always: z.boolean().optional(),
+        })
+        .optional(),
     /** Which of the pack's pin categories it is in (the player filters by these). */
     category: z.string().optional(),
     /** How this pin connects to others on the map, e.g. a switch "Opens" a door, a door is
@@ -77,6 +87,12 @@ export const LandmarkSchema = z.object({
     /** What the pack knows about this spot, for the AI and the spot card: which one it is among
      * similar pins, where it is relative to other pins, how it's reached (plain sentences). */
     context: z.string().optional(),
+    /** a line of the pin apart from its `context`, held back (what a sealed chest holds): shown, and
+     * given to the AI, once the pin is found, its `holdsRevealWhen` holds, or the player reveals
+     * it (SPOILERS-45, sdk 0.36.0) */
+    holds: z.string().optional(),
+    /** `holds` is safe to show before the pin is found once this holds (SPOILERS-45, sdk 0.36.0) */
+    holdsRevealWhen: ConditionSchema.optional(),
     chestFlag: retiredPinField('chestFlag'),
     gsFlag: retiredPinField('gsFlag'),
 });
@@ -124,6 +140,9 @@ export const MapLayerSchema = z.object({
      * below spoiler level 3 a cell not explored is a fog (level 2) or not drawn (level 1); a
      * cell it doesn't name, or whose condition isn't read, is drawn (MAP-19, sdk 0.7.0) */
     exploredWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
+    /** cells that are nothing at all, at every level but Everything, until their condition holds:
+     * no fog, no outline, no pin (MAP-170, sdk change #412); a condition not read keeps it out */
+    secretWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
     /** the names of the places it draws, as text over each (MAP-31, sdk 0.12.0) */
     placeNames: z.array(PlaceNameSchema).optional(),
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",
@@ -163,6 +182,9 @@ export const LocationMetaSchema = z.object({
     act: z.string().optional(),
     /** where the place is, broadest first, its own level last (MAP-36, sdk 0.16.0) */
     levels: LevelsSchema.optional(),
+    /** the save has reached the place: counted as visited beside what the device has seen
+     * (`reachedAreas`, SPOILERS-46, sdk 0.37.0); unmet or unknown adds nothing */
+    reachedWhen: ConditionSchema.optional(),
     objectives: z.array(ObjectiveMetaSchema).optional(),
     map: LocationMapConfigSchema.optional(),
 });

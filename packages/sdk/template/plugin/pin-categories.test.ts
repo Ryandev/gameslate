@@ -22,6 +22,8 @@ interface PinSourceScan {
     literals: string[];
     /** PIN_CATEGORIES keys written as PIN_CATEGORIES.<key> */
     sharedKeys: string[];
+    /** of both, those a pin sets beside a `collectedBy`: the game ticks them */
+    ticked: string[];
 }
 
 function parse(fileName: string, text: string): ts.SourceFile {
@@ -41,10 +43,26 @@ function importsMapLandmark(src: ts.SourceFile): boolean {
     );
 }
 
+/** Whether an object literal sets `collectedBy`, itself or in a spread. */
+function setsCollectedBy(pin: ts.Node, src: ts.SourceFile): boolean {
+    return (
+        ts.isObjectLiteralExpression(pin) &&
+        pin.properties.some(p =>
+            ts.isSpreadAssignment(p)
+                ? /\bcollectedBy\b/.test(p.getText(src))
+                : p.name?.getText(src) === 'collectedBy',
+        )
+    );
+}
+
 /** Every `category:` an object literal in the file sets, as a category or a shared key. */
 function scanPinSource(fileName: string, text: string): PinSourceScan {
     const src = parse(fileName, text);
-    const scan: PinSourceScan = { literals: [], sharedKeys: [] };
+    const scan: PinSourceScan = { literals: [], sharedKeys: [], ticked: [] };
+    const add = (list: 'literals' | 'sharedKeys', category: string, pin: ts.Node): void => {
+        scan[list].push(category);
+        if (setsCollectedBy(pin, src)) scan.ticked.push(category);
+    };
     const visit = (node: ts.Node): void => {
         const name =
             ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)
@@ -53,13 +71,13 @@ function scanPinSource(fileName: string, text: string): PinSourceScan {
         if (name && ts.isIdentifier(name) && name.text === 'category') {
             const value = ts.isPropertyAssignment(node) ? node.initializer : undefined;
             if (value && (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)))
-                scan.literals.push(value.text);
+                add('literals', value.text, node.parent);
             else if (
                 value &&
                 ts.isPropertyAccessExpression(value) &&
                 value.expression.getText(src) === 'PIN_CATEGORIES'
             )
-                scan.sharedKeys.push(value.name.text);
+                add('sharedKeys', value.name.text, node.parent);
             else {
                 const line = src.getLineAndCharacterOfPosition(node.getStart(src)).line + 1;
                 throw new Error(
@@ -97,6 +115,7 @@ function scanPackPins(dir: string): PinSourceScan {
     return {
         literals: scans.flatMap(s => s.literals),
         sharedKeys: scans.flatMap(s => s.sharedKeys),
+        ticked: scans.flatMap(s => s.ticked),
     };
 }
 
@@ -114,13 +133,21 @@ describe('reading pin code', () => {
         );
 
     it.each([
-        ["{ category: 'buoys' }", { literals: ['buoys'], sharedKeys: [] }],
-        ['{ category: "buoys" }', { literals: ['buoys'], sharedKeys: [] }],
-        ['{ category: `buoys` }', { literals: ['buoys'], sharedKeys: [] }],
-        ['{ category: PIN_CATEGORIES.rings }', { literals: [], sharedKeys: ['rings'] }],
+        ["{ category: 'buoys' }", { literals: ['buoys'], sharedKeys: [], ticked: [] }],
+        ['{ category: "buoys" }', { literals: ['buoys'], sharedKeys: [], ticked: [] }],
+        ['{ category: `buoys` }', { literals: ['buoys'], sharedKeys: [], ticked: [] }],
+        ['{ category: PIN_CATEGORIES.rings }', { literals: [], sharedKeys: ['rings'], ticked: [] }],
         [
             '{ label: "x" } as { category: PinCategory } /* category: "comment" */',
-            { literals: [], sharedKeys: [] },
+            { literals: [], sharedKeys: [], ticked: [] },
+        ],
+        [
+            "{ category: 'gems', collectedBy: { flag: 'g' } }",
+            { literals: ['gems'], sharedKeys: [], ticked: ['gems'] },
+        ],
+        [
+            '{ category: PIN_CATEGORIES.gems, ...(done ? { collectedBy: done } : {}) }',
+            { literals: [], sharedKeys: ['gems'], ticked: ['gems'] },
         ],
     ])('reads %s', (body, scan) => {
         expect(pins(body)).toEqual(scan);
@@ -164,13 +191,18 @@ it.each(plugin.packs.map(p => [p.id, p] as const))(
     async (id, pack) => {
         const dir = packDir(id);
         const shared = await sharedPinCategories(dir);
-        const { literals, sharedKeys } = scanPackPins(dir);
+        const { literals, sharedKeys, ticked } = scanPackPins(dir);
         const unknownKeys = sharedKeys.filter(k => !(k in shared));
         expect(unknownKeys).toEqual([]);
         const emitted = new Set([...literals, ...sharedKeys.flatMap(k => shared[k] ?? [])]);
-        const declared = (pack.catalogue.pinCategories ?? []).map(c => c.id);
+        const categories = pack.catalogue.pinCategories ?? [];
+        const declared = categories.map(c => c.id);
         expect([...emitted].filter(c => !declared.includes(c))).toEqual([]);
         /* a declared toggle with no pins behind it is a toggle that does nothing */
         expect(declared.filter(c => !emitted.has(c))).toEqual([]);
+        /* a category whose pins the game ticks says its word: left out, an emblem reads "Opened" */
+        const tickedIds = new Set(ticked.map(k => shared[k] ?? k));
+        const wordless = categories.filter(c => tickedIds.has(c.id) && c.doneWord === undefined);
+        expect(wordless.map(c => c.id)).toEqual([]);
     },
 );

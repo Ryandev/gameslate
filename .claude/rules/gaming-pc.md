@@ -13,7 +13,9 @@ description: Working with the gaming PC — access, deploy, verification, and wh
   on exactly this working tree (`tools/verify-stamp.mjs`): twice a deploy went out after a failed
   `ui:demo` because a shell chain read grep's output instead of the exit code. It copies the
   bundle, web app, plugins and registry, then restarts `gameslate.service`. It never touches
-  a running game.
+  a running game. When a plugin's asset code changed, check the player's next build ended well:
+  `lastRun` in the game's `.last-build.json`, beside its built maps. Why: a picture format change
+  failed every rebuild and the old maps went on showing all evening (2026-12-24, #461).
 - Local assets: the cog's build button, or `extract-assets mm|oot|doom` on the PC (sandboxed, across
   builder threads). A first Zelda build takes minutes (about 11 for OoT with the HD pack on the
   dev machine); later runs rebuild only what changed. Safe to rerun.

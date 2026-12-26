@@ -184,6 +184,10 @@
   greyed as an empty count. _(gameslate-ps1's
   Symphony of the Night, 2026-12-17: its Map % cell, moved to a percent of tenths, would have read
   "2006")_
+- **ITEMS-78** A `duration` of an hour or more reads in hours, "7h 29m 03s", on the Items card,
+  the counter row and in chip text (`{counter:id}`); the milliseconds are left off, since they
+  are noise at that length. Under an hour keeps 1'23"456 (ITEMS-38), and a time below zero keeps
+  its sign (ITEMS-40: -2h 00m 00s). _(#565, item 7: "449'03\"200" for about 7.5 hours)_
 - **ITEMS-39** The counter row's "Pack error" is drawn as the Items card draws it: in the error
   colour, readable on the game's own surface (4.5:1), smaller than a count, with the pack's fault
   (which counter, which value) on hover and on a line under it (ITEMS-46).
@@ -205,11 +209,23 @@
   card or a counter row cell) with a maximum, that isn't a vital (`role`), a time
   (`duration`) or a quantity held (`amount: true`: hearts, ammo, money, a level, or where the
   player stands now, as a race's place and lap), and opens no checklist, is a warning in the
-  plugin's `validate` (`progressCountProblems`), never a refusal;
+  plugin's `validate` (`progressCountProblems`), a refusal from ITEMS-80 on;
   a new plugin's pack test asserts there are none. An `amount` naming `opens` fails the pack
   contract. _(the maintainer, 2026-12-17, as ITEMS-41; existing packs flagged, not broken, as
   ITEMS-26: on 2026-12-17, 37 packs of the pinned plugins had some, Symphony of the Night's
   seven among them before its own change)_
+- **ITEMS-80** ITEMS-42 covers a counter with `role: 'keys'` (Small Keys): only the vitals
+  (`health`, `magic`, `armor`) are passed over for their `role`. `gameslate-plugin validate`
+  refuses a count that opens nothing (a problem, exit 1) once `PROGRESS_COUNTS_REFUSED` is
+  switched on, which waits until every pinned plugin passes; until then it is the warning it was,
+  which names each counter. The template's pack test asserts none, with no list of allowed ones.
+  _(the maintainer, 2026-12-25, #610: Small Keys opened nothing, and a plugin's test kept four
+  allowed exceptions for months)_
+- **ITEMS-81** A slot grid may say `count: false`: it has no total (Ocarina's "Carrying now",
+  what is in hand, not a set to fill), so its heading shows no "2/2" or "1/1", and its slots are
+  drawn as they are. Without it the grid counts, as before; a pick-one grid (ITEMS-19) still
+  shows none. Needs sdk 0.40.0: a plugin using it requires that version in `minSdk`.
+  _(#568 item 4; #655 item 4)_
 - **ITEMS-43** A checklist row may belong to its list only while a condition holds (`when`): unmet,
   it is left out of the list and every count; unknown, it is drawn not tracked and counted aside
   (ITEMS-21). Symphony of the Night's second castle's rooms join the rooms list once it opens, so
@@ -268,10 +284,22 @@
   readout place it there whether or not the walk graphs have loaded. A map the row opens shows
   that floor; a map already open (a second screen) keeps the player's floor and says where the
   route goes by its tags (MAP-13). _(#277)_
-- _ITEMS-52 (not built: the map draws only the place the player is in, so a row whose pin is in
-  another place can say where, ITEMS-50, but not open it) A row whose pin is in a place the
-  player isn't in opens the map on that place, with the pin selected, wherever the player is.
-  (#277, "wherever the player is")_
+- **ITEMS-75** A walkthrough or NEXT step, Ref entry or checklist row whose pin is on the map of
+  another place (a place the grey text "On the map in <place>", ITEMS-50, would name, whether or
+  not the player has been there) shows a "Show on map" button in its place. A place with no map,
+  or no pin of that id on its map, keeps the grey text and has no button. _(#565 item 4, #289:
+  ITEMS-52 built; the lead's decision, awaiting the maintainer's)_
+- **ITEMS-76** The button opens the Map on that place, on the floor that holds the pin (not the
+  map's first), with the pin centred and highlighted (the spotlight, MAP-13) and the highlight
+  staying lit, whatever place the player is in, as a tab for that place (MAP-310), and draws no route; no message that clears the
+  player's own route or spotlight is sent to other screens, since the daemon's echo of one would
+  put the highlight out. What the Map draws of that place follows the spoiler setting as always
+  (unexplored rooms grey, "?" pins). The same button on a pin of the player's own map is
+  unchanged (ITEMS-48). _(#565 item 4)_
+- **ITEMS-77** The place's map is read for the place it is: its pins, floors and objectives,
+  not the player's. _(#565 item 4)_
+- **ITEMS-79** A checklist row's "Show on map" shuts the list over the Map whichever place its pin
+  is in: the player's own (ITEMS-48) or another's (ITEMS-75), whose map is then in view. _(#614)_
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out
   (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a
@@ -283,8 +311,46 @@
   `when` is known to be unmet (a place the player isn't in) is still left out, as it is with an
   inventory read. _(#328 reported such
   slots drawn as if carried; not reproduced, this is the behaviour as it stands)_
+
+- **ITEMS-64** A pack may say a checklist set's names are no spoiler (`CollectibleSet.namesSafe`, as
+  `actorNotes.reference.namesSafe` does for actors, QUEST-14): its rows are named at every
+  spoiler level, found or not, where a row with no `revealWhen` is a "?" while not found. The
+  set's entries then gate no name, so a mission or Ref title that names one is no
+  `spoilerProblems` finding. _(#256: a cup or planet checklist whose names Missions already shows)_
+- **ITEMS-74** A `namesSafe` set's rows are named alike on the sheet and on the map's cells (MAP-29),
+  and a row's own name never holds it back, even where it is the name of a place not yet visited (a
+  planet checklist on a map of planets). A row's own `revealWhen` is ignored. A different place
+  heading the row's group, not yet visited, still keeps it back. _(#256)_
+- **ITEMS-82** At level 2, a checklist's "?" row whose place the level does not keep back (the same test
+  that names a row's heading, SPOILERS-07: the place is not an unseen name, and not the row's own
+  name) is drawn under that place's heading, after the place's named rows, with the player's own
+  place first; its heading count is unchanged. _(#655 item 1:
+  "You are here · 1/5" held one key and the four missing sat in a block at the bottom)_
+- **ITEMS-83** A "?" row whose place the level keeps back (SPOILERS-07), that has no place, or whose place is its own
+  name stays in the "Not found yet" block at the bottom, with no place named for it. _(#655)_
+- **ITEMS-84** A set that lists only what is left (`rows: 'left'`) keeps its per-count form at level 2:
+  no "?" row is drawn for it, under a place or apart. _(#655, ITEMS-44)_
+- **ITEMS-85** A checklist row may say which other list it opens (`opens: { checklist }`, as a
+  counter does, ITEMS-41), so Hearts' "Thirteen from Pieces of Heart" leads to the Pieces of
+  Heart list. An `opens` naming no set fails the pack contract. Needs the sdk release that
+  carries it: a plugin using it requires that version in `minSdk`. _(#619, from #614)_
+- **ITEMS-86** A row with `opens` shows an arrow, and tapping it replaces the sheet with that
+  list; a row without `opens` behaves as it did. A row that also has facts (Where, Needs,
+  Reward) opens them as any row does, with the list among its actions. _(#619)_
+- **ITEMS-87** The opened list has a Back control that returns to the list it came from with its
+  Missing / All filter and scroll as they were (the scroll is saved as it moves and put back on
+  Back, as a hidden list loses it); Close shuts every list at once. _(#619)_
+- **ITEMS-88** Two lists that open each other (A opens B, B opens A) work: opening A from B goes
+  back to the A already there, so the lists never pile up. _(#619)_
+- **ITEMS-89** A row opens a list only where the player may see that list: a set with a
+  `revealWhen` is opened from a row only once its reveal holds (or, with a counter, where its
+  counter card is shown, SPOILERS-18), or at level 3; otherwise the row is a plain row with no
+  arrow and no title, noun or count of the set. A row that opens a list and is a map place keeps
+  its map action beside the arrow. An `opens` naming a list that isn't loaded, from a pack or an
+  extractor's file, leaves a plain row. _(#619, review)_
+
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
-  the same bar and text as the Map (MAP-123), after the health and magic meters, as its own
+  the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own
   meter labelled "Level progress". Where its text would run out of the strip (a phone), the strip
   wraps and the bar takes a line of its own; nothing leaves the strip. _(#458, review: "174 to
   level 12" ran off a phone's screen)_

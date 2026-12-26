@@ -15,18 +15,18 @@ the live demo (`demo-page.md`) moved to its own folder, `demo/`.
   app's self-hosted fonts are served beside it.
 - **The pictures are taken at build, never committed.** `tools/site-shots.mjs` opens the built demo
   in a phone-sized headless browser with the engine and the plugin's live code left out, so the
-  app shows the demo's recording of Freedoom's first level (BSD), and saves the Map (Drawn, Outline,
+  app shows the demo's recording of Freedoom's first level (BSD), and saves the Map (Render, Outline,
   tilted, following), Inventory, Missions and Chat pages. Freedoom is the only game in them
   (`data-licensing.md`). A build without the pictures fails the page check.
 - **Every claim is something that ships.** Each card names its sources in `page.mjs`. What is
   newer or narrower is said so: Windows reads PlayStation games so far, and the self-update is the
   Windows build's. macOS is ruled out (2026-12-18) and is not named.
 - **A section per tab (2026-12-20, #95).** The maintainer: "sell the tiltable maps and the map
-  outline on the front page, and sell each tab". The Map's section shows Tilt, Drawn or Outline,
+  outline on the front page, and sell each tab". The Map's section shows Tilt, Render, Outline or Hybrid,
   and Follow side by side, each its own picture; Inventory, Missions, Ref and Chat each sit beside
   theirs. Tilt and Follow are pictured with Follow on, close in, where the level reads; Outline as
-  the whole level, to set beside the Drawn picture at the top. Tilted, the Map draws the level in
-  3D whichever of Drawn and Outline is picked, so Tilt is pictured with Drawn on.
+  the whole level, to set beside the Render picture at the top. Tilted, the Map draws the level in
+  3D whichever mode is picked, so Tilt is pictured with Render on.
 - **The pictures' plugin is the released one.** The recording the pictures show is taken with the
   plugin release `plugins.lock.json` pins, so its map is built with that release's asset code
   too, the one a player installs, even where the Pages build's live demo runs another commit's
@@ -134,16 +134,16 @@ None. The page has no script and no form, and loads only its own origin's files.
   has its own picture of the app on that tab reading Freedoom, and each picture loads at 1440 and
   390 px. Ref, which the Doom plugin doesn't fill, has no picture and says nothing of Doom.
   _(the maintainer, 2026-12-20, #95)_
-- **SITE-08** The Map's section sells Tilt, Drawn or Outline, and Follow by the toolbar's own
+- **SITE-08** The Map's section sells Tilt, Render, Outline or Hybrid, and Follow by the toolbar's own
   words, each with a picture of the Map in that state: tilted (the button reading its angle),
   Outline picked, and Follow on. The picture tool presses the toolbar's own buttons, by their
   titles, and takes no picture until each reads as the picture says. _(the maintainer,
   2026-12-20, #95)_
 - **SITE-09** What the page quotes of a tab is on it: Missions' rows ("Find secret 1 of 4, about
-  8 m north-west of the Strength Symbiote", the exit, On Map, Ask Guide) are on the Missions tab the picture
+  8 m north-west of the Strength Symbiote", the exit, On Map) are on the Missions tab the picture
   shows, and Chat's suggested questions ("Where is the blue key?", "How do I reach the exit?")
   are in the pack's data the demo recorded; the picture tool takes no picture of a tab missing
-  one. The Chat picture stops above the demo's note that its chat is off. _(#95)_
+  one. Ask Guide is not among them: the demo's chat is off (DEMO-06, CHAT-13), so its ask buttons are not drawn. The Chat picture stops above the demo's note that its chat is off. _(#95)_
 
 - **SITE-10** Near the top, after the hero and before any tab's section, a "Does it work for me?"
   section holds a table whose columns are Game, Version, Linux and Windows. It lists every game

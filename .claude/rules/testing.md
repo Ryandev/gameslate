@@ -45,15 +45,21 @@ Before writing code, decide how it will be tested. If a function is hard to test
   that the plugin's own check never runs. `yarn release-plugins` builds and runs the demo
   between pinning and committing; by hand, pin, then `yarn build && yarn ui:demo`, then commit.
   The pre-commit hook refuses a staged `plugins.lock.json` the demo hasn't passed on
-  (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A failing
+  (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A merge that only
+  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22). A failing
   demo after a pin is fixed in the same change as the pin. Why: on 2026-12-17
   shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
+  **A plugin change to what a page lists is demoed before its tag too**: `GAMESLATE_LOCAL_PLUGINS=<its
+  dist/<id>> sh -c 'yarn build && yarn ui:demo'` (on the laptop: a demo over local builds never goes
+  to the PC). Why: Zelda 0.8.30 was released, then the demo on its
+  pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
+  saves, which have it (2026-12-26).
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**
   `yarn release-plugins` refuses to start (and to pin) while `plugins.lock.json`, a
-  `tests/fixtures/plugin-manifests/` file `packages/daemon/src/install/known-plugins.json` or `README.md` (its games table names each version) has
-  uncommitted changes, and the hook refuses a staged lock whose pins' manifest copies, or whose
+  `tests/fixtures/plugin-manifests/` file or `packages/daemon/src/install/known-plugins.json` has
+  uncommitted changes (the README names no version, so a pin never touches it), and the hook refuses a staged lock whose pins' manifest copies, or whose
   index (`node tools/known-plugins-index.mjs` makes it), aren't staged with it; when another agent is pinning in the
   checkout, release from a worktree of your own. Why: on 2026-12-18 two agents pinned in the main
   checkout at once, and `4ea88139` took the other's three pins in the whole lock but not their
@@ -74,6 +80,10 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
+- A core UI change is looked at on a real game's data too, on a phone and an iPad: the area name lay
+  over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
+  One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on
+  Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
 - A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
   `tests/ui-baselines/`, and commit the images with the change.
 
@@ -153,11 +163,18 @@ see if the code were wrong.
 
 - **Failed reads abort.** Block each address a decode reads, one at a time, and check every
   failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
-  assert the list is empty and that it read the address under test).
+  assert the list is empty and that it read the address under test; Zelda's `failReadsInTurn` also
+  checks the next sample is whole).
 - **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
   battle unit), give them different values, so the test tells which was read.
 - **Not null first.** A row asserting a field is `undefined` first asserts the state isn't
   `null`: `null?.flags.x` is `undefined` too.
+- **A rule that changes what Next shows runs over every released walkthrough first,** step by step.
+  Two made-up steps passed one that would have hidden 19 ordinary directions and no twist (#636,
+  2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
+  and one floor of 73 changed (2026-12-26).
+- **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
+  clock (#637, 2026-12-26).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
@@ -181,8 +198,8 @@ Why: on 2026-12-16 `602cbf8` added `deploy/windows/README-tester.txt` (`tracked-
 `c6cbe34` added tests naming a home folder (`machine-paths`); both passed `check-and-commit` and
 failed on CI. New files rather than `GAMESLATE_COMMIT_PATHS` alone, so a plain `yarn check` sees
 them too (`spec-trace` already did). The cost: another agent's new file in a shared tree can fail
-your check; commit from a worktree then (`unattended-work.md`). `lint:caps` still lints only the
-tracked files and the commit's paths, as it says.
+your check; commit from a worktree then (`unattended-work.md`). `lint:caps` lints new files
+too.
 
 ## Time under load
 
@@ -198,8 +215,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   (`inspectPlugin`, `AssetSandbox`) passes it a clock that doesn't move (`now: () => 0`), every
   such call in the file. Why: on 2026-12-18, with the template's live test moved to one, its
   asset test still failed 1 run in 4 at a 50x slowed guest clock ("loading: interrupted").
-- vitest's timeout (30 s in the core, `testTimeout` and `hookTimeout` in `vitest.config.ts`; 5 s in a plugin repo
-  that sets none; or what the test names) holds a synchronous test too: one that finishes late
+- **One pass doesn't prove an intermittent failure gone.** Make it happen first (slow the page, step
+  the clock) and see the fix stop it; else keep the ticket open until several runs pass where it
+  failed. Why: a demo check failed again twice after a fix that had passed (2026-12-24, core #373).
+- vitest's timeout (30 s, `testTimeout` and `hookTimeout` in `vitest.config.ts`, or what the test names) holds a synchronous test too: one that finishes late
   fails. Why 30 s: on 2026-12-23 six ordinary tests that spawn a tool or walk the disk hit the
   5 s default in three loaded full checks, a different one or three each time, and stopped two
   deploys (#248); naming a timeout per test only moved the failure to the next one. A slow synchronous test (a sandbox filling its heap, a search over a whole
@@ -252,6 +271,34 @@ Aim for 60% on new code. `yarn test:coverage` reports it. Floors are set per pac
 are migrated, and only rise.
 
 ## Asking someone to check the live app
+
+**The lead looks first, as a player.** Before the maintainer is asked to test a game, a fresh agent
+that knows nothing of the work gets pictures of its real screens (a phone and an iPad, on the
+player's own maps, every tab, the Map with a fight, a boss and a floor change on it) and answers,
+with no code, spec or README to explain them:
+
+- What is each thing, at a glance? A boss that looks like a chest fails, though its pin exists.
+- What does each thing do when tapped? One that opens nothing, beside one that does, fails.
+- What would I ask next, and does the screen answer it ("how do I get to that floor")? Is the place
+  Missions sends me to on the Map, by name, on the phone too?
+- Is any number wrong on something untouched (an enemy never hit, a count never started)?
+- Did anyone ask for this? What nobody asked for is off, or isn't there.
+
+Take the pictures at about six points from the first minutes to the last fight: at two points nobody saw
+that the Map hides where Next is (#635, 2026-12-25).
+
+One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
+picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save
+put together by hand sets the items as well as the totals, or its screens contradict each other, and the
+judge is told which save it is. The pictures come from the branch about to be released.
+
+Its findings are fixed or ticketed first, and what the maintainer is asked to check is only what a
+picture can't show. In the games being launched, a gap a README admits is a finding, not an excuse.
+What the maintainer still finds is a miss of this pass: add the question that would have caught it,
+in place of one that catches nothing. Why: on 2026-12-25 one evening's test of Majora's Mask and
+Castlevania found six such faults, every one visible on the screen, after all checks had passed. The
+first pass, that night, took two minutes a game to judge, and both judges put the same fault at or near the
+top: an enemy's card that never says how to beat it.
 
 Name only what you've found in `packages/web/src`, with the file, and say how to make it show
 (the state it needs). On 2026-11-29 a "check the magic bar's percentage" went to the maintainer for a bar

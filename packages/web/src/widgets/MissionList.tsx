@@ -1,4 +1,6 @@
 import { FactLines } from './FactLines.js';
+import { AskGuideButton } from './AskGuideButton.js';
+import { MissionSteps, missionProgress } from './MissionSteps.js';
 import { DoneMark, UnknownMark } from './GuideBits.js';
 import type {
     CatalogueMission,
@@ -11,7 +13,6 @@ import type {
 import {
     evaluate,
     findMissionWhere,
-    getMissionProgress,
     getMissionReach,
     getMissionStatus,
     isMissionAvailable,
@@ -71,7 +72,9 @@ function MissionRow({
     onAsk: AskGuide;
 }) {
     const status = getMissionStatus(mission, state, ctx);
-    const progress = getMissionProgress(mission, state);
+    /* MISSIONS-40: listed steps are counted where the mission has no counter of its own */
+    const stepStates = mission.steps?.map(step => evaluate(step.done, state, ctx));
+    const progress = missionProgress(mission, stepStates, state);
     /* the count is the game's own (a hacked 53/10); only the bar stops at full */
     const pct = progress
         ? Math.min(100, Math.round((progress.current / progress.target) * 100))
@@ -89,13 +92,7 @@ function MissionRow({
             <div className="goal-item-right">
                 <StatusTag status={status} />
                 {status !== 'done' && mission.ask && (
-                    <button
-                        type="button"
-                        className="bomber-ask-btn"
-                        onClick={() => onAsk(mission.ask ?? mission.title)}
-                    >
-                        Ask Guide
-                    </button>
+                    <AskGuideButton onAsk={() => onAsk(mission.ask ?? mission.title)} />
                 )}
             </div>
             <MissionFacts mission={mission} />
@@ -104,17 +101,8 @@ function MissionRow({
                     <div className="goal-prog-fill" style={{ width: `${pct}%` }} />
                 </div>
             )}
-            {mission.steps && status !== 'done' && (
-                <ol className="mission-steps">
-                    {mission.steps.map(step => (
-                        <li
-                            key={step.id}
-                            className={evaluate(step.done, state, ctx) === 'met' ? 'is-done' : ''}
-                        >
-                            {step.label}
-                        </li>
-                    ))}
-                </ol>
+            {mission.steps && stepStates && status !== 'done' && (
+                <MissionSteps steps={mission.steps} done={stepStates} />
             )}
         </div>
     );
@@ -159,14 +147,26 @@ function missionView(
     return { view, found };
 }
 
+/** Whether a mission's `when` reads unmet: it is not on the page at all, so nothing hints at it
+ * (MISSIONS-41). One an availableWhen locks is not this: it is hinted at, as kept back. */
+export function hiddenByWhen(
+    m: CatalogueMission,
+    state: Parameters<typeof evaluate>[1],
+    ctx: Parameters<typeof evaluate>[2],
+): boolean {
+    return m.when !== undefined && evaluate(m.when, state, ctx) === 'unmet';
+}
+
 /**
  * What a section shows: its listed quests' statuses (its count, MISSIONS-19), the rows left
  * showing, a "?" for each the level masks, and how many it keeps back (MISSIONS-21, SPOILERS-10):
  * a listed quest left out at level 1, and one locked by its open rule. Locked quests are counted
  * only at level 1.
  */
-function sectionView(list: CatalogueMission[], props: MissionListProps, scope: SpoilerScope) {
+function sectionView(all: CatalogueMission[], props: MissionListProps, scope: SpoilerScope) {
     const { state, ctx, hideDone } = props;
+    /* MISSIONS-41: a mission its `when` hides is no part of the section, nor of what it keeps back */
+    const list = all.filter(m => !hiddenByWhen(m, state, ctx));
     const listed = list
         .filter(m => isMissionAvailable(m, state, ctx))
         .map(mission => ({
@@ -283,13 +283,7 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
                     {TIMELINE_PILL_TEXT[e.status] ?? e.status}
                 </span>
                 {e.ask && e.status !== 'done' && (
-                    <button
-                        type="button"
-                        className="bomber-ask-btn"
-                        onClick={() => onAsk(e.ask ?? e.title)}
-                    >
-                        Ask Guide
-                    </button>
+                    <AskGuideButton onAsk={() => onAsk(e.ask ?? e.title)} />
                 )}
             </div>
             {hasFacts && (

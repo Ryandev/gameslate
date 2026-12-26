@@ -4,6 +4,7 @@ import { cellViewFor, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { useHeights } from '../hooks/useHeights.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { baseMapKind } from './base-map-kind.js';
+import { hybridLinesOn, meshLifted } from './map-mode.js';
 import { loadMeshAndAtlas } from './mesh-gl.js';
 import {
     groundShading,
@@ -13,6 +14,7 @@ import {
     stableCells,
 } from './height-shade.js';
 import type { MapPartProps } from './MapPanelParts.js';
+import type { BaseMapProps } from './MapLayers.js';
 
 const log = debug('gameslate:map');
 
@@ -85,7 +87,29 @@ export function useBaseMap(
     const reference = shadingReference({ playerY: p.yCoord, onPlayerFloor, floorHeight });
     return {
         kind,
+        hybridLines: hybridLinesOn(v.base.mode, v.isTiltedOrRotated),
+        lifted: meshLifted(v.base),
         cellView,
         shading: groundShading(v.vectorFloorplan, heights, reference, shown),
+    };
+}
+
+/** What the base map draws for the shown floor: `useBaseMap`'s answer and the view's own. */
+export function baseMapProps(
+    p: MapPartProps['p'],
+    v: MapPartProps['v'],
+    shown: ReturnType<typeof useBaseMap>,
+): BaseMapProps {
+    return {
+        ...shown,
+        view: v.view3d,
+        gameId: p.gameId,
+        assetRev: p.localAssetsRev ?? '',
+        imageExt: p.localImageExt,
+        tilted: v.isTiltedOrRotated,
+        renderedUrl: v.base.renderedMapUrl,
+        rawSvgUrl: v.base.rawSvgUrl,
+        plan: v.vectorFloorplan,
+        onCenterYLoaded: v.setMeshCenterY,
     };
 }

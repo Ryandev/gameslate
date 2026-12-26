@@ -118,6 +118,38 @@ describe('missions', () => {
         ).toBe(false);
     });
 
+    /* flag w: an unmet when leaves the mission out, met or unknown keeps it (MISSIONS-41) */
+    it.each([
+        ['unmet', { w: false }, false],
+        ['met', { w: true }, true],
+        ['unknown', {}, true],
+    ])('MISSIONS-41: a when that is %s', (_name, flags, shown) => {
+        const m: CatalogueMission = {
+            id: 'm',
+            title: 'M',
+            group: 'main',
+            done: { flag: 'd' },
+            when: { flag: 'w' },
+        };
+        const s = { ...base, flags };
+        expect(isMissionAvailable(m, s, createEvaluationContext(catalogue, s))).toBe(shown);
+    });
+
+    it('MISSIONS-41: a met when is no sign the mission is reached', () => {
+        const m: CatalogueMission = {
+            id: 'm',
+            title: 'M',
+            group: 'main',
+            done: { flag: 'd' },
+            when: { flag: 'w' },
+            steps: [{ id: 's', label: 'S', done: { flag: 's' } }],
+        };
+        const s = { ...base, flags: { d: false, w: true, s: false } };
+        expect(getMissionReach(m, s, createEvaluationContext(catalogue, s))).toBe('ahead');
+        const noSign: CatalogueMission = { ...m, steps: [] };
+        expect(getMissionReach(noSign, s, createEvaluationContext(catalogue, s))).toBe('unknown');
+    });
+
     it('treats a mission dependency cycle as unknown instead of recursing forever', () => {
         expect(getMissionStatus(mission('loop_a'), base, ctx)).toBe('unknown');
     });
@@ -373,7 +405,12 @@ describe('durations', () => {
         /* ITEMS-40: a hacked clock below zero, as the game holds it */
         [-1000, `-0'01"000`],
         [-83_456, `-1'23"456`],
-    ])('shows %i ms as %s', (ms, text) => {
+        /* ITEMS-78: an hour or more reads in hours */
+        [3_599_999, `59'59"999`],
+        [3_600_000, '1h 00m 00s'],
+        [26_943_200, '7h 29m 03s'],
+        [-7_200_000, '-2h 00m 00s'],
+    ])('ITEMS-78: shows %i ms as %s', (ms, text) => {
         expect(formatDuration(ms)).toBe(text);
     });
 

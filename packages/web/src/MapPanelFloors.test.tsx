@@ -25,7 +25,7 @@ function namedFloors(place?: string): LocationMapConfig {
         hysteresisMs: 0,
         layers: [
             { ...layer, id: 'f1', name: named(1), yRange: [-5, 5] },
-            { ...layer, id: 'f2', name: named(2), yRange: [5, 15] },
+            { ...layer, id: 'f2', name: named(2), yRange: [5, 55] },
         ],
     };
 }
@@ -46,12 +46,13 @@ const floorGraph = (y: number, ...extra: NavLink[]): NavGraph => ({
     areas: [room(0, y), room(50, y)],
     links: [walk(0, 1), walk(1, 0), ...extra],
 });
+/* the upper floor stands 50 units up: a step under 25 is a door sill (MAP-383) */
 const GRAPHS: Record<string, NavGraph> = {
     f1: floorGraph(0, { ...walk(1, 1), a: [90, 40], b: [90, 60], toLayer: 'f2', dest: [70, 50] }),
-    f2: floorGraph(10, { ...walk(1, 1), a: [70, 40], b: [70, 60], toLayer: 'f1', dest: [90, 50] }),
+    f2: floorGraph(50, { ...walk(1, 1), a: [70, 40], b: [70, 60], toLayer: 'f1', dest: [90, 50] }),
 };
 /* graphs from before floors could be joined: each floor alone */
-const UNJOINED: Record<string, NavGraph> = { f1: floorGraph(0), f2: floorGraph(10) };
+const UNJOINED: Record<string, NavGraph> = { f1: floorGraph(0), f2: floorGraph(50) };
 
 /* by floor id: a graph (or any JSON), a response, 'offline', or nothing (404) */
 type Serve = Record<string, unknown>;
@@ -89,7 +90,7 @@ async function routeUpstairs({ named = true, place }: { named?: boolean; place?:
     });
     const r = render(<MapPanel {...base} />);
     await settle();
-    const waypoint = { world: [20, 10, 50] as [number, number, number] };
+    const waypoint = { world: [20, 50, 50] as [number, number, number] };
     const trail: MapTrail = {
         label: 'Boss',
         waypoints: [named ? { ...waypoint, layerId: 'f2' } : waypoint],
@@ -177,7 +178,7 @@ describe('MapPanel routing across floors', () => {
         const r = await routeUpstairs();
         r.click(r.button('Up to Floor 2'));
         await settle();
-        await r.moveTo({ x: 30, y: 10, z: 50, headingDeg: 0 });
+        await r.moveTo({ x: 30, y: 50, z: 50, headingDeg: 0 });
         expect(shownFloor(r)).toBe('Floor 2');
         await r.moveTo(ON_FLOOR_1);
         expect(shownFloor(r)).toBe('Floor 1');
@@ -233,8 +234,8 @@ describe('MapPanel floor dropdown', () => {
         expect(select.value).toBe('f2');
         choose('f1');
         /* the player climbs: the map goes with them, as it does before any choice */
-        positionRef.current = { x: 20, y: 10, z: 50, headingDeg: 0 };
-        r.rerender(<MapPanel {...base} yCoord={10} />);
+        positionRef.current = { x: 20, y: 50, z: 50, headingDeg: 0 };
+        r.rerender(<MapPanel {...base} yCoord={50} />);
         await settle();
         expect(select.value).toBe('f2');
     });
@@ -248,12 +249,12 @@ describe("MapPanel when walk data can't be used", () => {
     it.each([
         [
             "a link to a floor that isn't there",
-            { f2: floorGraph(10, { ...walk(1, 1), toLayer: 'cellar' }) },
+            { f2: floorGraph(50, { ...walk(1, 1), toLayer: 'cellar' }) },
             "the walk data for Floor 2 leads to a floor that isn't there",
         ],
         [
             "a link to a room that isn't there",
-            { f2: floorGraph(10, { ...walk(1, 7), toLayer: 'f1' }) },
+            { f2: floorGraph(50, { ...walk(1, 7), toLayer: 'f1' }) },
             "the walk data for Floor 2 leads to a room that isn't there",
         ],
         ['a missing file (404)', { f2: undefined }, 'the walk data for Floor 2 is missing'],

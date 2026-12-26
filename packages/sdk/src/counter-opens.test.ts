@@ -68,6 +68,9 @@ describe('progressCountProblems (ITEMS-42, design rule 12)', () => {
         ],
         ['an amount', { id: 'c', label: 'C', max: 10, amount: true }, 0],
         ['a vital', { id: 'c', label: 'C', max: 10, role: 'health' }, 0],
+        ['a magic bar', { id: 'c', label: 'C', max: 10, role: 'magic' }, 0],
+        ['an armour bar', { id: 'c', label: 'C', max: 10, role: 'armor' }, 0],
+        ['keys (ITEMS-80)', { id: 'c', label: 'C', max: 10, role: 'keys' }, 1],
         ['a time', { id: 'c', label: 'C', max: 10, format: 'duration' }, 0],
         ['a count with no whole', { id: 'c', label: 'C' }, 0],
     ] as const)('%s: %i problems', (_, counter, n) => {
@@ -110,5 +113,20 @@ describe('checkCatalogue on opens (ITEMS-41)', () => {
             [{ ...set('rooms'), entries: [{ id: 'a', name: 'A', when: { has: 'nope' } }] }],
         );
         expect(checkCatalogue(cat)).toEqual(['collectibles rooms/a.when: unknown item "nope"']);
+    });
+});
+
+describe('checkCatalogue on a row that opens a list (ITEMS-85)', () => {
+    const rowOpening = (checklist: string): CollectibleSet => ({
+        ...set('hearts'),
+        entries: [{ id: 'thirteen', name: 'Thirteen from Pieces', opens: { checklist } }],
+    });
+
+    it.each([
+        ['a set that exists', 'pieces', []],
+        ['no set', 'nope', ['collectibles hearts/thirteen.opens: unknown checklist "nope"']],
+    ] as const)('a row opening %s', (_, target, expected) => {
+        const cat = catalogue([{ id: 'x', label: 'X' }], [rowOpening(target), set('pieces')]);
+        expect(checkCatalogue(cat)).toEqual(expected);
     });
 });

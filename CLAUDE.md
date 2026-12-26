@@ -24,7 +24,7 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Live UI check (PC on) | `node tools/ui-check.mjs` |
 | Build | `yarn build` |
 | Use unreleased plugin builds (ui:demo, deploy) | set `GAMESLATE_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |
-| Publish the sdk (bump `packages/sdk/package.json` first) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it). The registry can take 20 minutes or more to list a new version: a second publish then fails "Cannot publish over previously staged version" (409), which means it's already there, not that it waits for an approval; check `curl -s https://registry.npmjs.org/@gameslate%2fsdk/<version>` (2026-12-17: 0.8.0 was sent to the maintainer as needing approval when it was only slow) |
+| Publish the sdk (first bump `packages/sdk/package.json` and its copy, `SDK_VERSION` in `packages/sdk/src/plugin-package/min-sdk.ts`) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it). The registry can take 20 minutes or more to list a new version: a second publish then fails "Cannot publish over previously staged version" (409), which means it's already there, not that it waits for an approval; check `curl -s https://registry.npmjs.org/@gameslate%2fsdk/<version>` (2026-12-17: 0.8.0 was sent to the maintainer as needing approval when it was only slow) |
 | Release plugin repos and pin them (patch bump, check, tag, push, wait for the release run, pin, build and `ui:demo` on the pins, commit the pins; no push of the core, no deploy) | `yarn release-plugins --summary "<pin note>" --trailer "<co-author line>" <id>="<release note>"...` |
 | Pin released plugins | `node tools/pin-plugin.mjs <id>@<version>...` (one call for all; never a shell loop), then `yarn build && yarn ui:demo` before committing: the hook refuses pins the demo hasn't passed on |
 | The Windows tester's zip (after `yarn build`; unsigned, no updater: #37) | `yarn package:windows` → `release/GameSlate-<version>-windows.zip` and its `.sha256` (send the sha256 apart from the zip) |
@@ -54,6 +54,14 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   `yarn plugins:claude --write`) or into `gameslate drive` /
   `gameslate-plugin`, in the same change. A build-skill lesson goes in the side file it belongs to
   (`SKILL.md` lists them). Brief agents to do the same (`game-packs.md`).
+- **Get better without being asked.** Nobody should have to ask "what did we learn?". Every agent's
+  brief asks for its lessons, and every hand-back gives them: what went wrong or took long, and what
+  would have stopped it. The lead puts them in before that work's release, as a test first, then a
+  rule or skill line, and the release commit names where they went (`Lessons: tests.md`, or
+  `Lessons: none, <why>`). Before a brief, read the lessons for that kind of work and give the ones
+  that apply. A fault seen a second time means its lesson failed: replace it with a check. Lessons
+  replace old lines rather than pile up. Why (the maintainer, 2026-12-25): "I dont want to have to
+  keep nudging you"; that day's lessons were waiting for a batch the next day until they asked.
 - **`PRINCIPLES.md` is the promise to players.** A change that breaks one is refused and raised with the maintainer, never worked around; a game's memory, files and saves are never written to in anything a player runs (`.claude/rules/principles.md`).
 - No `any`, no type assertions (`as`) outside tests. Validate untrusted input once, at the
   boundary, with zod.
