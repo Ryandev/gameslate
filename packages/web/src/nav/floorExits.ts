@@ -1,4 +1,4 @@
-import type { NavLink } from '@gameslate/sdk';
+import { cellWithheld, type CellView, type NavLink } from '@gameslate/sdk';
 import type { FloorChange, NavMap, RoutePoint } from './navMap.js';
 
 /*
@@ -7,18 +7,26 @@ import type { FloorChange, NavMap, RoutePoint } from './navMap.js';
  * already marks.
  */
 
-/** Ways to one floor this close (in metres, times the game's units per metre) are one tag. */
-export const EXIT_MERGE_METRES = 4;
+/** A tag's box on the screen, in pixels: ways whose tags would overlap there are one tag. */
+export const TAG_BOX = { width: 64, height: 26 } as const;
+
+/** Where a world point is on the screen now, in pixels: it moves with the zoom (MAP-313). */
+export type ToScreen = (at: RoutePoint) => readonly [number, number];
+
+/** Whether tags drawn at these two ways would overlap on the screen (touching edges don't). */
+const overlap = (toScreen: ToScreen, a: RoutePoint, b: RoutePoint): boolean => {
+    const [pa, pb] = [toScreen(a), toScreen(b)];
+    return Math.abs(pa[0] - pb[0]) < TAG_BOX.width && Math.abs(pa[1] - pb[1]) < TAG_BOX.height;
+};
 
 /** A floor change as the Map marks it: a drop is its own kind of way down. */
 export interface FloorExit extends Omit<FloorChange, 'direction'> {
     direction: FloorChange['direction'] | 'drop';
+    /** where each way merged into this tag is (absent: the tag's own place) */
+    members?: readonly RoutePoint[];
+    /** the map cell its link names (MAP-340); absent: it names none */
+    cell?: string;
 }
-
-/* A game that gives no units per metre has no distance to merge by: only ways at one spot join. */
-const reachOf = (unitsPerMeter: number | undefined) => EXIT_MERGE_METRES * (unitsPerMeter ?? 0);
-
-const distance = (a: RoutePoint, b: RoutePoint) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 const mean = (points: readonly RoutePoint[]): RoutePoint => {
     const average = (k: 0 | 1 | 2) => points.reduce((s, p) => s + p[k], 0) / points.length;
@@ -34,14 +42,11 @@ interface Group {
     members: FloorExit[];
 }
 
-/** Ways within `EXIT_MERGE_METRES` of one another, one chaining to the next, become one at their middle. */
-export function mergeExits(
-    exits: readonly FloorExit[],
-    unitsPerMeter: number | undefined,
-): FloorExit[] {
-    const reach = reachOf(unitsPerMeter);
+/** Ways whose tags would overlap on the screen, one chaining to the next, become one at their
+ * middle: the same floor, kind and need only. */
+export function mergeExits(exits: readonly FloorExit[], toScreen: ToScreen): FloorExit[] {
     const joins = (g: Group, e: FloorExit) =>
-        kindOf(g.first) === kindOf(e) && g.members.some(m => distance(m.at, e.at) <= reach);
+        kindOf(g.first) === kindOf(e) && g.members.some(m => overlap(toScreen, m.at, e.at));
     const earlier = (a: FloorExit, b: FloorExit) => (exits.indexOf(a) <= exits.indexOf(b) ? a : b);
     let groups: Group[] = [];
     for (const e of exits) {
@@ -56,22 +61,67 @@ export function mergeExits(
             ...g.first,
             at: mean(g.members.map(m => m.at)),
             arrive: mean(g.members.map(m => m.arrive)),
+            members: g.members.map(m => m.at),
         }));
 }
 
-/** Those the route's own tag (MAP-13) doesn't already mark: none to the same floor within reach. */
+/** Those the route's own tag (MAP-13) doesn't already mark: none of the ways it stands for (a
+ * chain's end hole, not only its middle) is to the same floor under its tag. */
 export function unmarkedByRoute(
     exits: readonly FloorExit[],
     routeChanges: readonly FloorChange[],
-    unitsPerMeter: number | undefined,
+    toScreen: ToScreen,
 ): FloorExit[] {
-    const reach = reachOf(unitsPerMeter);
     return exits.filter(
         e =>
             !routeChanges.some(
-                c => c.from === e.from && c.to === e.to && distance(c.at, e.at) <= reach,
+                c =>
+                    c.from === e.from &&
+                    c.to === e.to &&
+                    (e.members ?? [e.at]).some(at => overlap(toScreen, c.at, at)),
             ),
     );
+}
+
+/** Two areas' floor heights this close are one (MAP-383), in the Zelda games' world units: measured
+ * on all 192 ways between floors in both games' built maps, doors with a sill of 10 to 20 units are
+ * level to a player, and the smallest real stair is 29 (Gerudo Training Ground), so 25 separates
+ * them. Another game whose floors stand closer than that needs the number from its pack, not this
+ * one (a metre-scale game would lose a real step's arrow). */
+export const DOOR_LEVEL_TOLERANCE = 25;
+
+/** A floor's height range, as the map's layers give it (`yRange`). */
+type Floor = { id: string; yRange?: readonly [number, number] | undefined };
+
+const contains = (a: readonly [number, number], b: readonly [number, number]) =>
+    a[0] <= b[0] && a[1] >= b[1];
+
+/**
+ * Which way a way goes (MAP-351), read from the floors' own heights and never from the order the
+ * pack lists them in: a pack may list a dungeon highest floor first or lowest first. A floor whose
+ * range lies wholly above the other's (both ends higher) is up; where one range lies inside the
+ * other (or they are equal, or one is not given) the stair's own direction, from the heights at it,
+ * stands, and a level one has no arrow. A drop stays a drop.
+ */
+export function directionByHeights<
+    T extends {
+        from: string;
+        to: string;
+        direction: string;
+        at?: RoutePoint;
+        arrive?: RoutePoint;
+    },
+>(way: T, floors: readonly Floor[]): T {
+    if (way.direction === 'drop') return way;
+    /* MAP-383: the two areas' floor heights (what the nav data gives for each side, not a height at
+     * the door) beat the floors' ranges; MAP-384: none given, none made up */
+    if (way.at && way.arrive && Math.abs(way.arrive[1] - way.at[1]) <= DOOR_LEVEL_TOLERANCE) {
+        return { ...way, direction: 'level' };
+    }
+    const [from, to] = [floors.find(f => f.id === way.from), floors.find(f => f.id === way.to)];
+    const [a, b] = [from?.yRange, to?.yRange];
+    if (!a || !b || contains(a, b) || contains(b, a)) return way;
+    return { ...way, direction: b[0] > a[0] ? 'up' : 'down' };
 }
 
 /** What the tags on the shown floor are: the ways the level lets the player see, merged. */
@@ -81,23 +131,40 @@ export function floorExitsToMark(p: {
     canPass: (l: NavLink) => boolean;
     /** the floors the level lists (SPOILERS-36): a way to another is not marked */
     drawn: readonly string[];
-    unitsPerMeter: number | undefined;
+    /** the map's floors, for their height ranges (MAP-351) */
+    layers: readonly Floor[];
+    /** where a point is on the screen at this zoom (MAP-313) */
+    toScreen: ToScreen;
     routeChanges: readonly FloorChange[];
+    /** what the level draws of the shown floor's cells (MAP-99); none: every cell */
+    cellView?: CellView;
+    /** the shown floor holds rooms back, for a link that names no cell (MAP-350) */
+    cellsHeld?: boolean;
 }): FloorExit[] {
     if (!p.nav) return [];
-    const listed = p.nav.exits(p.layerId, p.canPass).filter(e => p.drawn.includes(e.to));
-    return unmarkedByRoute(mergeExits(listed, p.unitsPerMeter), p.routeChanges, p.unitsPerMeter);
+    /* MAP-370: a link's own cell is the rule; the floor as a whole only where it names none */
+    const held = (e: FloorExit) =>
+        e.cell === undefined ? p.cellsHeld === true : cellWithheld(p.cellView, e.cell);
+    const listed = p.nav
+        .exits(p.layerId, p.canPass)
+        .filter(e => p.drawn.includes(e.to) && !held(e))
+        .map(e => directionByHeights(e, p.layers));
+    return unmarkedByRoute(mergeExits(listed, p.toScreen), p.routeChanges, p.toScreen);
 }
 
 const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
+
+/** The arrow a way's direction gives (MAP-351), or none for a level way. */
+export const arrowOf = (direction: keyof typeof ARROW): string => ARROW[direction];
 const SPOKEN = { up: 'Up to', down: 'Down to', drop: 'Drop to', level: 'To' } as const;
 
-/** A tag's words: its arrow, its text ("To 1F · needs a small key") and the same read out in full. */
+/** A tag's words (MAP-352): its arrow and "To 1F", and the same read out ("Up to 1F"), and whether
+ * the way is locked, which is drawn as a lock and never said: no reason is in a tag's words. */
 export function floorExitLabel(e: FloorExit, toName: string) {
-    const needs = e.needs ? ` · needs ${e.needs}` : '';
     return {
         arrow: ARROW[e.direction],
-        text: `To ${toName}${needs}`,
-        spoken: `${SPOKEN[e.direction]} ${toName}${needs}`,
+        text: `To ${toName}`,
+        locked: e.needs !== null,
+        spoken: `${SPOKEN[e.direction]} ${toName}`,
     };
 }

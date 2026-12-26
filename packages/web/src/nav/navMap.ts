@@ -282,7 +282,9 @@ export class NavMap {
             .filter(l => this.areas[l.from]?.layer === layer && l.toLayer !== layer)
             .map((l): FloorExit => {
                 const change = this.floorChange(l, layer, canPass);
-                return l.link.kind === 'drop' ? { ...change, direction: 'drop' } : change;
+                const way: FloorExit =
+                    l.link.kind === 'drop' ? { ...change, direction: 'drop' } : change;
+                return l.link.cell === undefined ? way : { ...way, cell: l.link.cell };
             });
     }
 

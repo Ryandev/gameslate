@@ -45,6 +45,7 @@ export interface RunnerLayout {
     pids: string;
     pid(runId: string): string;
     cancelled(runId: string): string;
+    lease(runId: string): string;
     log(runId: string): string;
     logs: string;
     headless: string;
@@ -55,6 +56,7 @@ export interface RunnerLayout {
     runsPresets: string;
     runPresets(runId: string): string;
     shots(runId: string): string;
+    hangs(repo: string): string;
 }
 export function runnerLayout(root: string): RunnerLayout;
 export function prepareMirror(layout: RunnerLayout, repo: string): void;
@@ -95,6 +97,7 @@ export function resultRecord(
         }[];
         demo?: string;
         shots?: number;
+        ended?: string;
     },
 ): string;
 export function demoOnce(

@@ -43,4 +43,23 @@ describe('MAP-80: a game seen', () => {
         daemon.ingestGameState('g', 2, ['location'], state('there'));
         expect(seen()).toEqual(['g']);
     });
+
+    it('MAP-332: tells the control of each place entered after the first, not of the first or of a repeat', () => {
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-seen-'));
+        const daemon = new GameSlateDaemon({
+            port: 0,
+            webDistDir: tmp,
+            configDir: tmp,
+            ipcSocketPath: null,
+            network: { saved: false, fixed: false },
+        });
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
+        const entered = vi.spyOn(control, 'placeEntered');
+        daemon.setPluginControl(control);
+        daemon.ingestGameState('g', 2, ['location'], state('here'));
+        daemon.ingestGameState('g', 2, ['location'], state('here'));
+        expect(entered).not.toHaveBeenCalled();
+        daemon.ingestGameState('g', 2, ['location'], state('there'));
+        expect(entered.mock.calls).toEqual([['g', 'there']]);
+    });
 });

@@ -44,7 +44,7 @@ export interface SpotPopoverProps extends Pick<
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
     gameState: GameState | null;
     /** the live enemies the card's bar follows (MAP-303); absent with "Health bars" off */
-    enemyBars?: { layers: readonly MapLayer[] };
+    enemyBars?: { layers: readonly MapLayer[]; givesHealth: boolean };
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     /** the pack's pin categories: one may name what the game's own tick is called (MAP-48) */
@@ -58,7 +58,7 @@ export interface SpotPopoverProps extends Pick<
     /** the pin's context is held back (SPOILERS-24): its own Reveal, and what follows it */
     heldContext?: { revealKey: string; onRevealed: () => void } | null;
     /** what the game's data says of the actor this pin is (MAP-20), by its actor key */
-    actor?: { key: string; facts: ActorFacts; picture: string | null } | null;
+    actors?: readonly { key: string; facts: ActorFacts; picture: string | null }[];
 }
 
 function spotPin(p: SpotPopoverProps) {
@@ -185,6 +185,12 @@ function PinLinks(props: SpotPopoverProps) {
     );
 }
 
+/** Whether the card's pin is done, by the game's tick or the player's own (MAP-62). */
+const doneNow = (p: SpotPopoverProps) => {
+    const lm = p.spotCard.payload.landmark;
+    return lm ? getLandmarkDoneState(lm, p.gameState, p.manualDoneForGame, p.pinRules).done : false;
+};
+
 /** Hint text (and the guided step), or the AI reply once asked. */
 function SpotBody(props: SpotPopoverProps) {
     const { spotCard } = props;
@@ -192,7 +198,12 @@ function SpotBody(props: SpotPopoverProps) {
         <div className="spot-body">
             {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
             {!spotCard.aiReply && (
-                <EnemyCardBar spot={spotCard} gameState={props.gameState} bars={props.enemyBars} />
+                <EnemyCardBar
+                    spot={spotCard}
+                    gameState={props.gameState}
+                    bars={props.enemyBars}
+                    done={doneNow(props)}
+                />
             )}
             {!spotCard.aiReply && props.heldContext && (
                 <div
@@ -207,14 +218,16 @@ function SpotBody(props: SpotPopoverProps) {
                     />
                 </div>
             )}
-            {!spotCard.aiReply && props.actor && (
-                <ActorFactsCard
-                    actor={props.actor.key}
-                    facts={props.actor.facts}
-                    picture={props.actor.picture}
-                    state={props.gameState}
-                />
-            )}
+            {!spotCard.aiReply &&
+                props.actors?.map(a => (
+                    <ActorFactsCard
+                        key={a.key}
+                        actor={a.key}
+                        facts={a.facts}
+                        picture={a.picture}
+                        state={props.gameState}
+                    />
+                ))}
             {!spotCard.aiReply && <PinLinks {...props} />}
             {spotCard.step2Open && spotCard.payload.tier2 && !spotCard.aiReply && (
                 <p className="spot-hint-copy step2">{spotCard.payload.tier2}</p>
@@ -356,9 +369,6 @@ function SpotActions(props: SpotPopoverProps) {
                 onClick={() => void askAiAboutSpot(props)}
             >
                 {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
-            </button>
-            <button type="button" className="spot-action-btn" onClick={() => setSpotCard(null)}>
-                Dismiss
             </button>
         </div>
     );

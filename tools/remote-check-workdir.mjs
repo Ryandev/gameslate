@@ -12,6 +12,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+/** The folders a run writes into, owner-only, made once when it starts. */
+export function makeRunnerFolders(layout) {
+    const folders = [layout.results, layout.logs, layout.runs, layout.homes, layout.tmps];
+    for (const dir of [...folders, layout.sockets, layout.runsPresets, layout.pids])
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+}
+
 /* caches kept per repo, newest first: a lockfile change makes a new one */
 export const KEEP_CACHES = 3;
 export const RUN_REF = runId => `refs/gameslate-runs/${runId}`;
@@ -281,4 +288,19 @@ export function removeWorkdir(layout, args, env = process.env) {
         git(mirror, ['update-ref', LAST_BASE_REF, args.base], env);
     if (findObject(mirror, RUN_REF(args.runId), env) !== undefined)
         git(mirror, ['update-ref', '-d', RUN_REF(args.runId)], env);
+}
+
+/* cleanup that can't change the result: a failure is said, and the next run's orphan sweep
+ * removes what it left */
+export function cleanUp(layout, args, env, say) {
+    try {
+        removeWorkdir(layout, args, env);
+        fs.rmSync(layout.home(args.runId), { recursive: true, force: true });
+        fs.rmSync(layout.tmp(args.runId), { recursive: true, force: true });
+        fs.rmSync(layout.socket(args.runId), { force: true });
+        fs.rmSync(layout.runPresets(args.runId), { recursive: true, force: true });
+    } catch (e) {
+        /* Reported: said in the run's log; the run's result stands */
+        say(`remote check: cleaning up failed (${e.message}); the next run removes what is left`);
+    }
 }

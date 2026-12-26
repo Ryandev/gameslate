@@ -35,6 +35,27 @@ describe('the map build in the notification area', () => {
         expect(later.text()).toContain('Building maps: 30 of 38');
     });
 
+    it('MAP-320: a gentle build says it builds slowly while the player plays, and that it rests', () => {
+        const slow = render(<MapsBuildToast job={job({ done: 296, total: 388, gentle: true })} />);
+        expect(slow.text()).toContain('Building slowly while you play: 296 of 388');
+        expect(slow.text()).not.toContain('Building maps');
+        expect(slow.text()).not.toContain('resting');
+        const bar = slow.container.querySelector('[role=progressbar]');
+        expect(bar?.getAttribute('aria-valuetext')).toBe(
+            'Building slowly while you play: 296 of 388',
+        );
+        slow.unmount();
+        const resting = render(
+            <MapsBuildToast job={job({ done: 296, total: 388, gentle: true, resting: true })} />,
+        );
+        expect(resting.text()).toContain('Building slowly while you play: 296 of 388 · resting');
+        resting.unmount();
+        /* not gentle: as it was, whatever else the status says */
+        const full = render(<MapsBuildToast job={job({ done: 7, total: 38, resting: true })} />);
+        expect(full.text()).toContain('Building maps: 7 of 38');
+        expect(full.text()).not.toContain('slowly');
+    });
+
     it('MAP-53: nothing before the run has listed its parts, and nothing once it has ended or when there is none', () => {
         for (const j of [
             job({ total: 0, done: 0 }),

@@ -49,6 +49,10 @@ export interface RemoteDeps {
     fallback: Check;
 }
 export function ran(r: ReturnType<Spawn>): Ran;
+export function endedByLease(deps: { ssh: RemoteDeps['ssh']; runId: string }): boolean;
+export const LEASE_ENDED_REASON: string;
+export function stoppedReason(deps: { ssh: RemoteDeps['ssh']; runId: string }): string | undefined;
+export const SILENCE_ENDED_REASON: string;
 export function remoteCheck(deps: RemoteDeps): Check;
 export function remoteCheckFromEnv(
     fallback: Check,

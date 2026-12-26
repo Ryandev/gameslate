@@ -2,6 +2,7 @@ import { parentPort, Worker } from 'node:worker_threads';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { runAssetJob, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import { builderCount, spawnBuilder } from './builder-worker.js';
+import { placeMessage, readPlaceMessage } from './job-priority.js';
 import { loadWebpEncoder } from './webp.js';
 import { guard } from '@gameslate/sdk';
 
@@ -47,6 +48,11 @@ export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
                 onEvent: event => post({ type: 'event', event }),
                 isCancelled: () => Atomics.load(cancelled, 0) === 1,
                 log,
+                watchPlace: move =>
+                    port.on('message', m => {
+                        const entered = readPlaceMessage(m);
+                        if (entered) move(entered.place);
+                    }),
             },
             {
                 webp,
@@ -68,6 +74,8 @@ export interface RunningJob {
     done: Promise<JobResult>;
     /** stop after the asset being built */
     cancel(): void;
+    /** the player entered a place: the parts that build it go first (MAP-330) */
+    enterPlace?(place: string | null): void;
 }
 
 /** Starts a job in a worker running `entryFile` (the daemon's own entry). */
@@ -92,5 +100,9 @@ export function startAssetJob(
             reject(new Error(`the extraction worker stopped (exit ${code}) before finishing`));
         });
     }).finally(() => void worker.terminate());
-    return { done, cancel: () => Atomics.store(new Int32Array(cancelFlag), 0, 1) };
+    return {
+        done,
+        cancel: () => Atomics.store(new Int32Array(cancelFlag), 0, 1),
+        enterPlace: place => worker.postMessage(placeMessage(place)),
+    };
 }

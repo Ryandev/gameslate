@@ -11,17 +11,44 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export const STANDALONE_CHECKS = ['ui-check-map-bars.mjs'];
+export const STANDALONE_CHECKS = ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs'];
 
-/** Runs each listed script; returns one failure line for each that did not exit 0. */
-export function runStandaloneChecks(checks = STANDALONE_CHECKS) {
+/**
+ * A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)`,
+ * `.then(`, `.finally(` at its top level, a trailing `// note` allowed), not a library.
+ */
+export const runsItself = source =>
+    /^(?:await |void )?main\(\)(?:\.(?:catch|then|finally)\(|;?\s*(?:\/\/.*)?$)/m.test(source);
+
+/**
+ * What the full demo adds from the standalone checks (DEMO-63): nothing with a game subset
+ * (GAMESLATE_DEMO_GAMES is not the gate), else each failing script's line.
+ */
+export function standaloneFailures(env = process.env, run = runStandaloneChecks) {
+    return env.GAMESLATE_DEMO_GAMES ? [] : run();
+}
+
+/* a check measures a few pages in Chromium: minutes at most, so a longer one is hung */
+export const STANDALONE_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * Runs each listed script (from `dir`, `tools/` unless a test says otherwise); returns one
+ * failure line for each that did not exit 0 or ran past `timeoutMs` (DEMO-60).
+ */
+export function runStandaloneChecks(
+    checks = STANDALONE_CHECKS,
+    { dir = path.join(ROOT, 'tools'), timeoutMs = STANDALONE_TIMEOUT_MS } = {},
+) {
     const failures = [];
     for (const file of checks) {
-        const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', file)], {
+        const r = spawnSync(process.execPath, [path.join(dir, file)], {
             cwd: ROOT,
             stdio: 'inherit',
+            timeout: timeoutMs,
+            killSignal: 'SIGKILL',
         });
-        if (r.status !== 0) failures.push(`${file} exited ${r.status ?? r.signal}`);
+        if (r.error?.code === 'ETIMEDOUT') failures.push(`${file} timed out after ${timeoutMs} ms`);
+        else if (r.status !== 0) failures.push(`${file} exited ${r.status ?? r.signal}`);
     }
     return failures;
 }

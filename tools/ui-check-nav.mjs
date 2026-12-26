@@ -1,6 +1,8 @@
 /* Finding and opening panels in the UI checks: every way to a page (a tab, the bar's cog for
  * Settings) carries data-panel-tab with its id. */
 
+import { performance } from 'node:perf_hooks';
+
 /** The app's own tab names, which the checks speak in. */
 export const PANEL_LABEL = {
     map: 'Map',
@@ -31,78 +33,132 @@ export async function openSettings(page, section) {
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }
 
-/* How long a clicked tab has to become the current one: generous, since a loaded machine runs
- * WebKit slowly (SHELL-42). */
-const TAB_OPEN_TIMEOUT_MS = 30_000;
+/* How long the whole opening has: the wait for the tab to be live, the click and the wait for it to
+ * take, one deadline for all of it, in monotonic time. Generous, since a loaded machine runs a
+ * browser slowly (SHELL-42, DEMO-64): at a fiftieth of its speed (ui-slowed-tabs) the app took longer than 30 s to be
+ * ready, and a click then reached a tab with no handler. */
+const TAB_OPEN_TIMEOUT_MS = 90_000;
 
-/** What the page shows of its tabs, read in the browser: the tab marked current, every tab
- * rendered, and whether a "loading the pack" notice is still up (PackPending, SHELL-30). */
-const readTabState = () => ({
-    current:
-        document
-            .querySelector('[data-panel-tab][aria-current="page"]')
-            ?.getAttribute('data-panel-tab') ?? null,
-    tabs: [...document.querySelectorAll('[data-panel-tab]')].map(e =>
-        e.getAttribute('data-panel-tab'),
-    ),
-    packPending: document.querySelector('.pack-pending') !== null,
-});
+/** What the page shows of its tabs, read in the browser for the tab `id`: the tab marked current,
+ * every tab rendered, whether this one is rendered and live (not `aria-disabled`, SHELL-23, 24),
+ * and whether a "loading the pack" notice is still up (PackPending, SHELL-30). */
+const readTabState = id => {
+    const tab = document.querySelector(`[data-panel-tab="${id}"]`);
+    return {
+        current:
+            document
+                .querySelector('[data-panel-tab][aria-current="page"]')
+                ?.getAttribute('data-panel-tab') ?? null,
+        tabs: [...document.querySelectorAll('[data-panel-tab]')].map(e =>
+            e.getAttribute('data-panel-tab'),
+        ),
+        enabled: tab !== null && tab.getAttribute('aria-disabled') !== 'true',
+        packPending: document.querySelector('.pack-pending') !== null,
+    };
+};
 
 /** The words for a tab that didn't open: which tab is current instead, which are shown (usePanelNav
- * moves to the first one when the open tab leaves the list as the pack arrives), and whether the
- * pack had loaded (no pending notice; a Map in front shows none, so "yes" there is only likely). */
+ * moves to the first one when the open tab leaves the list as the pack arrives), whether the tab
+ * was live and whether the pack had loaded (no pending notice; a Map in front shows none, so "yes"
+ * there is only likely). */
 export function tabFailureMessage(label, state) {
     const current = state.current ?? 'none';
     const shown = state.tabs.length > 0 ? state.tabs.join(', ') : 'none';
     const loaded = state.packPending ? 'no' : 'yes';
-    return `${label} tab didn't open (current tab: ${current}; tabs shown: ${shown}; pack loaded: ${loaded})`;
+    const live = state.enabled ? 'yes' : 'no';
+    return `${label} tab didn't open (current tab: ${current}; tabs shown: ${shown}; tab live: ${live}; pack loaded: ${loaded})`;
 }
 
-/* How long one click has to take before it's judged lost and made again. Only a pacing between
- * tries: the deadline, shared by all of them, is what ends the wait. */
+/** The same for a tab that was never live, so never clicked (DEMO-64). */
+export function tabNeverEnabledMessage(label, state) {
+    const shown = state.tabs.length > 0 ? state.tabs.join(', ') : 'none';
+    return `${label} tab never became enabled (current tab: ${state.current ?? 'none'}; tabs shown: ${shown}; pack loaded: ${state.packPending ? 'no' : 'yes'})`;
+}
+
+/** The same for a tab that was live but not clicked because its panel's pack never loaded. */
+export function tabPackNeverLoadedMessage(label, state) {
+    const shown = state.tabs.length > 0 ? state.tabs.join(', ') : 'none';
+    return `${label} tab was live but not clicked: the pack never loaded (current tab: ${state.current ?? 'none'}; tabs shown: ${shown})`;
+}
+
+/* The panels that show a "loading the pack" notice while it loads (PackPending, SHELL-30): only
+ * their tabs wait for the pack. Map and Chat need none, and a click on them is made at once. */
+const NEEDS_PACK = new Set(['inventory', 'missions', 'reference']);
+
+/* How often the page is read while waiting. */
+const TAB_POLL_MS = 200;
+
+/* How long one click has to take before it's judged lost and made again, when the tab is live
+ * and not current. Only a pacing between tries: the deadline, shared by all of them, ends it. */
 const CLICK_RETRY_MS = 4_000;
 
 /** Opens a panel by the app's name for it, and waits until that tab is the current one (the app
  * marks it aria-current="page"): a click that returned at once let a check measure the Map
  * where Inventory should have been (#169, SHELL-42).
  *
- * A click can be lost with nothing wrong in the app: Playwright's click is a press and a release
- * on the tab's place, and a bar redrawn between them (the stream status, the pack or the guides
- * arriving) takes no click, or a tab not yet live (`aria-disabled`, no handler: SHELL-23, 24)
- * swallows it. The app has no path of its own that leaves a chosen tab for the Map (#562), so a
- * tab that isn't current after a try is clicked again, within the same deadline, and each lost
- * click is said on the console so a rate shows. */
+ * It waits for what the click needs, not for a time (DEMO-64, #562): a tab not yet live
+ * (`aria-disabled`, no handler: SHELL-23, 24) swallows a click, so nothing is clicked until the tab
+ * is rendered and live and the pack has loaded; it is then clicked once. A click can still be lost
+ * (a bar redrawn between the press and the release): only when the tab is seen live again, not
+ * current, and `retryMs` has passed since the click, is it clicked again, each said on the console.
+ * `timeoutMs` is the one deadline, measured with `now` (monotonic, `performance.now`); `sleep` and
+ * `pollMs` pace the reads. The app has no path of its own that leaves a chosen tab for the Map
+ * (#562). */
 export async function openPanel(page, label, options = {}) {
     const timeoutMs = options.timeoutMs ?? TAB_OPEN_TIMEOUT_MS;
     const retryMs = options.retryMs ?? CLICK_RETRY_MS;
-    const tab = `[data-panel-tab="${idOf(label)}"]`;
-    /* one deadline for the clicks and the waits, so a tab that never renders fails within timeoutMs */
-    const deadline = Date.now() + timeoutMs;
-    const remaining = () => Math.max(1, deadline - Date.now());
+    const pollMs = options.pollMs ?? TAB_POLL_MS;
+    const now = options.now ?? (() => performance.now());
+    const sleep = options.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
+    const id = idOf(label);
+    const deadline = now() + timeoutMs;
+    const remaining = () => Math.max(1, deadline - now());
+    const tries = { clicks: 0, at: 0 };
     try {
-        for (let lost = 0; ; lost++) {
-            await page.click(tab, { timeout: remaining() });
-            try {
-                await page.waitForSelector(`${tab}[aria-current="page"]`, {
-                    timeout: Math.min(retryMs, remaining()),
-                });
-                return;
-            } catch (cause) {
-                if (!isTimeout(cause) || deadline - Date.now() <= 1) throw cause;
-                console.warn(`  ${label} click didn't take (try ${lost + 1}); clicking again`);
-            }
+        for (;;) {
+            const state = await page.evaluate(readTabState, id);
+            if (tries.clicks > 0 && state.current === id) return;
+            if (clickDue(state, id, tries, now() - tries.at >= retryMs))
+                await clickTab(page, { label, id }, tries, { timeout: remaining(), now });
+            if (now() >= deadline) throw timeoutError(timeoutMs);
+            await sleep(Math.min(pollMs, remaining()));
         }
     } catch (cause) {
         /* only a timeout means the tab didn't open; anything else (a closed page, a bad selector)
          * is not that story and goes up unchanged */
         if (!isTimeout(cause)) throw cause;
-        let message = `${label} tab didn't open`;
-        try {
-            message = tabFailureMessage(label, await page.evaluate(readTabState));
-        } catch {
-            /* the page is gone too: the short message stands */
-        }
-        throw new Error(message, { cause });
+        throw new Error(await failureMessage(page, label, id, tries.clicks), { cause });
+    }
+}
+
+/* the tab is live and, for a panel that needs it, the pack loaded, and it has not been clicked or `due` has passed since */
+const clickDue = (state, id, tries, due) =>
+    state.enabled && !(NEEDS_PACK.has(id) && state.packPending) && (tries.clicks === 0 || due);
+
+async function clickTab(page, tab, tries, { timeout, now }) {
+    const { label, id } = tab;
+    if (tries.clicks > 0)
+        console.warn(`  ${label} click didn't take (try ${tries.clicks}); clicking again`);
+    await page.click(`[data-panel-tab="${id}"]`, { timeout });
+    tries.clicks++;
+    tries.at = now();
+}
+
+const timeoutError = timeoutMs =>
+    Object.assign(new Error(`Timeout ${timeoutMs}ms exceeded`), { name: 'TimeoutError' });
+
+/* the words for a tab that didn't open: never live (so never clicked) or live and not current */
+async function failureMessage(page, label, id, clicks) {
+    try {
+        const last = await page.evaluate(readTabState, id);
+        if (clicks > 0) return tabFailureMessage(label, last);
+        if (!last.enabled) return tabNeverEnabledMessage(label, last);
+        return NEEDS_PACK.has(id) && last.packPending
+            ? tabPackNeverLoadedMessage(label, last)
+            : tabFailureMessage(label, last);
+    } catch {
+        /* the page is gone too: the short message stands */
+        return `${label} tab didn't open`;
     }
 }
 

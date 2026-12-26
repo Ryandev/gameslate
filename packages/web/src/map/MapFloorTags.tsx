@@ -1,5 +1,6 @@
 import type { MapLayer } from '@gameslate/sdk';
-import { floorExitLabel, type FloorExit } from '../nav/floorExits.js';
+import { IconLock } from '../icons.js';
+import { arrowOf, floorExitLabel, type FloorExit } from '../nav/floorExits.js';
 import type { FloorChange, RoutePoint } from '../nav/navMap.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
@@ -31,6 +32,7 @@ function TagButton({
     view,
     className,
     label,
+    arrow,
     onTap,
     children,
 }: {
@@ -38,6 +40,8 @@ function TagButton({
     view: MapView3D;
     className: string;
     label?: string;
+    /** what the round mark shows where the words do not fit (MAP-369): the way's arrow */
+    arrow: string;
     onTap: () => void;
     children: React.ReactNode;
 }) {
@@ -45,8 +49,9 @@ function TagButton({
     return (
         <button
             type="button"
-            className={`trail-tag ${className}`}
+            className={`map-floor-anchor ${className}`}
             aria-label={label}
+            data-arrow={arrow || '⇄'}
             style={{
                 left: `${((uv.u / view.vbW) * 100).toFixed(2)}%`,
                 top: `${((uv.v / view.vbH) * 100).toFixed(2)}%`,
@@ -57,7 +62,7 @@ function TagButton({
             }}
         >
             <span className="trail-dot" aria-hidden="true" />
-            {children}
+            <span className="trail-tag map-floor-label">{children}</span>
         </button>
     );
 }
@@ -80,7 +85,7 @@ export function FloorExitTags({
     return (
         <>
             {exits.map((e, i) => {
-                const { arrow, text, spoken } = floorExitLabel(e, nameOf(layers, e.to));
+                const { arrow, text, spoken, locked } = floorExitLabel(e, nameOf(layers, e.to));
                 return (
                     <TagButton
                         key={`exit-${i}`}
@@ -88,6 +93,7 @@ export function FloorExitTags({
                         view={view}
                         className="map-floor-exit"
                         label={spoken}
+                        arrow={arrow}
                         onTap={() => onShowFloor({ floor: e.to, focus: e.arrive })}
                     >
                         {arrow && (
@@ -95,7 +101,15 @@ export function FloorExitTags({
                                 {arrow}
                             </span>
                         )}
-                        <span className="wayfind-title-txt">{text}</span>
+                        <span className="wayfind-title-txt">
+                            <span className="map-floor-to">To </span>
+                            {text.replace(/^To /, '')}
+                        </span>
+                        {locked && (
+                            <span className="map-floor-exit-lock" aria-hidden="true">
+                                <IconLock />
+                            </span>
+                        )}
                     </TagButton>
                 );
             })}
@@ -128,6 +142,7 @@ export function FloorChangeTags({
             return [
                 {
                     key: `out-${i}`,
+                    arrow: arrowOf(c.direction),
                     at: c.at,
                     to: { floor: c.to, focus: c.arrive },
                     label: floorChangeLabel(c, nameOf(layers, c.to)),
@@ -137,6 +152,7 @@ export function FloorChangeTags({
             return [
                 {
                     key: `in-${i}`,
+                    arrow: '',
                     at: c.arrive,
                     to: { floor: c.from, focus: c.at },
                     label: `From ${nameOf(layers, c.from)}`,
@@ -152,6 +168,8 @@ export function FloorChangeTags({
                     at={t.at}
                     view={view}
                     className="map-floor-tag"
+                    label={t.label}
+                    arrow={t.arrow}
                     onTap={() => onShowFloor(t.to)}
                 >
                     <span className="wayfind-title-txt">{t.label}</span>

@@ -209,11 +209,23 @@
   card or a counter row cell) with a maximum, that isn't a vital (`role`), a time
   (`duration`) or a quantity held (`amount: true`: hearts, ammo, money, a level, or where the
   player stands now, as a race's place and lap), and opens no checklist, is a warning in the
-  plugin's `validate` (`progressCountProblems`), never a refusal;
+  plugin's `validate` (`progressCountProblems`), a refusal from ITEMS-80 on;
   a new plugin's pack test asserts there are none. An `amount` naming `opens` fails the pack
   contract. _(the maintainer, 2026-12-17, as ITEMS-41; existing packs flagged, not broken, as
   ITEMS-26: on 2026-12-17, 37 packs of the pinned plugins had some, Symphony of the Night's
   seven among them before its own change)_
+- **ITEMS-80** ITEMS-42 covers a counter with `role: 'keys'` (Small Keys): only the vitals
+  (`health`, `magic`, `armor`) are passed over for their `role`. `gameslate-plugin validate`
+  refuses a count that opens nothing (a problem, exit 1) once `PROGRESS_COUNTS_REFUSED` is
+  switched on, which waits until every pinned plugin passes; until then it is the warning it was,
+  which names each counter. The template's pack test asserts none, with no list of allowed ones.
+  _(the maintainer, 2026-12-25, #610: Small Keys opened nothing, and a plugin's test kept four
+  allowed exceptions for months)_
+- **ITEMS-81** A slot grid may say `count: false`: it has no total (Ocarina's "Carrying now",
+  what is in hand, not a set to fill), so its heading shows no "2/2" or "1/1", and its slots are
+  drawn as they are. Without it the grid counts, as before; a pick-one grid (ITEMS-19) still
+  shows none. Needs sdk 0.40.0: a plugin using it requires that version in `minSdk`.
+  _(#568 item 4; #655 item 4)_
 - **ITEMS-43** A checklist row may belong to its list only while a condition holds (`when`): unmet,
   it is left out of the list and every count; unknown, it is drawn not tracked and counted aside
   (ITEMS-21). Symphony of the Night's second castle's rooms join the rooms list once it opens, so
@@ -286,6 +298,8 @@
   unchanged (ITEMS-48). _(#565 item 4)_
 - **ITEMS-77** The place's map is read for the place it is: its pins, floors and objectives,
   not the player's. _(#565 item 4)_
+- **ITEMS-79** A checklist row's "Show on map" shuts the list over the Map whichever place its pin
+  is in: the player's own (ITEMS-48) or another's (ITEMS-75), whose map is then in view. _(#614)_
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out
   (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a
@@ -307,6 +321,15 @@
   and a row's own name never holds it back, even where it is the name of a place not yet visited (a
   planet checklist on a map of planets). A row's own `revealWhen` is ignored. A different place
   heading the row's group, not yet visited, still keeps it back. _(#256)_
+- **ITEMS-82** At level 2, a checklist's "?" row whose place the level does not keep back (the same test
+  that names a row's heading, SPOILERS-07: the place is not an unseen name, and not the row's own
+  name) is drawn under that place's heading, after the place's named rows, with the player's own
+  place first; its heading count is unchanged. _(#655 item 1:
+  "You are here · 1/5" held one key and the four missing sat in a block at the bottom)_
+- **ITEMS-83** A "?" row whose place the level keeps back (SPOILERS-07), that has no place, or whose place is its own
+  name stays in the "Not found yet" block at the bottom, with no place named for it. _(#655)_
+- **ITEMS-84** A set that lists only what is left (`rows: 'left'`) keeps its per-count form at level 2:
+  no "?" row is drawn for it, under a place or apart. _(#655, ITEMS-44)_
 
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own

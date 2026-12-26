@@ -145,6 +145,8 @@ export function remoteCheck(deps) {
         } finally {
             guard.done();
         }
+        const stopped = ran.status === 0 ? undefined : stoppedReason(deps);
+        if (stopped !== undefined) return fail(`${stopped}: nothing committed`);
         if (ran.status === SSH_FAILED)
             return fail(
                 'the connection to the PC failed during the check (ssh exited 255): nothing committed',
@@ -153,6 +155,37 @@ export function remoteCheck(deps) {
             return fail(`the check on the gaming PC failed (${ran.why}): nothing committed`);
         return confirmed(deps, tree);
     };
+}
+
+/* whether the PC's record says it stopped the run for want of this laptop's beats (REMOTE-27) */
+export const LEASE_ENDED_REASON =
+    'the PC heard nothing from this laptop for 90 s (asleep or offline?) and stopped the run: run it again';
+
+/* the limit and the files are in the runner's own lines above; this file has no copy of the number */
+export const SILENCE_ENDED_REASON =
+    "stopped: no output from the check on the PC (not a test failure; the runner's lines above name the test files it never reported): run it again";
+
+/* how the PC's record says it stopped the run, if it did: 'lease' or 'silence' (REMOTE-27, 29) */
+function endedAs(deps) {
+    const result = deps.ssh(['result', deps.runId], { stream: false });
+    if (result.status !== 0) return undefined;
+    try {
+        return JSON.parse(result.stdout)?.ended;
+    } catch {
+        /* Recovered: no readable record says nothing of a stop, so the failure is reported as it was */
+        return undefined;
+    }
+}
+
+export function endedByLease(deps) {
+    return endedAs(deps) === 'lease';
+}
+
+/** The reason the PC stopped the run, or undefined when its record says it didn't. */
+export function stoppedReason(deps) {
+    const ended = endedAs(deps);
+    if (ended === 'lease') return LEASE_ENDED_REASON;
+    return ended === 'silence' ? SILENCE_ENDED_REASON : undefined;
 }
 
 /* the runner's own record must say this tree passed: an exit 0 alone could be ssh's, not the check's */

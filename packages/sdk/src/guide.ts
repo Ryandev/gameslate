@@ -221,6 +221,12 @@ export interface NextStep {
     step: WalkthroughStep;
     /** false: the save can't show when this step is done (a final boss the game never saves) */
     tracked: boolean;
+    /**
+     * MISSIONS-37: steps the game doesn't record that sit between the furthest step done and this
+     * one, in the walkthrough's order. The order of next steps doesn't change; this says what it
+     * went past.
+     */
+    passedOver: WalkthroughStep[];
 }
 
 /* A chapter is behind the player once its last tracked step (its boss, its milestone) is done. */
@@ -248,7 +254,20 @@ export function findNextStep(
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    const tracked = (optional: boolean): NextStep | null => {
+    const found = pickNextStep(walkthrough, state, ctx);
+    return found
+        ? { ...found, passedOver: passedOverBefore(walkthrough, state, ctx, found) }
+        : null;
+}
+
+type NextPick = Omit<NextStep, 'passedOver'>;
+
+function pickNextStep(
+    walkthrough: Walkthrough,
+    state: GameState,
+    ctx: EvaluationContext,
+): NextPick | null {
+    const tracked = (optional: boolean): NextPick | null => {
         for (const chapter of walkthrough.chapters) {
             if ((chapter.optional === true) !== optional) continue;
             if (chapterBehind(chapter, state, ctx)) continue;
@@ -272,7 +291,7 @@ function firstUntrackedAfterFurthestDone(
     state: GameState,
     ctx: EvaluationContext,
     optional: boolean,
-): NextStep | null {
+): NextPick | null {
     const all = walkthrough.chapters.flatMap(chapter =>
         chapter.steps.map(step => ({ chapter, step })),
     );
@@ -285,6 +304,34 @@ function firstUntrackedAfterFurthestDone(
             i > furthest && step.done === undefined && (chapter.optional === true) === optional,
     );
     return found ? { ...found, tracked: false } : null;
+}
+
+/* MISSIONS-37: unrecorded steps after the furthest done and before `next`; an optional chapter's
+ * only when it holds `next`; none while nothing is done */
+function passedOverBefore(
+    walkthrough: Walkthrough,
+    state: GameState,
+    ctx: EvaluationContext,
+    next: NextPick,
+): WalkthroughStep[] {
+    const all = walkthrough.chapters.flatMap(chapter =>
+        chapter.steps.map(step => ({ chapter, step })),
+    );
+    const furthest = all.reduce(
+        (at, { step }, i) => (getStepStatus(step, state, ctx) === 'done' ? i : at),
+        -1,
+    );
+    if (furthest < 0) return [];
+    const nextAt = all.findIndex(({ step }) => step === next.step);
+    return all
+        .filter(
+            ({ chapter, step }, i) =>
+                i > furthest &&
+                i < nextAt &&
+                step.done === undefined &&
+                (chapter.optional !== true || chapter === next.chapter),
+        )
+        .map(({ step }) => step);
 }
 
 /** Whether a thing with this `when` is drawn now (QUEST-43, QUEST-47). A `when` leaves its thing out only when it reads unmet: no state, or unknown, draws it. */

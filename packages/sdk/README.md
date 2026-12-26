@@ -97,8 +97,44 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.38.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.41.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.41.0** (SETTINGS-142..146, FILES-31, #341): `~/.local/share/soh`, where Ship of Harkinian 9.3's AppImage keeps a new install's files, is a game folder a manifest may offer (that folder and its named subfolders alone: nothing else under `~/.local/share`, no hidden folder below it; never-readable places and links still judged where they lead). A plugin offering it requires `@gameslate/sdk` ^0.41.0 (an older core refuses the manifest); it should list the files it reads by name in `files` (`*.o2r`, `*.otr`, `shipofharkinian.json`, `mods/*.o2r`) rather than the type `.json`. The player is asked again on the update that adds the folder.
+- **0.41.0** (REMOTE-01, #573): the plugin template's `plugin/remote-check.test.ts` is the core's again: it also holds when a git hook's `GIT_DIR`, `GIT_INDEX_FILE` and `GIT_WORK_TREE` name another repo. An existing plugin repo copies the one test by hand; no `minSdk` needed.
+- **0.40.0** (ITEMS-81, #655): a `slotGrid` layout may say `count: false`: its heading shows no "2/2" total, for a grid of what is in hand ("Carrying now") rather than a set to fill. A plugin using it needs `minSdk` 0.40.0.
+- **0.39.1** (PADREF-76 to PADREF-79, #540): the PlayStation pad's Start and Select sit in the middle of the pad's centre band, its L2 and R2 are centred on L1 and R1, and every pad's D-pad cross has rounded outer corners. Drawing data only.
+- **0.39.1** (ITEMS-80, MAP-367, #610): `progressCountProblems` now covers a counter with
+  `role: 'keys'` (health, magic and armor stay passed over); `gameslate-plugin validate` makes the
+  warning a problem once `PROGRESS_COUNTS_REFUSED` is switched on (off for now); new
+  `navReturnProblems(graphs, oneWay?)` lists a way to another floor with no way back, a `drop`
+  excepted, a real one-way door named in `oneWay` with why.
+- **0.39.1** (OVERLAP-12, #633): `gameslate-plugin overlap` names every file it cannot read (missing, a directory, no permission) one line each and exits 2 before checking any, in place of a stack trace.
+- **0.39.1** (REMOTE-24 to REMOTE-27, #632): the plugin template's remote check keeps a lease on its run, so
+  a laptop that vanishes frees its slot on the checking PC after about 90 seconds and says why.
+- **0.39.0** (MAP-340, MAP-341, #604): a walk link may name the map `cell` its near side is in, as a
+  pin does; the Map side of it follows. Optional: walk
+  data without it reads as before. New exports `cellWithheld` and `navLinkCellProblems(gameId, graphs,
+  layers)`, which a plugin's extractor test asks whether a link names a cell its floor's `exploredWhen`
+  doesn't. A plugin naming a cell on a link requires `@gameslate/sdk` ^0.39.0, since an older core strips it.
+- **0.39.0** (PADREF-66, PADREF-67, #540): a pad row's `withDirection` also goes on a row whose `buttons` hold the D-pad (a move that presses the D-pad by itself, Castlevania's Duck), not only on one whose `with` does. A pack that uses it sets `minSdk` to `0.39.0`: an older core refuses the row.
+- **0.39.0** (PADREF-75): the PS pad's L2 and R2 and the Xbox pad's LT and RT run their sides down under L1 and R1 (LB and RB), which cover them, so the picture shows their side curves and top with no loose corner. Their outline paths changed; a pack's `buttons` ids did not.
+- **0.39.0** (MISSIONS-37, #568): `findNextStep` also returns `passedOver`, the steps with no done condition between the furthest step done and the next step. Additive: which step is next is unchanged; no `minSdk` needed.
+- **0.39.0** (FILES-27 to FILES-29, #551): a `files` pattern with `*` as its folder part
+  (`*/*.gdi`) now reaches folders named for a release, with spaces, brackets, apostrophes,
+  commas, `&`, `!` and `+` ("Sonic Adventure (USA)"), as well as plain ones. `.`-hidden folders,
+  links, control, bidi and zero-width characters and Windows device names stay out, and the
+  names a manifest may write are as strict as before. A player who accepted such a pattern
+  earlier is asked again, since it reaches more. A plugin needs nothing changed, but one that relies on
+  the wider reach (a disc folder with a space in its name) sets `minSdk` to `0.39.0`: an older
+  core reaches only plain names and would leave that folder out. A plugin that
+  worked round it by listing the folder's own name can drop that.
+- **0.39.0** (OUTLIM-01, OUTLIM-02, #539): a map build past the 256 MB output limit fails naming the
+  asset, the bytes it had written and the limit, and the sandbox is switched off even if the asset
+  caught the refusal. `AssetSandbox` takes an optional `maxOutputBytes`.
+- **0.39.0** (REMOTE-17): the plugin template's `tools/remote-check.mjs` (and its `.d.mts` and test) is the
+  core's again, and the template gains `tools/remote-check-watch.mjs` (+ `.d.mts`, test): stopping a
+  `check-and-commit --remote` stops its run on the PC. An existing plugin repo copies the four tool files
+  and the two tests by hand; no `minSdk` needed.
 - **0.38.0** (PADREF-53 to PADREF-55, #540): a pad row takes `withDirection`, the way a held D-pad is
   held (`up`, `down`, `left`, `right`, `forward`, `back` and the diagonals), and a `PadUse` carries
   it. A pack that uses it sets `minSdk` to `0.38.0`: the row schema is strict.
@@ -411,7 +447,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   (`AuthorityCheckSchema`, `authorityText`), `foldersError` and the disc status `cant-tell`.
 - **0.15.0**: an input location may list the files its asset code reads, `files`: patterns
   relative to the folder the player picks (`*.z64`, `shipofharkinian.json`, `mods/*.o2r`), one
-  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each plainly-named folder inside, FILES-24..26) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
+  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each folder inside whose name FILES-27 allows (spaces and brackets too), FILES-24..29) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
   FILES-01..03). A build hands the asset code only the files that match, never a hidden one;
   `subfolders` and `extensions` still say the same thing (`*.z64`, `mods/*.z64`) and can't be
   given beside `files`. A manifest using `files` must declare `minSdk: "0.15.0"`. Don't move a

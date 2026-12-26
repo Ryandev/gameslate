@@ -25,6 +25,7 @@ Look hardest at:
   checked by sha256 before use, an output path a plugin can influence.
 - **Folders a plugin reads** (`packages/sdk/src/game-folders.ts`,
   `packages/daemon/src/game-folders/game-folders.ts`, SETTINGS-40..43): a new root in `GAME_FOLDERS_IN_HOME`
+  with no recorded decision (`~/.local/share/soh` has one, #341), one wider than its decision,
   or a Steam path beyond `steamapps/common/<game>`, an entry dropped from the never-readable
   list or from the Wine-prefix segment rule, a never-readable place compared only as written
   (not also resolved), a folder read without `realFolder` first (links and `..` resolved), a

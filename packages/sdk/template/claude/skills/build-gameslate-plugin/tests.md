@@ -25,6 +25,10 @@ Read before you write the plugin's tests.
   a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
   letters only: the trace reads no `TS2-01`, and finds no criteria at all), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
   `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
+  After a fetch, take an id free on every open branch, not only yours
+  (`git grep -hoE 'AREA-[0-9]+' $(git for-each-ref --format='%(refname)' refs/heads refs/remotes) -- docs/specs | sort -u`):
+  three branches took MM-64 and MM-65 between them in one day, and the test sees a clash only once they
+  are joined (2026-12-25).
   The trace only sees the id, so name it on the test that checks the promise itself: a criterion
   for "the coin on the Coins counter" is held by a test of which picture each counter shows, not
   by one that the coin decodes. Prove it by breaking the promise (drop the counter's icon), not
@@ -76,9 +80,13 @@ Read before you write the plugin's tests.
 - **A test that sets a flag itself can't show the game ever sets it.** Find what sets each flag in
   the decomp, not its name: Majora's Mask names one for entering the moon and nothing sets it, so
   the last quest could never tick (MM-53, 2026-12-25).
+- **Put an item in a test save only where the game puts it.** A test with every item code in the
+  inventory slots hid that the Fierce Deity's sword, only ever on the B button, never showed (2026-12-25).
 - **A test on real files looks its own way,** not through the code's helpers: one that asked the code's
   own grid passed on the fault, as slivers narrower than a cell were missing from both
   (gameslate-shipofharkinian `8705d81`, 2026-12-25).
+- **When a fix makes an old test fail, ask first what the test protects.** One was loosened as "out of
+  date" when it was right: Next prints a step's title whatever its `revealWhen` (2026-12-25).
 - **That an entry has a `revealWhen` proves nothing.** Evaluate it in the state just before, and
   expect it unmet.
 - **A headless recipe presses one button at a time.** Anything needing two at once (Wind Waker's
@@ -162,7 +170,10 @@ Read before you write the plugin's tests.
   after reading a disc dump tends to be the dump's, which commits game data in a test: a review
   found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
 - **Run all of `plugin/`, not only the game's folder:** `plugin/live.test.ts` lists every counter
-  (gameslate-ps3 0.2.12, 2026-12-23).
+  (gameslate-ps3 0.2.12, 2026-12-23), and builds the asset code, where the bundler refuses what the
+  focused tests pass (a spread argument, `Math.max(...xs)`; 2026-12-26).
+- **An expected value read off the game's own menu or notebook is a claim:** check it in the code that
+  acts on it. Sakon's hour in Majora's Mask was settled by his actor (2026-12-26).
 - **Look at the whole page in a picture, not only the new block.** World Tendency's picture also
   showed hundreds of weapon cards and two counters drawn twice, and the report didn't mention
   them (2026-12-23).
@@ -172,3 +183,32 @@ Read before you write the plugin's tests.
 - **A test over a run checks that the run finished,** or a replay that lost its way passes. Compare
   with the game's own totals, and note when a menu shows only its first page.
 - **A mutation run on a loaded machine needs a long test timeout,** or timeouts count as caught.
+- **"Another X near here" needs the case where the only X near is the thing itself,** and "leads to
+  another floor" the case that lands on the same floor. A pit beside its own start read "Way through",
+  and the test asked for that (gameslate-shipofharkinian, 2026-12-25).
+- **When one game's lists learn to step back, hold its sister to the same test.** In a randomizer
+  Ocarina's lists stopped naming places and Majora's went on, one saying 0/15 under a card's 15/15.
+  Open the sheet behind each card: the two disagreed only after a tap (2026-12-25).
+- **Compare a game's lists by id, not name:** Castlevania has two enemies called "Minotaur".
+- **A longer label can pass every test and still break a line.** Look at it on a phone with the game's
+  longest place name (Castlevania's strip, 2026-12-25).
+- **Try a rule that places labels on a real map's boxes.** On made-up ones it named more areas; on two
+  real castles it named none more (2026-12-26). A threshold on distances is measured there too.
+- **A bound that mirrors another check gets a test at exactly the limit,** and one past it (2026-12-26).
+- **Entries that stand in for each other through `when` are all drawn when their condition can't be
+  read.** Test every section and list with no state, a state without the flag, and the title screen: no
+  two drawn rows share a title. Zelda listed every medallion twice, and Castlevania 13 shields three
+  times (2026-12-26). In Ref, use one entry whose rows have a `revealWhen` each.
+- **A second playable character gets a pass over every tab.** Castlevania hands Richter every relic in
+  memory, so Relics read as complete and Next sent him into Alucard's story (2026-12-26).
+- **"The last snapshot" of a run may hold no save:** take the last one in play, and pass over a run that
+  never leaves the title (2026-12-26).
+- **Count the walkthrough's steps that name a pin.** The Map can only ring Next where a step has one: 50
+  of the two Zeldas' 128 did. A step without one is on the test's list, with its reason (2026-12-26).
+- **A step's pin is on the map the player stands on when the step opens.** "Leave by the south gate"
+  named a statue in the swamp beyond it. A person's pin has the live person's label, or both are drawn
+  (2026-12-26).
+- **A promise about "every" gets a sweep over every one.** Four chosen scenes kept their names under the
+  Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
+- **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
+  been removed (2026-12-26).

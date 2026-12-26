@@ -41,6 +41,45 @@ export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
  * is over it as it is sent, and drains in moments on a screen that reads. */
 export const OVER_THE_LINE_GRACE_MS = 5_000;
 
+/** A screen over the line that has drained this much since the last check, checks at least
+ * `PROGRESS_CHECK_MS` apart, is reading: its grace starts again (NETWORK-42). 64 KiB a second is
+ * 0.5 Mbit/s, far under any reading phone and far over a trickle. */
+export const PROGRESS_BYTES = 64 * 1024;
+export const PROGRESS_CHECK_MS = 1_000;
+
+/** The most a screen may stay over the line, however it drains: it is cut off then (NETWORK-43). */
+export const OVER_THE_LINE_LIMIT_MS = 30_000;
+
+/** What is known of a screen over the line: when it was first seen over (the overall limit runs
+ * from it), when its grace runs from (progress restarts it), and its queue at the last check. */
+export interface OverTheLine {
+    firstMs: number;
+    graceFromMs: number;
+    checkedAtMs: number;
+    checkedBytes: number;
+}
+
+export const startOverTheLine = (nowMs: number, queuedBytes: number): OverTheLine => ({
+    firstMs: nowMs,
+    graceFromMs: nowMs,
+    checkedAtMs: nowMs,
+    checkedBytes: queuedBytes,
+});
+
+/** Whether a screen seen over the line again, with `queuedBytes` unread, is cut off now: its grace
+ * is spent without progress (NETWORK-24, 42), or it has been over for the overall limit (NETWORK-43). */
+export function isCutOff(state: OverTheLine, queuedBytes: number, nowMs: number): boolean {
+    if (nowMs - state.checkedAtMs >= PROGRESS_CHECK_MS) {
+        if (state.checkedBytes - queuedBytes >= PROGRESS_BYTES) state.graceFromMs = nowMs;
+        state.checkedAtMs = nowMs;
+        state.checkedBytes = queuedBytes;
+    }
+    return (
+        nowMs - state.graceFromMs >= OVER_THE_LINE_GRACE_MS ||
+        nowMs - state.firstMs >= OVER_THE_LINE_LIMIT_MS
+    );
+}
+
 /** A screen that was skipped while over the line is welcomed again only once its queue is down to
  * this (NETWORK-26): a welcome sent while it is just under the line puts it back over. */
 export const CAUGHT_UP_BYTES = 64 * 1024;

@@ -1,3 +1,4 @@
+import { crossPath } from './cross.js';
 import type { Pad } from './types.js';
 
 /** Our own drawing of a dreamcast pad (PADREF-11, PADREF-15). */
@@ -87,7 +88,7 @@ export const DREAMCAST_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M87 155h18v18h18v18h-18v18h-18v-18h-18v-18h18Z' },
+                    attrs: { d: crossPath(87, 155, 18, 18) },
                 },
             ],
         },

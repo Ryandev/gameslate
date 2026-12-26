@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { initPlugin } from '../../build/init-plugin.mjs';
+import { CORE_COPIES } from '../../../../tools/plugin-core-copies.mjs';
 import { SDK_API } from '../index.js';
 
 /*
@@ -290,10 +291,11 @@ describe("a new plugin's machine settings", () => {
         expect(ignored('coverage/index.html')).toBe(true);
     });
 
-    it.each([
-        ['tools/local-env.mjs', 'tools/local-env.mjs'],
-        ['tools/local-env.d.mts', 'tools/local-env.d.mts'],
-    ])("carries the core's %s, unchanged", (file, core) => {
+    it.each(
+        CORE_COPIES.filter(([file]) => file.startsWith('tools/local-env.')).map(
+            ([file, core]): [string, string] => [file, core],
+        ),
+    )("carries the core's %s, unchanged", (file, core) => {
         expect(fs.readFileSync(path.join(scaffold(), file), 'utf8')).toBe(
             fs.readFileSync(path.join(ROOT, core), 'utf8'),
         );
@@ -309,6 +311,41 @@ describe("a new plugin's machine settings", () => {
         expect(row).toContain(`[![CI](${repo}/ci.yml/badge.svg?branch=main)](${repo}/ci.yml`);
         expect(row).toContain(`[![Release](${repo}/release.yml/badge.svg)](${repo}/release.yml)`);
         expect(row).not.toContain('{{');
+    });
+
+    it('TEMPLATE-17: its README shows the Audit badge beside CI and Release, for its own repo', () => {
+        const lines = fs
+            .readFileSync(path.join(scaffold('nightly'), 'README.md'), 'utf8')
+            .split('\n');
+        const repo = 'https://github.com/Ryandev/gameslate-nightly/actions/workflows';
+        const row = lines.slice(1, 4).find(l => l.includes('badge.svg')) ?? '';
+        expect(row).toContain(
+            `[![Audit](${repo}/audit.yml/badge.svg?branch=main)](${repo}/audit.yml?query=branch%3Amain)`,
+        );
+        expect(row).toContain('[![CI](');
+        expect(row).toContain('[![Release](');
+    });
+
+    it("TEMPLATE-17: it has the core's nightly audit workflow and the tools it runs, unchanged", () => {
+        const dir = scaffold();
+        const files = [
+            '.github/workflows/audit.yml',
+            'tools/audit-issues.mjs',
+            'tools/audit-issues.d.mts',
+            'tools/audit-sync.mjs',
+        ];
+        for (const file of files) {
+            expect(fs.readFileSync(path.join(dir, file), 'utf8')).toBe(
+                fs.readFileSync(path.join(ROOT, file), 'utf8'),
+            );
+            expect(CORE_COPIES.map(([f]) => f)).toContain(file);
+        }
+        const text = fs.readFileSync(path.join(dir, '.github/workflows/audit.yml'), 'utf8');
+        expect(text).toMatch(/^on:\n {2}schedule:[\s\S]*\n {2}workflow_dispatch:/m);
+        expect(text).toMatch(/^permissions:\n {2}contents: read\n/m);
+        expect(text).toMatch(/^ {4}permissions:\n {6}issues: write\n/m);
+        expect(text).not.toMatch(/secrets\./);
+        for (const m of text.matchAll(/uses: (\S+)/g)) expect(m[1]).toMatch(/@[0-9a-f]{40}$/);
     });
 
     it("TEMPLATE-11: its README carries the core's disclaimer and a link to its own issues", () => {

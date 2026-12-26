@@ -15,7 +15,9 @@ export const MAX_COMPLETED_PINS_PER_GAME = 2500;
 export const MAX_CUSTOM_PINS_PER_GAME = 500;
 /* Any device may write these and every screen is sent them all in its welcome (NETWORK-25), so
  * they are bounded in all: by count, and by their JSON length, which a count can't bound (a control
- * character is six characters in JSON). Together a welcome stays near 3 MiB, below a screen's queue
+ * character is six characters in JSON). The length is counted in UTF-16 code units (what
+ * `String.length` gives), not bytes: a non-ASCII character is up to three bytes on disk and on the
+ * wire, so the byte size can exceed the cap. Together a welcome stays near 3 MiB, below a screen's queue
  * line (pin-store.test.ts). Unpaired devices may use only part of that, as they may of the sockets
  * (NETWORK-21), so the PC's and the paired devices' notes always have room. */
 export interface PinLimits {
@@ -76,20 +78,24 @@ function mayWrite(
  */
 function boundRecords<T>(
     records: Record<string, T[]>,
-    bounds: { games: number; count: number; chars: number },
+    bounds: { games: number; count: number; chars: number; perGame: number },
 ): Record<string, T[]> {
     const kept: [string, T[]][] = [];
     let count = 0;
+    /* The length of JSON.stringify of what is kept, to the character, so a file `mayWrite` accepted
+     * at the limit is not cut at the next start: the braces, then per game `"gid":[]` and commas. */
     let chars = 2;
     for (const [gid, list] of Object.entries(records).reverse().slice(0, bounds.games)) {
         const entries: T[] = [];
-        chars += JSON.stringify(gid).length + 4;
+        const gameChars = JSON.stringify(gid).length + 3 + (kept.length > 0 ? 1 : 0);
         for (const entry of [...list].reverse()) {
-            const size = JSON.stringify(entry).length + 1;
-            if (count >= bounds.count || chars + size > bounds.chars) break;
+            const size = JSON.stringify(entry).length + (entries.length > 0 ? 1 : 0);
+            const next = chars + (entries.length === 0 ? gameChars : 0) + size;
+            if (count >= bounds.count || entries.length >= bounds.perGame || next > bounds.chars)
+                break;
             entries.unshift(entry);
             count += 1;
-            chars += size;
+            chars = next;
         }
         if (entries.length > 0) kept.unshift([gid, entries]);
     }
@@ -100,12 +106,14 @@ export const boundCustomPins = (records: CustomPins, limits = PIN_LIMITS): Custo
         games: limits.games,
         count: limits.custom,
         chars: limits.customChars,
+        perGame: MAX_CUSTOM_PINS_PER_GAME,
     });
 export const boundCompletedPins = (records: CompletedPins, limits = PIN_LIMITS): CompletedPins =>
     boundRecords(records, {
         games: limits.games,
         count: limits.completed,
         chars: limits.completedChars,
+        perGame: MAX_COMPLETED_PINS_PER_GAME,
     });
 
 const validGameId = (gid: string) => gid.length > 0 && gid.length <= MAX_GAME_ID_CHARS;

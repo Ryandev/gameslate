@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { buildPlugin } from '../../build/build-plugin.mjs';
 import { initPlugin } from '../../build/init-plugin.mjs';
 import { decide, parseAllowlist } from '../../template/tools/audit-deps.mjs';
+import { CORE_COPIES } from '../../../../tools/plugin-core-copies.mjs';
 import { Bytes, checkCatalogue, PluginManifestSchema, SDK_API } from '../index.js';
 import {
     checkPluginSupport,
@@ -213,67 +214,22 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         },
     );
 
-    it.each(['tracked-documents', 'decomp-search'])(
-        "gives every new plugin repo the core's %s test, unchanged",
-        name => {
+    /* the one table `yarn plugins:claude` syncs the repos from (tools/plugin-core-copies.mjs) */
+    it.each(CORE_COPIES.map(([file, core]): [string, string] => [file, core]))(
+        "gives every new plugin repo its %s as the core's %s, unchanged",
+        (file, core) => {
             const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
             const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
             initPlugin({ ...opts, dir, id: 'p' });
-            expect(fs.readFileSync(path.join(dir, `plugin/${name}.test.ts`), 'utf8')).toBe(
-                fs.readFileSync(path.join(ROOT, `tests/${name}.test.ts`), 'utf8'),
+            expect(fs.readFileSync(path.join(dir, file), 'utf8')).toBe(
+                fs.readFileSync(path.join(ROOT, core), 'utf8'),
             );
+            const pkg = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
+            expect(pkg).toContain('"check-and-commit": "node tools/check-and-commit.mjs"');
+            /* under Yarn 1 `yarn check` runs no tests; the pin keeps CI and agents on Yarn 4 */
+            expect(pkg).toMatch(/"packageManager": "yarn@4\./);
         },
     );
-
-    /* a commit can only follow a check that exited 0, in plugin repos as in the core */
-    it.each([
-        ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
-        ['tools/check-and-commit.d.mts', 'tools/check-and-commit.d.mts'],
-        ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
-        /* and may run that check on the gaming PC (`--remote`, docs/specs/remote-check.md) */
-        ['tools/remote-check.mjs', 'tools/remote-check.mjs'],
-        ['tools/remote-check.d.mts', 'tools/remote-check.d.mts'],
-        ['plugin/remote-check.test.ts', 'tests/remote-check.test.ts'],
-        /* and stops that run on the PC when the check here is stopped (REMOTE-17) */
-        ['tools/remote-check-watch.mjs', 'tools/remote-check-watch.mjs'],
-        ['tools/remote-check-watch.d.mts', 'tools/remote-check-watch.d.mts'],
-        ['plugin/remote-check-watch.test.ts', 'tests/remote-check-watch.test.ts'],
-        ['tools/local-env.mjs', 'tools/local-env.mjs'],
-        /* full checks wait for a quiet machine, holding the same markers as the core's */
-        ['tools/wait-for-quiet.mjs', 'tools/wait-for-quiet.mjs'],
-        ['tools/wait-for-quiet.d.mts', 'tools/wait-for-quiet.d.mts'],
-        ['plugin/wait-for-quiet.test.ts', 'tests/wait-for-quiet.test.ts'],
-        /* acceptance criteria tied to their tests, in plugin repos as in the core */
-        ['tools/spec-trace.mjs', 'tools/spec-trace.mjs'],
-        /* the dependency audit, in plugin repos as in the core */
-        ['tools/audit-deps.mjs', 'tools/audit-deps.mjs'],
-        ['tools/audit-deps.d.mts', 'tools/audit-deps.d.mts'],
-        ['plugin/audit-deps.test.ts', 'tests/audit-deps.test.ts'],
-        ['tools/spec-trace.d.mts', 'tools/spec-trace.d.mts'],
-        ['plugin/spec-trace.test.ts', 'tests/spec-trace.test.ts'],
-        /* the token check the hook and CI share (security audit 2026-12-12, L5) */
-        ['tools/secret-check.sh', 'tools/secret-check.sh'],
-        ['tools/secret-patterns.ere', 'tools/secret-patterns.ere'],
-        ['plugin/secret-check.test.ts', 'tests/secret-check.test.ts'],
-        /* commits only under identities .mailmap declares (#224) */
-        ['tools/identity-check.mjs', 'tools/identity-check.mjs'],
-        ['tools/identity-check.d.mts', 'tools/identity-check.d.mts'],
-        ['plugin/identity-check.test.ts', 'tests/identity-check.test.ts'],
-        /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
-        ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
-        ['.github/dependabot.yml', '.github/dependabot.yml'],
-    ])("gives every new plugin repo the core's %s, unchanged", (file, core) => {
-        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
-        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
-        initPlugin({ ...opts, dir, id: 'p' });
-        expect(fs.readFileSync(path.join(dir, file), 'utf8')).toBe(
-            fs.readFileSync(path.join(ROOT, core), 'utf8'),
-        );
-        const pkg = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
-        expect(pkg).toContain('"check-and-commit": "node tools/check-and-commit.mjs"');
-        /* under Yarn 1 `yarn check` runs no tests; the pin keeps CI and agents on Yarn 4 */
-        expect(pkg).toMatch(/"packageManager": "yarn@4\./);
-    });
 
     /* one commit per action across the core and every new plugin, so Dependabot's bumps line up */
     it("pins a new plugin's actions to the commits the core's workflows use", () => {

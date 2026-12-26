@@ -1,0 +1,450 @@
+/* The game's pad in Ref (pad/PadPanel.tsx, docs/specs/pad-ref.md). Built on the app's tokens, so a
+ * game's theme moves it too. Fills and strokes follow the shape's kind: ours alone (PADREF-11). */
+
+/* What is written on the card or page beside the drawing (labels, rows, lines) takes these; the
+ * drawing itself and the box keep the app's own dark surfaces, so they keep its ink. On a game's
+ * pale page, or a manual's paper, they are the page's ink, not the dark theme's light text
+ * (PADREF-49: 4.5:1, measured from the real styles by tools/ui-check-pad-phone.mjs). */
+.pad-board {
+    --pad-text: var(--ink);
+    --pad-name: var(--accent-text);
+    --pad-quiet: var(--muted);
+    --pad-line: var(--accent);
+    --pad-line-lit: var(--accent-text);
+    --pad-soft: var(--accent-soft);
+    --pad-edge: var(--border);
+    --pad-panel: transparent;
+    --pad-halo: transparent;
+    --pad-lit: var(--accent-soft);
+    margin: 4px 0 10px;
+    color: var(--pad-text);
+}
+:is([data-frame='page'], .ref-manual) .pad-board {
+    --pad-text: var(--page-ink);
+    --pad-name: var(--page-ink);
+    /* the ink itself: the page's darker end leaves no room to dim it and keep 4.5:1 */
+    --pad-quiet: var(--page-ink);
+    --pad-line: var(--page-ink);
+    --pad-line-lit: var(--page-ink);
+    --pad-soft: color-mix(in srgb, var(--page-ink) 14%, transparent);
+    --pad-edge: color-mix(in srgb, var(--page-ink) 55%, transparent);
+    /* the words sit on a panel of paper that is the ink's opposite (white for dark ink, black for
+     * light), tinted by the page: the ink keeps 4.5:1 on it wherever the page's gradient is dark,
+     * which the bare page's darker end does not (the Zelda ports' gold: 4.4:1) */
+    --pad-panel: color-mix(
+        in srgb,
+        oklch(from var(--page-ink) calc(1 - l) 0 0) 86%,
+        var(--page-top)
+    );
+    --pad-lit: color-mix(in srgb, var(--pad-panel), var(--page-ink) 16%);
+    /* a line crosses the dark pad: a halo of the paper's colour keeps it seen there */
+    --pad-halo: oklch(from var(--page-ink) calc(1 - l) 0 0);
+}
+.pad-svg,
+.pad-glyph {
+    color: var(--ink);
+}
+/* the drawing is a panel of its own: its letters are light on the buttons' dark fills, whatever
+ * the page behind. A painted (clear) layer says so to a check that reads the page's text by what
+ * paints under it (tools/ui-check-theme.mjs); ours reads each letter on its fill (PADREF-49). */
+.pad-svg {
+    background-image: linear-gradient(transparent, transparent);
+}
+
+.pad-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.pad-switch-btn {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.pad-switch-btn[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink-on-accent);
+}
+
+.pad-figure {
+    position: relative;
+    margin-inline: auto;
+}
+.pad-set.is-narrow .pad-figure {
+    margin-inline: -12px;
+}
+.pad-svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+}
+
+.pad-body {
+    fill: var(--surface-subtle);
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+}
+.pad-k-outline {
+    fill: var(--surface);
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+.pad-k-inner {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+.pad-k-solid {
+    fill: currentColor;
+}
+.pad-k-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.pad-k-letter {
+    fill: currentColor;
+    font-weight: 700;
+    dominant-baseline: auto;
+}
+/* a button under the pad is dashed, and says so (PADREF-09) */
+.pad-k-hidden {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+}
+.pad-k-decor {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    opacity: 0.4;
+}
+/* faint by colour, not by opacity: a see-through shoulder button would show the one behind it
+ * through itself (PADREF-59) */
+.pad-button.is-faint {
+    color: color-mix(in srgb, var(--ink) 60%, var(--surface));
+}
+/* a shoulder behind another: filled whole, stroked on its sides and top only */
+.pad-k-outline.is-fill {
+    stroke: none !important;
+}
+.pad-k-outline.is-edge {
+    fill: none !important;
+}
+.pad-button.is-lit .pad-k-outline,
+.pad-button.is-lit .pad-k-hidden,
+.pad-button.is-lit .pad-k-inner {
+    fill: var(--accent);
+    stroke: var(--accent-text);
+}
+.pad-button.is-lit .pad-k-letter {
+    fill: var(--ink-on-accent);
+}
+
+.pad-line {
+    fill: none;
+    stroke: var(--pad-line);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+}
+.pad-line.is-underneath {
+    stroke-dasharray: 5 4;
+}
+.pad-line.is-lit {
+    stroke: var(--pad-line-lit);
+    stroke-width: 2.6;
+}
+.pad-halo {
+    fill: none;
+    stroke: var(--pad-halo);
+    stroke-width: 4.6;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+.pad-tap {
+    fill: transparent;
+    cursor: pointer;
+}
+
+/* a label beside the pad, or a row under it: a real button, 44 px or more (PADREF-05) */
+.pad-label,
+.pad-row {
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--pad-text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.pad-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    /* no inset: the line ends at the box's edge, so the words sit on it (PADREF-84) */
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+}
+.pad-label.is-top {
+    justify-content: flex-end;
+}
+.pad-label.is-bottom {
+    justify-content: flex-start;
+}
+.pad-label.align-right,
+.pad-label.align-right .pad-label-text {
+    text-align: right;
+    align-items: flex-end;
+}
+.pad-label.align-left {
+    text-align: left;
+    align-items: flex-start;
+}
+.pad-label.align-center {
+    text-align: center;
+    align-items: center;
+}
+.pad-label-name {
+    font-weight: 700;
+    color: var(--pad-name);
+}
+.pad-label-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.pad-label-more {
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--pad-soft);
+    color: var(--pad-name);
+    white-space: nowrap;
+}
+/* another button tapped: the rest keep their ink, bold name and "+N more" pill (they were
+ * switched off, PADREF-72); the tapped one is the one with a frame, round its words only (PADREF-73) */
+.pad-row.is-lit {
+    border-color: var(--pad-line-lit);
+    background: var(--pad-lit);
+}
+.pad-label.is-lit .pad-label-words {
+    border-color: var(--pad-line-lit);
+    background: var(--pad-lit);
+}
+.pad-label:focus-visible,
+.pad-row:focus-visible,
+.pad-switch-btn:focus-visible {
+    outline: 3px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.pad-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+}
+.pad-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 8px;
+    text-align: left;
+    border-color: var(--pad-edge);
+}
+.pad-row {
+    background: var(--pad-panel);
+}
+/* the panel is the words' own, as big as they are: a label's box is bigger, half empty */
+.pad-label-words {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: inherit;
+    max-width: 100%;
+    padding: 1px 5px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    background: var(--pad-panel);
+}
+.pad-row-glyph {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 36px;
+    border-radius: var(--radius-xs);
+    background: var(--surface);
+    color: var(--ink);
+}
+.pad-row-words {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+}
+
+/* the box under the pad (PADREF-02) */
+.pad-box {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    scroll-margin: 8px;
+    color: var(--ink);
+}
+.pad-box:focus-visible {
+    outline: 3px solid var(--accent-text);
+}
+.pad-box-button + .pad-box-button {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+}
+.pad-box-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 15px;
+}
+.pad-box-count {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+}
+.pad-uses {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.pad-use {
+    display: grid;
+    grid-template-columns: minmax(80px, 30%) 1fr;
+    gap: 4px 10px;
+    padding: 4px 0;
+    font-size: 14px;
+}
+.pad-use-when {
+    color: var(--muted);
+}
+.pad-use-what {
+    display: flex;
+    flex-direction: column;
+}
+.pad-use-text {
+    font-weight: 700;
+}
+.pad-use-detail {
+    color: var(--ink);
+}
+
+/* what a use takes (PADREF-41, PADREF-42): one chip an item, or a plain need, 14 px and ink on the
+ * box's own surface so it reads as the rest of the box does (PADREF-48) */
+.pad-use-needs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin-top: 4px;
+}
+.pad-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 1px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--ink);
+}
+.pad-also {
+    border-style: dashed;
+}
+.pad-need.is-unseen {
+    min-width: 24px;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+/* a motion, then the press it leads to (PADREF-44) */
+.pad-use-when {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.pad-use-pictures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+.pad-use-when {
+    min-width: 0;
+}
+/* a motion may be eight steps: its arrows wrap in the column, never run under the move's name */
+.pad-use-when .mm-song-notes {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: 3px;
+}
+.pad-lead {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+/* a long motion has the box's width, above the move's words: two lines, none with one icon */
+.pad-use.has-motion {
+    grid-template-columns: 1fr;
+}
+.pad-held-one {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+.pad-with {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.pad-use-press {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+.pad-plus,
+.pad-or {
+    color: var(--muted);
+}
+.pad-use-cap {
+    font-style: italic;
+    color: var(--muted);
+}

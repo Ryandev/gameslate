@@ -9,7 +9,7 @@ import {
 } from './floorplan.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
 import type { BaseMapKind } from './base-map-kind.js';
-import { HybridLines, linesAlone, linesOverKind } from './MapHybridLines.js';
+import { HybridOverlay, linesAlone, linesOverKind } from './MapHybridLines.js';
 import { RenderedCells } from './MapRenderedCells.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
@@ -151,9 +151,10 @@ function PlanSvg({
 export function BaseMap(props: BaseMapProps) {
     const { kind, plan } = props;
     const lines = props.hybridLines && plan && (
-        <HybridLines
+        <HybridOverlay
             plan={plan}
             cellView={props.cellView}
+            shading={props.shading ?? null}
             vbW={props.view.vbW}
             vbH={props.view.vbH}
         />

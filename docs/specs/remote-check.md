@@ -79,6 +79,32 @@ Why: the laptop runs one full check at a time, which held the team to about four
   (`pids/<run>.cancelled`) and the run, when it starts, exits 1 without taking a slot or
   running anything. A cancel for a run that already has a result leaves no mark.
 
+- **REMOTE-24** A run whose laptop has vanished (power lost, Wi-Fi gone: nothing closes the pipe
+  or the ssh channel, so REMOTE-17's cancel can't arrive) ends by itself. The laptop's watchdog
+  sends `gs-check beat <run>` every 15 s, which touches the run's lease file
+  (`pids/<run>.lease`); a run whose lease exists and whose file time has not changed for more
+  than 90 s (six beats), counted on the PC's monotonic clock from the poll that saw it change,
+  counts as abandoned like a closed connection: the check's process group is stopped and the
+  slot is given back. A step of the PC's wall clock never ends a run, since the file time is
+  only compared with itself. The runner reads the lease on the same poll as its other
+  abandonment checks, with no clock but the one it is given. This holds for a check and for
+  `ui:demo --remote` alike: the demo starts the same watchdog before its run.
+- **REMOTE-25** A run whose lease was never touched is never ended for that: a watchdog that
+  failed to start, or a beat that hasn't arrived yet, leaves the run as REMOTE-17 had it. `beat`
+  does nothing for a run that has a result, takes a run id only, and never signals a process.
+  A run's lease goes with its pid record when it ends.
+- **REMOTE-26** The watchdog beats at once and then every 15 s while it waits for `done`, one ssh
+  at a time with a time limit, and stops beating when the pipe closes; a beat that fails (no
+  link) is only missed, never fatal.
+- **REMOTE-27** A run ended for its lapsed lease records why: `ended: 'lease'` in its result and
+  in the attempt it stopped, never "the laptop closed the connection" (a closed connection is
+  not a lapse). When the laptop comes back, whether its ssh reports the check's own exit status
+  or a lost connection, it reads that record and says the PC heard nothing from this laptop for
+  90 s and the check should be run again, never only "failed (exit 143)".
+- **REMOTE-28** With no clock passed in, the lease's 90 s is counted on the monotonic clock, in
+  `leaseWatcher` and in `withLease` alike: a wall clock that steps forward (WSL does, about 3.6 s
+  every 36 s) between two polls ends no run.
+
 ## The demo on the PC (#254)
 
 `yarn ui:demo --remote` (or `GAMESLATE_CHECK_REMOTE=1`; `yarn verify --remote` and
@@ -96,6 +122,13 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   the demo there stamped the lock that tree holds (a full demo on plugins built from exactly those
   pins). A failure, a dropped connection, a record of another tree or of a check, or a demo that
   stamped nothing or another lock, writes nothing.
+- **REMOTE-22** During a merge (the hook sees `MERGE_HEAD`, also in a worktree), a staged
+  `plugins.lock.json` whose every pin (entry for entry) is in `origin/main`'s lock needs no demo
+  stamp: those pins were checked and demoed on main, so taking main in costs no second demo. Only
+  the demo stamp is skipped: the manifest copies and the known-plugins index of the staged lock are
+  checked as ever (a merge that takes main's lock and keeps this side's copy or index is refused,
+  naming it). A lock with a pin `origin/main` doesn't have, a merge when there is no `origin/main`,
+  and every staged lock outside a merge are checked in full, demo stamp included.
 - **REMOTE-10** A remote demo's screenshots come back into the laptop's `.harness/`, passed or
   failed; only plain PNG files at the top of the run's `.harness/`, within a size limit, are sent,
   and the laptop keeps only those again.
@@ -137,3 +170,25 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   it up once, a second "paused" (the runner's repeat every minute) does nothing more, and a run
   that ends while paused takes it again, so a finished check never leaves the laptop without its
   marker or with a second one.
+- **REMOTE-29** A remote check that prints nothing for `SILENCE_LIMIT_MS` (5 minutes) of running
+  time is stopped, and says so (#668). Time the check was paused for a game (REMOTE-14) doesn't
+  count, and a paused check is never stopped for silence; any output restarts the count. The
+  runner names the test files vitest has not reported (a file's line is printed when it ends, so
+  a started file can't be told from one still queued; with the other workers done, what is left
+  is the hung one), at most 20. The limit is ~8 times the longest single file in a healthy
+  local run (36 s, the 2026-12-26 run of 154 files in 48 s), and on the PC healthy checks take 28
+  to 134 s in all, a healthy core run reading 767 of 767 test files (the hung run read 766 of
+  767, so the stop names exactly the one): five minutes has plenty of room.
+  The stop is a `ended: silence` record and "stopped: no output", not a failing test: the
+  laptop says to run it again and commits nothing, as for a lapsed lease (REMOTE-27). The group
+  is ended first and the files named after: an error in naming them (`git ls-files` failing, a
+  hang record that isn't JSON) is said as "couldn't name the files: …" and the stop stands, with
+  the check gone. _(a worker
+  spun 16 minutes with every file but one reported, 2026-12-26)_
+- **REMOTE-30** A file named as unreported in a silence stop on this repo before is a bug of its
+  own: the runner keeps the files of each repo's last silence stops (`hangs/<repo>.json`), and
+  when one comes again the stop's text says "hung before: a bug to ticket, not a flake to rerun". Only a stop whose
+  unreported files could be what hung is kept and compared: none left over unnamed, and no more than
+  16 (`MAX_RUNNING_FILES`, the files vitest runs at once). An earlier stop (the typecheck, the first
+  seconds of the tests) names files still queued, which never ran: it records none. The record is written whole: to a temporary file that is renamed over it, since up to three
+  checks run at once.
