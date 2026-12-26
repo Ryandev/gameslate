@@ -17,6 +17,13 @@ export function checkLinuxManifest(args: {
     version: string;
     nowMs: number;
 }): { tarball: { name: string; url: string; size: number; sha256: string } };
+export function verifySigned(args: {
+    rootText: string;
+    releaseDir: string;
+    rawDir: string;
+    tag: string;
+    nowMs: number;
+}): { version: string };
 export function verifyRelease(args: {
     rootText: string;
     releaseDir: string;

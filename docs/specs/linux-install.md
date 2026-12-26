@@ -109,8 +109,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (the daemon bundle, its WebAssembly, `web/`, `plugins/`) match its sizes and sha256s and none is
   missing; the installer, the QR printer, the command, the unit, `LICENSE` and
   `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
-  file the installer never reads is one of a short list (`README.md`, the other consoles'
-  wrappers); any other is refused.
+  file the installer never reads is `README.md` or a `bin/<name>-gameslate` (the other consoles'
+  wrappers: any name of that form); any other is refused.
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
@@ -234,9 +234,28 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   signing step signs both (no new key, secret or permission), and publish needs both files.
   `verify-release.mjs` refuses a release with no entry, one signed by another key or kind, one for
   another version, product, name or address, a serial above the statement's, and a tarball whose
-  size or sha256 differs from it; `install.sh` fetches the entry and its signature, and nothing is
-  unpacked or installed unless they pass. The installer, the unit and the command are then vouched
-  for by the key, as well as being equal to the tag's copies (LINUXINSTALL-07).
+  size or sha256 differs from it, and a format, size or serial that isn't a whole number, and an
+  entry over 64 KB. `install.sh` fetches the entry and its signature and runs the verifier without
+  `--stage` before anything opens the tarball (not even `tar -t`), accepting only that call's own
+  success line ("signed entry and tarball checked for GameSlate X.Y.Z"); the tree check follows the
+  unpacking. A test records every `tar` call and sees none on the release's tarball when the entry
+  is bad. The installer, the unit and the command are then vouched for by the key, as well as being
+  equal to the tag's copies (LINUXINSTALL-07). This protects against someone who controls only the
+  release's files: the verifier and the root key come from the same tag, so whoever controls the tag
+  controls the check (the accepted risk above). A key id read from a signature
+  file is never printed unless it is 16 hex digits, and the sha256 file's own name is not echoed.
+  `GAMESLATE_VERSION` keeps the stub the player ran and takes only the verifier from the tag, so a
+  new file the verifier needs, or a new way of calling it, would break older install lines: the
+  stub's call is kept compatible with every verifier it can be run against, and a change to it needs
+  a new stub in the README's line.
+- **LINUXINSTALL-39** The tarball is reproducible: `tools/package-release.mjs` packs with
+  `tools/reproducible-tar.mjs` (sorted names, owner 0 with no names, time 0, mode 0755 for folders
+  and executables and 0644 for the rest, a gzip header with no time and a fixed system byte), not
+  the machine's `tar`, so the same files give the same bytes whatever the time, the umask or the
+  creation order, and the maintainer can compare the vouch job's tarball hash with a local one
+  (`docs/signing.md`). A link, a special file or a path too long for a tar header is refused. Equal
+  bytes also need the same Node (the deflate stream is zlib's) and the same built files, which a
+  second machine's `yarn build` has not been shown to give.
 - _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
   tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
   manifest. Until then re-running the install line updates._

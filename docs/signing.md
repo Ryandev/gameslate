@@ -39,8 +39,14 @@ pushed): the workflow builds, waits for your approval of the `release` environme
 publishes. The tag's message is the release notes. Before you approve, compare the zip's sha256
 in the vouch job's summary (not the build job's: a dependency it ran could print an honest hash beside a changed zip) with your own `yarn package:windows` of the same commit: the sign job
 vouches for whatever the build job wrote. The summary also holds the Linux tarball's sha256 and
-`linux-manifest.json`'s, the Linux install's own signed entry: compare the tarball's with your own
-`node tools/package-release.mjs` of the same commit, the same way.
+`linux-manifest.json`'s, the Linux install's own signed entry. The tarball's can be compared the same
+way with your own `yarn install --immutable`, `yarn build` and `node tools/package-release.mjs` of
+the same commit, on the same Node (24): the script deletes `release/` first and packs what the
+build left, so it needs that build. The archive itself is reproducible (sorted names, owner 0, time
+0, fixed modes, a gzip header with no time: `tools/reproducible-tar.mjs`, tested), so two machines
+differ only if their build output differs. **That `yarn build` gives the same bytes on a second
+machine has not been shown yet**: the first release shows it. If the hashes differ, unpack both and
+`diff -r` them before suspecting anything, and take this paragraph out if the builds can't match.
 
 A pull request or push to `main` that changes the release tooling runs a rehearsal of the same
 workflow (UPDATES-28): the build, installer and vouch jobs, with no tag, no signing and no
@@ -65,6 +71,11 @@ serial with other bytes, so commit a replacement before releasing with it.
 2. Set the new key as the secret (step 5).
 3. Put the statement on the latest release at once, so laptops see it before the next tag:
    `gh release upload <latest tag> deploy/update-keys/release-key.json deploy/update-keys/release-key.json.sig --clobber`.
+
+A revoked or replaced release key still works for the Linux install through an older tag's own
+statement, until that statement runs out (the install line takes the tag's statement as its floor,
+LINUXINSTALL-30): to stop an older tag, take it down or let its statement end. A follow-up
+ticket is for this.
 
 If the root key leaks or is lost, laptops can't be moved to a new one by an update: each tester
 unpacks a new zip by hand.

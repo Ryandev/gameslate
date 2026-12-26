@@ -21,6 +21,7 @@ on:
       - tools/package-*.mjs
       - tools/release-manifest.mjs
       - tools/remove-after-exit.mjs
+      - tools/reproducible-tar.mjs
       - tools/update-signing.mjs
       - tools/windows-exe.mjs
       - deploy/windows/**

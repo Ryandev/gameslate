@@ -358,6 +358,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             'tools/package-*.mjs',
             'tools/release-manifest.mjs',
             'tools/remove-after-exit.mjs',
+            'tools/reproducible-tar.mjs',
             'tools/update-signing.mjs',
             'tools/windows-exe.mjs',
             'deploy/windows/**',
@@ -567,6 +568,11 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
         fs.writeFileSync(path.join(tmp, 'linux-manifest.json'), linux(tar.length + 1));
         expect(vouch('true', 'v2.4.0').status).not.toBe(0);
         fs.writeFileSync(path.join(tmp, 'linux-manifest.json'), linux(tar.length, 'a'.repeat(64)));
+        expect(vouch('true', 'v2.4.0').status).not.toBe(0);
+        fs.writeFileSync(
+            path.join(tmp, 'linux-manifest.json'),
+            linux().replace('gameslate-2.4.0.tar.gz', 'gameslate-2.4.1.tar.gz'),
+        );
         expect(vouch('true', 'v2.4.0').status).not.toBe(0);
     });
 });

@@ -146,10 +146,20 @@ main() {
   done
   fetch "$GITHUB/releases/download/$TAG/$TARBALL" "$WORK/dl/$TARBALL" 600000000
 
+  # Before anything opens the tarball (not even to list it): the signed entry, its signature and
+  # the tarball's size and sha256, by the verifier from the tag. Only its own success line counts.
+  SIGNED="$("$WORK/node/bin/node" "$WORK/raw/verify-release.mjs" \
+    --root "$WORK/raw/root.json" --release "$WORK/dl" --raw "$WORK/raw" --tag "$TAG")" ||
+    die "the release failed its checks (above). Nothing was opened."
+  case "$SIGNED" in
+    "signed entry and tarball checked for GameSlate $VERSION") say "$SIGNED" ;;
+    *) die "the release's signature check didn't say it passed." ;;
+  esac
+
   # the .sha256 comes from the same place as the tarball, so this catches a damaged download, not a
   # swapped release: the signature in step 5 is what vouches for the contents
   read -r WANT NAME < "$WORK/dl/$TARBALL.sha256" || die "$TARBALL.sha256 is unreadable."
-  [ "$NAME" = "$TARBALL" ] || die "$TARBALL.sha256 names another file ($NAME)."
+  [ "$NAME" = "$TARBALL" ] || die "$TARBALL.sha256 names another file."
   [ "$(sha256_of "$WORK/dl/$TARBALL")" = "$WANT" ] || die "$TARBALL doesn't match its sha256."
 
   # --- 5. open it somewhere private, and check all of it ---------------------------------------------

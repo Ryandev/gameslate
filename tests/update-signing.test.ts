@@ -11,6 +11,7 @@ import {
 } from '../packages/daemon/src/updates/signed-files.js';
 import { zipEntries } from '../tools/package-windows-tester.mjs';
 import {
+    buildBoth,
     buildLinuxManifest,
     buildManifest,
     checkLinuxManifestIsOurs,
@@ -576,6 +577,20 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
         buildManifest(repo, 'Fixes the map.');
         expect(JSON.parse(read('release/update-manifest.json').toString())).not.toHaveProperty(
             'tarball',
+        );
+    });
+
+    it('LINUXINSTALL-20: `build` writes both manifests, the Linux entry too', async () => {
+        await maintainerKeys();
+        builtRepo('2.4.0');
+        const files = buildBoth(repo, 'Fixes the map.');
+        expect(files.map(f => path.basename(f))).toEqual([
+            'update-manifest.json',
+            'linux-manifest.json',
+        ]);
+        for (const file of files) expect(fs.existsSync(file), file).toBe(true);
+        expect(fs.readFileSync(path.join(REPO, 'tools/release-manifest.mjs'), 'utf8')).toMatch(
+            /buildBoth\(repoRoot, manifestNotes/,
         );
     });
 

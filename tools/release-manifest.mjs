@@ -3,10 +3,10 @@
  * The tester release's signed manifest (docs/specs/updates.md, UPDATES-04..06), in the release
  * workflow:
  *   build --tag <vX.Y.Z>   after `yarn package:windows`: writes release/update-manifest.json for
- *                          the zip, with the tag's annotation as the release notes
+ *                          the zip and release/linux-manifest.json for the tarball (its own
+ *                          entry), with the tag's annotation as the release notes
  *   build --rehearsal      the same with no tag (a rehearsal run of the workflow, UPDATES-28):
  *                          package.json's version and REHEARSAL_NOTES, which the signer refuses
- *                          and release/linux-manifest.json for the tarball (its own entry)
  *   sign <dir>             in the signing job: checks the committed release-key statement against
  *                          the built-in root key and the GAMESLATE_RELEASE_KEY secret, signs
  *                          <dir>/update-manifest.json and <dir>/linux-manifest.json (the build
@@ -105,6 +105,11 @@ export function buildLinuxManifest(repoRoot, notes) {
     const out = path.join(repoRoot, 'release', LINUX_MANIFEST);
     fs.writeFileSync(out, text);
     return out;
+}
+
+/** Writes both manifests, the Windows zip's and the Linux tarball's; returns their paths. */
+export function buildBoth(repoRoot, notes) {
+    return [buildManifest(repoRoot, notes), buildLinuxManifest(repoRoot, notes)];
 }
 
 /** Refuses a Linux entry that isn't this checkout's release of `tag`: its product, version,
@@ -223,12 +228,11 @@ function main(argv) {
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const [command, a, b, c] = argv;
     if (command === 'build') {
-        const notes = manifestNotes(repoRoot, argv.slice(1));
-        console.log(buildManifest(repoRoot, notes));
-        console.log(buildLinuxManifest(repoRoot, notes));
+        for (const file of buildBoth(repoRoot, manifestNotes(repoRoot, argv.slice(1))))
+            console.log(file);
     } else if (command === 'sign' && argv.length === 4 && a && b === '--tag' && c) {
         signRelease(repoRoot, a, { env: process.env, nowMs: Date.now(), tag: c });
-        console.log(`signed ${MANIFEST}`);
+        console.log(`signed ${MANIFEST} and ${LINUX_MANIFEST}`);
     } else throw new Error(USAGE);
 }
 

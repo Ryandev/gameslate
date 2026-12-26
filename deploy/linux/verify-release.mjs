@@ -80,6 +80,9 @@ function verifyFile(kind, bytes, signatureText, publicText) {
     const sig = JSON.parse(signatureText);
     if (sig === null || typeof sig !== 'object' || typeof sig.signature !== 'string')
         refuse('the signature file is malformed');
+    /* nothing of an unverified file is printed: a key id is 16 hex digits or the file is malformed */
+    if (typeof sig.keyId !== 'string' || !/^[0-9a-f]{16}$/.test(sig.keyId))
+        refuse('the signature file is malformed');
     if (sig.keyId !== keyId(publicText)) refuse(`signed by another key (${sig.keyId})`);
     const signed = Buffer.concat([Buffer.from(`${SIGNED_KINDS[kind]}\n`, 'utf8'), bytes]);
     if (
@@ -111,8 +114,7 @@ function rootKey(text) {
 
 /* a signed file of the release, checked as `kind` against `key`, or the reason it isn't */
 function readSigned({ kind, name, releaseDir, key, who }) {
-    const max =
-        kind === 'manifest' || kind === 'linuxManifest' ? MAX_MANIFEST_BYTES : MAX_SMALL_BYTES;
+    const max = kind === 'manifest' ? MAX_MANIFEST_BYTES : MAX_SMALL_BYTES;
     const bytes = readCapped(path.join(releaseDir, name), max);
     const signature = readCapped(path.join(releaseDir, `${name}.sig`), MAX_SMALL_BYTES);
     try {
@@ -283,6 +285,17 @@ export function checkTree({ tree, manifest, rawDir }) {
     return present.length;
 }
 
+/** The checks that need nothing unpacked: the key chain, the Windows manifest's signature and the
+ * Linux entry's, and the tarball's size and sha256 against the entry. install.sh runs this before it
+ * opens the tarball with anything (LINUXINSTALL-20). */
+export function verifySigned({ rootText, releaseDir, rawDir, tag, nowMs }) {
+    if (!/^v\d+\.\d+\.\d+$/.test(tag)) refuse(`${tag} isn't a release tag`);
+    const version = tag.slice(1);
+    checkSignatures({ rootText, releaseDir, rawDir, version, nowMs });
+    checkLinuxManifest({ rootText, releaseDir, rawDir, version, nowMs });
+    return { version };
+}
+
 /** The whole check; returns what it checked. `stage` holds exactly `gameslate-<version>/`. */
 export function verifyRelease({ rootText, releaseDir, stage, rawDir, tag, nowMs }) {
     const version = tag.replace(/^v/, '');
@@ -305,6 +318,17 @@ function main(argv) {
         refuse(
             `usage: verify-release.mjs --root <root.json> --release <dir> --stage <dir> --raw <dir> --tag <vX.Y.Z> (no ${flag})`,
         );
+    if (!args.has('--stage')) {
+        const signed = verifySigned({
+            rootText: fs.readFileSync(need('--root'), 'utf8'),
+            releaseDir: need('--release'),
+            rawDir: need('--raw'),
+            tag: need('--tag'),
+            nowMs: Date.now(),
+        });
+        process.stdout.write(`signed entry and tarball checked for GameSlate ${signed.version}\n`);
+        return;
+    }
     const done = verifyRelease({
         rootText: fs.readFileSync(need('--root'), 'utf8'),
         releaseDir: need('--release'),

@@ -11,6 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
     classify,
     checkLinuxManifest,
+    verifySigned,
     SIGNED_KINDS,
     TAG_COPIES,
     verifyRelease,
@@ -355,6 +356,12 @@ async function serve(): Promise<Server> {
     };
 }
 
+/* every `tar` call the PC made, in order */
+const tarCalls = (pc: Pc): string[] => {
+    const file = path.join(pc.state, 'tar-calls');
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+};
+
 /* ---- the PC: a PATH of real tools and fakes ------------------------------------------------------ */
 
 const REAL_TOOLS = [
@@ -405,6 +412,10 @@ function pcTools(without: string[]): string {
                 tool,
                 `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\nexec "${found}" "$@"`,
             );
+        else if (tool === 'tar')
+            /* the real tar, which records every call: the order of what it is asked to open is
+             * what "nothing is unpacked unless the signature passes" is about */
+            fake(tool, `echo "$*" >> "$FAKE_STATE/tar-calls"\nexec "${found}" "$@"`);
         else if (tool === 'id')
             fake(
                 tool,
@@ -861,8 +872,20 @@ describe('what the stub refuses', () => {
             );
             expect(fs.readdirSync(pc.home)).toEqual([]);
             expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
+            /* the order: no tar call names the release's tarball (list or unpack) */
+            expect(tarCalls(pc).filter(c => c.includes(`gameslate-${VERSION}.tar.gz`))).toEqual([]);
         },
     );
+
+    it('LINUXINSTALL-20: a good release is checked first, then listed and unpacked (the order the others rely on)', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code).toBe(0);
+        expect(run.out).toContain('signed entry and tarball checked');
+        const onTarball = tarCalls(pc).filter(c => c.includes(`gameslate-${VERSION}.tar.gz`));
+        expect(onTarball.length).toBeGreaterThanOrEqual(3);
+    });
 
     it('LINUXINSTALL-05: a tarball holding a link, a device, an absolute name or a .. name is refused before it is unpacked', async () => {
         const top = `gameslate-${VERSION}`;
@@ -1800,6 +1823,38 @@ describe('verify-release.mjs', () => {
             "isn't one the key statement",
         ],
         [
+            'a format that is not 1',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, format: 2 }) }),
+            'is not a GameSlate Linux entry',
+        ],
+        [
+            'a serial that is not a whole number',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, serial: 1.5 }) }),
+            "isn't one the key statement",
+        ],
+        [
+            'a serial that is a string',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, serial: '1' }) }),
+            "isn't one the key statement",
+        ],
+        [
+            'a size that is not a number',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    tarball: { ...(e.tarball as object), size: '1' },
+                }),
+            }),
+            "isn't the size",
+        ],
+        [
+            'an entry over 64 KB',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({ ...e, notes: 'x'.repeat(70000) }),
+            }),
+            'is over 65536 bytes',
+        ],
+        [
             'another tarball name',
             () => ({
                 linuxEntry: (e: Record<string, unknown>) => ({
@@ -1846,6 +1901,43 @@ describe('verify-release.mjs', () => {
             expect(() => check(built)).toThrow(message);
         },
     );
+
+    it('LINUXINSTALL-20: accepts an entry whose serial is below the statement’s (a renewed statement), and the very same', () => {
+        const built = build(VERSION, {
+            statementSerial: 2,
+            linuxEntry: e => ({ ...e, serial: 1 }),
+        });
+        expect(() => check(built)).not.toThrow();
+        expect(() =>
+            check(build(VERSION, { statementSerial: 2, linuxEntry: e => ({ ...e, serial: 2 }) })),
+        ).not.toThrow();
+    });
+
+    it('LINUXINSTALL-20: a signature file with a key id that is not 16 hex digits is refused without printing it', () => {
+        const built = build(VERSION);
+        const file = path.join(built.dirs.releaseDir, 'linux-manifest.json.sig');
+        const evil = `\u001b[2Jevil`;
+        write(file, JSON.stringify({ keyId: evil, signature: 'AAAA' }));
+        let message = '';
+        try {
+            check(built);
+        } catch (e) {
+            message = String(e);
+        }
+        expect(message).toContain('malformed');
+        expect(message).not.toContain(evil);
+    });
+
+    it('LINUXINSTALL-20: the checks that need nothing unpacked pass a good release and refuse a bad one', () => {
+        const good = build(VERSION);
+        expect(verifySigned({ ...good.dirs, rootText: good.rootText, tag, nowMs: NOW })).toEqual({
+            version: VERSION,
+        });
+        const bad = build(VERSION, { linuxEntry: e => ({ ...e, version: '1.2.4' }) });
+        expect(() =>
+            verifySigned({ ...bad.dirs, rootText: bad.rootText, tag, nowMs: NOW }),
+        ).toThrow('is for 1.2.4');
+    });
 
     it('LINUXINSTALL-20: refuses a tarball changed after signing, of the same size or another', () => {
         const built = build(VERSION);
