@@ -14,6 +14,7 @@ import {
     spliceGameSupportBlock,
     stripSupportFrontmatter,
 } from './support-render.js';
+import { supportEntryText, supportGroups } from './support-stars.js';
 import { parseSupportYaml } from './yaml.js';
 import { SAMPLE_BODY, SAMPLE_README, SAMPLE_YAML } from './testing/sample-game.js';
 
@@ -110,5 +111,22 @@ describe('the YAML at the top of a README', () => {
         const stripped = stripSupportFrontmatter(SAMPLE_README);
         expect(stripped).toBe(SAMPLE_BODY);
         expect(stripSupportFrontmatter(stripped)).toBe(stripped);
+    });
+});
+
+describe('SUPPORT-26: a partial whose note is still to be filled in', () => {
+    it('SUPPORT-26: the block says the note is to be filled in, never "partial, " with nothing after', () => {
+        const file = fileFromSupport(
+            GameSupportSchema.parse(
+                parseSupportYaml(SAMPLE_YAML.replace('items: full', 'items: partial')),
+            ),
+        );
+        expect(file.features['items.carried']).toEqual({ state: 'partial', note: '' });
+        const block = renderGameSupportBlock(file);
+        expect(block).not.toMatch(/partial, ?(\||$)/m);
+        const entry = supportGroups(file)
+            .flatMap(g => g.entries)
+            .find(e => e.id === 'items.carried');
+        expect(entry && supportEntryText(entry)).toBe('Items carried: partial, to be filled in');
     });
 });

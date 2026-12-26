@@ -197,7 +197,7 @@ describe('what the stars say', () => {
         expect(result.stars).toBe(4.5);
         expect(result.percent).toBeGreaterThan(88);
         expect(result.missing).toContain('3D tilt');
-        expect(result.missing).toContain('Timeline');
+        expect(result.missing).toContain('Timeline or best results');
         expect(result.missing).not.toContain('Rotate');
         const na = withFeatures(
             { ...all('yes'), 'map.tilt3d': 'na' },

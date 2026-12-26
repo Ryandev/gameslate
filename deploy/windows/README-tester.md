@@ -15,7 +15,7 @@ Nothing leaves your home network. GameSlate runs on this laptop; your phone open
 page.
 
 How it reads the game: straight from the emulator's memory while it runs, as speedrun timers
-do. It only reads, and it opens only RetroArch and DuckStation, never another program. Neither
+do. It only reads, and it opens only RetroArch and DuckStation, and a PC game on GameSlate's own list once you've said yes to that game, never another program. Neither
 needs a setting changed: GameSlate no longer changes RetroArch's settings.
 
 If RetroArch runs as administrator, GameSlate can't read it: Windows doesn't let a program

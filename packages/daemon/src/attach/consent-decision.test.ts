@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedPrograms, decide, type DecisionInput } from './consent-decision.js';
+import { addedPrograms, coveredByUpdate, decide, type DecisionInput } from './consent-decision.js';
 import type { ConsentEntry } from './reading-consents.js';
 
 const entry = (over: Partial<ConsentEntry> = {}): ConsentEntry => ({
@@ -87,5 +87,21 @@ describe('decide', () => {
             kind: 'refused',
             reason: 'blocked-though-allowed',
         });
+    });
+});
+
+describe('WINGAME-12: what an update’s Allow covers', () => {
+    const builds = [
+        { id: 'rom', name: 'ZELDA', kind: 'image' },
+        { id: 'elf', name: 'soh.elf', kind: 'program' },
+        { id: 'pe', name: 'SoH.EXE', kind: 'program' },
+    ];
+
+    it('WINGAME-12: it leaves out a Windows program (a program build named *.exe), whatever any list says', () => {
+        expect(coveredByUpdate(builds, [])).toEqual(['rom', 'elf']);
+    });
+
+    it('WINGAME-12: a Windows program the player had already allowed stays allowed', () => {
+        expect(coveredByUpdate(builds, [entry({ builds: ['pe'] })])).toEqual(['rom', 'elf', 'pe']);
     });
 });

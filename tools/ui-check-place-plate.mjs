@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * Offline check of the Map's place plate (docs/specs/map.md, MAP-210), at a phone (390 x 844) in
- * Chromium and WebKit, in the real built CSS. A long name ("Dragon Roost Cavern Gohma Boss Room")
- * is drawn through the real MapTopBar (the page of ui-check-map-bars-entry.mjs). The plate's clip
+ * Chromium and WebKit, in the real built CSS. A name longer
+ * than any map's is drawn through the real MapTopBar (the page of ui-check-map-bars-entry.mjs). The plate's clip
  * box (its padding box, where overflow cuts) may be no taller than two lines, so no part of a third
  * line shows under the second; and the name must really need more than two lines, or nothing was
  * tested. No screenshot is taken, so no baseline is touched. Run `yarn build:web` first, then
@@ -15,7 +15,9 @@ import { builtStylesheet } from './ui-check-built-css.mjs';
 import { drawn } from './ui-check-map-bars-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const NAME = 'Dragon Roost Cavern Gohma Boss Room';
+/* three lines in any font: the page has no web font, and "Dragon Roost Cavern Gohma Boss Room" alone
+ * fits two in some machines' own (a laptop's demo failed on it, CI's didn't) */
+const NAME = 'Dragon Roost Cavern Gohma Boss Room, the Upper Gallery beyond the Second Bridge';
 /* sub-pixel rounding is not a sliver of a third line */
 const SLACK = 0.75;
 

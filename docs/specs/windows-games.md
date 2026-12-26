@@ -1,6 +1,6 @@
 # Reading a PC game on Windows
 
-GameSlate on Windows opens only the emulators it knows by name (`windows-memory.md`, WINMEM-02).
+GameSlate on Windows opened only the emulators it knows by name (`windows-memory.md`, WINMEM-02).
 This lets the daemon also read a PC game, read-only, after the player says yes to that game and
 only once the exact build is known: Ship of Harkinian first (#719, the core half of
 gameslate-shipofharkinian#11). **Decided (the maintainer, 2026-12-26): "yes read soh on windows
@@ -14,12 +14,13 @@ what waits is in italics, with why.
   `packages/daemon/src/attach/windows-programs.json`: a file a person edits by hand. An entry
   holds the plugin id, game id, the exe's file name, its build id, the file's sha256, the sha256
   of the live code (and each WebAssembly module) that was reviewed for it, and what was checked
-  about anti-cheat, with a source and a date. No plugin, pin or release tool writes it. The file is
-  refused at load when an entry's plugin, game or build isn't in the pinned manifest, or when the
-  pinned manifest's code or WebAssembly hashes differ from the reviewed ones, so a taken-over
+  about anti-cheat, with a source and a date. No plugin, pin or release tool writes it. An entry is
+  left out of a running GameSlate, and said once in its log, when its plugin, game or build isn't in
+  the pinned manifest, or when the pinned manifest's code or WebAssembly hashes differ from the reviewed ones, so a taken-over
   plugin repository can't reach a game already allowed through a routine pin. What a manifest or
   a plugin's code names (`executableHints`) never adds a program or a file name.
-- **WINGAME-03** The file is refused, and a test fails, when it holds a never-readable name
+- **WINGAME-03** A test fails, and a running GameSlate leaves the entry out and says so (it never
+  stops: on Linux there is no list to use), when the file holds a never-readable name
   (SETTINGS-104), an emulator's name (`EMULATOR_EXECUTABLES`, every platform's
   `emulatorPrograms`), two entries for one build (by its build id, whatever the file name), an entry the pinned manifest doesn't list as a
   program build (or lists with game code beside it: a Unity program), or one that doesn't say `antiCheat: none`: an open handle can get a player
@@ -45,16 +46,110 @@ what waits is in italics, with why.
   is closed on every refusal.
 - **WINGAME-06** A program with a listed file name that doesn't match is never opened for
   reading: a build id that isn't listed gets the unchecked-version screen (SHELL-32 to 39); a
-  listed build id with another sha256 is refused plainly. The hash is in no message, record or
-  report. _(its own sentence, "This copy of <game> isn't the one GameSlate checked", waits)_
+  listed build id with another sha256 is refused plainly, in one fixed sentence ("<program>: this
+  copy isn't the one GameSlate checked") that holds no path or hash, since the daemon runs hidden
+  in the tray. The hash is in no message, record or report. A file that can't be read for a moment
+  (a virus scanner holding it) or a program that won't open is looked at again, up to three
+  looks, before it is given up on for that run.
 
-## Still to build in #719 (not built)
+- **WINGAME-07** After Allow the process is opened again with `PROCESS_VM_READ` and
+  `PROCESS_QUERY_INFORMATION`, as WINMEM-01, never more. On that handle, before a plugin is given
+  anything, the start time must be the identification's, and exactly one image region
+  (`MEM_IMAGE`) must start with PE headers holding the listed build id; that allocation's base is
+  the load address. That read is only of the image's public headers, once, at open, to identify the
+  game. None, or two, is refused and said. A process running with more rights than
+  GameSlate (as administrator) is said from this open, as for an emulator (WINMEM-07). Reading
+  the headers in memory is new code on hostile input: every length is bounded first.
+- **WINGAME-15** A plugin reads through the same `GameMemory` as on Linux, with the same limits,
+  and there is no call to write. A read succeeds only when every byte lies in the game's own
+  image (an image region whose allocation base is the load address) or in private memory
+  (`MEM_PRIVATE`: heaps, stacks), committed and readable. Another library's image, a mapped file,
+  a guard page and memory that isn't there are refused. The check is inside the core's `read` and
+  `isValidRange`, against the regions Windows gives for that range before the read and again
+  after it; it never rests on the plugin calling `refreshMappings`. It narrows the reach; it is
+  not a wall around what else a game's heap holds.
+- **WINGAME-16** A range is valid when unbroken permitted regions cover it, even with different
+  protections: Windows splits a program's data where a written page turns from write-copy to
+  read-write.
 
-- _WINGAME-02 (not built: its own commit) An entry works only for the plugin code this release
-  pins: the loaded manifest equals the release's own `known-plugins.json` manifest, the bytes
-  hashed are the bytes that run, and the result is on the loaded source. A URL plugin, an older or
-  newer install, a folder from `GAMESLATE_PLUGINS_DIR` or `GAMESLATE_LOCAL_PLUGINS` and an edited
-  preset get nothing, with no prompt._
-- _WINGAME-07, 08, 10, 11, 12, 15, 16, 17 (not built: the later commits of #719) The read handle
-  and what is checked on it; stopping; the player's yes for one run; the reader's limits; no
-  command line._
+## The player's yes
+
+- **WINGAME-10** Nothing is opened for reading until the player answers Allow in the question of
+  SETTINGS-107 to 118: the same words, warnings and answers file. Block always wins, and with no
+  screen open nothing is read. The question, and the check before every read, are for the exact run
+  (process id, start time, build and path); the reader asks `mayReadRun` for that run, never `mayRead(gameId)`: an
+  emulator's image and `soh.exe` share a game id, so an Allow for `soh.exe` leaves an emulator
+  with the same game id unread, and the reverse.
+  An Allow is remembered for that game's exact build until the player takes it back (SETTINGS-108,
+  119), like any other: the same build asks no more at its next start, and another build asks
+  again.
+- **WINGAME-11** The question for a program found running shows the program, its file (to a
+  screen that may change settings) and its warnings, with "found running" among them. The path is
+  the one WINGAME-05 found, handed to the desk with the run: the desk never asks the OS for it. A
+  path that isn't known means no question and no read. The program's folder is not offered for map
+  builds (its own design), and `exePath` stays refused on Windows.
+- **WINGAME-12** A question belongs to one run of the program (process id and start time), is
+  withdrawn when that program quits or another run takes its place, and "Not now" does not carry
+  over. Two copies of one game running put one question at a time. An Allow given to a plugin
+  update (SETTINGS-112) leaves a Windows program's build (a program build named `*.exe`) out of
+  what it covers, though it stays in what it was shown, whether or not the core lists an entry for
+  it yet, so `soh.exe` asks at its first start; a build the player had already allowed stays
+  allowed.
+- **WINGAME-13** "Reading now" lists a PC game once its program's memory is open and the plugin's
+  session is going, as "program's memory" (not "launch wrapper"), and not at the yes: a refused open
+  (run as administrator, no image) or a plugin that doesn't start is never listed. A plugin that
+  declines to start is tried again at the next looks and said only after five. A notice about a run
+  goes when its program quits, and takes back only its own text, never another reader's. _(its
+  process id, build and the rest of its detail wait)_
+
+## The reader's own rules (built in #719, tested)
+
+- **WINGAME-02** An entry works only for the plugin code this GameSlate release pins, however it
+  got there. The loaded manifest must equal this plugin's manifest in the release's own
+  `known-plugins.json`, whose hashes cover the live code and the WebAssembly; never an install
+  record, which a save that fails after the swap would leave beside another plugin's code. The
+  bytes that were hashed are the bytes that run (the file is read once). A loaded source carries
+  its plugin id and whether it is the pinned one. A plugin added by URL (under a listed plugin's
+  id too), an older or newer install, a folder of `GAMESLATE_PLUGINS_DIR` or
+  `GAMESLATE_LOCAL_PLUGINS` holding another build, and an edited preset get nothing, with no
+  prompt. (A folder holding the pinned manifest and the pinned code is the pinned plugin.)
+
+- **WINGAME-17** `moduleBase` is WINGAME-07's load address. `resolveSymbol` answers "none":
+  `soh.exe` exports neither global, and the pack pins distances from the load address. `scan` and
+  Mono lookups are refused, loudly, not answered with nothing.
+
+- **WINGAME-19** GameSlate doesn't hand a plugin the program's command line: a PC game's session
+  gets an empty one, and the OS isn't asked for it (it can't be had from a process opened only
+  for reading).
+
+- **WINGAME-08** Stopping: the desk is asked for the exact run (`mayReadRun`) before every sample,
+  and when it takes the answer away (Forget, Never, Block, a pause for an update) the plugin's
+  session and the read handle close in that step (the daemon tells the reader through
+  `onUnread`), not at the next sample. A plugin switched off closes them too. The identification's
+  handle stays until the program leaves, so its process id can't be used again meanwhile. The
+  reader runs only on Windows, one run at a time; on Linux a PC game is read through the launch
+  wrapper.
+
+- **WINGAME-20** A developer build, `dist/gameslate-dev-windows.mjs` (made from
+  `tools/dev-windows-main.ts`), checks a game before its entry is in the core's list: it takes
+  `--programs <list.json>` and `--plugin <one plugin folder>` (and `--config <folder>`) on its
+  command line. Only two things differ from the shipped build: the list comes from that file, and
+  the one plugin folder counts as the release's pinned plugin (the same entry checks, against that
+  folder's manifest: an entry that doesn't match it stops the start, with the problem). It has its
+  own settings and answers folder, listens on this computer only (the network switch can't turn it
+  on), and says at start that it is a developer build. The identification, the question and the
+  read are the shipped ones. No release package, installer, tester zip or launcher lists the file,
+  and the shipped entry has no way to take a list: no option, no environment variable, no file in
+  the config folder. It shares the player's other folders (the installed maps and downloaded
+  assets), which the banner says: use `--config` and a plugin folder of its own for a clean run.
+  `--plugin` names the folder in any letter case on Windows.
+
+- **WINGAME-18** The words that enforced the old rule say the new one. `PRINCIPLES.md` 1 says
+  GameSlate asks Windows for read-only access "only to emulators it knows, and to the PC games on
+  its own list, once you've said yes to that game", linking WINGAME-01, 07 and 10. WINMEM-02 and its
+  security table, OSPROC-04 to 06, `os-processes.md`, `docs/os.md`, the launch decision in
+  `docs/plugin-architecture.md`, the Windows tester's README, the website's "It only reads the game
+  you play" and the comments in `windows-memory.ts`, `windows-processes.ts` and `process-attach.ts`
+  say it too. The security table says what state reaches: any device on the home network, paired or
+  not (PAIRING-16), and the AI when Chat is on, not "nothing leaves the PC". _(The memory-reader
+  line of `.claude/agents/review-security.md` is the maintainer's to change.)_

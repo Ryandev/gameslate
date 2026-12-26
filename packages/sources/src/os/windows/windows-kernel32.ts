@@ -193,6 +193,8 @@ function queryRegion(fn: Calls, handle: bigint, address: bigint): RegionInfo | n
         size: asBigInt(field(mbi, 'RegionSize'), 'a region size'),
         state: asNumber(field(mbi, 'State'), 'a region state'),
         protect: asNumber(field(mbi, 'Protect'), 'a region protection'),
+        type: asNumber(field(mbi, 'Type'), 'a region type'),
+        allocationBase: asBigInt(field(mbi, 'AllocationBase'), 'an allocation base'),
     };
 }
 

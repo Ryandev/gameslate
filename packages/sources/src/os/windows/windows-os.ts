@@ -1,4 +1,6 @@
 import type { Os, OpenRefused } from '../os.js';
+import { gameOpener } from './windows-game.js';
+import { programOpener } from './windows-program.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import type { Kernel32 } from './windows-memory.js';
 import { windowsDesktop } from './windows-desktop.js';
@@ -28,6 +30,10 @@ export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = proce
         dirs: windowsDirs,
         refusalText: windowsRefusalText,
         ownReader: 'process-memory',
+        games: {
+            programs: pid => programOpener(k32())(pid),
+            games: run => gameOpener(k32())(run),
+        },
         bind: () => void k32(),
     };
 }
