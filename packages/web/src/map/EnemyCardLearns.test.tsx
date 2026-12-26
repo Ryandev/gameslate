@@ -73,16 +73,18 @@ describe('the game that gives health is learned without a card (MAP-376)', () =>
     });
 
     it('MAP-376: what one game gave is not said of another', () => {
-        render(
+        const none = state({ enemies: [] });
+        const a = render(
             <Panel
                 gameId="learn-a"
                 gameState={state({ enemies: [zombie({ left: 5, full: 5 })] })}
                 open={false}
             />,
         );
-        const other = render(
-            <Panel gameId="learn-b" gameState={state({ enemies: [] })} open={true} />,
-        );
+        a.rerender(<Panel gameId="learn-a" gameState={none} open={true} />);
+        /* it did learn A: A says the line in a room with no enemies */
+        expect(a.text()).toContain(LINE);
+        const other = render(<Panel gameId="learn-b" gameState={none} open={true} />);
         expect(other.text()).not.toContain(LINE);
     });
 

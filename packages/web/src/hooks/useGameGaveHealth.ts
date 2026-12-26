@@ -7,7 +7,9 @@ const gaveHealth = new Set<string>();
 
 /**
  * Whether the game's live enemies carry health: true now, or once any did this session. Kept per
- * game, so another game starts afresh; a state with no game id knows only the present.
+ * game, so another game starts afresh; a state with no game id knows only the present. A state
+ * carries no game id of its own: the live session sets the id and its first state together
+ * (adoptSession), and a patch never changes the id, so the pair is never out of step.
  */
 export function useGameGaveHealth(
     gameId: string | null | undefined,

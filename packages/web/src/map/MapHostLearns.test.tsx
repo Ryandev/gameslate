@@ -70,4 +70,17 @@ describe('MAP-376: health is learned while the Map is not shown', () => {
         r.rerender(draw(state({ enemies: [] }), true));
         expect(says(r)).toBe('true');
     });
+
+    it('MAP-376: another game, with its first state without health, is not said to give it, and the first stays learned', () => {
+        const draw = (gameId: string, gameState: GameState) => (
+            <MapHost m={model(gameId, gameState)} place={place} shown={true} />
+        );
+        const a = render(draw('host-b', state({ enemies: [zombie()] })));
+        a.rerender(draw('host-b', state({ enemies: [] })));
+        expect(says(a)).toBe('true');
+        a.rerender(draw('host-c', state({ enemies: [] })));
+        expect(says(a)).toBe('false');
+        a.rerender(draw('host-b', state({ enemies: [] })));
+        expect(says(a)).toBe('true');
+    });
 });
