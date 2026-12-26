@@ -9,7 +9,7 @@ finished, so this is still how it is done. The phone must be on the same network
    beside it, and unpack it into `~/.local/share/gameslate` (the archive holds a
    `gameslate-<version>/` folder, which `--strip-components=1` drops):
    `mkdir -p ~/.local/share/gameslate && tar xzf gameslate-<version>.tar.gz --strip-components=1 -C ~/.local/share/gameslate`.
-   Make the folders the service writes to as well, because it won't start without them (step 4):
+   Make the folders the service writes to as well, because the service (`gameslate.service`) won't start without them and says it could not set up its file system (the daemon you start by hand in step 4 does not need them):
    `mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads`.
 2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
    binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
@@ -27,7 +27,7 @@ finished, so this is still how it is done. The phone must be on the same network
    phones can always connect. A phone opens the link once, and its browser warns that the
    connection isn't private: that is expected, because GameSlate makes its own certificate for your
    home network. Follow the page's steps (install GameSlate's certificate, or on Android and a
-   computer go past the warning), and the phone then uses GameSlate over https. Once other devices can connect (the switch on, or the service's
+   computer choose Advanced, then Proceed), and the phone then uses GameSlate over https. Once other devices can connect (the switch on, or the service's
    `always`), any device on your Wi-Fi can see what GameSlate shows and
    change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
    another device → Add a device, or `gameslate pairing` in a terminal on the PC) can install
