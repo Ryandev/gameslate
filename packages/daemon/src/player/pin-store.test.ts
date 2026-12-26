@@ -251,12 +251,38 @@ describe('what unpaired devices may use, and the worst character', () => {
         expect(kept).toHaveLength(MAX_GAMES_WITH_PINS);
         expect(kept[0]).toBe('game-20');
         expect(kept.at(-1)).toBe(`game-${MAX_GAMES_WITH_PINS + 19}`);
+        const perGame = MAX_COMPLETED_PINS_PER_GAME;
+        const marks = Object.fromEntries(
+            Array.from({ length: 4 }, (_, g) => [
+                `g${g}`,
+                Array.from({ length: perGame }, (_, i) => `k${g}-${i}`),
+            ]),
+        );
+        const cut = boundCompletedPins(marks);
+        expect(Object.values(cut).flat()).toHaveLength(MAX_COMPLETED_PINS_TOTAL);
+        expect(cut.g0).toHaveLength(MAX_COMPLETED_PINS_TOTAL - 3 * perGame);
+        expect(cut.g0?.at(-1)).toBe(`k0-${perGame - 1}`);
+        expect(cut.g3?.at(-1)).toBe(`k3-${perGame - 1}`);
+    });
+
+    it('NETWORK-25: a file whose JSON is exactly at the limit is not cut when read, and one character over loses only the oldest', () => {
+        const marks = { a: ['k1', 'k2', 'k3'], b: ['k4'], c: ['k5', 'k6'] };
+        const exact = JSON.stringify(marks).length;
+        expect(boundCompletedPins(marks, { ...PIN_LIMITS, completedChars: exact })).toEqual(marks);
+        const notes = { a: [note('n1'), note('n2')], b: [note('n3')] };
+        const noteChars = JSON.stringify(notes).length;
+        expect(boundCustomPins(notes, { ...PIN_LIMITS, customChars: noteChars })).toEqual(notes);
+        const over = boundCompletedPins(marks, { ...PIN_LIMITS, completedChars: exact - 1 });
+        expect(over).toEqual({ a: ['k2', 'k3'], b: ['k4'], c: ['k5', 'k6'] });
+    });
+
+    it('NETWORK-25: a game list over its per-game limit is cut by the bound, so the file reads as changed', () => {
         const marks = {
-            g: Array.from({ length: MAX_COMPLETED_PINS_TOTAL + 5 }, (_, i) => `k${i}`),
+            g: Array.from({ length: MAX_COMPLETED_PINS_PER_GAME + 3 }, (_, i) => `k${i}`),
         };
         const list = boundCompletedPins(marks).g ?? [];
-        expect(list).toHaveLength(MAX_COMPLETED_PINS_TOTAL);
-        expect(list.at(-1)).toBe(`k${MAX_COMPLETED_PINS_TOTAL + 4}`);
+        expect(list).toHaveLength(MAX_COMPLETED_PINS_PER_GAME);
+        expect(list[0]).toBe('k3');
     });
 
     it("NETWORK-27: a note written is its game's newest, so a file over the games limit cuts the oldest game and not it", () => {

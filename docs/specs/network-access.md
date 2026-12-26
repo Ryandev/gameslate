@@ -182,7 +182,9 @@ address.
   holds pins. Unpaired devices may fill 60% of each of those limits (games, notes, marks and JSON length), so the PC's and the paired devices' notes
   always have room; a mark that isn't kept is answered to its screen with the marks that are, a note
   as NETWORK-31 says. A file over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
-  (`.over-cap`) and said in the log. A game no pack provides is not dropped first: the packs aren't
+  (`.over-cap`) and said in the log. That includes a game's list over its own limit (2,500 marks,
+  500 notes). A read counts the JSON length exactly as a write does, so a file a write accepted at
+  the limit comes back whole at the next start. _(#464.)_ A game no pack provides is not dropped first: the packs aren't
   loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
 - **NETWORK-26** A screen that was skipped while over the line is welcomed again only once its queue
   is down to 64 KiB, not at once when it is under the line: a welcome that puts a slow screen back

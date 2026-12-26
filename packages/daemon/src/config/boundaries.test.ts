@@ -16,13 +16,12 @@ import {
 } from './boundaries.js';
 
 describe('persisted files', () => {
-    it('cleans completed pins: strings only, non-array games skipped, newest 2500 kept', () => {
+    it('cleans completed pins: strings only, non-array games skipped, none cut (the bound cuts, so the file is kept beside)', () => {
         const many = Array.from({ length: 2600 }, (_, i) => `p${i}`);
         const out = CompletedPinsFileSchema.parse({ a: ['x', 3, 'y'], b: 'nope', c: many });
         expect(out.a).toEqual(['x', 'y']);
         expect(out).not.toHaveProperty('b');
-        expect(out.c).toHaveLength(2500);
-        expect(out.c?.[0]).toBe('p100');
+        expect(out.c).toEqual(many);
     });
 
     it('keeps the valid custom pins of a game when one is bad', () => {

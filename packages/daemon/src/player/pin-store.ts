@@ -72,24 +72,28 @@ function mayWrite(
 /**
  * Records read from a file, cut to the bounds of a write. What is cut is the oldest: the newest
  * games are last in the file (a mark moves its game to the end) and each list's newest entries are
- * last. The caller keeps the original beside the file when this changes anything.
+ * last. The caller keeps the original beside the file when this changes anything. The length is
+ * counted exactly as `charsOf` counts a write (compact JSON), so a file a write accepted at the
+ * limit is not cut when read (NETWORK-25).
  */
 function boundRecords<T>(
     records: Record<string, T[]>,
-    bounds: { games: number; count: number; chars: number },
+    bounds: { games: number; count: number; chars: number; perGame: number },
 ): Record<string, T[]> {
     const kept: [string, T[]][] = [];
     let count = 0;
+    /* the braces */
     let chars = 2;
     for (const [gid, list] of Object.entries(records).reverse().slice(0, bounds.games)) {
         const entries: T[] = [];
-        chars += JSON.stringify(gid).length + 4;
-        for (const entry of [...list].reverse()) {
-            const size = JSON.stringify(entry).length + 1;
-            if (count >= bounds.count || chars + size > bounds.chars) break;
+        /* the name, its colon and brackets, and the comma after the game before it */
+        const gameCost = JSON.stringify(gid).length + 3 + (kept.length > 0 ? 1 : 0);
+        for (const entry of [...list].reverse().slice(0, bounds.perGame)) {
+            const cost = JSON.stringify(entry).length + (entries.length === 0 ? gameCost : 1);
+            if (count >= bounds.count || chars + cost > bounds.chars) break;
             entries.unshift(entry);
             count += 1;
-            chars += size;
+            chars += cost;
         }
         if (entries.length > 0) kept.unshift([gid, entries]);
     }
@@ -100,12 +104,14 @@ export const boundCustomPins = (records: CustomPins, limits = PIN_LIMITS): Custo
         games: limits.games,
         count: limits.custom,
         chars: limits.customChars,
+        perGame: MAX_CUSTOM_PINS_PER_GAME,
     });
 export const boundCompletedPins = (records: CompletedPins, limits = PIN_LIMITS): CompletedPins =>
     boundRecords(records, {
         games: limits.games,
         count: limits.completed,
         chars: limits.completedChars,
+        perGame: MAX_COMPLETED_PINS_PER_GAME,
     });
 
 const validGameId = (gid: string) => gid.length > 0 && gid.length <= MAX_GAME_ID_CHARS;

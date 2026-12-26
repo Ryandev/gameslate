@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { GameState } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_COMPLETED_PINS_PER_GAME, PIN_LIMITS } from './pin-store.js';
 import { PlayerStore } from './player-store.js';
 
 const state: GameState = {
@@ -78,6 +79,42 @@ describe('PlayerStore', () => {
         fs.writeFileSync(path.join(dir, 'completed-pins.json'), '{"g":["k"]}');
         new PlayerStore(dir);
         expect(fs.existsSync(path.join(dir, 'completed-pins.json.over-cap'))).toBe(false);
+    });
+
+    it('NETWORK-25: marks a write accepted right up to the limit survive a restart whole, with no copy', () => {
+        fresh();
+        const limit = PIN_LIMITS.completedChars;
+        const records: Record<string, string[]> = {};
+        for (let g = 0; g < 80; g++) {
+            const gid = `g${g}`.padEnd(80, 'x');
+            records[gid] = Array.from({ length: 100 }, (_, i) => `${g}-${i}`.padEnd(150, 'k'));
+        }
+        /* lengthen keys until the JSON is exactly at the limit, as a write at the limit leaves it */
+        let missing = limit - JSON.stringify(records).length;
+        for (const keys of Object.values(records)) {
+            for (let i = 0; i < keys.length && missing > 0; i++) {
+                const add = Math.min(10, missing);
+                keys[i] = (keys[i] ?? '') + 'z'.repeat(add);
+                missing -= add;
+            }
+        }
+        expect(JSON.stringify(records).length).toBe(limit);
+        const file = path.join(dir, 'completed-pins.json');
+        fs.writeFileSync(file, JSON.stringify(records));
+        expect(new PlayerStore(dir).completedPins).toEqual(records);
+        expect(fs.existsSync(`${file}.over-cap`)).toBe(false);
+    });
+
+    it('NETWORK-25: a game list cut to its per-game limit when read keeps the file as it was beside it', () => {
+        fresh();
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const file = path.join(dir, 'completed-pins.json');
+        const text = JSON.stringify({
+            g: Array.from({ length: MAX_COMPLETED_PINS_PER_GAME + 5 }, (_, i) => `k${i}`),
+        });
+        fs.writeFileSync(file, text);
+        expect(new PlayerStore(dir).completedPins.g).toHaveLength(MAX_COMPLETED_PINS_PER_GAME);
+        expect(fs.readFileSync(`${file}.over-cap`, 'utf8')).toBe(text);
     });
 
     it('NETWORK-28: a second cut of a different file is kept too, the same one is not kept twice', () => {
