@@ -71,7 +71,7 @@ function MissionRow({
     onAsk: AskGuide;
 }) {
     const status = getMissionStatus(mission, state, ctx);
-    /* MISSIONS-40: listed steps are counted, whatever the mission's own counter says */
+    /* MISSIONS-40: listed steps are counted where the mission has no counter of its own */
     const stepStates = mission.steps?.map(step => evaluate(step.done, state, ctx) === 'met');
     const progress = missionProgress(mission, stepStates, state);
     /* the count is the game's own (a hacked 53/10); only the bar stops at full */

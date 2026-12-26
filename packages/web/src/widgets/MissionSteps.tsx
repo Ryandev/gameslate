@@ -1,13 +1,15 @@
 import type { CatalogueMission, GameState } from '@gameslate/sdk';
 import { getMissionProgress } from '@gameslate/sdk';
 
-/** The steps done over the steps listed when a mission lists any, else its own counter (MISSIONS-40). */
+/** A mission's own counter where the pack gives it one (7/15 fairies), else the steps done over the
+ * steps listed (MISSIONS-40). */
 export function missionProgress(
     mission: CatalogueMission,
     stepsDone: readonly boolean[] | undefined,
     state: GameState,
 ): { current: number; target: number } | null {
-    if (!stepsDone?.length) return getMissionProgress(mission, state);
+    const own = getMissionProgress(mission, state);
+    if (mission.progress || !stepsDone?.length) return own;
     return { current: stepsDone.filter(Boolean).length, target: stepsDone.length };
 }
 
