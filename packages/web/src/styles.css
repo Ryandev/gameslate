@@ -3632,7 +3632,16 @@ select {
     color: var(--muted);
     white-space: nowrap;
     cursor: pointer;
-    flex-shrink: 0;
+    /* a chip is as wide as its words up to the row; past that its text ends in an ellipsis (CHAT-12).
+       The clip is on the inner text: the button's own touch area (the ::after) must not be cut. */
+    display: inline-flex;
+    max-width: 100%;
+}
+
+.pr-btn-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .pr-btn:hover {
