@@ -78,6 +78,13 @@ const pack = (): PackData =>
             { id: 'runes', title: 'Runes', entries: [entry('u', { sequence: ['up'] })] },
             { id: 'gates', title: 'Gates', entries: [entry('o', { needs: ['key'] })] },
             {
+                id: 'books',
+                title: 'Books',
+                entries: ['a', 'b', 'c', 'd', 'e'].map(id =>
+                    entry(id, id === 'a' ? { icon: 'pic' } : {}, id),
+                ),
+            },
+            {
                 id: 'pad',
                 title: 'Pad',
                 pad: 'ps',
@@ -104,13 +111,14 @@ const pack = (): PackData =>
                 { id: 'spells', title: 'Spells', kind: 'moves', ref: 'spells' },
                 { id: 'runes', title: 'Runes', kind: 'moves', ref: 'runes' },
                 { id: 'gates', title: 'Gates', kind: 'obstacles', ref: 'gates' },
+                { id: 'books', title: 'Books', kind: 'items', ref: 'books' },
                 { id: 'pad', title: 'Pad', kind: 'controls', ref: 'pad', pad: 'ps' },
             ] satisfies ManualSection[],
         },
     });
 
-/** the page of one section, everything on it opened, as text */
-function pageText(sectionTitle: string): string {
+/** the page of one section, everything on it opened */
+function openPage(sectionTitle: string) {
     const gameState = state({ flags: {} });
     const r = render(
         underSpoilers(
@@ -137,8 +145,11 @@ function pageText(sectionTitle: string): string {
     for (const d of r.container.querySelectorAll('.ref-page details')) d.setAttribute('open', '');
     for (const tile of r.container.querySelectorAll<HTMLElement>('.ref-page .actor-tile-btn'))
         r.click(tile);
-    return r.container.querySelector('.ref-page')?.textContent ?? '';
+    return r;
 }
+
+const pageText = (title: string) =>
+    openPage(title).container.querySelector('.ref-page')?.textContent ?? '';
 
 describe('every text field of an entry is on its page (REFMAN-40)', () => {
     it('REFMAN-40: each field of the schema is a word a page draws or is named as one it does not', () => {
@@ -184,5 +195,38 @@ describe('every text field of an entry is on its page (REFMAN-40)', () => {
             expected.filter(w => !text.includes(w)),
             `missing from the ${title} page`,
         ).toEqual([]);
+    });
+});
+
+describe('"Ask about this" is on a card about one thing (REFMAN-41)', () => {
+    it.each([
+        ['Cast', 1],
+        ['Relics', 1],
+        ['Rings', 1],
+        ['Spells', 1],
+        ['Runes', 1],
+        ['Gates', 1],
+        ['Story', 0],
+        ['Pad', 0],
+    ])('REFMAN-41: the %s page has %i', (title, asks) => {
+        const r = openPage(title);
+        const buttons = [...r.container.querySelectorAll('.ref-page .guide-act')].filter(b =>
+            b.textContent?.includes('Ask about this'),
+        );
+        expect(buttons).toHaveLength(asks);
+    });
+});
+
+describe('a grid is for a list that is mostly pictures (REFMAN-31)', () => {
+    it('REFMAN-31: one picture among five is cards, not five boxes', () => {
+        const r = openPage('Books');
+        expect(r.container.querySelectorAll('.ref-page .actor-tile')).toHaveLength(0);
+        expect(r.container.querySelectorAll('.ref-page .relic-card')).toHaveLength(5);
+    });
+
+    it('REFMAN-31: a list with most entries pictured is the grid', () => {
+        expect(openPage('Relics').container.querySelectorAll('.ref-page .actor-tile')).toHaveLength(
+            1,
+        );
     });
 });

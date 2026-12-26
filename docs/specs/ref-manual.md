@@ -116,7 +116,7 @@ bar; each kind is its own small component, registered by `kind`.
   says: its summary, notes, Where and Needs lines, its rows, "Ask about this" and "Show on map".
   An entry held back (REFMAN-15) is a "?" tile with its number, never its name, picture or text; its
   details are its `area` and its Reveal; at the most hidden setting it has no tile. A list in which
-  no entry has a picture built is cards instead, with the same lines (Where, Needs, notes, rows). _(#540)_
+  most entries drawn have no picture built is cards instead, with the same lines (Where, Needs, notes, rows). _(#540)_
 - **REFMAN-32** `moves` (Spells with arrows): the same grid as `items` where an entry has a picture,
   its arrows (the one `Sequence`, so the pad's are not drawn twice) in what a tap opens; where none
   has a picture, a card each with its name, arrows, summary, notes and rows, and a "Cast" mark once its
@@ -152,3 +152,6 @@ bar; each kind is its own small component, registered by `kind`.
   notes and the rest in a folded card under the pad; its button rows are the pad's). The test lists the
   schema's fields, so a new field fails until a page draws it or the test names why it does not
   (an address, a picture, a condition, arrows, a held-back entry's `area`, the pad's own rows). _(#540)_
+- **REFMAN-41** A card that is about one thing has "Ask about this", asking what Ref's own entry
+  asks: each card of Characters, of items and moves (opened in the grid, or as cards), and of
+  Castle; not a held-back "?" card, and not Story, Controls or On screen. _(#540)_

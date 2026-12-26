@@ -5,6 +5,7 @@ import { DoneMark } from '../widgets/GuideBits.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
 import { padNeedName } from '../pad/padSpoilers.js';
+import { AskThis } from './AskThis.js';
 import type { PageProps } from './pages.js';
 
 type Obstacles = Extract<ManualSection, { kind: 'obstacles' }>;
@@ -88,6 +89,7 @@ export function ObstaclesPage({
                                     ))}
                                 </ul>
                             )}
+                            <AskThis guide={guide} title={entry.title} />
                         </article>
                     );
                 })}

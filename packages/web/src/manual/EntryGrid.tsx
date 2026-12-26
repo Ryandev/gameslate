@@ -3,11 +3,12 @@ import type { ReferenceSection } from '@gameslate/sdk';
 import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { EntryDetails, Sequence } from '../widgets/EntryDetails.js';
-import { AskAction, PinAction } from '../widgets/GuideBits.js';
+import { PinAction } from '../widgets/GuideBits.js';
 import { PictureGrid, type PictureTile } from '../widgets/PictureGrid.js';
 import { RowDetails } from '../widgets/RowDetails.js';
 import type { EntryView } from '../widgets/ReferenceSections.js';
 import { RevealButton, UnseenMark } from '../widgets/Spoilers.js';
+import { AskThis } from './AskThis.js';
 import type { PageProps } from './pages.js';
 
 /*
@@ -23,9 +24,12 @@ type Props = Pick<PageProps, 'state' | 'ctx' | 'guide'> & {
     all: readonly EntryView[];
 };
 
-/** A grid is for a list with pictures; one with none is cards (the pages' own). */
-export const anyPicture = (props: Pick<Props, 'views' | 'guide'>): boolean =>
-    props.views.some(v => v.view === 'shown' && entryIconSrc(props.guide, v.entry) !== null);
+/** A grid is for a list that is mostly pictures; one with few is cards, not empty boxes (REFMAN-31). */
+export const mostlyPictures = (props: Pick<Props, 'views' | 'guide'>): boolean => {
+    const shown = props.views.filter(v => v.view === 'shown');
+    const pictured = shown.filter(v => entryIconSrc(props.guide, v.entry) !== null);
+    return pictured.length * 2 > shown.length;
+};
 
 export function EntryGrid(props: Props) {
     const { section, views, all, state, ctx, guide } = props;
@@ -79,11 +83,8 @@ export function EntryGrid(props: Props) {
                                     pinId={v.entry.pinId}
                                     locationId={v.entry.locationId}
                                 />
-                                <AskAction
-                                    guide={guide}
-                                    prompt={`Tell me about ${v.entry.title}: what it is for, and how I get it from where I am now. Keep it short.`}
-                                />
                             </div>
+                            <AskThis guide={guide} title={v.entry.title} />
                         </>
                     )}
                 </RowDetails>

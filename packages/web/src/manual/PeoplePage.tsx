@@ -4,6 +4,7 @@ import { EntryDetails } from '../widgets/EntryDetails.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { listedViews, sectionViews, type EntryView } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
+import { AskThis } from './AskThis.js';
 import type { PageProps } from './pages.js';
 import { Silhouette } from './Silhouette.js';
 
@@ -50,6 +51,7 @@ function PersonCard({
                 <h4 className="ref-note-title">{entry.title}</h4>
                 {entry.summary && <p>{entry.summary}</p>}
                 <EntryDetails entry={entry} {...page} />
+                <AskThis guide={page.guide} title={entry.title} />
             </div>
         </article>
     );

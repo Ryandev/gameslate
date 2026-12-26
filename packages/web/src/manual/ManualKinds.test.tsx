@@ -36,6 +36,7 @@ const pack = (icons = false): PackData =>
                         summary: 'Blows things away.',
                         sequence: ['up', 'back'],
                         area: 'The tower',
+                        ...(icons ? { icon: 'gale' } : {}),
                         revealWhen: { flag: 'tower' },
                     },
                 ],

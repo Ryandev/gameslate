@@ -4,7 +4,8 @@ import { DoneMark } from '../widgets/GuideBits.js';
 import { EntryDetails, Sequence } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
-import { anyPicture, EntryGrid } from './EntryGrid.js';
+import { mostlyPictures, EntryGrid } from './EntryGrid.js';
+import { AskThis } from './AskThis.js';
 import type { PageProps } from './pages.js';
 
 type Moves = Extract<ManualSection, { kind: 'moves' }>;
@@ -27,7 +28,7 @@ export function MovesPage({
         <div className="ref-page-body">
             <h3 className="ref-page-heading">{section.title}</h3>
             {sec.intro && <p className="ref-lede">{sec.intro}</p>}
-            {anyPicture({ views: listed, guide }) ? (
+            {mostlyPictures({ views: listed, guide }) ? (
                 <EntryGrid
                     section={sec}
                     views={listed}
@@ -68,6 +69,7 @@ export function MovesPage({
                                 {entry.sequence && <Sequence steps={entry.sequence} />}
                                 {entry.summary && <p>{entry.summary}</p>}
                                 <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
+                                <AskThis guide={guide} title={entry.title} />
                             </article>
                         );
                     })}

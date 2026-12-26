@@ -3,7 +3,8 @@ import { spoilerKey } from '@gameslate/sdk';
 import { EntryDetails } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
-import { anyPicture, EntryGrid } from './EntryGrid.js';
+import { mostlyPictures, EntryGrid } from './EntryGrid.js';
+import { AskThis } from './AskThis.js';
 import type { PageProps } from './pages.js';
 
 type Items = Extract<ManualSection, { kind: 'items' }>;
@@ -27,7 +28,7 @@ export function ItemsPage({
         <div className="ref-page-body">
             <h3 className="ref-page-heading">{section.title}</h3>
             {sec.intro && <p className="ref-lede">{sec.intro}</p>}
-            {anyPicture({ views: listed, guide }) ? (
+            {mostlyPictures({ views: listed, guide }) ? (
                 <EntryGrid
                     section={sec}
                     views={listed}
@@ -66,6 +67,7 @@ export function ItemsPage({
                                         ctx={ctx}
                                         guide={guide}
                                     />
+                                    <AskThis guide={guide} title={entry.title} />
                                 </div>
                             </article>
                         );
