@@ -1,9 +1,15 @@
 import { render } from '../testing/render.js';
 import { describe, expect, it, vi } from 'vitest';
-import type { CatalogueMission, SpoilerLevel, TimelineView } from '@gameslate/sdk';
+import {
+    createEvaluationContext,
+    type CatalogueMission,
+    type SpoilerLevel,
+    type TimelineView,
+} from '@gameslate/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { packData, state } from '../testing/fixtures.js';
-import { hasSideContent, MissionsPanel, type MissionsSubTab } from './MissionsPanel.js';
+import { MissionsPanel, type MissionsSubTab } from './MissionsPanel.js';
+import { hasSideContent } from './missionsSide.js';
 
 const mission = (group: 'main' | 'side'): CatalogueMission => ({
     id: `m_${group}`,
@@ -85,6 +91,23 @@ describe('hasSideContent', () => {
     it('is empty with no side missions, timelines or notes, so the tab is disabled', () => {
         expect(side({})).toBe(false);
         expect(side({ pack: undefined })).toBe(false);
+    });
+
+    it('MISSIONS-41: a side mission its `when` hides is not content', () => {
+        const hiddenSide = packData({
+            missions: [{ ...mission('side'), when: { flag: 'setting_on' } }],
+        });
+        const gameState = state({ flags: { setting_on: false } });
+        const ctx = createEvaluationContext(hiddenSide.catalogue, gameState);
+        expect(side({ pack: hiddenSide, state: gameState, ctx })).toBe(false);
+        const on = state({ flags: { setting_on: true } });
+        expect(
+            side({
+                pack: hiddenSide,
+                state: on,
+                ctx: createEvaluationContext(hiddenSide.catalogue, on),
+            }),
+        ).toBe(true);
     });
 
     it("has content with side missions, the daemon's timelines, or personal notes to show", () => {

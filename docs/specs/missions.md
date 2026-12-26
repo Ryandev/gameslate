@@ -233,5 +233,8 @@
   drawn as any mission is. Unlike `availableWhen`, a met `when` is no sign the player has reached
   the quest (MISSIONS-21): `getMissionReach` ignores it, so a quest a randomizer's setting leaves
   out can be held back without telling the spoiler level it was reached. A `when` naming
-  something the pack doesn't declare is reported by the pack check. _(#642: a randomizer
+  something the pack doesn't declare is reported by the pack check. A mission its `when` hides is
+  also left out of what a section keeps back at "Only what I've found" (one an `availableWhen` locks
+  is still counted), a section holding only such missions is not drawn, and a Side Quests tab with
+  nothing but them is not offered (`MissionListWhen.test.tsx`, `MissionsPanel.test.tsx`). _(#642: a randomizer
   player's pack hid whole quests by `availableWhen`, which also counts as reached)_

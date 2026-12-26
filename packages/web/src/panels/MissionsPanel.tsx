@@ -14,7 +14,8 @@ import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@
 import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';
 import { missionsOptionRows } from './missions-options.js';
 import { humanizeId } from '../settings/appConfig.js';
-import { isSideTimeline, MissionList, TabTimelines } from '../widgets/MissionList.js';
+import { hasSideContent } from './missionsSide.js';
+import { MissionList, TabTimelines } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import type { GuideContext } from '../prompt/guide-context.js';
@@ -279,18 +280,6 @@ function PersonalNotes(props: MissionsPanelProps) {
     );
 }
 
-/** Whether the Side Quests tab has anything: the pack's timelines or side missions, or notes. */
-export function hasSideContent(p: {
-    pack: MissionsPanelProps['pack'];
-    timelines: MissionsPanelProps['timelines'];
-    showPersonalNotes: boolean;
-    customPinCount: number;
-}): boolean {
-    if (p.pack?.catalogue.missions.some(m => m.group === 'side')) return true;
-    if (p.timelines.some(isSideTimeline)) return true;
-    return p.showPersonalNotes && p.customPinCount > 0;
-}
-
 /* Main and Side Quests, only when Side has something: a dead tab is noise (MISSIONS-10) */
 export function SubTabs(props: {
     subTab: MissionsSubTab;
@@ -402,6 +391,8 @@ export function MissionsPanel(props: MissionsPanelProps) {
         timelines: props.timelines,
         showPersonalNotes: props.options.showPersonalNotes,
         customPinCount: props.customPins.length,
+        state: gameState,
+        ctx,
     });
     /* a remembered Side Quests choice falls back to Main Quests for a game without any */
     const shown: MissionsSubTab = sideEmpty ? 'main' : props.subTab;
