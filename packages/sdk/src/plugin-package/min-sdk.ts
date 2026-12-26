@@ -1,4 +1,4 @@
-import type { PluginManifest } from './manifest.js';
+import { VERSION_PATTERN, type PluginManifest } from './manifest.js';
 import { compareVersions } from './permissions.js';
 
 /**
@@ -17,5 +17,18 @@ export function minSdkProblem(
 ): string | null {
     const { minSdk } = manifest;
     if (minSdk === undefined || compareVersions(minSdk, coreSdk) <= 0) return null;
-    return `needs GameSlate with sdk ${minSdk} or later (this one has ${coreSdk}); update GameSlate`;
+    return `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk ${minSdk} or later; this one has ${coreSdk}).`;
+}
+
+/**
+ * `minSdkProblem` for a manifest not read by the schema yet (SETTINGS-147): a plugin made for a
+ * newer GameSlate may carry a shape this core's schema refuses, and the schema's words ("games.0
+ * …") would hide the one thing the player can act on. Only a plain `major.minor.patch` string is
+ * taken; anything else is the schema's to judge.
+ */
+export function minSdkProblemOfRaw(raw: unknown, coreSdk: string = SDK_VERSION): string | null {
+    if (typeof raw !== 'object' || raw === null || !('minSdk' in raw)) return null;
+    const { minSdk } = raw;
+    if (typeof minSdk !== 'string' || !VERSION_PATTERN.test(minSdk)) return null;
+    return minSdkProblem({ minSdk }, coreSdk);
 }

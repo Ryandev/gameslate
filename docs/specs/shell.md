@@ -58,7 +58,8 @@
   a game as being played when it isn't. _(the maintainer, 2026-12-06; the screen it sits on is
   SHELL-23, which replaces 2026-12-06's keeping the last game's state readable)_
 - **SHELL-23** With no game live the app uses the default (stock) theme, never the last game's
-  skin, logo, tab icons or tab names, and the body shows only the current message (SHELL-25):
+  skin, logo, tab icons or tab names, and the body shows only the current message (SHELL-25)
+  and the next steps (SHELL-57):
   none of the last game's pages, state or pack problems. The core keeps no game's state across
   visits (only its id, for "Last played"). _(the maintainer, 2026-12-19, #74: "the app uses the
   default (stock) theme, not the last game's skin", "the body shows only the current message";
@@ -233,3 +234,9 @@
   Settings shows it again while the maps are still older and it was not dismissed; opening
   Settings is not a dismissal (SHELL-55 holds), and on every other page it shows as SHELL-53
   says. _(the maintainer, 2026-12-25)_
+- **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
+  page's body under the banner's message is not empty: "Nothing to show yet" and three short
+  steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is
+  one, drawn as text), "Keep this page open: it switches to the game by itself.", and "The Map
+  then shows where you are, with the other pages beside it." No link, button or step beyond
+  these; a live game and Settings have none of it. _(#707)_

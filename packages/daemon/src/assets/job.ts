@@ -7,13 +7,7 @@ import {
     type InputPick,
     type LocalManifest,
 } from '@gameslate/sdk';
-import {
-    AssetSandbox,
-    errorText,
-    InputSet,
-    type BuiltAsset,
-    type WasmFile,
-} from '@gameslate/sdk/host';
+import { errorText, type BuiltAsset, type WasmFile } from '@gameslate/sdk/host';
 import { monotonicMs } from '@gameslate/sources';
 import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
 import {
@@ -25,6 +19,7 @@ import {
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
 import { failureLine, hasMaps, partsToRedo } from './job-format.js';
+import { listAssets, openSandbox } from './job-listing.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -162,25 +157,6 @@ interface Run {
     builtIds: Set<string>;
     /** locations this plugin's asset code built: written this run, or kept as up to date */
     current: Set<string>;
-}
-
-function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
-    const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs, job.checkedDirs);
-    try {
-        return {
-            inputs,
-            sandbox: new AssetSandbox(quickJs, {
-                name: job.pluginId,
-                code: job.code,
-                wasm: job.wasm,
-                inputs,
-                log,
-            }),
-        };
-    } catch (e) {
-        inputs.close();
-        throw e;
-    }
 }
 
 /* builds stale assets off a shared queue until it's empty or the run is cancelled */
@@ -401,7 +377,7 @@ export async function runAssetJob(
     const { inputs, sandbox } = openSandbox(quickJs, job, hooks.log);
     const builders: AssetBuilder[] = [];
     try {
-        const { assets, notes } = sandbox.list(job.gameId, job.pick);
+        const { assets, notes } = listAssets(sandbox, job);
         hooks.onEvent({ kind: 'listed', total: assets.length, notes });
         /* nothing recognised in the inputs (a wrong or empty folder) says nothing about what an
          * earlier run built: finishing as a complete run would delete all of it */
