@@ -1,4 +1,5 @@
 import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
+import { AskOnly } from '../chat/canAsk.js';
 import { evaluate } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
@@ -186,10 +187,13 @@ export function PinAction({
     return where ? <span className="guide-where">On the map in {where}</span> : null;
 }
 
+/** "Ask about this": drawn only while the chat can be asked (CHAT-13), here and for every page that uses it. */
 export function AskAction({ guide, prompt }: { guide: GuideContext; prompt: string }) {
     return (
-        <button type="button" className="guide-act" onClick={() => guide.ask(prompt)}>
-            <IconChat size={13} /> Ask about this
-        </button>
+        <AskOnly>
+            <button type="button" className="guide-act" onClick={() => guide.ask(prompt)}>
+                <IconChat size={13} /> Ask about this
+            </button>
+        </AskOnly>
     );
 }

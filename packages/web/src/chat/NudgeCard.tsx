@@ -1,4 +1,5 @@
 import type { MapTrail, Position3D } from '@gameslate/sdk';
+import { AskOnly } from './canAsk.js';
 import { IconChat, IconClose, IconRoute } from '../icons.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, NudgeCardState } from '../map/map-types.js';
@@ -133,7 +134,9 @@ export function NudgeCard(props: NudgeCardProps) {
                 {!card.loading && (
                     <div className="nudge-suggestions-stack">
                         {waypoints.length > 0 && <WayfindTargets {...props} actions={waypoints} />}
-                        <ChatSuggestions {...props} actions={followups} />
+                        <AskOnly>
+                            <ChatSuggestions {...props} actions={followups} />
+                        </AskOnly>
                     </div>
                 )}
             </div>

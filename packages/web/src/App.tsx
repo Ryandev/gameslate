@@ -41,7 +41,7 @@ import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVer
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
-import { SpoilersProvider } from './widgets/Spoilers.js';
+import { PageContexts } from './PageContexts.js';
 
 /** What the map needs to know about the player's extracted assets. */
 function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
@@ -283,7 +283,7 @@ function PageBody(props: {
     const askSpoilersFor = spoilerQuestionFor(m);
     const unsupportedVersion = versionToSay(m.live);
     return (
-        <SpoilersProvider value={m.spoilers}>
+        <PageContexts m={m}>
             {/* PAIRING-17, MAP-82: a page that may not change plugins is offered no button the PC would refuse */}
             <MayChange.Provider value={mayChangeOf(pairing.view) === true}>
                 {page === null ? (
@@ -315,7 +315,7 @@ function PageBody(props: {
                 {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
                 {live && <CollectibleSheetSlot m={m} />}
             </MayChange.Provider>
-        </SpoilersProvider>
+        </PageContexts>
     );
 }
 

@@ -1,4 +1,5 @@
 import { DoneMark, UnknownMark } from '../widgets/GuideBits.js';
+import { AskGuideButton } from '../widgets/AskGuideButton.js';
 import type {
     CustomMapPin,
     GameManifest,
@@ -121,13 +122,7 @@ function ObjectiveControl(
             {/* an open objective needs no word: its missing tick says it (MISSIONS-09) */}
             {view.status === 'failed' && <span className="goal-open-tag">Failed</span>}
             {view.status === 'unknown' && <UnknownMark />}
-            <button
-                type="button"
-                className="bomber-ask-btn"
-                onClick={() => void props.askCompanion(view.askPrompt)}
-            >
-                Ask Guide
-            </button>
+            <AskGuideButton onAsk={() => void props.askCompanion(view.askPrompt)} />
         </>
     );
 }
@@ -257,19 +252,15 @@ function PersonalNotes(props: MissionsPanelProps) {
                                         On Map
                                     </button>
                                 )}
-                                <button
-                                    type="button"
-                                    className="bomber-ask-btn"
-                                    onClick={() =>
+                                <AskGuideButton
+                                    onAsk={() =>
                                         void props.askCompanion(
                                             `Regarding my field note "${cp.label}"${
                                                 cp.note ? ` (${cp.note})` : ''
                                             } in ${cpLocName}: can I resolve this with my current items?`,
                                         )
                                     }
-                                >
-                                    Ask Guide
-                                </button>
+                                />
                             </div>
                         </div>
                     );

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_GRACE_MS, useStreamStatus } from './banners/NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { render } from './testing/render.js';
+import { settingsForKind } from './ai/ai-settings.js';
 
 /*
  * SHELL-23 to SHELL-27 through the whole shell: the App over a stand-in app model and stand-in
@@ -119,7 +120,12 @@ function modelFor(link: Link): AppModel {
     const setActivePanel = vi.fn();
     return {
         toastMsg: null,
-        prefs: { chatOptions: {}, inventoryOptions: {}, mapOptions: {} },
+        prefs: {
+            chatOptions: {},
+            inventoryOptions: {},
+            mapOptions: {},
+            llmSettings: settingsForKind('anthropic', 'host'),
+        },
         chat: {},
         way: {},
         spoilers: { scope: undefined },
