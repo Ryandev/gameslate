@@ -1,1 +1,0 @@
-- **NEXT** (REMOTE-01, #573): the plugin template's `plugin/remote-check.test.ts` is the core's again: it also holds when a git hook's `GIT_DIR`, `GIT_INDEX_FILE` and `GIT_WORK_TREE` name another repo. An existing plugin repo copies the one test by hand; no `minSdk` needed.

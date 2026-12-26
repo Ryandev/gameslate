@@ -945,6 +945,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   other rooms back, and a cell its floor names no condition for is drawn. A link naming no cell
   keeps MAP-350. Merging (MAP-313) joins only the ways that are drawn. The tag's words and arrow are
   as before (MAP-351, MAP-352). _(#604, #608)_
+- **MAP-377** A floor the player has not been on says so. Where the shown floor holds cells back
+  (MAP-19) and the level holds every one of them back (at "Only what I've found": nothing on it
+  found, so the grid is empty: a cell the floor's `exploredWhen` doesn't name is always drawn, so
+  a floor whose drawing has one is not empty, and nor is one whose drawing isn't read), and the
+  player is not on it, the Map says "You haven't been on this
+  floor yet." as a line in its own place (MAP-387). A floor with one cell found, the floor the player is on, a
+  floor that holds no cells back, and every floor at "Everything" have no such line. With no state
+  read, or no position (the floor the player is "on" is then a guess, and may be one the floor
+  list hides, SPOILERS-42), it is not said (unknown is not "not been"). _(#568 item 10)_
+- **MAP-387** The MAP-377 line is the last row of the Map's top bar, under the floor buttons, the
+  place's name plate and the bars (not over the empty grid, where a tall bar of many floors reached
+  it, #568): centred across the Map, on one row and never wider than the bar, its own box meeting
+  no other label's (the plate, the floor buttons, the tools, the level and status bars), at phone
+  width with a long place name ("Great Bay Temple", "Ganon's Castle") and at tablet width, however
+  short the Map's room under the bar is. Its words and look are as before. _(#568, #687)_
+- **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
+  player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
+  #568 item 10). _(#568 item 10)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
@@ -964,6 +982,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   order was assumed lowest first and every arrow was reversed on Zelda's maps, which list highest
   first; the rule is the one the real maps bear out: Fire's 4F lies inside 2F/3F/5F, as do Forest
   and Woodfall's 1F)_
+- **MAP-383** A way whose two sides are level has no arrow (#629): the two heights the nav data
+  gives for a link, which are its two areas' own floor heights (`areas[i].floor`, one number for a
+  whole area: the data carries no height of the link itself), are compared before the floors'
+  height ranges (MAP-351), and a difference of no more than 25 world units is level, whatever the two floors' ranges say: the
+  number is the Zelda games' own, measured on all 192 ways between floors in their built maps (a
+  door's sill is 10 to 20 units; the smallest real stair is 29), so a door with a small step reads as
+  the level door it is to a player. Another game whose floors stand closer than that needs the
+  number from its pack: at a metre scale 25 would level every stair. A greater difference keeps the arrow MAP-351 gives. A drop
+  stays a drop. What it can't tell: an area that is a ramp or a stair has one floor number, so a
+  door at its low end and one at its high end read the same; the arrow there is the data's, as
+  coarse as the data. _(Forest, B1-2F: five doors to 2F level on both sides, three tagged "down")_
+- **MAP-384** A way whose two area heights aren't both given takes MAP-351 as it did, from the
+  floors' ranges and the stair's own direction; nothing is made up in their place; with a floor absent from
+  the map's layers the ranges can't be read, and the way keeps the direction it came with (equal
+  area heights still read level: they need no floor). _(#629)_
 - **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
   2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
   the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
@@ -1077,6 +1110,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   blue (Next's mark may glow blue). A live enemy or person whose card is open is ringed the same
   way, the ring following it as it moves, and gone when the card closes (#647). It is a mark only:
   the open pin's place in the spoiler levels and the labels' layout stays as it was. _(#568 item 6)_
+- **MAP-385** A boss's pin that has stepped back for a live boss (MAP-366) takes no tap, the live
+  boss being what stands there: a tap goes to the nearest pin or live boss whose tap area (MAP-07)
+  holds it, and, on the pin's own name or edge with none in reach, to the nearest of its live
+  bosses when that is nearer the tap than the pin, whose card is the live boss's (facts, picture and
+  health, as any live enemy's), not the pin's place card. A boss across the map, or one of another
+  room with the same name, leaves the pin its tap. A keyboard press on the pin opens its live boss
+  likewise. With the boss gone the pin takes taps as before.
+  _(#568 item 9: Queen Gohma, Goht and Odolwa opened "tap Mark as done once beaten")_
+- **MAP-386** The pin of a boss (category `bosses`) carries the actor notes of the bosses its name
+  holds, before the fight as in it: the card of "Queen Gohma" has her tip and picture as the live
+  boss's card has, and "Slogra and Gaibon", one pin of two notes, shows both. A note belongs to
+  the pin when its key, made as the game's notes are (`actorLabelToSlug`: no apostrophes or
+  accents), is a run of whole words of the pin's name made the same way, so "Ganon's Shadow" and
+  "Pokémon" match; where one matched key's words are within another's (`gohma`, `queen_gohma`), only
+  the longer shows, so one boss has one card. Only a
+  pin whose name the level lets show has a card (a "?" pin opens none: SPOILERS-12, so no note
+  names a boss the level holds back), and a pin of another category gets no note, as before.
+  _(#568 item 9: "how do I beat it" is asked before going in)_
 - **MAP-381** A guide's "here" (`pinHere`, the Reference and Walkthrough rows' pin and the checklist's
   Ask) names no pin its pack hides now with `hiddenWhen` (an NPC on another day, a secret until
   found): the pin the Map leaves off is not offered, shown, described or handed to the chat prompt

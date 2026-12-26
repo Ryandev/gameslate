@@ -14,7 +14,8 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   Only game folders may be offered (SETTINGS-40..43 in the core, #17, sdk 0.4.9): a game's
   folder in a Steam library (`<library>/steamapps/common/<game>`), ChimeraOS content
   (`~/.local/share/chimera/content`), or a folder under `~/Games`, `~/ROMs`, `~/roms`,
-  `~/Emulation` or `~/retrodeck`, with no hidden folder below those. The manifest schema refuses
+  `~/Emulation` or `~/retrodeck`, or Ship of Harkinian's own `~/.local/share/soh` (sdk 0.41.0: list its
+  files by name), with no hidden folder below those. The manifest schema refuses
   anything else, and the core refuses the plugin at install and at every load when a folder
   leads (through a link) to the home folder, Steam's `userdata` or `config`, keys and keyrings,
   a browser profile, GameSlate's own folders, or a Wine/Proton prefix's `drive_c/users` or
