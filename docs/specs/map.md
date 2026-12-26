@@ -1311,7 +1311,7 @@ Nothing is read from a game or a plugin.
   picture in its layer loaded or failed, and the plan an Outline or Hybrid floor waits for fetched),
   or 1.5 s have gone, whichever is first; only then does it fade (so a floor first visited on a slow
   connection is never faded to a blank). A floor tapped again while the first is awaited holds the
-  one just left.
+  last floor that was drawn (MAP-461).
 - **MAP-438** The new floor is drawn whole, at full strength, under the old one from the first
   frame; only the old one fades. So the ground, on either floor, never dims in the middle of the
   fade, and the new floor's ground beyond the old one's edge shows at once.
@@ -1344,3 +1344,11 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
+- **MAP-460** MAP-437's "drawn" holds for every way the Map draws a floor. A picture drawn as an SVG
+  `<image>` (a floor with rooms hidden at the usual spoiler level, cut to its cells) counts as
+  drawn once it has loaded or failed, as an `<img>` does; and a floor whose plan is still being
+  fetched, which draws nothing until it arrives, is awaited like a plan-drawn floor. A floor that
+  has no plan to wait for is not held. _(#698)_
+- **MAP-461** A floor tapped again while the first is still awaited holds the last floor that was
+  fully drawn, not the one just left, which has nothing drawn yet. A floor that was drawn is held as
+  before. _(#698)_

@@ -33,7 +33,7 @@ const FADE_STYLE = { animationDuration: `${FADE_MS}ms` };
 const EDGE_MARGIN_PX = 24;
 
 /**
- * Whether the pictures a floor's layer holds are all drawn (MAP-437): its images loaded or failed,
+ * Whether the pictures a floor's layer holds are all drawn (MAP-437, MAP-460): its images, SVG ones too, loaded or failed,
  * and a plan it waits for fetched. A floor with no picture of its own is ready at once. Read from
  * the layer's own elements, so the old floor is held for whatever kind of base map is shown.
  */
@@ -43,18 +43,45 @@ export function useLayerReady(waiting: boolean, key: string) {
     useEffect(() => {
         const el = ref.current;
         if (!el || waiting) return undefined;
+        /* an SVG <image> has no `complete`: it is drawn once it has said load or error, or, if it
+         * did so before this looked, once the same address is complete as a probe picture */
+        const done = new WeakSet<Element>();
+        const probes = new Map<string, HTMLImageElement>();
+        const svgImageDrawn = (image: Element) => {
+            if (done.has(image)) return true;
+            const href = image.getAttribute('href');
+            if (!href) return true;
+            let probe = probes.get(href);
+            if (!probe) {
+                probe = new Image();
+                probe.addEventListener('load', check);
+                probe.addEventListener('error', check);
+                probe.src = href;
+                probes.set(href, probe);
+            }
+            return probe.complete;
+        };
         const check = () => {
-            if ([...el.querySelectorAll('img')].every(img => img.complete)) setReadyKey(key);
+            const imgs = [...el.querySelectorAll('img')].every(img => img.complete);
+            if (imgs && [...el.querySelectorAll('image')].every(svgImageDrawn)) setReadyKey(key);
+        };
+        const said = (ev: Event) => {
+            if (ev.target instanceof Element) done.add(ev.target);
+            check();
         };
         check();
-        el.addEventListener('load', check, true);
-        el.addEventListener('error', check, true);
+        el.addEventListener('load', said, true);
+        el.addEventListener('error', said, true);
         const watch = new MutationObserver(check);
         watch.observe(el, { childList: true, subtree: true });
         return () => {
-            el.removeEventListener('load', check, true);
-            el.removeEventListener('error', check, true);
+            el.removeEventListener('load', said, true);
+            el.removeEventListener('error', said, true);
             watch.disconnect();
+            for (const probe of probes.values()) {
+                probe.removeEventListener('load', check);
+                probe.removeEventListener('error', check);
+            }
         };
     }, [waiting, key]);
     return { ref, ready: readyKey === key };
@@ -104,7 +131,13 @@ export function MapBaseFloors(props: {
         if (middle) camera.centerOnMapPoint(middle.u, middle.v, 0);
     };
     const { base } = props;
-    const waiting = (base.kind === 'vector' || base.kind === 'rendered-cells') && !base.plan;
+    /* a floor drawn from its plan has nothing to show until the plan is fetched: its own kind
+     * when it is known, and `none` while the plan that decides the kind is on its way (MAP-460) */
+    const waiting =
+        !base.plan &&
+        (base.kind === 'vector' ||
+            base.kind === 'rendered-cells' ||
+            (base.kind === 'none' && base.planPending === true));
     const shown = useLayerReady(waiting, props.layer.id);
     const { outgoing, fading } = useFloorCrossfade<BaseMapProps>({
         layer: props.layer,

@@ -180,6 +180,8 @@ export type BaseMapProps = {
     renderedUrl: string | null;
     rawSvgUrl: string;
     plan: ParsedVectorFloorplan | null;
+    /** the plan is still being fetched: a floor that hides cells draws nothing until it comes (MAP-460) */
+    planPending?: boolean;
     /** what the spoiler level draws of each cell (MAP-19) */
     cellView: CellView;
     /** the ground drawn by height relative to the player, when the plan has heights (MAP-65) */
