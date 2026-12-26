@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
     cellViewFor,
     effectiveLandmarkKind,
+    goalPinVisible,
     type CellView,
     type MapLandmark,
     type MapLayer,
@@ -60,10 +61,11 @@ function usePinsAsSeen(
         cellView,
         pinCategories: p.pinCategories,
     };
-    const viewed = passed.map(lm => ({
-        lm,
-        view: isSpotlighted(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc),
-    }));
+    /* a spotlit pin shows whatever the level would hold of it, but a goal pin NEXT does not name stays out (MAP-441) */
+    const spotlit = (lm: MapLandmark) => isSpotlighted(lm) && goalPinVisible(lm, scope.nextGoal);
+    const spotlightView = (lm: MapLandmark) =>
+        spotlit(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc);
+    const viewed = passed.map(lm => ({ lm, view: spotlightView(lm) }));
     const ids = new Set(viewed.filter(v => v.view === 'masked').map(v => v.lm.id));
     const landmarks = viewed.flatMap(({ lm, view }) =>
         view === 'withheld'
@@ -75,11 +77,10 @@ function usePinsAsSeen(
         /** what NEXT names for the goal pins, for the pins to be ringed (MAP-442) */
         nextGoal: scope.nextGoal,
         /** how the level views a pin that passed the filters: shown, masked ("?") or withheld */
-        viewOf: (lm: MapLandmark) =>
-            isSpotlighted(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc),
+        viewOf: spotlightView,
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
         /** a pin of this floor as a link may name it, or undefined while it's kept back */
-        named: (lm: MapLandmark) => pinAsNamed(lm, p.locationId, sc, isSpotlighted(lm)),
+        named: (lm: MapLandmark) => pinAsNamed(lm, p.locationId, sc, spotlit(lm)),
         /** a pin of this floor as its card may say it: a held-back context left out (MAP-103) */
         asShown: (lm: MapLandmark) => pinAsShown(lm, p.locationId, sc),
         /** SPOILERS-24: a drawn pin whose context the level holds back, as it is with it;

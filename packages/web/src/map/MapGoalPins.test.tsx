@@ -6,6 +6,7 @@ import { render } from '../testing/render.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
+import { spotlightFocus } from './map-focus.js';
 import { pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { section } from '../testing/promptState.js';
@@ -37,7 +38,7 @@ const landmarks = [
 const TOWER: NextGoal = { locationId: 'tower', pinId: 'door' };
 const SAVE: NextGoal = { locationId: 'keep', pinId: 'save' };
 
-function whole(next: NextGoal | null) {
+function whole(next: NextGoal | null, spotlight?: { landmarkId: string; label: string }) {
     return render(
         underSpoilers(
             <MapPanel
@@ -46,6 +47,7 @@ function whole(next: NextGoal | null) {
                     gameState: here,
                     mapConfig: oneLayerMap(landmarks),
                     getSpotHint: () => null,
+                    spotlight: spotlight ? { target: spotlight, seq: 1 } : null,
                 })}
             />,
             scopeAt('all', { state: here, nextGoal: next }),
@@ -143,5 +145,67 @@ describe('MAP-441: a goal that is not Next is left out of the chat too', () => {
                 scope: scopeAt('all', { state: here, nextGoal: TOWER }),
             }),
         ).toBe('shown');
+    });
+});
+
+describe('MAP-441: a held-back goal pin is no spot the chat counts as kept back', () => {
+    const goalPin = (n: number) =>
+        pin(`goal_${n}`, {
+            label: `Goal ${n}`,
+            world: [10 + n, 0, 10],
+            goal: { locationId: 'elsewhere', pinId: `p${n}` },
+        });
+    const notShown = (goals: number, next: NextGoal | null) => {
+        const map = oneLayerMap([
+            landmarks[3]!,
+            ...Array.from({ length: goals }, (_, i) => goalPin(i)),
+        ]);
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: {
+                schemaVersion: 1,
+                gameId: 'game',
+                requiresStateSchema: 2,
+                title: 'Game',
+                capabilities: [],
+                locations: { whole: { name: 'Whole', map } },
+                items: {},
+            },
+            hintGraph: null,
+            state: here,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: here, nextGoal: next }),
+        });
+        return prompt.split('\n').filter(l => /kept back by the player/.test(l));
+    };
+
+    it('says the same however many goal pins wait for NEXT', () => {
+        expect(notShown(20, null)).toEqual(notShown(0, null));
+        expect(notShown(20, { locationId: 'elsewhere', pinId: 'p3' })).toEqual(notShown(1, null));
+    });
+});
+
+describe('MAP-441: a spotlight does not bring a goal pin NEXT has not named', () => {
+    const aim = { landmarkId: 'tower_mark', label: 'Clock Tower' };
+
+    it('draws no goal pin the spotlight points at while NEXT names another', () => {
+        expect(names(whole(null, aim).container)).not.toContain('Clock Tower');
+        expect(names(whole(SAVE, aim).container)).not.toContain('Clock Tower');
+    });
+
+    it('still draws it once NEXT names it', () => {
+        expect(names(whole(TOWER, aim).container)).toContain('Next: Clock Tower');
+    });
+
+    it('centres the camera on no pin the map leaves out', () => {
+        const layer = oneLayerMap(landmarks).layers[0]!;
+        const target = { landmarkId: 'tower_mark' };
+        expect(spotlightFocus(target, layer, [layer], { customPins: [] })?.world).toEqual([
+            40, 0, 40,
+        ]);
+        expect(
+            spotlightFocus(target, layer, [layer], { customPins: [], held: () => true }),
+        ).toBeNull();
     });
 });

@@ -1250,13 +1250,16 @@ nothing out of the registry's pins: the web leaves it out where Next is not that
   Missions' NEXT card shows, the place being the step's own or its chapter's, and `null` whenever
   NEXT shows nothing (no walkthrough, a shuffled or unknown run, every step done, a step with no
   pin or place, or the level or spoiler level holding the step back, MAP-425) and whenever the
-  Map option "Next mark" is off. It is the same step the Next ring marks (MAP-388), asked the same
+  Map option "Next mark" is off. So with "Next mark" off every goal pin that is not `always` is
+  left out altogether (MAP-441), the pin and not just its ring. It is the same step the Next ring marks (MAP-388), asked the same
   way and without the test of the place shown: a goal pin names its goal's place itself.
 - **MAP-441** A pin with a `goal` is drawn only when `goalPinVisible(pin, nextGoal)` says so, on
   whatever floor and place's map it is on; a pin without one, and an `always` one, are as their own
   rules say. Where it is not drawn it is left out wherever the level's view of a pin is read: the
   Map, its card and links, the chat's list of pins and the one tapped, the chips, the nudge and
-  the reply buttons, so a goal that is held back is never named in chat either.
+  the reply buttons, so a goal that is held back is never named in chat either, and never counted among the spots
+  the chat says are kept back. A spotlight (a pin shown from another screen) does not bring it
+  back, nor does the camera centre on it.
 - **MAP-442** A drawn goal pin is the pin Next marks exactly when `goalPinMarked(pin, nextGoal)`:
   it has the second ring, is never in a group, and says "Next: <name>" by the label rules of
   MAP-389 to MAP-399 and MAP-426; an `always` pin drawn while Next is elsewhere is drawn plain.

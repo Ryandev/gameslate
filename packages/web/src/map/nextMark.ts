@@ -9,11 +9,12 @@ import {
     type NextGoal,
     type VariantShuffling,
     type MapLandmark,
+    type PackData,
     type PlacedActor,
     type Walkthrough,
 } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
-import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
+import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { guideView } from '../widgets/WalkthroughPassedOver.js';
 
 /*
@@ -114,4 +115,29 @@ export function nextLiveActor(
     return actors
         .filter(a => a.label.trim().toLowerCase() === name)
         .sort((a, b) => away(a) - away(b))[0];
+}
+
+/**
+ * The spoiler scope with what NEXT names (MAP-440), asked with the scope's own level view of the
+ * step. Null where the pack or state is not known or the Map's "Next mark" option is off.
+ */
+export function withNextGoal(
+    args: Omit<Parameters<typeof buildSpoilerScope>[0], 'catalogue'>,
+    pack: Pick<PackData, 'catalogue'> | undefined,
+    markNext: boolean,
+): SpoilerScope {
+    const scope = buildSpoilerScope({ ...args, catalogue: pack?.catalogue });
+    const state = args.state;
+    const goal =
+        markNext && pack && state
+            ? nextGoal({
+                  walkthrough: pack.catalogue.walkthrough,
+                  shuffling: variantShuffling(state, pack.catalogue),
+                  state,
+                  ctx: createEvaluationContext(pack.catalogue, state),
+                  scope,
+                  shownLocationId: '',
+              })
+            : null;
+    return { ...scope, nextGoal: goal };
 }

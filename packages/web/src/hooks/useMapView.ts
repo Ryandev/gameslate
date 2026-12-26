@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@gameslate/sdk';
+import { goalPinVisible, resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@gameslate/sdk';
 import {
     spotlightFocus,
     trailDestination,
@@ -12,6 +12,7 @@ import { modeShown, modesFor } from '../map/map-mode.js';
 import type { NavMap } from '../nav/navMap.js';
 import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
 import { useLatest } from './useLatest.js';
 import { useMapCamera } from './useMapCamera.js';
 import { useVectorFloorplan, type VectorFloorplanResult } from './useVectorFloorplan.js';
@@ -189,16 +190,21 @@ export function useFocusOnArrival(
 ) {
     const focusRef = useLatest(opts);
     const { spotlight, activeTrail } = opts;
+    const nextGoal = useSpoilers().scope.nextGoal;
+    const goalRef = useLatest(nextGoal);
 
     /* Centre on a spotlight from another screen when it arrives */
     useEffect(() => {
         const { activeLayer, layers, customPinsForLocation, centerCameraOnWorld, spotlight } =
             focusRef.current;
         const focus = spotlight?.target
-            ? spotlightFocus(spotlight.target, activeLayer, layers, customPinsForLocation)
+            ? spotlightFocus(spotlight.target, activeLayer, layers, {
+                  customPins: customPinsForLocation,
+                  held: lm => !goalPinVisible(lm, goalRef.current),
+              })
             : null;
         if (focus) centerCameraOnWorld(focus, SPOTLIGHT_ZOOM);
-    }, [spotlight?.seq, focusRef]);
+    }, [spotlight?.seq, focusRef, goalRef]);
 
     /* Centre on the destination of an AI trail or nudge when it arrives */
     useEffect(() => {
