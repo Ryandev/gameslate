@@ -2004,6 +2004,91 @@ select {
     box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
 }
 
+/* The pin NEXT names (MAP-388): a second ring outside the pin's own, the accent's, with a thin dark
+ * edge and a small glow (a few pixels, so it doesn't spread over the marks beside it). It lies
+ * outside the open pin's white ring (MAP-372, 7 px out) and a boss's red one (the token's own),
+ * so all three can be on one pin. The pin's picture is untouched; this is the only rule that draws
+ * the mark (`NEXT_PIN_CLASS`, map/next-pin.ts). */
+.map-landmark.is-next-pin {
+    z-index: 5;
+}
+
+.map-landmark.is-next-pin::after {
+    content: '';
+    position: absolute;
+    /* 7 px past the pin, and never under 42 px: a small "?" dot's ring is as big as a full pin's
+     * (NEXT_RING_PAD_PX, NEXT_RING_MIN_PX; MAP-398) */
+    left: 50%;
+    top: 50%;
+    box-sizing: border-box;
+    width: max(calc(100% + 14px), 42px);
+    height: max(calc(100% + 14px), 42px);
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    box-shadow:
+        0 0 0 1px rgba(24, 23, 21, 0.55),
+        0 0 5px 1px color-mix(in srgb, var(--accent) 60%, transparent);
+    pointer-events: none;
+}
+
+/* "Next: <name>" in the accent, shown at every zoom (the pin's name never waits for one) and
+ * placed before every other label (map-labels.ts) */
+.map-landmark.is-next-pin .landmark-tag {
+    display: block !important;
+    visibility: visible !important;
+    font-weight: 700;
+    border-color: var(--accent);
+    color: color-mix(in srgb, var(--accent) 55%, var(--ink-strong));
+}
+
+/* no side free of pins, numbers and the player: the ring stays, the label goes (MAP-396). Hidden,
+ * not removed: the label pass still measures it, so it comes back when a side is free. */
+.map-landmark.is-next-pin[data-label-side='hidden'] .landmark-tag {
+    visibility: hidden !important;
+}
+
+/* the label's shorter forms, which the label pass chose (MAP-426): the name alone, the name on two
+ * lines, or "Next" alone */
+.map-landmark.is-next-pin[data-next-form='name'] .next-word,
+.map-landmark.is-next-pin[data-next-form='name'] .next-colon,
+.map-landmark.is-next-pin[data-next-form='lines'] .next-word,
+.map-landmark.is-next-pin[data-next-form='lines'] .next-colon,
+.map-landmark.is-next-pin[data-next-form='word'] .next-colon,
+.map-landmark.is-next-pin[data-next-form='word'] .next-name {
+    display: none;
+}
+
+/* on two lines: the break between the halves is a block, with nothing in it but the space */
+.map-landmark.is-next-pin[data-next-form='lines'] .next-br {
+    display: block;
+}
+
+.map-landmark.is-next-pin[data-next-form='lines'] .landmark-tag {
+    text-align: center;
+}
+
+/* the label hangs off the ring, not the pin: its gap (5 px, 2 px above and below, as labelBox has
+ * it) is from the ring's edge, 7 px out (NEXT_RING_PAD_PX) (MAP-395) */
+.map-landmark.is-next-pin .landmark-tag {
+    margin-left: 12px;
+}
+
+.map-landmark.is-next-pin[data-label-side='left'] .landmark-tag {
+    margin-left: 0;
+    margin-right: 12px;
+}
+
+.map-landmark.is-next-pin[data-label-side='below'] .landmark-tag {
+    margin-left: 0;
+    margin-top: 9px;
+}
+
+.map-landmark.is-next-pin[data-label-side='above'] .landmark-tag {
+    margin-left: 0;
+    margin-bottom: 9px;
+}
+
 .map-landmark.is-spotlight .landmark-dot {
     width: 13px;
     height: 13px;
@@ -6516,4 +6601,14 @@ select {
     gap: 12px;
     flex-wrap: wrap;
     margin: 8px 0 0;
+}
+
+/* CHAT-13: a row whose only buttons asked the chat is left empty with no AI set up: it closes up, with its
+ * margin and rule, rather than leave a gap at a card's foot */
+.guide-acts:empty,
+.bomber-actions:empty,
+.reply-actions:empty,
+.spot-actions:empty,
+.nudge-suggestions-stack:empty {
+    display: none;
 }

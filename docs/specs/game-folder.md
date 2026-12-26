@@ -165,7 +165,20 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-19** A folder that came from the data variable is never named in its refusal, in the
   journal or on a screen: the plugin chose the variable, so its value may be any text the process
   holds, and neither it nor its last part is said. The cog and the journal say "the folder its
-  data variable names" and a fixed reason, whatever refused it.
+  data variable names" and a fixed reason, whatever refused it. This is the refusal of a
+  candidate at the offer; the later refusal of an agreement is GAMEDIR-20.
+- **GAMEDIR-20** A folder the player agreed to is named in the cog when it is later not offered
+  ("~/Apps/data holds none of the files…"), even if it first came from the data variable: the
+  player saw and approved that name in the offer, so it is not a value the plugin hid from them.
+  A device that isn't paired is told only the folder's last part, as for any folder.
+- **GAMEDIR-21** A data-variable folder that exists but has a named subfolder that leads out is
+  refused in GAMEDIR-19's fixed words, and neither the folder, the subfolder nor the plugin's
+  text is said in the cog or the journal. (The text of a refused program folder's subfolder is
+  the plugin's own manifest pattern, which the cog already shows.)
+- **GAMEDIR-22** The offer is stricter than the build about a subfolder: a folder is not asked
+  about when any location's named subfolder is bad, even a location that holds no files there
+  (GAMEDIR-06), while an agreed folder's build skips only the location with the bad subfolder
+  and reads the others.
 
 ## Tests
 
@@ -190,6 +203,10 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   is written and the record and `forgetPlugin` still work.
 - **GAMEDIR-19:** `running-folders.test.ts`: the variable names a refused place, a missing folder and
   a file; neither the journal nor the listing holds any part of the value.
+- **GAMEDIR-20, 21, 22:** `running-folders-lows.test.ts`: an agreed data-variable folder emptied is
+  named; a data-variable folder with a link-out subfolder is said in fixed words only; a
+  location with a bad subfolder and no files stops the offer but not the other location's build.
+  Each proved by breaking its code.
 - **GAMEDIR-13, 15, 16:** the route's `who` (`route-levels.test.ts`); agreements per plugin and
   game, forgotten with the grants, named in the review, and the listing for a device that isn't
   paired (`running-folders.test.ts`).

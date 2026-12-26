@@ -182,3 +182,8 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-50** "Open to you" on Castle is the tick alone on a phone, so it does not squeeze the
   title; its words are kept for a screen reader (visually hidden), and are shown beside the tick from
   601 px. Checked in the browser at 390 px. _(#540)_
+- **REFMAN-51** A manual card's "Ask about this" is drawn, with the row it sits in, only while the
+  chat can be asked (CHAT-13): with no AI set up a card shows no asking button and no empty row of
+  buttons, and the pin row of a grid card is drawn only for an entry that has a pin. The scan of
+  every asking button covers the manual's pages. Checked in the browser (`tools/ui-check-ask-hidden.mjs`).
+  _(#692)_

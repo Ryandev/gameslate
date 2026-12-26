@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
+import { scopeAt } from '../testing/spoilers.js';
 import { MapHost } from './MapSlot.js';
 
 /* MAP-376: the game's health is learned where the state arrives, which is the app, not the Map
@@ -54,6 +55,7 @@ const model = (gameId: string, gameState: GameState): AppModel =>
         way: {},
         spot: {},
         shell: { followMemo: {} },
+        spoilers: { scope: scopeAt('all') },
     }) as unknown as AppModel;
 
 describe('MAP-376: health is learned while the Map is not shown', () => {
