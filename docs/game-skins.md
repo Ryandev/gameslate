@@ -80,11 +80,44 @@ only from the extractor.
 - **One look for every game.** A game without a theme gets the default one (gold pages, the same
   bar), so there is one Settings page and one navigation to build and learn.
 - **No swipe between pages.** It can't work on the Map page, where a drag pans the map.
-- **Two levels, no sub-pages.** A section is a gold card with its title on the gold; its items
-  are dark cards on it and open in place, one at a time. Why: a plugin page with its own back
-  button was the only sub-page in the app, and plugin rows drawn like their section's header
-  read as siblings of it.
+- **Replaced (the maintainer, 2026-12-25, #546): "Two levels, no sub-pages", and Settings taking
+  the game's colours.** Settings is now a list of pages, each with breadcrumbs and its own `#`
+  address, and always wears GameSlate's own look (below). It was a gold card per section, items
+  on dark cards opening in place; a plugin page with its own back button was the only sub-page.
 - **Pop-ups only for a long list** (a checklist) **or a short task** (a QR code to scan, confirming a removal).
+  In Settings a popup is for one short question or answer, by the rules below.
+
+## Decided: Settings' shell (the maintainer approved the mock-up on 2026-12-25, #546)
+
+Covers Settings only; the Map's icon-and-word buttons (MAP-10) stay as they are. Criteria:
+`docs/specs/settings.md`, SETTINGS-147 to 158.
+
+**Look**
+- Settings always wears GameSlate's own look, whatever game is playing: charcoal, white, and the
+  icon's red (`--brand-red`, the icon's, named once). Never the game's colours or heading font.
+- One column on every screen, the phone's layout. The cog stays on the right, apart from the
+  centred tabs (SHELL-01 to 06).
+
+**Pages and popups**
+- A page is for something to read or change. A popup is for one short question or answer.
+- Every page has breadcrumbs, not a back button, and its own `#` address (`#settings/<page>`,
+  read against a closed list). Tapping a step returns to the same place in that list.
+- Never a popup on a popup. Tapping outside or pressing Escape cancels, Cancel has the focus
+  first, and the page behind doesn't scroll.
+- A popup says what goes and what stays before it asks. It is the only confirmation.
+
+**Buttons**
+- Words only, no icons. The exceptions: "Add a phone or tablet", the page's one lead action, and
+  × for close or dismiss.
+- Solid red: the next step, such as Update or Install. Outlined: everything else.
+- Red outline and red word: Delete or Remove, always and only.
+- Buttons that belong together are the same width, stacked on the right.
+
+**Words**
+- No tooltips: a phone or tablet can't hover. The explanation is on the page.
+- A state is a mark and a word, never a colour alone.
+- Amber (`--waiting`) means only "waiting on you".
+- "No switches to hide pages" (SHELL-01) stands until #316.
 - Walkthrough: the open chapter is the current one, first, so it carries no "you are here"; the
   next-step box is headed "Next", as its chapter is just below.
 - Mockups: `.harness/mockups/settings.html` and `fixes.html` (current against proposed).
@@ -113,6 +146,8 @@ Proposal, for the maintainer to agree:
 
 A mockup or UI change passes these before it is shown (the `review-ui` lens runs them):
 
+0. **Settings follows its own shell rules** (above), not items 1 and 2 (#546): pages with
+   breadcrumbs in GameSlate's own look. Items 3 and 4 hold there too.
 1. **Two levels at most.** Section, then item. No accordion in an item, no sub-pages. One scoped
    exception: a plugin card's Credits dropdown (SETTINGS-53, the maintainer, 2026-12-14, #32).
 2. **A level looks like itself.** Section titles sit on the gold; items are dark cards. Nothing at

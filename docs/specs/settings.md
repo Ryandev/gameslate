@@ -1,13 +1,11 @@
 # Settings and plugins
 
-- **SETTINGS-01** Settings' sections are, in order: Connection, Plugins, Share with another
-  device, This screen, Spoilers, Chat AI, How to read GameSlate, About, Uninstall GameSlate.
-  _(the maintainer, 2026-12-09; About added 2026-12-12; How to read GameSlate 2026-12-15;
-  Spoilers 2026-12-16, SPOILERS-01; Uninstall GameSlate 2026-12-18, #23, UNINSTALL-01)_
-- **SETTINGS-02** Two levels at most: a section is a gold card titled on the gold, its items are
-  dark cards; nothing opens a sub-page. _(the maintainer, 2026-12-09)_
-- **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;
-  the sections left open are remembered on that device. _(the maintainer, 2026-12-09)_
+- _SETTINGS-01 (the order of Settings' sections) is replaced by SETTINGS-149, which lists the
+  same pages as rows; its id stays unused._ _(#546, 2026-12-25)_
+- _SETTINGS-02 (two levels, no sub-pages) and SETTINGS-03 (sections start closed, Connection
+  opens itself, open sections remembered) are withdrawn and their ids stay unused: Settings is a
+  list of pages with breadcrumbs (SETTINGS-149 to 151), and a state shows beside its row
+  (SETTINGS-157). The maintainer approved the mock-up on 2026-12-25, #546._
 - _SETTINGS-04 (an unpaired screen is warned in Connection and in Plugins) is withdrawn and its id
   stays unused: pairing came back on 2026-12-18 with its own criteria (`pairing.md`, PAIRING-17)._
 - **SETTINGS-05** Each plugin is its own dark card. The plugin of the game being played comes
@@ -1021,3 +1019,49 @@ core: an older core carries older pins, and moving a PC to an older core is the 
    the same way. Why: SETTINGS-02 allows two levels at most, and the add-by-URL form is already
    at the foot of the section.
 4. **Not now** (SETTINGS-101): per game until Settings, as proposed.
+
+## Settings as pages (#546, the maintainer approved the mock-up on 2026-12-25)
+
+The shell only: the list of pages, breadcrumbs, addresses, the pop-up and the look. What each
+page holds is the ticket's later changes. Replaces SETTINGS-01 to 03 and the rule "Two levels,
+no sub-pages" (`docs/game-skins.md`).
+
+- **SETTINGS-147** Settings always wears GameSlate's own look, whatever game is playing:
+  charcoal, white and the app icon's red. The red is named once (`--brand-red`) and is the
+  icon's. Nothing a game's theme sets (its colours, its heading font) reaches Settings or its
+  popups.
+- **SETTINGS-148** Settings is one column on every screen, the phone's layout: on a tablet the
+  page is no wider than a phone's column. The cog stays on the right, apart from the centred
+  tabs (SHELL-01 to 06, unchanged).
+- **SETTINGS-149** Settings opens at a list of its pages, one row each, in the order Connection,
+  Plugins, Share with another device, This screen, Spoilers, Chat AI, How to read GameSlate,
+  Updates (the tester's build only, UPDATES-08), About, Uninstall GameSlate. A row says a state
+  in a word beside the title (Connected, Offline, Awake, Limit needed). A page is shown alone,
+  under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
+  There is no back button. The page the shell asks for (a stopped line's Details: About, REPORTS-25;
+  a pause's link: Plugins, SETTINGS-115) opens at once, again on a second ask. Every control the
+  sections held is on its page.
+- **SETTINGS-150** Each page has its own address, `#settings/<page>`, and the list is
+  `#settings`. Going to a page adds a history step, a reload or a link opens the page, and
+  leaving Settings takes the address off. The address is read against the closed list of pages:
+  anything else (an unknown page, a path, markup) opens the list, and is never used to build a
+  path or HTML.
+- **SETTINGS-151** Returning to the list by a breadcrumb step, or Back, returns to the same
+  place in it: the list is scrolled as it was and the row that was opened has the focus.
+- **SETTINGS-152** A popup is for one short question or answer. Tapping outside it or pressing
+  Escape cancels. A popup is never opened over a popup: that is a bug, and fails loudly.
+- **SETTINGS-153** A popup puts the focus on Cancel first and keeps Tab inside it. The page
+  behind it doesn't scroll while it is open.
+- **SETTINGS-154** A popup says what goes and what stays before it asks, and is the only
+  confirmation: its button does the thing, with no second question.
+- **SETTINGS-155** A Settings button is words only (no icon; the exceptions are "Add a phone or
+  tablet", the page's one lead action, and × to close or dismiss). Solid red is the next step
+  (Update, Install); outlined is everything else; a red outline and a red word is Delete and
+  Remove, always and only. Buttons that belong together are the same width, stacked, on the right.
+- **SETTINGS-156** No page of Settings has a tooltip (`title`): a phone or tablet can't hover.
+  What a tooltip said is said on the page.
+- **SETTINGS-158** Lettering on Settings' shell (the breadcrumbs, the rows, the buttons, the
+  popup) is 4.5:1 or better against what it sits on, and everything tapped is at least 44 px
+  high and wide.
+- **SETTINGS-157** A state is a mark and a word, never a colour alone: a row's state shows
+  "●" and its word.
