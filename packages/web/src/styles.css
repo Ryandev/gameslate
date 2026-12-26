@@ -1680,7 +1680,7 @@ select {
 
 /* Keep 1x overview floorplans & 3D renders uncluttered: show enemy/NPC portrait tokens or markers at 1x, reveal name pills on zoom/hover/spotlight */
 .map-stage:not(.is-detail-zoom)
-    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .map-landmark.kind-enemy:not(.is-live-boss):not(.is-spotlight):not(:hover)
     .landmark-tag,
 .map-stage:not(.is-detail-zoom)
     .map-landmark.has-token.kind-npc:not(.is-spotlight):not(:hover)
@@ -1863,9 +1863,9 @@ select {
     color: color-mix(in srgb, #c83e2b 55%, var(--ink));
 }
 
-/* the boss is live on the Map: its own marker names it, so the pin steps back, but its name goes
- * only where the live names are drawn (the detail zoom, as for .kind-enemy above) */
-.map-stage.is-detail-zoom .map-landmark.is-boss-fought .landmark-tag {
+/* the boss is live on the Map: its own marker names it at every zoom (MAP-374), so the pin
+ * steps back and gives its name up, unless no live boss got a label (data-name-kept) */
+.map-landmark.is-boss-fought:not([data-name-kept]) .landmark-tag {
     display: none;
 }
 
@@ -4927,7 +4927,7 @@ select {
 
 .map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) + .enemy-bar-layer,
 .map-stage:not(.is-detail-zoom)
-    .map-landmark.kind-enemy:not(.is-spotlight):not(:hover)
+    .map-landmark.kind-enemy:not(.is-live-boss):not(.is-spotlight):not(:hover)
     + .enemy-bar-layer {
     display: block;
 }

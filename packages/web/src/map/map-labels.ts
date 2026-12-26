@@ -144,12 +144,14 @@ const boxOf = (el: Element): Box => {
 const isShown = (el: Element) => el.getClientRects().length > 0;
 
 /**
- * Who places a label first: a spotlit pin, then a boss not yet beaten (MAP-365), then a pin not
- * done, then the done ones (MAP-373). `is-done` is the pin's own done flag (`done.done`).
+ * Who places a label first: a spotlit pin, then a boss not yet beaten or live on the Map now
+ * (MAP-365, MAP-374), then a pin not done, then the done ones (MAP-373). `is-done` is the pin's
+ * own done flag (`done.done`).
  */
 export function labelPriority(pin: HTMLElement): number {
     const done = pin.classList.contains('is-done');
     if (pin.classList.contains('is-spotlight')) return 0;
+    if (pin.classList.contains('is-live-boss')) return 1;
     if (pin.classList.contains('role-boss') && !done) return 1;
     return done ? 3 : 2;
 }
@@ -265,11 +267,46 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     });
     const tagBoxes = arrangeFloorTags(viewport, [...markers, ...player, ...names]);
     const obstacles = [...markers, ...player, ...names, ...tagBoxes];
-    for (const { label, side } of placeLabels(
-        [...partners, ...labels],
-        obstacles,
-        boxOf(viewport),
-    )) {
+    const bounds = boxOf(viewport);
+    const first = placeLabels([...partners, ...labels], obstacles, bounds);
+    for (const { label, side } of first) {
+        label.pin.dataset.labelSide = side;
+    }
+    const taken = first.flatMap(({ label, side }) =>
+        side === 'hidden' ? [] : [labelBox(label.anchor, label, side)],
+    );
+    keepFoughtNames(pins, [...obstacles, ...taken], bounds);
+}
+
+/* A boss pin whose boss is live gives its name up (MAP-366), but only to a live boss that got a
+ * label: when none of its fighters (`data-fought-by`, the live pins' `data-actor-id`) did, the pin
+ * keeps its name (`data-name-kept`, which the CSS shows), placed after the rest. */
+function keepFoughtNames(
+    pins: readonly HTMLElement[],
+    obstacles: readonly Box[],
+    bounds: Box,
+): void {
+    const named = new Set(
+        pins.flatMap(pin =>
+            pin.classList.contains('is-live-boss') && pin.dataset.labelSide !== 'hidden'
+                ? [pin.dataset.actorId]
+                : [],
+        ),
+    );
+    const kept = pins.filter(pin => {
+        delete pin.dataset.nameKept;
+        const by = pin.dataset.foughtBy;
+        if (by === undefined) return false;
+        return !by.split(' ').some(id => named.has(id));
+    });
+    for (const pin of kept) pin.dataset.nameKept = '';
+    const labels = kept.flatMap(pin => {
+        const tag = pin.querySelector('.landmark-tag');
+        if (!tag || !isShown(tag)) return [];
+        const { width, height } = boxOf(tag);
+        return [{ anchor: boxOf(pin), width, height, pin }];
+    });
+    for (const { label, side } of placeLabels(labels, obstacles, bounds)) {
         label.pin.dataset.labelSide = side;
     }
 }
