@@ -46,7 +46,10 @@ export function replyNamesKept(ctx: SpoilerContext, state: GameState): (text: st
         ctx.spoilers.level === 'all'
             ? []
             : (ctx.manifest?.locations[state.locationId]?.map?.layers ?? []).flatMap(layer =>
-                  layer.landmarks.filter(lm => !shown(lm, layer)).map(lm => lm.label),
+                  layer.landmarks
+                      .filter(lm => !shown(lm, layer))
+                      /* both names: a model that knows the registry's name is scrubbed too */
+                      .flatMap(lm => (lm.ownLabel ? [lm.label, lm.ownLabel] : [lm.label])),
               );
     const keptPins = namesMatcher(kept);
     return text => ctx.spoilers.namesUnseen(text) || keptPins(text);
