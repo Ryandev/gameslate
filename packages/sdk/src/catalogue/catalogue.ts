@@ -262,6 +262,9 @@ export const CollectibleEntrySchema = z
          * on the map. Map Options' "<title> left" marks it while it's left, and its row opens the
          * map on it (MAP-29, MAP-30, sdk 0.10.0) */
         mapCell: MapCellIdSchema.optional(),
+        /** the list the row opens, as a counter's `opens` does (ITEMS-85): a row that says "13 from
+         * Pieces of Heart" leads to that list. A plugin using it requires the sdk that carries it */
+        opens: z.object({ checklist: Id }).strict().optional(),
     })
     .strict();
 export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;

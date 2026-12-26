@@ -330,6 +330,17 @@
   name stays in the "Not found yet" block at the bottom, with no place named for it. _(#655)_
 - **ITEMS-84** A set that lists only what is left (`rows: 'left'`) keeps its per-count form at level 2:
   no "?" row is drawn for it, under a place or apart. _(#655, ITEMS-44)_
+- **ITEMS-85** A checklist row may say which other list it opens (`opens: { checklist }`, as a
+  counter does, ITEMS-41), so Hearts' "Thirteen from Pieces of Heart" leads to the Pieces of
+  Heart list. An `opens` naming no set fails the pack contract. Needs the sdk release that
+  carries it: a plugin using it requires that version in `minSdk`. _(#619, from #614)_
+- **ITEMS-86** A row with `opens` shows an arrow, and tapping it replaces the sheet with that
+  list; a row without `opens` behaves as it did. A row that also has facts (Where, Needs,
+  Reward) opens them as any row does, with the list among its actions. _(#619)_
+- **ITEMS-87** The opened list has a Back control that returns to the list it came from with its
+  Missing / All filter and scroll as they were; Close shuts every list at once. _(#619)_
+- **ITEMS-88** Two lists that open each other (A opens B, B opens A) work: opening A from B goes
+  back to the A already there, so the lists never pile up. _(#619)_
 
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own

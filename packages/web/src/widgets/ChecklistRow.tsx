@@ -8,6 +8,7 @@ import { formatNeeds } from './common.js';
 import { CollectDot, CollectPicture } from './CollectMark.js';
 import { FactLines } from './FactLines.js';
 import { DoneMark, PinAction, UnknownMark } from './GuideBits.js';
+import { listOpenedBy, OpensGo } from './ChecklistStack.js';
 
 /* ITEMS-48: the pin a row names, when it is on the map the player is on */
 const pinOf = (entry: CollectibleEntry, props: ChecklistSheetProps) =>
@@ -29,6 +30,7 @@ function ChecklistRowBody({
     const needs = formatNeeds(entry.needs);
     const wayfind = props.findWayfind(entry);
     const pin = pinOf(entry, props);
+    const opens = listOpenedBy(entry, props);
     return (
         <div className="collect-body">
             <FactLines
@@ -38,6 +40,15 @@ function ChecklistRowBody({
                 reward={entry.reward}
             />
             <div className="bomber-actions">
+                {opens !== null && (
+                    <button
+                        type="button"
+                        className="tool-btn"
+                        onClick={() => props.onOpenList?.(opens)}
+                    >
+                        <span>Open list</span>
+                    </button>
+                )}
                 {entry.mapCell !== undefined && (
                     <button
                         type="button"
@@ -129,6 +140,24 @@ export function ChecklistRow({
     const { entry, status } = row;
     const cell = entry.mapCell;
     const pin = cell === undefined ? pinOf(entry, props) : null;
+    const opens = listOpenedBy(entry, props);
+    /* ITEMS-86: a row that opens another list, with nothing more to say, opens it; one with facts
+     * opens them, the list among its actions */
+    if (opens !== null && !hasFacts(entry))
+        return (
+            <div className={`collect-row ${rowClass(status)}`}>
+                <button
+                    type="button"
+                    className="collect-row-head"
+                    onClick={() => props.onOpenList?.(opens)}
+                >
+                    <RowMarker row={row} props={props} pictured={pictured} />
+                    <span className="collect-name">{entry.name}</span>
+                    <OpensGo label="Opens a list" />
+                    <RowState status={status} />
+                </button>
+            </div>
+        );
     /* ITEMS-48: a row with a pin on this map and nothing more to say routes to it, as a
      * mapped row opens the map; one with facts opens them, the map among its actions */
     if (pin && !hasFacts(entry))
