@@ -57,13 +57,13 @@ README says what it shows and what it does not.
 | Wave Race 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
 | Yoshi's Story | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
 | Perfect Dark | Perfect Dark | the Perfect Dark PC port | [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) 0.5.14 |
-| Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.54 |
-| Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.54 |
-| Chrono Trigger | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.54 |
-| Final Fantasy Tactics | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.54 |
-| Legend of Mana | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.54 |
-| Vagrant Story | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.54 |
-| Xenogears | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.54 |
+| Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
+| Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
+| Chrono Trigger | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
+| Final Fantasy Tactics | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
+| Legend of Mana | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
+| Vagrant Story | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
+| Xenogears | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
 | Demon's Souls | PlayStation 3 | RPCS3 | [gameslate-ps3](https://github.com/Ryandev/gameslate-ps3) 0.2.21 |
 | The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.29 |
 | The Legend of Zelda: Ocarina of Time (Ship of Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.29 |
