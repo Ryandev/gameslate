@@ -64,13 +64,15 @@ export function getMissionStatus(
     return failed === 'unmet' ? 'active' : 'unknown';
 }
 
-/** Missions shown now: availability unmet hides; unknown availability still shows. */
+/** Missions shown now: availability or `when` unmet hides; unknown still shows (MISSIONS-41). */
 export function isMissionAvailable(
     mission: CatalogueMission,
     state: GameState,
     ctx: EvaluationContext,
 ): boolean {
-    return !mission.availableWhen || evaluate(mission.availableWhen, state, ctx) !== 'unmet';
+    return [mission.availableWhen, mission.when].every(
+        c => !c || evaluate(c, state, ctx) !== 'unmet',
+    );
 }
 
 export type MissionReach = 'reached' | 'ahead' | 'unknown';

@@ -115,3 +115,18 @@ describe('checkCatalogue on opens (ITEMS-41)', () => {
         expect(checkCatalogue(cat)).toEqual(['collectibles rooms/a.when: unknown item "nope"']);
     });
 });
+
+describe('checkCatalogue on a row that opens a list (ITEMS-85)', () => {
+    const rowOpening = (checklist: string): CollectibleSet => ({
+        ...set('hearts'),
+        entries: [{ id: 'thirteen', name: 'Thirteen from Pieces', opens: { checklist } }],
+    });
+
+    it.each([
+        ['a set that exists', 'pieces', []],
+        ['no set', 'nope', ['collectibles hearts/thirteen.opens: unknown checklist "nope"']],
+    ] as const)('a row opening %s', (_, target, expected) => {
+        const cat = catalogue([{ id: 'x', label: 'X' }], [rowOpening(target), set('pieces')]);
+        expect(checkCatalogue(cat)).toEqual(expected);
+    });
+});

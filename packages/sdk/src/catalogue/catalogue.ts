@@ -262,6 +262,9 @@ export const CollectibleEntrySchema = z
          * on the map. Map Options' "<title> left" marks it while it's left, and its row opens the
          * map on it (MAP-29, MAP-30, sdk 0.10.0) */
         mapCell: MapCellIdSchema.optional(),
+        /** the list the row opens, as a counter's `opens` does (ITEMS-85): a row that says "13 from
+         * Pieces of Heart" leads to that list. A plugin using it requires the sdk that carries it */
+        opens: z.object({ checklist: Id }).strict().optional(),
     })
     .strict();
 export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;
@@ -417,6 +420,19 @@ function checkConditionReferences(where: string, cond: Condition, known: KnownId
     ];
 }
 
+/* Item guide entries may share an item only when every one of them has a `when`: the app takes the
+ * first whose `when` holds (QUEST-47, QUEST-97). Each clashing item is listed twice, once as the
+ * pair `duplicates` reports, however many entries name it. */
+function itemGuideClashes(cat: Catalogue): string[] {
+    const entries = (cat.itemGuide ?? []).flatMap(e =>
+        e.item ? [{ item: e.item, when: e.when }] : [],
+    );
+    const shared = new Set(duplicates(entries.map(e => e.item)));
+    return [...shared]
+        .filter(item => entries.some(e => e.item === item && e.when === undefined))
+        .flatMap(item => [item, item]);
+}
+
 function checkDuplicateIds(cat: Catalogue): string[] {
     const groups: Array<[string, string[]]> = [
         ['item', cat.items.map(i => i.id)],
@@ -430,7 +446,7 @@ function checkDuplicateIds(cat: Catalogue): string[] {
                 ...(cat.actorNotes?.reference ? [cat.actorNotes.reference.id] : []),
             ],
         ],
-        ['item guide item', (cat.itemGuide ?? []).flatMap(e => (e.item ? [e.item] : []))],
+        ['item guide item', itemGuideClashes(cat)],
         ['chip', cat.chips.map(c => c.id)],
         ['pin rule', cat.pinRules.map(r => r.id)],
         ['variant', (cat.variants ?? []).map(v => v.id)],

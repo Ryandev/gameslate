@@ -4,7 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collisions, idsIn, nextIds, parseGrep } from '../tools/spec-next-id.mjs';
+import {
+    collisions,
+    idsIn,
+    nextIds,
+    parseGrep,
+    refsBySpecTree,
+    remoteIds,
+    remoteRefs,
+} from '../tools/spec-next-id.mjs';
 
 /* `tools/spec-next-id.mjs`, SPECID-01 to SPECID-04: ids across open branches. */
 
@@ -147,6 +155,77 @@ describe('spec-next-id', () => {
         expect(r.stdout.trim()).toBe('ITEMS-01');
         expect(r.stderr).not.toContain('Error');
         expect(run(clone, '--check').status).toBe(0);
+    });
+
+    it('SPECID-05: 400 refs sharing a spec tree still give the answer, and an identical tree is read once', () => {
+        const clone = repo();
+        const lines = Array.from(
+            { length: 9 },
+            (_, i) => `- **ITEMS-${String(i + 1).padStart(2, '0')}** Same.`,
+        );
+        git(clone, 'checkout', '-q', '-B', 'big', 'origin/main');
+        write(clone, 'items.md', spec(...lines));
+        commit(clone, 'big');
+        const refspecs = Array.from({ length: 400 }, (_, i) => `HEAD:refs/heads/same-${i}`);
+        git(clone, 'push', '-q', 'origin', ...refspecs);
+        /* one more branch whose spec tree differs by a single id */
+        write(clone, 'items.md', spec(...lines, `- **ITEMS-${lines.length + 1}** Extra.`));
+        commit(clone, 'extra');
+        git(clone, 'push', '-q', 'origin', 'HEAD:refs/heads/extra');
+        git(clone, 'fetch', '-q', 'origin');
+        const groups = [...refsBySpecTree(clone, remoteRefs(clone)).values()];
+        const sizes = groups.map(g => g.length).sort((a, b) => a - b);
+        /* main's tree, the extra branch's tree, and 400 same-* refs sharing one (big's own ref is not pushed) */
+        expect(sizes).toEqual([1, 1, 400]);
+        const r = run(clone, 'ITEMS');
+        expect(r.status).toBe(0);
+        expect(r.stdout.trim()).toBe(`ITEMS-${lines.length + 2}`);
+    }, 60_000);
+
+    it('SPECID-05: refs read in batches each give their own ids, the last ref of a batch and a batch of one included', () => {
+        const clone = repo();
+        /* seven branches, each adding one id of its own: seven trees, plus main's */
+        for (let n = 1; n <= 7; n++) pushBranch(clone, `b${n}`, `- **ITEMS-1${n}** Own ${n}.`);
+        git(clone, 'fetch', '-q', 'origin');
+        const refs = remoteRefs(clone);
+        expect(refsBySpecTree(clone, refs).size).toBe(8);
+        /* 8 trees, two to a git grep: four batches, the last of one */
+        const byRef = remoteIds(clone, refs, 2);
+        for (let n = 1; n <= 7; n++) {
+            const own = [...(byRef.get(`origin/b${n}`)?.keys() ?? [])].sort();
+            expect(own, `origin/b${n}`).toEqual(['ITEMS-01', `ITEMS-1${n}`]);
+        }
+        expect([...(byRef.get('origin/main')?.keys() ?? [])]).toEqual(['ITEMS-01']);
+        /* the same answer with everything in one grep */
+        expect(remoteIds(clone, refs, 100)).toEqual(byRef);
+    });
+
+    it('SPECID-05: --check names every ref that shares a tree in a clash, and skips only the branch\u2019s own', () => {
+        const clone = repo();
+        git(clone, 'checkout', '-q', '-B', 'mine', 'origin/main');
+        write(clone, 'items.md', spec('- **ITEMS-01** Base.', '- **ITEMS-02** Mine.'));
+        commit(clone, 'mine');
+        /* three twins and the branch's own remote ref all hold this very tree */
+        git(
+            clone,
+            'push',
+            '-q',
+            'origin',
+            'HEAD:refs/heads/mine',
+            'HEAD:refs/heads/twin-1',
+            'HEAD:refs/heads/twin-2',
+            'HEAD:refs/heads/twin-3',
+        );
+        git(clone, 'fetch', '-q', 'origin');
+        expect(
+            [...refsBySpecTree(clone, remoteRefs(clone)).values()].map(g => g.length).sort(),
+        ).toEqual([1, 4]);
+        const r = run(clone, '--check');
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(
+            'ITEMS-02 is also defined on origin/twin-1, origin/twin-2, origin/twin-3',
+        );
+        expect(r.stderr).not.toContain('origin/mine');
     });
 
     it('reads bold and italic ids from grep output, and finds clashes by id', () => {

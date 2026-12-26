@@ -118,6 +118,38 @@ describe('missions', () => {
         ).toBe(false);
     });
 
+    /* flag w: an unmet when leaves the mission out, met or unknown keeps it (MISSIONS-41) */
+    it.each([
+        ['unmet', { w: false }, false],
+        ['met', { w: true }, true],
+        ['unknown', {}, true],
+    ])('MISSIONS-41: a when that is %s', (_name, flags, shown) => {
+        const m: CatalogueMission = {
+            id: 'm',
+            title: 'M',
+            group: 'main',
+            done: { flag: 'd' },
+            when: { flag: 'w' },
+        };
+        const s = { ...base, flags };
+        expect(isMissionAvailable(m, s, createEvaluationContext(catalogue, s))).toBe(shown);
+    });
+
+    it('MISSIONS-41: a met when is no sign the mission is reached', () => {
+        const m: CatalogueMission = {
+            id: 'm',
+            title: 'M',
+            group: 'main',
+            done: { flag: 'd' },
+            when: { flag: 'w' },
+            steps: [{ id: 's', label: 'S', done: { flag: 's' } }],
+        };
+        const s = { ...base, flags: { d: false, w: true, s: false } };
+        expect(getMissionReach(m, s, createEvaluationContext(catalogue, s))).toBe('ahead');
+        const noSign: CatalogueMission = { ...m, steps: [] };
+        expect(getMissionReach(noSign, s, createEvaluationContext(catalogue, s))).toBe('unknown');
+    });
+
     it('treats a mission dependency cycle as unknown instead of recursing forever', () => {
         expect(getMissionStatus(mission('loop_a'), base, ctx)).toBe('unknown');
     });
