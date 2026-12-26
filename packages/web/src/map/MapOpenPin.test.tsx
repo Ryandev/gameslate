@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
+import { MapPinButton } from './MapPins.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import { oneLayerMap, pin } from '../testing/fixtures.js';
@@ -85,5 +86,31 @@ describe('MAP-372: the open mark has its own style, a solid white ring', () => {
         expect(rule).toMatch(/outline-offset:\s*[2-9]px/);
         expect(rule).toMatch(/box-shadow:[^;]*rgba\(\s*24,\s*23,\s*21/);
         expect(rule).not.toMatch(/200,\s*62,\s*43/);
+    });
+});
+
+describe('MAP-372: a boss pin is ringed when its card is open', () => {
+    const boss = (isOpen: boolean) =>
+        render(
+            <MapPinButton
+                lm={pin('slogra', { category: 'bosses', label: 'Slogra and Gaibon' })}
+                label="Slogra and Gaibon"
+                kind="poi"
+                left="1%"
+                top="1%"
+                tokenUrl={null}
+                isSpotlighted={false}
+                isOpen={isOpen}
+                done={{ done: false, auto: false, manual: false }}
+                doneWord="Beaten"
+                onOpen={() => undefined}
+                glyph={{ glyph: 'enemy', role: 'boss' }}
+            />,
+        ).container.querySelector('button.map-landmark');
+
+    it('carries is-open-pin beside role-boss when open, and not when closed', () => {
+        expect(boss(true)?.classList.contains('role-boss')).toBe(true);
+        expect(boss(true)?.classList.contains('is-open-pin')).toBe(true);
+        expect(boss(false)?.classList.contains('is-open-pin')).toBe(false);
     });
 });
