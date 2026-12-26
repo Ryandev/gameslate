@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import { oneLayerMap, pin } from '../testing/fixtures.js';
 
-/* MAP-372: the pin whose card is open is ringed, and only that one. */
+/* MAP-372: the pin whose card is open is ringed (its own `is-open-pin` mark, not the spotlight's),
+ * and only that one: a chest, a live enemy, a person (#647). */
 
 function openPinsMap() {
     const map = oneLayerMap([
@@ -24,7 +26,7 @@ function openPinsMap() {
 }
 
 const pinButtons = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('button.map-landmark')];
-const ringed = (c: HTMLElement) => pinButtons(c).filter(b => b.classList.contains('is-spotlight'));
+const ringed = (c: HTMLElement) => pinButtons(c).filter(b => b.classList.contains('is-open-pin'));
 
 describe('MAP-372: the open pin is ringed', () => {
     beforeEach(() => {
@@ -58,11 +60,30 @@ describe('MAP-372: the open pin is ringed', () => {
         expect(ringed(r.container)).toHaveLength(0);
     });
 
+    it('keeps the spotlight class for Show on map only, not for an open card', () => {
+        const r = openPinsMap();
+        const [first] = pinButtons(r.container);
+        r.click(first);
+        expect(pinButtons(r.container).some(b => b.classList.contains('is-spotlight'))).toBe(false);
+    });
+
     it('moves the ring to another pin when it is tapped', () => {
         const r = openPinsMap();
         const [first, , third] = pinButtons(r.container);
         r.click(first);
         r.click(third);
         expect(ringed(r.container)).toEqual([third]);
+    });
+});
+
+describe('MAP-372: the open mark has its own style, a solid white ring', () => {
+    const css = readFileSync('packages/web/src/styles.css', 'utf8');
+    const rule = /\.map-landmark\.is-open-pin :is\([^{]*\{[^}]*\}/.exec(css)?.[0] ?? '';
+
+    it('is a solid white outline clear of the pin, with a dark edge, not the spotlight red', () => {
+        expect(rule).toMatch(/outline:\s*3px solid #fff/);
+        expect(rule).toMatch(/outline-offset:\s*[2-9]px/);
+        expect(rule).toMatch(/box-shadow:[^;]*rgba\(\s*24,\s*23,\s*21/);
+        expect(rule).not.toMatch(/200,\s*62,\s*43/);
     });
 });

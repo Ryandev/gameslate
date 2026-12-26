@@ -982,7 +982,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
-- **MAP-372** The pin whose card is open is ringed like a spotlit pin (the `is-spotlight` ring), and only
-  that pin: four pins named "Small Key Chest" can't be told apart by their card, so the one tapped
-  stands out until the card is closed or another pin is tapped. It is a mark only: the open pin's
-  place in the spoiler levels and the labels' layout stays as it was. _(#568 item 6)_
+- **MAP-372** The pin whose card is open is ringed, and only that pin: four pins named "Small Key
+  Chest" can't be told apart by their card, so the one tapped stands out until the card is closed
+  or another pin is tapped. The ring is a mark of its own (`is-open-pin`, not the spotlight's red
+  halo that Show on map uses): a solid white ring with a gap to the pin and a thin dark edge outside
+  it, so it reads on dark ground, near lava and on pale ground; not red (an enemy's colour) and not
+  blue (Next's mark may glow blue). A live enemy or person whose card is open is ringed the same
+  way, the ring following it as it moves, and gone when the card closes (#647). It is a mark only:
+  the open pin's place in the spoiler levels and the labels' layout stays as it was. _(#568 item 6)_

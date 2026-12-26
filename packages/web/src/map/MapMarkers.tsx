@@ -82,6 +82,7 @@ function LandmarkPin(props: {
     art: LocalPinArt;
     categories: readonly PinCategory[];
     isSpotlighted: boolean;
+    isOpen: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
@@ -104,6 +105,7 @@ function LandmarkPin(props: {
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
             tokenUrl={unseen ? null : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
             isSpotlighted={props.isSpotlighted}
+            isOpen={props.isOpen}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
             stillAPlace={isStillAPlace(props.categories, lm)}
@@ -249,6 +251,31 @@ function LiveActors(props: {
     );
 }
 
+/** The player's own notes on this floor. */
+function NotePins(props: {
+    notes: readonly CustomMapPin[];
+    view: MapView3D;
+    isSpotlit: (lm: MapLandmark) => boolean;
+    openId?: string;
+    doneState: (lm: MapLandmark) => { done: boolean };
+    onOpen: (lm: MapLandmark, note: CustomMapPin) => void;
+}) {
+    return props.notes.map(cp => {
+        const lm = noteLandmark(cp);
+        return (
+            <NotePin
+                key={cp.id}
+                note={cp}
+                view={props.view}
+                isSpotlighted={props.isSpotlit(lm)}
+                isOpen={cp.id === props.openId}
+                done={props.doneState(lm).done}
+                onOpen={props.onOpen}
+            />
+        );
+    });
+}
+
 export function MapMarkers(props: {
     view: MapView3D;
     npcs: readonly PlacedActor[];
@@ -263,6 +290,8 @@ export function MapMarkers(props: {
     /** the pack's pin categories (their glyphs) */
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
+    /** the id of the pin whose card is open, if any (MAP-372) */
+    openId?: string;
     doneState: (lm: MapLandmark) => { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark, note?: CustomMapPin) => void;
     playerPinRef: RefObject<HTMLDivElement | null>;
@@ -304,26 +333,21 @@ export function MapMarkers(props: {
                     art={art}
                     categories={props.categories}
                     isSpotlighted={props.isSpotlit(lm)}
+                    isOpen={lm.id === props.openId}
                     done={props.doneState(lm)}
                     onOpen={onOpen}
                     unseen={props.unseen.has(lm.id)}
                 />
             ))}
 
-            {/* The player's own notes on this floor */}
-            {props.notes.map(cp => {
-                const lm = noteLandmark(cp);
-                return (
-                    <NotePin
-                        key={cp.id}
-                        note={cp}
-                        view={view}
-                        isSpotlighted={props.isSpotlit(lm)}
-                        done={props.doneState(lm).done}
-                        onOpen={onOpen}
-                    />
-                );
-            })}
+            <NotePins
+                notes={props.notes}
+                view={view}
+                isSpotlit={props.isSpotlit}
+                openId={props.openId}
+                doneState={props.doneState}
+                onOpen={onOpen}
+            />
 
             {/* Where the note being written will go */}
             {noteDraft && (

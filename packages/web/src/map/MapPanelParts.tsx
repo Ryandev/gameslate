@@ -304,9 +304,8 @@ export function MapViewport({
                 noteDraft={draftOnFloor(pop.noteDraft, p.mapConfig.layers, v.view3d.layer.id)}
                 categories={p.pinCategories}
                 art={localPinArt(p, gameState)}
-                isSpotlit={lm =>
-                    pins.isSpotlighted(lm) || lm.id === pop.spotCard?.payload.landmark?.id
-                } /* the open card's pin is ringed too (MAP-372) */
+                isSpotlit={pins.isSpotlighted}
+                openId={pop.spotCard?.payload.landmark?.id}
                 doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
                 onOpen={(lm, note) => {
                     if (!pins.unseen.ids.has(lm.id)) return pop.openSpotCardForLandmark(lm, note);
