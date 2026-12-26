@@ -184,6 +184,8 @@ export function MapPopoverLayer({
 }) {
     const { gameState, manualDoneForGame, pinRules } = p;
     const { spotCard, noteDraft } = pop;
+    /* learned by the app from every state that arrives, a card open or not (MAP-344, MAP-376) */
+    const { givesHealth } = p;
     const routable = pinsToRoute(pins.landmarks, pins.unseen.ids);
     return (
         <>
@@ -222,7 +224,7 @@ export function MapPopoverLayer({
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
-                    enemyBars={enemyBarsFor(p)}
+                    enemyBars={enemyBarsFor(p, givesHealth)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
                     pinCategories={p.pinCategories}
