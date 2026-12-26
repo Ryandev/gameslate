@@ -449,6 +449,7 @@ export class GameSlateDaemon {
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);
+        this.pluginControl?.gameStopped(gameId);
         this.endLiveSession(gameId);
     }
 

@@ -19,6 +19,8 @@ interface WorkerJob {
     kind: typeof JOB_KIND;
     job: AssetJob;
     cancelFlag: SharedArrayBuffer;
+    /** set when the game a gentle build is for quits (MAP-480) */
+    hurryFlag: SharedArrayBuffer;
     /** the daemon's entry file, which builder threads run too */
     entryFile: string;
 }
@@ -33,12 +35,34 @@ export function isAssetJobWorker(data: unknown): data is WorkerJob {
     return typeof data === 'object' && data !== null && Reflect.get(data, 'kind') === JOB_KIND;
 }
 
+/** The two flags shared with the worker: stop after the asset being built, and the game quit. */
+export function makeJobFlags() {
+    const cancelFlag = new SharedArrayBuffer(4);
+    const hurryFlag = new SharedArrayBuffer(4);
+    return {
+        cancelFlag,
+        hurryFlag,
+        cancel: () => Atomics.store(new Int32Array(cancelFlag), 0, 1),
+        hurry: () => Atomics.store(new Int32Array(hurryFlag), 0, 1),
+    };
+}
+
+/** What the worker reads of the flags `makeJobFlags` made. */
+export function readJobFlags(data: Pick<WorkerJob, 'cancelFlag' | 'hurryFlag'>) {
+    const cancelled = new Int32Array(data.cancelFlag);
+    const hurried = new Int32Array(data.hurryFlag);
+    return {
+        isCancelled: () => Atomics.load(cancelled, 0) === 1,
+        isHurried: () => Atomics.load(hurried, 0) === 1,
+    };
+}
+
 /** The worker side: run the job and report back. */
 export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
     const port = parentPort;
     guard(port, 'not in a worker');
     const post = (m: WorkerMessage) => port.postMessage(m);
-    const cancelled = new Int32Array(data.cancelFlag);
+    const flags = readJobFlags(data);
     try {
         const [quickJs, webp] = await Promise.all([loadQuickJs(), loadWebpEncoder()]);
         const log = (line: string) => post({ type: 'log', line });
@@ -47,7 +71,8 @@ export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
             data.job,
             {
                 onEvent: event => post({ type: 'event', event }),
-                isCancelled: () => Atomics.load(cancelled, 0) === 1,
+                isCancelled: flags.isCancelled,
+                isHurried: flags.isHurried,
                 log,
                 watchPlace: move =>
                     port.on('message', m => {
@@ -75,6 +100,8 @@ export interface RunningJob {
     done: Promise<JobResult>;
     /** stop after the asset being built */
     cancel(): void;
+    /** the game quit: a gentle build stops resting (MAP-480) */
+    hurry?(): void;
     /** the player entered a place: the parts that build it go first (MAP-330) */
     enterPlace?(place: string | null): void;
 }
@@ -85,8 +112,8 @@ export function startAssetJob(
     job: AssetJob,
     hooks: { onEvent: (e: JobEvent) => void; log: (line: string) => void },
 ): RunningJob {
-    const cancelFlag = new SharedArrayBuffer(4);
-    const workerData: WorkerJob = { kind: JOB_KIND, job, cancelFlag, entryFile };
+    const { cancelFlag, hurryFlag, cancel, hurry } = makeJobFlags();
+    const workerData: WorkerJob = { kind: JOB_KIND, job, cancelFlag, hurryFlag, entryFile };
     const worker = new Worker(entryFile, { workerData });
     const done = new Promise<JobResult>((resolve, reject) => {
         worker.on('message', (m: WorkerMessage) => {
@@ -103,7 +130,8 @@ export function startAssetJob(
     }).finally(() => void worker.terminate());
     return {
         done,
-        cancel: () => Atomics.store(new Int32Array(cancelFlag), 0, 1),
+        cancel,
+        hurry,
         enterPlace: place => worker.postMessage(placeMessage(place)),
     };
 }
