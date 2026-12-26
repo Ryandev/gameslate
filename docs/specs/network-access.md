@@ -221,6 +221,13 @@ address.
 - **NETWORK-41** A game's list over the per-game limit (500 notes, 2,500 marks) is cut by the same
   cut as the other bounds, not by the file's schema first, so the file as it was is kept beside it
   (`.over-cap`, NETWORK-28) and said in the log. _(#464.)_
+- **NETWORK-42** A screen over the line (NETWORK-24) whose queue has drained by at least 64 KiB since
+  the last check, checks being at least 1 s apart, starts its 5 s grace again, so a phone reading steadily is not cut
+  and does not reconnect; one that drains less than that is cut at the grace as before. _(#464: draining 4 MiB to
+  64 KiB in 5 s needs about 6.6 Mbit/s; a phone reading at 5 Mbit/s was cut.)_
+- **NETWORK-43** The grace restarting (NETWORK-42) has an overall limit: a screen still over the line
+  (NETWORK-24) or skipped (NETWORK-26) 30 s after it was first seen over is cut off however much it has
+  drained, so a screen that trickles forever does not hold its queue. _(#464.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's
