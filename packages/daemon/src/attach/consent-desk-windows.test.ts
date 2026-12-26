@@ -1,0 +1,257 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { PluginManifest } from '@gameslate/sdk';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { posixHost } from '../game-folders/folder-host.js';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { manifestOf } from '../testing/consent.js';
+import { ConsentDesk, type Attach } from './consent-desk.js';
+import { ReadingBlocks } from './reading-blocks.js';
+import { ReadingConsents } from './reading-consents.js';
+
+/* A PC game on Windows, as the desk is asked about it (WINGAME-10, 11, 12): the program's own
+ * identity travels with the attach, and an answer covers that one run. */
+
+let dir = '';
+beforeEach(() => {
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-desk-win-')));
+    fs.mkdirSync(path.join(dir, 'home', 'Games'), { recursive: true });
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const pc = (): PcGameFolders => ({
+    home: `${dir}/home`,
+    folders: [`${dir}/home/Games`],
+    steamLibraries: [],
+    never: [],
+    dropped: [],
+    homePath: `${dir}/home`,
+    host: posixHost,
+    buildFoldersProblem: null,
+});
+
+const PC_BUILD = { id: 'pcbuild', name: 'soh.exe' };
+const EMU_BUILD = { id: 'n64rom', name: 'The N64 image' };
+const manifest = (): PluginManifest =>
+    manifestOf({ id: 'a', name: 'Plugin A', version: '1.0.0', builds: [PC_BUILD, EMU_BUILD] });
+
+function rig() {
+    const seen: Array<[string, number]> = [];
+    const read: Attach[] = [];
+    const stopped: string[] = [];
+    const exeLooked: number[] = [];
+    const plugins = [{ manifest: manifest() }];
+    const consents = new ReadingConsents(dir, () => {});
+    const desk = new ConsentDesk({
+        consents,
+        blocks: new ReadingBlocks(dir, () => {}),
+        plugins: () => plugins,
+        pc,
+        exePathOf: pid => {
+            exeLooked.push(pid);
+            return null;
+        },
+        log: () => {},
+        say: () => {},
+        readable: a => read.push(a),
+        unreadable: g => stopped.push(g),
+        programSeen: (gameId, pid) => seen.push([gameId, pid]),
+    });
+    return { desk, consents, seen, read, stopped, exeLooked };
+}
+const RUN = { startTime: '133000000000000000', path: '/home/user/Games/soh/soh.exe' };
+const program = (over: Partial<Parameters<ConsentDesk['fromProgram']>[0]> = {}) => ({
+    gameId: 'g',
+    program: 'soh.exe',
+    pid: 700,
+    buildId: 'pcbuild',
+    run: RUN,
+    ...over,
+});
+const firstPrompt = (desk: ConsentDesk) => {
+    const [p] = desk.stateFor({ canChange: true }).prompts;
+    if (!p) throw new Error('no prompt');
+    return p;
+};
+
+describe('WINGAME-10, WINGAME-11: the question for a program that was found running', () => {
+    it('WINGAME-11: it says it was found running, shows the checked path, and never looks the process up', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        const p = firstPrompt(r.desk);
+        expect(p.started).toBe('found-running');
+        expect(p.warnings.map(w => w.kind)).toContain('found-running');
+        expect(p.file).toContain('soh.exe');
+        expect(r.exeLooked).toEqual([]);
+    });
+
+    it('WINGAME-11: a path that is not known means no question and no read', () => {
+        const r = rig();
+        r.desk.fromProgram(program({ run: { ...RUN, path: '' } }));
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        expect(
+            r.desk.mayReadRun({ gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN, path: '' }),
+        ).toBe(false);
+    });
+
+    it('WINGAME-11: the path goes only to a screen that may change settings', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        expect(r.desk.stateFor({ canChange: false }).prompts[0]?.file).toBeNull();
+    });
+
+    it('WINGAME-10: nothing is read until Allow, and then only that run', () => {
+        const r = rig();
+        const run = { gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN };
+        r.desk.fromProgram(program());
+        expect(r.desk.mayReadRun(run)).toBe(false);
+        expect(r.desk.answer(firstPrompt(r.desk).promptId, 'allow')).toBeNull();
+        expect(r.desk.mayReadRun(run)).toBe(true);
+        expect(r.read.map(a => a.run)).toEqual([RUN]);
+    });
+
+    it.each([
+        ['another process id', { pid: 701 }],
+        ['another start time (the id used again)', { startTime: '133000000000000001' }],
+        ['another build', { buildId: 'n64rom' }],
+        ['another path', { path: '/home/user/Games/other/soh.exe' }],
+        ['another game', { gameId: 'h' }],
+    ])('WINGAME-10: an Allow does not cover %s', (_name, change) => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        expect(
+            r.desk.mayReadRun({ gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN, ...change }),
+        ).toBe(false);
+    });
+
+    it('WINGAME-10: asked about a run no one has reported, nothing is read and nothing is created', () => {
+        const r = rig();
+        expect(r.desk.mayReadRun({ gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN })).toBe(
+            false,
+        );
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+
+    it('WINGAME-10: Allow for soh.exe leaves a launch wrapper (an emulator’s image) with the same game id unread', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+
+    it('WINGAME-10: an Allow for a PC game gives mayRead(gameId) no yes, even after the run is gone', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.gameStopped('g');
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+});
+
+describe('WINGAME-12: a question belongs to one run', () => {
+    it('WINGAME-12: a new run (the same pid, another start time) is asked afresh, and Not now does not carry over', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'not-now');
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        r.desk.fromProgram(program({ run: { ...RUN, startTime: '133000000000000009' } }));
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('WINGAME-12: the same run said again keeps its question and its Not now', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'not-now');
+        r.desk.fromProgram(program());
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+
+    it('WINGAME-12: a new run of an allowed build under the same game ends what the old one was read as', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.fromProgram(program({ pid: 800, run: { ...RUN, startTime: '133000000000000009' } }));
+        expect(r.desk.mayReadRun({ gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN })).toBe(
+            false,
+        );
+    });
+
+    it('WINGAME-12: an update’s Allow does not cover a Windows program the player was never shown, though the core lists no entry for it yet', () => {
+        const r = rig();
+        /* an earlier Allow for the N64 image, then an update that lists more: Allow to the update */
+        r.consents.record(
+            { pluginId: 'a', gameId: 'g', builds: ['n64rom'], listed: ['n64rom'], answer: 'allow' },
+            false,
+        );
+        const [update] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(update?.kind).toBe('update');
+        expect(r.desk.answer(update?.promptId ?? '', 'allow')).toBeNull();
+        const entry = r.consents.now().entries.find(e => e.gameId === 'g');
+        expect(entry?.builds).toEqual(['n64rom']);
+        expect(entry?.listed).toEqual(['pcbuild', 'n64rom']);
+        /* soh.exe asks at its first start */
+        r.desk.fromProgram(program());
+        expect(firstPrompt(r.desk).kind).toBe('first');
+        expect(r.desk.mayReadRun({ gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN })).toBe(
+            false,
+        );
+    });
+
+    it('WINGAME-12: an update’s Allow keeps a Windows build the player had already allowed', () => {
+        const r = rig();
+        r.consents.record(
+            {
+                pluginId: 'a',
+                gameId: 'g',
+                builds: ['pcbuild'],
+                listed: ['pcbuild'],
+                answer: 'allow',
+            },
+            false,
+        );
+        const update = r.desk.stateFor({ canChange: true }).prompts[0];
+        r.desk.answer(update?.promptId ?? '', 'allow');
+        const entry = r.consents.now().entries.find(e => e.gameId === 'g');
+        expect(entry?.builds).toContain('pcbuild');
+    });
+});
+
+describe('WINGAME-12: a question belongs to its run', () => {
+    const run = { gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN };
+
+    it('WINGAME-12: when the program quits unanswered its question goes, and no Allow is kept for it', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+        r.desk.runEnded(run);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        expect(r.desk.mayReadRun(run)).toBe(false);
+    });
+
+    it('WINGAME-12: another run keeps its own question when an earlier run ends', () => {
+        const r = rig();
+        r.desk.fromProgram(program({ pid: 701, run: { ...RUN, startTime: '133000000000000009' } }));
+        r.desk.runEnded(run);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('WINGAME-12: a run that was being read stops being read when it ends', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.runEnded(run);
+        expect(r.stopped).toEqual(['g']);
+    });
+});
+
+describe('WINGAME-11, change 9: a PC game’s folder is not offered for map builds', () => {
+    it('GAMEDIR: a run found on Windows is never handed to the folder search, and exePath is not asked', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.refresh();
+        expect(r.seen).toEqual([]);
+        expect(r.exeLooked).toEqual([]);
+    });
+});

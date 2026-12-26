@@ -123,6 +123,7 @@ export function daemonNetwork(
     const access: NetworkAccess = new NetworkAccess({
         saved: opts.network.saved,
         fixed: opts.network.fixed,
+        loopbackOnly: opts.network.loopbackOnly === true,
         listeners: new Listeners(daemon.serve, opts.port, log, { secure }),
         https,
         save: lan => saveLanAccess(opts.configDir, lan),
@@ -147,6 +148,8 @@ export interface NetworkAccessOptions {
     saved: boolean;
     /** kept on by the service (`fixedOnByEnv`) */
     fixed: boolean;
+    /** never on: the developer build (this computer only) */
+    loopbackOnly?: boolean;
     listeners: SwitchListeners;
     /** https for the network (PAIRING-01): started before the network is listened on, its
      * minute checks stopped when it's shut out */
@@ -191,7 +194,7 @@ export class NetworkAccess {
     private changing: Promise<void> = Promise.resolve();
 
     constructor(private readonly opts: NetworkAccessOptions) {
-        this.lan = opts.fixed || opts.saved;
+        this.lan = opts.loopbackOnly !== true && (opts.fixed || opts.saved);
     }
 
     /** The one https name (PAIRING-05), or null before https first starts. */
@@ -340,6 +343,8 @@ export class NetworkAccess {
             return reply(res, 403, {
                 error: 'other devices can be let in only from GameSlate on the PC itself',
             });
+        if (this.opts.loopbackOnly === true && parsed.lan)
+            return reply(res, 409, { error: 'this developer build listens on this computer only' });
         if (this.opts.fixed)
             return reply(res, 409, {
                 error: 'this PC keeps the network on: its service setting says so',

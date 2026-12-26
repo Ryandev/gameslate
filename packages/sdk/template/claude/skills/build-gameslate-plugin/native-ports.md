@@ -17,8 +17,15 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
 ## Pitfalls seen in real plugins: Native ports
 
 - **Texture packs:** a port's HD packs (`mods/*.o2r`) replace textures. Read them the way the game
-  does: packs first, in name order, each preferring its `alt/` asset, then the base archive.
-  Otherwise you overwrite HD output with vanilla.
+  does, from its source: in the libultraship ports the pack loaded **last** wins, in the order of
+  the mod menu's list (`EnabledMods`, split by `|`), then any pack not on it, by path. A picture
+  under `alt/` in **any** archive beats a plain one in any, only while the port's alternate-assets
+  switch is on; its key and default differ per port. A pack is an untrusted download: check every
+  size it claims, draw the game's own picture for a bad one, and time its map against a no-pack
+  build in the real sandbox (one took 368 s, now 18; 2026-12-26).
+- **A time budget counts every step a hostile file can lengthen** (opening, unpacking, decoding,
+  resizing), with a test that slows each in turn; a fix for one hostile stream is tried on its
+  siblings too (2026-12-26).
 - **Zelda doors: a `Door_Shutter`'s type holds from `sides[1]` into `sides[0]`** (swapped in the
   front room); a door's lock state needs the scene's switch flags streamed. Ways between floors:
   `maps.md`, "A nav graph is one map floor's".

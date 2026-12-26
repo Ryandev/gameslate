@@ -597,6 +597,8 @@ async function switchWith(o: {
     pcOs?: 'windows' | 'other';
     /** whether https's last minute check failed (PAIRING-39) */
     checkFailed?: () => boolean;
+    /** the developer build: this computer only */
+    loopbackOnly?: boolean;
     /** `gameslate certificate reset`'s (PAIRING-35) */
     resetCertificate?: () => Omit<CertificateReset, 'landing'>;
 }) {
@@ -606,6 +608,7 @@ async function switchWith(o: {
     const access = new NetworkAccess({
         saved: o.lan ?? false,
         fixed: o.fixed ?? false,
+        loopbackOnly: o.loopbackOnly,
         listeners: {
             listenOn: async addresses => {
                 listened.push(addresses);
@@ -652,6 +655,21 @@ async function switchWith(o: {
     const port = typeof address === 'object' && address ? address.port : 0;
     return { access, listened, saved, port, server, https };
 }
+
+describe('the developer build listens on this computer only (WINGAME-20)', () => {
+    it('WINGAME-20: it starts off even where the setting was saved on, and turning it on is refused and saves nothing', async () => {
+        const s = await switchWith({ lan: true, loopbackOnly: true });
+        await s.access.start();
+        expect(s.listened).toEqual([listenAddresses(false)]);
+        expect(s.access.isOn).toBe(false);
+        const res = await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(res.status).toBe(409);
+        expect(JSON.parse(res.body).error).toMatch(/developer build/);
+        expect(s.saved).toEqual([]);
+        expect(s.access.isOn).toBe(false);
+    });
+});
 
 describe('when a listener or the save fails', () => {
     it("NETWORK-09: turning on where the network can't be listened on goes back to this computer, unsaved, and says why", async () => {

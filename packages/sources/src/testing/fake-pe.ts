@@ -34,3 +34,26 @@ export function fakePe(buildId: string, salt = 0): Buffer {
     buf.writeUInt8(salt & 0xff, 0x5ff);
     return buf;
 }
+
+/** The same image as it sits in memory (sections at their RVAs): the debug directory at 0x1000
+ * and the CodeView record at 0x1040, as `buildIdInMemory` reads them. */
+export function fakePeImage(buildId: string): Buffer {
+    const buf = Buffer.alloc(0x2000, 0);
+    buf.writeUInt16LE(0x5a4d, 0);
+    buf.writeUInt32LE(0x80, 0x3c);
+    buf.writeUInt32LE(0x00004550, 0x80);
+    buf.writeUInt16LE(0x8664, 0x84);
+    buf.writeUInt16LE(0xf0, 0x94);
+    const opt = 0x98;
+    buf.writeUInt16LE(0x020b, opt);
+    buf.writeUInt32LE(16, opt + 108);
+    buf.writeUInt32LE(0x1000, opt + 112 + 6 * 8);
+    buf.writeUInt32LE(28, opt + 112 + 6 * 8 + 4);
+    buf.writeUInt32LE(2, 0x1000 + 12);
+    buf.writeUInt32LE(32, 0x1000 + 16);
+    buf.writeUInt32LE(0x1040, 0x1000 + 20);
+    buf.write('RSDS', 0x1040, 'ascii');
+    Buffer.from(buildId, 'hex').copy(buf, 0x1044);
+    buf.write('game.pdb\0', 0x1058, 'ascii');
+    return buf;
+}

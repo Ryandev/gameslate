@@ -9,7 +9,7 @@ import {
 } from './support-features-schema.js';
 import { flagsFromStates, statesFromFlags } from './support-legacy.js';
 import { supportFacts, SupportVerificationSchema } from './support-shape.js';
-import { NAME_MAX_CHARS, REASON_MAX_CHARS, textField } from './support-text.js';
+import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS, textField } from './support-text.js';
 
 export { FeatureSchema, MIN_REASON_WORDS, type Feature } from './support-features-schema.js';
 
@@ -198,7 +198,7 @@ const record = () => {
             tested: TestedSchema.optional(),
             pictures: PicturesSchema.default([]),
             /** why each `na` is so, by the feature's id */
-            notInGameReasons: z.record(z.string(), textField(REASON_MAX_CHARS)).default({}),
+            notInGameReasons: z.record(z.string(), playerText(REASON_MAX_CHARS)).default({}),
             /** absent: nobody has played it through, and the stars stop at 4.5 */
             playthrough: PlaythroughSchema.optional(),
         })
@@ -239,18 +239,34 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 /** What a moved `yes` says where the pack cannot show it. */
 const MOVED_SEEN = "moved from the README's YAML, not looked at again";
 
+/** The ids a record holds as `partial` with an empty note: the mover writes them so, for a person
+ * to fill in (SUPPORT-26), and the check refuses the record until they are. */
+export const unfilledNotes = (file: SupportFile): string[] =>
+    Object.entries(file.features)
+        .filter(([, entry]) => entry.state === 'partial' && entry.note === '')
+        .map(([id]) => id);
+
 /** The README YAML as a record: each flag's id is `yes` (true) or `no` (false), with a `seen` where
- * the pack cannot show it; every other id starts as `no`. */
+ * the pack cannot show it; every other id starts as `no`. A `partial` has an empty note, which only
+ * this function writes (SUPPORT-26): the YAML never said what is there. */
 export function fileFromSupport(support: GameSupport): SupportFile {
     const states = statesFromFlags(support);
     const features: Features = Object.fromEntries(
         FEATURE_LIST.map(def => {
             const state: FeatureValue = 'appGives' in def ? 'yes' : (states.get(def.id) ?? 'no');
             const seen = state === 'yes' && !def.readFromPack && !('appGives' in def);
-            return [def.id, { state, ...(seen ? { seen: MOVED_SEEN } : {}) }];
+            /* the schema wants a note on a partial: a stand-in now, emptied below */
+            return [
+                def.id,
+                {
+                    state,
+                    ...(state === 'partial' ? { note: 'to be filled in' } : {}),
+                    ...(seen ? { seen: MOVED_SEEN } : {}),
+                },
+            ];
         }),
     );
-    return SupportFileSchema.parse({
+    const parsed = SupportFileSchema.parse({
         gameId: support.gameId,
         title: support.title,
         builds: support.builds,
@@ -266,6 +282,15 @@ export function fileFromSupport(support: GameSupport): SupportFile {
         reference: support.panels.reference,
         features,
     });
+    return {
+        ...parsed,
+        features: Object.fromEntries(
+            Object.entries(parsed.features).map(([id, entry]) => [
+                id,
+                entry.state === 'partial' ? { ...entry, note: '' } : entry,
+            ]),
+        ),
+    };
 }
 
 /** What the code check compares: the flags the features stand for, true where the game has it

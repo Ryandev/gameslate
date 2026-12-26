@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import listFile from './windows-programs.json' with { type: 'json' };
 import { KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
 import {
-    checkedWindowsPrograms,
     programsNamed,
+    usableWindowsPrograms,
     WINDOWS_PROGRAMS,
     windowsProgramProblems,
     WindowsProgramSchema,
@@ -50,7 +52,7 @@ const problems = (list: WindowsProgram[]) => windowsProgramProblems(list, [known
 
 describe('WINGAME-01: the core lists the PC games it reads, by hand', () => {
     it('WINGAME-01: the shipped list is valid against the pinned plugins, and holds only what a reviewer added', () => {
-        expect(windowsProgramProblems(WINDOWS_PROGRAMS)).toEqual([]);
+        expect(WINDOWS_PROGRAMS).toEqual(z.array(WindowsProgramSchema).parse(listFile));
     });
 
     it('WINGAME-01: a valid entry has no problem, and is found by its file name in any letter case', () => {
@@ -111,11 +113,33 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
         expect(windowsProgramProblems([entry()], [unity]).join()).toMatch(/Unity program/);
     });
 
-    it('WINGAME-01: a list with a problem is refused when it is read, never used', () => {
-        const bad = [{ ...entry(), antiCheat: 'present' }];
-        expect(() => checkedWindowsPrograms(bad, [known])).toThrow(/antiCheat: none/);
-        expect(() => checkedWindowsPrograms([{ nonsense: 1 }], [known])).toThrow();
-        expect(checkedWindowsPrograms([entry()], [known])).toHaveLength(1);
+    it('WINGAME-01: at run time an entry with a problem is left out and said, and the rest is used', () => {
+        const said: string[] = [];
+        const say = (line: string) => void said.push(line);
+        const bad = { ...entry(), antiCheat: 'present' };
+        expect(usableWindowsPrograms([bad], [known], say)).toEqual([]);
+        expect(said.join()).toMatch(/antiCheat: none/);
+        said.length = 0;
+        const other = entry({ exeName: 'other.exe', buildId: 'c'.repeat(32) });
+        expect(usableWindowsPrograms([{ nonsense: 1 }, entry(), other], [known], say)).toEqual([
+            entry(),
+        ]);
+        expect(said.join()).toMatch(/entry 1 is left out/);
+        expect(said.join()).toMatch(/other\.exe is left out/);
+        expect(usableWindowsPrograms('not a list', [known], say)).toEqual([]);
+        expect(usableWindowsPrograms([entry()], [known], say)).toHaveLength(1);
+    });
+
+    it('WINGAME-01: both entries of a build listed twice are left out', () => {
+        const said: string[] = [];
+        const twin = entry({ exeName: 'twin.exe' });
+        expect(usableWindowsPrograms([entry(), twin], [known], l => void said.push(l))).toEqual([]);
+        expect(said.join()).toMatch(/listed twice/);
+    });
+
+    it('WINGAME-01: the shipped list file has no problem (a running daemon would only drop it; the test fails)', () => {
+        const file = z.array(WindowsProgramSchema).parse(listFile);
+        expect(windowsProgramProblems(file)).toEqual([]);
     });
 
     it('WINGAME-03: an entry the pinned manifest does not list is refused: its plugin, game or build', () => {

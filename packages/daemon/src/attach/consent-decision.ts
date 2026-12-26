@@ -17,7 +17,9 @@ export type Refusal =
     | 'not-now'
     /** an answer can't widen the manifest: a build it doesn't list is never read (SETTINGS-47, 111) */
     | 'not-listed'
-    | 'no-plugin';
+    | 'no-plugin'
+    /** a PC game's file is not known: no question and no read (WINGAME-11) */
+    | 'no-file';
 
 export type Decision =
     | { kind: 'read' }
@@ -48,6 +50,23 @@ export function addedPrograms(
     const allows = entries.filter(e => e.answer === 'allow');
     if (allows.length === 0) return [];
     return listed.filter(id => allows.some(e => !e.listed.includes(id)));
+}
+
+/** A build the manifest names as a Windows program: a program build whose name ends `.exe`. The
+ * core's list of PC games isn't asked: a plugin's release comes before its entry in the list
+ * (WINGAME-12). */
+export const isWindowsProgram = (build: { name?: string; kind?: string }): boolean =>
+    (build.kind === undefined || build.kind === 'program') && /\.exe$/i.test(build.name ?? '');
+
+/** What an update's Allow covers of the builds it was shown: not a Windows program's, which the
+ * player was never asked about and so asks at its first start (WINGAME-12), unless an earlier
+ * Allow already covered it. */
+export function coveredByUpdate(
+    builds: ReadonlyArray<{ id: string; name?: string; kind?: string }>,
+    entries: readonly ConsentEntry[],
+): string[] {
+    const had = new Set(entries.filter(e => e.answer === 'allow').flatMap(e => e.builds));
+    return builds.filter(b => had.has(b.id) || !isWindowsProgram(b)).map(b => b.id);
 }
 
 export function decide(input: DecisionInput): Decision {
