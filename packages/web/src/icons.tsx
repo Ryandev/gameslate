@@ -231,13 +231,25 @@ export function IconBook({ size = 15 }: { size?: number }) {
     );
 }
 
-export function IconNoteBadge({
-    note,
-    size = 18,
-}: {
-    note: 'A' | 'up' | 'down' | 'left' | 'right';
-    size?: number;
-}) {
+/** Every direction a move names, as the angle the right-pointing arrow turns and the words a screen
+ * reader gets (PADREF-37, PADREF-71): one arrow for all of them. The last six are relative to the
+ * way the player faces. */
+const DIRECTIONS = {
+    up: { turn: -90, name: 'Up' },
+    down: { turn: 90, name: 'Down' },
+    left: { turn: 180, name: 'Left' },
+    right: { turn: 0, name: 'Right' },
+    forward: { turn: 0, name: 'Forward' },
+    back: { turn: 180, name: 'Back' },
+    'up-forward': { turn: -45, name: 'Up and forward' },
+    'down-forward': { turn: 45, name: 'Down and forward' },
+    'up-back': { turn: -135, name: 'Up and back' },
+    'down-back': { turn: 135, name: 'Down and back' },
+} satisfies Record<string, { turn: number; name: string }>;
+
+export type IconNote = 'A' | keyof typeof DIRECTIONS;
+
+export function IconNoteBadge({ note, size = 18 }: { note: IconNote; size?: number }) {
     if (note === 'A') {
         return (
             <span
@@ -249,36 +261,31 @@ export function IconNoteBadge({
             </span>
         );
     }
-    const pts =
-        note === 'up'
-            ? '12,6 18,16 6,16'
-            : note === 'down'
-              ? '6,8 18,8 12,18'
-              : note === 'left'
-                ? '16,6 16,18 6,12'
-                : '8,6 18,12 8,18';
-    const label =
-        note === 'up'
-            ? 'C-Up'
-            : note === 'down'
-              ? 'C-Down'
-              : note === 'left'
-                ? 'C-Left'
-                : 'C-Right';
+    const dir = DIRECTIONS[note];
     return (
         <span
             className="oca-note is-c"
-            title={label}
+            role="img"
+            aria-label={dir.name}
+            title={dir.name}
             style={{ width: `${size}px`, height: `${size}px` }}
         >
             <svg
                 width={Math.round(size * 0.62)}
                 height={Math.round(size * 0.62)}
                 viewBox="0 0 24 24"
-                fill="currentColor"
                 aria-hidden="true"
+                style={{ transform: `rotate(${dir.turn}deg)` }}
             >
-                <polygon points={pts} />
+                {/* an arrow with a shaft: a diagonal shows which corner it means */}
+                <path
+                    d="M4 12h14M12 5.5l6.5 6.5-6.5 6.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                />
             </svg>
         </span>
     );
