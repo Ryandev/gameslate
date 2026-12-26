@@ -325,6 +325,22 @@ describe('MapPanel tags centre the floor they show (MAP-315)', () => {
         expect(zoom).toBe(2.05);
     });
 
+    it('MAP-315: floors that fade into each other keep the view: the tag centres nothing at once', async () => {
+        serve(GRAPHS);
+        const drawn = twoFloors();
+        const framed = {
+            ...drawn,
+            layers: drawn.layers.map(l => ({
+                ...l,
+                affine: [1, 0, 0, 0, 1, 0] as typeof l.affine,
+            })),
+        };
+        const r = await openOn(0, { mapConfig: framed });
+        await tapped(r, '.map-floor-exit');
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(centred).not.toHaveBeenCalled();
+    });
+
     it("MAP-315: a route's arrival tag centres the floor it came from, where the route left it", async () => {
         serve(GRAPHS);
         const goal = {

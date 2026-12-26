@@ -60,6 +60,8 @@ export class MapCamera {
     readonly camRef: { current: Camera } = {
         current: { zoom: 1, panX: 0, panY: 0, follow: false },
     };
+    /** the far end of a tapped way, kept in view once the floor it is on is shown (MAP-315) */
+    arrival: { layerId: string; x: number; z: number } | null = null;
     vbW = 1;
     vbH = 1;
     onResetAngles: () => void = () => undefined;
@@ -150,16 +152,34 @@ export class MapCamera {
 
     /** Centre on a viewBox point, zooming in to at least minZoom; ends follow mode. */
     centerOnMapPoint = (u: number, v: number, minZoom: number): void => {
+        this.centerAt(u, v, Math.max(this.camRef.current.zoom, minZoom));
+    };
+
+    /** Centre on a map point at exactly this zoom (within what the map zooms), lower or higher. */
+    centerOnMapPointAtZoom = (u: number, v: number, zoom: number): void => {
+        this.centerAt(u, v, Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)));
+    };
+
+    private centerAt(u: number, v: number, zoom: number): void {
         this.recomputeStageGeometry();
         const { stW, stH, vpW, vpH } = this.geomRef.current;
         const c = this.camRef.current;
         c.follow = false;
-        const zoom = Math.max(c.zoom, minZoom);
         const pxX = (u / this.vbW) * vpW;
         const pxY = (v / this.vbH) * vpH;
         this.setPan(zoom, stW * 0.5 - pxX * zoom, stH * 0.5 - pxY * zoom);
         this.applyCameraDom();
         this.syncHudState();
+    }
+
+    /** Whether a viewBox point is on the screen, at least `margin` px in from every edge. */
+    isMapPointOnScreen = (u: number, v: number, margin: number): boolean => {
+        this.recomputeStageGeometry();
+        const { stW, stH, vpW, vpH } = this.geomRef.current;
+        const c = this.camRef.current;
+        const x = (u / this.vbW) * vpW * c.zoom + c.panX;
+        const y = (v / this.vbH) * vpH * c.zoom + c.panY;
+        return x >= margin && x <= stW - margin && y >= margin && y <= stH - margin;
     };
 
     /** The viewBox point at the centre of the stage. */
