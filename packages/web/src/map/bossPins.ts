@@ -32,26 +32,33 @@ export function nameIsInPin(liveName: string, pinLabel: string): boolean {
     return words.length > 0 && words.every(w => pinWords.has(w));
 }
 
-/** The boss pins whose boss is live on the Map now: the pin steps back so the name shows once. */
+/**
+ * The boss pins whose boss is live on the Map now, each with the ids of the live bosses of its
+ * fight: the pin steps back so the name shows once.
+ */
 export function foughtBossPins(
     landmarks: readonly MapLandmark[],
     enemies: readonly PlacedActor[],
     view: MapView3D,
-): Set<string> {
+): Map<string, string[]> {
     const live = enemies.filter(e => e.boss === true);
-    const fought = new Set<string>();
+    const fought = new Map<string, string[]>();
     if (live.length === 0) return fought;
     const at = (w: readonly [number, number, number]) =>
         projectWorldToMap3D(view, { x: w[0], y: w[1], z: w[2], headingDeg: 0 });
     for (const lm of landmarks) {
         if (!isBossPin(lm)) continue;
         const pin = at(lm.world);
-        const here = live.some(e => {
+        const here = live.filter(e => {
             if (nameIsInPin(e.label, lm.label)) return true;
             const p = at([e.x, e.y, e.z]);
             return Math.hypot(p.u - pin.u, p.v - pin.v) <= FIGHT_NEAR_UNITS;
         });
-        if (here) fought.add(lm.id);
+        if (here.length > 0)
+            fought.set(
+                lm.id,
+                here.map(e => e.id),
+            );
     }
     return fought;
 }

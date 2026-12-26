@@ -279,7 +279,7 @@
   says the pin's category's done word ("Beaten.", MAP-305),
   `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
   enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
-  and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. That text is the
+  and the stock line ("NPC in …", MAP-354) stays only for a pin with none. That text is the
   pin as the level draws it (SPOILERS-19): a card a nudge opens (its banner, or a tap on its
   highlight) says no context the level holds back. _(#406, seen in Blasphemous)_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
@@ -585,10 +585,16 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-366** While a live boss on the Map has the pin's name (every word of its name is among
   the pin's words, whole words only: "Slogra" and "Gaibon" on the pin "Slogra and Gaibon", not
   "Death" on "Deathstroke"), or, with another name, stands within 30 map units of it, the pin
-  steps back: its token is faint, and its name isn't drawn where the live bosses' names are
-  (the detail zoom, the one rule the enemy names follow), so the name shows once, on the live
-  boss. Where those names aren't drawn (the opening zoom) the pin keeps its name, so a fight
-  never names nobody. It all comes back when the boss is gone. _(#600)_
+  steps back: its token is faint and its name isn't drawn, at every zoom, for the live boss's
+  own name is drawn at every zoom (MAP-374), so the name shows once, on the live boss. If none
+  of the fight's live bosses got a place for its name (the labels compete, and a live boss's is
+  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own. It all
+  comes back when the boss is gone. _(#600; #568 item 7)_
+- **MAP-374** A live enemy the game marks as a boss, whose name isn't given as "?", is drawn at
+  the boss pin's size (MAP-364) and keeps its name at the opening zoom, where an ordinary live
+  enemy's name waits for the detail zoom. Nothing else about it changes, and an ordinary enemy is
+  as before. Its name is placed ahead of the ordinary pins' names, as a boss pin's is (MAP-365). Its health bar is drawn once, in its name, never again under it at the opening zoom. A boss whose name is "?" is drawn as any "?" enemy (MAP-302: nothing in the markup
+  may say it is a boss). _(#568 item 7: "Queen Gohma is the same small circle as a Skulltula")_
 - **MAP-192** The card of a pin the game has ticked done says it is done and then its `context`
   (what it held), as the level gives it (SPOILERS-19): once a pin is found its context may be
   shown, so a card that only said "opened" left out what the player found. _(#520)_
@@ -834,6 +840,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   room with no live enemy still says it), the card of an enemy's pin that is not live (no live enemy has its id
   and name) says "Its health shows once you're near it" where the bar goes. _(#599, the
   maintainer, 2026-12-25: "no enemy health bar on tap still")_
+- **MAP-376** What MAP-344 learns, it learns from every state the app receives, whether or not the
+  Map is shown or a card is open, and keeps for the game for the session: health seen with no card open, then a card
+  opened in a room with no enemies, says the line. Learning is never a write during a render.
+  _(#620)_
 - **MAP-345** The line is not said with "Health bars" off, in a game whose live enemies carry no
   health, for a pin that is no enemy, for an enemy the level holds back (MAP-303), for a pin that is
   done (the game's tick or the player's own) and not live, which will never have a bar, or for a
@@ -1041,6 +1051,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   this level's map…" for a place with no map yet, and keeps showing an older map until the new one
   is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
   (#311 asks to leave it out unless cheap). _(#311)_
+- **MAP-354** The stock card line of any pin with no line from the pack (MAP-103) says what it is
+  and where, and nothing about the card's own buttons: "Enemy in Forest Temple.", "NPC in Forest
+  Temple.", "Exit in Forest Temple.", and for any other pin "In Forest Temple." (the place as the
+  manifest names it, else "this area": "In this area."). It names no Ask AI, Mark as done or Mark
+  route: Ask AI needs a key most players haven't set up, and the buttons are on the card. The
+  pin's name is the card's heading, so the line doesn't repeat it. A done word ("Opened.") stands
+  alone, with no "Mark route to go back to it" after it. _(#615, 1: two fresh reviewers put "tap
+  Ask AI for how to defeat …" at the top of what a first-time player trips over)_
+- **MAP-362** A pin that needs something says "Needs: the Hookshot." and nothing after it: the
+  card has the Ask AI and Mark route buttons, and the line doesn't name them (also after a goal
+  pin's line, MAP-46). An exit (a way through) never says Mark as done, there being no such button
+  on its card. A pin the pack marks as a boss has no flag on the pin yet (`boss` is on live
+  actors only, MAP-230), so "Boss in …" waits for a contract change. _(#615, lead 2026-12-25)_
+- **MAP-355** A pin's card has no "Dismiss" button: its X ("Close hint card") closes it, and
+  Escape and a tap outside do as before. Its buttons are Guided step, Mark route, Mark as done,
+  Ask AI and the like, never a second way to close. No recorded decision kept it (the "Dismiss"
+  of the build and pairing toasts, MAP-53, is another control). _(#615, 2: it wrapped onto a
+  line of its own, a third of a phone's screen)_
 - **MAP-367** `navReturnProblems(graphs, oneWay?)` lists, one line each naming the floor, a link
   with `toLayer` (to another floor) whose target floor has no link back to its floor, unless the
   link's `kind` is `drop` or the plugin names it in `oneWay` (`{ layer, link, why }`). A `oneWay`
@@ -1056,3 +1084,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+- **MAP-372** The pin whose card is open is ringed, and only that pin: four pins named "Small Key
+  Chest" can't be told apart by their card, so the one tapped stands out until the card is closed
+  or another pin is tapped. The ring is a mark of its own (`is-open-pin`, not the spotlight's red
+  halo that Show on map uses): a solid white ring with a gap to the pin and a thin dark edge outside
+  it, so it reads on dark ground, near lava and on pale ground; not red (an enemy's colour) and not
+  blue (Next's mark may glow blue). A live enemy or person whose card is open is ringed the same
+  way, the ring following it as it moves, and gone when the card closes (#647). It is a mark only:
+  the open pin's place in the spoiler levels and the labels' layout stays as it was. _(#568 item 6)_

@@ -8,16 +8,6 @@ import type { SpotCardState } from './SpotPopover.js';
 /* MAP-303: the bar and amounts in a tapped enemy's card, kept as the game reports them while the
  * card is open. The card is the one place the numbers show; the bar itself says none. */
 
-/* MAP-344: the games that have given an enemy's health this session. Once one has, a room with no
- * live enemy still says why a card has no bar; kept per game, so another game starts afresh. */
-const gaveHealth = new Set<string>();
-
-function gameGivesHealth(gameId: string | null | undefined, now: boolean): boolean {
-    if (gameId == null) return now;
-    if (now) gaveHealth.add(gameId);
-    return gaveHealth.has(gameId);
-}
-
 const AWAY_LINE = "Its health shows once you're near it";
 
 interface Amounts {
@@ -115,7 +105,7 @@ export function EnemyCardBar({
 }: {
     spot: SpotCardState;
     gameState: GameState | null;
-    bars: { layers: readonly MapLayer[]; gameId?: string | null | undefined } | undefined;
+    bars: { layers: readonly MapLayer[]; givesHealth: boolean } | undefined;
     done: boolean;
 }) {
     const { level } = useSpoilers().scope;
@@ -130,10 +120,7 @@ export function EnemyCardBar({
             id={lm.id}
             label={lm.label}
             enemies={drawn}
-            givesHealth={gameGivesHealth(
-                bars.gameId,
-                all.some(e => e.health),
-            )}
+            givesHealth={bars.givesHealth}
             done={done}
         />
     );

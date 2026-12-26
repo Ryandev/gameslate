@@ -1227,6 +1227,7 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
         const { consents, installer } = world(s);
         await install(installer);
         for (const id of ['demo', 'other']) consents.record(allow(id), false);
+        expect(answered(consents)).toEqual(['demo:allow', 'other:allow']);
         await installer.remove('demo');
         expect(answered(consents)).toEqual(['other:allow']);
     });
@@ -1240,6 +1241,8 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
             for (const gameId of ['g1', 'g2'])
                 consents.record({ ...allow(pluginId), gameId }, false);
         }
+        expect(answered(consents)).toHaveLength(4);
+        expect(answered(consents).filter(a => a.startsWith('demo:'))).toHaveLength(2);
         await installer.remove('demo');
         expect(answered(consents)).toEqual(['demo-2:allow', 'demo-2:allow']);
     });
