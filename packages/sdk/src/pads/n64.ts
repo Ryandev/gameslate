@@ -1,3 +1,4 @@
+import { crossPath } from './cross.js';
 import type { Pad } from './types.js';
 
 /** Our own drawing of an N64 pad (PADREF-11, PADREF-15). */
@@ -78,7 +79,7 @@ export const N64_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M75 103h18v18h18v18h-18v18h-18v-18h-18v-18h18Z' },
+                    attrs: { d: crossPath(75, 103, 18, 18) },
                 },
             ],
         },

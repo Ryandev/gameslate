@@ -97,6 +97,21 @@ describe('MAP-240: what of a plan is a line for Hybrid', () => {
         expect(kind(fill + stroke('M50 5L95 50L50 95L5 50Z'))).toBe('lines');
     });
 
+    it('MAP-246: a fill reaching past the frame does not make it a wall', () => {
+        const kind = (inner: string) => planKind(plan(inner), true);
+        const frame = '<path stroke="#64748b" fill="none" d="M10 10H90V90H10Z"/>';
+        /* Legend of Mana: a dark fill spreads past the frame, so the frame is no longer the bounds of all */
+        const past = '<path fill="#131c2e" d="M-20 -20H120V120H-20Z"/>';
+        expect(kind(past + frame)).toBe('fills');
+        expect(kind(frame + past + GRID.replace('M0 20L100 20M0 40L100 40', 'M10 20L90 20'))).toBe(
+            'fills',
+        );
+        /* a stroke outside the box still makes it a wall */
+        expect(kind(past + frame + '<path stroke="#38bdf8" fill="none" d="M0 50L100 50"/>')).toBe(
+            'lines',
+        );
+    });
+
     it('MAP-240: a plan of fills and a frame offers Render and Outline; a saved Hybrid shows Render', () => {
         const modes = modesFor(true, planKind(plan(FRAME), true));
         expect(modes).toEqual(['render', 'outline']);

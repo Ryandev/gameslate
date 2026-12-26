@@ -26,13 +26,16 @@ import path from 'node:path';
 import { SHOT_NAME, lockedVersion } from './remote-check-demo.mjs';
 import {
     runnerCommand,
+    LEASE_ENDED_REASON,
     SSH_FAILED,
     SSH_OPTIONS,
+    endedByLease,
     findPcAndRepo,
     localGit,
     mirrorPath,
     ran,
     runRef,
+    watchdogFor,
 } from './remote-check.mjs';
 
 export const LOCK = 'plugins.lock.json';
@@ -176,6 +179,8 @@ export async function remoteDemo(deps) {
 async function runAndRead(deps, { head, tree, commit, socketPath }) {
     const server = await deps.serveWebkit(deps.token);
     deps.log(`ui:demo: running the demo on the gaming PC (run ${deps.runId}), WebKit from here`);
+    /* started before the run, like a check's: it beats the PC's lease and cancels the run (REMOTE-24) */
+    const guard = deps.guard(deps.runId);
     let ran;
     try {
         ran = deps.ssh(['run', deps.repo, deps.runId, head, commit, tree, NO_PATHS, 'demo'], {
@@ -184,8 +189,10 @@ async function runAndRead(deps, { head, tree, commit, socketPath }) {
             options: forwardOptions(socketPath, server.socket),
         });
     } finally {
+        guard.done();
         server.close();
     }
+    if (ran.status !== 0 && endedByLease(deps)) return fail(LEASE_ENDED_REASON);
     if (ran.status === SSH_FAILED)
         return fail('the connection to the PC failed during the demo (ssh exited 255)');
     try {
@@ -385,6 +392,7 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp }) {
         git: (args, env = {}) =>
             git(args, { GIT_SSH_COMMAND: ['ssh', ...SSH_OPTIONS].join(' '), ...env }),
         ssh,
+        guard: runId => watchdogFor(pc, runId, line => console.error(line)),
         secretScan: range =>
             ran(
                 spawnSync('sh', [path.join(root, 'tools/secret-check.sh'), 'range', range], {

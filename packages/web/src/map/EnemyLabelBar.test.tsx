@@ -152,7 +152,9 @@ describe('the bar is readable and above (MAP-302)', () => {
         const plain = enemy({ id: 'p' });
         expect(drawOrder([boss, hurt, plain]).map(e => e.id)).toEqual(['p', 'h', 'b']);
         expect(drawOrder([hurt, plain, boss]).map(e => e.id)).toEqual(['p', 'h', 'b']);
-        expect(css).not.toContain('is-boss');
+        /* a boss's own pin (MAP-364) has `is-boss-ring`; a live actor never gets a boss class */
+        expect(css).not.toMatch(/is-live-enemy[^{]*is-boss|is-boss[^{]*is-live-enemy/);
+        expect(css).not.toMatch(/enemy-bar[^{]*is-boss|is-boss[^{]*enemy-bar/);
     });
 
     it('marks the pin that has a bar, never a boss: a "?" boss reads as any "?" with a bar', () => {
@@ -162,9 +164,11 @@ describe('the bar is readable and above (MAP-302)', () => {
             ).container.querySelector('button')?.className;
         expect(classes({ boss: true })).toContain('has-health-bar');
         expect(classes({ boss: true })).toBe(classes({}));
-        expect(pinFor(enemy({ boss: true })).container.querySelector('button')?.className).toBe(
-            pinFor(enemy()).container.querySelector('button')?.className,
-        );
+        /* a named boss is drawn as one (MAP-374); only a "?" must read as any "?" */
+        expect(
+            pinFor(enemy({ label: '?', boss: true })).container.querySelector('.landmark-token')
+                ?.className,
+        ).toBe(pinFor(enemy({ label: '?' })).container.querySelector('.landmark-token')?.className);
         const plain = pinFor(enemy()).container.querySelector('button');
         expect(plain?.className).not.toContain('has-health-bar');
     });
@@ -183,6 +187,7 @@ describe('no pinned bar (MAP-300)', () => {
                         p={{
                             catalogue,
                             gameState: state({ counters, enemies: [boss] }),
+                            mapOptions: { showLevelBar: true },
                         }}
                     />,
                     scopeAt('all'),

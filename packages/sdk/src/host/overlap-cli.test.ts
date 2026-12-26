@@ -70,3 +70,63 @@ describe('gameslate-plugin overlap --paraphrase', () => {
         SPAWN_TEST_TIMEOUT_MS,
     );
 });
+
+describe('gameslate-plugin overlap with files it cannot read', () => {
+    const run = (...args: string[]) =>
+        spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
+
+    it(
+        'OVERLAP-12: a missing file is one line naming it, exit 2, no stack trace, and no file is read',
+        () => {
+            const missing = path.join(tmp, 'deleted.md');
+            const r = run(path.join(tmp, 'sources'), path.join(tmp, 'guide.md'), missing);
+            expect(r.stderr).toBe('overlap: no such file: ' + missing + '\n');
+            expect(r.stderr).not.toMatch(/^\s+at /m);
+            expect(r.stdout).toBe('');
+            expect(r.status).toBe(2);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+
+    it(
+        'OVERLAP-12: every missing file is named, one line each, in the order given',
+        () => {
+            const a = path.join(tmp, 'gone-a.md');
+            const b = path.join(tmp, 'gone-b.md');
+            const guide = path.join(tmp, 'guide.md');
+            const r = run(path.join(tmp, 'sources'), a, guide, b, '--paraphrase');
+            expect(r.stderr.split('\n')).toEqual([
+                'overlap: no such file: ' + a,
+                'overlap: no such file: ' + b,
+                '',
+            ]);
+            expect(r.stdout).toBe('');
+            expect(r.status).toBe(2);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+
+    it(
+        'OVERLAP-12: a directory given as a file is one line too, exit 2',
+        () => {
+            const r = run(path.join(tmp, 'sources'), path.join(tmp, 'guide.md'), tmp);
+            expect(r.stderr).toBe('overlap: not a readable file: ' + tmp + '\n');
+            expect(r.stdout).toBe('');
+            expect(r.status).toBe(2);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+
+    it(
+        'OVERLAP-12: present files alone still exit 1 on a shared run and 0 on none',
+        () => {
+            const same = path.join(tmp, 'same12.md');
+            fs.writeFileSync(same, 'a dark wizard stole the golden relic');
+            expect(run(path.join(tmp, 'sources'), same).status).toBe(1);
+            const clean = path.join(tmp, 'clean12.md');
+            fs.writeFileSync(clean, 'nothing in common with anything at all here');
+            expect(run(path.join(tmp, 'sources'), clean, '--paraphrase').status).toBe(0);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+});

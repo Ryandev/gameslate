@@ -326,6 +326,15 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 - **Numbered pins need gapless slots.** If pins are numbered over the set slots after filtering
   out empty ones, refuse a set slot after an empty one: otherwise the labels drift from the slot
   index a counter reports, and a `pinRules` match hides the wrong pin (2026-12-05).
+- **A pin rule never matches a name several places share.** Its condition reads the player's
+  own place, whichever map is open: holding one temple's Boss Key ticked every other temple's Boss
+  Key chest, in both Zelda games (2026-12-25). Let a pin go by its own flag.
+- **An upgrade counts as what it replaced.** With the Longshot, a need for the Hookshot read as
+  missing (Ocarina, 2026-12-25). Test each need with the better item held.
+- **A row whose `when` can't be read is drawn,** so two rows meant as either/or both show. Gate the
+  pair on a flag the decoder always gives, and test with the flags unread (2026-12-25).
+- **A list's row says in its name what sets it apart.** Closed, a row shows only its name: 65 rows of
+  "Life Max Up" told a player nothing until each named its room (Castlevania, 2026-12-25).
 - **Pickups from a setup's spawn list: copy every skip the spawn loop makes.** Pin only what the
   loop would spawn: walk the loop's disassembly and list each branch that skips an entry (the
   placement flags, a pad of -1, an index past the loadout, and also a loadout slot of 0, a mode
@@ -469,3 +478,16 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 - **Filters must earn their height on a phone:** compare the chips' height with the list's (under about
   7 rows a filter loses). Gate each choice on something that guarantees one named row, or it opens an
   empty list (2026-12-25).
+- **What a thing needs, or where it is, has one source for the pin, the list and the guide,** and a test
+  that compares every row, not only the empty ones: most of 66 chests said one thing on the Map and
+  another on Items, and looking for "nothing special" had found 13 (2026-12-26).
+- **When a counter changes meaning, search for everything that reads it in the same change.** A count of
+  spiders beaten went on ticking six quests that pay by tokens held (2026-12-26).
+- **A list under a counter adds up to it at every spoiler level.** Hearts said 9 over five ticked rows;
+  "2 hearts: made from Pieces of Heart so far" was the missing one (2026-12-26).
+- **In a randomizer only a place's own flag ticks it,** never an item held or a count (2026-12-26).
+- **A fact added to a list's row costs a tap:** a row with a place on the Map and nothing more to say opens
+  the Map at once, and one with a fact opens itself first. A place the game doesn't name is said by what is
+  near it, using only what every spoiler level may show (gameslate-ps1, 2026-12-26).
+- **Print a list's words before building the maps that carry them,** at their longest and beside the row's
+  buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).

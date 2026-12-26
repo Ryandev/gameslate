@@ -329,6 +329,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
   "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
   on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
+- **Before "no source says", read what the port itself adds.** Ocarina's side-hop and back-flip
+  buttons are in the port's `z_player.c`, and Ship of Harkinian saves a beaten count per enemy, a
+  record of what the player has met that the original game doesn't keep (2026-12-25).
 - **Name each How to Play row's buttons for the pad picture** (`minSdk` 0.36.0; the fields are in the
   sdk README's 0.36.0 entry).
   - `pad` is the pad the game's own text talks about; keyboard and mouse text gets none.
