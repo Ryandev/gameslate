@@ -61,4 +61,15 @@ describe('a refused note is said to the player', () => {
         expect(told).not.toHaveBeenCalled();
         hook.unmount();
     });
+
+    it('NETWORK-32: a refusal in the same tick as the save still drops the note', () => {
+        const told = vi.fn();
+        const hook = renderHook(() => useLiveSession(told));
+        act(() => {
+            hook.result.current.updateCustomPins(() => ({ g: [NOTE] }));
+            FakeSocket.last.onmessage?.({ data: refusal(7) });
+        });
+        expect(hook.result.current.customPinsByGame).toEqual({});
+        hook.unmount();
+    });
 });

@@ -215,10 +215,10 @@ address.
   drops nothing for a note it doesn't hold, and a skipped screen is answered nothing (NETWORK-26).
   _(#377: 36 ms and 0.94 MB per refusal.)_
 - **NETWORK-32** When the page drops a note the daemon refused (NETWORK-31), it says so on the
-  screen with a toast, "That note wasn't kept: the list is full", so the note doesn't vanish
-  unexplained. Said only when a note was dropped: a refusal of a note the page no longer holds as
-  that save (saved again since, or not held) says nothing. _(#508; wording proposed, the
-  maintainer to confirm.)_
+  screen with a toast, "That note wasn't kept", so the note doesn't vanish unexplained. The
+  refusal always drops that save, even before the page has rendered it; the toast is said only
+  when the page was showing the note as that save: a refusal of a note saved again since, or not
+  held, says nothing. _(#508; wording proposed, the maintainer to confirm.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's

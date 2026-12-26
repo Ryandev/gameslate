@@ -21,7 +21,7 @@ export function useNoteRefusal(notes: CustomPins, onNoteNotKept: () => void): No
     return useMemo(() => ({ notesRef, noteNotKeptRef }), []);
 }
 
-/** A refused note goes, and the player is told, only if it is the held save (NETWORK-32). */
+/** A refused note always goes; the player is told only if the last render held that save (NETWORK-32). */
 export function dropRefusedNote(
     refs: NoteRefusalRefs,
     update: (fn: (prev: CustomPins) => CustomPins) => void,
@@ -29,7 +29,7 @@ export function dropRefusedNote(
 ): void {
     const { gameId, pinId, savedAt } = refusal;
     const held = refs.notesRef.current;
-    if (dropNote(held, gameId, pinId, savedAt) === held) return;
+    const wasHeld = dropNote(held, gameId, pinId, savedAt) !== held;
     update(prev => dropNote(prev, gameId, pinId, savedAt));
-    refs.noteNotKeptRef.current();
+    if (wasHeld) refs.noteNotKeptRef.current();
 }

@@ -86,7 +86,7 @@ function useCore() {
     const pairingLink = usePairingLink(flashToast);
     const prefs = useDevicePrefs();
     const shell = useShellState();
-    const live = useLiveSession(() => flashToast("That note wasn't kept: the list is full"));
+    const live = useLiveSession(() => flashToast("That note wasn't kept"));
     const { gameId, gameState, registrySyncTick } = live;
 
     const { packLoad, pack, pinRules, pinCategories } = usePack(gameId, registrySyncTick);
