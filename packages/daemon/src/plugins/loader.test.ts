@@ -3,11 +3,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { PREVIOUS_SDK_API, SDK_API, SDK_VERSION, type GamePack } from '@gameslate/sdk';
+import {
+    MAPS_SINCE_SDK,
+    PluginManifestSchema,
+    PREVIOUS_SDK_API,
+    SDK_API,
+    SDK_VERSION,
+    type GamePack,
+} from '@gameslate/sdk';
 import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
 import { assetCodeHash } from '../assets/build-record.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
-import { disposeReplaced, inspectForInstall, loadPlugins, packProvidersOf } from './loader.js';
+import {
+    assetCodeOf,
+    disposeReplaced,
+    inspectForInstall,
+    loadPlugins,
+    packProvidersOf,
+} from './loader.js';
 import { posixHost } from '../game-folders/folder-host.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
@@ -407,6 +420,35 @@ describe('loadPlugins', () => {
         const stray = tmp();
         writePlugin(stray, { assets: assets(['demo-game', 'sneaky']) });
         expect((await load([stray])).lines.join('\n')).toMatch(/asset code covers games.*sneaky/);
+    });
+
+    /* not through a loaded plugin: `mapsSince` needs minSdk 0.44.0, which this core's SDK_VERSION
+     * doesn't reach yet, so a plugin using it would be refused as needing a newer GameSlate */
+    it("SETTINGS-152: each game's asset code carries that game's own mapsSince", () => {
+        const game = (id: string, mapsSince?: string) => ({
+            id,
+            title: id,
+            ...(mapsSince ? { mapsSince } : {}),
+        });
+        const manifest = PluginManifestSchema.parse({
+            id: 'demo',
+            name: 'Demo',
+            version: '1.2.0',
+            sdkApi: SDK_API,
+            minSdk: MAPS_SINCE_SDK,
+            code: { file: 'live.js', sha256: sha('live') },
+            assets: { file: 'assets.js', sha256: sha('assets') },
+            games: [game('one', '1.2.0'), game('two', '1.1.0'), game('three')],
+        });
+        const codeOf = (id: string) => assetCodeOf(manifest, id, sha('assets'));
+        expect(codeOf('one')).toMatchObject({
+            pluginId: 'demo',
+            version: '1.2.0',
+            mapsSince: '1.2.0',
+        });
+        expect(codeOf('two').mapsSince).toBe('1.1.0');
+        expect('mapsSince' in codeOf('three')).toBe(false);
+        expect(codeOf('two').sha256).toBe(assetCodeHash(sha('assets'), []));
     });
 
     /* "Closing the sandbox": no plugin code runs outside the sandbox, presets included */

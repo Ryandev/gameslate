@@ -398,6 +398,11 @@ export const PluginManifestSchema = z
                                 "a game's download ids are unique",
                             )
                             .default([]),
+                        /** the first plugin version whose built maps and pictures for this game come
+                         * out as this version's do: raised only by a release that changes them,
+                         * so a text-only release asks nobody to rebuild (SETTINGS-151). A number
+                         * to compare, nothing shown. */
+                        mapsSince: PluginVersionSchema.optional(),
                         /** the builds its live code reads memory from: required of a game its
                          * live code reads (SETTINGS-47, checked against the code at load) */
                         builds: z
@@ -453,6 +458,25 @@ export const PluginManifestSchema = z
                 message: `a location listing its files needs minSdk ${FILES_SDK} or later`,
                 path: ['minSdk'],
             });
+        for (const [i, g] of m.games.entries()) {
+            /* a malformed one is already refused by its own schema, and isn't echoed here */
+            if (
+                g.mapsSince !== undefined &&
+                PluginVersionSchema.safeParse(g.mapsSince).success &&
+                !atLeast(m.version, g.mapsSince)
+            )
+                ctx.addIssue({
+                    code: 'custom',
+                    message: `${g.id}'s mapsSince ${g.mapsSince} is later than the plugin's ${m.version}`,
+                    path: ['games', i, 'mapsSince'],
+                });
+        }
+        if (m.games.some(g => g.mapsSince !== undefined) && !atLeast(m.minSdk, MAPS_SINCE_SDK))
+            ctx.addIssue({
+                code: 'custom',
+                message: `a game's mapsSince needs minSdk ${MAPS_SINCE_SDK} or later`,
+                path: ['minSdk'],
+            });
         const pinsGameCode = m.games.some(g => g.builds?.some(b => b.gameCodeSha1 !== undefined));
         if (pinsGameCode && !atLeast(m.minSdk, GAME_CODE_SDK))
             ctx.addIssue({
@@ -461,6 +485,10 @@ export const PluginManifestSchema = z
                 path: ['minSdk'],
             });
     });
+
+/** The sdk whose core first reads a game's `mapsSince` (SETTINGS-151); an older core's strict
+ * schema refuses the key. */
+export const MAPS_SINCE_SDK = '0.44.0';
 
 /** The sdk whose core first checks a build's `gameCodeSha1` (MONO-01). */
 export const GAME_CODE_SDK = '0.29.0';

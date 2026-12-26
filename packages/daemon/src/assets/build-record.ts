@@ -3,7 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { wallClockMs } from '@gameslate/sources';
-import { MapsBuilderSchema, Sha256Schema, type MapsBuilt, type MapsCode } from '@gameslate/sdk';
+import {
+    compareVersions,
+    MapsBuilderSchema,
+    PluginVersionSchema,
+    Sha256Schema,
+    type MapsBuilt,
+    type MapsCode,
+} from '@gameslate/sdk';
 import { z } from 'zod';
 import { MANIFEST } from './writer.js';
 
@@ -33,6 +40,11 @@ export function assetCodeHash(
         .digest('hex');
 }
 export type AssetCode = z.infer<typeof AssetCodeSchema>;
+
+/** The installed plugin's asset code for one game: `mapsSince` is the first plugin version whose
+ * maps for this game come out as the installed ones do (the manifest's, SETTINGS-151). Never
+ * recorded: a build records the `AssetCode` alone. */
+export type InstalledAssetCode = AssetCode & { mapsSince?: string | undefined };
 
 const BuildRecordSchema = z.object({
     schemaVersion: z.literal(1),
@@ -119,7 +131,7 @@ export function recordRun(
     const earlierAt = earlier?.builtAt ?? null;
     const done = run.outcome === 'done';
     const whole = done && (run.built > 0 || earlierAt === null);
-    const builtWith = done && run.replacedAll ? code : earlier?.builtWith;
+    const builtWith = done && run.replacedAll ? builderOf(code) : earlier?.builtWith;
     const record: BuildRecord = {
         schemaVersion: 1,
         builtAt: whole ? now.toISOString() : earlierAt,
@@ -128,6 +140,14 @@ export function recordRun(
     };
     writeRecord(outDir, record);
 }
+
+/* the code as a record keeps it: what an installed plugin adds for judging (`mapsSince`) stays out */
+const builderOf = (code: AssetCode): AssetCode => ({
+    pluginId: code.pluginId,
+    name: code.name,
+    version: code.version,
+    sha256: code.sha256,
+});
 
 function writeRecord(outDir: string, record: BuildRecord): void {
     fs.mkdirSync(outDir, { recursive: true });
@@ -231,22 +251,38 @@ export function lastRunOf(
     };
 }
 
-/* compared by the code's hash: a release that left its asset code alone built the same maps */
-function codeOf(builtWith: AssetCode | undefined, installed: AssetCode | null): MapsCode {
+/* Compared by the code's hash: a release that left its asset code alone built the same maps. A
+ * different hash is judged again by the version, when the game says since which plugin version
+ * its maps are the same (`mapsSince`): the bundle changes with a game's text and with the plugin's
+ * other games, and only the game's own maps matter (SETTINGS-151). */
+function codeOf(builtWith: AssetCode | undefined, installed: InstalledAssetCode | null): MapsCode {
     const builder = builtWith
         ? { pluginId: builtWith.pluginId, name: builtWith.name, version: builtWith.version }
         : null;
     /* nothing installed can rebuild them: never "rebuild", never current */
     if (!installed) return { state: 'unbuildable', builtWith: builder };
     if (builtWith?.sha256 === installed.sha256) return { state: 'current' };
+    if (builtWith && sameMapsByVersion(builtWith, installed)) return { state: 'current' };
     return { state: 'older', builtWith: builder };
+}
+
+/* built by the installed plugin, at a version from `mapsSince` up to the installed one; a version
+ * that isn't major.minor.patch (a record is a file) says nothing, so the hash stands */
+function sameMapsByVersion(builtWith: AssetCode, installed: InstalledAssetCode): boolean {
+    if (installed.mapsSince === undefined || builtWith.pluginId !== installed.pluginId)
+        return false;
+    if (!PluginVersionSchema.safeParse(builtWith.version).success) return false;
+    return (
+        compareVersions(builtWith.version, installed.mapsSince) >= 0 &&
+        compareVersions(builtWith.version, installed.version) <= 0
+    );
 }
 
 /** Whether a game's maps are built in `outDir`, when, and whether by the `installed` asset code
  * (null: the game has none now, so no maps are current). Counted by runs, not locations: a game
  * may build only meshes or routes. A build from before runs were recorded is unknown, never "not
  * built", and older. */
-export function readMapsBuilt(outDir: string, installed: AssetCode | null): MapsBuilt {
+export function readMapsBuilt(outDir: string, installed: InstalledAssetCode | null): MapsBuilt {
     try {
         const record = readRecord(outDir);
         if (record) {

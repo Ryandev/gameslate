@@ -264,6 +264,27 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-151** A game in the manifest may carry `mapsSince`, the first plugin version whose
+  maps and pictures for that game come out as the installed ones do. When the hash of the asset
+  code differs, maps are told apart by it: built by the same plugin, at a version from
+  `mapsSince` up to the installed version, they are current; built before `mapsSince`, by another
+  plugin, or with no version recorded, they are older, as the hash said. The same hash is current
+  whatever `mapsSince` says. Why: on 2026-12-26 a release that changed one game's Ref text
+  changed the bundled asset code's hash, and GameSlate asked to rebuild maps that were the same
+  (a Zelda build takes 40 minutes; #708).
+- **SETTINGS-152** A release that changes only a game's text asks for no rebuild: with
+  `mapsSince` left where it was, maps built by an earlier release from `mapsSince` on read
+  current. One that changes a game's maps raises that game's `mapsSince` to its own version, and
+  the maps built before it read older. Another game's change in the same plugin raises only that
+  game's `mapsSince`: the other game's maps read current. _(#708)_
+- **SETTINGS-153** Maps built before a plugin first carried `mapsSince` ask nobody again: their
+  record names the version that built them, which is judged against it. A game with no
+  `mapsSince`, and maps whose record names another plugin, are judged by the hash alone. The cog's
+  build button, and the build's own check of what it has already built, keep comparing the code.
+  _(#708)_
+- **SETTINGS-154** `mapsSince` is a plain `major.minor.patch` version, not later than the
+  plugin's own, and a manifest carrying it declares `minSdk` 0.44.0 or later (an older core's
+  strict schema refuses the key). It is a number to compare, never text shown. _(#708)_
 - **SETTINGS-140** Whether a game's last build failed is read from its build record, not from the
   running job, so it survives a daemon restart: `maps` (`MapsBuilt`, `built` and `none`) carries
   `lastBuildFailed: true` when the record's last run failed and no newer run has started or ended
