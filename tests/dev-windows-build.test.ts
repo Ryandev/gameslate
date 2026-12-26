@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RELEASE_FILES } from '../tools/package-release.mjs';
 import { TESTER_FILES } from '../tools/package-windows-tester.mjs';
-import { devWindowsFrom } from '../tools/dev-windows.js';
+import { devWindowsFrom, enterDevWindows } from '../tools/dev-windows.js';
 import { manifestOf } from '../packages/daemon/src/testing/consent.js';
 
 /* The developer build for Windows PC games (WINGAME-20): in no package, and the shipped entry has
@@ -135,5 +135,70 @@ describe('WINGAME-20: the developer entry takes a list and one plugin folder', (
         );
         const r = devWindowsFrom(['--programs', list, '--plugin', plugin()]);
         expect('error' in r && r.error).toMatch(/antiCheat: none/);
+    });
+});
+
+describe('WINGAME-20: how the entry starts', () => {
+    let dir = '';
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-dev-entry-'));
+    });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const calls = () => {
+        const seen = { ran: [] as unknown[], failed: [] as string[] };
+        return {
+            seen,
+            run: (dev?: unknown) => void seen.ran.push(dev),
+            fail: (m: string) => void seen.failed.push(m),
+        };
+    };
+
+    it('WINGAME-20: a worker thread (no command line of its own) runs as it is, and is never stopped by the flags check', () => {
+        const c = calls();
+        enterDevWindows([], false, c.run, c.fail);
+        expect(c.seen).toEqual({ ran: [undefined], failed: [] });
+    });
+
+    it('WINGAME-20: the main thread without its flags says what is needed and runs nothing', () => {
+        const c = calls();
+        enterDevWindows([], true, c.run, c.fail);
+        expect(c.seen.ran).toEqual([]);
+        expect(c.seen.failed[0]).toMatch(/--programs and --plugin are both needed/);
+    });
+
+    it('WINGAME-20: the entry file hands its workers to the same path (isMainThread is passed)', () => {
+        expect(read('tools/dev-windows-main.ts')).toMatch(
+            /enterDevWindows\(\s*process\.argv\.slice\(2\),\s*isMainThread/,
+        );
+    });
+
+    it('WINGAME-20: a list file that is missing or not JSON is said with why, not only as "not a list"', () => {
+        const r = devWindowsFrom(['--programs', path.join(dir, 'nope.json'), '--plugin', 'x']);
+        expect(r).toHaveProperty('error');
+        const list = path.join(dir, 'bad.json');
+        fs.writeFileSync(list, '{');
+        const folder = path.join(dir, 'soh');
+        fs.mkdirSync(folder);
+        fs.writeFileSync(
+            path.join(folder, 'manifest.json'),
+            JSON.stringify(
+                manifestOf({ id: 'a', builds: [{ id: 'b'.repeat(32), name: 'soh.exe' }] }),
+            ),
+        );
+        const bad = devWindowsFrom(['--programs', list, '--plugin', folder]);
+        expect('error' in bad && bad.error).toMatch(/can't be used: .*JSON/);
+    });
+});
+
+describe('WINGAME-20: what a player can not set', () => {
+    it('WINGAME-20: the core’s list is read from its file alone: no environment variable replaces it', () => {
+        const code = read('packages/daemon/src/attach/windows-programs.ts');
+        expect(code).not.toMatch(/process\.env|import\.meta\.env/);
+    });
+
+    it('WINGAME-20: the daemon’s start passes the developer build to networkOf, so it never lets other devices in', () => {
+        expect(read('packages/daemon/src/cli/cli.ts')).toMatch(
+            /networkOf\([^\n]*fixedOnByEnv\(process\.env\),\s*dev\s*\)/,
+        );
     });
 });

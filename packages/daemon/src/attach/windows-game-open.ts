@@ -1,5 +1,6 @@
 import type { GameOpener, GameRefused, MemoryReader } from '@gameslate/sources';
-import type { Identified } from './windows-program-identity.js';
+import { guard } from '@gameslate/sdk';
+import { Identified } from './windows-program-identity.js';
 
 /*
  * The one way a PC game is opened for reading (WINGAME-07): from an `Identified` program, which
@@ -11,6 +12,7 @@ import type { Identified } from './windows-program-identity.js';
 
 /** Opens the identified run for reading, or says why not. */
 export function openIdentified(open: GameOpener, found: Identified): MemoryReader | GameRefused {
+    guard(Identified.isMade(found), 'only an identified program is opened for reading');
     return open({
         pid: found.program.pid,
         startTime: found.program.startTime,

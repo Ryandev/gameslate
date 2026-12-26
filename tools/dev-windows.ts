@@ -19,7 +19,7 @@ import {
  */
 
 export const DEV_WINDOWS_BANNER =
-    'GameSlate DEVELOPER BUILD for Windows PC games: for the developers who check a game, not a release. It reads only the plugin folder and the program list it was started with, on this computer only, with its own settings.';
+    'GameSlate DEVELOPER BUILD for Windows PC games: for the developers who check a game, not a release. It reads only the plugin folder and the program list it was started with, on this computer only, with its own settings (but the maps and downloads shared with the installed GameSlate).';
 
 export const DEV_WINDOWS_USAGE =
     'usage: node gameslate-dev-windows.mjs --programs <list.json> --plugin <plugin folder> [--config <settings folder>]';
@@ -68,7 +68,9 @@ export function devWindowsFrom(args: readonly string[]): DevWindows | { error: s
         return { error: `--programs and --plugin are both needed\n${DEV_WINDOWS_USAGE}` };
     const known = knownOf(path.resolve(folder));
     if (typeof known === 'string') return { error: known };
-    const listed = z.array(WindowsProgramSchema).safeParse(readJson(programsFile));
+    const text = readJson(programsFile);
+    if ('why' in text) return { error: `${programsFile} can't be used: ${text.why}` };
+    const listed = z.array(WindowsProgramSchema).safeParse(text.value);
     if (!listed.success) return { error: `${programsFile} isn't a list of programs` };
     const problems = windowsProgramProblems(listed.data, [known]);
     if (problems.length > 0) return { error: problems.join('\n') };
@@ -81,12 +83,28 @@ export function devWindowsFrom(args: readonly string[]): DevWindows | { error: s
     };
 }
 
-function readJson(file: string): unknown {
+/** What the entry does with its command line. A worker thread (an extraction job, a tray, a
+ * builder) runs this same file with no command line of its own: it goes straight to `run`, with
+ * no developer build, never to the flags check that would stop it at once. The main thread parses
+ * its flags, and says what is wrong with them. */
+export function enterDevWindows(
+    args: readonly string[],
+    isMainThread: boolean,
+    run: (dev?: DevWindows) => void,
+    fail: (message: string) => void,
+): void {
+    if (!isMainThread) return run();
+    const dev = devWindowsFrom(args);
+    if ('error' in dev) return fail(dev.error);
+    run(dev);
+}
+
+function readJson(file: string): { value: unknown } | { why: string } {
     try {
-        return JSON.parse(fs.readFileSync(file, 'utf8'));
+        return { value: JSON.parse(fs.readFileSync(file, 'utf8')) };
     } catch (e) {
-        /* Recovered: a file that can't be read or parsed is not a list: said by the caller */
-        void e;
-        return null;
+        /* Recovered: a file that can't be read or parsed is not a list: said by the caller, with
+         * why (not found, not JSON) */
+        return { why: e instanceof Error ? e.message : String(e) };
     }
 }

@@ -20,6 +20,7 @@ import {
     inspectForInstall,
     loadPlugins,
     packProvidersOf,
+    sameFolder,
 } from './loader.js';
 import { posixHost } from '../game-folders/folder-host.js';
 
@@ -780,5 +781,13 @@ describe('loadPlugins', () => {
         } finally {
             dispose.mockRestore();
         }
+    });
+});
+
+describe('WINGAME-20: which folder `only` names', () => {
+    it('WINGAME-20: on Windows a folder differing by letter case alone is the same one; elsewhere not', () => {
+        expect(sameFolder('C:\\Dev\\SoH', 'c:\\dev\\soh', true)).toBe(true);
+        expect(sameFolder('/dev/SoH', '/dev/soh', false)).toBe(false);
+        expect(sameFolder('/dev/soh/', '/dev/soh', false)).toBe(true);
     });
 });

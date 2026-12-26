@@ -186,4 +186,20 @@ describe('WINGAME-05, WINGAME-06: a listed program is identified without the rig
             void new Identified(Symbol('x'), program, entry);
         }).toThrow(/identifyProgram only/);
     });
+
+    it('WINGAME-05: an object shaped like an Identified is never opened for reading', () => {
+        const { k32 } = k32Of(file);
+        const r = identifyProgram(programOpener(k32), candidate, ctx, serve(real));
+        if (!('identified' in r)) throw new Error('not identified');
+        const { program, entry } = r.identified;
+        const asked: unknown[] = [];
+        const open = (run: unknown) => (asked.push(run), { refused: 'gone' as const });
+        // @ts-expect-error a plain object is not an Identified
+        expect(() => openIdentified(open, { program, entry })).toThrow(/only an identified/);
+        expect(() =>
+            // @ts-expect-error a spread copy of one is not one either
+            openIdentified(open, { ...r.identified }),
+        ).toThrow(/only an identified/);
+        expect(asked).toEqual([]);
+    });
 });

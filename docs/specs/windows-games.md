@@ -140,7 +140,9 @@ what waits is in italics, with why.
   on), and says at start that it is a developer build. The identification, the question and the
   read are the shipped ones. No release package, installer, tester zip or launcher lists the file,
   and the shipped entry has no way to take a list: no option, no environment variable, no file in
-  the config folder.
+  the config folder. It shares the player's other folders (the installed maps and downloaded
+  assets), which the banner says: use `--config` and a plugin folder of its own for a clean run.
+  `--plugin` names the folder in any letter case on Windows.
 
 - **WINGAME-18** The words that enforced the old rule say the new one. `PRINCIPLES.md` 1 says
   GameSlate asks Windows for read-only access "only to emulators it knows, and to the PC games on

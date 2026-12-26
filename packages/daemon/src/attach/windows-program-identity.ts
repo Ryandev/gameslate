@@ -40,6 +40,13 @@ export class Identified {
         make = (program, entry) => new Identified(MADE, program, entry);
     }
 
+    readonly #made = true;
+
+    /** Whether `value` really is one: made by `identifyProgram`, not an object shaped like one. */
+    static isMade(value: unknown): value is Identified {
+        return typeof value === 'object' && value !== null && #made in value;
+    }
+
     private constructor(
         made: symbol,
         readonly program: OpenedProgram,

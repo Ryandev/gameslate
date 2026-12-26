@@ -99,6 +99,12 @@ export interface LoadOptions {
 
 type Candidate = { manifest: PluginManifest; dir: string };
 
+/** Whether two folder paths name one folder: Windows' paths differ by letter case alone. */
+export function sameFolder(a: string, b: string, windows = path.sep === '\\'): boolean {
+    const [x, y] = [path.resolve(a), path.resolve(b)];
+    return windows ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
+
 /** Every plugin folder's manifest (for one id, the last folder wins), and the folders whose
  * manifest can't be read. */
 function discover(
@@ -113,7 +119,7 @@ function discover(
         for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
             if (!entry.isDirectory()) continue;
             const dir = path.join(root, entry.name);
-            if (only !== undefined && path.resolve(dir) !== path.resolve(only)) continue;
+            if (only !== undefined && !sameFolder(dir, only)) continue;
             const read = readPluginManifest(dir);
             if ('problem' in read) {
                 log(`[plugins] ${dir}: ${read.problem}`);
