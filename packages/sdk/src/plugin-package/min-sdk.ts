@@ -1,4 +1,4 @@
-import type { PluginManifest } from './manifest.js';
+import { VERSION_PATTERN, type PluginManifest } from './manifest.js';
 import { compareVersions } from './permissions.js';
 
 /**
@@ -20,8 +20,6 @@ export function minSdkProblem(
     return `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk ${minSdk} or later; this one has ${coreSdk}).`;
 }
 
-const PLAIN_VERSION = /^\d+\.\d+\.\d+$/;
-
 /**
  * `minSdkProblem` for a manifest not read by the schema yet (SETTINGS-147): a plugin made for a
  * newer GameSlate may carry a shape this core's schema refuses, and the schema's words ("games.0
@@ -31,6 +29,6 @@ const PLAIN_VERSION = /^\d+\.\d+\.\d+$/;
 export function minSdkProblemOfRaw(raw: unknown, coreSdk: string = SDK_VERSION): string | null {
     if (typeof raw !== 'object' || raw === null || !('minSdk' in raw)) return null;
     const { minSdk } = raw;
-    if (typeof minSdk !== 'string' || !PLAIN_VERSION.test(minSdk)) return null;
+    if (typeof minSdk !== 'string' || !VERSION_PATTERN.test(minSdk)) return null;
     return minSdkProblem({ minSdk }, coreSdk);
 }

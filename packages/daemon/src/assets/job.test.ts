@@ -12,7 +12,7 @@ import {
 } from '@gameslate/sdk';
 import { readMapsBuilt, type AssetCode } from './build-record.js';
 import { runAssetJob, type JobEvent } from './job.js';
-import { LISTING_FAILED } from './job-listing.js';
+import { isListingFailed, LISTING_FAILED } from './job-listing.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
 /* The job against a hand-written asset guest; tests/sandbox-plugins.test.ts runs the real one. */
@@ -1085,6 +1085,7 @@ globalThis.__gsAssets = {
         );
         expect(failure).toBeInstanceOf(Error);
         expect(failure instanceof Error && failure.message).toBe(LISTING_FAILED);
+        expect(isListingFailed(failure)).toBe(true);
     });
 
     /* a folder with no file the plugin recognises (EmuDeck's placeholder ~/Emulation/roms/n64)

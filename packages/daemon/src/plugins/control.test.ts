@@ -19,7 +19,7 @@ import {
 import type { PinnedSource } from '../config/build-pins.js';
 import { recordRun } from '../assets/build-record.js';
 import type { JobResult } from '../assets/job.js';
-import { LISTING_FAILED } from '../assets/job-listing.js';
+import { errorFromWorker, LISTING_FAILED, LISTING_FAILED_CODE } from '../assets/job-listing.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     assetJobFor,
@@ -190,8 +190,15 @@ describe('PluginControl', () => {
     });
 
     it("SETTINGS-149: a listing that couldn't read the file says it isn't one of the game's, and never the plugin's own words", async () => {
-        const job = await finishedJob(control({ fails: new Error(LISTING_FAILED) }));
+        const job = await finishedJob(
+            control({
+                fails: errorFromWorker({ message: LISTING_FAILED, code: LISTING_FAILED_CODE }),
+            }),
+        );
         expect(job).toMatchObject({ state: 'failed', error: "This isn't a Game file." });
+        /* the same words with no code are only words: any other failure keeps its own */
+        const said = await finishedJob(control({ fails: new Error(LISTING_FAILED) }));
+        expect(said).toMatchObject({ state: 'failed', error: LISTING_FAILED });
         /* any other failure keeps its own words */
         const other = await finishedJob(control({ fails: new Error('the disk is full') }));
         expect(other).toMatchObject({ state: 'failed', error: 'the disk is full' });

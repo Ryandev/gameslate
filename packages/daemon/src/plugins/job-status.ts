@@ -1,13 +1,13 @@
 import type { JobStatus } from '@gameslate/sdk';
 import { runOutcome, type JobEvent, type JobResult } from '../assets/job.js';
-import { LISTING_FAILED } from '../assets/job-listing.js';
+import { isListingFailed } from '../assets/job-listing.js';
 
 const MAX_FAILURES_SHOWN = 20;
 
 /** What the cog says of a job that ended with `e`: a listing the plugin couldn't make says the
  * file isn't the game's (SETTINGS-149), any other failure its own words. */
 export function jobFailureWords(e: unknown, title: string): string {
-    if (e instanceof Error && e.message === LISTING_FAILED) return `This isn't a ${title} file.`;
+    if (isListingFailed(e)) return `This isn't a ${title} file.`;
     return e instanceof Error ? e.message : String(e);
 }
 

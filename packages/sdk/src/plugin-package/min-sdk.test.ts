@@ -58,6 +58,36 @@ describe('minSdkProblemOfRaw', () => {
     });
 });
 
+describe('a version too long to be a version', () => {
+    const long = `1${'0'.repeat(400)}.0.0`;
+
+    it('SETTINGS-147: is left to the schema, which refuses it: no sentence echoes it', () => {
+        expect(minSdkProblemOfRaw({ minSdk: long }, '0.43.0')).toBeNull();
+        expect(minSdkProblemOfRaw({ minSdk: '1234567890.0.0' }, '0.43.0')).toBeNull();
+    });
+
+    it('SETTINGS-65: a manifest carrying one is refused by the schema', () => {
+        const base = {
+            id: 'demo',
+            name: 'Demo',
+            version: '1.0.0',
+            sdkApi: 5,
+            code: { file: 'live.js', sha256: 'a'.repeat(64) },
+            games: [{ id: 'g', title: 'G' }],
+        };
+        expect(PluginManifestSchema.safeParse({ ...base, minSdk: long }).success).toBe(false);
+        expect(PluginManifestSchema.safeParse({ ...base, version: long }).success).toBe(false);
+    });
+
+    it('SETTINGS-147: a long but real version (a date) still compares, and its sentence stays short', () => {
+        const said = minSdkProblemOfRaw({ minSdk: '999999999.0.0' }, '0.43.0');
+        expect(said).toContain('needs sdk 999999999.0.0 or later');
+        expect(said?.length).toBeLessThan(200);
+        expect(minSdkProblemOfRaw({ minSdk: '0.43.0' }, '0.9.0')).toContain('newer GameSlate');
+        expect(minSdkProblemOfRaw({ minSdk: '0.9.0' }, '0.43.0')).toBeNull();
+    });
+});
+
 describe('PluginManifestSchema minSdk', () => {
     const base = {
         id: 'demo',

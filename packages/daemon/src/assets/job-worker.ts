@@ -2,6 +2,7 @@ import { parentPort, Worker } from 'node:worker_threads';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { runAssetJob, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import { builderCount, spawnBuilder } from './builder-worker.js';
+import { errorFromWorker, errorToWorker, type WorkerFailure } from './job-listing.js';
 import { placeMessage, readPlaceMessage } from './job-priority.js';
 import { loadWebpEncoder } from './webp.js';
 import { guard } from '@gameslate/sdk';
@@ -26,7 +27,7 @@ type WorkerMessage =
     | { type: 'event'; event: JobEvent }
     | { type: 'log'; line: string }
     | { type: 'done'; result: JobResult }
-    | { type: 'error'; message: string };
+    | ({ type: 'error' } & WorkerFailure);
 
 export function isAssetJobWorker(data: unknown): data is WorkerJob {
     return typeof data === 'object' && data !== null && Reflect.get(data, 'kind') === JOB_KIND;
@@ -66,7 +67,7 @@ export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
     } catch (e) {
         /* Recovered: the job failure is posted to the parent as an 'error' message, which owns
          * reporting it */
-        post({ type: 'error', message: e instanceof Error ? e.message : String(e) });
+        post({ type: 'error', ...errorToWorker(e) });
     }
 }
 
@@ -92,7 +93,7 @@ export function startAssetJob(
             if (m.type === 'event') hooks.onEvent(m.event);
             else if (m.type === 'log') hooks.log(m.line);
             else if (m.type === 'done') resolve(m.result);
-            else reject(new Error(m.message));
+            else reject(errorFromWorker(m));
         });
         worker.on('error', reject);
         /* after `done` this is a no-op; before it, a clean exit still means the job never finished */
