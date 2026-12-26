@@ -123,31 +123,29 @@ export function placeNames<T extends PlaceNameLabel>(
     bounds: Box,
     soft: readonly Box[] = [],
 ): Array<{ name: T; spot: NameSpot; box: Box | null }> {
-    const placed: Box[] = [];
-    const free = (box: Box, avoid: readonly Box[]) =>
-        inside(box, bounds) && !avoid.some(o => overlaps(box, o));
+    /* the obstacles, then each name as it is placed: appended, never rebuilt per name or spot */
+    const hard: Box[] = [...obstacles];
+    const free = (box: Box, ...avoid: Array<readonly Box[]>) =>
+        inside(box, bounds) && !avoid.some(list => list.some(o => overlaps(box, o)));
     type Found = { spot: { dx: number; dy: number }; box: Box };
     const tryNames = (
         name: T,
         spotsOf: (size: { width: number; height: number }) => Array<{ dx: number; dy: number }>,
     ): Found | undefined => {
         const spots = spotsOf(name).map(spot => ({ spot, box: nameBox(name.at, name, spot) }));
-        const hard = [...placed, ...obstacles];
-        return (
-            spots.find(s => free(s.box, [...hard, ...soft])) ?? spots.find(s => free(s.box, hard))
-        );
+        return spots.find(s => free(s.box, hard, soft)) ?? spots.find(s => free(s.box, hard));
     };
     /* MAP-380: every name has its near spots before any takes a far one */
     const found = names.map(name => {
         const near = tryNames(name, nameSpots);
-        if (near) placed.push(near.box);
+        if (near) hard.push(near.box);
         return near;
     });
     return names.map((name, i) => {
         const spot =
             found[i] ?? tryNames(name, size => farNameSpots(size, NAME_GAP_PX, nameSpots(size)));
         if (!spot) return { name, spot: 'hidden', box: null };
-        if (!found[i]) placed.push(spot.box);
+        if (!found[i]) hard.push(spot.box);
         return { name, ...spot };
     });
 }

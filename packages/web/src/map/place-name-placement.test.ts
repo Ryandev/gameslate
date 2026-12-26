@@ -49,6 +49,14 @@ describe('placeNames on a crowded phone map', () => {
         expect(b && b.left + b.width <= 390 && b.top + b.height <= 700).toBe(true);
     });
 
+    it('MAP-379: a spot stays inside the map at its left and top edges too', () => {
+        const corner = [{ id: 'c', at: { x: 5, y: 5 }, width: WIDTH, height: HEIGHT }];
+        const [only] = placeNames(corner, [], PHONE);
+        const b = only?.box;
+        expect(b).not.toBeNull();
+        expect(b && b.left >= 0 && b.top >= 0).toBe(true);
+    });
+
     it('MAP-380: every name has its nearest spots before any takes a far one', () => {
         /* the first name's near spots are all taken by pins, so it needs a far one; the second must
          * still get its own point, which the first's far spot must not take */
