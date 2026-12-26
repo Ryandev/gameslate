@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LandmarkSchema } from '../registry.js';
 import type { GoalRef, NextGoal } from './goal-pins.js';
-import { goalPinProblems, goalPinVisible } from './goal-pins.js';
+import { goalPinMarked, goalPinProblems, goalPinVisible } from './goal-pins.js';
 
 const goal: GoalRef = { locationId: 'castle_keep', pinId: 'save_room' };
 const base = { id: 'p1', label: 'Save room', world: [0, 0, 0] };
@@ -117,5 +117,72 @@ describe('MAP-423: a goal that names no known goal pin is a problem', () => {
     it('an empty known list makes a goal pin a problem, and a goal-less pin none', () => {
         expect(goalPinProblems([{ id: 'p', goal }], [])).toHaveLength(1);
         expect(goalPinProblems([{ id: 'plain' }], [])).toEqual([]);
+    });
+});
+
+describe('MAP-427: a goal pin that is `always` is drawn anyway and only marked while Next is it', () => {
+    const always = { goal: { ...goal, always: true } };
+    const plain = { goal };
+
+    it('keeps an optional boolean `always`, and refuses anything else', () => {
+        expect(
+            LandmarkSchema.parse({ ...base, goal: { ...goal, always: true } }).goal?.always,
+        ).toBe(true);
+        expect(LandmarkSchema.parse({ ...base, goal }).goal?.always).toBeUndefined();
+        expect(
+            LandmarkSchema.safeParse({ ...base, goal: { ...goal, always: 'yes' } }).success,
+        ).toBe(false);
+    });
+
+    const visible: [
+        string,
+        { goal?: GoalRef & { always?: boolean } },
+        NextGoal | null | undefined,
+        boolean,
+    ][] = [
+        ['always, Next matches', always, { ...goal }, true],
+        ['always, Next is another goal', always, { locationId: 'x', pinId: 'y' }, true],
+        ['always, Next is null', always, null, true],
+        ['always, Next is undefined', always, undefined, true],
+        ['always false, Next matches', { goal: { ...goal, always: false } }, { ...goal }, true],
+        ['always false, Next is null', { goal: { ...goal, always: false } }, null, false],
+        ['no always, Next matches', plain, { ...goal }, true],
+        ['no always, Next is another goal', plain, { locationId: 'x', pinId: 'y' }, false],
+        ['no always, Next is null', plain, null, false],
+    ];
+    it.each(visible)('goalPinVisible: %s', (_name, pin, next, shown) => {
+        expect(goalPinVisible(pin, next)).toBe(shown);
+    });
+
+    const marked: [
+        string,
+        { goal?: GoalRef & { always?: boolean } },
+        NextGoal | null | undefined,
+        boolean,
+    ][] = [
+        ['always, Next matches', always, { ...goal }, true],
+        ['always, Next is another pin', always, { locationId: 'castle_keep', pinId: 'x' }, false],
+        ['always, Next is another place', always, { locationId: 'x', pinId: 'save_room' }, false],
+        ['always, Next is null', always, null, false],
+        ['always, Next is undefined', always, undefined, false],
+        ['no always, Next matches', plain, { ...goal }, true],
+        ['no always, Next is another goal', plain, { locationId: 'x', pinId: 'y' }, false],
+        ['no always, Next is null', plain, null, false],
+        ['no always, Next is undefined', plain, undefined, false],
+        ['no goal, Next is a pin', {}, { ...goal }, false],
+        ['no goal, Next is null', {}, null, false],
+        ['Next has no pin id', always, { locationId: 'castle_keep' }, false],
+    ];
+    it.each(marked)('goalPinMarked: %s', (_name, pin, next, mark) => {
+        expect(goalPinMarked(pin, next)).toBe(mark);
+    });
+});
+
+describe('MAP-428: the goal-pin functions and types are in the sdk entry', () => {
+    it('exports goalPinVisible, goalPinMarked and goalPinProblems from the index', async () => {
+        const sdk = await import('../index.js');
+        expect(sdk.goalPinVisible).toBe(goalPinVisible);
+        expect(sdk.goalPinMarked).toBe(goalPinMarked);
+        expect(sdk.goalPinProblems).toBe(goalPinProblems);
     });
 });

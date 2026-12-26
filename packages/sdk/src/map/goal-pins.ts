@@ -6,6 +6,8 @@
 export interface GoalRef {
     locationId: string;
     pinId: string;
+    /** drawn by the normal rules, marked only while Next is this goal (MAP-427) */
+    always?: boolean | undefined;
 }
 
 /** What Next names: either part may be missing (a step with a place but no pin). */
@@ -15,7 +17,7 @@ export interface NextGoal {
 }
 
 /**
- * Whether `pin` is drawn as far as its goal goes: a pin without one always is.
+ * Whether `pin` is drawn as far as its goal goes: a pin without one, or with `goal.always`, is.
  *
  * Spoiler contract (MAP-425): the caller passes `null` (or leaves `next` out) whenever NEXT shows
  * nothing: no walkthrough, a shuffled or unknown run, every step done, or the level or spoiler
@@ -23,8 +25,18 @@ export interface NextGoal {
  */
 export function goalPinVisible(pin: { goal?: GoalRef }, next?: NextGoal | null): boolean {
     const { goal } = pin;
-    if (goal === undefined) return true;
+    if (goal === undefined || goal.always === true) return true;
     if (next === null || next === undefined) return false;
+    return next.locationId === goal.locationId && next.pinId === goal.pinId;
+}
+
+/**
+ * Whether `pin` is the mark of the goal Next names (MAP-427): it has a `goal`, Next names a goal,
+ * and both ids equal; `always` does not matter. `null` or no Next never marks (MAP-425).
+ */
+export function goalPinMarked(pin: { goal?: GoalRef }, next?: NextGoal | null): boolean {
+    const { goal } = pin;
+    if (goal === undefined || next === null || next === undefined) return false;
     return next.locationId === goal.locationId && next.pinId === goal.pinId;
 }
 
