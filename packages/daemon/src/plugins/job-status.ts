@@ -1,7 +1,26 @@
 import type { JobStatus } from '@gameslate/sdk';
-import type { JobEvent } from '../assets/job.js';
+import { runOutcome, type JobEvent, type JobResult } from '../assets/job.js';
+import { LISTING_FAILED } from '../assets/job-listing.js';
 
 const MAX_FAILURES_SHOWN = 20;
+
+/** What the cog says of a job that ended with `e`: a listing the plugin couldn't make says the
+ * file isn't the game's (SETTINGS-149), any other failure its own words. */
+export function jobFailureWords(e: unknown, title: string): string {
+    if (e instanceof Error && e.message === LISTING_FAILED) return `This isn't a ${title} file.`;
+    return e instanceof Error ? e.message : String(e);
+}
+
+/** How a finished run ends the status. A listing that found nothing built nothing and kept
+ * nothing: that is a failure that says so, not a finished build (SETTINGS-148). */
+export function endStatus(status: JobStatus, result: JobResult, title: string): void {
+    endRunningFields(status);
+    status.state = runOutcome(result);
+    if (status.state === 'done' && result.built === 0 && result.upToDate === 0) {
+        status.state = 'failed';
+        status.error = `Nothing in that folder is a ${title} file.`;
+    }
+}
 
 /** Drops what only a running job says: the part in hand, the parts being built, a rest. */
 export function endRunningFields(status: JobStatus): void {
