@@ -18,7 +18,7 @@ const BASE = 'origin/main';
 const REMOTE_REFS = 'refs/remotes/origin';
 /* a criterion line, bold (built) or italic (promised: its id is taken too, README "A promise not built yet") */
 const GREP_LINE = '^- (\\*\\*|_)[A-Z]+-[0-9]{2}';
-const PLANNED_LINE = /^- _([A-Z]+-\d{2})\b/;
+const PLANNED_LINE = /^- _([A-Z]+-\d{2,})\b/;
 const SPEC_FILE = /^docs\/specs\/(?!README)[\w-]+\.md$/;
 
 const git = (root, args) =>

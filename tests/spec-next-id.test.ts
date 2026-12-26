@@ -125,6 +125,12 @@ describe('spec-next-id', () => {
         expect(r.stderr).toContain('origin/main tip: today');
     });
 
+    it('SPECID-01: a promised id of three digits is read, and the next id goes above it', () => {
+        expect(idsIn('- _A-100 (not built: later) Hundred._')).toEqual(['A-100']);
+        const byRef = parseGrep('o/x:docs/specs/a.md:3:- _A-100 (not built: later) x_\n');
+        expect(nextIds('A', 1, [byRef.get('o/x') ?? new Map()])).toEqual(['A-101']);
+    });
+
     it('reads bold and italic ids from grep output, and finds clashes by id', () => {
         expect(idsIn('- **A-01** x\n- _A-02 (not built: y) z_\nA-03')).toEqual(['A-01', 'A-02']);
         const grep =

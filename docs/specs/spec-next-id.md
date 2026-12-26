@@ -12,7 +12,7 @@ every `origin` ref without checking anything out, and prints when it last fetche
 
 - **SPECID-01** `spec-next-id <prefix> [count]` prints the next free ids for the prefix: above
   every number the working tree and any `origin` branch uses, so an id another open branch took is
-  skipped, and so is one only promised (italic, not built).
+  skipped, and so is one only promised (italic, not built), of any number of digits.
 - **SPECID-02** `spec-next-id --check` fails, naming the id and the refs, when a criterion this
   branch adds (relative to the commit it forked from `origin/main`, so an id main took since still
   counts) is defined on another `origin` ref, main's tip included, whether with the same text or not.
