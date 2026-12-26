@@ -210,3 +210,12 @@
   2/2, 1 ?" gets its tick once the player is past it. While the next step is in that chapter, or
   in an earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
   _(#568 item 4; the lead, 2026-12-25)_
+- **MISSIONS-39** A walkthrough chapter the player has finished (MISSIONS-38's rule, so its tick
+  shows) is never listed under "Still ahead", wherever it sits in the story: one done out of order,
+  such as an optional chapter after the current one, goes with the finished chapters, after the
+  current chapter and before the older ones, and "Still ahead: N more chapters" doesn't count it.
+  An unfinished chapter after the current one stays under "Still ahead". Spoiler levels don't
+  change this: a finished chapter has a step the save shows done, so the walkthrough counts it
+  reached (`walkthroughReach`) and every level draws its title, as it did under "Still ahead"; a
+  veiled chapter that is not finished stays a "?" or counted there, as before. _(#626 item 2: a
+  finished optional chapter sat under "Still ahead" with its tick)_
