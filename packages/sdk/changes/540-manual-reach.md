@@ -1,1 +1,0 @@
-- **NEXT** (REFMAN-39, #540): the catalogue check refuses a manual that leaves a Reference section, or the actor list, on no page (`manualReachProblems`, run by `checkCatalogue`), so Ref as a manual cannot lose text. A pack with a manual names every section by a manual section's `ref` (or a story's `soFar`), or drops the section; no `minSdk` change.
