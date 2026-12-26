@@ -791,18 +791,89 @@ select {
     box-shadow: var(--elev-shadow);
 }
 
-/* where a route changes floor, at the stairs or door (MAP-13) */
-.map-floor-tag {
+/*
+ * A floor tag (MAP-13, MAP-312, MAP-353): a dot at the stairs or door and a label hung off it. The
+ * label pass (map-labels.ts) picks its side, clear of the pins, their names and the arrow, and
+ * only the label takes taps: the dot lets them through. Above the pins (z-index 4) so a tap on it
+ * is the tag's.
+ */
+.map-floor-anchor {
     position: absolute;
-    transform: translate(-50%, -50%);
-    z-index: 4;
+    /* no transform: that would make the anchor one layer, and the dot must stay under the pins */
+    margin: -4px 0 0 -4px;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
     font-family: inherit;
-    white-space: nowrap;
-    cursor: pointer;
+    pointer-events: none;
 }
 
-/* a tap target of 44 px around the tag, however small it's drawn */
-.map-floor-tag::after {
+.map-floor-anchor .trail-dot {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
+.map-floor-label {
+    position: absolute;
+    z-index: 6;
+    width: max-content;
+    max-width: min(240px, 70vw);
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: 5px;
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+/* the side the label pass chose; right is the default above */
+.map-floor-anchor[data-label-side='left'] .map-floor-label {
+    left: auto;
+    right: 100%;
+    margin-left: 0;
+    margin-right: 5px;
+}
+
+.map-floor-anchor[data-label-side='below'] .map-floor-label,
+.map-floor-anchor[data-label-side='above'] .map-floor-label {
+    left: 50%;
+    transform: translateX(-50%);
+    margin-left: 0;
+}
+
+.map-floor-anchor[data-label-side='below'] .map-floor-label {
+    top: 100%;
+    margin-top: 2px;
+}
+
+.map-floor-anchor[data-label-side='above'] .map-floor-label {
+    top: auto;
+    bottom: 100%;
+    margin-bottom: 2px;
+}
+
+/* a way to another floor with no route (MAP-312): smaller and quieter than the route's tag */
+.map-floor-exit .map-floor-label {
+    padding: 3px 8px;
+    gap: 5px;
+    font-size: 11.5px;
+}
+
+.map-floor-exit-arrow {
+    font-weight: 700;
+}
+
+.map-floor-exit-lock {
+    display: inline-flex;
+}
+
+/* a tap target of 44 px around the label, however small it's drawn */
+.map-floor-label::after {
     content: '';
     position: absolute;
     inset: -8px;

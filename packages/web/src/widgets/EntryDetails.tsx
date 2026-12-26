@@ -24,7 +24,7 @@ const NOTES: Record<string, Note> = {
 
 export function Sequence({ steps, label = 'sequence' }: { steps: string[]; label?: string }) {
     return (
-        <div className="mm-song-notes" aria-label={label}>
+        <span className="mm-song-notes" aria-label={label}>
             {steps.map((s, i) => {
                 const note = NOTES[s.toLowerCase()];
                 return note ? (
@@ -33,7 +33,7 @@ export function Sequence({ steps, label = 'sequence' }: { steps: string[]; label
                     <span key={i}>{s}</span>
                 );
             })}
-        </div>
+        </span>
     );
 }
 

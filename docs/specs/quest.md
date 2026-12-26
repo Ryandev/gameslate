@@ -2,6 +2,10 @@
 
 - **QUEST-01** Reference sections open and close, and an entry with a summary shows its details
   only when it's tapped. _(the maintainer, 2026-12-08)_
+- **QUEST-96** An entry with a `summary` that also has a `sequence` draws its motion (the arrows
+  of a spell's inputs) in its row, under the summary, whether the row is closed or open, as an
+  entry without a summary draws it; it was silently left out (#626). An entry with a summary and no
+  `sequence`, and one with a `sequence` and no summary, are as before. _(#626)_
 - **QUEST-02** In a section drawn as slots, every slot is named: under its icon, or inside the
   slot where there's no icon yet. _(the maintainer, 2026-12-09)_
 - **QUEST-04** One slot is picked at a time on the page: picking one in another section moves the

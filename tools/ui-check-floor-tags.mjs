@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+/*
+ * The Map's floor tags on a crowded floor, in a real browser (docs/specs/map.md, MAP-313, MAP-352,
+ * MAP-353; the lesson of #603's review): readable, not under a pin, and a tap on one is the tag's.
+ * The demo's packs have no place like it, so this draws the real Map panel from the built
+ * stylesheet over a made-up one (tools/floor-tags-harness/): a door down and a locked stair up with
+ * a pin on each, and a row of five holes with pins among them. Phone and iPad. Offline; no
+ * baselines are read or written.
+ *
+ *   node tools/ui-check-floor-tags.mjs                  runs the checks
+ *   node tools/ui-check-floor-tags.mjs --shots <dir>    also saves a picture of each size
+ *   node tools/ui-check-floor-tags.mjs --break          appends breakage to the built CSS: must fail
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { chromium } from 'playwright';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HARNESS = path.join(ROOT, 'tools/floor-tags-harness');
+const SIZES = { phone: { width: 390, height: 844 }, ipad: { width: 820, height: 1180 } };
+
+/** What `--break` appends to the built CSS: the pins over the tags, and taps through the labels. */
+const BREAKAGE = `
+.map-floor-anchor { z-index: 1 !important; }
+.map-floor-label { pointer-events: none !important; }
+.map-floor-anchor[data-label-side] .map-floor-label { left: 100% !important; right: auto !important; top: 50% !important; }
+`;
+
+/** The page the harness is built from: written here, in a folder of its own that is removed after,
+ * so no .html is tracked (tests/tracked-documents.test.ts). */
+const PAGE = `<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="stylesheet" href="/fonts/fonts.css" />
+        <title>Floor tags harness</title>
+    </head>
+    <body>
+        <div id="app"></div>
+        <script type="module" src="${path.join(HARNESS, 'main.jsx')}"></script>
+    </body>
+</html>
+`;
+
+async function buildHarness(outDir, broken) {
+    /* inside the repo (its ignored .cache): the build refuses a page outside its root */
+    fs.mkdirSync(path.join(ROOT, '.cache'), { recursive: true });
+    const pageDir = fs.mkdtempSync(path.join(ROOT, '.cache', 'floor-tags-page-'));
+    fs.writeFileSync(path.join(pageDir, 'index.html'), PAGE);
+    try {
+        await buildPage(pageDir, outDir);
+    } finally {
+        fs.rmSync(pageDir, { recursive: true, force: true });
+    }
+    if (broken) breakCss(outDir);
+}
+
+async function buildPage(pageDir, outDir) {
+    await build({
+        root: pageDir,
+        configFile: false,
+        logLevel: 'error',
+        publicDir: path.join(ROOT, 'packages/web/public'),
+        esbuild: { jsx: 'automatic' },
+        build: { outDir, emptyOutDir: true },
+        server: { fs: { allow: [ROOT] } },
+    });
+}
+
+function breakCss(outDir) {
+    const assets = path.join(outDir, 'assets');
+    fs.appendFileSync(
+        path.join(
+            assets,
+            fs.readdirSync(assets).find(f => f.endsWith('.css')),
+        ),
+        BREAKAGE,
+    );
+}
+
+function serve(dir) {
+    const types = {
+        '.html': 'text/html',
+        '.js': 'text/javascript',
+        '.css': 'text/css',
+        '.woff2': 'font/woff2',
+    };
+    const server = http.createServer((req, res) => {
+        const rel = new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html');
+        const file = path.join(dir, rel);
+        if (!file.startsWith(dir) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+            res.writeHead(404).end();
+            return;
+        }
+        res.writeHead(200, {
+            'content-type': types[path.extname(file)] ?? 'application/octet-stream',
+        });
+        res.end(fs.readFileSync(file));
+    });
+    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+/** Each tag's label box, whether a tap at its middle and four inner points lands on it, and the
+ * pin markers it must not cover. Read in the browser. */
+const measure = () => {
+    const box = el => {
+        const r = el.getBoundingClientRect();
+        return {
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+            w: r.width,
+            h: r.height,
+        };
+    };
+    const tags = [...document.querySelectorAll('.map-floor-label')].map(label => {
+        const b = box(label);
+        const probes = [
+            [0.5, 0.5],
+            [0.2, 0.5],
+            [0.8, 0.5],
+            [0.5, 0.25],
+            [0.5, 0.75],
+        ].map(([fx, fy]) => {
+            const hit = document.elementFromPoint(b.left + b.w * fx, b.top + b.h * fy);
+            return Boolean(hit && label.contains(hit));
+        });
+        return { text: label.textContent.trim(), box: b, tapped: probes.every(Boolean) };
+    });
+    const pins = [...document.querySelectorAll('.map-landmark')]
+        .filter(p => p.getClientRects().length > 0 && p.firstElementChild)
+        .map(p => box(p.firstElementChild));
+    return { tags, pins, vw: window.innerWidth, vh: window.innerHeight };
+};
+
+const overlaps = (a, b) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+async function checkSize(ctx, name, size) {
+    const page = await ctx.browser.newPage({ viewport: size });
+    const ok = (cond, why) => {
+        if (!cond) ctx.failures.push(`${name} ${size.width}px: ${why}`);
+    };
+    await page.goto(ctx.base);
+    await page.waitForSelector('.map-floor-label');
+    await page.waitForTimeout(600); /* the label pass runs after the walk data lands */
+    const m = await page.evaluate(measure);
+    const drops = m.tags.filter(t => /^⤓/.test(t.text));
+    ok(
+        m.tags.length >= 3,
+        `MAP-312: ${m.tags.length} tags drawn, expected the door, the stair and the holes`,
+    );
+    ok(drops.length === 1, `MAP-313: the row of holes is ${drops.length} tags, not one`);
+    for (const t of m.tags) {
+        ok(t.tapped, `MAP-353: a tap on "${t.text}" does not reach the tag (something is over it)`);
+        ok(
+            t.box.left >= 0 && t.box.right <= m.vw && t.box.top >= 0 && t.box.bottom <= m.vh,
+            `MAP-352: "${t.text}" runs off the screen (${Math.round(t.box.left)}..${Math.round(t.box.right)})`,
+        );
+        ok(t.box.w <= 140, `MAP-352: "${t.text}" is ${Math.round(t.box.w)} px wide`);
+        ok(!m.pins.some(p => overlaps(t.box, p)), `MAP-353: "${t.text}" is covered by a pin`);
+    }
+    /* MAP-352: a locked stair reads only "To 3F" and a lock, and one tap on it opens the floor */
+    const lock = page.locator('.map-floor-label', { has: page.locator('.map-floor-exit-lock') });
+    ok((await lock.count()) > 0, 'MAP-352: no locked tag to tap');
+    if ((await lock.count()) > 0) {
+        const words = await lock
+            .first()
+            .evaluate(el =>
+                [
+                    el.textContent,
+                    el.parentElement.getAttribute('aria-label'),
+                    el.parentElement.getAttribute('title'),
+                ].join(' '),
+            );
+        ok(!/need|key/i.test(words), `MAP-352: a locked tag says why (${words})`);
+        const before = await page.locator('.fl-btn.active').innerText();
+        const at = await lock.first().boundingBox();
+        /* a real tap at its middle: whatever is on top of it takes it */
+        await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+        await page.waitForTimeout(300);
+        const after = await page.locator('.fl-btn.active').innerText();
+        ok(after !== before, `MAP-352: a tap on the locked tag stayed on ${before}`);
+    }
+    if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i596-tags-${name}.png`) });
+    await page.close();
+}
+
+const args = process.argv.slice(2);
+const shots = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+if (shots) fs.mkdirSync(shots, { recursive: true });
+const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-tags-'));
+await buildHarness(outDir, args.includes('--break'));
+const server = await serve(outDir);
+const browser = await chromium.launch();
+const failures = [];
+try {
+    const ctx = { browser, base: `http://127.0.0.1:${server.address().port}/`, shots, failures };
+    for (const [name, size] of Object.entries(SIZES)) await checkSize(ctx, name, size);
+} finally {
+    await browser.close();
+    server.close();
+    fs.rmSync(outDir, { recursive: true, force: true });
+}
+for (const f of failures) console.error(`FAIL ${f}`);
+console.log(
+    failures.length === 0
+        ? 'ui-check-floor-tags: ok'
+        : `ui-check-floor-tags: ${failures.length} failed`,
+);
+process.exit(failures.length === 0 ? 0 : 1);

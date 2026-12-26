@@ -16,12 +16,15 @@ const DEFAULT_ON = new Set<MapOptionKey>([
     'showPlaceNames',
     'showHealthBars',
     'showLevelBar',
+    'showFloorExits',
 ]);
 type OptionRow = readonly [MapOptionKey, string];
 /* MAP-33: the switches for how the map is drawn, apart from which pins show */
 const AREA_NAMES_ROW: OptionRow = ['showPlaceNames', 'Area names'];
 const HEALTH_BARS_ROW: OptionRow = ['showHealthBars', 'Health bars'];
 const LEVEL_BAR_ROW: OptionRow = ['showLevelBar', 'Level bar'];
+/* MAP-316 */
+const FLOOR_EXITS_ROW: OptionRow = ['showFloorExits', 'Ways to other floors'];
 const VIEW_ROWS: readonly OptionRow[] = [
     ['showWalkedTrail', 'Walked trail'],
     ['enable3dGestures', 'Two-finger rotate & 3D tilt'],
@@ -41,6 +44,12 @@ const POI_ROWS: readonly OptionRow[] = [
 const barRows = (p: { hasHealthBars?: boolean; hasLevelBar?: boolean }): OptionRow[] => [
     ...(p.hasHealthBars ? [HEALTH_BARS_ROW] : []),
     ...(p.hasLevelBar ? [LEVEL_BAR_ROW] : []),
+];
+
+/* MAP-31, MAP-316: the switches for what the map draws on it, each offered only where it applies */
+const drawingRows = (p: { hasPlaceNames: boolean; hasFloorExits?: boolean }): OptionRow[] => [
+    ...(p.hasPlaceNames ? [AREA_NAMES_ROW] : []),
+    ...(p.hasFloorExits ? [FLOOR_EXITS_ROW] : []),
 ];
 
 /** MAP-29, MAP-33: a list of map cells' switch: "Areas not explored", the list named when several. */
@@ -159,6 +168,8 @@ export function MapOptionsPopover(props: {
     hasHealthBars?: boolean;
     /** whether the pack names level progress (MAP-195): "Level bar" turns it */
     hasLevelBar?: boolean;
+    /** whether the place has more than one floor (MAP-316): "Ways to other floors" turns their tags */
+    hasFloorExits?: boolean;
     markedPinCount: number;
     onResetMarkedPins: () => void;
     onClose: () => void;
@@ -170,7 +181,7 @@ export function MapOptionsPopover(props: {
     onToggleCellList: (id: string, shown: boolean) => void;
 }) {
     const { options, onChange } = props;
-    const drawing: OptionRow[] = [...(props.hasPlaceNames ? [AREA_NAMES_ROW] : [])];
+    const drawing = drawingRows(props);
     return (
         <div className="panel-config-pop" onClick={e => e.stopPropagation()}>
             <div className="pop-title">
