@@ -67,9 +67,11 @@ function load(file: string): Read {
     return { kind: 'problem', reason: FOLDERS_DAMAGED, detail };
 }
 
-/** The name a folder is known by outside the PC: a hash, so no path reaches a screen. */
-export const folderAlias = (dir: string): string =>
-    `@${crypto.createHash('sha256').update(dir).digest('hex').slice(0, 16)}`;
+/** The name a folder is known by outside the PC: a hash salted with a secret of the running
+ * daemon, so no path reaches a screen and a guessed path can't be confirmed against it
+ * (GAMEDIR-30). */
+export const folderAlias = (dir: string, salt: string): string =>
+    `@${crypto.createHash('sha256').update(`${salt}\0${dir}`).digest('hex').slice(0, 16)}`;
 
 const keyOf = (pluginId: string, gameId: string): string => `${pluginId}/${gameId}`;
 
@@ -120,6 +122,8 @@ const idOf = (seed: string, dir: string): string =>
 export class RunningFolders {
     private readonly file: string;
     private logged: string | null = null;
+    /* new for each run of the daemon: an alias is for the page open now, never a name to keep */
+    private readonly salt = crypto.randomUUID();
     private readonly loggedRefusals = new Set<string>();
     private readonly found = new Map<string, Found>();
     /* the notes last logged for each game: asked again at every refresh, said when they change */
@@ -164,14 +168,14 @@ export class RunningFolders {
         return r.kind === 'ok' ? own(r.file.agreed, keyOf(pluginId, gameId)) : [];
     }
 
-    aliasOf = folderAlias;
+    aliasOf = (dir: string): string => folderAlias(dir, this.salt);
 
     /** The real folder an alias names among everything agreed, or null. */
     resolve(alias: string): string | null {
         const r = this.read();
         if (r.kind !== 'ok') return null;
         const all = Object.values(r.file.agreed).flat();
-        return all.find(d => folderAlias(d) === alias) ?? null;
+        return all.find(d => this.aliasOf(d) === alias) ?? null;
     }
 
     /** The real folders a plugin's games have been agreed to, for the file review (GAMEDIR-15). */
