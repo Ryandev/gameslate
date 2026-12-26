@@ -9,10 +9,18 @@ import { packRoutes } from './pack-routes.js';
 let server: http.Server;
 let port = 0;
 let data: unknown = {};
+/* a second game, whose pack is its own */
+let other: unknown = {};
 beforeEach(async () => {
     data = { items: Array.from({ length: 400 }, (_, i) => ({ id: `item-${i}`, name: 'Sword' })) };
-    const [route] = packRoutes({ findData: () => data } as unknown as PackCatalog);
-    server = http.createServer((req, res) => route?.handle(req, res, 'g'));
+    other = {
+        items: Array.from({ length: 300 }, (_, i) => ({ id: `other-${i}`, name: 'Shield' })),
+    };
+    const catalog = { findData: (id: string) => (id === 'h' ? other : data) };
+    const [route] = packRoutes(catalog as unknown as PackCatalog);
+    server = http.createServer((req, res) =>
+        route?.handle(req, res, (req.url ?? '').split('/').pop() ?? ''),
+    );
     await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
     port = (server.address() as { port: number }).port;
 });
@@ -23,9 +31,9 @@ interface Answer {
     headers: http.IncomingHttpHeaders;
     raw: Buffer;
 }
-const get = (headers: Record<string, string> = {}) =>
+const get = (headers: Record<string, string> = {}, game = 'g') =>
     new Promise<Answer>((resolve, reject) => {
-        http.get({ port, host: '127.0.0.1', path: '/api/packs/g', headers }, res => {
+        http.get({ port, host: '127.0.0.1', path: `/api/packs/${game}`, headers }, res => {
             const chunks: Buffer[] = [];
             res.on('data', (c: Buffer) => chunks.push(c));
             res.on('end', () =>
@@ -103,5 +111,21 @@ describe('PACKXFER-02: one ETag per representation', () => {
         });
         expect(changed.status).toBe(200);
         expect(changed.headers.etag).not.toBe(zipped.headers.etag);
+        /* the body is the new pack, not the packed one of before */
+        expect(JSON.parse(zlib.gunzipSync(changed.raw).toString())).toEqual(data);
+        const again = await get({ 'Accept-Encoding': 'gzip' });
+        expect(again.raw.equals(changed.raw)).toBe(true);
+    });
+
+    it('PACKXFER-02: two games’ packed bodies are never mixed up', async () => {
+        const gzip = { 'Accept-Encoding': 'gzip' };
+        const g = await get(gzip, 'g');
+        const h = await get(gzip, 'h');
+        expect(JSON.parse(zlib.gunzipSync(h.raw).toString())).toEqual(other);
+        expect(JSON.parse(zlib.gunzipSync(g.raw).toString())).toEqual(data);
+        expect(h.headers.etag).not.toBe(g.headers.etag);
+        /* asked again in the other order: each still gets its own */
+        const g2 = await get(gzip, 'g');
+        expect(g2.raw.equals(g.raw)).toBe(true);
     });
 });
