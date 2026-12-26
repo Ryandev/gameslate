@@ -127,9 +127,17 @@ function measure() {
     const ringOf = el => {
         const after = window.getComputedStyle(el, '::after');
         const token = el.querySelector('.landmark-token');
+        /* the ring's own width, its border included: a computed `width` leaves the border out
+         * under content-box and has it in under border-box */
+        const border =
+            after.boxSizing === 'border-box'
+                ? 0
+                : Number.parseFloat(after.borderLeftWidth) +
+                  Number.parseFloat(after.borderRightWidth);
         return {
             color: after.borderTopColor,
-            width: Number.parseFloat(after.width),
+            width: Number.parseFloat(after.width) + border,
+            at: box(el),
             tokenWidth: token ? token.getBoundingClientRect().width : 0,
         };
     };
@@ -222,6 +230,23 @@ function judge(label, m, fail) {
         for (const k of m.markers)
             fail(!overlaps(t, k), `${label}: the ${what} lies over the pin ${k.id}`);
     }
+    /* the ring is at least a full pin's (MAP-398) and the label hangs off it, never across it (MAP-395) */
+    fail(
+        m.nextRing.width >= 42 - SLACK,
+        `${label}: the Next ring is ${m.nextRing.width} px: under 42`,
+    );
+    const half = m.nextRing.width / 2;
+    const cx = (m.nextRing.at.left + m.nextRing.at.right) / 2;
+    const cy = (m.nextRing.at.top + m.nextRing.at.bottom) / 2;
+    fail(
+        !overlaps(m.nextTag, {
+            left: cx - half,
+            right: cx + half,
+            top: cy - half,
+            bottom: cy + half,
+        }),
+        `${label}: the Next label cuts through its ring`,
+    );
     fail(m.nextTag.text === 'Next: Creature', `${label}: the label reads "${m.nextTag.text}"`);
     /* an area name that is drawn is not taken off by the Next label's coming */
     fail(m.names.filter(n => n.shown).length >= 1, `${label}: every area name is hidden`);
