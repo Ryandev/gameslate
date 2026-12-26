@@ -1037,7 +1037,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
   plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
 - **MAP-379** A place name whose nearest spots (MAP-31) are all taken tries spots further out, in the
-  same eight directions, a name's size more at each of five rings, nearest first, before it
+  same eight directions, at five rings of half a name's width more sideways and a line more
+  vertically each, nearest first, never one of the nearest spots again, before it
   fades out: on a phone's crowded map at "Everything" a name is hidden only when none of them is
   free (inside the map, off pins, bubbles and other names), and no two names ever overlap. A name
   doesn't learn which area's rooms it lands on: the drawing doesn't say which area a cell

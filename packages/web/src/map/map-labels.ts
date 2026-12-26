@@ -144,7 +144,8 @@ export function placeNames<T extends PlaceNameLabel>(
         return near;
     });
     return names.map((name, i) => {
-        const spot = found[i] ?? tryNames(name, size => farNameSpots(size, NAME_GAP_PX));
+        const spot =
+            found[i] ?? tryNames(name, size => farNameSpots(size, NAME_GAP_PX, nameSpots(size)));
         if (!spot) return { name, spot: 'hidden', box: null };
         if (!found[i]) placed.push(spot.box);
         return { name, ...spot };

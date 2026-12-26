@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { overlaps, placeNames, type Box } from './map-labels.js';
+import { farNameSpots } from './far-name-spots.js';
+import { nameSpots, overlaps, placeNames, type Box } from './map-labels.js';
+
+const NEAR_GAP = 15;
 
 /* A phone-width map at "Everything": 14 area names (Castlevania's first castle, #565 item 6; the
  * second castle, #626 item 5) on points a few rows apart, each plate wider than the gap. */
@@ -64,5 +67,22 @@ describe('placeNames on a crowded phone map', () => {
         expect(a?.spot).toEqual({ dx: 0, dy: 0 });
         expect(b?.spot).not.toEqual({ dx: 0, dy: 0 });
         expect(b?.spot).not.toBe('hidden');
+    });
+});
+
+describe('far spots (MAP-379)', () => {
+    const sizes = [
+        { width: 96, height: 18 },
+        { width: 40, height: 12 },
+        { width: 150, height: 24 },
+    ];
+    it('MAP-379: no far spot is one of the near spots of the same name, and none repeats', () => {
+        for (const size of sizes) {
+            const near = nameSpots(size).map(s => `${s.dx},${s.dy}`);
+            const far = farNameSpots(size, NEAR_GAP, nameSpots(size)).map(s => `${s.dx},${s.dy}`);
+            expect(far.length).toBeGreaterThan(0);
+            expect(far.filter(k => near.includes(k))).toEqual([]);
+            expect(new Set(far).size).toBe(far.length);
+        }
     });
 });
