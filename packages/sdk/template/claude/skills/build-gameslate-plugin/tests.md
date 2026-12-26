@@ -212,3 +212,5 @@ Read before you write the plugin's tests.
   Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
 - **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
   been removed (2026-12-26).
+- **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
+  ring round Next passed every test there and was missing on three of six real saves (2026-12-26).

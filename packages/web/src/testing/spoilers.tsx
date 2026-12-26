@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { Catalogue, GameManifest, GameState, SpoilerLevel } from '@gameslate/sdk';
+import type { Catalogue, GameManifest, GameState, NextGoal, SpoilerLevel } from '@gameslate/sdk';
 import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { SpoilersProvider } from '../widgets/Spoilers.js';
 
@@ -15,9 +15,11 @@ export function scopeAt(
         visited?: string[];
         /** the player's place now; the state's when not given */
         here?: string;
+        /** what Next names for the goal pins (MAP-440); none: Next shows nothing */
+        nextGoal?: NextGoal | null;
     } = {},
 ): SpoilerScope {
-    return buildSpoilerScope({
+    const scope = buildSpoilerScope({
         level,
         reveals: over.reveals ?? [],
         catalogue: over.catalogue,
@@ -26,6 +28,7 @@ export function scopeAt(
         visited: new Set(over.visited ?? []),
         here: 'here' in over ? over.here : over.state?.locationId,
     });
+    return 'nextGoal' in over ? { ...scope, nextGoal: over.nextGoal ?? null } : scope;
 }
 
 /** `ui` under `scope`; `onReveal` hears each Reveal pressed. */
