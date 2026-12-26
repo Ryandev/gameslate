@@ -49,6 +49,8 @@ it to review its own work").
 - **Every merge of `main` into a branch is compared with a clean one** before it's pushed
   (`git merge-tree --write-tree <branch> origin/main`): only files that really conflicted may
   differ. Why: on 2026-12-23 three merges put other people's files back.
+  A review that asks for a file to be taken from `main` or removed says "in a commit after the merge":
+  done inside it, `stray-merge` refuses the PR (#605, 2026-12-25).
 
 Why: reviewing the MacBook's PRs took about 100 comments on 2026-12-23 and held up game support,
 while its session sat idle.

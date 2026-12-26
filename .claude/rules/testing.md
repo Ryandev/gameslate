@@ -161,6 +161,9 @@ see if the code were wrong.
   battle unit), give them different values, so the test tells which was read.
 - **Not null first.** A row asserting a field is `undefined` first asserts the state isn't
   `null`: `null?.flags.x` is `undefined` too.
+- **A rule that changes what Next shows runs over every released walkthrough first,** step by step.
+  Two made-up steps passed one that would have hidden 19 ordinary directions and no twist (#636,
+  2026-12-25).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
