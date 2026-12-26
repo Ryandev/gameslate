@@ -271,19 +271,21 @@ describe('SPOILERS-54: Next at the middle level, SPOILERS-55: its picture at the
         expect(first.container.querySelector('.guide-next .guide-step-text')).toBeNull();
     });
 
-    it('SPOILERS-55: before Hint the place only, and only when the area has been visited', () => {
-        const place = (r: ReturnType<typeof draw>['r']) =>
-            r.container.querySelector('.guide-next .step-pic-place');
-        const subjects = (r: ReturnType<typeof draw>['r']) =>
-            r.container.querySelector('.guide-next .step-pic-subjects');
+    it('SPOILERS-55: before Hint the visited place alone: no spot, no ring, nobody', () => {
+        const pic = (r: ReturnType<typeof draw>['r']) =>
+            r.container.querySelector<HTMLElement>('.guide-next .step-pic');
         const been = draw({ level: 'found', visited: ['deku_tree'] }).r;
-        expect(place(been)).not.toBeNull();
-        expect(subjects(been)).toBeNull();
+        expect(pic(been)?.querySelector('.step-pic-place')).not.toBeNull();
+        expect(pic(been)?.classList.contains('is-whole')).toBe(true);
+        expect(pic(been)?.querySelector<HTMLElement>('.step-pic-place')?.style.transform).toBe('');
+        expect(pic(been)?.querySelector('.step-pic-ring')).toBeNull();
+        expect(pic(been)?.querySelector('.step-pic-subjects')).toBeNull();
         const notBeen = draw({ level: 'found' }).r;
-        expect(place(notBeen)).toBeNull();
         expect(notBeen.container.querySelector('.guide-next.has-pic')).toBeNull();
+        /* after Hint it is drawn whole: the spot and who */
         been.click(been.button('Hint'));
-        expect(subjects(been)).not.toBeNull();
+        expect(pic(been)?.classList.contains('is-whole')).toBe(false);
+        expect(pic(been)?.querySelector('.step-pic-subjects')).not.toBeNull();
     });
 });
 
@@ -314,5 +316,43 @@ describe('SPOILERS-56: "?" cards and stops', () => {
         expect(
             r.container.querySelector('ol.guide-steps [data-unseen="step:gohma"]'),
         ).not.toBeNull();
+    });
+});
+
+describe('SPOILERS-53: never an empty box', () => {
+    it('SPOILERS-53: a step the game cannot track is a "?" below Everything, unless revealed', () => {
+        screen(true);
+        const names = (level: SpoilerLevel, reveals: string[] = []) => {
+            const s = midway;
+            const r = render(
+                underSpoilers(
+                    <Walkthrough
+                        walkthrough={wt}
+                        state={s}
+                        ctx={{}}
+                        guide={stubGuide({ stepArt: () => ART })}
+                        shuffling="plain"
+                    />,
+                    scopeAt(level, { state: s, reveals, here: 'temple' }),
+                ),
+            );
+            return [...r.container.querySelectorAll('.step-grid .actor-tile')].map(t =>
+                t.querySelector('.step-pic.is-unseen')
+                    ? '?'
+                    : t.querySelector('.step-pic-place')
+                      ? 'picture'
+                      : 'EMPTY',
+            );
+        };
+        /* the slingshot is next, Gohma is not tracked as done, "Leave" has no done condition */
+        expect(names('left')).toEqual(['picture', '?', '?']);
+        /* the first level draws no picture before Hint, so the list keeps its plain rows */
+        expect(names('found')).toEqual([]);
+        expect(names('all')).toEqual(['picture', 'picture', 'picture']);
+        expect(names('left', ['step:gohma', 'step:plain'])).toEqual([
+            'picture',
+            'picture',
+            'picture',
+        ]);
     });
 });

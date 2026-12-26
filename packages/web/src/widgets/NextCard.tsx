@@ -3,10 +3,29 @@ import { findNextStep, type WalkthroughReach } from '@gameslate/sdk';
 import { useState } from 'react';
 import { splitOnNames } from './key-names.js';
 import { useSpoilers } from './Spoilers.js';
-import { artAllowance, hasArt } from './step-art.js';
+import { artAllowance, hasArt, type StepArt } from './step-art.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { StepPic } from './StepPic.js';
 import { StepDetails, type Shared } from './WalkthroughSteps.js';
 import { PassedOver } from './WalkthroughPassedOver.js';
+
+/* SPOILERS-53, SPOILERS-55: how much of Next's picture the level lets be drawn. Before Hint at the
+ * first level it is the visited place's whole picture: no spot centred, no ring, never who or
+ * what, for the spot and the figure are the answer. */
+function nextArt(
+    guide: Shared['guide'],
+    scope: SpoilerScope,
+    next: NonNullable<ReturnType<typeof findNextStep>>,
+    open: boolean,
+): StepArt | null {
+    const where = next.step.locationId ?? next.chapter.locationId ?? scope.here;
+    const visited = where !== undefined && (scope.visited.has(where) || scope.here === where);
+    const allowed = artAllowance(scope.level, { done: false, next: true }, open, visited);
+    if (allowed === 'none') return null;
+    const art = guide.stepArt?.(next.step, next.chapter.locationId) ?? null;
+    if (allowed === 'full') return art;
+    return art?.place ? { place: { ...art.place, at: null }, subjects: [] } : null;
+}
 
 /**
  * What to do next: the step's title over its picture (MISSIONS-42), its directions behind a Hint
@@ -28,13 +47,7 @@ export function NextCard(
     }
     /* SPOILERS-54: the directions are open at once below Hint's level */
     const open = shown || scope.level !== 'found';
-    const where = next.step.locationId ?? next.chapter.locationId ?? scope.here;
-    const visited = where !== undefined && (scope.visited.has(where) || scope.here === where);
-    const allowed = artAllowance(scope.level, { done: false, next: true }, open, visited);
-    const full =
-        allowed === 'none' ? null : props.guide.stepArt?.(next.step, next.chapter.locationId);
-    /* SPOILERS-55: before Hint at the first level, the place if it has been visited, never who */
-    const art = allowed === 'place' && full ? { ...full, subjects: [] } : full;
+    const art = nextArt(props.guide, scope, next, open);
     return (
         <div className={`guide-next ${hasArt(art) ? 'has-pic' : ''}`}>
             {hasArt(art) && <StepPic art={art} variant="hero" />}

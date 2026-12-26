@@ -6,7 +6,10 @@ import { artAllowance, hasArt, isSmallArt, mayShowArt } from './step-art.js';
 
 describe('SPOILERS-53: which steps may have a picture', () => {
     const later = { done: false, next: false };
-    it.each<[SpoilerLevel, { done: boolean; next: boolean }, boolean, boolean]>([
+    it.each<[SpoilerLevel, { done: boolean; next: boolean; named?: boolean }, boolean, boolean]>([
+        ['left', { done: false, next: false, named: true }, false, true],
+        ['found', { done: false, next: false, named: true }, false, true],
+        ['found', { done: false, next: false, named: false }, false, false],
         ['all', later, false, true],
         ['left', later, false, false],
         ['found', later, true, false],

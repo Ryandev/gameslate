@@ -38,7 +38,9 @@ export function stepView(
     thing: Omit<Parameters<typeof guideView>[1], 'kind'>,
     seen: Seen,
 ): SpoilerView {
-    const view = guideView(scope, { ...thing, kind: 'find' }, seen);
+    /* a step the game can't track is not reached either: never an empty box (SPOILERS-53) */
+    const found = thing.found === 'unknown' ? 'unmet' : thing.found;
+    const view = guideView(scope, { ...thing, found, kind: 'find' }, seen);
     return view === 'withheld' ? 'masked' : view;
 }
 

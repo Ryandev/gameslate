@@ -31,10 +31,12 @@ export function hasArt(art: StepArt | null | undefined): art is StepArt {
  */
 export function mayShowArt(
     level: SpoilerLevel,
-    step: { done: boolean; next: boolean },
+    step: { done: boolean; next: boolean; named?: boolean },
     hinted: boolean,
 ): boolean {
-    if (level === 'all' || step.done) return true;
+    /* named: the level already draws the step itself (revealed, or its pack's reveal holds), so
+     * its picture is as safe as its title */
+    if (level === 'all' || step.done || step.named === true) return true;
     return step.next && (level === 'left' || hinted);
 }
 
@@ -54,7 +56,7 @@ export type ArtAllowance = 'full' | 'place' | 'none';
  */
 export function artAllowance(
     level: SpoilerLevel,
-    step: { done: boolean; next: boolean },
+    step: { done: boolean; next: boolean; named?: boolean },
     hinted: boolean,
     placeVisited: boolean,
 ): ArtAllowance {

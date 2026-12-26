@@ -83,6 +83,8 @@ function measure() {
                 main: box(row.querySelector('.goal-item-main')),
             };
         }),
+        ring: all('.guide-next .step-pic-ring').length,
+        whole: !!heroPic?.classList.contains('is-whole'),
         unseen: all('.step-pic.is-unseen').length,
         pictures: all('.step-pic').length,
         grids: all('.step-grid, .step-trail').length,
@@ -268,6 +270,10 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
         size,
     });
     const plain = await inPage(browser, sheet, drawn({ wide, withArt: false }), { size });
+    /* SPOILERS-55: before Hint at the first level, the place alone: whole, no ring, nobody */
+    const first = await inPage(browser, sheet, drawn({ wide, withArt: true, level: 'found' }), {
+        size,
+    });
     /* MISSIONS-52: on pale paper the trail's names, a finished one's too, take the page's ink */
     const paper = wide ? null : await inPage(browser, sheet, art, { size, frame: 'page' });
     return failed([
@@ -278,6 +284,14 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
         [
             paper !== null && (paper.trailInk.length < 6 || paper.trailInk.some(c => c !== INK)),
             'MISSIONS-52: on a page frame the trail names are not the page ink',
+        ],
+        [
+            !first.hero?.pic || !first.whole || first.ring > 0 || first.hero.subjects.length > 0,
+            'SPOILERS-55: before Hint the Next card is not the whole place, no ring, nobody',
+        ],
+        [
+            !first.hero?.place || outside(first.hero.pic, first.hero.place),
+            'SPOILERS-55: the whole place does not cover the Next card',
         ],
         [
             left.unseen !== 3,

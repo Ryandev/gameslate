@@ -173,7 +173,8 @@ export function ChapterSteps(props: ChapterStepsProps) {
         if (view === 'masked' || !props.guide.stepArt) return null;
         const status = getStepStatus(step, props.state, props.ctx);
         const next = step.id === props.nextId;
-        if (!mayShowArt(scope.level, { done: status === 'done', next }, false)) return null;
+        if (!mayShowArt(scope.level, { done: status === 'done', next, named: !next }, false))
+            return null;
         return props.guide.stepArt(step, props.chapter.locationId);
     });
     const pictured = arts.some(hasArt);

@@ -256,11 +256,13 @@
 - **MISSIONS-44** A step shows its `shows` pictures, in order: an actor's from the pack's actor
   notes (else the picture of that id, for one the notes don't list), an item's or an icon's from its icon, scaled up without smoothing. A step with none draws
   its place alone, never a boss or item its pin happens to be: a step may name nobody on purpose.
-  A picture the assets haven't built is none, never a broken image. _(#731; the lead, 2026-12-26)_
+  A picture the assets haven't built is none, never a broken image; a card with no picture to show
+  is never drawn as an empty box (MISSIONS-50, SPOILERS-53). _(#731; the lead, 2026-12-26)_
 - **MISSIONS-52** A step's picture is its place's map piece, with who or what it shows in front
   of it, on its card and on its trail stop as on the Next card; with no `shows` the map piece
   alone. The name alone (the same size on a card, a plain ring on the trail) is for a step with
-  neither a pin on a built map nor a picture. A later step's map piece is never loaded either
+  neither a pin on a built map nor a picture, and only where the level draws the step itself (a
+  step it keeps back is a "?"). A later step's map piece is never loaded either
   (SPOILERS-53). Tinted by what is true of the picture: a small icon (a game's 16 px items) is
   scaled up without smoothing, a large model keeps its smoothing. On a game whose pages are
   pale paper the trail's names take the page's ink, a finished step's too. _(#731; the lead's
