@@ -1,0 +1,173 @@
+import type {
+    EvaluationContext,
+    GameState,
+    WalkthroughChapter,
+    WalkthroughStep,
+} from '@gameslate/sdk';
+import { getStepStatus, spoilerKey } from '@gameslate/sdk';
+import { useState } from 'react';
+import { useWide } from '../hooks/useWide.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { AskAction, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
+import { PictureGrid, type PictureTile } from './PictureGrid.js';
+import { RowDetails } from './RowDetails.js';
+import { RevealButton, UnseenMark, UnseenRow, useSpoilers } from './Spoilers.js';
+import { hasArt, mayShowArt, type StepArt } from './step-art.js';
+import { StepPic } from './StepPic.js';
+
+export interface Shared {
+    state: GameState;
+    ctx: EvaluationContext;
+    guide: GuideContext;
+}
+
+type StepProps = Shared & { chapter: WalkthroughChapter; step: WalkthroughStep };
+
+/* grounded: the chat gets the step as the pack wrote it, not its own memory of the game */
+function stepPrompt(chapter: WalkthroughChapter, step: WalkthroughStep): string {
+    return (
+        `I'm on this step of the walkthrough (${chapter.title}): "${step.title}". ` +
+        `The guide says: ${step.text} Help me with just this step from where I am now, ` +
+        `without spoiling what comes after it.`
+    );
+}
+
+export function StepDetails({ chapter, step, state, ctx, guide }: StepProps) {
+    return (
+        <div className="guide-entry-body">
+            <p className="guide-step-text">{step.text}</p>
+            {step.needs && <NeedsLine guide={guide} needs={step.needs} state={state} ctx={ctx} />}
+            <div className="guide-acts">
+                <PinAction
+                    guide={guide}
+                    pinId={step.pinId}
+                    locationId={step.locationId ?? chapter.locationId}
+                />
+                <AskAction guide={guide} prompt={stepPrompt(chapter, step)} />
+            </div>
+        </div>
+    );
+}
+
+/** `art` undefined: the plain list row; null or art: a trail stop (MISSIONS-46), bare with null. */
+function StepRow(props: StepProps & { art?: StepArt | null; next: boolean }) {
+    const [open, setOpen] = useState(false);
+    const status = getStepStatus(props.step, props.state, props.ctx);
+    return (
+        <li
+            className={`guide-step is-${status} ${props.art !== undefined ? 'step-stop' : ''} ${props.next ? 'is-next' : ''}`}
+        >
+            <button
+                type="button"
+                className="guide-entry-head"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                {props.art !== undefined && <StepPic art={props.art} variant="round" />}
+                <span className="guide-entry-title">{props.step.title}</span>
+                <StatusMark status={status} kind="step" />
+            </button>
+            {open && <StepDetails {...props} />}
+        </li>
+    );
+}
+
+/** A step the level draws (`shown`) or holds back as a "?" (`masked`); a withheld one isn't here. */
+export interface StepRowView {
+    step: WalkthroughStep;
+    view: 'shown' | 'masked';
+}
+
+type ChapterStepsProps = Shared & {
+    chapter: WalkthroughChapter;
+    rows: readonly StepRowView[];
+    /** the id of the walkthrough's next step */
+    nextId: string | undefined;
+};
+
+/* MISSIONS-45: a card is its picture, its name and its tick; a tap opens the step's text */
+function StepCards({ rows, arts, ...props }: ChapterStepsProps & { arts: (StepArt | null)[] }) {
+    const [openKey, setOpenKey] = useState<string | null>(null);
+    const tiles: (PictureTile & { row: StepRowView })[] = rows.map((row, i) => {
+        const { step, view } = row;
+        const status = getStepStatus(step, props.state, props.ctx);
+        const held = view === 'masked';
+        return {
+            key: step.id,
+            name: held ? '' : step.title,
+            mark: status,
+            picture: null,
+            unseen: held,
+            dom: `step-${i}`,
+            className: step.id === props.nextId ? 'is-next' : '',
+            art: held ? undefined : <StepPic art={arts[i] ?? null} variant="card" />,
+            badge: !held && status !== 'not_done' && <StatusMark status={status} kind="step" />,
+            row,
+        };
+    });
+    return (
+        <PictureGrid
+            tiles={tiles}
+            openKey={openKey}
+            onOpen={setOpenKey}
+            showMark={false}
+            className="step-grid"
+            details={({ row, dom, name }, tip) => (
+                <RowDetails
+                    key={`details-${dom}`}
+                    scrollKey={dom}
+                    tip={tip}
+                    id={`actor-details-${dom}`}
+                    label={row.view === 'masked' ? 'Not seen yet' : `${name}, details`}
+                >
+                    {row.view === 'masked' ? (
+                        <p className="actor-unseen">
+                            <UnseenMark />
+                            <RevealButton revealKey={spoilerKey.step(row.step.id)} />
+                        </p>
+                    ) : (
+                        <StepDetails {...props} step={row.step} />
+                    )}
+                </RowDetails>
+            )}
+        />
+    );
+}
+
+/**
+ * A chapter's steps: picture cards on a wide screen and a trail on a phone (MISSIONS-45, 46),
+ * the plain list when no step the level draws has a picture (MISSIONS-50). A step's picture is
+ * drawn, and loaded, only where SPOILERS-53 lets it.
+ */
+export function ChapterSteps(props: ChapterStepsProps) {
+    const { scope } = useSpoilers();
+    const wide = useWide();
+    const arts = props.rows.map(({ step, view }) => {
+        if (view === 'masked' || !props.guide.stepArt) return null;
+        const status = getStepStatus(step, props.state, props.ctx);
+        const next = step.id === props.nextId;
+        if (!mayShowArt(scope.level, { done: status === 'done', next }, false)) return null;
+        return props.guide.stepArt(step, props.chapter.locationId);
+    });
+    const pictured = arts.some(hasArt);
+    if (pictured && wide) return <StepCards {...props} arts={arts} />;
+    return (
+        <ol className={`guide-steps ${pictured ? 'step-trail' : ''}`}>
+            {props.rows.map(({ step, view }, i) =>
+                view === 'masked' ? (
+                    <li key={step.id} className="guide-step">
+                        <UnseenRow revealKey={spoilerKey.step(step.id)} />
+                    </li>
+                ) : (
+                    <StepRow
+                        key={step.id}
+                        {...props}
+                        step={step}
+                        next={step.id === props.nextId}
+                        art={pictured ? (arts[i] ?? null) : undefined}
+                    />
+                ),
+            )}
+        </ol>
+    );
+}

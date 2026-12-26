@@ -1,0 +1,238 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { SpoilerLevel, Walkthrough as WalkthroughData } from '@gameslate/sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { state } from '../testing/fixtures.js';
+import { stubGuide } from '../testing/guide.js';
+import { render } from '../testing/render.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
+import { Walkthrough } from './Walkthrough.js';
+import type { StepArt } from './step-art.js';
+
+/* the sword is done and the slingshot is next; Gohma comes after it, in the same chapter */
+const wt: WalkthroughData = {
+    chapters: [
+        {
+            id: 'forest',
+            title: 'Kokiri Forest',
+            steps: [
+                { id: 'sword', title: 'Get the sword', text: 'Crawl.', done: { has: 'sword' } },
+            ],
+        },
+        {
+            id: 'deku',
+            title: 'Inside the Deku Tree',
+            locationId: 'deku_tree',
+            steps: [
+                {
+                    id: 'sling',
+                    title: 'Find the Slingshot',
+                    text: 'Upstairs.',
+                    done: { has: 'sling' },
+                },
+                { id: 'gohma', title: 'Beat Gohma', text: 'Go down.', done: { flag: 'gohma' } },
+                { id: 'plain', title: 'Leave', text: 'Out.' },
+            ],
+        },
+    ],
+};
+const midway = state({ inventory: ['sword'], flags: { gohma: false } });
+const ART: StepArt = {
+    place: { url: '/place.png', at: { fu: 0.4, fv: 0.6 } },
+    subjects: ['/boss.png'],
+};
+
+function draw(opts: { art?: (id: string) => StepArt | null; level?: SpoilerLevel } = {}) {
+    const asked: string[] = [];
+    const guide: GuideContext = stubGuide({
+        stepArt: step => {
+            asked.push(step.id);
+            return opts.art ? opts.art(step.id) : ART;
+        },
+    });
+    const r = render(
+        underSpoilers(
+            <Walkthrough
+                walkthrough={wt}
+                state={midway}
+                ctx={{}}
+                guide={guide}
+                shuffling="plain"
+            />,
+            scopeAt(opts.level ?? 'all', { state: midway }),
+        ),
+    );
+    return { r, asked };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+/* the test DOM matches no query, as a phone does; an iPad is one that matches */
+const screen = (wide: boolean) =>
+    vi.stubGlobal('matchMedia', () => ({
+        matches: wide,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+    }));
+
+describe('MISSIONS-42: the next step is a big picture card', () => {
+    it('MISSIONS-42: the place behind, who the step is about in front', () => {
+        const { r } = draw();
+        const card = r.container.querySelector('.guide-next.has-pic');
+        expect(
+            card?.querySelector('.step-pic.is-hero img.step-pic-place')?.getAttribute('src'),
+        ).toBe('/place.png');
+        expect(card?.querySelector('.step-pic-subjects img')?.getAttribute('src')).toBe(
+            '/boss.png',
+        );
+        expect(card?.querySelector('.step-pic-ring')).toBeNull();
+        expect(card?.querySelector('.guide-next-title')?.textContent).toBe('Find the Slingshot');
+    });
+
+    it('MISSIONS-42: with nobody to show, a ring marks the spot', () => {
+        const { r } = draw({ art: () => ({ place: ART.place, subjects: [] }) });
+        const pic = r.container.querySelector('.guide-next .step-pic.is-hero');
+        expect(pic?.querySelector('.step-pic-ring')).not.toBeNull();
+        expect(pic?.querySelector('.step-pic-subjects')).toBeNull();
+    });
+
+    it("MISSIONS-42: the picture is moved so the pin's spot is at its centre", () => {
+        const { r } = draw();
+        const place = r.container.querySelector<HTMLElement>('.guide-next .step-pic-place');
+        expect(place?.style.transform).toBe('translate(-40%, -60%)');
+    });
+
+    it('MISSIONS-42: a step with no pin gets the whole place, no spot, no ring', () => {
+        const { r } = draw({
+            art: () => ({ place: { url: '/whole.png', at: null }, subjects: [] }),
+        });
+        const pic = r.container.querySelector<HTMLElement>('.guide-next .step-pic');
+        expect(pic?.classList.contains('is-whole')).toBe(true);
+        expect(pic?.querySelector<HTMLElement>('.step-pic-place')?.style.transform).toBe('');
+        expect(pic?.querySelector('.step-pic-ring')).toBeNull();
+    });
+});
+
+describe("MISSIONS-50: no pictures, today's look", () => {
+    it.each([
+        ['a pack with no pictures', () => null],
+        ['no guide that draws them', undefined],
+    ])('MISSIONS-50: %s draws the plain card and list, no frame', (_why, art) => {
+        const r = art
+            ? draw({ art }).r
+            : render(
+                  underSpoilers(
+                      <Walkthrough
+                          walkthrough={wt}
+                          state={midway}
+                          ctx={{}}
+                          guide={stubGuide()}
+                          shuffling="plain"
+                      />,
+                      scopeAt('all', { state: midway }),
+                  ),
+              );
+        expect(r.container.querySelector('.step-pic')).toBeNull();
+        expect(r.container.querySelector('.step-grid, .step-trail')).toBeNull();
+        expect(r.container.querySelector('.guide-next.has-pic')).toBeNull();
+        expect(r.container.querySelectorAll('ol.guide-steps > li').length).toBe(3);
+    });
+
+    it('MISSIONS-50: a step with none among cards is the same size, with its name alone', () => {
+        screen(true);
+        const { r } = draw({ art: id => (id === 'plain' ? null : ART) });
+        const tiles = [...r.container.querySelectorAll('.step-grid .actor-tile')];
+        expect(tiles.map(t => t.querySelector('.actor-tile-name')?.textContent)).toEqual([
+            'Find the Slingshot',
+            'Beat Gohma',
+            'Leave',
+        ]);
+        expect(tiles[2]?.querySelector('.step-pic.is-bare')).not.toBeNull();
+        expect(tiles[2]?.querySelector('.actor-tile-blank')).toBeNull();
+    });
+});
+
+describe('MISSIONS-45: picture cards', () => {
+    it('MISSIONS-45: a card each, the next outlined, the tick only on a finished one', () => {
+        screen(true);
+        const { r } = draw();
+        expect(r.container.querySelectorAll('.step-grid .actor-tile').length).toBe(3);
+        expect(
+            r.container.querySelector('.step-grid .actor-tile.is-next .actor-tile-name')
+                ?.textContent,
+        ).toBe('Find the Slingshot');
+        expect(r.container.querySelectorAll('.step-grid .actor-tile-badge').length).toBe(1);
+        /* the sword's chapter is closed: open it to see its done card */
+        r.click(r.button(/Kokiri Forest/));
+        const done = r.container.querySelector('.actor-tile.is-done');
+        expect(done?.querySelector('.actor-tile-badge .guide-mark.is-done')).not.toBeNull();
+    });
+
+    it("MISSIONS-45: a tap opens the step's text under its row, the same card closes it", () => {
+        screen(true);
+        const { r } = draw();
+        const gohma = r.container.querySelectorAll<HTMLElement>('.step-grid .actor-tile-btn')[1];
+        r.click(gohma);
+        expect(r.container.querySelector('.actor-details')?.textContent).toContain('Go down.');
+        r.click(gohma);
+        expect(r.container.querySelector('.actor-details')).toBeNull();
+    });
+});
+
+describe('MISSIONS-46: the trail', () => {
+    it('MISSIONS-46: on a phone each step is a round picture on a line, the next marked', () => {
+        screen(false);
+        const { r } = draw();
+        expect(r.container.querySelector('.step-grid')).toBeNull();
+        const stops = [...r.container.querySelectorAll('ol.step-trail > li.step-stop')];
+        expect(stops.length).toBe(3);
+        expect(stops.every(s => s.querySelector('.step-pic.is-round'))).toBe(true);
+        expect(stops.map(s => s.classList.contains('is-next'))).toEqual([true, false, false]);
+        r.click(r.button(/Beat Gohma/));
+        expect(r.text()).toContain('Go down.');
+    });
+});
+
+describe('MISSIONS-47: a finished step is not struck through', () => {
+    it("MISSIONS-47: the stylesheet draws no line through a done step's name", () => {
+        const css = readFileSync(join(__dirname, 'guide.css'), 'utf8');
+        const rule = /\.guide-step\.is-done \.guide-entry-title \{[^}]*\}/.exec(css)?.[0] ?? '';
+        expect(rule).not.toBe('');
+        expect(rule).not.toContain('line-through');
+    });
+});
+
+describe("MISSIONS-48: a finished chapter carries its last step's picture", () => {
+    it('MISSIONS-48: one small picture before the name of a closed finished chapter only', () => {
+        const { r } = draw();
+        const heads = [...r.container.querySelectorAll('.guide-chapter')];
+        const finished = heads.find(h => h.textContent?.includes('Kokiri Forest'));
+        expect(finished?.querySelectorAll('.ref-acc-head .step-pic.is-mini').length).toBe(1);
+        const open = heads.find(h => h.textContent?.includes('Deku Tree'));
+        expect(open?.querySelector('.ref-acc-head .step-pic')).toBeNull();
+    });
+
+    it('MISSIONS-48: none when its last step has no picture', () => {
+        const { r } = draw({ art: id => (id === 'sword' ? null : ART) });
+        expect(r.container.querySelector('.ref-acc-head .step-pic')).toBeNull();
+    });
+});
+
+describe('SPOILERS-53: a picture is a spoiler of its own', () => {
+    it.each<[SpoilerLevel, string[]]>([
+        ['left', ['sling', 'sling', 'sword']],
+        ['all', ['sling', 'sling', 'sword', 'sling', 'gohma', 'plain']],
+    ])('SPOILERS-53: at %s the art is asked only for the steps allowed', (level, expected) => {
+        const { asked } = draw({ level });
+        expect(new Set(asked)).toEqual(new Set(expected));
+        expect(asked.includes('gohma')).toBe(level === 'all');
+    });
+
+    it('SPOILERS-53: at "Only what I\'ve found" the next picture waits for Hint', () => {
+        const { r } = draw({ level: 'found' });
+        expect(r.container.querySelector('.guide-next.has-pic')).toBeNull();
+        r.click(r.button('Hint'));
+        expect(r.container.querySelector('.guide-next.has-pic')).not.toBeNull();
+    });
+});

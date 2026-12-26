@@ -1,8 +1,17 @@
-import type { Catalogue, GameState, MapLandmark, ReferenceEntry } from '@gameslate/sdk';
+import type {
+    Catalogue,
+    GameState,
+    MapLandmark,
+    ReferenceEntry,
+    WalkthroughStep,
+} from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { isLandmarkHidden } from '../ai/llm.js';
+import type { ActorNotes } from '../notes/actorNotes.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
+import type { StepArt } from '../widgets/step-art.js';
+import { stepArtFor } from './step-art.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
 export interface GuideContext {
@@ -21,6 +30,9 @@ export interface GuideContext {
      * area, when its map has the pin; null (grey text only) otherwise */
     otherArea?: (pinId: string, locationId: string) => (() => void) | null;
     ask: (prompt: string) => void;
+    /** MISSIONS-42 to 44: the picture of a step, the place it is in (the chapter's, when the step
+     * names none) and who or what it is about; null when there is none to draw */
+    stepArt?: (step: WalkthroughStep, chapterLocationId: string | undefined) => StepArt | null;
     /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
     keyNames: readonly string[];
 }
@@ -38,6 +50,13 @@ export interface GuideContextDeps {
     showInArea?: (locationId: string, lm: MapLandmark, layerId: string) => void;
     routeTo: (lm: MapLandmark) => void;
     ask: (prompt: string) => void;
+    /** what the player's build has made, for a step's picture (MISSIONS-44) */
+    art?: {
+        rev: string | undefined;
+        maps: ReadonlySet<string>;
+        actors: Set<string>;
+        actorNotes: ActorNotes | null;
+    };
 }
 
 export function guideContext(deps: GuideContextDeps): GuideContext {
@@ -69,6 +88,25 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         locationName: id => deps.locationNames?.[id]?.name,
         isHere: id => deps.gameState?.locationId === id,
         ask: deps.ask,
+        stepArt: (step, chapterLocationId) => {
+            const here = deps.gameState?.locationId;
+            const where = step.locationId ?? chapterLocationId ?? here;
+            return stepArtFor(
+                {
+                    gameId: deps.gameId,
+                    imageExt: deps.imageExt,
+                    rev: deps.art?.rev,
+                    localMaps: deps.art?.maps,
+                    localActors: deps.art?.actors,
+                    actorNotes: deps.art?.actorNotes,
+                    iconFor: id => iconSrc(items.get(id)?.icon),
+                    iconSrc,
+                    mapOf: id => (id === here ? deps.locMap : deps.locationNames?.[id ?? '']?.map),
+                },
+                step,
+                where,
+            );
+        },
         keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
 }

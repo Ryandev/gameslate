@@ -19,6 +19,12 @@ export function guideFor(m: AppModel): GuideContext {
         gameState: m.gameState,
         locMap: m.locMap,
         locationNames: m.manifest?.locations,
+        art: {
+            rev: m.localAssets.rev,
+            maps: m.localAssets.maps,
+            actors: m.localAssets.actors,
+            actorNotes: m.actorNotes,
+        },
         showInArea: (locationId, lm, layerId) =>
             showAreaPin(
                 {

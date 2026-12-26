@@ -1,0 +1,39 @@
+import type { SpoilerLevel } from '@gameslate/sdk';
+
+/*
+ * The picture of a walkthrough step (MISSIONS-42 to 44): the piece of its place's own map around
+ * its pin, and who or what it is about in front. Pure, so what may be drawn is tested apart.
+ */
+
+export interface PlacePicture {
+    /** the built Render picture of a floor */
+    url: string;
+    /** where the step's pin is in it, as a fraction of its width and height; none: the whole
+     * place's picture, the step having no pin */
+    at: { fu: number; fv: number } | null;
+}
+
+export interface StepArt {
+    place: PlacePicture | null;
+    /** the built pictures of who or what the step is about, at most two */
+    subjects: readonly string[];
+}
+
+/** Whether there is anything to draw: a step with neither is drawn as before (MISSIONS-50). */
+export function hasArt(art: StepArt | null | undefined): art is StepArt {
+    return art !== null && art !== undefined && (art.place !== null || art.subjects.length > 0);
+}
+
+/**
+ * SPOILERS-53: a picture is a spoiler of its own. Below "Everything" only a step done, or the
+ * next one, may have its picture drawn or loaded; at "Only what I've found" the next one waits
+ * for Hint.
+ */
+export function mayShowArt(
+    level: SpoilerLevel,
+    step: { done: boolean; next: boolean },
+    hinted: boolean,
+): boolean {
+    if (level === 'all' || step.done) return true;
+    return step.next && (level === 'left' || hinted);
+}
