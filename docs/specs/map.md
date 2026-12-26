@@ -1225,8 +1225,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-423** A goal pin whose `goal` names no goal pin that the game's walkthrough knows (a
   `pinId` missing from that place's goal pins, a typo) is a problem the pack's checks list in
   plain words (`goalPinProblems`), since it would never be drawn.
-- _Release convention, not a criterion:_ a plugin that uses `goal` declares `minSdk` 0.42.0 or
-  later, since a core older than that drops the field when it reads the registry. Nothing ties a
+- _Release convention, not a criterion:_ a plugin that uses `goal` declares `minSdk` 0.43.0 or
+  later: a core older than 0.42.0 drops the field when it reads the registry, and 0.42.0 draws
+  every goal pin at once; 0.43.0 is the first to draw them only while Next names them. Nothing ties a
   field to a version (`minSdkProblem` only compares what a plugin declares), so no test holds it;
   MAP-420's test holds that the field is kept.
 - **MAP-425** The caller of `goalPinVisible` and `goalPinMarked` passes `null` whenever Next shows nothing: no
@@ -1240,6 +1241,39 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin is always drawn, so a mark that leaks is visible. _(sdk 0.42.0)_
 - **MAP-428** `goalPinVisible`, `goalPinMarked`, `goalPinProblems` and their types (`GoalRef`,
   `NextGoal`, `KnownGoalPins`) are exported from the sdk's entry, as the sibling `map/` modules are.
+
+### The Whole map draws the goal pins (the web half of #635, #695)
+
+The sdk half (MAP-420 to MAP-428) says what a goal pin is; this is where the web draws it. A pin with
+a `goal` is a mark for one walkthrough goal on a Whole map (Castlevania's), and the core filters
+nothing out of the registry's pins: the web leaves it out where Next is not that goal.
+
+- **MAP-439** `knownGoalPins(walkthrough)` is the list a pack's goal pins are checked against
+  (`goalPinProblems`): for each place, the pin ids that steps of its walkthrough name, a step's own
+  `locationId` winning over its chapter's. A step with no pin, or with no place of its own or its
+  chapter's, adds none.
+- **MAP-440** `nextGoal` says what Next names for the pin rules: `{ locationId, pinId }` of the step
+  Missions' NEXT card shows, the place being the step's own or its chapter's, and `null` whenever
+  NEXT shows nothing (no walkthrough, a shuffled or unknown run, every step done, a step with no
+  pin or place, or the level or spoiler level holding the step back, MAP-425) and whenever the
+  Map option "Next mark" is off. So with "Next mark" off every goal pin that is not `always` is
+  left out altogether (MAP-441), the pin and not just its ring. It is the same step the Next ring marks (MAP-388), asked the same
+  way and without the test of the place shown: a goal pin names its goal's place itself.
+- **MAP-441** A pin with a `goal` is drawn only when `goalPinVisible(pin, nextGoal)` says so, on
+  whatever floor and place's map it is on; a pin without one, and an `always` one, are as their own
+  rules say. Where it is not drawn it is left out wherever the level's view of a pin is read: the
+  Map, its card and links, the chat's list of pins and the one tapped, the chips, the nudge and
+  the reply buttons, so a goal that is held back is never named in chat either, and never counted among the spots
+  the chat says are kept back. A spotlight (a pin shown from another screen) does not bring it
+  back, nor does the camera centre on it.
+- **MAP-442** A drawn goal pin is the pin Next marks exactly when `goalPinMarked(pin, nextGoal)`:
+  it has the second ring, is never in a group, and says "Next: <name>" by the label rules of
+  MAP-389 to MAP-399 and MAP-426; an `always` pin drawn while Next is elsewhere is drawn plain.
+  The pin Next names on the place shown (MAP-388) is marked too, as before. A goal pin the level shows as a "?" (MAP-392) is marked too, still saying nothing but the "?"; the follow-up buttons' check of names kept back (SPOILERS-25) leaves out a goal pin Next does not name.
+- **MAP-443** In a real browser, with the built stylesheet: on the Whole map a goal pin is drawn with
+  its ring and its "Next: <name>" label while Next is its goal, is not drawn at all when Next names
+  another goal or nothing, an `always` pin is drawn in both cases and ringed only when Next is it,
+  and the pins that have no goal are the same in each. _(`tools/ui-check-goal-pins.mjs`)_
 
 ### Tapping between floors crossfades them in place (#597)
 

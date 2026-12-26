@@ -4,6 +4,9 @@ import { LINK_GRACE_MS, useStreamStatus } from './banners/NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
 import { render } from './testing/render.js';
+import { state } from './testing/fixtures.js';
+import { scopeAt } from './testing/spoilers.js';
+import { settingsForKind, type LlmSettings } from './ai/ai-settings.js';
 
 /*
  * SHELL-23 to SHELL-27 through the whole shell: the App over a stand-in app model and stand-in
@@ -102,7 +105,9 @@ interface Link {
     /** a checklist sheet is open on the game's one collectible set */
     sheetOpen?: boolean;
     /** the page shown, when not the Map (it is enabled too) */
-    panel?: 'inventory' | 'reference';
+    panel?: 'inventory' | 'reference' | 'missions';
+    /** the device's AI settings (none set up unless a test gives them) */
+    llm?: LlmSettings;
     /** the plugin whose newer asset code the game's maps lack (MAP-101) */
     olderBy?: string | null;
     /** the game's plugin failed a read (REPORTS-25) */
@@ -120,13 +125,28 @@ function modelFor(link: Link): AppModel {
     const setActivePanel = vi.fn();
     return {
         toastMsg: null,
-        prefs: { chatOptions: {}, inventoryOptions: {}, mapOptions: {} },
-        chat: {},
-        way: {},
+        prefs: {
+            chatOptions: {},
+            inventoryOptions: {},
+            mapOptions: {},
+            llmSettings: link.llm ?? settingsForKind('anthropic', 'host'),
+            missionsOptions: {
+                hideCompletedSideQuests: false,
+                showPersonalNotes: false,
+                hideFinishedChapters: false,
+            },
+            setMissionsOptions: vi.fn(),
+        },
+        chat: { askCompanion: vi.fn() },
+        way: { sendSpotlight: vi.fn(), plotRouteToLandmark: vi.fn() },
+        pins: { customPinsForGame: [] },
         /* the app always provides a scope (Spoilers.tsx); Ref reads its level */
-        spoilers: { scope: EVERYTHING_SCOPE, reveal: vi.fn() },
+        spoilers: {
+            scope: link.panel === 'missions' ? scopeAt('all') : EVERYTHING_SCOPE,
+            reveal: vi.fn(),
+        },
         gameId: 'zelda-ish',
-        gameState: { phase: 'in_stage' },
+        gameState: link.panel === 'missions' ? state() : { phase: 'in_stage' },
         manifest: { title: 'The Game' },
         pack: {
             title: 'The Game',
@@ -135,7 +155,15 @@ function modelFor(link: Link): AppModel {
                 collectibles: [{ id: 'set1' }],
                 reference: [{ id: 'r1', title: 'Notes', entries: [] }],
                 inventoryLayouts: [],
-                missions: [],
+                missions: [
+                    {
+                        id: 'escort',
+                        title: 'Escort the convoy',
+                        group: 'main',
+                        done: { flag: 'x' },
+                        ask: 'How do I escort the convoy?',
+                    },
+                ],
             },
         },
         packViews: null,
@@ -152,6 +180,8 @@ function modelFor(link: Link): AppModel {
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
+            spotlight: null,
+            activeTrail: null,
         },
         nav: {
             enabledPanels: link.panel ? ['map', link.panel] : ['map', 'inventory'],
@@ -174,9 +204,17 @@ function modelFor(link: Link): AppModel {
             pluginFocus: null,
             openPlugin: vi.fn(),
             collectSheet: link.sheetOpen ? 'set1' : null,
+            missionsSubTab: 'main',
+            setMissionsSubTab: vi.fn(),
         },
         collectibleLoad: { status: 'ready', bySet: { set1: [] } },
-        loc: { placeTitle: 'Forest' },
+        loc: {
+            placeTitle: 'Forest',
+            locationTitle: 'Forest',
+            contextLabel: '',
+            activeObjectives: [],
+            pinnableObjectiveIds: new Set(),
+        },
         localAssets: { icons: new Set(['logo', 'dungeon']), imageExt: 'webp' },
         mapsOlderBy: link.olderBy ?? null,
         setActivePanel,
@@ -418,6 +456,42 @@ describe('the first load claims from any page (PAIRING-59)', () => {
 });
 
 /* MAP-101 (#383): Inventory and Ref read the model's `mapsOlderBy` into their notice slot */
+describe('CHAT-13: the app tells every page whether an AI is set up', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const keyed = {
+        ...settingsForKind('anthropic', 'host'),
+        apiKey: 'sk-x',
+        tokensPerDay: 100000,
+    };
+    const asks = (c: HTMLElement) =>
+        [...c.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Ask Guide');
+
+    it('draws Missions\u2019 Ask Guide with an AI set up, and none with no AI', () => {
+        model.current = modelFor({ ...STREAMING, panel: 'missions', llm: keyed });
+        const withAi = render(<App />);
+        expect(asks(withAi.container)).toHaveLength(1);
+        withAi.unmount();
+        model.current = modelFor({ ...STREAMING, panel: 'missions' });
+        const without = render(<App />);
+        expect(without.container.textContent).toContain('Escort the convoy');
+        expect(asks(without.container)).toHaveLength(0);
+        without.unmount();
+    });
+
+    it('draws none for a key whose usage limit is missing, where Chat itself would stop', () => {
+        model.current = modelFor({
+            ...STREAMING,
+            panel: 'missions',
+            llm: { ...keyed, tokensPerDay: undefined },
+        });
+        const r = render(<App />);
+        expect(asks(r.container)).toHaveLength(0);
+        r.unmount();
+    });
+});
+
 describe('the rebuild notice on Inventory and Ref (MAP-101)', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());

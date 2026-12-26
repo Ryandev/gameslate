@@ -77,13 +77,15 @@ export function EntryGrid(props: Props) {
                             {v.entry.sequence && <Sequence steps={v.entry.sequence} />}
                             {v.entry.summary && <p>{v.entry.summary}</p>}
                             <EntryDetails entry={v.entry} state={state} ctx={ctx} guide={guide} />
-                            <div className="guide-acts">
-                                <PinAction
-                                    guide={guide}
-                                    pinId={v.entry.pinId}
-                                    locationId={v.entry.locationId}
-                                />
-                            </div>
+                            {v.entry.pinId && (
+                                <div className="guide-acts">
+                                    <PinAction
+                                        guide={guide}
+                                        pinId={v.entry.pinId}
+                                        locationId={v.entry.locationId}
+                                    />
+                                </div>
+                            )}
                             <AskThis guide={guide} title={v.entry.title} />
                         </>
                     )}

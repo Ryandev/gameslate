@@ -1,4 +1,5 @@
 import type { MapTrail, Position3D } from '@gameslate/sdk';
+import { AskOnly } from './canAsk.js';
 import { IconChat, IconClose, IconRoute } from '../icons.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, NudgeCardState } from '../map/map-types.js';
@@ -85,30 +86,34 @@ function WayfindTargets(props: NudgeCardProps & { actions: WaypointAction[] }) {
 
 function ChatSuggestions(props: NudgeCardProps & { actions: FollowupAction[] }) {
     return (
-        <div className="nudge-sug-group">
-            <div className="nudge-sug-kicker">Carry On in Chat</div>
-            <div className="nudge-sug-list">
-                {props.actions.map(act => (
+        <AskOnly>
+            <div className="nudge-sug-group">
+                <div className="nudge-sug-kicker">Carry On in Chat</div>
+                <div className="nudge-sug-list">
+                    {props.actions.map(act => (
+                        <button
+                            key={act.id}
+                            type="button"
+                            className="reply-act-btn is-followup"
+                            onClick={() =>
+                                props.onContinueNudgeInChat(act.prompt, act.tierOverride)
+                            }
+                        >
+                            <IconChat size={13} />
+                            <span>{act.label}</span>
+                        </button>
+                    ))}
                     <button
-                        key={act.id}
                         type="button"
-                        className="reply-act-btn is-followup"
-                        onClick={() => props.onContinueNudgeInChat(act.prompt, act.tierOverride)}
+                        className="reply-act-btn is-chat-jump"
+                        onClick={() => props.onContinueNudgeInChat()}
                     >
                         <IconChat size={13} />
-                        <span>{act.label}</span>
+                        <span>Continue in Chat</span>
                     </button>
-                ))}
-                <button
-                    type="button"
-                    className="reply-act-btn is-chat-jump"
-                    onClick={() => props.onContinueNudgeInChat()}
-                >
-                    <IconChat size={13} />
-                    <span>Continue in Chat</span>
-                </button>
+                </div>
             </div>
-        </div>
+        </AskOnly>
     );
 }
 

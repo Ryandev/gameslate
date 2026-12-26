@@ -1,5 +1,12 @@
-import { effectiveLandmarkKind } from '@gameslate/sdk';
-import type { GameState, MapLandmark, PackData, PinCategory, PinRule } from '@gameslate/sdk';
+import { effectiveLandmarkKind, goalPinVisible } from '@gameslate/sdk';
+import type {
+    GameState,
+    NextGoal,
+    MapLandmark,
+    PackData,
+    PinCategory,
+    PinRule,
+} from '@gameslate/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden } from '../ai/llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
@@ -56,6 +63,17 @@ export function categoryOfferedFor(
     const { pack } = p;
     if (!pack) return () => false;
     return categoryShownFor({ ...p, pinCategories: pack.catalogue.pinCategories ?? [] });
+}
+
+/** A pin the list of pins leaves out: one for an objective that is not active, or a goal pin
+ * Next does not name (MAP-441). */
+export function leftOutOfList(
+    lm: MapLandmark,
+    activeObjectives: ReadonlySet<string>,
+    nextGoal: NextGoal | null | undefined,
+): boolean {
+    const idle = lm.requiresObjective !== undefined && !activeObjectives.has(lm.requiresObjective);
+    return idle || !goalPinVisible(lm, nextGoal);
 }
 
 /** Whether a pin's category is shown; a pin without a category always is. */

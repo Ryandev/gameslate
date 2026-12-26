@@ -174,7 +174,7 @@ describe("the front page's tabs", () => {
             }
         }
         /* the buttons and choices the words name are among what the tool finds on the tab */
-        expect(shot('missions').quotes).toEqual(expect.arrayContaining(['On Map', 'Ask Guide']));
+        expect(shot('missions').quotes).toEqual(expect.arrayContaining(['On Map']));
         expect(shot('chat').quotes).toEqual(expect.arrayContaining(['Subtle', 'Guided', 'Direct']));
         expect(shot('chat').packQuotes?.length).toBeGreaterThan(0);
     });
@@ -197,10 +197,9 @@ describe("the front page's tabs", () => {
         expect(textInPicture(pieces, 100)).toBe(missions.quotes?.[0]);
         expect(
             shotProblems(missions, { panelText: textInPicture(pieces, 160), packText: '' }),
-        ).toEqual([
-            `the missions tab does not show "${missions.quotes?.[2]}"`,
-            `the missions tab does not show "${missions.quotes?.[3]}"`,
-        ]);
+        ).toEqual([`the missions tab does not show "${missions.quotes?.[2]}"`]);
+        /* Ask Guide is not quoted: the demo's chat is off, so the app draws no ask button (CHAT-13) */
+        expect(missions.quotes).not.toContain('Ask Guide');
         const chat = shot('chat');
         const height = chat.height ?? 0;
         const panelText = (chat.quotes ?? []).join(' ');

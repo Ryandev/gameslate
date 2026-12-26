@@ -20,7 +20,7 @@ import {
     type SessionEvent,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
-import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
+import { inShownCategory, leftOutOfList, type CategoryShown } from '../map/pinVisibility.js';
 import { noteLayer } from '../map/map-focus.js';
 import { autoDoneWord } from '../map/pinDone.js';
 import { logUnnamedCells } from '../map/unnamed-cell-log.js';
@@ -156,7 +156,7 @@ function mapLandmarksFor(
             for (const lm of layer.landmarks) {
                 const kind = effectiveLandmarkKind(lm);
                 if (kind === 'calibration' || kind === 'enemy') continue;
-                if (lm.requiresObjective && !activeObjSet.has(lm.requiresObjective)) continue;
+                if (leftOutOfList(lm, activeObjSet, p.spoilers.nextGoal)) continue;
                 const done = doneListing(lm, p, pinRules);
                 if (done === 'gone') continue;
                 if (!inShownCategory(lm, p.categoryShown)) continue;
