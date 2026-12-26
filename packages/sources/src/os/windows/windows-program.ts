@@ -16,48 +16,69 @@ import { guard, type Failure, type Success } from '@gameslate/sdk';
 /** The only right asked before the player's yes: the file's path and the process's start time. */
 export const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
-/* a drive path, no control characters, at most Windows' own long-path limit */
+/* a drive path or a share's (the daemon's gate refuses a share, with its own words), no control
+ * characters, at most Windows' own long-path limit */
 const ImagePathSchema = z
     .string()
     .max(32767)
-    .regex(/^[A-Za-z]:\\./u, 'a drive path')
+    .regex(/^(?:[A-Za-z]:\\|\\\\)./u, 'a drive or share path')
     .refine(p => [...p].every(c => c.charCodeAt(0) >= 0x20), 'no control characters');
 
-/** A process opened to be told apart, not read: its handle stays open until the read handle has
- * been checked, so its id can't be used again in between (WINGAME-05). */
+/** A process opened to be told apart, not read. Its handle is kept inside: it stays open until
+ * the read handle has been checked, so the process id can't be used again in between
+ * (WINGAME-05), and `close` is the only way to let it go. */
 export interface OpenedProgram {
     pid: number;
-    handle: bigint;
     /** the file the process runs, as Windows gave it (hostile text: shown only cut and cleaned) */
     path: string;
     /** the process's start, a FILETIME: with the id it names one run */
     startTime: bigint;
+    close(): void;
 }
 
+/** What the daemon identifies a program through: the access is fixed inside, and nothing else
+ * of kernel32 is in reach (OSPROC-06). */
+export type ProgramOpener = (pid: number) => OpenedProgram | OpenRefused;
+
+/** The opener over `k32`: the limited query right only, for the file's path and start time. */
+export const programOpener =
+    (k32: Kernel32): ProgramOpener =>
+    pid =>
+        openProgram(k32, pid);
+
 /** Opens `pid` with the limited query right and asks its path and start time; or why Windows
- * refused, or `failed` (with no code) for an answer it will not use. */
+ * refused (its code read at once, before any other call can change it), or `failed` with no code
+ * for an answer it will not use. A handle is closed when anything after the open throws. */
 export function openProgram(k32: Kernel32, pid: number): OpenedProgram | OpenRefused {
     const handle = k32.openProcess(PROCESS_QUERY_LIMITED_INFORMATION, pid);
     if (handle === 0n) {
         const code = k32.lastError();
         return { refused: code === 5 ? 'access-denied' : code === 87 ? 'gone' : 'failed', code };
     }
-    const path = k32.imagePath(handle);
-    const startTime = k32.startTime(handle);
-    const checked = ImagePathSchema.safeParse(path);
-    if (!checked.success || startTime === null || startTime <= 0n) {
+    try {
+        return describe(k32, handle, pid);
+    } catch (e) {
         k32.closeHandle(handle);
-        return { refused: 'failed', code: k32.lastError() };
+        throw e;
     }
-    return { pid, handle, path: checked.data, startTime };
 }
 
-/** Closes what `openProgram` opened. */
-export const closeProgram = (k32: Kernel32, program: OpenedProgram): void =>
-    k32.closeHandle(program.handle);
+function describe(k32: Kernel32, handle: bigint, pid: number): OpenedProgram | OpenRefused {
+    const failed = (code?: number): OpenRefused => {
+        k32.closeHandle(handle);
+        return code === undefined ? { refused: 'failed' } : { refused: 'failed', code };
+    };
+    const path = k32.imagePath(handle);
+    if (path === null) return failed(k32.lastError());
+    const startTime = k32.startTime(handle);
+    if (startTime === null) return failed(k32.lastError());
+    const checked = ImagePathSchema.safeParse(path);
+    if (!checked.success || startTime <= 0n) return failed();
+    return { pid, path: checked.data, startTime, close: () => k32.closeHandle(handle) };
+}
 
-/* far past any game's program (Ship of Harkinian's is 27 MB): a larger file is never hashed */
-const MAX_PROGRAM_BYTES = 512 * 1024 * 1024;
+/* well past any game's program (Ship of Harkinian's is 27 MB): a larger file is never hashed */
+const MAX_PROGRAM_BYTES = 64 * 1024 * 1024;
 
 /** A program as a list entry names it: the build id in its headers and the sha256 of the file. */
 export interface ListedProgram {

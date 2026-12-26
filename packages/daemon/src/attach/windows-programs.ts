@@ -56,9 +56,9 @@ function duplicates(list: readonly WindowsProgram[]): string[] {
     const seen = new Set<string>();
     const twice: string[] = [];
     for (const p of list) {
-        const key = `${p.exeName.toLowerCase()} ${p.buildId}`;
-        if (seen.has(key)) twice.push(`${p.exeName} build ${p.buildId} is listed twice`);
-        seen.add(key);
+        /* by the build id alone: the same program under two file names is still one build */
+        if (seen.has(p.buildId)) twice.push(`${p.exeName} build ${p.buildId} is listed twice`);
+        seen.add(p.buildId);
     }
     return twice;
 }
@@ -83,6 +83,11 @@ export function windowsProgramProblems(
         const build = game.builds?.find(b => b.id === p.buildId && b.kind === 'program');
         if (build === undefined)
             problems.push(`${name}: the pinned manifest lists no program build ${p.buildId}`);
+        /* a Unity program is the same file in many games: its build is matched by its game code */
+        if (build?.gameCodeSha1 !== undefined)
+            problems.push(
+                `${name}: build ${p.buildId} is a Unity program (it has game code beside it)`,
+            );
         if (p.liveCodeSha256 !== entry.manifest.code.sha256)
             problems.push(`${name}: the live code differs from the one that was reviewed`);
         if (sorted(p.wasmSha256) !== sorted((entry.manifest.wasm ?? []).map(w => w.sha256)))
@@ -92,15 +97,20 @@ export function windowsProgramProblems(
     return [...own, ...duplicates(list)];
 }
 
-function checkedList(): readonly WindowsProgram[] {
-    const list = z.array(WindowsProgramSchema).parse(listFile);
-    const problems = windowsProgramProblems(list);
+/** The list as the file holds it, or a throw when it can't be used (the daemon refuses to start
+ * on a bad list in a test; see the module's note on what a running GameSlate does). */
+export function checkedWindowsPrograms(
+    file: unknown,
+    known: readonly KnownEntry[] = KNOWN_PLUGINS,
+): readonly WindowsProgram[] {
+    const list = z.array(WindowsProgramSchema).parse(file);
+    const problems = windowsProgramProblems(list, known);
     guard(problems.length === 0, () => `windows-programs.json: ${problems.join('; ')}`);
     return list;
 }
 
 /** The core's list (empty until a reviewer adds an entry). */
-export const WINDOWS_PROGRAMS: readonly WindowsProgram[] = checkedList();
+export const WINDOWS_PROGRAMS: readonly WindowsProgram[] = checkedWindowsPrograms(listFile);
 
 /** The entries whose file name is `exeName`, in any letter case (Windows' own). */
 export const programsNamed = (

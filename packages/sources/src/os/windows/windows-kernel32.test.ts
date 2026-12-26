@@ -9,7 +9,7 @@ import { childrenOf, findProcesses } from '../os.js';
 import { memoryJob, MemorySearches } from '../../platforms/common/ram-search.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import { emulatorProcesses, WindowsProcessMemory } from './windows-memory.js';
-import { closeProgram, openProgram } from './windows-program.js';
+import { openProgram } from './windows-program.js';
 
 /*
  * WINMEM-11: the real reader on Windows, through the koffi.node named by GAMESLATE_KOFFI_NODE (the
@@ -178,9 +178,9 @@ describe.runIf(LIVE)('a program identified through koffi (GAMESLATE_KOFFI_NODE)'
             );
             expect(opened.startTime).toBeGreaterThan(0n);
             /* the start time is the same each time it is asked */
-            expect(k32.startTime(opened.handle)).toBe(opened.startTime);
+            expect(openProgram(k32, process.pid)).toMatchObject({ startTime: opened.startTime });
         } finally {
-            closeProgram(k32, opened);
+            opened.close();
         }
     });
 });

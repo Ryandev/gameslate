@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { forbiddenFolderProblem, isNeverRead } from '@gameslate/sdk';
+import { isNeverRead, isWithin } from '@gameslate/sdk';
 import type { ProcessEntry } from '@gameslate/sources';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { UnreadablePath } from '../game-folders/folder-host.js';
 import { OWN_FILES } from '../game-folders/windows-rule.js';
 import { isGameSlateItself } from './never-read.js';
 import { isEmulatorName, programsNamed, type WindowsProgram } from './windows-programs.js';
@@ -44,25 +45,69 @@ export interface PathContext {
 
 /** The words a screen may use for a refused path: fixed, never the path itself. */
 const SHARE = 'a network share or a path that is not a plain local one';
+const UNREADABLE = "its folder can't be read";
+const STEAM = "Steam's own folders";
+
+/** The path step's answer: the file's real path, or why not (and what went wrong, for the log). */
+export type PathVerdict = { real: string } | { refused: string; cause?: Error };
+
+/* Steam keeps its logins and its client under a folder named Steam: below one, only a game
+ * folder in `steamapps\common` is a place to read a program from (WINGAME-04) */
+function steamProblem(rule: string): string | null {
+    const parts = rule.split('/').slice(1);
+    for (let i = parts.indexOf('steam'); i >= 0; i = parts.indexOf('steam', i + 1)) {
+        const below = parts.slice(i + 1);
+        if (below[0] !== 'steamapps' || below[1] !== 'common' || below.length < 3) return STEAM;
+    }
+    return null;
+}
+
+/* the places Windows and an account keep their own, by their names wherever they are */
+function namedProblem(rule: string): string | null {
+    const parts = rule.split('/').slice(1);
+    if (parts.includes('$recycle.bin') || parts.includes('system volume information'))
+        return "Windows' own files";
+    for (let i = parts.indexOf('users'); i >= 0; i = parts.indexOf('users', i + 1)) {
+        const below = parts[i + 2];
+        if (below === 'appdata') return "your apps' settings and data (AppData)";
+        if (below === '.ssh') return 'your SSH keys';
+    }
+    return steamProblem(rule);
+}
 
 /**
- * Why the program at `file` (the path Windows gave) is not read, or null (WINGAME-04, step two):
- * GameSlate's own Node, Windows' own folders, `AppData` whole, a Steam folder outside its games,
- * GameSlate's own folders and a network share. The player's Downloads, Desktop and Documents are
- * not refused: the zip is unpacked there, and no plugin is handed the file.
+ * Where the program at `file` (the path Windows gave) really is, or why it is not read
+ * (WINGAME-04, step two): resolved once through the folder rule, links followed, and that one
+ * path is what is judged and then opened. Refused when it lies inside a never-readable place
+ * (Windows' own folders, `AppData`, GameSlate's own folders, Steam's), is GameSlate's own Node, or
+ * is on a network share; never because its folder merely *holds* such a place. The player's
+ * Downloads, Desktop and Documents are not refused: the zip is unpacked there, and no plugin is
+ * handed the file.
  */
-export function programPathProblem(pid: number, file: string, ctx: PathContext): string | null {
-    if (isGameSlateItself(pid, file, [], ctx.ownNode)) return "GameSlate's own program";
-    const { host, home } = ctx.pc;
+export function programPathProblem(pid: number, file: string, ctx: PathContext): PathVerdict {
+    const { host } = ctx.pc;
+    let real: string;
+    try {
+        real = host.realFolder(file);
+    } catch (e) {
+        /* Recovered: a path that can't be followed is refused unread; the cause stays for the
+         * journal, and the words say share only when that is what it was */
+        const cause = e instanceof Error ? e : new Error(String(e));
+        const share = e instanceof UnreadablePath && /share|plain/.test(e.why);
+        return { refused: share ? SHARE : UNREADABLE, cause };
+    }
+    if (isGameSlateItself(pid, real, [], ctx.ownNode))
+        return { refused: "GameSlate's own program" };
     let rule: string;
     try {
-        rule = host.ruleForm(host.realFolder(path.win32.dirname(file)));
+        rule = host.ruleForm(path.win32.dirname(real));
     } catch (e) {
-        /* Recovered: a path that can't be followed, or that isn't a local drive path, is
-         * refused unread, with the one fixed reason */
-        void e;
-        return SHARE;
+        /* Recovered: a resolved path that isn't a local drive path is refused, as a share */
+        return { refused: SHARE, cause: e instanceof Error ? e : new Error(String(e)) };
     }
     const never = ctx.pc.never.filter(n => n.what !== OWN_FILES);
-    return forbiddenFolderProblem(rule, { home, never }) ?? host.namedProblem(rule);
+    const inside = never.find(n => isWithin(rule, n.folder));
+    if (inside) return { refused: `that's ${inside.what}` };
+    const named = namedProblem(rule);
+    return named === null ? { real } : { refused: `that's ${named}` };
 }

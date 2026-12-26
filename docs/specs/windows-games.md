@@ -21,24 +21,26 @@ what waits is in italics, with why.
   a plugin's code names (`executableHints`) never adds a program or a file name.
 - **WINGAME-03** The file is refused, and a test fails, when it holds a never-readable name
   (SETTINGS-104), an emulator's name (`EMULATOR_EXECUTABLES`, every platform's
-  `emulatorPrograms`), two entries for one build, an entry the pinned manifest doesn't list as a
-  program build, or one that doesn't say `antiCheat: none`: an open handle can get a player
+  `emulatorPrograms`), two entries for one build (by its build id, whatever the file name), an entry the pinned manifest doesn't list as a
+  program build (or lists with game code beside it: a Unity program), or one that doesn't say `antiCheat: none`: an open handle can get a player
   banned. A change to the file takes `review-security`.
 - **WINGAME-04** Refusals come in two steps, both before any right to read is asked for, with no
   prompt and no Allow. **By name**, from the process list, which opens nothing: the never-readable
   list, the emulators, the daemon's own pid; then only listed file names go on. **By path**, once
   the file's path is known and before the file is opened: GameSlate's own Node (by real path) and
-  folders, Windows' own folders, `AppData` whole, a Steam folder holding logins, a network share
-  or a path that isn't a plain local one. Downloads, Desktop and Documents are not refused here:
-  the zip is unpacked there and no plugin is handed the file. The words of a refusal never hold
-  the path.
+  folders, Windows' own folders, `AppData` whole, anything below a folder named Steam that isn't a game
+  folder in `steamapps\common`, a network share or a path that isn't a plain local one. A
+  program is refused for lying *inside* such a place, never because its folder holds one. Downloads, Desktop and Documents are not refused here:
+  the zip is unpacked there and no plugin is handed the file. The path is resolved once, a link followed, and that one
+  path is judged and opened. The words of a refusal never hold the path, and a folder that can't
+  be read is not called a network share.
 
 ## Exactly this build, before its memory is opened
 
 - **WINGAME-05** A listed program is identified without the right to read its memory: it is
   opened with `PROCESS_QUERY_LIMITED_INFORMATION` only, for its file's full path and its start
   time; the daemon then reads that file once, and its build id (from those bytes) and sha256 must
-  both be an entry's. The build id alone isn't enough: any file can carry it. The file read is the
+  both be an entry's, and the file's own name must be the listed one (in any letter case). The build id alone isn't enough: any file can carry it. The file read is the
   file at the path now, not what runs. The handle stays open until the read handle is checked, and
   is closed on every refusal.
 - **WINGAME-06** A program with a listed file name that doesn't match is never opened for

@@ -7,7 +7,6 @@ import { fakePe } from '../../testing/fake-pe.js';
 import type { Kernel32 } from './windows-memory.js';
 import {
     checkProgramFile,
-    closeProgram,
     openProgram,
     PROCESS_QUERY_LIMITED_INFORMATION,
 } from './windows-program.js';
@@ -41,16 +40,16 @@ describe('WINGAME-05: a program is opened to be told apart, not to be read', () 
     it('WINGAME-05: it asks for the limited query right alone, and gives the path and start time', () => {
         const { k32, calls } = k32Of({});
         const opened = openProgram(k32, 4242);
-        expect(opened).toEqual({
+        expect(opened).toMatchObject({
             pid: 4242,
-            handle: 0x77n,
             path: 'C:\\Games\\soh.exe',
             startTime: 133_000_000_000_000_000n,
         });
+        expect(opened).not.toHaveProperty('handle');
         expect(calls.opened).toEqual([PROCESS_QUERY_LIMITED_INFORMATION]);
         expect(PROCESS_QUERY_LIMITED_INFORMATION & (0x0010 | 0x0400)).toBe(0);
         if ('refused' in opened) throw new Error('refused');
-        closeProgram(k32, opened);
+        opened.close();
         expect(calls.closed).toEqual([0x77n]);
     });
 
@@ -67,7 +66,6 @@ describe('WINGAME-05: a program is opened to be told apart, not to be read', () 
     it.each([
         ['no path', { path: null }],
         ['a relative path', { path: 'soh.exe' }],
-        ['a share', { path: '\\\\pc\\share\\soh.exe' }],
         ['a path with a control character', { path: 'C:\\Games\\so\u0007h.exe' }],
         ['a path past the long-path limit', { path: `C:\\${'a'.repeat(32800)}` }],
         ['no start time', { start: null }],
@@ -75,6 +73,38 @@ describe('WINGAME-05: a program is opened to be told apart, not to be read', () 
     ])('WINGAME-05: %s is refused and the handle closed', (_name, opts) => {
         const { k32, calls } = k32Of(opts);
         expect(openProgram(k32, 1)).toMatchObject({ refused: 'failed' });
+        expect(calls.closed).toEqual([0x77n]);
+    });
+
+    it('WINGAME-05: a share’s path is handed on, for the gate to refuse with its own words', () => {
+        const { k32 } = k32Of({ path: '\\\\pc\\share\\soh.exe' });
+        expect(openProgram(k32, 1)).toMatchObject({ path: '\\\\pc\\share\\soh.exe' });
+    });
+
+    it('WINGAME-05: the error code is the failing call’s own, read before anything else is called', () => {
+        const { k32 } = k32Of({ path: null });
+        let code = 1920;
+        k32.lastError = () => code;
+        k32.closeHandle = () => void (code = 0);
+        expect(openProgram(k32, 1)).toEqual({ refused: 'failed', code: 1920 });
+        const none = k32Of({ start: null });
+        let again = 31;
+        none.k32.lastError = () => again;
+        none.k32.closeHandle = () => void (again = 0);
+        expect(openProgram(none.k32, 1)).toEqual({ refused: 'failed', code: 31 });
+    });
+
+    it('WINGAME-05: a rejected path or a start time of nothing gives no code at all', () => {
+        expect(openProgram(k32Of({ path: 'soh.exe' }).k32, 1)).toEqual({ refused: 'failed' });
+        expect(openProgram(k32Of({ start: 0n }).k32, 1)).toEqual({ refused: 'failed' });
+    });
+
+    it('WINGAME-05: a handle is closed when a call after the open throws, and the throw goes on', () => {
+        const { k32, calls } = k32Of({});
+        k32.startTime = () => {
+            throw new Error('koffi gave an odd answer');
+        };
+        expect(() => openProgram(k32, 1)).toThrow(/odd answer/);
         expect(calls.closed).toEqual([0x77n]);
     });
 });
@@ -128,7 +158,7 @@ describe('WINGAME-05, WINGAME-06: the file is the build that was checked', () =>
         expect(missing).toMatchObject({ success: false, kind: 'unreadable' });
         const huge = path.join(dir, 'huge.exe');
         fs.writeFileSync(huge, '');
-        fs.truncateSync(huge, 600 * 1024 * 1024);
+        fs.truncateSync(huge, 65 * 1024 * 1024);
         expect(checkProgramFile(huge, entries)).toEqual({ success: false, kind: 'too-large' });
     });
 });

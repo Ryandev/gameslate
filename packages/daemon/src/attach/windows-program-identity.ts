@@ -1,10 +1,9 @@
+import path from 'node:path';
 import {
     checkProgramFile,
-    type ReadProgram,
-    closeProgram,
-    openProgram,
-    type Kernel32,
     type OpenedProgram,
+    type ProgramOpener,
+    type ReadProgram,
 } from '@gameslate/sources';
 import { programPathProblem, type Candidate, type PathContext } from './windows-program-gate.js';
 import type { WindowsProgram } from './windows-programs.js';
@@ -23,6 +22,8 @@ export type NotIdentified =
     | { kind: 'path-refused'; reason: string }
     /** the file's build id isn't listed: the unchecked-version screen (SHELL-32 to 39) */
     | { kind: 'build-unlisted'; buildId: string | null }
+    /** the file's own name isn't the listed one: a process id used again by another program */
+    | { kind: 'name-differs' }
     | { kind: 'file-differs' }
     | { kind: 'file-unreadable' };
 
@@ -34,24 +35,48 @@ export interface Identified {
 }
 
 export function identifyProgram(
-    k32: Kernel32,
+    open: ProgramOpener,
     candidate: Candidate,
     ctx: PathContext,
     read?: ReadProgram,
 ): { identified: Identified } | { not: NotIdentified } {
-    const program = openProgram(k32, candidate.process.pid);
+    const program = open(candidate.process.pid);
     if ('refused' in program) {
         const { refused, code } = program;
         return { not: { kind: 'not-opened', refused, ...(code === undefined ? {} : { code }) } };
     }
+    try {
+        return judge(program, candidate, ctx, read);
+    } catch (e) {
+        /* the handle is closed whatever went wrong, then the failure goes on */
+        program.close();
+        throw e;
+    }
+}
+
+function judge(
+    program: OpenedProgram,
+    candidate: Candidate,
+    ctx: PathContext,
+    read: ReadProgram | undefined,
+): { identified: Identified } | { not: NotIdentified } {
     const done = (not: NotIdentified) => {
-        closeProgram(k32, program);
+        program.close();
         return { not };
     };
-    const reason = programPathProblem(program.pid, program.path, ctx);
-    if (reason !== null) return done({ kind: 'path-refused', reason });
-    const verdict = checkProgramFile(program.path, candidate.entries, read);
-    if (verdict.success) return { identified: { program, entry: verdict.value } };
+    const where = programPathProblem(program.pid, program.path, ctx);
+    if ('refused' in where) {
+        if (where.cause) console.error(`[windows-games] ${where.refused}: ${where.cause.message}`);
+        return done({ kind: 'path-refused', reason: where.refused });
+    }
+    /* the file's own name, in any letter case, before it is opened: a process id used again by
+     * another program is not read as this one */
+    const name = path.win32.basename(where.real).toLowerCase();
+    if (!candidate.entries.some(e => e.exeName.toLowerCase() === name))
+        return done({ kind: 'name-differs' });
+    const verdict = checkProgramFile(where.real, candidate.entries, read);
+    if (verdict.success)
+        return { identified: { program: { ...program, path: where.real }, entry: verdict.value } };
     switch (verdict.kind) {
         case 'build-unlisted':
             return done({ kind: 'build-unlisted', buildId: verdict.buildId });

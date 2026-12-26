@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
 import {
+    checkedWindowsPrograms,
     programsNamed,
     WINDOWS_PROGRAMS,
     windowsProgramProblems,
@@ -82,8 +83,39 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
         expect(problems([entry({ exeName })]).join()).toMatch(why);
     });
 
-    it('WINGAME-03: two entries for one build are refused', () => {
+    it('WINGAME-03: two entries for one build are refused, whatever file name each gives', () => {
         expect(problems([entry(), entry()]).join()).toMatch(/listed twice/);
+        expect(problems([entry(), entry({ exeName: 'other.exe' })]).join()).toMatch(/listed twice/);
+    });
+
+    it('WINGAME-03: a Unity program, whose build has game code beside it, is refused', () => {
+        const unity: KnownEntry = {
+            ...known,
+            manifest: {
+                ...known.manifest,
+                games: [
+                    {
+                        ...known.manifest.games[0]!,
+                        builds: [
+                            {
+                                id: BUILD,
+                                name: 'U',
+                                kind: 'program',
+                                gameCodeSha1: ['e'.repeat(40)],
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
+        expect(windowsProgramProblems([entry()], [unity]).join()).toMatch(/Unity program/);
+    });
+
+    it('WINGAME-01: a list with a problem is refused when it is read, never used', () => {
+        const bad = [{ ...entry(), antiCheat: 'present' }];
+        expect(() => checkedWindowsPrograms(bad, [known])).toThrow(/antiCheat: none/);
+        expect(() => checkedWindowsPrograms([{ nonsense: 1 }], [known])).toThrow();
+        expect(checkedWindowsPrograms([entry()], [known])).toHaveLength(1);
     });
 
     it('WINGAME-03: an entry the pinned manifest does not list is refused: its plugin, game or build', () => {

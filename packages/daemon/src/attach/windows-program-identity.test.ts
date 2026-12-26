@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { Kernel32 } from '@gameslate/sources';
+import { programOpener } from '@gameslate/sources';
 import { fakePe } from '../../../sources/src/testing/fake-pe.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { windowsHost } from '../game-folders/windows-rule.js';
@@ -21,16 +21,26 @@ const ctx: PathContext = {
     pc: gameFolderRoots(
         HOME,
         () => {},
-        windowsHost({}, fakeDisk({ folders: [`${HOME}\\Games\\SoH`, 'C:\\Windows\\System32'] })),
+        windowsHost(
+            {},
+            fakeDisk({
+                folders: [`${HOME}\\Games\\SoH`, 'C:\\Windows\\System32', 'D:\\Card\\games'],
+                links: {
+                    [`${HOME}\\Games\\SoH\\bad.exe`]: 'C:\\Windows\\System32\\evil.exe',
+                    [`${HOME}\\Games\\SoH\\good.exe`]: 'D:\\Card\\games\\soh.exe',
+                },
+            }),
+        ),
     ),
     ownNode: 'c:\\gameslate\\node.exe',
 };
 const candidate = { process: { pid: 77, parentPid: 1, exeName: 'soh.exe' }, entries: [entry] };
 
 /* kernel32 for one process; a read of its memory fails the test: nothing is read before Allow */
+type K32 = Parameters<typeof programOpener>[0];
 function k32Of(path: string, refuse?: number) {
     const log = { opened: [] as number[], closed: [] as bigint[] };
-    const k32: Kernel32 = {
+    const k32: K32 = {
         listProcesses: () => [],
         openProcess: access => {
             log.opened.push(access);
@@ -56,7 +66,7 @@ const serve = (bytes: Buffer) => () => bytes;
 describe('WINGAME-05, WINGAME-06: a listed program is identified without the right to read it', () => {
     it('WINGAME-05: the listed build is identified with the limited right only, and its handle stays open', () => {
         const { k32, log } = k32Of(file);
-        const r = identifyProgram(k32, candidate, ctx, serve(real));
+        const r = identifyProgram(programOpener(k32), candidate, ctx, serve(real));
         expect(r).toMatchObject({
             identified: { program: { pid: 77, path: file }, entry: { exeName: 'soh.exe' } },
         });
@@ -76,7 +86,7 @@ describe('WINGAME-05, WINGAME-06: a listed program is identified without the rig
         'WINGAME-06: %s is not identified, never opened for reading, and the handle is closed',
         (_n, bytes, not) => {
             const { k32, log } = k32Of(file);
-            const r = identifyProgram(k32, candidate, ctx, serve(bytes));
+            const r = identifyProgram(programOpener(k32), candidate, ctx, serve(bytes));
             expect(r).toEqual({ not });
             expect(log.opened).toEqual([0x1000]);
             expect(log.closed).toEqual([0x55n]);
@@ -86,7 +96,7 @@ describe('WINGAME-05, WINGAME-06: a listed program is identified without the rig
 
     it('WINGAME-04: a refused path never reaches the file: it is not read and the handle is closed', () => {
         const { k32, log } = k32Of('C:\\Windows\\System32\\soh.exe');
-        const r = identifyProgram(k32, candidate, ctx, () => {
+        const r = identifyProgram(programOpener(k32), candidate, ctx, () => {
             throw new Error('the file was read');
         });
         expect(r).toMatchObject({ not: { kind: 'path-refused' } });
@@ -96,13 +106,66 @@ describe('WINGAME-05, WINGAME-06: a listed program is identified without the rig
     it("WINGAME-05: a file that can't be read is refused, and Windows refusing the open is passed on", () => {
         const unreadable = () => ({ success: false as const, kind: 'unreadable' as const });
         const a = k32Of(file);
-        expect(identifyProgram(a.k32, candidate, ctx, unreadable)).toEqual({
+        expect(identifyProgram(programOpener(a.k32), candidate, ctx, unreadable)).toEqual({
             not: { kind: 'file-unreadable' },
         });
         expect(a.log.closed).toEqual([0x55n]);
         const b = k32Of(file, 5);
-        expect(identifyProgram(b.k32, candidate, ctx)).toEqual({
+        expect(identifyProgram(programOpener(b.k32), candidate, ctx)).toEqual({
             not: { kind: 'not-opened', refused: 'access-denied', code: 5 },
         });
+    });
+
+    it('WINGAME-04: a file named like the program that is a link into a refused place is refused, and never opened', () => {
+        const { k32, log } = k32Of(`${HOME}\\Games\\SoH\\bad.exe`);
+        const r = identifyProgram(programOpener(k32), candidate, ctx, () => {
+            throw new Error('the file was read');
+        });
+        expect(r).toMatchObject({ not: { kind: 'path-refused' } });
+        expect(log.closed).toEqual([0x55n]);
+    });
+
+    it('WINGAME-05: a process whose file has another name than the listed one is refused before its file is opened', () => {
+        const { k32, log } = k32Of(`${HOME}\\Games\\SoH\\notepad.exe`);
+        const r = identifyProgram(programOpener(k32), candidate, ctx, () => {
+            throw new Error('the file was read');
+        });
+        expect(r).toEqual({ not: { kind: 'name-differs' } });
+        expect(log.closed).toEqual([0x55n]);
+        /* in any letter case it is the listed name */
+        const same = k32Of(`${HOME}\\Games\\SoH\\SOH.EXE`);
+        expect(
+            identifyProgram(programOpener(same.k32), candidate, ctx, serve(real)),
+        ).toHaveProperty('identified');
+    });
+
+    it('WINGAME-05: a share’s path reaches the gate and says so, rather than "failed"', () => {
+        const { k32, log } = k32Of('\\\\pc\\share\\soh.exe');
+        const r = identifyProgram(programOpener(k32), candidate, ctx, serve(real));
+        expect(r).toMatchObject({
+            not: { kind: 'path-refused', reason: expect.stringMatching(/share/) },
+        });
+        expect(log.closed).toEqual([0x55n]);
+    });
+
+    it('WINGAME-05: the handle is closed when reading or parsing the file throws, and the throw goes on', () => {
+        const { k32, log } = k32Of(file);
+        expect(() =>
+            identifyProgram(programOpener(k32), candidate, ctx, () => {
+                throw new Error('the parser fell over');
+            }),
+        ).toThrow(/fell over/);
+        expect(log.closed).toEqual([0x55n]);
+    });
+
+    it('WINGAME-04: the file that is opened is the one that was judged: a link is followed once, and that path is read', () => {
+        const { k32 } = k32Of(`${HOME}\\Games\\SoH\\good.exe`);
+        const opened: string[] = [];
+        const r = identifyProgram(programOpener(k32), { ...candidate }, ctx, file => {
+            opened.push(file);
+            return real;
+        });
+        expect(opened).toEqual(['D:\\Card\\games\\soh.exe']);
+        expect(r).toMatchObject({ identified: { program: { path: 'D:\\Card\\games\\soh.exe' } } });
     });
 });
