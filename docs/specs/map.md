@@ -1106,3 +1106,21 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   blue (Next's mark may glow blue). A live enemy or person whose card is open is ringed the same
   way, the ring following it as it moves, and gone when the card closes (#647). It is a mark only:
   the open pin's place in the spoiler levels and the labels' layout stays as it was. _(#568 item 6)_
+- **MAP-385** A boss's pin that has stepped back for a live boss (MAP-366) takes no tap, the live
+  boss being what stands there: a tap goes to the nearest pin or live boss whose tap area (MAP-07)
+  holds it, and, on the pin's own name or edge with none in reach, to the nearest of its live
+  bosses when that is nearer the tap than the pin, whose card is the live boss's (facts, picture and
+  health, as any live enemy's), not the pin's place card. A boss across the map, or one of another
+  room with the same name, leaves the pin its tap. A keyboard press on the pin opens its live boss
+  likewise. With the boss gone the pin takes taps as before.
+  _(#568 item 9: Queen Gohma, Goht and Odolwa opened "tap Mark as done once beaten")_
+- **MAP-386** The pin of a boss (category `bosses`) carries the actor notes of the bosses its name
+  holds, before the fight as in it: the card of "Queen Gohma" has her tip and picture as the live
+  boss's card has, and "Slogra and Gaibon", one pin of two notes, shows both. A note belongs to
+  the pin when its key, made as the game's notes are (`actorLabelToSlug`: no apostrophes or
+  accents), is a run of whole words of the pin's name made the same way, so "Ganon's Shadow" and
+  "Pokémon" match; where one matched key's words are within another's (`gohma`, `queen_gohma`), only
+  the longer shows, so one boss has one card. Only a
+  pin whose name the level lets show has a card (a "?" pin opens none: SPOILERS-12, so no note
+  names a boss the level holds back), and a pin of another category gets no note, as before.
+  _(#568 item 9: "how do I beat it" is asked before going in)_
