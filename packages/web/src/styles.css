@@ -6220,27 +6220,29 @@ select {
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
-/* QUEST-93: the tick sits with the name, never over the picture's corner */
+/* QUEST-93: at every width the tick (or ring, or the unknown mark) is on the picture's top right
+ * corner, full size and 8px in, and the name is centred on its own line */
 .actor-tile-label {
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 3px;
+    display: block;
     max-width: 100%;
 }
 .actor-tile-label .guide-mark,
 .actor-tile-label .unknown-mark {
-    flex: none;
+    position: absolute;
+    top: 8px;
+    right: 8px;
 }
-/* QUEST-95: on a phone the label is about 65px, so a tick beside the name would break ordinary
- * names mid-word: it is small, on the picture's corner, out of the name's line */
+/* a ring with no fill of its own (the not-done ring, the unknown mark) gets the page's, so it
+ * reads over a light picture too */
+.actor-tile-label .guide-mark.is-not_done,
+.actor-tile-label .unknown-mark {
+    background: var(--surface);
+    border-radius: 50%;
+}
+/* QUEST-95: on a phone the tile is about 65px, so the mark is small and 6px in */
 @media (max-width: 699px) {
-    .actor-tile-label {
-        display: block;
-    }
     .actor-tile-label .guide-mark,
     .actor-tile-label .unknown-mark {
-        position: absolute;
         top: 6px;
         right: 6px;
         transform: scale(0.7);
