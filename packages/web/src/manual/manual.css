@@ -478,6 +478,12 @@
     --pad-halo: #f2e9d3;
 }
 
+/* a button nothing uses is faint on the paper too, its letter still read (PADREF-14):
+ * the dark page's mix is 3.8:1 here */
+.ref-manual .ref-page .pad-button.is-faint {
+    color: var(--paper-muted);
+}
+
 .ref-manual .ref-page .pad-switch-btn[aria-pressed='true'] {
     background: #d9cba6;
     border-color: var(--paper-rule);
