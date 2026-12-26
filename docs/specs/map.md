@@ -1193,3 +1193,12 @@ turn, no mirror). Nothing is read from a game or a plugin.
 - **MAP-339** Tilted or turned, a change of floor is as it was, with no fade and no kept place: the
   tilted view is left for later (#597). The old floor's 3D mesh never sets the pivot the new floor
   turns around.
+- **MAP-429** A floor tapped again while the fade is running starts both fades afresh: the floor just
+  left is held at full strength and fades out over the whole 200 ms, the new one fades in from
+  nothing over the whole 200 ms, neither carrying on from where the last fade had got to. The two
+  layers are separate elements for each floor, not one reused. _(#597)_
+- **MAP-430** In a real browser, with the built stylesheet: the held layer lies over the new one in the
+  same box, takes no touch, and its fade ends at nothing while the new one's ends at full
+  strength; a second tap mid-fade restarts both; with reduce motion asked for no layer is held and
+  nothing animates; and the pins and labels, which are in neither layer, stay at full strength
+  throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_

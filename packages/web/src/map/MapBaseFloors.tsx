@@ -1,5 +1,6 @@
 import type { MapLayer } from '@gameslate/sdk';
-import { FADE_MS, useFloorCrossfade } from '../hooks/useFloorCrossfade.js';
+import type { ReactNode } from 'react';
+import { FADE_MS, useFloorCrossfade, type Outgoing } from '../hooks/useFloorCrossfade.js';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { BaseMap, type BaseMapProps } from './MapLayers.js';
 import { heldView, recentreIfOffFloor, type FloorTransition } from './floorTransition.js';
@@ -61,20 +62,44 @@ export function MapBaseFloors(props: {
         onSettled: showFloorIfOff,
     });
     return (
+        <FloorLayers
+            layer={props.layer}
+            outgoing={outgoing}
+            shown={<BaseMap {...props.base} />}
+            leaving={o => <BaseMap {...leavingProps(o.snapshot)} />}
+        />
+    );
+}
+
+/**
+ * The shown floor's layer and, while it fades, the one just left. Each is keyed on its floor, so a
+ * second tap mid-fade makes new elements and both animations start again from the top (the held
+ * layer at full strength, the incoming one from nothing) rather than carrying on part way.
+ */
+export function FloorLayers<S>(props: {
+    layer: MapLayer;
+    outgoing: Outgoing<S> | null;
+    shown: ReactNode;
+    leaving: (o: Outgoing<S>) => ReactNode;
+}) {
+    const { outgoing } = props;
+    return (
         <>
             <div
+                key={props.layer.id}
                 className={`map-floor-layer${outgoing ? ' is-fading-in' : ''}`}
                 style={outgoing ? FADE_STYLE : undefined}
             >
-                <BaseMap {...props.base} />
+                {props.shown}
             </div>
             {outgoing && (
                 <div
+                    key={`leaving-${outgoing.layer.id}`}
                     className="map-floor-layer is-leaving"
                     aria-hidden="true"
                     style={{ ...FADE_STYLE, transform: outgoing.transform ?? undefined }}
                 >
-                    <BaseMap {...leavingProps(outgoing.snapshot)} />
+                    {props.leaving(outgoing)}
                 </div>
             )}
         </>

@@ -114,6 +114,30 @@ describe('MapBaseFloors', () => {
         expect(live()?.classList.contains('is-fading-in')).toBe(false);
     });
 
+    it('MAP-429: a second tap mid-fade makes new layer elements, so both fades start again', () => {
+        const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+        show(floor('b1'), camera);
+        show(floor('f1'), camera);
+        const [liveBefore, leavingBefore] = [live(), leaving()];
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS / 2);
+        });
+        show(floor('f2'), camera);
+        expect(leaving()?.querySelector('img')?.getAttribute('alt')).toBe('f1');
+        expect(live()?.querySelector('img')?.getAttribute('alt')).toBe('f2');
+        expect(live()).not.toBe(liveBefore);
+        expect(leaving()).not.toBe(leavingBefore);
+        /* the fade runs its whole time again */
+        act(() => {
+            vi.advanceTimersByTime(FADE_MS - 1);
+        });
+        expect(leaving()).not.toBeNull();
+        act(() => {
+            vi.advanceTimersByTime(1);
+        });
+        expect(leaving()).toBeNull();
+    });
+
     it('MAP-334: floors at another scale keep the place and zoom: the camera is moved, the old drawing placed', () => {
         const { camera, calls } = fakeCamera({ u: 300, v: 200 }, 3);
         show(floor('b1'), camera);
