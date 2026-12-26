@@ -125,7 +125,8 @@ function floorsOf(saved: CustomMapPin) {
     ).find(l => l.id === saved.id)?.floor;
     return {
         map: layers.filter(drawnOn).map(l => l.id),
-        goingTo: spotlightFocus({ landmarkId: saved.id }, lower, layers, [saved])?.layer.id,
+        goingTo: spotlightFocus({ landmarkId: saved.id }, lower, layers, { customPins: [saved] })
+            ?.layer.id,
         route: trails.at(-1)?.waypoints.at(-1)?.layerId,
         prompt: named,
     };

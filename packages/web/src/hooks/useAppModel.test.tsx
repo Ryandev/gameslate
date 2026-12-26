@@ -1,5 +1,6 @@
 import type { GameManifest, GameState } from '@gameslate/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { packData } from '../testing/fixtures.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useSpoilerScope } from './useAppModel.js';
 import { visitedKeyForGame } from './useVisitedAreas.js';
@@ -12,6 +13,7 @@ import { visitedKeyForGame } from './useVisitedAreas.js';
 type Args = Parameters<typeof useSpoilerScope>;
 const prefs = {
     spoilers: { startLevel: 'left', games: {} },
+    mapOptions: {},
     updateSpoilers: () => undefined,
 } as unknown as Args[0];
 const manifest = { locations: { castle: { name: 'Dracula Castle' } } } as unknown as GameManifest;
@@ -36,5 +38,57 @@ describe("SPOILERS-30: the app counts a place as the player's only once the run 
         expect(hook.result.current.scope.namesUnseen('Dracula Castle')).toBe(false);
         expect(savedVisited()).toEqual(['castle']);
         hook.unmount();
+    });
+});
+
+describe('MAP-440: the app hands every page what NEXT names for the goal pins', () => {
+    beforeEach(() => localStorage.clear());
+    const pack = packData({
+        items: [{ id: 'tooth', label: 'Tooth' }],
+        walkthrough: {
+            chapters: [
+                {
+                    id: 'c',
+                    title: 'Castle',
+                    locationId: 'castle',
+                    steps: [
+                        {
+                            id: 's',
+                            title: 'Take it',
+                            text: 'Go.',
+                            done: { has: 'tooth' },
+                            pinId: 'creature',
+                        },
+                    ],
+                },
+            ],
+        },
+    });
+    const playing = {
+        gameId: 'g',
+        gameState: { ...state, phase: 'in_stage', inventory: [], flags: {} },
+        playerPlace: 'castle',
+        events: [],
+    } as unknown as Args[1];
+    const goalWith = (mapOptions: object) => {
+        const hook = renderHook(() =>
+            useSpoilerScope(
+                { ...prefs, mapOptions } as unknown as Args[0],
+                playing,
+                pack as unknown as Args[2],
+                manifest,
+            ),
+        );
+        const goal = hook.result.current.scope.nextGoal;
+        hook.unmount();
+        return goal;
+    };
+
+    it('is the goal of the step NEXT shows', () => {
+        expect(goalWith({})).toEqual({ locationId: 'castle', pinId: 'creature' });
+    });
+
+    it('is null with the Map option "Next mark" off, so no goal pin is drawn for it', () => {
+        expect(goalWith({ showNextMark: false })).toBeNull();
     });
 });
