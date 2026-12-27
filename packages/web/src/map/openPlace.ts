@@ -1,4 +1,5 @@
 import type { AppModel } from '../hooks/useAppModel.js';
+import type { MapPanelProps } from './map-types.js';
 import { openPlaceMap } from '../hooks/useViewedArea.js';
 
 /** What the Map's pin cards need to offer "Open map" (MAP-499): which places have a map to open,
@@ -28,6 +29,20 @@ export function openPlaceOf(
                 },
                 placeId,
             );
+        },
+    };
+}
+
+/** The panel's props with "Open map" on the player's own place handled by the panel itself: at
+ * home no place is visited, so what it must do is the Map's own (their floor, Follow on). */
+export function withOwnPlaceOpening(p: MapPanelProps, showOwn: () => void): MapPanelProps {
+    const { openPlace } = p;
+    if (!openPlace || p.viewing) return p;
+    return {
+        ...p,
+        openPlace: {
+            hasMap: openPlace.hasMap,
+            open: id => (id === p.locationId ? showOwn() : openPlace.open(id)),
         },
     };
 }

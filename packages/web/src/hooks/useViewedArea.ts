@@ -1,3 +1,4 @@
+import { withSharedFloors } from '../session/sharedLayers.js';
 import { useEffect, useMemo } from 'react';
 import type {
     GameManifest,
@@ -189,7 +190,8 @@ export function useViewedAreaOf(
         showSpotlight: m.live.showSpotlight,
         resumeFollow: m.shell.followMemo.resume,
         resumeLayer: m.shell.followMemo.layer,
-        homeMap: m.locMap,
+        /* the Whole map's tab is there from a visited place too (MAP-310) */
+        homeMap: m.locMap && withSharedFloors(m.manifest, m.gameState?.locationId ?? '', m.locMap),
     });
 }
 

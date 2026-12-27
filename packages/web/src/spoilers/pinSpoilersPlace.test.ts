@@ -114,6 +114,17 @@ describe('MAP-511: the pin of a place that is not reached', () => {
         expect(shown(view(same, 'found', { next: NEXT }))).toBe(false);
     });
 
+    it('an exit whose area is the place it opens keeps the rule it has: Next does not name it', () => {
+        const same = pin('exit', {
+            kind: 'exit',
+            label: 'Cave mouth',
+            opensPlace: 'mountain',
+            area: 'mountain',
+        } as never);
+        expect(shown(view(same, 'left', { next: NEXT }))).toBe(false);
+        expect(shown(view(same, 'left', { visited: ['mountain'] }))).toBe(true);
+    });
+
     it('an area naming another place keeps its own rule, whatever Next says', () => {
         const other = door({ area: 'cellar', label: 'Gate' });
         expect(shown(view(other, 'left', { next: NEXT }))).toBe(false);

@@ -1,5 +1,7 @@
 import { useId, useMemo, useRef } from 'react';
 import { layerViewBox } from '@gameslate/sdk';
+import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
+import { withOwnPlaceOpening } from './openPlace.js';
 import { useFloorTags } from '../hooks/useFloorTags.js';
 import { routeDestination, waypointLayer } from './map-focus.js';
 import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
@@ -136,8 +138,8 @@ function useShapedProps(p: MapPanelProps, floor: { viewBox?: readonly [number, n
 export function MapPanel(props: MapPanelProps) {
     const layer = useMapLayer(props);
     const { activeLayer, playerLayer } = layer;
-    const p = useShapedProps(props, activeLayer);
-    const { mapConfig } = p;
+    const showOwn = useRef<() => void>(() => undefined);
+    const p = withOwnPlaceOpening(useShapedProps(props, activeLayer), () => showOwn.current());
     const el = useMapElements();
     const localAssetsRev = p.localAssetsRev ?? '';
     const v = useMapView({
@@ -150,6 +152,7 @@ export function MapPanel(props: MapPanelProps) {
         viewportElRef: el.viewport,
     });
     const { camera } = v;
+    const clearFloor = useOwnFloor({ layer, camera, follow: v.hudState.follow, showOwn });
     const trail = p.activeTrail?.trail ?? null;
     /* A new place resets the view. Keyed on the place, not the map config object: that object is
      * also replaced when map data loads or refreshes in the same place, which must not close a
@@ -165,7 +168,7 @@ export function MapPanel(props: MapPanelProps) {
     });
     useMirrorFollow(p, v.hudState.follow, camera);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
-    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
+    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
     useMapCellFocus(p, layer, v);
     const pins = useVisiblePins(p, activeLayer, v);
     const pinName = usePinNamer(p);
@@ -173,7 +176,7 @@ export function MapPanel(props: MapPanelProps) {
         ...p,
         view: v.view3d,
         tilted: v.isTiltedOrRotated,
-        viewBox: mapConfig.viewBox,
+        viewBox: p.mapConfig.viewBox,
         viewportElRef: el.viewport,
         stageCenterPoint: camera.stageCenterPoint,
         nudgeHighlight: pins.nudgeHighlight,
@@ -185,7 +188,7 @@ export function MapPanel(props: MapPanelProps) {
     /* Tapping the banner centres the map on the destination; for a nudge, reopens its hint card. */
     const centerOnRouteDestination = () => {
         if (routeDest) {
-            const at = waypointLayer(routeDest, mapConfig.layers, activeLayer, routing.nav);
+            const at = waypointLayer(routeDest, p.mapConfig.layers, activeLayer, routing.nav);
             v.centerCameraOnWorld({ world: routeDest.world, layer: at }, BANNER_FOCUS_ZOOM);
         } else if (trail?.nudgeOnly) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
@@ -210,7 +213,7 @@ export function MapPanel(props: MapPanelProps) {
                 <MapViewport {...parts} floorTags={floorTags} />
                 <MapBottomBar
                     {...parts}
-                    onShowOwn={() => layer.setManualLayerId(null)}
+                    onShowOwn={clearFloor}
                     bannerLabel={bannerLabelFor(p, pinName)}
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}

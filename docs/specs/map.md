@@ -1359,8 +1359,8 @@ The web half.
   and a held-back pin stays "?" with no button. Below "Everything" a place not yet
   reached has none either: it is offered at "Everything", or where the place is visited, reached
   in the save, or the player's own; Next's mark (MAP-502) is not held to this. On the player's own
-  place it goes back to their own floor, with Follow on. A place visited is shown whole, with Follow
-  off.
+  place, from the world map too, it shows their own floor with Follow on, and visits no place. A
+  place visited is shown whole, with Follow off.
 - **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
   floors keep theirs; a floor without one is drawn as before.
 - **MAP-501** A shared floor is offered, as a floor button, in each place `placeLayers` says, and
@@ -1384,7 +1384,8 @@ The web half.
   the pin that stands for their place, MAP-504), and is never the floor the Map opens on or moves
   to by itself, only one the player picks. Follow on it takes the Map back to the place's own
   floor, a card of its pins has no route, and a note started there is put at the middle of the
-  view.
+  view. Picked while Follow is on, it is shown whole with Follow off, and Follow comes back with the
+  player's own floor. From a visited place (MAP-310) it is a tab like the player's own floors.
 - **MAP-510** A pin that opens a place is never folded into a count bubble at overview zoom: it is
   drawn, and labels give way.
 - **MAP-511** A pin that opens a place (`opensPlace`) is held back by the level as if its `area`

@@ -81,6 +81,7 @@ const pinAreaOf = (lm: MapLandmark, kind: string, own: string | undefined) =>
  * place; at "Only what I've found" it stays "?" (MAP-502). */
 const namedByNext = (lm: MapLandmark, area: string, scope: SpoilerScope) =>
     scope.level === 'left' &&
+    effectiveLandmarkKind(lm) !== 'exit' &&
     lm.opensPlace === area &&
     placePinMarked(lm, scope.nextGoal, () => true);
 

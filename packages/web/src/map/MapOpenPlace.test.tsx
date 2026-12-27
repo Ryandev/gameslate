@@ -47,6 +47,7 @@ describe('MAP-499: the card of a pin that opens a place', () => {
             underSpoilers(
                 <MapPanel
                     {...props({
+                        locationId: 'meadow',
                         gameState: here,
                         mapConfig: oneLayerMap([gate, ruins, held]),
                         mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
