@@ -127,17 +127,25 @@ export async function checkTextOnGold(page, game, where, expect) {
                     y: el.getBoundingClientRect().bottom - card.getBoundingClientRect().top,
                     top: cs.getPropertyValue('--page-top').trim(),
                     bottom: cs.getPropertyValue('--page-bottom').trim(),
+                    /* the clip pattern (.visually-hidden, or inside one) is read aloud, never seen */
+                    hidden: el.closest('.visually-hidden') !== null,
                 });
             }
         }
         return out;
     });
     for (const b of bad) {
-        const ratio = contrast(b.color, goldAt(b.top, b.bottom, b.y));
-        expect(
-            game,
-            ratio >= 4.5,
-            `${where}: text on the gold page under 4.5:1 (${ratio.toFixed(1)}): "${b.text}"`,
-        );
+        const missed = goldTextMissed(b);
+        expect(game, missed === null, `${where}: ${missed}`);
     }
+}
+
+/** Why seen text on the gold page is under 4.5:1, or null. Text only a screen reader gets (the
+ * visually-hidden clip) is not seen, so it has no ratio to hold. */
+export function goldTextMissed(b) {
+    if (b.hidden) return null;
+    const ratio = contrast(b.color, goldAt(b.top, b.bottom, b.y));
+    return ratio >= 4.5
+        ? null
+        : `text on the gold page under 4.5:1 (${ratio.toFixed(1)}): "${b.text}"`;
 }

@@ -57,6 +57,7 @@ export function PadLabelButton({ label, place, state, onTap }: Props & { place: 
             style={style}
             data-label={label.key}
             aria-pressed={state === 'lit'}
+            aria-expanded={state === 'lit'}
             aria-label={spoken(label)}
             onClick={onTap}
         >
@@ -81,6 +82,7 @@ export function PadRow({ pad, label, state, onTap }: Props & { pad: PadId }) {
             className={`pad-row is-${state}`}
             data-label={label.key}
             aria-pressed={state === 'lit'}
+            aria-expanded={state === 'lit'}
             aria-label={spoken(label)}
             onClick={onTap}
         >

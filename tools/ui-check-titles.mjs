@@ -118,7 +118,11 @@ export async function checkTitleStrips(page, game, expect) {
         settingsGap <= MAX_GAP_PX,
         `Settings: ${settingsGap} px pinned between the bar and its column`,
     );
-    expect(game, settings?.title === 'Settings', "Settings isn't titled");
+    expect(
+        game,
+        settings?.title === 'GameSlate settings',
+        `Settings is titled "${settings?.title}", not "GameSlate settings" (SETTINGS-300)`,
+    );
     expect(
         game,
         settings?.inColumn,
