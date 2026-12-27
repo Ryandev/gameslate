@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { PluginIdSchema } from '@gameslate/sdk';
 import { z } from 'zod';
 import { PluginFeatureSchema, SWITCHES_UNUSABLE, type PluginFeature } from '../plugins/settings.js';
 import type { GameRecord, PermissionContent } from './game-permissions.js';
@@ -70,13 +71,21 @@ function readOff(
     return { kind: 'problem', reason: LEGACY_PLUGINS_DAMAGED, detail: 'does not match' };
 }
 
+/** A key of the old `plugins.json` that no plugin can have as its id (a hand-made one): the store's
+ * file can't hold it, so it is left out and said (SETTINGS-303). */
+export const isPluginId = (id: string): boolean => PluginIdSchema.safeParse(id).success;
+
+/** How many of the old file's keys are no plugin id. */
+export const foreignKeyCount = (legacy: LegacyState): number =>
+    Object.keys(legacy.off).filter(id => !isPluginId(id)).length;
+
 const BLOCKED_GAME: GameRecord = { read: false, live: true, filesAgain: false };
 
 /** The store the old files make: blocked games off, switched-off plugins held. Pure. */
 export function contentFromLegacy(legacy: LegacyState): PermissionContent {
     const held = new Map<string, ReadonlySet<PluginFeature>>();
     for (const [pluginId, features] of Object.entries(legacy.off))
-        if (features.length > 0) held.set(pluginId, new Set(features));
+        if (features.length > 0 && isPluginId(pluginId)) held.set(pluginId, new Set(features));
     return { games: new Map(legacy.blockedGames.map(id => [id, BLOCKED_GAME])), held };
 }
 

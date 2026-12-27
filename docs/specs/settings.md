@@ -1364,6 +1364,11 @@ place, and every reader and builder is given that one answer.
   ends when the player switches one of its games on (every other game of the plugin stays off) or the
   old route turns the plugin on; after the first, the old page shows a mixed state and refuses to
   turn the plugin on as a whole (SETTINGS-287). The old plugin-wide off also stands as a hold.
+- **SETTINGS-303** The store's text is checked against its own schema before it replaces the file,
+  so a write that would not read back is refused with the store as it was, never renamed in and left
+  damaged across restarts. A key of the old `plugins.json` that is no plugin id (a hand-made one) is
+  left out of the migration and of what an older GameSlate's change brings in, and the journal says
+  once how many were left out, without their text.
 - **SETTINGS-302** Agreeing a plugin's files again goes through the same commit as every other
   change: the games it covers are all written or none (a failure puts back what was written), the
   readers are told once, and the journal holds one line naming the games.

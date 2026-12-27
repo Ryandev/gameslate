@@ -134,3 +134,49 @@ describe('the per-game permission store', () => {
         expect(fs.readFileSync(file(), 'utf8')).toBe('{ nope');
     });
 });
+
+describe('a hand-made key is never written where the store cannot read it back (#546 finding 21)', () => {
+    const FOREIGN = 'not a plugin id!';
+
+    it('SETTINGS-303: content its own schema would refuse is not renamed over the store, and the store stays as it was', () => {
+        const s = store();
+        expect(s.write(content([['zelda', off]]))).toBeNull();
+        const before = fs.readFileSync(file(), 'utf8');
+        expect(s.write(content([['zelda', off]], [[FOREIGN, ['live']]]))).toBe(
+            PERMISSIONS_UNWRITABLE,
+        );
+        expect(fs.readFileSync(file(), 'utf8')).toBe(before);
+        expect(s.now().kind).toBe('ok');
+        expect(fs.existsSync(`${file()}.tmp`)).toBe(false);
+    });
+
+    it('SETTINGS-303: a key of plugins.json that is no plugin id is left out of the migration and said once, without its text', () => {
+        fs.writeFileSync(
+            path.join(dir, 'plugins.json'),
+            JSON.stringify({ off: { [FOREIGN]: ['live'], real: ['assets'] } }),
+        );
+        const s = store();
+        const now = read(s);
+        expect([...now.content.held.keys()]).toEqual(['real']);
+        read(s);
+        const said = lines.filter(l => l.includes('no plugin id'));
+        expect(said).toHaveLength(1);
+        expect(said[0]).not.toContain(FOREIGN);
+        /* and the first write after it still holds */
+        expect(s.write(now.content)).toBeNull();
+        expect(read(store()).stored).toBe(true);
+    });
+
+    it('SETTINGS-303: a key an older GameSlate adds to plugins.json that is no plugin id is not absorbed', () => {
+        const s = store();
+        expect(s.write(content([]))).toBeNull();
+        expect(s.rememberLegacy()).toBeNull();
+        fs.writeFileSync(
+            path.join(dir, 'plugins.json'),
+            JSON.stringify({ off: { [FOREIGN]: ['live'], real: ['live'] } }),
+        );
+        expect(s.absorbLegacy()).toEqual({ kind: 'absorbed' });
+        const now = read(store());
+        expect([...now.content.held.keys()]).toEqual(['real']);
+    });
+});

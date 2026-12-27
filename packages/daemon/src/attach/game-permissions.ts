@@ -4,7 +4,13 @@ import { PluginIdSchema } from '@gameslate/sdk';
 import { z } from 'zod';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
 import { PluginFeatureSchema, type PluginFeature } from '../plugins/settings.js';
-import { contentFromLegacy, readLegacy, type LegacyState } from './permission-migration.js';
+import {
+    contentFromLegacy,
+    foreignKeyCount,
+    isPluginId,
+    readLegacy,
+    type LegacyState,
+} from './permission-migration.js';
 import { parserWords } from './reading-consents.js';
 
 /*
@@ -151,6 +157,7 @@ export class GamePermissions {
     private readonly file: string;
     /* the last problem logged: it is read at every poll, the log says it once */
     private logged: string | null = null;
+    private loggedForeign: string | null = null;
 
     constructor(
         private readonly configDir: string,
@@ -170,9 +177,20 @@ export class GamePermissions {
             const legacy = readLegacy(this.configDir);
             if (legacy.kind === 'problem') return this.problem(legacy.reason, legacy.detail);
             this.logged = null;
+            this.sayForeignKeys(legacy);
             return { kind: 'ok', content: contentFromLegacy(legacy), stored: false };
         }
         return this.problem(loaded.reason, loaded.detail);
+    }
+
+    /* a hand-made key of plugins.json that is no plugin id is left out, said once (SETTINGS-303);
+     * its text may be anything, so the line holds a count */
+    private sayForeignKeys(legacy: LegacyState): void {
+        const count = foreignKeyCount(legacy);
+        const line = `plugins.json holds ${count} entries that are no plugin id; they are left out`;
+        if (count === 0) this.loggedForeign = null;
+        else if (line !== this.loggedForeign) this.log(line);
+        if (count > 0) this.loggedForeign = line;
     }
 
     /* what the old files held at our last write: the file's own record, or (a first write) the old
@@ -220,6 +238,7 @@ export class GamePermissions {
             games.set(id, { ...recordOf(loaded.content, id), read: false });
         const held = new Map(loaded.content.held);
         for (const [pluginId, features] of Object.entries(seen.off)) {
+            if (!isPluginId(pluginId)) continue;
             const added = features.filter(f => !(before.off[pluginId] ?? []).includes(f));
             if (added.length > 0)
                 held.set(pluginId, new Set([...(held.get(pluginId) ?? []), ...added]));
@@ -244,6 +263,14 @@ export class GamePermissions {
         const text = textOf(next, seen);
         if ([...next.games.values()].filter(r => !isDefault(r)).length > MAX_GAMES)
             return PERMISSIONS_FULL;
+        /* the text must pass the file's own schema before it replaces the file: one that would not
+         * read back must never be renamed over a good store (SETTINGS-303) */
+        if (!FileSchema.safeParse(JSON.parse(text)).success) {
+            this.log(
+                `${PERMISSIONS_UNWRITABLE} (${this.file}: the new content fails its own schema)`,
+            );
+            return PERMISSIONS_UNWRITABLE;
+        }
         try {
             writePrivateFileOrThrow(this.configDir, `${this.file}.tmp`, text);
             fs.renameSync(`${this.file}.tmp`, this.file);
