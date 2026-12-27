@@ -81,7 +81,7 @@ function rig(kind: 'desk' | 'wrapper' = 'desk') {
 const OLD_FOLDERS = JSON.stringify({ folders: [], games: [] });
 
 describe('only the daemon moves the old switches to the new store (#546 finding 18)', () => {
-    it('SETTINGS-301: a control built with a desk moves them at start, and the wrapper’s or a command’s writes nothing', () => {
+    it('SETTINGS-352: a control built with a desk moves them at start, and the wrapper’s or a command’s writes nothing', () => {
         for (const kind of ['desk', 'wrapper'] as const) {
             fs.rmSync(configDir(), { recursive: true, force: true });
             fs.mkdirSync(configDir(), { recursive: true });

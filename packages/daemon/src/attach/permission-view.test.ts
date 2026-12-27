@@ -37,7 +37,7 @@ const listing = (
     });
 
 describe('a damaged folders record makes every switch unusable (#546 finding 19)', () => {
-    it('SETTINGS-300: the page says why, shows Blocked, and offers no usable switch, as every write is refused', () => {
+    it('SETTINGS-351: the page says why, shows Blocked, and offers no usable switch, as every write is refused', () => {
         const body = listing(
             [offer('a', 'Game A', ['~/Games/a'])],
             okBlocks,

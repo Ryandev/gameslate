@@ -419,7 +419,7 @@ export class PermissionWriter {
         const due = gameIds.filter(id => now.filesAgain.has(id));
         if (due.length === 0) return null;
         /* through the shared commit: all of the games or none, one journal line, the readers told
-         * (SETTINGS-302) */
+         * (SETTINGS-353) */
         return this.commit(
             `${due.join(', ')}: files agreed`,
             () => {

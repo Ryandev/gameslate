@@ -405,7 +405,7 @@ describe('Remove permissions (SETTINGS-272 to 276)', () => {
         expect(after.kind === 'ok' && after.filesAgain.size).toBe(0);
     });
 
-    it('SETTINGS-302: agreeing the files of two games is all or nothing, told once, one line', () => {
+    it('SETTINGS-353: agreeing the files of two games is all or nothing, told once, one line', () => {
         setUp();
         const { writer, blocks } = rig();
         writer.remove('g');

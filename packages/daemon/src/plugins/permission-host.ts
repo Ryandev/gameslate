@@ -200,7 +200,7 @@ export function setPluginFeature(
  * couldn't goes to the journal, and the held switches keep their games off until it can. */
 export function reconcilePermissions(control: PluginControl): void {
     /* a control that reads the answers itself is the launch wrapper's or a command's, never the
-     * daemon's: a second writer of the store would share its .tmp file (SETTINGS-301) */
+     * daemon's: a second writer of the store would share its .tmp file (SETTINGS-352) */
     if (control.opts.consents !== undefined) return;
     const why = control.permissions.reconcile(false);
     if (why !== null) control.opts.log(`[permissions] not moved to each game yet: ${why}`);

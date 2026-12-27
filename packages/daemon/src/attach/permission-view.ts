@@ -35,7 +35,7 @@ export interface PermissionViewDeps {
     /** a folder's real path: one folder under two names is one switch, as a build sees it */
     resolveFolder: FolderResolver;
     /** why the record of agreed folders can't be used, or null: every write is refused then, so no
-     * switch may be shown as usable (SETTINGS-300) */
+     * switch may be shown as usable (SETTINGS-351) */
     foldersProblem: () => string | null;
 }
 
