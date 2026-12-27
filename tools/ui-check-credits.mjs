@@ -197,6 +197,36 @@ function measureAppCredits(about) {
     }));
 }
 
+/** Whether a tap on the words of each of About's own links, on every line they take, lands on that
+ * link: two in one sentence lay under each other's touch areas (THEME-05, 2026-12-27). */
+function measureOwnLinks(about) {
+    const links = about.querySelectorAll('.about-text > p a, .about-credits > ul > li a');
+    return [...links].map(a => {
+        a.scrollIntoView({ block: 'center' });
+        const lines = [...a.getClientRects()];
+        return {
+            text: a.textContent,
+            tapped: lines.every(r => {
+                const x = r.left + r.width / 2;
+                const hit = document.elementFromPoint(x, r.top + r.height / 2);
+                return hit !== null && a.contains(hit);
+            }),
+        };
+    });
+}
+
+async function checkOwnLinks(page, { game, expect }) {
+    const own = await page.locator('.about-section').evaluate(measureOwnLinks);
+    const missed = own.filter(l => !l.tapped).map(l => l.text);
+    /* SETTINGS-20, THEME-05: the source, GameSlate's licence, the plugins' permission, the fonts
+     * and the packages */
+    expect(
+        game,
+        own.length === 5 && missed.length === 0,
+        `About's own links: a tap misses ${JSON.stringify(missed)} of ${own.length}`,
+    );
+}
+
 /* About's rows sit at an even pitch of about a fingertip */
 const ABOUT_ROW_MAX_PX = 48;
 
@@ -273,6 +303,7 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
                 row.height >= TOUCH_PX && row.height <= ABOUT_ROW_MAX_PX,
                 `credits in About: "${row.text}" is a ${row.height}px row`,
             );
+        await checkOwnLinks(page, { game, expect });
         const indent = await about.evaluate(el => {
             const credits = el.closest('.about-credits')?.querySelector(':scope > span');
             const name = el.querySelector('.about-plugin-name');

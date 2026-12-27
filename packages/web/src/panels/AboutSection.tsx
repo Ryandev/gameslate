@@ -34,16 +34,8 @@ export function AboutSection(props: {
                 </p>
                 <p className="about-version">Version {CORE_VERSION}</p>
                 <p>
-                    Free and open source, with no warranty (
-                    <a href={LICENCE_URL} target="_blank" rel="noreferrer">
-                        GNU GPL, version 3 or later
-                    </a>
-                    ;{' '}
-                    <a href={PLUGIN_EXCEPTION_URL} target="_blank" rel="noreferrer">
-                        plugins may carry any licence
-                    </a>
-                    ). If you paid for GameSlate, you were charged by someone else: ask them for a
-                    refund.
+                    Free and open source, with no warranty. If you paid for GameSlate, you were
+                    charged by someone else: ask them for a refund.
                 </p>
                 <p>
                     <a href={SOURCE_URL} target="_blank" rel="noreferrer">
@@ -57,6 +49,16 @@ export function AboutSection(props: {
                 <div className="about-credits">
                     <span>Credits</span>
                     <ul>
+                        <li>
+                            <a href={LICENCE_URL} target="_blank" rel="noreferrer">
+                                GameSlate: GNU GPL, version 3 or later
+                            </a>
+                        </li>
+                        <li>
+                            <a href={PLUGIN_EXCEPTION_URL} target="_blank" rel="noreferrer">
+                                Plugins may carry any licence
+                            </a>
+                        </li>
                         <li>
                             <a href={FONTS_LICENCE_URL} target="_blank" rel="noreferrer">
                                 Fonts: SIL Open Font License
