@@ -365,7 +365,8 @@ function Shell({ m }: { m: AppModel }) {
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
 
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
-    const needsCount = useCogNeeds(m.live.connStatus === 'live');
+    const mayChange = mayChangeOf(pairing.view) === true;
+    const needsCount = useCogNeeds(m.live.connStatus === 'live', mayChange);
     const { currentPanel, page } = pageShown({
         enabled: nav.enabledPanels,
         active: nav.activePanel,
@@ -385,7 +386,6 @@ function Shell({ m }: { m: AppModel }) {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
-    const mayChange = mayChangeOf(pairing.view) === true;
     const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange });
     const lastPlayed = lastPlayedOf(m, stream);
 

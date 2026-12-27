@@ -1183,3 +1183,7 @@ missing is the number on the cog.
   the cog's number at once, on the same screen.
 - **SETTINGS-203** A dismissed item stays out of the number after a reload, and comes back only
   for something new (another version, another set), as in SETTINGS-168.
+- **SETTINGS-204** The number is shown only where the page may change things (PAIRING-16: the PC,
+  or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
+  visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
+  name, and the plugins are not read for it.
