@@ -1166,3 +1166,36 @@ no sub-pages" (`docs/game-skins.md`).
   sends it as `waiting`, ids and names only), with no link: the question comes again the next time
   the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
   _(#741 item 3)_
+
+## Needs you, the page (#546, part 7b)
+
+- **SETTINGS-341** "Needs you" is a page of Settings with its own address, `#settings/needs`, and
+  breadcrumbs "Settings" then "Needs you". It is not a row of the home list: the home list's
+  "Needs you" box ends in a link to it, "Everything that needs you".
+- **SETTINGS-342** The page lists only what the app knows waits on the player now, from what the PC
+  and the shell already say: a plugin update that wants a new permission, the plugin updates that
+  are ready, a first-time read question the PC asks and this screen may answer, GameSlate's own
+  update that is ready, needs a yes or didn't install (the tester's build), and a game whose last
+  map build failed. Nothing is made up: with no such data there is no row.
+- **SETTINGS-343** Never listed: a game blocked on purpose (its failed build included), an update
+  that cannot be installed yet or installs itself, GameSlate's own update still being fetched, and
+  Hint chat not being set up.
+- **SETTINGS-344** Each row says what waits (title and a line of why), its state as a mark and a
+  word ("●" and "Waiting on you", the dot amber), and has ONE solid red button, the next step,
+  worded for what it does ("Review", "Install", "Answer", "Try again"), which opens the page that
+  fixes it. Its words are the button's only content, and no row has a tooltip.
+- **SETTINGS-345** Each row has a "Dismiss" button: outlined, words only, at least 44 px, beside
+  the next step and the same width. Dismissing removes the row from the page, the home list, the
+  dots and the count at once, on this device, after a reload too, and changes nothing else.
+- **SETTINGS-346** A dismissal names the thing, not the kind: it returns for another version, another
+  set of updates, another question the PC asks (each has its own id) and for another failed
+  build; the same thing stays dismissed.
+- **SETTINGS-347** One hook, `useNeedsYou(inputs)`, makes the list: the rows not dismissed and their
+  count. The home list and the page read it, a second reader (the cog's number) gets the same
+  answer, and a dismissal in one reader reaches the others on the same device at once.
+- **SETTINGS-348** With nothing waiting the page says "Nothing needs you." and draws no rows, no
+  number and no dot.
+- **SETTINGS-349** A home row that leads to a row of the list (Plugins, Updates) wears the amber dot
+  and the word "Needs you" while that row is not dismissed.
+- **SETTINGS-350** On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
+  the breadcrumbs are there and nothing has a `title`: `tools/ui-check-settings-needs-you.mjs`.

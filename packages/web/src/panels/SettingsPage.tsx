@@ -26,7 +26,8 @@ import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
 import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
 import { SettingsHome, type HomeRow } from './SettingsHome.js';
 import { CORE_VERSION } from '../connection/version.js';
-import { needsOf } from '../settings/settings-needs.js';
+import { useNeedsYou } from '../hooks/useNeedsYou.js';
+import { NeedsYouPage } from './NeedsYouPage.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
@@ -148,7 +149,15 @@ export function SettingsPage(props: SettingsPageProps) {
     useOnNewSeq(props.pluginFocus?.seq, () => go('plugins'));
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const share = useShare();
-    const { rows, settled } = useSettingsRows(props, share);
+    const updates = useUpdates();
+    const needs = useNeedsYou({
+        plugins: props.plugins.data,
+        consent: props.consent,
+        updates: updates.data,
+    });
+    const { rows, settled } = useSettingsRows(props, share, updates, {
+        needs: <NeedsYouPage rows={needs.rows} onGo={go} onDismiss={needs.dismiss} />,
+    });
     /* an address for a page that isn't there (Updates outside the tester's build) shows the list,
      * and the address says so, once the list is known */
     useEffect(() => {
@@ -191,7 +200,7 @@ export function SettingsPage(props: SettingsPageProps) {
                     rows={rows}
                     playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                     devices={props.connStatus === 'live' ? props.connectedClients : 0}
-                    needs={needsOf(props.plugins.data?.plugins)}
+                    needs={needs}
                     onGo={go}
                 />
             )}
@@ -205,11 +214,13 @@ export function SettingsPage(props: SettingsPageProps) {
 function useSettingsRows(
     props: SettingsPageProps,
     share: ReturnType<typeof useShare>,
+    updates: ReturnType<typeof useUpdates>,
+    bodies: { needs: ReactNode },
 ): { rows: ReadonlyMap<SettingsPageId, Row>; settled: boolean } {
     const disc = useDisc(props.connStatus === 'live');
-    const updates = useUpdates();
     const mayChange = mayChangeOf(props.pairing.view);
     const made: Record<Exclude<SettingsPageId, 'updates'>, Row> = {
+        needs: { title: 'Needs you', body: bodies.needs },
         ...firstRows(props, share, disc, mayChange),
         ...lastRows(props),
     };

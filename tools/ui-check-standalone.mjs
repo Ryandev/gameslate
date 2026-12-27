@@ -33,6 +33,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-connect.mjs',
     'ui-check-build-question.mjs',
     'ui-check-read-question.mjs',
+    'ui-check-settings-needs-you.mjs',
 ];
 
 /**

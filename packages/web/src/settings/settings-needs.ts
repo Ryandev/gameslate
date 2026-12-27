@@ -10,7 +10,9 @@ export interface NeedItem {
     title: string;
     why: string;
     /** the page that fixes it */
-    page: 'plugins';
+    page: 'plugins' | 'updates';
+    /** the next step's own words, the one solid red button (SETTINGS-344) */
+    action: string;
 }
 
 /** The update a plugin waits on the player for, or null: the one found at its URL, else the
@@ -38,6 +40,7 @@ export function needsOf(plugins: readonly PluginView[] | undefined): NeedItem[] 
                 title: `Review the ${p.name} update`,
                 why: 'It wants to read something new',
                 page: 'plugins',
+                action: 'Review',
             });
         else ready.push(`${p.id}@${u.version}`);
     }
@@ -49,11 +52,13 @@ export function needsOf(plugins: readonly PluginView[] | undefined): NeedItem[] 
             title: ready.length === 1 ? 'Install 1 update' : `Install ${ready.length} updates`,
             why: 'Ready when you are',
             page: 'plugins',
+            action: 'Install',
         },
     ];
 }
 
-const STORE = 'gameslate.settings.dismissed';
+/* its own key (SETTINGS-345): the older list's names are not these */
+const STORE = 'gameslate.settings.needs-dismissed';
 
 /** The keys this device dismissed (a list in its own storage; nothing else is read from it). */
 export function readDismissed(): ReadonlySet<string> {
