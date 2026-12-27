@@ -9,6 +9,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 
 - **Settle texture formats from a snapshot's video memory or draw list,** at once, not by trying
   formats until one looks right.
+- **Copy the file that identifies the game along with its map files,** and run the real build on the copy the
+  same day: without that file the build doesn't know the game (Sonic Unleashed, 2026-12-27).
 - **Ask which ground the recorded players stand on before drawing all of it:** the rest may be scenery.
 - **Pick a map's files by the state they are for** (the story, the time of day), never the first
   listed: that one can be another visit's.

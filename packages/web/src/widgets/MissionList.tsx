@@ -115,7 +115,11 @@ function MissionRow({
                 </div>
             )}
             {mission.steps && stepStates && status !== 'done' && (
-                <MissionSteps steps={mission.steps} done={stepStates} />
+                <MissionSteps
+                    steps={mission.steps}
+                    done={stepStates}
+                    failed={status === 'failed'}
+                />
             )}
             {status === 'active' && (
                 <RowPinAction guide={guide} pins={mission.pins} state={state} ctx={ctx} />

@@ -491,6 +491,11 @@ describe('PADREF-28: buttons pressed together read "L1 + R1", not "L1 while hold
         expect(drawn(use({ with: [] }))).toMatchObject({ plus: 0, or: 0, said: 'L1, single tap' });
     });
 
+    it('PADREF-97: a C button in a motion is said "C-Up", not "c and up"', () => {
+        const said = drawn(use({ with: [], sequence: ['c-up', 'down-back'] })).said;
+        expect(said).toBe('C-Up, down and back, then L1');
+    });
+
     it('PADREF-51: either of two buttons with a held one is "(A or B) + held", not all three', () => {
         expect(drawn(use({ buttons: ['L1', 'R1'], with: ['L2'] }))).toMatchObject({
             plus: 1,

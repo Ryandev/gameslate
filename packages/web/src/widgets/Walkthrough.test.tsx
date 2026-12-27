@@ -320,10 +320,91 @@ describe('Walkthrough', () => {
         expect(r.button('Hint')).toBeUndefined();
     });
 
-    /* fail-loud: an unread flag isn't "not done", so it can't be named as the next step */
-    it("doesn't offer a step whose state isn't read as the next one", () => {
+    /* fail-loud: an unread flag isn't "not done", so it can't be named as the next step, and it
+     * isn't "finished" either (MISSIONS-63, 56) */
+    it("MISSIONS-63: doesn't offer a step whose state isn't read as the next one, and doesn't say the guide is finished", () => {
         const r = renderWalkthrough(state({ inventory: ['sword', 'slingshot'] }), guide());
+        expect(r.text()).toContain("Can't read your progress yet.");
+        expect(r.text()).not.toContain('Every step the game tracks is done.');
+        expect(r.text()).not.toContain('Beat Gohma');
+    });
+
+    describe('MISSIONS-63, 56: only a step after the furthest one known done counts as unread', () => {
+        const withSteps = (
+            steps: WalkthroughData['chapters'][number]['steps'],
+        ): WalkthroughData => ({
+            chapters: [{ id: 'c', title: 'C', steps }],
+        });
+        const sword = { id: 'a', title: 'A', text: 't', done: { has: 'sword' } };
+        /* a flag the plugin never streams: unknown for ever */
+        const never = { id: 'b', title: 'B', text: 't', done: { flag: 'never-streamed' } };
+        const sling = { id: 'c', title: 'C', text: 't', done: { has: 'slingshot' } };
+        const last = { id: 'd', title: 'D', text: 't', done: { flag: 'also-never' } };
+        const draw = (w: WalkthroughData) => {
+            const s = state({ inventory: ['sword', 'slingshot'] });
+            return render(
+                underSpoilers(
+                    <Walkthrough
+                        walkthrough={w}
+                        state={s}
+                        ctx={{}}
+                        guide={guide()}
+                        shuffling="plain"
+                    />,
+                    scopeAt('found', { state: s }),
+                ),
+            );
+        };
+
+        it('(a) an unread step before a later step done never sticks the card: finished is said', () => {
+            const r = draw(withSteps([sword, never, sling]));
+            expect(r.text()).toContain('Every step the game tracks is done.');
+            expect(r.text()).not.toContain("Can't read your progress yet.");
+        });
+
+        it('(b) an unread step after the furthest step done says it can’t read, even the last one alone', () => {
+            const r = draw(withSteps([sword, never, sling, last]));
+            expect(r.text()).toContain("Can't read your progress yet.");
+            expect(r.text()).not.toContain('Every step the game tracks is done.');
+        });
+    });
+
+    it('MISSIONS-64: every step read and done says it is finished', () => {
+        const r = renderWalkthrough(
+            state({ inventory: ['sword', 'slingshot'], flags: { gohma: true } }),
+            guide(),
+        );
         expect(r.text()).toContain('Every step the game tracks is done.');
+        expect(r.text()).not.toContain("Can't read your progress yet.");
+    });
+
+    it('MISSIONS-64: steps with no condition at all are not counted as unread', () => {
+        const plain: WalkthroughData = {
+            chapters: [
+                {
+                    id: 'c',
+                    title: 'C',
+                    steps: [
+                        { id: 'a', title: 'A', text: 't', done: { has: 'sword' } },
+                        { id: 'b', title: 'B', text: 't' },
+                    ],
+                },
+            ],
+        };
+        const s = state({ inventory: ['sword'] });
+        const r = render(
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={plain}
+                    state={s}
+                    ctx={{}}
+                    guide={guide()}
+                    shuffling="plain"
+                />,
+                scopeAt('found', { state: s }),
+            ),
+        );
+        expect(r.text()).not.toContain("Can't read your progress yet.");
     });
 });
 

@@ -13,7 +13,8 @@ Before writing code, decide how it will be tested. If a function is hard to test
 
 ## Where tests live
 
-- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`.
+- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`. Never both `x.test.ts` and
+  `x.test.tsx`: the pair fails lint.
 - Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
   folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
   folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
@@ -31,7 +32,8 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - **Catalogues**: the pack contract test (schema-valid, every condition references known ids).
 - **Parsers** (WAD, BSP, O2R, registry formats): golden inputs → expected outputs.
 - **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
-  test fail, restore it.
+  test fail, restore it. Put no `timeout` round a script that does this: killed midway, it leaves the
+  code broken (2026-12-27).
   Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
   holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
   looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
@@ -76,7 +78,8 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - A report becomes a criterion (or a corrected one), then a failing test, then the fix.
 - A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
-  a unit test. Prove a CSS check by appending the breakage to the built CSS for one run.
+  a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
+  in the file that check's page really loads (2026-12-27).
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
@@ -176,6 +179,12 @@ see if the code were wrong.
   row lost its picture of Bombchus, for the item is called "Bombchu" (2026-12-27).
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
+- **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
+  passes with nothing calling it (floor signs, 2026-12-27).
+- **A check that a page quotes the app leaves out words only a screen reader gets** (`.visually-hidden`): nobody
+  sees them on the screen being quoted (2026-12-27).
+- **A new kind of file in the web build has its content type and caching tested in the daemon**
+  (`http/static-files.ts`): an unlisted extension is served as `application/octet-stream` (2026-12-27).
 - **"Nothing is X unless Y" is a claim about order,** so its test watches the calls as they come, not what is
   left at the end. An installer unpacked a download before checking its signature, and every test passed
   because the folder was cleaned up after (#736, 2026-12-26).

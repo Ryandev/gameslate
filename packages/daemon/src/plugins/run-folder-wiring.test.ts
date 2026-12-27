@@ -10,7 +10,6 @@ import { RunningFolders } from '../game-folders/running-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { foundFolderPosts } from './found-folders.js';
-import { PluginSettings } from './settings.js';
 
 /* GAMEDIR-40..43 over the real parts: the consent desk the daemon makes (`daemonConsent`), the
  * plugin control and the record of folders. A hook that does nothing fails here. */
@@ -78,7 +77,6 @@ function rig(inputs: unknown[] = [main, rom]) {
             return job;
         }) as never,
         downloads: { fileFor: () => Promise.reject(new Error('no')) },
-        settings: new PluginSettings(cfg),
         blocks: new ReadingBlocks(cfg, () => {}),
         reading: () => ({ records: [], activeGame: null }),
         coreVersion: '2.0.0',

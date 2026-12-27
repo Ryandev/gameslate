@@ -171,6 +171,12 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             /* SETTINGS-119: forgetting an answer is changing settings */
             'POST /api/plugins/consent-forget': 'paired',
             'POST /api/plugins/block-folder': 'paired',
+            /* SETTINGS-278: the Permissions page's status and switches change what a plugin reads */
+            'GET /api/permissions': 'paired',
+            'POST /api/permissions/read': 'paired',
+            'POST /api/permissions/live': 'paired',
+            'POST /api/permissions/folder': 'paired',
+            'POST /api/permissions/remove': 'paired',
             'POST /api/jobs/start': 'paired',
             'POST /api/jobs/cancel': 'paired',
             'POST /api/plugins/files': 'paired',
