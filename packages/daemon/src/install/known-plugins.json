@@ -164,13 +164,13 @@
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.33",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.33/gamecube-0.8.33.zip",
-            "sha256": "003173171e03a3b8b89ea155cd4b487609255d03cfe9fca3c8e6e06ad264f542",
+            "version": "0.8.34",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.34/gamecube-0.8.34.zip",
+            "sha256": "937193e45e53dec53b9b1704882af05f5fedb9e956292edbc71dcbbadaf0d6d7",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
-                "version": "0.8.33",
+                "version": "0.8.34",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -198,7 +198,7 @@
                 "games": [
                     {
                         "id": "wind-waker",
-                        "mapsSince": "0.8.33",
+                        "mapsSince": "0.8.34",
                         "title": "The Legend of Zelda: The Wind Waker",
                         "aliases": [
                             "tww",
@@ -235,11 +235,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "19d669018794a2f85aae6a293a2da123f4155d885deaaa2754d372a0f5f948db"
+                    "sha256": "3e77b6612c6bd098d3174b448a93ed629f4fc8eda2a2abfc648a6c525868bcf3"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "cf146a6f2cf42b4f23134b29e430423e9e7462f6353533cced4e844c01b6a954"
+                    "sha256": "1818cbf73faabb515f8dd3ce7df0ca7a31fd3799bc5179cf9b05f5730ff0fbbf"
                 }
             }
         },
@@ -1728,13 +1728,13 @@
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.3.1",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.1/ps3-0.3.1.zip",
-            "sha256": "d931a362876c1f6eab38848025a0afc9a6ccc980eb8c2ba359bd126a08755939",
+            "version": "0.3.2",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.2/ps3-0.3.2.zip",
+            "sha256": "31eadbfb585104ccff2f033c177d19d70ed4cb5a5cc941046740330db8fe6461",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.3.1",
+                "version": "0.3.2",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "credits": [
@@ -1777,7 +1777,7 @@
                 "games": [
                     {
                         "id": "demons-souls",
-                        "mapsSince": "0.3.1",
+                        "mapsSince": "0.3.2",
                         "title": "Demon's Souls",
                         "aliases": [
                             "des"
@@ -1909,31 +1909,31 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "14d646e51170f783406cd9af6189ba0c45ebfc9cddff1b347020576c4167bddf"
+                    "sha256": "5b302f0faab94aee9e35975e459d46ace67ce50d8733e0c56f4aed61789b6707"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "2fcac64f46b523aa921883c44fc25614a7e6b616306a478ec3bd4ce93ab07566"
+                    "sha256": "f10d014d9386701899c23866c3abd7ebc382997eac93888e72ee6a36437e210c"
                 }
             }
         },
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.42",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.42/shipofharkinian-0.8.42.zip",
-            "sha256": "6f4af3f7fce674aca6b671cc664ccc621afaf42caa147dc0924a1bd36ef8bc67",
+            "version": "0.8.43",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.43/shipofharkinian-0.8.43.zip",
+            "sha256": "a81d86d87c7e5c230003e0f9c5d2257731a0d87fa64e6e5658c3d1bd29b18541",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.42",
+                "version": "0.8.43",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
-                        "mapsSince": "0.8.42",
+                        "mapsSince": "0.8.43",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -2001,7 +2001,7 @@
                     },
                     {
                         "id": "2ship2harkinian",
-                        "mapsSince": "0.8.42",
+                        "mapsSince": "0.8.43",
                         "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
                         "inputs": [
                             {
@@ -2128,7 +2128,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "4eb2197552df6f2f6ac57d43a04e6577ffd52ca6c6ede31af14c4444ec74c7e4"
+                    "sha256": "35bb0f6481f192c1e5b922ac3ab3e4dde177704a183dfd870518e53f79b42a67"
                 },
                 "wasm": [
                     {
@@ -2138,7 +2138,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "d6af9639b9e02fbd62269a6c2dffd883491002564091e51cfdf40729a65d1a2c"
+                    "sha256": "66009e522b9b4adf46b0a97cf6c3643dbb250a0ce00b2d24704bc1830a14fb76"
                 }
             }
         },

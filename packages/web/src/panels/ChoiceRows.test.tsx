@@ -1,0 +1,92 @@
+import { act, useState } from 'react';
+import { describe, expect, it } from 'vitest';
+import { render, spokenDescription } from '../testing/render.js';
+import { ChoiceRows, type ChoiceOption } from './ChoiceRows.js';
+
+const OPTIONS: readonly ChoiceOption<'a' | 'b' | 'c'>[] = [
+    { value: 'a', label: 'Alpha', help: 'The first.' },
+    { value: 'b', label: 'Beta', help: 'The second.' },
+    { value: 'c', label: 'Gamma' },
+];
+
+function Group(props: { start?: 'a' | 'b' | 'c' }) {
+    const [value, setValue] = useState(props.start ?? 'a');
+    return (
+        <ChoiceRows
+            legend="Pick one"
+            look="settings"
+            options={OPTIONS}
+            value={value}
+            onChange={setValue}
+        />
+    );
+}
+
+const checked = (root: HTMLElement) => root.querySelector<HTMLInputElement>('input:checked')?.value;
+const press = (root: HTMLElement, key: string, mods: KeyboardEventInit = {}) =>
+    act(() => {
+        root.querySelector('input:checked')?.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods }),
+        );
+    });
+
+describe('ChoiceRows', () => {
+    it('SETTINGS-356: a named group of real radio buttons, each described by its line', () => {
+        const r = render(<Group />);
+        const group = r.container.querySelector('fieldset');
+        expect(group?.querySelector('legend')?.textContent).toBe('Pick one');
+        const inputs = [...r.container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+        expect(inputs).toHaveLength(3);
+        expect(new Set(inputs.map(i => i.name)).size).toBe(1);
+        expect(spokenDescription(inputs[0] ?? r.container, r.container)).toBe('The first.');
+        expect(inputs[2]?.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('SETTINGS-356: the chosen row is marked by a tick and a class, not colour alone', () => {
+        const r = render(<Group start="b" />);
+        const marked = [...r.container.querySelectorAll('.choice-row')].map(row => [
+            row.classList.contains('is-chosen'),
+            row.querySelector('.choice-row-tick')?.textContent,
+        ]);
+        expect(marked).toEqual([
+            [false, ''],
+            [true, '✓'],
+            [false, ''],
+        ]);
+    });
+
+    it('SETTINGS-355: a tap anywhere on a row, its line included, picks it at once', () => {
+        const r = render(<Group />);
+        r.click(r.container.querySelectorAll<HTMLElement>('.choice-row-desc')[1]);
+        expect(checked(r.container)).toBe('b');
+    });
+
+    it("SETTINGS-356: an arrow with Alt, Cmd, Ctrl or Shift held (the browser's Back and the like) is left alone", () => {
+        const r = render(<Group />);
+        for (const mods of [
+            { altKey: true },
+            { metaKey: true },
+            { ctrlKey: true },
+            { shiftKey: true },
+        ]) {
+            press(r.container, 'ArrowDown', mods);
+            expect(checked(r.container)).toBe('a');
+        }
+    });
+
+    it('SETTINGS-356: the arrow keys move the choice, wrapping at the ends, and the focus follows', () => {
+        const r = render(<Group />);
+        press(r.container, 'ArrowDown');
+        expect(checked(r.container)).toBe('b');
+        press(r.container, 'ArrowRight');
+        expect(checked(r.container)).toBe('c');
+        press(r.container, 'ArrowDown');
+        expect(checked(r.container)).toBe('a');
+        press(r.container, 'ArrowUp');
+        expect(checked(r.container)).toBe('c');
+        press(r.container, 'ArrowLeft');
+        expect(checked(r.container)).toBe('b');
+        press(r.container, 'Enter');
+        expect(checked(r.container)).toBe('b');
+    });
+});

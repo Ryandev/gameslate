@@ -1,7 +1,7 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "sdkApi": 5,
     "minSdk": "0.49.0",
     "credits": [
@@ -44,7 +44,7 @@
     "games": [
         {
             "id": "demons-souls",
-            "mapsSince": "0.3.1",
+            "mapsSince": "0.3.2",
             "title": "Demon's Souls",
             "aliases": [
                 "des"
@@ -176,10 +176,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "14d646e51170f783406cd9af6189ba0c45ebfc9cddff1b347020576c4167bddf"
+        "sha256": "5b302f0faab94aee9e35975e459d46ace67ce50d8733e0c56f4aed61789b6707"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "2fcac64f46b523aa921883c44fc25614a7e6b616306a478ec3bd4ce93ab07566"
+        "sha256": "f10d014d9386701899c23866c3abd7ebc382997eac93888e72ee6a36437e210c"
     }
 }

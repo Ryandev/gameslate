@@ -1,7 +1,7 @@
 {
     "id": "gamecube",
     "name": "GameCube",
-    "version": "0.8.33",
+    "version": "0.8.34",
     "minSdk": "0.46.0",
     "sdkApi": 5,
     "credits": [
@@ -29,7 +29,7 @@
     "games": [
         {
             "id": "wind-waker",
-            "mapsSince": "0.8.33",
+            "mapsSince": "0.8.34",
             "title": "The Legend of Zelda: The Wind Waker",
             "aliases": [
                 "tww",
@@ -66,10 +66,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "19d669018794a2f85aae6a293a2da123f4155d885deaaa2754d372a0f5f948db"
+        "sha256": "3e77b6612c6bd098d3174b448a93ed629f4fc8eda2a2abfc648a6c525868bcf3"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "cf146a6f2cf42b4f23134b29e430423e9e7462f6353533cced4e844c01b6a954"
+        "sha256": "1818cbf73faabb515f8dd3ce7df0ca7a31fd3799bc5179cf9b05f5730ff0fbbf"
     }
 }
