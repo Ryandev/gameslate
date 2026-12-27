@@ -88,6 +88,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | Redirect targets | GitHub (a `Location` header) | followed only to `github.com/Ryandev/gameslate/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
 | `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
+| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`), never the updater |
 | The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
 | The zip and every file in it | the release job's build, which the manifest pins by sha256 | `update\next`, after every check |
@@ -166,7 +167,8 @@ From then on, only builds that the root key's chain signs are installed.
   statement. It never prints a private key, only public keys. `root-key` refuses when
   `deploy/update-keys/root.json` already names a key. _(spec review 2026-12-17, security 2)_
 - **UPDATES-02** Every signature covers a label for its kind with the file's exact bytes:
-  `gameslate-release-key-v1` for a statement and `gameslate-update-manifest-v1` for a manifest.
+  `gameslate-release-key-v1` for a statement, `gameslate-update-manifest-v1` for a manifest and
+  `gameslate-linux-manifest-v1` for the Linux install's own entry (LINUXINSTALL-20).
   So a manifest's signature never verifies as a statement's, nor the other way round. A
   signature file names its key by id (the first 16 hex digits of the sha256 of the raw public
   key). A signature by any other key is refused. The formatter never touches
@@ -224,6 +226,7 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-06** The release carries these, and the publish job fails when one is missing:
   - the zip and its `.sha256`;
   - `update-manifest.json` and `update-manifest.json.sig`;
+  - `linux-manifest.json` and `linux-manifest.json.sig` (LINUXINSTALL-20);
   - `release-key.json` and `release-key.json.sig`, the committed root-signed statement;
   - the Linux tarball, as before.
 - **UPDATES-28** The release workflow rehearses itself: a pull request to `main`, or a push to
