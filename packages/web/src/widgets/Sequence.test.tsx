@@ -32,6 +32,40 @@ describe('PADREF-44: the motion words are arrows', () => {
     });
 });
 
+describe('PADREF-97: the C buttons are named as such', () => {
+    const names = (words: string[]) =>
+        [...render(<Sequence steps={words} />).container.querySelectorAll('.oca-note')].map(n => [
+            n.getAttribute('aria-label'),
+            n.getAttribute('title'),
+        ]);
+
+    it('names c-up, c-down, c-left and c-right for a screen reader and the hover title', () => {
+        expect(names(['c-up', 'c-down', 'c-left', 'c-right'])).toEqual([
+            ['C-Up', 'C-Up'],
+            ['C-Down', 'C-Down'],
+            ['C-Left', 'C-Left'],
+            ['C-Right', 'C-Right'],
+        ]);
+    });
+
+    it('draws each as the arrow its direction turns, with no text', () => {
+        const turn = (w: string) =>
+            render(<Sequence steps={[w]} />).container.querySelector('svg')?.style.transform;
+        for (const d of ['up', 'down', 'left', 'right']) expect(turn(`c-${d}`), d).toBe(turn(d));
+        const r = render(<Sequence steps={['c-up']} />);
+        expect(r.container.textContent).toBe('');
+    });
+
+    it('PADREF-71: up, down, left and right keep their plain names', () => {
+        expect(names(['up', 'down', 'left', 'right']).map(n => n[0])).toEqual([
+            'Up',
+            'Down',
+            'Left',
+            'Right',
+        ]);
+    });
+});
+
 describe('PADREF-71: one set of arrows', () => {
     it('draws up, down, left and right as the same tailed arrow as the other six', () => {
         for (const word of ['up', 'down', 'left', 'right', 'forward', 'up-back']) {

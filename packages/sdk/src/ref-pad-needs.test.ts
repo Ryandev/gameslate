@@ -6,7 +6,7 @@ import {
     ReferenceEntrySchema,
     ReferenceSectionSchema,
 } from './guide.js';
-import { buttonSummary, padProblems, padUses } from './ref-pad.js';
+import { buttonSummary, padProblems, padUses, SEQUENCE_WORDS } from './ref-pad.js';
 
 const row = (label: string, extra: object = {}) => ({
     label,
@@ -92,6 +92,14 @@ describe('PADREF-37: a row has a sequence', () => {
             expect(parses(row('r', { sequence: [w] }))).toBe(true);
         for (const w of ['up-forward', 'up-back', 'down-back'])
             expect(parses(row('r', { sequence: [w] }))).toBe(true);
+    });
+    it('PADREF-97: takes the four C buttons, any case, but a held D-pad refuses them', () => {
+        for (const w of ['c-up', 'c-down', 'c-left', 'C-Right'])
+            expect(parses(row('r', { sequence: [w] })), w).toBe(true);
+        expect(SEQUENCE_WORDS).toEqual(
+            expect.arrayContaining(['c-up', 'c-down', 'c-left', 'c-right']),
+        );
+        expect(parses(row('r', { with: ['dpad'], withDirection: 'c-up' }))).toBe(false);
     });
     it('refuses another word, none, nine steps', () => {
         expect(parses(row('r', { sequence: ['sideways'] }))).toBe(false);

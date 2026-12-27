@@ -370,6 +370,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
     row), `also` (what isn't an item: "a shield in that hand"), `revealWhen` (not shown until
     learnt) and `sequence` (the motion before the press, written for facing right).
+  - A `sequence` step (a row's or an entry's, a song's included) may be `c-up`, `c-down`, `c-left`
+    or `c-right` for the N64's C buttons: drawn as the arrow, named "C-Up" and so on. `up` and the
+    rest are the D-pad, so an ocarina song written `up` reads as the D-pad. The sdk that adds
+    these (PADREF-97) is the plugin's `minSdk`: an older core prints `c-up` as words.
 - **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
   0.37.0 entry): name only sections that have something to show, in the order a player needs them.
   - **The same tabs, words and order in every manual:** Story, Characters, Controls, On screen, then
