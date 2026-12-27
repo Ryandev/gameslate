@@ -78,13 +78,14 @@ export const askedOf = (session: { attach: Attach; facts: Facts | null }, found:
 
 /** Gives the session's question its id: a random one, so one from before a restart names nothing
  * now, and a new one when what is asked changes (a plugin updated, a warning gone), so an answer
- * is only ever for what its screen showed (FIRSTRUN-16). */
-export function issueId(session: Session, found: Found | null): void {
-    if (found === null) return;
+ * is only ever for what its screen showed (FIRSTRUN-16). True when the id is a new one. */
+export function issueId(session: Session, found: Found | null): boolean {
+    if (found === null) return false;
     const asked = askedOf(session, found);
-    if (session.promptId !== null && session.asked === asked) return;
+    if (session.promptId !== null && session.asked === asked) return false;
     session.promptId = `p${crypto.randomUUID()}`;
     session.asked = asked;
+    return true;
 }
 
 export function firstPrompt(

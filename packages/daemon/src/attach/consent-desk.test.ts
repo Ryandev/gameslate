@@ -203,8 +203,11 @@ describe('the first-time prompt (SETTINGS-107)', () => {
         expect(s.got).toHaveLength(1);
         r.desk.answer(idOf(r), 'allow');
         expect(s.got.at(-1)?.prompts).toEqual([]);
+        /* a game being read is something to tell (FIRSTRUN-22): it is told again at a refresh */
+        expect(s.got.at(-1)?.reading).toHaveLength(1);
+        const told = s.got.length;
         r.desk.refresh();
-        expect(s.got).toHaveLength(2);
+        expect(s.got).toHaveLength(told + 1);
     });
 
     it('SETTINGS-107: a state with no program named before it is asked about, never read', () => {
@@ -854,7 +857,7 @@ describe('FIRSTRUN-16: a question’s id is its own, and moves when what it asks
         expect(idOf(after)).not.toBe(first);
     });
 
-    it('FIRSTRUN-16: the id stays while nothing it asks changes, and is a new one when the plugin, its version or a warning changes', () => {
+    it('FIRSTRUN-16: the id stays while nothing it asks changes, and is a new one when the plugin, its version or the program changes', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
         const first = idOf(r);
@@ -877,5 +880,44 @@ describe('FIRSTRUN-16: a question’s id is its own, and moves when what it asks
         };
         r.desk.refresh();
         expect(idOf(r)).not.toBe(second);
+    });
+});
+
+describe('FIRSTRUN-22: a game that is allowed and read is told to the screens, so they can say they wait for it', () => {
+    const named = {
+        game: { id: 'g', name: expect.any(String) },
+        plugin: { id: 'a', name: 'Plugin A' },
+    };
+    it('FIRSTRUN-22: not while it is asked about, named once Allow is answered', () => {
+        const r = rig([A()]);
+        const got = screen(true);
+        r.desk.open(got);
+        r.desk.attached(attach());
+        expect(r.desk.stateFor({ canChange: true }).reading).toEqual([]);
+        expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
+        expect(r.desk.stateFor({ canChange: true }).reading).toEqual([named]);
+        expect(got.got.at(-1)?.reading).toEqual([named]);
+    });
+
+    it.each(['never', 'not-now'] as const)('FIRSTRUN-22: not for %s', answer => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), answer);
+        expect(r.desk.stateFor({ canChange: true }).reading).toEqual([]);
+    });
+});
+
+describe('FIRSTRUN-16: a screen is told when only the question’s id changes', () => {
+    it('FIRSTRUN-16: the same program said again under another name or start asks anew, and every screen is sent the new id at once', () => {
+        const r = rig([A()]);
+        const got = screen(true);
+        r.desk.open(got);
+        r.desk.attached(attach());
+        const first = got.got.at(-1)?.prompts[0]?.promptId;
+        r.desk.attached(attach({ program: 'renamed.elf', started: 'found-running' }));
+        const last = got.got.at(-1)?.prompts[0];
+        expect(last?.promptId).toBeDefined();
+        expect(last?.promptId).not.toBe(first);
+        expect(last?.program.name).toBe('renamed.elf');
     });
 });

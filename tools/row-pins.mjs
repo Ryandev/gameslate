@@ -30,9 +30,14 @@ function measureRows() {
         const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
         return { left, right, top, bottom, width, height };
     };
+    const inset = row => {
+        const { borderLeftWidth, paddingLeft } = window.getComputedStyle(row);
+        return parseFloat(borderLeftWidth) + parseFloat(paddingLeft);
+    };
     return [...document.querySelectorAll('.goal-item')].map(row => {
         const button = row.querySelector('.guide-act');
         const where = row.querySelector('.guide-where');
+        const pic = row.querySelector('.step-pic');
         const act = button ?? where;
         /* the progress bar lies along the row's bottom edge, under everything */
         const bar = row.querySelector('.goal-prog-bar');
@@ -41,7 +46,9 @@ function measureRows() {
         return {
             row: box(row),
             floor: (bar ?? row).getBoundingClientRect()[bar ? 'top' : 'bottom'],
-            title: box(row.querySelector('.goal-item-main')),
+            /* where the row's words start: its picture's edge, and its detail's */
+            edge: row.getBoundingClientRect().left + inset(row),
+            pic: pic && box(pic),
             above: Math.max(...others.map(c => c.getBoundingClientRect().bottom)),
             act: act && box(act),
             words: where && where.textContent,
@@ -51,7 +58,7 @@ function measureRows() {
 }
 
 function rowProblems(m, i) {
-    const { act: b, row, title } = m;
+    const { act: b, row, edge, pic } = m;
     const isButton = i < BUTTONS;
     if (!b || isButton === (m.words !== null))
         return [`row ${i + 1} has no ${isButton ? 'button' : '"On the map in ..."'}`];
@@ -62,7 +69,8 @@ function rowProblems(m, i) {
     ];
     return [
         ...(isButton ? size : [[!m.words.startsWith('On the map in '), `says "${m.words}"`]]),
-        [Math.abs(b.left - title.left) > 1, `starts at ${b.left}px, the title at ${title.left}px`],
+        [Math.abs(b.left - edge) > 1, `starts at ${b.left}px, the row's words at ${edge}px`],
+        [!pic || b.top < pic.bottom, `is not under the row's picture`],
         [b.top < m.above - 1, `is beside or over the row's words, not under them`],
         [b.right > row.right || b.bottom > m.floor, `leaves its row, or lies on its bar`],
     ].flatMap(([bad, what]) =>

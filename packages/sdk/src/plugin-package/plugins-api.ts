@@ -283,6 +283,8 @@ export const PluginsResponseSchema = z.object({
     /** why no folder is offered for map builds to any plugin now (on Windows, until Windows has
      * said where the player's own files are: FILES-19), or null */
     foldersError: z.string().nullable(),
+    /** why every plugin switch reads off (plugins.json can't be used), or null (SETTINGS-177) */
+    switchesProblem: z.string().nullable(),
     /** what the player blocked that no loaded plugin offers now, so it can be allowed again; or
      * why the block file can't be used (SETTINGS-78, 79) */
     reading: z.array(ReadingEntrySchema),

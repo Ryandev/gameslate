@@ -1161,6 +1161,19 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-176** No answer is taken for 600 ms after a question appears, moves (another above it
   goes) or pushes the cards down: its buttons are off for that moment, so a tap meant for something
   that was there a moment ago can't answer. _(the lead's review of #741, an Allow under a finger)_
+- **SETTINGS-177** `plugins.json` (each plugin's Live and Maps switches) that is absent means every
+  switch is on (first run). One that can't be read, is empty or truncated, or doesn't parse reads
+  as every switch OFF: the daemon lets no plugin read a game or build a map, and no switch can be
+  changed (the change is refused with the reason, and the file is never overwritten) until the file
+  is fixed or removed. The cog's Plugins section says so in one sentence that names `plugins.json`
+  (the same for both faults); the log carries the difference and the parser's words, never the
+  file's contents. The daemon reads the file once for each pass over the
+  games (and at each other use), so a fix by hand takes effect there at once and a pass never sees
+  two versions of it. A launch wrapper already
+  running reads it once, as it starts: one that started with a damaged file reads nothing for that
+  whole session, one that started with a good file goes on if the file is damaged later, and a file
+  fixed while it runs is picked up the next time the game starts.
+  _(security review, the lead's decision, 2026-12-27; as SETTINGS-78)_
 - **SETTINGS-175** After **Not now** on the first-time question, the game keeps one line on every
   screen: "<game> is running, but not read. Start it again to be asked.", the game's name as text (the daemon
   sends it as `waiting`, ids and names only), with no link: the question comes again the next time
