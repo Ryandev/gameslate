@@ -5,6 +5,7 @@ import { packData, pin, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
+import { ReferencePanel } from '../panels/ReferencePanel.js';
 import { InventoryLayouts } from './InventoryLayouts.js';
 import { MissionList, TabTimelines } from './MissionList.js';
 
@@ -23,11 +24,15 @@ const opened = (routeTo: ReturnType<typeof mapGuide>['routeTo']) =>
     routeTo.mock.calls.map(([lm]) => lm.id);
 
 function missionRow(
-    flags: Record<string, boolean>,
+    flags: Record<string, boolean | undefined>,
     { pins = PINS, level = 'all' }: { pins?: RowPin[] | null; level?: SpoilerLevel } = {},
 ) {
     const { guide, routeTo } = mapGuide();
-    const s = state({ flags: { traded: false, lost: false, seen: false, ...flags } });
+    const all = Object.entries({ traded: false, lost: false, seen: false, ...flags });
+    /* undefined: the flag isn't read */
+    const s = state({
+        flags: Object.fromEntries(all.flatMap(([k, v]) => (v === undefined ? [] : [[k, v]]))),
+    });
     const { catalogue } = packData({
         missions: [
             {
@@ -69,11 +74,12 @@ describe('MISSIONS-55: Show on map on a mission', () => {
         expect(opened(r.routeTo)).toEqual([id]);
     });
 
-    it.each<[string, Record<string, boolean>]>([
+    it.each<[string, Record<string, boolean | undefined>]>([
         ['none holds', { has_letter: false, has_egg: false }],
         ['none is read', {}],
         ['the mission is done', { has_egg: true, traded: true }],
         ['the mission failed', { has_egg: true, lost: true }],
+        ["the mission's own state is not read", { has_egg: true, traded: undefined }],
     ])('is not there when %s', (_, flags) => {
         const r = missionRow(flags);
         expect(r.text()).toContain('Trade');
@@ -179,5 +185,64 @@ describe("ITEMS-91: Show on map on an item's card", () => {
         const one = card({}, { pinId: 'smith', locationId: 'town' });
         one.click(one.button('Show on map'));
         expect(opened(one.routeTo)).toEqual(['smith']);
+    });
+});
+
+describe('ITEMS-91: Show on map on a Ref entry, wherever Ref draws one', () => {
+    const first = (r: ReturnType<typeof render>, selector: string) =>
+        r.container.querySelector<HTMLElement>(selector) ?? undefined;
+    const open = (section: object, manual: object, tap: (r: ReturnType<typeof render>) => void) => {
+        const { guide, routeTo } = mapGuide();
+        guide.iconSrc = id => `/icons/${id}.png`;
+        const s = state({ flags: { has_letter: false, has_egg: true } });
+        const entry = { id: 'hook', title: 'Hook', summary: 'It pulls.', icon: 'pic', pins: PINS };
+        const r = render(
+            underSpoilers(
+                <ReferencePanel
+                    titleStrip={null}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={noop}
+                    pack={packData({
+                        reference: [
+                            {
+                                id: 'gear',
+                                title: 'Gear',
+                                entries: [entry],
+                                defaultOpen: true,
+                                ...section,
+                            },
+                        ],
+                        ...manual,
+                    })}
+                    packLoading={false}
+                    gameState={s}
+                    refOpen={{}}
+                    onToggleSection={noop}
+                    guide={guide}
+                    actorNotes={null}
+                    actorPictureSrc={() => null}
+                />,
+                scopeAt('all', { state: s }),
+            ),
+        );
+        tap(r);
+        r.click(r.button('Show on map'));
+        return opened(routeTo);
+    };
+
+    it.each<[string, object, object, (r: ReturnType<typeof render>) => void]>([
+        ['a list row', {}, {}, r => r.click(r.button(/Hook/))],
+        ['a slot', { slots: { columns: 2 } }, {}, r => r.click(first(r, '.mm-mask-slot'))],
+        [
+            "a manual page's tile",
+            {},
+            { manual: { sections: [{ id: 'g', title: 'Kit', kind: 'items', ref: 'gear' }] } },
+            r => {
+                r.click(r.button('Kit'));
+                r.click(first(r, '.ref-page .actor-tile-btn'));
+            },
+        ],
+    ])('%s opens the first pin that holds', (_, section, manual, tap) => {
+        expect(open(section, manual, tap)).toEqual(['cook']);
     });
 });

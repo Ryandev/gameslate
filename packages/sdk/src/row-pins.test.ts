@@ -29,9 +29,25 @@ describe('MISSIONS-55: the first pin whose condition holds', () => {
             { has_letter: false, has_egg: false },
             'farmer',
         ],
-        ['past one that reads unknown', { has_egg: true }, 'cook'],
+        ['a later one that is met, past one that reads unknown', { has_egg: true }, 'cook'],
     ])('%s', (_, flags, pinId) => {
         expect(findRowPin(TRADE, state(flags), {})?.pinId).toBe(pinId);
+    });
+
+    it.each<[string, Partial<GameState>]>([
+        ['the inventory is not read', {}],
+        ['only the letter is unread', { inventory: [], inventoryUnread: ['letter'] }],
+    ])('is none, not the one with no condition, when %s', (_, read) => {
+        const pins: RowPin[] = [
+            { when: { has: 'letter' }, pinId: 'guard', locationId: 'gate' },
+            { when: { has: 'egg' }, pinId: 'cook', locationId: 'inn' },
+            { pinId: 'farmer', locationId: 'farm' },
+        ];
+        expect(findRowPin(pins, { ...state({}), ...read }, {})).toBeNull();
+        /* a met one after it still wins, and all read as not held gives the last */
+        const egg = { ...state({}), inventory: ['egg'], inventoryUnread: ['letter'] };
+        expect(findRowPin(pins, egg, {})?.pinId).toBe('cook');
+        expect(findRowPin(pins, { ...state({}), inventory: [] }, {})?.pinId).toBe('farmer');
     });
 
     it('is none when no condition is met, unmet or unknown, and for a row with no pins', () => {
@@ -153,6 +169,13 @@ describe('MISSIONS-56: a timeline entry with pins', () => {
     it('takes the same list, and one without it is as it was', () => {
         expect(TimelineEntrySchema.parse(entry(TRADE)).pins).toEqual(TRADE);
         expect(TimelineEntrySchema.parse(entry())).toEqual(entry());
+    });
+
+    it('MISSIONS-57: refuses a pin after one with no condition, naming the entry', () => {
+        const parsed = TimelineEntrySchema.safeParse(entry([TRADE[2], TRADE[0]]));
+        expect(parsed.error?.issues.map(i => i.message)).toEqual([
+            expect.stringMatching(/timeline entry e: pins\[0\] has no when/),
+        ]);
     });
 
     it('bounds what a plugin may send: ids, a condition, the list', () => {

@@ -6,6 +6,7 @@ import {
     type Condition,
     type EvaluationContext,
 } from './condition.js';
+import type { KnownGoalPins } from './map/goal-pins.js';
 import { boundedId, STATE_LIMITS } from './state/state-limits.js';
 import type { GameState } from './types.js';
 
@@ -21,7 +22,7 @@ export const RowPinsSchema = z
     .array(
         z
             .object({
-                /** absent: always holds, so it ends the list */
+                /** absent: for when every one before it reads unmet, so it ends the list */
                 when: PackConditionSchema.optional(),
                 pinId: z.string().min(1),
                 locationId: z.string().min(1),
@@ -51,14 +52,23 @@ export const ViewRowPinsSchema = z
 
 export type RowPin = z.infer<typeof RowPinsSchema>[number];
 
-/** The pin to show now: the first whose `when` is met. One that reads unknown is passed over, since
- * a wrong place is worse than none. */
+/**
+ * The pin to show now: the first whose `when` is met. One with no `when` stands for "none of those
+ * before it", so it shows only when each of them reads unmet: with one unread it could be a wrong
+ * place, which is worse than none.
+ */
 export function findRowPin(
     pins: readonly RowPin[] | undefined,
     state: GameState,
     ctx: EvaluationContext,
 ): RowPin | null {
-    return pins?.find(p => !p.when || evaluate(p.when, state, ctx) === 'met') ?? null;
+    let allUnmet = true;
+    for (const pin of pins ?? []) {
+        const reads = pin.when && evaluate(pin.when, state, ctx);
+        if (reads === 'met' || (reads === undefined && allUnmet)) return pin;
+        if (reads === 'unknown') allUnmet = false;
+    }
+    return null;
 }
 
 /** A row's pins, each named for the pack check's messages. */
@@ -75,7 +85,7 @@ export const rowPinSites = (
         p.when ? [[`${where}.pins[${i}].when`, p.when]] : [],
     );
 
-/** A pin after one that always holds is never reached. */
+/** A pin after one with no `when` is never reached. */
 export function rowPinOrderProblems({ where, pins }: LabelledRowPins): string[] {
     const always = pins.findIndex(p => !p.when);
     return always >= 0 && always < pins.length - 1
@@ -83,19 +93,14 @@ export function rowPinOrderProblems({ where, pins }: LabelledRowPins): string[] 
         : [];
 }
 
-/** The pins a built map holds, per place. */
-export interface PlacePins {
-    locationId: string;
-    pinIds: readonly string[];
-}
-
 /**
  * One problem for each row pin that no map has. A map can be built on the player's PC, so the pack
- * check can't see its pins: a pack's own test passes the maps it builds (MISSIONS-57).
+ * check can't see its pins: a pack's own test passes the pins of the maps it builds, per place
+ * (MISSIONS-57).
  */
 export function rowPinProblems(
     rows: readonly LabelledRowPins[],
-    places: readonly PlacePins[],
+    places: readonly KnownGoalPins[],
 ): string[] {
     const known = new Map<string, Set<string>>();
     for (const { locationId, pinIds } of places)

@@ -497,7 +497,10 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 
 **A quest's row points at its next part** (`pins` on a mission, a timeline entry and a Ref or item
 guide entry; MISSIONS-55, ITEMS-91). List them furthest along first, each with the `when` it is for;
-only a `when` that reads met counts, so an unread flag gives no button rather than a wrong place. A
+only a `when` that reads met counts, and a last entry with no `when` shows only when all before it read
+unmet, so an unread flag gives no button rather than a wrong place. In a timeline a `when` over 1,000
+characters, or one holding a `{ ref }`, fails every view the pack sends, and an older core drops the
+pins without a word: let the pack's code pick the pin and send that one with no `when`. A
 person who moves by the clock gets one entry a window, and the entry's words say when. Test every
 state a trade can be in, not the list: which pin shows, and that it is on the map you build
 (`rowPinProblems(catalogueRowPins(catalogue), places)`). Until core #745 lands a route prints its

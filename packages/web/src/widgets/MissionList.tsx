@@ -36,7 +36,7 @@ export interface MissionListProps {
     ctx: EvaluationContext;
     hideDone: boolean;
     onAsk: AskGuide;
-    guide?: GuideContext | undefined;
+    guide: GuideContext;
     /** what a section's missions share, said once under its title (MISSIONS-20) */
     sections?: readonly MissionSection[];
 }
@@ -75,7 +75,7 @@ function MissionRow({
     state: GameState;
     ctx: EvaluationContext;
     onAsk: AskGuide;
-    guide?: GuideContext | undefined;
+    guide: GuideContext;
 }) {
     const status = getMissionStatus(mission, state, ctx);
     /* MISSIONS-40: listed steps are counted where the mission has no counter of its own */

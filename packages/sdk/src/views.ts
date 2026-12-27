@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { entryFactProblems } from './facts.js';
-import { ViewRowPinsSchema } from './row-pins.js';
+import { rowPinOrderProblems, ViewRowPinsSchema } from './row-pins.js';
 import { boundedId, boundedText, STATE_LIMITS } from './state/state-limits.js';
 
 /*
@@ -70,7 +70,11 @@ export const TimelineEntrySchema = z
         pins: ViewRowPinsSchema.optional(),
     })
     .superRefine((entry, ctx) => {
-        for (const message of entryFactProblems(`timeline entry ${entry.id}`, entry))
+        const where = `timeline entry ${entry.id}`;
+        for (const message of [
+            ...entryFactProblems(where, entry),
+            ...rowPinOrderProblems({ where, pins: entry.pins ?? [] }),
+        ])
             ctx.addIssue({ code: 'custom', message });
     });
 export type TimelineEntry = z.infer<typeof TimelineEntrySchema>;

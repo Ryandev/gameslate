@@ -14,7 +14,11 @@ const LAYOUTS = {
     phone: { width: 390, height: 844 },
     ipad: { width: 1180, height: 820 },
 };
-const ROWS = 4;
+/* the last row's pin is in a place with no map to open: words, not a button */
+const BUTTONS = 4;
+const ROWS = BUTTONS + 1;
+/* the page has fewer stops than this for the Tab key */
+const MAX_TABS = 40;
 /* the guide's button: 32 px high, on one line */
 const HEIGHT_PX = [32, 40];
 const MAX_WIDTH_PX = 160;
@@ -28,51 +32,62 @@ function measureRows() {
     };
     return [...document.querySelectorAll('.goal-item')].map(row => {
         const button = row.querySelector('.guide-act');
+        const where = row.querySelector('.guide-where');
+        const act = button ?? where;
         /* the progress bar lies along the row's bottom edge, under everything */
         const bar = row.querySelector('.goal-prog-bar');
-        const others = [...row.children].filter(c => c !== bar && !c.contains(button));
+        const others = [...row.children].filter(c => c !== bar && !c.contains(act));
         const area = button && window.getComputedStyle(button, '::after');
         return {
             row: box(row),
             floor: (bar ?? row).getBoundingClientRect()[bar ? 'top' : 'bottom'],
             title: box(row.querySelector('.goal-item-main')),
             above: Math.max(...others.map(c => c.getBoundingClientRect().bottom)),
-            button: button && box(button),
+            act: act && box(act),
+            words: where && where.textContent,
             touch: area && Math.min(parseFloat(area.width), parseFloat(area.height)),
         };
     });
 }
 
 function rowProblems(m, i) {
-    const { button: b, row, title } = m;
-    if (!b) return [`row ${i + 1} has no button`];
-    return [
+    const { act: b, row, title } = m;
+    const isButton = i < BUTTONS;
+    if (!b || isButton === (m.words !== null))
+        return [`row ${i + 1} has no ${isButton ? 'button' : '"On the map in ..."'}`];
+    const size = [
         [b.height < HEIGHT_PX[0] || b.height > HEIGHT_PX[1], `is ${b.height}px high`],
         [b.width > MAX_WIDTH_PX, `is ${b.width}px wide`],
         [!(m.touch >= TOUCH_PX), `has a touch area of ${m.touch}px`],
+    ];
+    return [
+        ...(isButton ? size : [[!m.words.startsWith('On the map in '), `says "${m.words}"`]]),
         [Math.abs(b.left - title.left) > 1, `starts at ${b.left}px, the title at ${title.left}px`],
         [b.top < m.above - 1, `is beside or over the row's words, not under them`],
         [b.right > row.right || b.bottom > m.floor, `leaves its row, or lies on its bar`],
-    ].flatMap(([bad, what]) => (bad ? [`row ${i + 1}'s button ${what}`] : []));
+    ].flatMap(([bad, what]) =>
+        bad ? [`row ${i + 1}'s ${isButton ? 'button' : 'words'} ${what}`] : [],
+    );
 }
 
-/* the Tab key reaches each row's button, and Enter presses it */
+/* the Tab key, pressed for real, reaches each row's button in turn, and Enter presses it */
 async function keyProblems(page) {
     await page.evaluate(() => window.mountRows());
-    const buttons = page.locator('.goal-item .guide-act');
-    for (let i = 0; i < (await buttons.count()); i++) {
-        await buttons.nth(i).focus();
+    const reached = new Set();
+    for (let i = 0; i < MAX_TABS && reached.size < BUTTONS; i++) {
+        await page.keyboard.press('Tab');
+        const at = await page.evaluate(() =>
+            [...document.querySelectorAll('.goal-item .guide-act')].indexOf(document.activeElement),
+        );
+        if (at < 0 || reached.has(at)) continue;
+        reached.add(at);
         await page.keyboard.press('Enter');
     }
-    const pressed = await page.evaluate(() => ({
-        opened: window.opened.length,
-        reachable: [...document.querySelectorAll('.goal-item .guide-act')].every(
-            b => b.tabIndex === 0,
-        ),
-    }));
-    return pressed.opened === ROWS && pressed.reachable
+    const opened = await page.evaluate(() => window.opened.length);
+    const order = [...reached].join();
+    return order === '0,1,2,3' && opened === BUTTONS
         ? []
-        : [`Enter opened ${pressed.opened} pins of ${ROWS}`];
+        : [`Tab reached buttons ${order || 'none'}, and Enter opened ${opened} pins of ${BUTTONS}`];
 }
 
 /** What is wrong in `browser` (launched here, or the demo's own), a line each. */

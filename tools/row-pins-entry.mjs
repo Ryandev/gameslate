@@ -23,6 +23,7 @@ const steps = [{ id: 'a', label: 'Take the letter', done: { flag: 'a' } }, { id:
 const missions = [
     { id: 'plain', title: 'The ferry', group: 'side', done: { flag: 'x' }, pins },
     { id: 'full', title: 'The trade of the long road round the lake', group: 'side', done: { flag: 'x' }, where: LONG, needsText: LONG, detail: LONG, steps, pins, ask: 'How?' },
+    { id: 'far', title: 'The miller', group: 'side', done: { flag: 'x' }, where: LONG, pins: [{ pinId: 'miller', locationId: 'mill' }] },
 ];
 const entry = { title: 'The ferryman and the miller of the lake', when: 'Second day, 14:00 to 16:00', status: 'now', pins, ask: 'How?' };
 const timeline = { id: 't', title: 'Notebook', entries: [{ ...entry, id: 'plain' }, { ...entry, id: 'full', where: LONG, reward: LONG, detail: LONG }] };
@@ -31,7 +32,7 @@ window.mountRows = () => {
     window.opened = [];
     document.body.innerHTML = '<div id="host"></div>';
     const s = state({ flags: { x: false, a: true, b: false } });
-    const guide = stubGuide({ pinHere: id => pin(id), routeTo: lm => window.opened.push(lm.id) });
+    const guide = stubGuide({ pinHere: id => (id === 'miller' ? null : pin(id)), locationName: () => 'The Old Mill by the Long Lake', routeTo: lm => window.opened.push(lm.id) });
     flushSync(() => createRoot(document.getElementById('host')).render(
         <section className="standalone-panel inv-panel missions-panel"><div className="p-body">
             {underSpoilers(<>

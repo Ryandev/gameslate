@@ -349,8 +349,8 @@
   its map action beside the arrow. An `opens` naming a list that isn't loaded, from a pack or an
   extractor's file, leaves a plain row. _(#619, review)_
 - **ITEMS-91** An item guide or Ref entry may carry `pins`, the list a mission's row takes
-  (MISSIONS-55), in place of its one `pinId`: its "Show on map" opens the first whose `when` holds,
-  so a thing had in two places can point at the one still there. None holds: no button. The item
+  (MISSIONS-55), in place of its one `pinId`: its "Show on map" opens the first whose `when` holds
+  (one with no `when` only when every one before it reads unmet, as there), so a thing had in two places can point at the one still there. None holds: no button. The item
   being held doesn't take the button away, since another may be left to find; the pack's `when` says.
   An entry giving both `pins` and `pinId` or `locationId` is refused, and one with `pinId` alone is
   drawn as before. _(#744 item 4)_
