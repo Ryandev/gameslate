@@ -41,6 +41,14 @@ const FIRE = [
     [210, 345],
 ] as const;
 
+/* every square of this size over a dot, a pixel apart */
+const squaresOver = (d: Box, size: number): Box[] => {
+    const shifts = Array.from({ length: size - d.width + 1 }, (_, k) => k);
+    return shifts.flatMap(dx =>
+        shifts.map(dy => ({ left: d.left - dx, top: d.top - dy, width: size, height: size })),
+    );
+};
+
 /* every pair (i, j), i not j, of the placed tags that fails `bad` */
 const pairs = (placed: readonly TagPlace[], bad: (a: TagPlace, b: TagPlace) => boolean) =>
     placed.flatMap((a, i) =>
@@ -75,9 +83,39 @@ describe('layoutTags', () => {
 
     it('MAP-369: a neighbour that stops it takes a mark its square, never an overlap', () => {
         const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
-        const placed = layoutTags([tag(100, 100), tag(112, 100)], wall, bounds);
+        const placed = layoutTags([tag(88, 100), tag(100, 100), tag(112, 100)], wall, bounds);
         expect(pairs(placed, (a, b) => overlaps(a.tap, b.tap))).toEqual([]);
         expect(Math.min(...placed.map(p => p.tap.width))).toBeLessThan(MARK_TAP);
+    });
+
+    it('MAP-491: two marks side by side each have 24 px, off the middle, over their own dots', () => {
+        const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
+        const placed = layoutTags([tag(100, 100), tag(112, 100)], wall, bounds);
+        expect(placed.map(p => [p.form, p.tap.width, p.tap.height])).toEqual([
+            ['mark', MARK_TAP, MARK_TAP],
+            ['mark', MARK_TAP, MARK_TAP],
+        ]);
+        expect(pairs(placed, (a, b) => overlaps(a.tap, b.tap))).toEqual([]);
+        expect(placed.filter(p => !hits(p.tap, centre(p.anchor)))).toEqual([]);
+    });
+
+    it('MAP-491: two ways at one spot, one with its words: both have 24 px', () => {
+        const [words, mark] = layoutTags(
+            [tag(100, 100), tag(100, 100)],
+            [{ left: 0, top: 0, width: 97, height: 600 }],
+            { left: 0, top: 80, width: 175, height: 40 },
+        );
+        expect([words?.form, mark?.form]).toEqual(['full', 'mark']);
+        expect(mark?.tap.width).toBe(MARK_TAP);
+        expect(words?.tap.height).toBeGreaterThanOrEqual(MARK_TAP);
+        expect(overlaps(words!.tap, mark!.tap)).toBe(false);
+    });
+
+    it('MAP-491: with room on either side, the square lies away from a count over the mark', () => {
+        const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
+        const count = { left: 104, top: 88, width: 24, height: 24 };
+        const [p] = layoutTags([tag(100, 100)], wall, bounds, [count]);
+        expect(p?.tap).toEqual({ left: 80, top: 88, width: MARK_TAP, height: MARK_TAP });
     });
 
     it('MAP-369: no two tap areas overlap and each sign centre is its own, on a crowded floor', () => {
@@ -93,7 +131,7 @@ describe('layoutTags', () => {
         expect(pairs(placed, (a, b) => hits(b.tap, own(a)))).toEqual([]);
     });
 
-    it('MAP-369: on that floor every tap square is 24 px unless a neighbour stops it, and most signs keep words', () => {
+    it('MAP-369, MAP-491: on that floor a tap square under 24 px has no 24 px free over its dot, and most signs keep words', () => {
         const placed = layoutTags(
             FIRE.map(([x, y]) => tag(x, y)),
             [],
@@ -103,11 +141,9 @@ describe('layoutTags', () => {
         const unstopped = marks.filter(
             m =>
                 m.tap.width < MARK_TAP &&
-                !placed.some(
-                    o =>
-                        o !== m &&
-                        (overlaps(grown(m.anchor, 8), o.tap) ||
-                            overlaps(grown(m.anchor, 8), o.anchor)),
+                squaresOver(m.anchor, MARK_TAP).some(
+                    s =>
+                        !placed.some(o => o !== m && (overlaps(s, o.tap) || overlaps(s, o.anchor))),
                 ),
         );
         expect(unstopped).toEqual([]);

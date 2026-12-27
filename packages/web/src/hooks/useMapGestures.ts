@@ -8,6 +8,7 @@ import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 import {
     MAX_ZOOM,
     MIN_ZOOM,
+    PAN_MIN_ZOOM,
     onDoubleClick,
     onWheel,
     onZoomKey,
@@ -134,7 +135,7 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
         g.startTouchY = only.clientY;
         g.lastX = g.startTouchX;
         g.lastY = g.startTouchY;
-        g.dragActive = env.camRef.current.zoom > 1.02;
+        g.dragActive = env.camRef.current.zoom > PAN_MIN_ZOOM;
         clearLongPress(ctx);
         g.longPressTimer = window.setTimeout(() => {
             g.longPressTimer = null;
@@ -271,7 +272,7 @@ function onTouchMove(ctx: GestureCtx, e: TouchEvent): void {
     const c = env.camRef.current;
     if (
         e.touches.length === 1 &&
-        (g.dragActive || c.zoom > 1.02 || env.angles3dRef.current.pitchDeg < 89)
+        (g.dragActive || c.zoom > PAN_MIN_ZOOM || env.angles3dRef.current.pitchDeg < 89)
     ) {
         onDragMove(ctx, e);
     }
@@ -333,7 +334,7 @@ function onTouchEnd(ctx: GestureCtx, e: TouchEvent): void {
         g.pinchDist = 0;
         g.lastX = remaining.clientX;
         g.lastY = remaining.clientY;
-        g.dragActive = ctx.env().camRef.current.zoom > 1.02;
+        g.dragActive = ctx.env().camRef.current.zoom > PAN_MIN_ZOOM;
     }
 }
 

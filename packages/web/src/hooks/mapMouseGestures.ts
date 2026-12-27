@@ -1,3 +1,4 @@
+import { PAN_MIN_ZOOM } from './mapZoomGestures.js';
 import type { GestureCtx } from './useMapGestures.js';
 import {
     CONTROL_SELECTOR,
@@ -24,7 +25,7 @@ export function onMouseDown(ctx: GestureCtx, e: MouseEvent): void {
         g.lastY = e.clientY;
         return;
     }
-    if (e.button !== 0 || env.camRef.current.zoom <= 1.02) return;
+    if (e.button !== 0 || env.camRef.current.zoom <= PAN_MIN_ZOOM) return;
     g.mouseDown = true;
     g.mouseMoved = false;
     g.mouseOnMarker = onMarker;

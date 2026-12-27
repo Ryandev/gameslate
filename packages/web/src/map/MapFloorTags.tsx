@@ -1,6 +1,6 @@
 import type { MapLayer } from '@gameslate/sdk';
-import { IconLock } from '../icons.js';
-import { arrowOf, floorExitLabel, type FloorExit } from '../nav/floorExits.js';
+import { IconFloorDrop, IconFloorLevel, IconLock, IconStairs } from '../icons.js';
+import { floorExitLabel, type FloorExit } from '../nav/floorExits.js';
 import type { FloorChange, RoutePoint } from '../nav/navMap.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
@@ -42,12 +42,26 @@ const isLit = (lit: LitEnd | null, to: string, at: RoutePoint, members?: readonl
 const nameOf = (layers: readonly MapLayer[], id: string) =>
     layers.find(l => l.id === id)?.name ?? id;
 
+/* What the round mark shows where the words do not fit (MAP-369, MAP-490): steps going up or down,
+ * for an arrow alone reads as north or south on a map seen from above. */
+function MarkIcon({ direction }: { direction: FloorExit['direction'] }) {
+    switch (direction) {
+        case 'up':
+        case 'down':
+            return <IconStairs to={direction} />;
+        case 'drop':
+            return <IconFloorDrop />;
+        case 'level':
+            return <IconFloorLevel />;
+    }
+}
+
 function TagButton({
     at,
     view,
     className,
     label,
-    arrow,
+    direction,
     lit,
     onTap,
     children,
@@ -56,8 +70,8 @@ function TagButton({
     view: MapView3D;
     className: string;
     label?: string;
-    /** what the round mark shows where the words do not fit (MAP-369): the way's arrow */
-    arrow: string;
+    /** which way it goes, for the round mark */
+    direction: FloorExit['direction'];
     lit: boolean;
     onTap: () => void;
     children: React.ReactNode;
@@ -68,7 +82,7 @@ function TagButton({
             type="button"
             className={`map-floor-anchor ${className}${lit ? ' is-lit' : ''}`}
             aria-label={label}
-            data-arrow={arrow || '⇄'}
+            data-direction={direction}
             style={{
                 left: `${((uv.u / view.vbW) * 100).toFixed(2)}%`,
                 top: `${((uv.v / view.vbH) * 100).toFixed(2)}%`,
@@ -79,6 +93,9 @@ function TagButton({
             }}
         >
             <span className="trail-dot" aria-hidden="true" />
+            <span className="map-floor-mark" aria-hidden="true">
+                <MarkIcon direction={direction} />
+            </span>
             <span className="trail-tag map-floor-label">{children}</span>
         </button>
     );
@@ -112,7 +129,7 @@ export function FloorExitTags({
                         view={view}
                         className="map-floor-exit"
                         label={spoken}
-                        arrow={arrow}
+                        direction={e.direction}
                         lit={isLit(lit, e.to, e.at, e.members)}
                         onTap={() => onShowFloor({ floor: e.to, focus: e.arrive })}
                     >
@@ -164,7 +181,7 @@ export function FloorChangeTags({
             return [
                 {
                     key: `out-${i}`,
-                    arrow: arrowOf(c.direction),
+                    direction: c.direction,
                     at: c.at,
                     to: { floor: c.to, focus: c.arrive },
                     label: floorChangeLabel(c, nameOf(layers, c.to)),
@@ -174,7 +191,7 @@ export function FloorChangeTags({
             return [
                 {
                     key: `in-${i}`,
-                    arrow: '',
+                    direction: 'level' as const,
                     at: c.arrive,
                     to: { floor: c.from, focus: c.at },
                     label: `From ${nameOf(layers, c.from)}`,
@@ -191,7 +208,7 @@ export function FloorChangeTags({
                     view={view}
                     className="map-floor-tag"
                     label={t.label}
-                    arrow={t.arrow}
+                    direction={t.direction}
                     lit={isLit(lit, t.to.floor, t.at)}
                     onTap={() => onShowFloor(t.to)}
                 >

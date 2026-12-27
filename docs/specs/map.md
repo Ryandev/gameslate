@@ -978,7 +978,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   screen (or within 24 px of its edge): then it is centred on it, at the zoom it had. While
   following the player nothing moves. Otherwise (floors that don't fade, tilted or turned) the
   camera is centred on where the way comes out as near the middle as the map's edges allow (the
-  camera never pans past the map, so that point is always in view, though at an edge not exactly
+  camera never pans past the map but for the top bar's room, MAP-492, so that point is always in view, though at an edge not exactly
   centred), at least as zoomed in as a tap on the route banner. MAP-13's tags do the same, centred
   on where the route arrives, or for "From <floor>" on the way's own place. _(#596; MAP-13 showed the floor but didn't centre)_
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
@@ -1029,11 +1029,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   in order, each taking the first form and spot that is free. First its words (MAP-352, "To 4F"):
   its label to the right of its dot, then left, below, above. Then the same arrow and floor name
   without the "To" ("↑ 4F": the same words shortened, the arrow MAP-351 gives, never other words),
-  on those sides. Where neither fits, the arrow alone in a small round mark on the way (a way with
-  no arrow shows "⇄"), never a bare dot. The labels clear the pins, place names and the player
+  on those sides. Where neither fits, a small round mark on the way with a picture of which way it
+  goes (MAP-490), never a bare dot. The labels clear the pins, place names and the player
   (MAP-353), and a label never sits away from its dot. A sign's tap area grows a pixel at a time, in
-  turn, as far as the other signs' dots and tap areas leave room: a mark's is a square of 24 px
-  unless a neighbour's box stops it, and then as large as it leaves, down to its own dot; the
+  turn, as far as the other signs' dots and tap areas leave room (a mark's: MAP-491); the
   sign's accessible name always names the floor. Two ways to the same floor that need the same
   thing stay one (MAP-313). Zoomed in, the words come back as there is room. _(#629, #603's review:
   on Fire Temple's phone map 2 of 10 tags opened the wrong floor; #638's review: 14 of 32 signs
@@ -1043,6 +1042,28 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   a count. Where a mark and the player's arrow overlap, a tap goes to the mark (the arrow takes
   none); where a mark and a count overlap, the count takes the tap, as it does anywhere else.
   _(#651, #638's review: on a phone a mark hid part of Link's arrow and half of a "4")_
+- **MAP-490** A floor sign's round mark (MAP-369) shows steps: climbing to the right with an arrow up
+  for a way up, going down to the right with an arrow down for a way down. A drop shows an arrow
+  down to a line, a level way arrows both ways. It has no words or numbers; the signs with room for
+  words keep their arrow (MAP-352). _(#651: on a phone most signs are marks, and an arrow alone on a
+  map seen from above reads as "go north" or "go south")_
+- **MAP-491** A round mark's tap area is a square of 24 px wherever one fits over its dot, clear of
+  the other signs' tap areas and dots: in the middle if it can be, else off it, away from the
+  neighbour. Of the squares that fit it takes the one least under a group's count (which takes the
+  tap there, MAP-375). Where none of 24 px fits it is the largest that does, grown in turn with the
+  others, down to its own dot. Where two ways lie at one spot and one has its words, their shared
+  dot doesn't stop the mark. A worded sign (22 px high) gets 2 px round it before the marks grow,
+  where its neighbours leave them. _(#651: 12 of 21 marks
+  on Fire Temple's phone map were under 24 px, two of them 8 px)_
+- **MAP-492** No floor sign is out of reach under the floor buttons. Only the buttons take a tap in
+  the top bar's left column, so a sign the map shows beside them is tapped where it is. Zoomed in,
+  the map can be pulled down until its top edge is 12 px clear of the whole top bar, whatever rows
+  that holds; its other edges stay at the screen's, and at the opening zoom the whole map sits where
+  it did. _(#651: on Forest Temple, one zoom step in on an iPad, 7 signs took no tap: the column's
+  empty part lay over them)_
+- **MAP-493** The far end of the way just taken lights (MAP-451) as a round mark too: its edge and a
+  ring round it are the theme's accent and its fill the tint. _(#651: a mark's dot is not drawn, so
+  on a phone most far ends never lit)_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with

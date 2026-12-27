@@ -14,7 +14,7 @@ const zOf = (selector: string): number => {
 };
 
 describe('a floor sign over the Map (MAP-375)', () => {
-    const MARK = ".map-floor-anchor[data-label-side='mark']::before";
+    const MARK = ".map-floor-anchor[data-label-side='mark'] .map-floor-mark";
     const MARK_TAP = ".map-floor-anchor[data-label-side='mark'] .map-floor-label";
 
     it("MAP-375: a mark is drawn under the player's arrow and the counts", () => {

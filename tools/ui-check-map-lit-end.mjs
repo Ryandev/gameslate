@@ -71,6 +71,9 @@ function read() {
             edge: style(a.querySelector('.map-floor-label')).borderTopColor,
             fill: style(a.querySelector('.map-floor-label')).backgroundColor,
             ring: style(a.querySelector('.trail-dot')).boxShadow,
+            /* drawn in place of the words where they do not fit (MAP-493) */
+            markEdge: style(a.querySelector('.map-floor-mark')).borderTopColor,
+            markRing: style(a.querySelector('.map-floor-mark')).boxShadow,
         })),
     };
 }
@@ -90,6 +93,10 @@ function judge(at, m, litIndex, failures) {
             `tag ${i}'s fill is ${t.fill}, ${on ? 'not' : 'and not as usual, but'} the tint of the theme's gold ${m.tint}`,
         );
         need(t.ring.includes(m.gold) === on, `tag ${i}'s dot ring is ${t.ring}`);
+        need(
+            (t.markEdge === m.gold) === on && t.markRing.includes(m.gold) === on,
+            `MAP-493: tag ${i}'s round mark has the edge ${t.markEdge} and the ring ${t.markRing}`,
+        );
     });
 }
 
@@ -109,6 +116,11 @@ async function main() {
             );
             await page.addScriptTag({ content: live });
             await page.evaluate(() => window.mount());
+            /* the label pass isn't run here: both tags as it leaves one with no room for words */
+            await page.evaluate(() => {
+                for (const a of document.querySelectorAll('.map-floor-anchor'))
+                    a.dataset.labelSide = 'mark';
+            });
             const at = reduce ? 'reduced motion' : 'motion';
             await page.evaluate(`window.__read = ${read.toString()}`);
             judge(`${at}, nothing lit`, await page.evaluate(() => window.__read()), -1, failures);

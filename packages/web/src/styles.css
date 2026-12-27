@@ -659,6 +659,16 @@ select {
     pointer-events: auto;
 }
 
+/* MAP-492: the floors' column is as wide as the room beside the tools: only its buttons take a tap,
+ * so what the map shows beside them can be tapped */
+.map-bar-top > .map-floors-and-place {
+    pointer-events: none;
+}
+
+.map-floors > .seg-floors:not(.floor-measure) {
+    pointer-events: auto;
+}
+
 .seg-floors {
     display: inline-flex;
     flex-wrap: wrap;
@@ -865,16 +875,17 @@ select {
     display: none;
 }
 
-/* MAP-369: no room for either: the arrow alone in a small round mark on the way. The label is the
+/* MAP-369, MAP-490: no room for either: the steps alone in a small round mark on the way. The label is the
  * tap square, as large as the neighbours leave (up to 24 px), and drawn as nothing */
 .map-floor-anchor[data-label-side='mark'] .map-floor-label {
     /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
      * it never takes */
     z-index: 4;
-    left: 50%;
-    top: 50%;
+    /* over the dot, off its middle where a neighbour stands close (MAP-491) */
+    left: var(--tag-tap-x, -8px);
+    top: var(--tag-tap-y, -8px);
     margin: 0;
-    transform: translate(-50%, -50%);
+    transform: none;
     width: var(--tag-tap, 24px);
     height: var(--tag-tap, 24px);
     box-sizing: border-box;
@@ -889,15 +900,18 @@ select {
     display: none;
 }
 
-.map-floor-anchor[data-label-side='mark']::before {
-    content: attr(data-arrow);
+.map-floor-mark {
+    display: none;
+}
+
+.map-floor-anchor[data-label-side='mark'] .map-floor-mark {
     position: absolute;
     left: 50%;
     top: 50%;
     z-index: 4;
-    width: 18px;
-    height: 18px;
-    margin: -9px 0 0 -9px;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -907,9 +921,6 @@ select {
     border: 1px solid var(--border-strong);
     box-shadow: var(--elev-shadow);
     color: var(--ink);
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1;
     pointer-events: none;
 }
 
@@ -939,6 +950,15 @@ select {
 }
 
 .map-floor-anchor.is-lit .trail-dot {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
+/* MAP-493: and where there was no room for words, the mark, with the same ring round it */
+.map-floor-anchor.is-lit .map-floor-mark {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 35%, var(--surface));
     box-shadow:
         0 0 0 2px var(--surface),
         0 0 0 5px var(--accent);

@@ -310,7 +310,8 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
         const shortWidth = to ? width - boxOf(to).width : undefined;
         return [{ anchor: boxOf(el), width, height, ...(shortWidth ? { shortWidth } : {}), el }];
     });
-    const placed = layoutTags(tags, obstacles, boxOf(viewport));
+    const counts = [...viewport.querySelectorAll('.map-cluster')].filter(isShown).map(boxOf);
+    const placed = layoutTags(tags, obstacles, boxOf(viewport), counts);
     placed.forEach((p, i) => {
         const el = tags[i]?.el;
         guard(el, 'a placed tag without its element');
@@ -327,6 +328,9 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
         ];
         el.style.setProperty('--tag-inset', `-${t}px -${r}px -${b}px -${l}px`);
         el.style.setProperty('--tag-tap', `${p.tap.width}px`);
+        /* a mark's square may stand off its dot's middle (MAP-491) */
+        el.style.setProperty('--tag-tap-x', `${p.tap.left - p.anchor.left}px`);
+        el.style.setProperty('--tag-tap-y', `${p.tap.top - p.anchor.top}px`);
     });
     return [...tags.map(t => t.anchor), ...placed.map(p => p.label)];
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { MAX_ZOOM, MIN_ZOOM } from './mapZoomGestures.js';
+import { MAX_ZOOM, MIN_ZOOM, PAN_MIN_ZOOM } from './mapZoomGestures.js';
 import type { Camera } from './useMapGestures.js';
 
 /*
@@ -15,6 +15,8 @@ export interface StageGeometry {
     stH: number;
     vpW: number;
     vpH: number;
+    /** how far down the stage the Map's top bar reaches: a zoomed map scrolls clear of it (MAP-492) */
+    barH: number;
 }
 
 export interface HudState {
@@ -27,7 +29,16 @@ const FOLLOW_ZOOM = 2.15;
 const FOLLOW_MIN_ZOOM = 1.8;
 const RESIZE_SETTLE_MS = 120;
 
-/** Keeps the zoomed map covering the stage; a map smaller than the stage is centred instead. */
+/* Room under the top bar for half a floor sign's tap square, for one at the map's very edge. */
+const BAR_CLEAR_PX = 12;
+
+/* How far down a zoomed map's top edge may be pulled: clear of the top bar. A map shorter than the
+ * stage whose edge is clear of it already stays in the middle. */
+const lowestTop = (geom: StageGeometry, zoom: number, middle: number): number =>
+    zoom > PAN_MIN_ZOOM && geom.barH > 0 ? Math.max(middle, geom.barH + BAR_CLEAR_PX) : middle;
+
+/** Keeps the zoomed map covering the stage, but for the top bar's room, which its top edge may be
+ * pulled clear of (MAP-492); a map smaller than the stage is centred instead. */
 export function clampPanTo(
     geom: StageGeometry,
     zoom: number,
@@ -36,15 +47,15 @@ export function clampPanTo(
 ): { panX: number; panY: number } {
     const scaledW = geom.vpW * zoom;
     const scaledH = geom.vpH * zoom;
+    const middle = Math.max(0, (geom.stH - scaledH) * 0.5);
+    /* the highest its top edge goes: its foot at the stage's, or the middle for a shorter map */
+    const highest = Math.min(middle, geom.stH - scaledH);
     return {
         panX:
             scaledW <= geom.stW + 0.5
                 ? (geom.stW - scaledW) * 0.5
                 : Math.max(geom.stW - scaledW, Math.min(0, panX)),
-        panY:
-            scaledH <= geom.stH + 0.5
-                ? (geom.stH - scaledH) * 0.5
-                : Math.max(geom.stH - scaledH, Math.min(0, panY)),
+        panY: Math.max(highest, Math.min(lowestTop(geom, zoom, middle), panY)),
     };
 }
 
@@ -55,7 +66,7 @@ export function clampPanTo(
  */
 export class MapCamera {
     readonly geomRef: { current: StageGeometry } = {
-        current: { stW: 360, stH: 342, vpW: 360, vpH: 342 },
+        current: { stW: 360, stH: 342, vpW: 360, vpH: 342, barH: 0 },
     };
     readonly camRef: { current: Camera } = {
         current: { zoom: 1, panX: 0, panY: 0, follow: false },
@@ -114,7 +125,9 @@ export class MapCamera {
         const stH = stage.clientHeight || Math.round((stW * vbH) / vbW);
         const aspect = vbW / vbH;
         const vpW = Math.min(stW, stH * aspect);
-        this.geomRef.current = { stW, stH, vpW, vpH: vpW / aspect };
+        const bar = stage.querySelector<HTMLElement>('.map-bar-top');
+        const barH = bar ? bar.offsetTop + bar.offsetHeight : 0;
+        this.geomRef.current = { stW, stH, vpW, vpH: vpW / aspect, barH };
         const c = this.camRef.current;
         this.setPan(c.zoom, c.panX, c.panY);
         this.applyCameraDom();
@@ -239,7 +252,9 @@ export function useMapCamera(opts: {
             stage && typeof ResizeObserver !== 'undefined'
                 ? new ResizeObserver(() => camera.recomputeStageGeometry())
                 : null;
+        const bar = stage?.querySelector('.map-bar-top');
         if (ro && stage) ro.observe(stage);
+        if (ro && bar) ro.observe(bar);
         return () => {
             window.removeEventListener('resize', onWinResize);
             window.removeEventListener('orientationchange', onWinResize);

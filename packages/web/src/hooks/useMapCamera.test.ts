@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampPanTo, MapCamera } from './useMapCamera.js';
 
-const geom = { stW: 400, stH: 300, vpW: 400, vpH: 300 };
+const geom = { stW: 400, stH: 300, vpW: 400, vpH: 300, barH: 0 };
 
 describe('clampPanTo', () => {
     it('at zoom 1 the map fits the stage and is centred', () => {
@@ -13,17 +13,48 @@ describe('clampPanTo', () => {
         expect(clampPanTo(geom, 2, -900, -900)).toEqual({ panX: -400, panY: -300 });
     });
     it('a map narrower than the stage stays centred on that axis', () => {
-        const tall = { stW: 400, stH: 300, vpW: 200, vpH: 300 };
+        const tall = { ...geom, vpW: 200 };
         expect(clampPanTo(tall, 1.5, -999, -10)).toEqual({ panX: 50, panY: -10 });
+    });
+
+    /* a top bar 80 px deep: the map's top edge comes down to 12 px under it */
+    const flat = { ...geom, vpH: 100 };
+    it.each([
+        {
+            what: 'zoomed in, the top edge is pulled clear of the bar',
+            g: geom,
+            panY: 500,
+            want: 92,
+        },
+        {
+            what: 'zoomed in, its foot stays at the foot of the stage',
+            g: geom,
+            panY: -900,
+            want: -300,
+        },
+        { what: 'the whole map stays in the middle', g: geom, zoom: 1, panY: 500, want: 0 },
+        { what: 'a flat map under the bar is pulled clear of it', g: flat, panY: 500, want: 92 },
+        { what: 'and no higher than the middle', g: flat, panY: -500, want: 50 },
+        {
+            what: 'a flat map clear of the bar stays',
+            g: { ...flat, vpH: 50 },
+            panY: 500,
+            want: 100,
+        },
+    ])('MAP-492: $what', ({ g, zoom = 2, panY, want }) => {
+        expect(clampPanTo({ ...g, barH: 80 }, zoom, 0, panY).panY).toBe(want);
     });
 });
 
 /* A 400×300 stage showing a 400×300 viewBox: one viewBox unit is one stage pixel at zoom 1. */
-function camera(cam: Partial<MapCamera['camRef']['current']> = {}) {
-    const stage = { clientWidth: 400, clientHeight: 300 };
-    /* test double: the camera reads only the stage's size */
+function camera(
+    cam: Partial<MapCamera['camRef']['current']> = {},
+    bar: { offsetTop: number; offsetHeight: number } | null = null,
+) {
+    const stage = { clientWidth: 400, clientHeight: 300, querySelector: () => bar };
+    /* test double: the camera reads only the stage's size and its top bar's */
     const c = new MapCamera(
-        { current: stage as HTMLDivElement },
+        { current: stage as unknown as HTMLDivElement },
         { current: null },
         () => undefined,
     );
@@ -34,6 +65,12 @@ function camera(cam: Partial<MapCamera['camRef']['current']> = {}) {
 }
 
 describe('MapCamera', () => {
+    it("MAP-492: a point at the map's top edge is centred clear of the stage's own top bar", () => {
+        const c = camera({}, { offsetTop: 14, offsetHeight: 66 });
+        c.centerOnMapPoint(200, 0, 2);
+        expect(c.camRef.current.panY).toBe(92);
+    });
+
     it('centres on a map point, zooming in to the minimum and ending follow', () => {
         const c = camera({ follow: true });
         c.centerOnMapPoint(300, 200, 2);
