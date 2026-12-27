@@ -49,4 +49,17 @@ describe("Settings' own look", () => {
         expect(block).toContain('border-color: var(--brand-red)');
         expect(block).not.toContain('--trim');
     });
+
+    it("SETTINGS-201: the cog's badge is amber with dark lettering, and the cog stays 44 px", () => {
+        const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
+        const block = (sel: string) => {
+            const start = styles.indexOf(`${sel} {`);
+            expect(start, `no rule for ${sel}`).toBeGreaterThan(-1);
+            return styles.slice(start, styles.indexOf('}', start));
+        };
+        const badge = block('.fm-cog-badge');
+        expect(badge).toContain('background: var(--waiting)');
+        expect(badge).toMatch(/color:\s*#1[0-9a-f]1[0-9a-f]1[0-9a-f]/i);
+        expect(block('.fm-topbar-cog')).toMatch(/width:\s*44px[^}]*height:\s*44px/);
+    });
 });

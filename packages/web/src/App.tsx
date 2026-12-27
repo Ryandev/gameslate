@@ -45,6 +45,7 @@ import { NoGameSteps } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
+import { useCogNeeds } from './hooks/useCogNeeds.js';
 import { PageContexts } from './PageContexts.js';
 
 /** What the map needs to know about the player's extracted assets. */
@@ -364,6 +365,7 @@ function Shell({ m }: { m: AppModel }) {
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
 
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
+    const needsCount = useCogNeeds(m.live.connStatus === 'live');
     const { currentPanel, page } = pageShown({
         enabled: nav.enabledPanels,
         active: nav.activePanel,
@@ -386,7 +388,6 @@ function Shell({ m }: { m: AppModel }) {
     const mayChange = mayChangeOf(pairing.view) === true;
     const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange });
     const lastPlayed = lastPlayedOf(m, stream);
-    const place: Place = { title: loc.placeTitle };
 
     return (
         <div className="fm-shell is-tabbed-shell">
@@ -396,6 +397,7 @@ function Shell({ m }: { m: AppModel }) {
                 tabsDisabled={!live}
                 onSelect={select}
                 onOpenSettings={openSettings}
+                needsCount={needsCount}
                 logo={logoOf(m, live)}
                 tabIconSrc={tabIconOf(m, live)}
                 titles={tabTitlesOf(m, live)}
@@ -422,7 +424,7 @@ function Shell({ m }: { m: AppModel }) {
                 page={page}
                 currentPanel={currentPanel}
                 chrome={chrome}
-                place={place}
+                place={{ title: loc.placeTitle }}
                 guides={guides}
                 live={live}
             />

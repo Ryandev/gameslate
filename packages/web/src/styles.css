@@ -161,6 +161,24 @@ select {
     width: 44px;
     height: 44px;
     padding: 0;
+    position: relative;
+}
+.fm-cog-badge {
+    /* the number of things waiting on the player (SETTINGS-200): amber, which means only that */
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: var(--waiting);
+    color: #141414;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
 }
 .fm-topbar-cog.active {
     /* the icon's red, not a game's gold (SETTINGS-171; --brand-red: panels/settings-shell.css) */

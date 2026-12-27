@@ -1,4 +1,4 @@
-import type { PluginView } from '@gameslate/sdk';
+import { guard, type PluginView } from '@gameslate/sdk';
 
 /* What waits on the player in Settings' list ("Needs you", SETTINGS-168): only what the PC says
  * now, from the plugins it lists. Nothing here is made up: with no update, there is no item. */
@@ -55,21 +55,32 @@ export function needsOf(plugins: readonly PluginView[] | undefined): NeedItem[] 
 
 const STORE = 'gameslate.settings.dismissed';
 
+/* the keys storage refused: kept here so a dismissal lasts until the page reloads */
+let unsaved: ReadonlySet<string> = new Set();
+
 /** The keys this device dismissed (a list in its own storage; nothing else is read from it). */
 export function readDismissed(): ReadonlySet<string> {
     try {
         const raw: unknown = JSON.parse(window.localStorage.getItem(STORE) ?? '[]');
-        return new Set(Array.isArray(raw) ? raw.filter(k => typeof k === 'string') : []);
+        const stored = Array.isArray(raw) ? raw.filter(k => typeof k === 'string') : [];
+        return new Set([...stored, ...unsaved]);
     } catch {
         /* Recovered: unreadable storage reads as nothing dismissed, so every item shows again */
-        return new Set();
+        return new Set(unsaved);
     }
 }
+
+/** Said after a dismissal, so every reader on this screen reads the store again (SETTINGS-202). */
+export const DISMISSED_EVENT = 'gameslate:needs-dismissed';
 
 export function writeDismissed(keys: ReadonlySet<string>): void {
     try {
         window.localStorage.setItem(STORE, JSON.stringify([...keys].slice(-200)));
+        unsaved = new Set();
     } catch {
         /* Recovered: storage is full or refused, so the dismissal lasts until the page reloads */
+        unsaved = keys;
     }
+    /* a plain event cannot be cancelled, so it is always delivered */
+    guard(window.dispatchEvent(new Event(DISMISSED_EVENT)), 'the dismissal event was cancelled');
 }

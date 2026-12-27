@@ -41,6 +41,9 @@ const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { SettingsPage } from './packages/web/src/panels/SettingsPage.tsx';
+import { TopBar } from './packages/web/src/panels/ShellChrome.tsx';
+import { useNeeds } from './packages/web/src/hooks/useNeeds.ts';
+import { needsOf } from './packages/web/src/settings/settings-needs.ts';
 
 const noop = () => undefined;
 const everything = base => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
@@ -61,6 +64,18 @@ const make = over => ({
     spoilers: { gameTitle: 'Ocarina of Time', level: 'left', revealed: 0, onLevel: noop, onHideRevealed: noop },
     ...over,
 });
+/* the shell's bar over the page, its cog counting what the list holds (SETTINGS-200 to 202) */
+function Screen({ props }) {
+    const count = useNeeds(needsOf(props.plugins.data?.plugins)).items.length;
+    return (
+        <>
+            <TopBar enabledPanels={[]} current="settings" tabsDisabled={false} onSelect={noop}
+                onOpenSettings={noop} needsCount={count} logo={null} tabIconSrc={() => null}
+                titles={{}} guides={[]} onAddGuide={noop} />
+            <SettingsPage {...props} />
+        </>
+    );
+}
 window.mountList = quiet => {
     localStorage.clear();
     document.body.replaceChildren();
@@ -70,7 +85,7 @@ window.mountList = quiet => {
     const props = quiet
         ? make({ plugins: everything({ data: { plugins: [plugin('b', 'Other', null)], known: [], reading: [] }, error: null }) })
         : make({});
-    flushSync(() => createRoot(host).render(<SettingsPage {...props} />));
+    flushSync(() => createRoot(host).render(<Screen props={props} />));
 };
 `;
 
@@ -167,9 +182,55 @@ const measure = () => {
                 '.settings-row-title, .settings-state, .settings-group-title, .settings-need-title, .settings-need-why, .settings-head',
             ),
         ].map(text),
-        cogless: true,
     };
 };
+
+/** In the page: the shell's cog, its name and its number (SETTINGS-200, 201). */
+const measureCog = () => {
+    const c = document.querySelector('.fm-topbar-cog');
+    if (!c) return null;
+    const b = c.querySelector('.fm-cog-badge');
+    const css = (el, p) => window.getComputedStyle(el)[p];
+    const r = c.getBoundingClientRect();
+    return {
+        w: r.width,
+        h: r.height,
+        label: c.getAttribute('aria-label'),
+        badge: b
+            ? { text: b.textContent, colour: css(b, 'color'), bg: css(b, 'backgroundColor') }
+            : null,
+    };
+};
+
+/** The cog with one update waiting: its number, name, lettering and size. */
+function judgeCog(at, cog, ok) {
+    ok(
+        cog?.badge?.text === '1' && cog.label === 'Settings, 1 waiting on you',
+        `${at} SETTINGS-200 the cog says: ${JSON.stringify(cog)}`,
+    );
+    if (cog?.badge) {
+        const c = contrast(cog.badge.colour, cog.badge.bg);
+        ok(c >= TEXT_CONTRAST, `${at} SETTINGS-201 the cog's number is ${c.toFixed(2)}:1`);
+    }
+    ok(
+        cog !== null && cog.w >= TAP_PX - 0.5 && cog.h >= TAP_PX - 0.5,
+        `${at} SETTINGS-201 the cog is ${cog?.w}x${cog?.h}px`,
+    );
+}
+
+/** Nothing waiting: no number. Then one waiting, dismissed on the list: the number goes at once. */
+async function checkCogFollowsList(page, win, ok) {
+    ok(
+        (await page.evaluate(measureCog))?.badge === null,
+        `${win.name}: SETTINGS-200 a number on the cog with nothing waiting`,
+    );
+    await page.evaluate(() => window.mountList(false));
+    await page.click('.settings-need-dismiss');
+    ok(
+        (await page.evaluate(measureCog))?.badge === null,
+        `${win.name}: SETTINGS-202 the cog keeps its number after a dismissal`,
+    );
+}
 
 function judgeHead(at, m, ok) {
     ok(m.head !== null, `${at} SETTINGS-167 no header card`);
@@ -267,6 +328,7 @@ async function main() {
             await page.evaluate(() => window.mountList(false));
             await page.waitForTimeout(150);
             const m = await page.evaluate(measure);
+            const cog = await page.evaluate(measureCog);
             /* the page scrolls inside the window: size the window to it so the picture shows it all */
             const full = await page.evaluate(
                 () => document.querySelector('.settings-page').scrollHeight,
@@ -278,6 +340,7 @@ async function main() {
             });
             if (!ONLY_PICTURES) {
                 judge(win, m, ok);
+                judgeCog(`${win.name}:`, cog, ok);
                 measured++;
                 /* nothing waiting: no "Needs you" block at all, and no dot */
                 await page.evaluate(() => window.mountList(true));
@@ -295,6 +358,7 @@ async function main() {
                     q.groups.every(g => g.rows.every(r => !r.dot)),
                     `${win.name}: SETTINGS-168 a dot with nothing waiting`,
                 );
+                await checkCogFollowsList(page, win, ok);
                 measured++;
             }
             await page.close();

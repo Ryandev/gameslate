@@ -1140,8 +1140,8 @@ no sub-pages" (`docs/game-skins.md`).
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
 - **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold.
-- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up: a number on the
-  cog, Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
+- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
+  on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
 
 - **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
@@ -1166,3 +1166,20 @@ no sub-pages" (`docs/game-skins.md`).
   sends it as `waiting`, ids and names only), with no link: the question comes again the next time
   the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
   _(#741 item 3)_
+
+## The number on the cog (#546, the home page's last piece)
+
+The list's header card, "Needs you", its dots, the grouped rows and their values are
+SETTINGS-167 to 170, built with the shell. The one thing the ticket asks of the home that was
+missing is the number on the cog.
+
+- **SETTINGS-200** The shell's cog carries a number: how many items "Needs you" lists now
+  (SETTINGS-168), on every page of the app and not only in Settings, from what the PC says about
+  its plugins. With nothing waiting there is no number and no badge, not a 0.
+- **SETTINGS-201** The number is a word, never a colour alone: the cog is named "Settings, <n>
+  waiting on you" to a screen reader, the badge is amber (`--waiting`, SETTINGS-168) with dark
+  lettering, and the cog stays 44 px high and wide (SETTINGS-166).
+- **SETTINGS-202** The number and the list are one count: dismissing an item on the list lowers
+  the cog's number at once, on the same screen.
+- **SETTINGS-203** A dismissed item stays out of the number after a reload, and comes back only
+  for something new (another version, another set), as in SETTINGS-168.

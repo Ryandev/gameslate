@@ -154,6 +154,7 @@ describe('TopBar', () => {
             titles?: Partial<Record<PanelId, string>>;
             guides?: Guide[];
             disabled?: boolean;
+            needsCount?: number;
         } = {},
     ) => {
         const picked: string[] = [];
@@ -169,10 +170,28 @@ describe('TopBar', () => {
                 tabsDisabled={opts.disabled ?? false}
                 onSelect={p => picked.push(p)}
                 onOpenSettings={() => picked.push('cog')}
+                needsCount={opts.needsCount ?? 0}
             />,
         );
         return { r, picked, b: r.container };
     };
+
+    it('SETTINGS-200: the cog carries the number of things waiting, and with none there is no badge, not a 0', () => {
+        const cogOf = (needsCount: number) =>
+            bar('map', { needsCount }).b.querySelector('[data-panel-tab=settings]');
+        expect(cogOf(2)?.querySelector('.fm-cog-badge')?.textContent).toBe('2');
+        expect(cogOf(0)?.querySelector('.fm-cog-badge')).toBeNull();
+        expect(cogOf(0)?.textContent).not.toContain('0');
+    });
+
+    it('SETTINGS-201: the number is a word to a screen reader, and the cog is just Settings with nothing waiting', () => {
+        const cogOf = (needsCount: number) =>
+            bar('map', { needsCount }).b.querySelector('[data-panel-tab=settings]');
+        expect(cogOf(1)?.getAttribute('aria-label')).toBe('Settings, 1 waiting on you');
+        expect(cogOf(3)?.getAttribute('aria-label')).toBe('Settings, 3 waiting on you');
+        expect(cogOf(0)?.getAttribute('aria-label')).toBe('Settings');
+        expect(cogOf(3)?.querySelector('.fm-cog-badge')?.getAttribute('aria-hidden')).toBe('true');
+    });
 
     it("SHELL-02: lays out the logo, the tabs and the cog, and keeps the logo's place without one", () => {
         const { b } = bar('map', { logo: { src: '/icons/game_logo.webp', alt: 'The Game' } });
