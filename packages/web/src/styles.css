@@ -2684,6 +2684,12 @@ select {
     font-variant-numeric: tabular-nums;
     color: var(--slot-ink-strong);
 }
+/* over a round slot's edge it lies on the pale page, where light figures can't be read (ITEMS-92) */
+[data-frame='page'] .slot-count {
+    background: var(--slot-bg);
+    border-radius: 999px;
+    padding: 0 4px;
+}
 
 .mm-mask-slot:hover {
     border-color: var(--border-strong);

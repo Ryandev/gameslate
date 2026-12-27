@@ -354,3 +354,7 @@
   meter labelled "Level progress". Where its text would run out of the strip (a phone), the strip
   wraps and the bar takes a line of its own; nothing leaves the strip. _(#458, review: "174 to
   level 12" ran off a phone's screen)_
+
+- **ITEMS-92** A slot's count ("×1") sits on a plate of the slot's own colour on a game's page, in every
+  theme: it runs over a round slot's edge, and light figures on the pale page could not be read. _(found
+  on Castlevania's rings, 2026-12-27)_
