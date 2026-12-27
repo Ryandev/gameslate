@@ -7,6 +7,7 @@ import { oneLayerMap, packData, state } from '../testing/fixtures.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
+import { questionData, questionGame, questionPlugin } from '../testing/buildQuestion.js';
 import { MayChange } from '../panels/PluginFiles.js';
 
 /* The Map with no map for the place, from the app model: what NoMap hands the placeholder. */
@@ -102,6 +103,68 @@ describe('NoMap', () => {
             await new Promise(resolve => setTimeout(resolve, 0));
         });
     afterEach(() => vi.unstubAllGlobals());
+
+    describe('FIRSTRUN-25: what the Map says of building maps follows what the page offers', () => {
+        const unbuilt = {
+            gameId: 'oot',
+            gameState: state({ phase: 'in_stage', locationId: 'forest' }),
+            loc: { locationTitle: 'Forest', locMeta: undefined },
+            pack: { buildsAssets: true },
+            localAssets: { extraction: 'not-built' },
+        };
+        const body = (build: Partial<BuildAsk>, accepted: boolean) =>
+            questionData(
+                questionPlugin({
+                    files: { ...questionPlugin().files, accepted },
+                    games: [
+                        questionGame({
+                            build: {
+                                folder: '~/Games/oot',
+                                missing: false,
+                                declined: true,
+                                ended: null,
+                                ...build,
+                            },
+                        }),
+                    ],
+                }),
+            );
+        const said = async (data: object, mayChange: boolean) => {
+            stubPlugins(data);
+            const t = render(
+                <MayChange.Provider value={mayChange}>
+                    <NoMap m={model(unbuilt)} />
+                </MayChange.Provider>,
+            );
+            await settle();
+            const line = t.container.querySelector('.empty-panels-card p')?.textContent ?? '';
+            const out = { line, allow: t.container.textContent?.includes('Allow and build') };
+            t.unmount();
+            return out;
+        };
+
+        it('on a page that may not change plugins it says only to answer on the PC or a paired device', async () => {
+            const r = await said(body({}, true), false);
+            expect(r.line).toBe('Answer on the PC or a paired device.');
+        });
+
+        it("after Not now, with the Map's own Build maps button drawn, it points below", async () => {
+            const r = await said(body({}, true), true);
+            expect(r.line).toMatch(/none are built yet: press "Build maps" below\.$/);
+        });
+
+        it('with the files ask (Allow and build) drawn, it points below too', async () => {
+            const r = await said(body({}, false), true);
+            expect(r.allow).toBe(true);
+            expect(r.line).toMatch(/press "Build maps" below\.$/);
+        });
+
+        it('with no button on the page (no folder holds the game) it points at nothing', async () => {
+            const r = await said(body({ folder: null }, true), true);
+            expect(r.line).toMatch(/none are built yet\.$/);
+            expect(r.line).not.toMatch(/Build maps|cog/);
+        });
+    });
 
     it("MAP-45: for a game whose maps the PC builds, the PC's running build of this game is said where the map will be; another game's build is not", async () => {
         const building = { pack: { buildsAssets: true }, localAssets: { extraction: 'not-built' } };

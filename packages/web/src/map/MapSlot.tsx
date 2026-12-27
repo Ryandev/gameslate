@@ -30,9 +30,16 @@ function localAssetProps(a: AppModel['localAssets']) {
 }
 
 /* where the Map says to build (FIRSTRUN-25): its own button below, or another screen */
-function buildButtonOf(mayChange: boolean, own: { kind: string } | null, ask: unknown) {
+function buildButtonOf(
+    mayChange: boolean,
+    own: { kind: string } | null,
+    ask: { lines: unknown } | null,
+    declined: boolean,
+) {
     if (!mayChange) return 'elsewhere';
-    return own?.kind === 'ask' && !ask ? 'below' : 'none';
+    /* the Map's own button, or MAP-82's "Allow and build" until it is cancelled */
+    const drawn = ask ? !declined : own?.kind === 'ask';
+    return drawn ? 'below' : 'none';
 }
 
 /** The Map where it is shown; it also ends a visit to another place (MAP-310) once the Map is left. */
@@ -192,7 +199,7 @@ export function NoMap({
                 mapStatus={m.registryStatus}
                 mapBuild={mapBuildFor(pack, localAssets.extraction)}
                 mapsJob={mapsJob}
-                buildButton={buildButtonOf(mayChange, own, ask)}
+                buildButton={buildButtonOf(mayChange, own, ask, declined)}
                 nudgeCard={nudge.nudgeCard}
                 onNudge={tier => void nudge.runMapNudge(tier)}
             />

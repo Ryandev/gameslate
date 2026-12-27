@@ -155,9 +155,6 @@ export const BuildAskSchema = z.object({
     /** how the last run with this asset code ended, when it was cancelled or failed: the
      * player's no, kept over a restart (MAP-81) */
     ended: z.enum(['cancelled', 'failed']).nullable(),
-    /** the plugin builds the place the player is in first, the rest after (MAP-51): the question
-     * may say so (FIRSTRUN-26). Absent where the PC does not know. */
-    placeFirst: z.boolean().optional(),
 });
 export type BuildAsk = z.infer<typeof BuildAskSchema>;
 

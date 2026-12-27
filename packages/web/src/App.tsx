@@ -212,6 +212,13 @@ function pageShown(p: {
     return { currentPanel, page };
 }
 
+/** A game is running that the PC does not read, so the steps to start one are not for it
+ * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked
+ * game and an unsupported one alike (`unsupportedGame`), or by a plugin's failed read
+ * (`readingStopped`). A streaming game has a page and needs neither. */
+const gameRunsUnread = (live: AppModel['live']): boolean =>
+    live.unsupportedGame !== null || live.readingStopped !== null;
+
 /** The page under the bar, every part of it reading the game's spoiler level (SPOILERS-05);
  * while a game opened here for the first time asks for its level, no page of it is drawn behind
  * the pop-up (SPOILERS-03). */
@@ -250,7 +257,7 @@ function PageBody(props: {
                             live={m.live.connStatus === 'live'}
                             asked={consentHoldsGame(m.live.consent)}
                             reading={consentReadingGame(m.live.consent) !== null}
-                            running={m.live.unsupportedGame !== null}
+                            running={gameRunsUnread(m.live)}
                         />
                     )
                 ) : page === 'settings' ? (

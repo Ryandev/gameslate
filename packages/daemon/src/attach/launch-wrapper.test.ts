@@ -14,6 +14,7 @@ import {
     descendantPids,
     runLaunchWrapper,
     startFailure,
+    unstartedFailure,
     WrapperProblems,
 } from './launch-wrapper.js';
 import type * as Sources from '@gameslate/sources';
@@ -199,6 +200,12 @@ describe('a game that cannot be started (FIRSTRUN-24)', () => {
             text: "Couldn't start x: too many",
             exit: 126,
         });
+    });
+
+    it('FIRSTRUN-24: an error after the game started (it has a pid) does not end the run', () => {
+        const e = { code: 'EPERM', message: 'kill EPERM' };
+        expect(unstartedFailure(4242, 'game', e)).toBeNull();
+        expect(unstartedFailure(undefined, 'game', e)?.exit).toBe(126);
     });
 
     it('FIRSTRUN-24: a command that does not exist ends the run with 127 and a sentence, not a crash', async () => {

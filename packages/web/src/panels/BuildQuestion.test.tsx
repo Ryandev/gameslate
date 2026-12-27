@@ -11,8 +11,8 @@ import { MayChange } from './PluginFiles.js';
 import {
     ANSWER_ELSEWHERE,
     BUILD_MEANWHILE,
-    BUILD_PLACE_FIRST,
     FILES_NOT_FOUND,
+    foundFirst,
     questionFor,
     type BuildQuestionFacts,
 } from './buildQuestionRules.js';
@@ -80,29 +80,13 @@ describe('the question', () => {
         expect(button('Not now')).toBeDefined();
     });
 
-    it('FIRSTRUN-26: says no number of minutes, and the place first only where the PC says the plugin builds it so', () => {
-        expect(BUILD_MEANWHILE).toBe('You can play meanwhile.');
-        expect(BUILD_PLACE_FIRST).toBe(
-            "The place you're in comes first, and the rest builds while you play.",
+    it('FIRSTRUN-26: says no number of minutes, only that you can play meanwhile and each map shows once built', () => {
+        expect(BUILD_MEANWHILE).toBe(
+            "You can play meanwhile: each map shows as soon as it's built.",
         );
         start(<BuildQuestion facts={askOf()} api={api()} />);
-        expect(document.body.textContent).not.toMatch(/minutes|hour/);
-        expect(document.body.textContent).not.toContain(BUILD_PLACE_FIRST);
-    });
-
-    it('FIRSTRUN-26: where the PC says the place comes first, the question says so', () => {
-        const first = questionGame({
-            build: {
-                folder: '~/Games/oot',
-                missing: false,
-                declined: false,
-                ended: null,
-                placeFirst: true,
-            },
-        });
-        start(<BuildQuestion facts={askOf({ games: [first] })} api={api()} />);
-        expect(document.body.textContent).toContain(BUILD_PLACE_FIRST);
-        expect(document.body.textContent).not.toMatch(/minutes|hour/);
+        expect(document.body.textContent).toContain(BUILD_MEANWHILE);
+        expect(document.body.textContent).not.toMatch(/minutes|hour|comes first/);
     });
 
     it('FIRSTRUN-26: the folder the game was found in is on top of the list', () => {
@@ -120,6 +104,21 @@ describe('the question', () => {
             e => e.textContent,
         );
         expect(folders).toEqual(['~/Games/oot', '~/Downloads']);
+    });
+
+    it('FIRSTRUN-26: a subfolder of a listed folder, and a trailing slash on either, still put that line on top', () => {
+        const lines = [
+            { folder: '~/Downloads/', files: 'a' },
+            { folder: '~/Games/oot/', files: 'b' },
+            { folder: '~/Games', files: 'c' },
+        ];
+        expect(foundFirst(lines, '~/Games/oot/roms/').map(l => l.folder)).toEqual([
+            '~/Games/oot/',
+            '~/Games',
+            '~/Downloads/',
+        ]);
+        expect(foundFirst(lines, '~/Downloads')[0]?.folder).toBe('~/Downloads/');
+        expect(foundFirst(lines, '~/Gamesx')).toEqual(lines);
     });
 
     it('FIRSTRUN-14: what a yes leaves behind is said plainly: the files stay allowed, map building stays on, and any of the plugin’s games with none may build by itself', () => {

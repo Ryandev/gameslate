@@ -426,7 +426,17 @@ export class WrappedGame {
     }
 }
 
-/** What to say when the game could not be started (LAUNCH-01 of #867): what went wrong in a
+/** The failure to say for a child's 'error' event, or null when the child had started (it has a
+ * pid): such an error, a signal that could not be delivered say, does not end the run. */
+export function unstartedFailure(
+    pid: number | undefined,
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } | null {
+    return pid === undefined ? startFailure(command, err) : null;
+}
+
+/** What to say when the game could not be started (FIRSTRUN-24): what went wrong in a
  * player's words, not a stack trace; the exit code the shell expects (127 not found, 126 not run). */
 export function startFailure(
     command: string,
@@ -493,9 +503,11 @@ export async function runLaunchWrapper(
     }, POLL_MS);
 
     return await new Promise<number>(resolve => {
-        /* the game never started: say why, once, and end as the exit would */
+        /* the game never started (no pid): say why, once, and end as the exit would; an error
+         * after it started (a signal that can't be delivered) is not the end of the run */
         child.on('error', err => {
-            const failure = startFailure(command, err);
+            const failure = unstartedFailure(child.pid, command, err);
+            if (failure === null) return;
             console.error(`gameslate run: ${failure.text}`);
             clearInterval(timer);
             game.stop();
