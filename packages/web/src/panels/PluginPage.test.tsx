@@ -9,12 +9,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
 import { prompt } from '../testing/consent.js';
 import { consentState } from '../testing/consent.js';
-import { jobSummary, mapsStatus, PluginsSection } from './PluginsSection.js';
+import { PluginsPage, type PluginsPageProps } from './PluginsPage.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 
 const doomGame: PluginView['games'][number] = {
@@ -63,6 +63,23 @@ const job = (over: Partial<JobStatus>): JobStatus => ({
     ...over,
 });
 
+/* These tests were written against the old Plugins card and now run on the live pages (#546):
+ * `OnPluginPage` is the Plugins page at the address of the first plugin it lists (its own page),
+ * and `PluginsPage` itself is the list. Where a behaviour moved, the test says where it went. */
+type OnProps = Omit<PluginsPageProps, 'gameId'> & { gameId?: string | null; at?: string | null };
+function OnPluginPage({ at, ...props }: OnProps) {
+    /* `at={null}`: the list, not a plugin's page */
+    const id = at === undefined ? props.api.data?.plugins[0]?.id : at;
+    window.location.hash = id != null ? `#settings/plugins/${id}` : '';
+    return <PluginsPage gameId={null} {...props} />;
+}
+beforeEach(() => {
+    window.location.hash = '';
+});
+afterEach(() => {
+    window.location.hash = '';
+});
+
 function api(over: Partial<PluginsApi> = {}): PluginsApi {
     return {
         data: {
@@ -98,10 +115,10 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
     };
 }
 
-describe('PluginsSection', () => {
+describe('a plugin page', () => {
     it("starts a build from a folder found on the PC, and flips a plugin's switches", () => {
         const a = api();
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         r.click(r.button('Build maps'));
         expect(a.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
         r.click(r.button(/Read the live game/));
@@ -124,7 +141,7 @@ describe('PluginsSection', () => {
             });
 
         it('says so with no job on screen, even with no folder found', () => {
-            const r = render(<PluginsSection mayChange api={withJob(null)} />);
+            const r = render(<OnPluginPage mayChange api={withJob(null)} />);
             expect(r.container.textContent).toContain('The last build failed.');
         });
 
@@ -132,19 +149,19 @@ describe('PluginsSection', () => {
             const ok = api({
                 data: { ...api().data!, plugins: [{ ...plugin, games: [doomGame] }] },
             });
-            const r = render(<PluginsSection mayChange api={ok} />);
+            const r = render(<OnPluginPage mayChange api={ok} />);
             expect(r.container.textContent).not.toContain('The last build failed');
         });
 
         it("leaves a failed job's own line, with its reason, the only one", () => {
             const failed = job({ state: 'failed', error: 'the disc was unreadable' });
-            const r = render(<PluginsSection mayChange api={withJob(failed)} />);
+            const r = render(<OnPluginPage mayChange api={withJob(failed)} />);
             expect(r.container.textContent?.match(/The last build failed/g)).toHaveLength(1);
         });
 
         it("keeps this game's note when the failed job on screen is another game's", () => {
             const other = job({ gameId: 'heretic', state: 'failed', error: 'no disc' });
-            const r = render(<PluginsSection mayChange api={withJob(other)} />);
+            const r = render(<OnPluginPage mayChange api={withJob(other)} />);
             expect(r.container.textContent?.match(/The last build failed/g)).toHaveLength(1);
         });
     });
@@ -168,13 +185,11 @@ describe('PluginsSection', () => {
                 reading: [],
             },
         });
-        const r = render(<PluginsSection mayChange api={a} />);
-        const dropdown = r.container.querySelector(
-            '.plugin-block .plugin-body details.plugin-credits',
-        );
-        expect(dropdown?.querySelector('summary')?.textContent).toBe('Credits');
-        expect(dropdown?.textContent).toContain('Freedoom project');
-        expect(dropdown?.querySelector('a[href="/api/plugin-notices/idtech1"]')).not.toBeNull();
+        /* the card's dropdown is the plugin's Credits page now (SETTINGS-315) */
+        const r = render(<OnPluginPage mayChange api={a} at="idtech1/credits" />);
+        const credits = r.container.querySelector('.plugin-page .plugin-credits-list');
+        expect(credits?.textContent).toContain('Freedoom project');
+        expect(credits?.querySelector('a[href="/api/plugin-notices/idtech1"]')).not.toBeNull();
     });
 
     it('SETTINGS-09: shows a running job with progress and cancel, and no second build', () => {
@@ -191,7 +206,7 @@ describe('PluginsSection', () => {
                 reading: [],
             },
         });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         expect(r.text()).toContain('Building 5 of 33: Doom II: MAP05');
         expect(r.button('Build maps')).toBeUndefined();
         /* the tapped row keeps its button, disabled, with a spinner */
@@ -211,7 +226,7 @@ describe('PluginsSection', () => {
             notes: ['id1 MAP13: extended nodes (XNOD) is not supported yet'],
         });
         const r = render(
-            <PluginsSection
+            <OnPluginPage
                 mayChange
                 api={api({
                     data: {
@@ -241,7 +256,7 @@ describe('PluginsSection', () => {
             features: { ...plugin.features, assets: { available: true, on: false } },
         };
         const r = render(
-            <PluginsSection
+            <OnPluginPage
                 mayChange
                 api={api({
                     data: {
@@ -261,15 +276,15 @@ describe('PluginsSection', () => {
         expect(r.button('Build maps')).toBeUndefined();
     });
 
-    /* Regression: the block followed "a job is running", so it snapped shut, hiding the result,
-     * the moment the job finished. */
-    it('stays open with the result when the job finishes', () => {
+    /* Regression, from the card: it followed "a job is running", so it snapped shut, hiding the
+     * result, the moment the job finished. On the page: the result is still there. */
+    it('keeps the page and shows the result when the job finishes', () => {
         const container = document.createElement('div');
         const root = createRoot(container);
         const show = (j: JobStatus) =>
             act(() =>
                 root.render(
-                    <PluginsSection
+                    <OnPluginPage
                         mayChange
                         api={api({
                             data: {
@@ -288,14 +303,15 @@ describe('PluginsSection', () => {
                 ),
             );
         show(job({}));
-        expect(container.querySelector('details')?.open).toBe(true);
+        expect(container.querySelector('.plugin-page')).not.toBeNull();
+        expect(container.textContent).toContain('Building 5 of 33');
         show(job({ state: 'done', done: 33, built: 33 }));
-        expect(container.querySelector('details')?.open).toBe(true);
+        expect(container.querySelector('.plugin-page')).not.toBeNull();
         expect(container.textContent).toContain('Done: 33 built, 0 failed');
     });
 });
 
-describe('PluginsSection: which plugin is open', () => {
+describe('a plugin page: which plugin is open', () => {
     const other: PluginView = {
         ...plugin,
         id: 'n64',
@@ -316,52 +332,52 @@ describe('PluginsSection: which plugin is open', () => {
                 reading: [],
             },
         });
-    const blocks = (r: ReturnType<typeof render>) => [
-        ...r.container.querySelectorAll<HTMLDetailsElement>('details.plugin-block'),
-    ];
+    const names = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('a.settings-row .settings-row-title')].map(
+            n => n.textContent,
+        );
 
-    it("SETTINGS-05: puts the playing game's plugin first, open and marked Playing", () => {
-        const r = render(<PluginsSection mayChange api={both()} gameId="doom" />);
-        const [first, second] = blocks(r);
-        expect(first?.querySelector('.plugin-name')?.textContent).toBe('idTech 1');
-        expect(first?.open).toBe(true);
-        expect(first?.querySelector('.plugin-playing')?.textContent).toBe('Playing');
-        expect(second?.open).toBe(false);
-        expect(second?.querySelector('.plugin-playing')).toBeNull();
-    });
-
-    it('SETTINGS-05: opens one plugin at a time', () => {
-        const r = render(<PluginsSection mayChange api={both()} gameId="doom" />);
-        const [first, second] = blocks(r);
-        act(() => {
-            if (!second) throw new Error('no second plugin');
-            second.open = true;
-            second.dispatchEvent(new Event('toggle'));
+    /* SETTINGS-05's card (first, open, tagged Playing) is the list's first row with its mark and
+     * the plugin's page opened once on arrival (SETTINGS-322, 323; PluginsPage.test.tsx holds the
+     * order and the open). "One plugin open at a time" has nothing left to hold: a page is one. */
+    it('SETTINGS-05: the playing game plugin is first, tagged Playing, and its page is the one open', async () => {
+        const r = render(<PluginsPage mayChange api={both()} gameId="doom" />);
+        expect(window.location.hash).toBe('#settings/plugins/idtech1');
+        expect(r.container.querySelector('.plugin-page .plugin-playing')?.textContent).toBe(
+            '▶ Playing',
+        );
+        await act(async () => {
+            window.location.hash = '#settings/plugins';
+            await new Promise(done => setTimeout(done, 0));
         });
-        expect(second?.open).toBe(true);
-        expect(first?.open).toBe(false);
+        expect(names(r)).toEqual(['idTech 1', 'N64']);
+        expect(r.container.querySelectorAll('.plugin-playing')).toHaveLength(1);
     });
 
-    it('SETTINGS-50: marks a plugin read by its header only, and says what to do on its card', () => {
+    it('SETTINGS-50: marks a plugin read by its header only, and says what to do on its page', () => {
         const warning =
             'Reads Mario Kart 64 by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.';
-        const r = render(
-            <PluginsSection
-                mayChange
-                api={api({ data: data([plugin, { ...other, updateNotices: [warning] }]) })}
-                gameId="mk64"
-            />,
+        const listed = api({ data: data([plugin, { ...other, updateNotices: [warning] }]) });
+        const list = render(<OnPluginPage mayChange api={listed} at={null} />);
+        const rows = [...list.container.querySelectorAll('a.settings-row')];
+        expect(rows.find(a => a.textContent?.includes('N64'))?.textContent).toContain(
+            '● Needs an update',
         );
-        const [n64, idtech] = blocks(r);
-        expect(n64?.querySelector('.plugin-version')?.textContent).toBe('0.1.0 · needs an update');
-        expect(n64?.querySelector('.plugin-body .is-error')?.textContent).toBe(warning);
-        expect(idtech?.querySelector('.plugin-version')?.textContent).toBe('0.1.0');
-        expect(idtech?.querySelector('.plugin-body .is-error')).toBeNull();
+        expect(rows.find(a => a.textContent?.includes('idTech 1'))?.textContent).not.toContain(
+            'Needs an update',
+        );
+        list.unmount();
+        const page = render(<OnPluginPage mayChange api={listed} at="n64" />);
+        expect(page.container.querySelector('.plugin-page .is-error')?.textContent).toBe(warning);
+        page.unmount();
+        const idtech = render(<OnPluginPage mayChange api={listed} at="idtech1" />);
+        expect(idtech.container.querySelector('.plugin-page .is-error')).toBeNull();
     });
 
-    it('opens none when no game is played', () => {
-        const r = render(<PluginsSection mayChange api={both()} gameId={null} />);
-        expect(blocks(r).map(b => b.open)).toEqual([false, false]);
+    it('SETTINGS-05: opens no page when no game is played', () => {
+        const r = render(<PluginsPage mayChange api={both()} gameId={null} />);
+        expect(window.location.hash).toBe('');
+        expect(names(r)).toEqual(['idTech 1', 'N64']);
     });
 });
 
@@ -378,21 +394,24 @@ describe('known plugins (#36)', () => {
     };
     const withKnown = (over: Partial<PluginsApi> = {}, list = [known]) =>
         api({ data: data([], { known: list }), ...over });
-    it('SETTINGS-89: lists each known plugin with its games', () => {
-        const r = render(<PluginsSection mayChange api={withKnown()} />);
-        expect(r.text()).toContain('Known plugins');
+    /* the known plugin's own page, where the card's Install now is (SETTINGS-311, 318) */
+    const onKnown = (a: PluginsApi, mayChange = true) =>
+        render(<OnPluginPage mayChange={mayChange} api={a} at="n64" />);
+    it('SETTINGS-89: lists each known plugin with its games, under Not installed', () => {
+        const r = render(<OnPluginPage mayChange api={withKnown()} at={null} />);
+        expect(r.text()).toContain('Not installed');
         expect(r.text()).toContain('Nintendo 64');
         expect(r.text()).toContain('Mario Kart 64');
     });
 
     it('SETTINGS-89: says nothing of known plugins when there are none to add', () => {
-        const r = render(<PluginsSection mayChange api={withKnown({}, [])} />);
-        expect(r.text()).not.toContain('Known plugins');
+        const r = render(<OnPluginPage mayChange api={withKnown({}, [])} at={null} />);
+        expect(r.text()).not.toContain('Not installed');
     });
 
     it('SETTINGS-90: Install shows what it may do and asks; nothing is installed until confirmed, and Cancel installs nothing', async () => {
         const a = withKnown();
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = onKnown(a);
         await clickAsync(r.button('Install'));
         expect(r.text()).toContain("Read Mario Kart 64's memory while it runs");
         expect(a.installKnown).not.toHaveBeenCalled();
@@ -403,7 +422,7 @@ describe('known plugins (#36)', () => {
 
     it('SETTINGS-90: confirming installs exactly the version shown, by its sha256', async () => {
         const a = withKnown();
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = onKnown(a);
         await clickAsync(r.button('Install'));
         await clickAsync(r.button('Install Nintendo 64'));
         expect(a.installKnown).toHaveBeenCalledWith('n64', known.sha256);
@@ -415,7 +434,7 @@ describe('known plugins (#36)', () => {
                 Promise.reject(new Error("couldn't fetch the zip (offline)")),
             ),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = onKnown(a);
         await clickAsync(r.button('Install'));
         await clickAsync(r.button('Install Nintendo 64'));
         expect(r.text()).toContain("couldn't fetch the zip (offline)");
@@ -425,12 +444,18 @@ describe('known plugins (#36)', () => {
         const a = api({
             data: data([], { known: [known], installError: 'plugin installs are off: damaged' }),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
-        expect(r.text()).not.toContain('Known plugins');
+        const r = render(<OnPluginPage mayChange api={a} at={null} />);
+        expect(r.text()).not.toContain('Not installed');
+        /* nor its page, at its address */
+        const page = onKnown(a);
+        expect(page.text()).not.toContain('Newest version');
     });
 
-    it('SETTINGS-98: a screen that may not change plugins sees the list without Install', () => {
-        const r = render(<PluginsSection mayChange={false} api={withKnown()} />);
+    it('SETTINGS-98: a screen that may not change plugins sees the list and the page without Install', () => {
+        const list = render(<OnPluginPage mayChange={false} api={withKnown()} at={null} />);
+        expect(list.text()).toContain('Nintendo 64');
+        list.unmount();
+        const r = onKnown(withKnown(), false);
         expect(r.text()).toContain('Nintendo 64');
         expect([...r.container.querySelectorAll('button')].map(b => b.textContent)).not.toContain(
             'Install',
@@ -454,7 +479,7 @@ describe('known plugins (#36)', () => {
                 },
             ]),
         });
-        const r = render(<PluginsSection mayChange api={a} gameId={plugin.games[0]?.id} />);
+        const r = render(<OnPluginPage mayChange api={a} gameId={plugin.games[0]?.id} />);
         expect(r.text()).toContain('Update to 0.159.0');
         expect(r.text()).toContain("Read X's memory while it runs");
         await clickAsync(r.button('Allow and update'));
@@ -479,7 +504,7 @@ describe('known plugins (#36)', () => {
             ]),
             installKnown: vi.fn(() => Promise.reject(new Error('the download did not match'))),
         });
-        const r = render(<PluginsSection mayChange api={a} gameId={plugin.games[0]?.id} />);
+        const r = render(<OnPluginPage mayChange api={a} gameId={plugin.games[0]?.id} />);
         await clickAsync(r.button('Update'));
         expect(r.text()).toContain('the download did not match');
     });
@@ -489,7 +514,7 @@ describe('known plugins (#36)', () => {
             data: data([]),
             preview: vi.fn(() => Promise.resolve({ ...preview, knownAs: 'Nintendo 64' })),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), preview.url);
         await clickAsync(r.button('Look up'));
         expect(r.text()).toContain(
@@ -514,7 +539,7 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
 /* 2026-12-06: maps built earlier or from the CLI still offered "Build maps"; a tap gave no sign
  * it was taken; a failed tap's reason showed at the top of the section, out of view; and the Build
  * list named games by the manifest's "Your … ROM" label, in manifest order */
-describe('PluginsSection: building maps', () => {
+describe('a plugin page: building maps', () => {
     const game = (over: Partial<PluginView['games'][number]>): PluginView['games'][number] => ({
         ...doomGame,
         ...over,
@@ -550,7 +575,7 @@ describe('PluginsSection: building maps', () => {
             sources: [],
             unoffered: [{ folder: '~/ROMs/n64', reason }],
         });
-        const r = render(<PluginsSection mayChange api={withGames([sd, alpha])} />);
+        const r = render(<OnPluginPage mayChange api={withGames([sd, alpha])} />);
         expect(r.text()).toContain(`Not offered: ${reason}`);
         expect(rows(r)).toHaveLength(1);
     });
@@ -568,7 +593,7 @@ describe('PluginsSection: building maps', () => {
             /^Can't tell whether maps are built: EACCES: permission denied$/,
         ],
     ])('SETTINGS-09: says whether the maps are built: %j', (maps, button, status) => {
-        const r = render(<PluginsSection mayChange api={withGames([game({ maps })])} />);
+        const r = render(<OnPluginPage mayChange api={withGames([game({ maps })])} />);
         expect(r.button(button)?.disabled).toBe(false);
         const notes = [...r.container.querySelectorAll('.plugin-game .plugin-job-note')];
         const said = notes.filter(n => status.test(n.textContent ?? ''));
@@ -576,13 +601,6 @@ describe('PluginsSection: building maps', () => {
         /* unknown is never shown as not built, and is shown as a problem */
         expect(said[0]?.classList.contains('is-error')).toBe(maps.state === 'unknown');
         if (maps.state !== 'none') expect(r.text()).not.toContain('No maps built yet');
-    });
-
-    it('formats when the maps were built', () => {
-        const maps = { state: 'built', at: builtAt, code: { state: 'current' } } as const;
-        expect(mapsStatus(maps, { locale: 'en-GB', timeZone: 'UTC' })).toBe(
-            'Maps built 6 Dec 2026, 14:02',
-        );
     });
 
     describe('SETTINGS-45: maps built by other asset code', () => {
@@ -621,7 +639,7 @@ describe('PluginsSection: building maps', () => {
                 'Built with an older version: rebuild to get the latest maps.',
             ],
         ])('%s', (_, maps, line) => {
-            const r = render(<PluginsSection mayChange api={withGames([game({ maps })])} />);
+            const r = render(<OnPluginPage mayChange api={withGames([game({ maps })])} />);
             expect(warnings(r)).toContain(line);
             expect(r.text().split(line)).toHaveLength(2);
             const button = r.button(/Rebuild maps|Build maps now/);
@@ -638,12 +656,10 @@ describe('PluginsSection: building maps', () => {
 
         it('shows a game with older or unreadable maps when no folder is found, saying how to build', () => {
             const none = { sources: [], unoffered: [] };
-            const hidden = render(
-                <PluginsSection mayChange api={withGames([game({ ...none })])} />,
-            );
+            const hidden = render(<OnPluginPage mayChange api={withGames([game({ ...none })])} />);
             expect(hidden.container.querySelector('.plugin-game')).toBeNull();
             const r = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={withGames([game({ ...none, maps: older(earlier) })])}
                 />,
@@ -654,7 +670,7 @@ describe('PluginsSection: building maps', () => {
             expect(r.text()).toContain('No game files found in the usual places.');
             /* FILES-19: no folder offered to any game says why once, not "no files" per game */
             const cantTell = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={withGames([game({ ...none, maps: older(earlier) })], {
                         foldersError: 'Can’t tell',
@@ -665,7 +681,7 @@ describe('PluginsSection: building maps', () => {
             /* a record that can't be read is a problem shown there too, not hidden */
             const unreadable = { state: 'unknown', reason: 'EACCES', code: null } as const;
             const u = render(
-                <PluginsSection mayChange api={withGames([game({ ...none, maps: unreadable })])} />,
+                <OnPluginPage mayChange api={withGames([game({ ...none, maps: unreadable })])} />,
             );
             expect(warnings(u)).toContain("Can't tell whether maps are built: EACCES");
         });
@@ -679,7 +695,7 @@ describe('PluginsSection: building maps', () => {
                     { folder: '~/Downloads/soh', files: 'oot.o2r' },
                 ],
             };
-            const r = render(<PluginsSection mayChange api={withGames([game(none)])} />);
+            const r = render(<OnPluginPage mayChange api={withGames([game(none)])} />);
             const note = [...r.container.querySelectorAll('.plugin-job-note')].find(n =>
                 n.textContent?.startsWith("We couldn't find"),
             );
@@ -690,7 +706,7 @@ describe('PluginsSection: building maps', () => {
             expect([...(note?.querySelectorAll('.plugin-looked-folder') ?? [])].length).toBe(2);
             /* not said while the PC can't tell where it may look (FILES-19) */
             const cantTell = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={withGames([game(none)], { foldersError: 'Can’t tell' })}
                 />,
@@ -707,7 +723,7 @@ describe('PluginsSection: building maps', () => {
                 api({ data: data([{ ...plugin, files: { ...plugin.files, lines }, games }]) });
             /* no folder offered: the note names the folders as well as the card's lines */
             const noted = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={withLines([game({ sources: [], unoffered: [], lookedFor: lines })])}
                 />,
@@ -715,16 +731,16 @@ describe('PluginsSection: building maps', () => {
             expect(noted.text()).toContain("We couldn't find oot.o2r.");
             expect(listed(noted)).toEqual(folders);
             /* a folder offered: no note, the same lines */
-            const found = render(<PluginsSection mayChange api={withLines([game({})])} />);
+            const found = render(<OnPluginPage mayChange api={withLines([game({})])} />);
             expect(listed(found)).toEqual(folders);
         });
 
         it('FILES-33: the row of a game that can build maps shows with no folder found; one that cannot stays out', () => {
             const none = { sources: [], unoffered: [] };
-            const without = render(<PluginsSection mayChange api={withGames([game(none)])} />);
+            const without = render(<OnPluginPage mayChange api={withGames([game(none)])} />);
             expect(without.container.querySelector('.plugin-game')).toBeNull();
             const withFiles = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={withGames([
                         game({
@@ -748,7 +764,7 @@ describe('PluginsSection: building maps', () => {
                 { state: 'built', at: builtAt, code: { state: 'current' } } as const,
                 { state: 'none' } as const,
             ]) {
-                const r = render(<PluginsSection mayChange api={withGames([game({ maps })])} />);
+                const r = render(<OnPluginPage mayChange api={withGames([game({ maps })])} />);
                 expect(warnings(r)).toEqual([]);
                 expect(r.text()).not.toMatch(/rebuild to|older version/);
             }
@@ -757,7 +773,7 @@ describe('PluginsSection: building maps', () => {
 
     it('turns the tapped button into a disabled spinner at once', () => {
         const a = api({ startJob: vi.fn(() => new Promise<void>(() => {})) });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         r.click(r.button('Build maps'));
         const building = r.button('Building…');
         expect(building?.disabled).toBe(true);
@@ -768,7 +784,7 @@ describe('PluginsSection: building maps', () => {
     it("blocks every game's rows while one start waits for the daemon", () => {
         const a = withGames([alpha, beta]);
         const waiting = api({ ...a, startJob: vi.fn(() => new Promise<void>(() => {})) });
-        const r = render(<PluginsSection mayChange api={waiting} />);
+        const r = render(<OnPluginPage mayChange api={waiting} />);
         r.click(rowButton(rows(r)[0]));
         expect(waiting.startJob).toHaveBeenCalledWith('alpha', '~/a');
         expect(rows(r).map(row => rowButton(row)?.textContent)).toEqual([
@@ -782,7 +798,7 @@ describe('PluginsSection: building maps', () => {
     it('spins only the running row, not another game on the same folder', () => {
         const running = job({ gameId: 'beta', folder: '~/a' });
         const r = render(
-            <PluginsSection mayChange api={withGames([alpha, beta], { job: running })} />,
+            <OnPluginPage mayChange api={withGames([alpha, beta], { job: running })} />,
         );
         const buttons = rows(r).map(rowButton);
         expect(buttons.map(b => b?.textContent)).toEqual(['Build maps', 'Building…', 'Build maps']);
@@ -795,7 +811,7 @@ describe('PluginsSection: building maps', () => {
             ...a,
             startJob: vi.fn(() => Promise.reject(new Error('a job is already running'))),
         });
-        const r = render(<PluginsSection mayChange api={failing} />);
+        const r = render(<OnPluginPage mayChange api={failing} />);
         await clickAsync(rowButton(rows(r)[1]));
         expect(failing.startJob).toHaveBeenCalledWith('beta', '~/a');
         expect(rows(r)[1]?.querySelector('[role="alert"]')?.textContent).toBe(
@@ -812,10 +828,7 @@ describe('PluginsSection: building maps', () => {
         const show = (over: Partial<PluginsResponse>) =>
             act(() =>
                 root.render(
-                    <PluginsSection
-                        mayChange
-                        api={api({ ...withGames([alpha], over), startJob })}
-                    />,
+                    <OnPluginPage mayChange api={api({ ...withGames([alpha], over), startJob })} />,
                 ),
             );
         const refuse = async () => {
@@ -842,7 +855,7 @@ describe('PluginsSection: building maps', () => {
             earlierMaps: true,
             failures: [{ label: 'The Holy Line: picture', error: 'd01z01: a webp image' }],
         });
-        const r = render(<PluginsSection mayChange api={withGames([alpha], { job: failed })} />);
+        const r = render(<OnPluginPage mayChange api={withGames([alpha], { job: failed })} />);
         expect(r.text()).toContain(
             'The last build failed: The Holy Line: picture: d01z01: a webp image (and 33 more). ' +
                 'The maps shown are from the earlier build.',
@@ -862,7 +875,7 @@ describe('PluginsSection: building maps', () => {
         };
         const text = (over: Partial<JobStatus>) =>
             render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={withGames([alpha], { job: job({ ...failed, ...over }) })}
                 />,
@@ -884,12 +897,12 @@ describe('PluginsSection: building maps', () => {
             state: 'failed',
             error: 'no builder thread started',
         });
-        const r = render(<PluginsSection mayChange api={withGames([alpha], { job: failed })} />);
+        const r = render(<OnPluginPage mayChange api={withGames([alpha], { job: failed })} />);
         expect(r.text().split('no builder thread started')).toHaveLength(2);
     });
 
     it('PAIRING-17: offers the PC and a paired device the build, with no word of pairing', () => {
-        const r = render(<PluginsSection mayChange api={withGames([alpha])} />);
+        const r = render(<OnPluginPage mayChange api={withGames([alpha])} />);
         const build = r.container.querySelector<HTMLButtonElement>('.plugin-source-row button');
         expect(build?.disabled).toBe(false);
         expect(r.text()).not.toMatch(/pair/i);
@@ -905,42 +918,48 @@ describe('PluginsSection: building maps', () => {
     };
     const busy = { job: job({ gameId: 'alpha', folder: '~/a' }), hidden: [hiddenPreset] };
 
+    /* the card's Show is on the list (a hidden plugin is no page), its Cancel on the page */
     it("PAIRING-17: offers the PC and a paired device a hidden plugin's Show and a running build's Cancel", () => {
         const a = withGames([alpha], busy);
-        const r = render(<PluginsSection mayChange api={a} />);
-        expect(r.text()).toContain('Hidden: Nintendo 64 1.0.0');
-        expect(r.text()).toContain('Building 5 of 33');
-        r.click(r.button('Show'));
+        const list = render(<OnPluginPage mayChange api={a} at={null} />);
+        expect(list.text()).toContain('Hidden: Nintendo 64 1.0.0');
+        list.click(list.button('Show'));
         expect(a.setHidden).toHaveBeenCalledWith('n64', false);
+        list.unmount();
+        const r = render(<OnPluginPage mayChange api={a} />);
+        expect(r.text()).toContain('Building 5 of 33');
         r.click(r.button('Cancel'));
         expect(a.cancelJob).toHaveBeenCalled();
     });
 
     it('PAIRING-17, SETTINGS-80: offers an unpaired device no build, switch, install, QR scan, Show or Cancel, and says why', () => {
         const api = withGames([alpha], busy);
-        const r = render(<PluginsSection mayChange={false} api={api} />);
+        const r = render(<OnPluginPage mayChange={false} api={api} />);
         expect(r.text()).toContain(UNPAIRED_NOTE);
         expect(r.container.querySelector('.plugin-source-row button')).toBeNull();
         const switches = [...r.container.querySelectorAll<HTMLButtonElement>('.opt-row-btn')];
         expect(switches.length).toBeGreaterThan(0);
         expect(switches.every(s => s.disabled)).toBe(true);
-        expect(r.container.querySelector('.plugin-add')).toBeNull();
-        expect(r.container.querySelector('[aria-label="Scan a QR code"]')).toBeNull();
-        /* both are still shown, only not offered */
-        expect(r.text()).toContain('Hidden: Nintendo 64 1.0.0');
+        /* still shown, only not offered */
         expect(r.text()).toContain('Building 5 of 33');
-        expect(r.button('Show')).toBeUndefined();
         expect(r.button('Cancel')).toBeUndefined();
+        r.unmount();
+        const list = render(<OnPluginPage mayChange={false} api={api} at={null} />);
+        expect(list.text()).toContain(UNPAIRED_NOTE);
+        expect(list.container.querySelector('.plugin-add')).toBeNull();
+        expect(list.container.querySelector('[aria-label="Scan a QR code"]')).toBeNull();
+        expect(list.text()).toContain('Hidden: Nintendo 64 1.0.0');
+        expect(list.button('Show')).toBeUndefined();
     });
 
     it('PAIRING-17: while the PC has not said, nothing is offered and nothing is said of pairing', () => {
-        const r = render(<PluginsSection mayChange={undefined} api={withGames([alpha])} />);
+        const r = render(<OnPluginPage mayChange={undefined} api={withGames([alpha])} />);
         expect(r.container.querySelector('.plugin-source-row button')).toBeNull();
         expect(r.text()).not.toMatch(/pair/i);
     });
 
     it('SETTINGS-06: names each game by title, sorted, with what to build from once and each folder', () => {
-        const r = render(<PluginsSection mayChange api={withGames([beta, alpha])} />);
+        const r = render(<OnPluginPage mayChange api={withGames([beta, alpha])} />);
         const titles = [...r.container.querySelectorAll('.plugin-game > .sec-kicker')];
         expect(titles.map(t => t.textContent)).toEqual(['Alpha Game', 'Beta Game']);
         const hints = [...r.container.querySelectorAll('.plugin-input-hint')];
@@ -1000,10 +1019,10 @@ const clickAsync = (el: HTMLElement | undefined) =>
         return Promise.resolve();
     });
 
-describe('PluginsSection: plugins added by URL', () => {
+describe('a plugin page: plugins added by URL', () => {
     it('looks a URL up, shows what the plugin may do, and installs only on confirmation', async () => {
         const a = api({ data: data([]), preview: vi.fn(() => Promise.resolve(preview)) });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         expect(r.button('Look up')?.disabled).toBe(true);
         type(r.container.querySelector('input[type="url"]'), ` ${preview.url} `);
         await clickAsync(r.button('Look up'));
@@ -1025,7 +1044,7 @@ describe('PluginsSection: plugins added by URL', () => {
     it('says a plain zip without a checksum gets no updates, and cancels', async () => {
         const zip = { ...preview, kind: 'zip' as const, checksum: 'none' as const };
         const a = api({ data: data([]), preview: vi.fn(() => Promise.resolve(zip)) });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), 'https://example.com/p.zip');
         await clickAsync(r.button('Look up'));
         expect(r.text()).toContain('A plain zip: it gets no updates.');
@@ -1043,7 +1062,7 @@ describe('PluginsSection: plugins added by URL', () => {
             data: data([]),
             preview: vi.fn(() => Promise.resolve({ ...preview, replaces })),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), preview.url);
         await clickAsync(r.button('Look up'));
         const said = [...r.container.querySelectorAll('.plugin-job-note')]
@@ -1057,7 +1076,7 @@ describe('PluginsSection: plugins added by URL', () => {
         const update = { version: '1.1.0', sha256: 'b'.repeat(64), wants, automatic: false };
         const info = installedInfo({ update: { ...update, waitingForGame: false } });
         const a = api({ data: data([{ ...plugin, installed: info }]) });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         expect(r.text()).toContain('Update available: 1.1.0, wants:');
         expect(r.text()).toContain("Read Game B's memory while it runs");
         expect(r.text()).not.toContain('Installs itself');
@@ -1075,7 +1094,7 @@ describe('PluginsSection: plugins added by URL', () => {
         };
         const show = (automatic: boolean) =>
             render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={api({
                         data: data([
@@ -1100,7 +1119,7 @@ describe('PluginsSection: plugins added by URL', () => {
             waitingForGame: true,
         };
         const r = render(
-            <PluginsSection
+            <OnPluginPage
                 mayChange
                 api={api({ data: data([{ ...plugin, installed: installedInfo({ update }) }]) })}
             />,
@@ -1113,27 +1132,36 @@ describe('PluginsSection: plugins added by URL', () => {
         const a = api({
             data: data([{ ...plugin, installed: installedInfo({ previous: '0.9.0' }) }]),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
-        expect(r.text()).toContain('From https://example.com/latest/download/manifest.json');
+        const r = render(<OnPluginPage mayChange api={a} />);
+        /* where it came from is a fact of the page (SETTINGS-314), not a line of the controls */
+        expect(r.text()).toContain('https://example.com/latest/download/manifest.json');
         expect(r.button(/Hide/)).toBeUndefined();
         await clickAsync(r.button('Go back to 0.9.0'));
         expect(a.rollback).toHaveBeenCalledWith('idtech1');
-        await clickAsync(r.button('Remove'));
+        /* Remove plugin asks in a popup first (SETTINGS-317) and its one button removes */
+        await clickAsync(r.button('Remove plugin'));
+        expect(a.remove).not.toHaveBeenCalled();
+        await clickAsync(
+            r.container.querySelector<HTMLButtonElement>('.settings-popup .settings-btn-danger') ??
+                undefined,
+        );
         expect(a.remove).toHaveBeenCalledWith('idtech1');
         await clickAsync(r.button(/Update automatically/));
         expect(a.setAutoUpdate).toHaveBeenCalledWith('idtech1', false);
     });
 
-    /* Review fix: a double tap on "Go back" rolled back twice, ending on the version left */
-    it('takes one action at a time', () => {
+    /* Review fix, from the card: a double tap on "Go back" rolled back twice, ending on the
+     * version left (SETTINGS-328) */
+    it('SETTINGS-328: takes one action at a time, Remove plugin included', () => {
         const a = api({
             data: data([{ ...plugin, installed: installedInfo({ previous: '0.9.0' }) }]),
             rollback: vi.fn(() => new Promise<void>(() => {})),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         r.click(r.button('Go back to 0.9.0'));
         expect(r.button('Go back to 0.9.0')?.disabled).toBe(true);
-        expect(r.button('Remove')?.disabled).toBe(true);
+        expect(r.button('Remove plugin')?.disabled).toBe(true);
+        expect(r.button(/Update automatically/)?.disabled).toBe(true);
         expect(a.rollback).toHaveBeenCalledTimes(1);
     });
 
@@ -1142,7 +1170,7 @@ describe('PluginsSection: plugins added by URL', () => {
             data: data([]),
             preview: vi.fn(() => Promise.reject(new Error('only https URLs are fetched'))),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), 'http://example.com/m.json');
         await clickAsync(r.button('Look up'));
         expect(r.text()).toContain('only https URLs are fetched');
@@ -1159,12 +1187,14 @@ describe('PluginsSection: plugins added by URL', () => {
             },
         ];
         const a = api({ data: data([plugin], { hidden }) });
-        const r = render(<PluginsSection mayChange api={a} />);
-        expect(r.button('Remove')).toBeUndefined();
+        const r = render(<OnPluginPage mayChange api={a} />);
+        expect(r.button('Remove plugin')).toBeUndefined();
         r.click(r.button('Hide (built in)'));
         expect(a.setHidden).toHaveBeenCalledWith('idtech1', true);
-        expect(r.text()).toContain('Hidden: Nintendo 64 0.43.0');
-        r.click(r.button('Show'));
+        /* the hidden ones are listed on the list, where Show is */
+        const list = render(<OnPluginPage mayChange api={a} at={null} />);
+        expect(list.text()).toContain('Hidden: Nintendo 64 0.43.0');
+        list.click(list.button('Show'));
         expect(a.setHidden).toHaveBeenCalledWith('n64', false);
     });
 
@@ -1184,7 +1214,7 @@ describe('PluginsSection: plugins added by URL', () => {
             },
         ];
         const a = api({ data: data([plugin], { hidden }) });
-        const r = render(<PluginsSection api={a} mayChange />);
+        const r = render(<OnPluginPage api={a} mayChange at={null} />);
         r.click(r.button('Show'));
         expect(a.setHidden).not.toHaveBeenCalled();
         expect(r.text()).toContain('~/ROMs/n64: every .z64 file');
@@ -1204,7 +1234,7 @@ describe('PluginsSection: plugins added by URL', () => {
 
         it('GAMEDIR-07: shows the folder and the files read before anything is read, and posts nothing', () => {
             const a = api({ data: data([{ ...plugin, games: withFound() }]) });
-            const r = render(<PluginsSection api={a} mayChange />);
+            const r = render(<OnPluginPage api={a} mayChange />);
             expect(r.text()).toContain('Doom is running from ~/Apps/doom-port');
             expect(r.text()).toContain('every .wad file');
             expect(r.text()).toContain('GameSlate remembers this folder for Doom.');
@@ -1214,7 +1244,7 @@ describe('PluginsSection: plugins added by URL', () => {
 
         it('GAMEDIR-08: "Use this folder" and "Not this one" send the offer shown, never a path', async () => {
             const a = api({ data: data([{ ...plugin, games: withFound() }]) });
-            const r = render(<PluginsSection api={a} mayChange />);
+            const r = render(<OnPluginPage api={a} mayChange />);
             await clickAsync(r.button('Use this folder'));
             expect(a.answerFolder).toHaveBeenLastCalledWith('doom', 'offer-1', true);
             await clickAsync(r.button('Not this one'));
@@ -1224,7 +1254,7 @@ describe('PluginsSection: plugins added by URL', () => {
         it('GAMEDIR-07: "No game files found" is not said above the offer, only without one', () => {
             const none = { sources: [], unoffered: [] };
             const offered = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={api({ data: data([{ ...plugin, games: withFound(none) }]) })}
                 />,
@@ -1232,7 +1262,7 @@ describe('PluginsSection: plugins added by URL', () => {
             expect(offered.text()).toContain('Use this folder');
             expect(offered.text()).not.toContain('No game files found');
             const without = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={api({
                         data: data([
@@ -1251,7 +1281,7 @@ describe('PluginsSection: plugins added by URL', () => {
             expect(without.text()).toContain('No game files found');
             /* a viewer is shown no offer, so it is still told how to build */
             const viewer = render(
-                <PluginsSection
+                <OnPluginPage
                     mayChange={false}
                     api={api({ data: data([{ ...plugin, games: withFound(none) }]) })}
                 />,
@@ -1266,10 +1296,10 @@ describe('PluginsSection: plugins added by URL', () => {
                     Promise.reject(new Error('that folder is no longer the one offered')),
                 ),
             });
-            const r = render(<PluginsSection api={a} mayChange />);
+            const r = render(<OnPluginPage api={a} mayChange />);
             await clickAsync(r.button('Use this folder'));
             expect(r.text()).toContain('that folder is no longer the one offered');
-            const viewer = render(<PluginsSection api={a} mayChange={false} />);
+            const viewer = render(<OnPluginPage api={a} mayChange={false} />);
             expect(viewer.text()).not.toContain('Use this folder');
         });
 
@@ -1287,7 +1317,7 @@ describe('PluginsSection: plugins added by URL', () => {
                 ],
             }));
             const r = render(
-                <PluginsSection api={api({ data: data([{ ...plugin, games }]) })} mayChange />,
+                <OnPluginPage api={api({ data: data([{ ...plugin, games }]) })} mayChange />,
             );
             expect(r.text()).toContain('~/Apps/doom-port');
             expect(r.text()).not.toContain('@0123456789abcdef');
@@ -1301,7 +1331,7 @@ describe('PluginsSection: plugins added by URL', () => {
             { name: 'broken', version: null, reason: 'invalid manifest: id Required' },
         ];
         const r = render(
-            <PluginsSection mayChange api={api({ data: data([plugin], { refused }) })} />,
+            <OnPluginPage at={null} mayChange api={api({ data: data([plugin], { refused }) })} />,
         );
         expect(r.text()).toContain('Not loaded: pd 0.2.0: n64 already provides perfect-dark');
         expect(r.text()).toContain('Not loaded: broken: invalid manifest: id Required');
@@ -1311,22 +1341,22 @@ describe('PluginsSection: plugins added by URL', () => {
         const why =
             "Can't tell where Windows keeps your own files, so no folder is offered for map builds: it took too long";
         const r = render(
-            <PluginsSection mayChange api={api({ data: data([plugin], { foldersError: why }) })} />,
+            <OnPluginPage mayChange api={api({ data: data([plugin], { foldersError: why }) })} />,
         );
         expect(r.text().split(why)).toHaveLength(2);
         expect(
-            render(<PluginsSection mayChange api={api({ data: data([plugin]) })} />).text(),
+            render(<OnPluginPage mayChange api={api({ data: data([plugin]) })} />).text(),
         ).not.toContain("Can't tell");
     });
 
     it("says why plugins can't be added while the install record is damaged", () => {
         const a = api({ data: data([], { installError: 'installed.json is damaged' }) });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         expect(r.text()).toContain('installed.json is damaged');
         expect(r.button('Look up')).toBeUndefined();
         /* whether a plugin is built in or added is unknown: neither set of controls */
         const both = render(
-            <PluginsSection
+            <OnPluginPage
                 mayChange
                 api={api({ data: data([plugin], { installError: 'damaged' }) })}
             />,
@@ -1336,58 +1366,7 @@ describe('PluginsSection: plugins added by URL', () => {
     });
 });
 
-describe('jobSummary', () => {
-    it.each([
-        [
-            'nothing changed since the last build',
-            { built: 0, upToDate: 33, failed: 0 },
-            'Up to date',
-        ],
-        [
-            'some rebuilt, some skipped',
-            { built: 2, upToDate: 31, failed: 0 },
-            'Done: 2 built, 31 up to date, 0 failed',
-        ],
-        ['a first build', { built: 32, upToDate: 0, failed: 1 }, 'Done: 32 built, 1 failed'],
-    ])('%s', (_name, counts, expected) => {
-        expect(jobSummary(job({ state: 'done', done: 33, ...counts }))).toBe(expected);
-    });
-
-    it('names what the builder threads are working on while it runs', () => {
-        const running = { state: 'running', done: 3, total: 10, current: 'Done earlier' } as const;
-        expect(jobSummary(job({ ...running, building: ['Forest Temple', 'Fire Temple'] }))).toBe(
-            'Building 3 of 10: Forest Temple, Fire Temple',
-        );
-        expect(jobSummary(job({ ...running, building: [] }))).toBe(
-            'Building 3 of 10: Done earlier',
-        );
-    });
-
-    it('MAP-320, MAP-321: a gentle build reads "Building slowly while you play", names the part being built, and while it rests names none', () => {
-        const slow = { state: 'running', done: 296, total: 388, gentle: true } as const;
-        expect(jobSummary(job({ ...slow, building: ['East Clock Town'] }))).toBe(
-            'Building slowly while you play: 296 of 388 · East Clock Town',
-        );
-        expect(jobSummary(job({ ...slow, resting: true }))).toBe(
-            'Building slowly while you play: 296 of 388 · resting',
-        );
-        /* an old part's name does not show through a rest */
-        expect(jobSummary(job({ ...slow, resting: true, current: 'East Clock Town' }))).toBe(
-            'Building slowly while you play: 296 of 388 · resting',
-        );
-        expect(jobSummary(job({ ...slow, building: [], current: undefined }))).toBe(
-            'Building slowly while you play: 296 of 388',
-        );
-    });
-
-    it('never calls a cancelled job up to date', () => {
-        expect(jobSummary(job({ state: 'cancelled', built: 0, upToDate: 3, failed: 0 }))).toBe(
-            'Cancelled: 0 built, 3 up to date, 0 failed',
-        );
-    });
-});
-
-describe('PluginsSection: the files a plugin reads', () => {
+describe('a plugin page: the files a plugin reads', () => {
     const files = {
         lines: [{ folder: '~/Steam/rerelease', files: 'every .wad file' }],
         grants: [{ folder: '~/Steam/rerelease', pattern: '*.wad' }],
@@ -1397,7 +1376,7 @@ describe('PluginsSection: the files a plugin reads', () => {
     const unaccepted: PluginView = { ...plugin, files };
 
     it('FILES-06, FILES-11: the card lists the lines under its map switch, the folder apart', () => {
-        const r = render(<PluginsSection api={api()} mayChange />);
+        const r = render(<OnPluginPage api={api()} mayChange />);
         expect(r.text()).toContain('Read, to build maps, from these folders:');
         const folder = r.container.querySelector('.plugin-files-folder');
         expect(folder?.textContent).toBe('~/Steam/rerelease');
@@ -1406,7 +1385,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-09: the build button reads Review files; Allow sends the grants shown, then builds', async () => {
         const a = api({ data: data([unaccepted]) });
-        const r = render(<PluginsSection api={a} mayChange />);
+        const r = render(<OnPluginPage api={a} mayChange />);
         expect(r.button('Build maps')).toBeUndefined();
         r.click(r.button('Review files'));
         expect(a.startJob).not.toHaveBeenCalled();
@@ -1418,7 +1397,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-11: a page that may not change plugins shows the lines and asks nothing', () => {
         const a = api({ data: data([unaccepted]) });
-        const r = render(<PluginsSection api={a} mayChange={false} />);
+        const r = render(<OnPluginPage api={a} mayChange={false} />);
         expect(r.text()).toContain('~/Steam/rerelease: every .wad file');
         expect(r.button('Review files')).toBeUndefined();
         expect(r.button('Allow')).toBeUndefined();
@@ -1426,7 +1405,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-09: Cancel sends nothing and builds nothing', () => {
         const a = api({ data: data([unaccepted]) });
-        const r = render(<PluginsSection api={a} mayChange />);
+        const r = render(<OnPluginPage api={a} mayChange />);
         r.click(r.button('Review files'));
         r.click(r.button('Cancel'));
         expect(a.acceptFiles).not.toHaveBeenCalled();
@@ -1441,7 +1420,7 @@ describe('PluginsSection: the files a plugin reads', () => {
                 Promise.reject(new Error('This plugin changed: look at its files again')),
             ),
         });
-        const r = render(<PluginsSection api={a} mayChange />);
+        const r = render(<OnPluginPage api={a} mayChange />);
         r.click(r.button('Review files'));
         await clickAsync(r.button('Allow and build'));
         expect(r.text()).toContain('This plugin changed: look at its files again');
@@ -1454,7 +1433,7 @@ describe('PluginsSection: the files a plugin reads', () => {
             features: { ...plugin.features, assets: { available: true, on: false } },
         };
         const a = api({ data: data([off]) });
-        const r = render(<PluginsSection api={a} mayChange />);
+        const r = render(<OnPluginPage api={a} mayChange />);
         r.click(r.button(/Build maps from your game files/));
         expect(a.setFeature).not.toHaveBeenCalled();
         await clickAsync(r.button('Allow'));
@@ -1462,7 +1441,7 @@ describe('PluginsSection: the files a plugin reads', () => {
         expect(a.setFeature).toHaveBeenCalledWith('idtech1', 'assets', true);
 
         const on = api({ data: data([unaccepted]) });
-        const r2 = render(<PluginsSection api={on} mayChange />);
+        const r2 = render(<OnPluginPage api={on} mayChange />);
         r2.click(r2.button(/Build maps from your game files/));
         expect(on.setFeature).toHaveBeenCalledWith('idtech1', 'assets', false);
         expect(on.acceptFiles).not.toHaveBeenCalled();
@@ -1477,7 +1456,7 @@ describe('PluginsSection: the files a plugin reads', () => {
             },
         };
         const a = api({ data: data([damaged]) });
-        const r = render(<PluginsSection api={a} mayChange />);
+        const r = render(<OnPluginPage api={a} mayChange />);
         expect(r.text()).toContain("Can't read the files you allowed plugins to read: damaged");
         r.click(r.button('Review files'));
         expect(r.button('Allow and build')).toBeUndefined();
@@ -1486,7 +1465,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-10: the install preview lists the files with what the plugin may do', async () => {
         const a = api({ preview: vi.fn(() => Promise.resolve(preview)) });
-        const r = render(<PluginsSection api={a} mayChange />);
+        const r = render(<OnPluginPage at={null} api={a} mayChange />);
         type(r.container.querySelector('input[type="url"]'), 'https://example.com/m.json');
         await clickAsync(r.button('Look up'));
         expect(r.text()).toContain('~/Games/N64: every .z64 file');
@@ -1513,7 +1492,7 @@ describe('what GameSlate reads (#25)', () => {
     };
 
     it("SETTINGS-71: says GameSlate isn't reading a game, or lists each game with its program, build, way and plugin", () => {
-        expect(render(<PluginsSection mayChange api={api()} />).text()).toContain(
+        expect(render(<OnPluginPage at={null} mayChange api={api()} />).text()).toContain(
             'Reading now' + "GameSlate isn't reading a game.",
         );
         const reading = [
@@ -1530,7 +1509,7 @@ describe('what GameSlate reads (#25)', () => {
             },
         ];
         const text = render(
-            <PluginsSection mayChange api={api({ data: data({ reading }) })} />,
+            <OnPluginPage at={null} mayChange api={api({ data: data({ reading }) })} />,
         ).text();
         expect(text).toContain(
             'Doom · dsda-doom (process 4123) · build 1.1.2 · launch wrapper · idTech 1 0.1.0 · since',
@@ -1553,7 +1532,7 @@ describe('what GameSlate reads (#25)', () => {
             },
         ];
         const text = render(
-            <PluginsSection mayChange api={api({ data: data({ reading }) })} />,
+            <OnPluginPage at={null} mayChange api={api({ data: data({ reading }) })} />,
         ).text();
         expect(text).toContain('Doom · reading, program unknown');
         expect(text).not.toContain("isn't reading a game");
@@ -1561,7 +1540,9 @@ describe('what GameSlate reads (#25)', () => {
 
     it("SETTINGS-106: Never read lists the core's fixed programs by kind, on a device that may not change anything too", () => {
         for (const mayChange of [true, false]) {
-            const text = render(<PluginsSection mayChange={mayChange} api={api()} />).text();
+            const text = render(
+                <OnPluginPage at={null} mayChange={mayChange} api={api()} />,
+            ).text();
             expect(text).toContain('Never read');
             expect(text).toContain(
                 'Browsers: Firefox, Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari, LibreWolf, Waterfox, Floorp',
@@ -1581,7 +1562,7 @@ describe('what GameSlate reads (#25)', () => {
     });
 
     it('SETTINGS-106: Never read sits in a plugin card (dark plate), never bare on the gold page', () => {
-        const s = render(<PluginsSection mayChange api={api()} />);
+        const s = render(<OnPluginPage at={null} mayChange api={api()} />);
         const list = s.container.querySelector('.never-read');
         expect(list?.textContent).toContain('Never read');
         expect(list?.classList.contains('plugin-block')).toBe(true);
@@ -1609,7 +1590,9 @@ describe('what GameSlate reads (#25)', () => {
                 since: null,
             },
         ];
-        const r = render(<PluginsSection mayChange api={api({ data: data({ reading }, p) })} />);
+        const r = render(
+            <OnPluginPage at={null} mayChange api={api({ data: data({ reading }, p) })} />,
+        );
         const block = r.container.querySelector('.never-read');
         expect(block).not.toBeNull();
         expect(block?.querySelector('button, input')).toBeNull();
@@ -1618,14 +1601,14 @@ describe('what GameSlate reads (#25)', () => {
 
     it("SETTINGS-72: lists what the plugin may read in the core's lines, as text", () => {
         const p: PluginView = { ...plugin, mayRead: ['Read <b>the memory</b> of doom.exe'] };
-        const r = render(<PluginsSection mayChange api={api({ data: data({}, p) })} />);
+        const r = render(<OnPluginPage mayChange api={api({ data: data({}, p) })} />);
         expect(r.text()).toContain('May readRead <b>the memory</b> of doom.exe');
         expect(r.container.querySelector('b')).toBeNull();
     });
 
     it('SETTINGS-73, 75: a game has Block reading, and once blocked Allow reading with why it is not read', () => {
         const a = api();
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         r.click(r.button('Block reading'));
         expect(a.blockGame).toHaveBeenCalledWith('doom', true);
         const blocked: PluginView = {
@@ -1633,7 +1616,7 @@ describe('what GameSlate reads (#25)', () => {
             games: [{ ...first(plugin.games), blocked: true }],
         };
         const b = api({ data: data({}, blocked) });
-        const rb = render(<PluginsSection mayChange api={b} />);
+        const rb = render(<OnPluginPage mayChange api={b} />);
         expect(rb.text()).toContain('Not read: blocked in Settings');
         rb.click(rb.button('Allow reading'));
         expect(b.blockGame).toHaveBeenCalledWith('doom', false);
@@ -1641,7 +1624,7 @@ describe('what GameSlate reads (#25)', () => {
 
     it('SETTINGS-76: a folder has Block folder; a blocked one says Blocked, offers Allow folder and no Build', () => {
         const a = api();
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage mayChange api={a} />);
         r.click(r.button('Block folder'));
         expect(a.blockFolder).toHaveBeenCalledWith('~/Steam/rerelease', true);
         const game = first(plugin.games);
@@ -1655,7 +1638,7 @@ describe('what GameSlate reads (#25)', () => {
             ],
         };
         const b = api({ data: data({}, blocked) });
-        const rb = render(<PluginsSection mayChange api={b} />);
+        const rb = render(<OnPluginPage mayChange api={b} />);
         expect(rb.text()).toContain('Blocked');
         expect([...rb.container.querySelectorAll('button')].map(b => b.textContent)).not.toContain(
             'Build maps',
@@ -1665,14 +1648,15 @@ describe('what GameSlate reads (#25)', () => {
     });
 
     it('SETTINGS-77: a screen that may not change things sees no Block button', () => {
-        const r = render(<PluginsSection mayChange={false} api={api()} />);
+        const r = render(<OnPluginPage mayChange={false} api={api()} />);
         expect(r.container.textContent).not.toContain('Block reading');
         expect(r.container.textContent).not.toContain('Block folder');
     });
 
     it('SETTINGS-77: a screen that may not change things sees no Allow button either', () => {
         const r = render(
-            <PluginsSection
+            <OnPluginPage
+                at={null}
                 mayChange={false}
                 api={api({
                     data: data({
@@ -1687,7 +1671,8 @@ describe('what GameSlate reads (#25)', () => {
 
     it('SETTINGS-78: a damaged block file is said, with that nothing is read', () => {
         const text = render(
-            <PluginsSection
+            <OnPluginPage
+                at={null}
                 mayChange
                 api={api({
                     data: data({
@@ -1708,7 +1693,7 @@ describe('what GameSlate reads (#25)', () => {
         const a = api({
             data: data({ blocks: { problem: null, games: ['gone'], folders: ['~/Games/gone'] } }),
         });
-        const r = render(<PluginsSection mayChange api={a} />);
+        const r = render(<OnPluginPage at={null} mayChange api={a} />);
         expect(r.text()).toContain('Blocked, not offered now');
         const game = r.container.querySelector<HTMLButtonElement>(
             'button[aria-label="Allow gone"]',
@@ -1735,7 +1720,8 @@ describe('what GameSlate reads (#25)', () => {
             plugin: { id: 'nope', name: 'Nope', version: '1' },
         });
         const r = render(
-            <PluginsSection
+            <OnPluginPage
+                at={null}
                 mayChange
                 api={api()}
                 consent={consentState({ prompts: [mine, other] })}
@@ -1763,7 +1749,7 @@ describe('what GameSlate reads (#25)', () => {
             prompt({ promptId: id, plugin: { id: plugin, name: plugin, version: '1' } });
         const mount = (prompts: ReturnType<typeof q>[], answer = vi.fn(async () => {})) => {
             const at = (ps: typeof prompts) => (
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={api()}
                     consent={consentState({ prompts: ps })}
@@ -1843,7 +1829,7 @@ describe('what GameSlate reads (#25)', () => {
                 plugins: [plugin, { ...plugin, id: 'b', name: 'B', games: [] }],
             };
             const at = (prompts: typeof two, seq: number) => (
-                <PluginsSection
+                <OnPluginPage
                     mayChange
                     api={api({ data })}
                     gameId="doom"
@@ -1873,7 +1859,11 @@ describe('what GameSlate reads (#25)', () => {
         });
     });
 
-    it("SETTINGS-115: a pause's link opens that plugin's card, over the playing one, even when the list loads after, and again on a second tap", () => {
+    /* the card opened by the link is the plugin's page (SETTINGS-324, through SettingsPage in
+     * SettingsPage.test.tsx); here at Plugins' own level: over the playing one, the list loading
+     * after, and again on a second tap once the player went back to the list */
+    it("SETTINGS-115: a pause's link opens that plugin's page, over the playing one, even when the list loads after, and again on a second tap", async () => {
+        window.location.hash = '#settings/plugins';
         const loaded = api({
             data: {
                 ...(api().data as PluginsResponse),
@@ -1881,25 +1871,19 @@ describe('what GameSlate reads (#25)', () => {
             },
         });
         const waiting = api({ data: null });
-        const open = (r: ReturnType<typeof render>) =>
-            [...r.container.querySelectorAll('details.plugin-block')].map(d =>
-                d.hasAttribute('open'),
-            );
         const at = (a: PluginsApi, seq: number) => (
-            <PluginsSection mayChange api={a} gameId="doom" focusPluginId="b" focusSeq={seq} />
+            <PluginsPage mayChange api={a} gameId="doom" focusPluginId="b" focusSeq={seq} />
         );
         const r = render(at(waiting, 1));
         r.rerender(at(loaded, 1));
-        /* the plugin that plays doom is listed first, and the link's card is open instead of it */
-        expect(open(r)).toEqual([false, true]);
-        /* the player closes it; the next tap opens it again */
-        const card = r.container.querySelectorAll('details.plugin-block')[1];
-        act(() => {
-            card?.removeAttribute('open');
-            card?.dispatchEvent(new Event('toggle'));
+        expect(window.location.hash).toBe('#settings/plugins/b');
+        expect(r.container.querySelector('.plugin-page-title')?.textContent).toBe('B');
+        await act(async () => {
+            window.location.hash = '#settings/plugins';
+            await new Promise(done => setTimeout(done, 0));
         });
-        expect(open(r)).toEqual([false, false]);
+        expect(r.text()).toContain('2 installed');
         r.rerender(at(loaded, 2));
-        expect(open(r)).toEqual([false, true]);
+        expect(window.location.hash).toBe('#settings/plugins/b');
     });
 });

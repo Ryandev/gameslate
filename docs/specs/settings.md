@@ -1233,3 +1233,6 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-327** The camera button beside Look up in "Add a plugin from a link" is the words
   "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
   field is its only caller, and it is on the Plugins list.
+- **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
+  the core's newer pin, Update automatically or Go back is being sent, those buttons and Remove
+  plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.

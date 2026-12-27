@@ -15,7 +15,7 @@ import { AddPlugin } from './PluginInstall.js';
 import { InstalledPluginPage, PluginCreditsPage } from './PluginPage.js';
 import { BlocksNotOffered, NeverRead, ReadingNow } from './PluginReading.js';
 import { InstalledRow, KnownRow, RowGroup } from './PluginRows.js';
-import { SectionNotes } from './PluginsSection.js';
+import { SectionNotes } from './SectionNotes.js';
 import { playingFirst, playsGame } from '../settings/plugin-state.js';
 
 /*

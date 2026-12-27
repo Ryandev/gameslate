@@ -3,7 +3,7 @@ import type { JobStatus, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { PluginPlace } from '../settings/settings-route.js';
 import { authorLine, stateOf } from '../settings/plugin-state.js';
-import { GameMaps, installedOf, shownGames } from './PluginsSection.js';
+import { GameMaps, installedOf, shownGames } from './PluginGameMaps.js';
 import { OptionToggle } from './PanelChrome.js';
 import { hasCredits, PluginCreditList } from './PluginCredits.js';
 import { AssetsSwitch, MayChange } from './PluginFiles.js';
@@ -62,7 +62,13 @@ function RemovePopup(props: { plugin: PluginView; onConfirm: () => void; onCance
 
 /** Remove plugin for one added by URL; Hide for a built-in one; nothing while the install
  * record is damaged, when whether it is a preset is unknown. */
-function Removal(props: { plugin: PluginView; api: PluginsApi; installError: string | null }) {
+function Removal(props: {
+    plugin: PluginView;
+    api: PluginsApi;
+    installError: string | null;
+    /** a change from the update controls is being sent (SETTINGS-328) */
+    busy: boolean;
+}) {
     const mayChange = useContext(MayChange);
     const [asking, setAsking] = useState(false);
     const { plugin, api } = props;
@@ -71,7 +77,11 @@ function Removal(props: { plugin: PluginView; api: PluginsApi; installError: str
         <>
             <SettingsButtons>
                 {plugin.installed ? (
-                    <SettingsButton kind="danger" onClick={() => setAsking(true)}>
+                    <SettingsButton
+                        kind="danger"
+                        disabled={props.busy}
+                        onClick={() => setAsking(true)}
+                    >
                         Remove plugin
                     </SettingsButton>
                 ) : (
@@ -175,6 +185,7 @@ export function InstalledPluginPage(props: {
 }) {
     const { plugin, api } = props;
     const mayChange = useContext(MayChange);
+    const [working, setWorking] = useState(false);
     const state = stateOf(plugin);
     return (
         <div className="plugin-page">
@@ -195,7 +206,12 @@ export function InstalledPluginPage(props: {
             ))}
             <Facts plugin={plugin} />
             {plugin.installed && !props.installError && mayChange && (
-                <InstalledControls id={plugin.id} info={plugin.installed} api={api} bare />
+                <InstalledControls
+                    id={plugin.id}
+                    info={plugin.installed}
+                    api={api}
+                    onBusy={setWorking}
+                />
             )}
             <Switches plugin={plugin} api={api} />
             <Games plugin={plugin} job={props.job} builds={props.builds} api={api} />
@@ -209,7 +225,7 @@ export function InstalledPluginPage(props: {
                     />
                 </RowGroup>
             )}
-            <Removal plugin={plugin} api={api} installError={props.installError} />
+            <Removal plugin={plugin} api={api} installError={props.installError} busy={working} />
         </div>
     );
 }

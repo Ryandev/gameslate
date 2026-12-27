@@ -221,7 +221,7 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   file, a named subfolder that is a link out. Each row proved by removing its check.
 - **GAMEDIR-07, 08:** `running-folders.test.ts` (the store: offer, agree, decline, an answer the
   PC doesn't offer, a path in a build request, the listing holding no path, a build reading only
-  the declared files); the web (`PluginsSection.test.tsx`): the row's words, "Use this folder"
+  the declared files); the web (`PluginPage.test.tsx`): the row's words, "Use this folder"
   sends the offer's id, "Not this one" the decline, a viewer isn't asked.
 - **GAMEDIR-09, 10:** the same file: an agreed folder emptied, linked to `~/.ssh`; a subfolder
   leading out; the order against an empty manifest folder (the first offered folder, which build
