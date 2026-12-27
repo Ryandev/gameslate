@@ -393,6 +393,33 @@ describe('SettingsPage', () => {
         expect(shown(r)).toBeNull();
     });
 
+    it('SETTINGS-300: the home has no breadcrumbs (the page is titled once); a page keeps them', () => {
+        const r = settings();
+        expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
+        open(r, 'About');
+        expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).not.toBeNull();
+    });
+
+    it.each([
+        ['the PC itself', pairingApi(), true],
+        [
+            'a paired device',
+            pairingApi({ view: { asker: 'paired', name: 'iPad · Safari', hasMain: true } }),
+            true,
+        ],
+        ['an unpaired device', pairingApi({ view: { asker: 'unpaired', hasMain: true } }), false],
+        ["a page the PC hasn't answered yet", pairingApi({ view: undefined }), false],
+    ])(
+        'SETTINGS-302: Needs you and its dots show only where the page may act: %s: %s',
+        (_who, asker, shows) => {
+            const list = [pluginWith('a', 'Example Quest', waiting('1.1.0', ['read the disc']))];
+            const r = settings({ plugins: withPlugins(list), pairing: asker });
+            expect(needs(r).length).toBe(shows ? 1 : 0);
+            expect(r.container.querySelectorAll('.settings-dot').length).toBe(shows ? 1 : 0);
+            expect(/Needs you/.test(r.text())).toBe(shows);
+        },
+    );
+
     it('SETTINGS-158: each page has its own # address, and the address opens it', async () => {
         const r = settings();
         open(r, 'About');
