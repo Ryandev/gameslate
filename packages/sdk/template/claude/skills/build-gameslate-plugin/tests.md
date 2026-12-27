@@ -266,6 +266,17 @@ Read before you write the plugin's tests.
   row's text, with a short table for people the row only describes (2026-12-27).
 - **A step with no `done` is never ticked, and Next walks past it.** Each such step says why it has none: "Sink to
   the temple" stayed open for the rest of the game (2026-12-27).
+- **A quest's button never goes to a step's `goal` pin:** the Map draws one only while Next is that step. Give
+  the quest a plain pin at the spot, and test that it is drawn with Next elsewhere, not only which id was
+  chosen (2026-12-27).
+- **Before rewording a README caveat or reordering the walkthrough, search the tests for its words,** the
+  core's `tools/ui-check-*.mjs` too: a caveat can be held by a test, and the core's demo names a plugin's next
+  step, which fails only at the pin (The Wind Waker, 2026-12-27).
+- **Moving a game's record into `support.json` takes the template's newest `pin-provenance.test.ts` too:** an
+  older copy reads the README. Run the tests again after a change to a README (2026-12-27).
+- **Assert a gate is there before reading it.** `evaluate(row.revealWhen ?? { any: [] }, state)` says "not met" with
+  the gate deleted too. The Wind Waker's rules, broken one at a time, got past the tests seven times in 27: five
+  had no test that saw them, and two were code nobody needed, so they went (2026-12-27).
 - **A step's `done` also takes what can only come after its moment.** Go through every setting of the
   port's that skips a scene or opens a way early, and test the whole story played with those flags never
   set: Zelda's Next went back for ever to steps the port had passed by (2026-12-27).

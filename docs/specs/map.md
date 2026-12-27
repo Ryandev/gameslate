@@ -632,9 +632,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin drawn as a "?" (masked) is still drawn, so it stays in the count.
   _(#382, a gap in #379's tests; #424, the blind pass's wording)_
 - **MAP-108** A pin that needs an objective (`requiresObjective`) which is active on the game's
-  difficulty is drawn, its tag and its title, with that objective's own label, the one Missions
-  and the pin's card show: for one pin, "2. Locate secret hangar" on a difficulty where the
-  objective is second and "3. Locate secret hangar" where it is third. A pin whose objective isn't
+  difficulty is drawn with that objective's own label, the one Missions and the pin's card show.
+  Its title is the whole label: for one pin, "2. Locate secret hangar" on a difficulty where the
+  objective is second and "3. Locate secret hangar" where it is third. Its tag is the label too,
+  but for the number the pin's square carries (MAP-512): "Locate secret hangar" beside a 2 or a 3
+  _(the tag changed on 2026-12-27)_. A pin whose objective isn't
   active keeps its own label, so nothing only a harder difficulty has shows. _(#388, the
   maintainer, 2026-12-24)_
 - **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
@@ -842,6 +844,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   without ever reporting it). The card stays open. It follows the enemies the Map draws (MAP-151):
   one the level holds back has no bar there. A name held back as "?" has its bar and no numbers or
   amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
+- **MAP-306** Live enemies are drawn in three tiers, later over earlier: those whose bar is full or
+  that have none, then those that are hurt (health left under the full amount), then bosses, by the
+  order they are drawn in and never by a class (MAP-302). A hurt enemy is never hidden by an
+  unhurt one beside it. _(#491)_
 - **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
   (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
 - **MAP-344** With "Health bars" on, in a game whose live enemies carry health (some enemy of
@@ -1515,3 +1521,34 @@ Nothing is read from a game or a plugin.
   bar's close button is always on the screen. Where one line fits it stays one line. _(#733, a
   first-time player's look, 2026-12-26: "needs the room cleared of enemies" pushed the close
   button off a 390 px phone)_
+
+### An objective's number in a gold square, on the Map and in Missions
+
+The maintainer, 2026-12-27, on Doom's "Find secret 3 of 4" labels: "'Secret X' where X is either
+text or an icon that allows the user to marry it up under the missions tab too ... is it a number
+in a square gold background?"
+
+- **MAP-512** A pin that needs an active objective whose label carries a number draws that number
+  in a gold square in place of its icon, picture or dot (a way out keeps its door, MAP-516), and the objective's row in Missions
+  starts with the same square. The number is read from two exact forms only: "2. Locate the
+  hangar" (first in the label) and "Secret 3 of 4" (one word, then the count, and nothing after).
+  "Collect 2 of 5 hearts", "Find secret 1 of 4, about 8 m north", "1.5 km" and "Secret 5 of 4"
+  give none. A row whose objective has no pin on this map has no square, and keeps its label. A
+  pin or a row without a number looks as it did.
+- **MAP-513** The pin's square and the row's match: the same number, a square with rounded corners
+  (never the round of a pin group's count), the same size, edge and gold, whatever the theme's
+  own colours, the number at least 4.5:1 on it.
+- **MAP-514** While the Map groups pins (zoomed out), two numbered squares that would lie on each
+  other are drawn just far enough apart for both numbers to show, a way out's by the number on its
+  door's corner, and a group's count keeps clear of where they are drawn. A pin the spotlight or a
+  route marks stays on its own spot, where the line ends, and only the other one moves. Zoomed in,
+  and with grouping off, each is on its own spot.
+- **MAP-515** The words beside a square don't repeat what it says: the tag reads "Secret 3" or
+  "Locate the hangar", the row "Secret 3 of 4" or "Locate the hangar". A screen reader hears the
+  whole label and the state: "Secret 3 of 4, not found", "Secret 2 of 4, found", and "done" or
+  "not done" where the pack has no word of its own.
+- **MAP-516** A way out still reads as one: its pin keeps its door, with the square, smaller, on
+  the door's corner, clear of the found tick and of every label, and its tag and its name for a screen reader start with "Exit: " unless its words already say "exit".
+- **MAP-517** A numbered pin is found, Next, open or shown from Missions in the looks every pin
+  has: dimmed with the green tick, Next's round ring, the open pin's white line. The tick
+  leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.
