@@ -7,7 +7,7 @@ import { SettingsPage, shellSettingsProps } from './SettingsPage.js';
 /** Settings, over the pairing the shell holds (PAIRING-59) and the plugins it reads for it. */
 export function SettingsSlot(props: { m: AppModel; titleStrip: ReactNode; pairing: PairingApi }) {
     const { m, titleStrip, pairing } = props;
-    const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
+    const { prefs, live, gameId, stayAwakeOn, stayAwakeHeld, toggleStayAwake, manifest, pack } = m;
     const plugins = useSettingsPlugins(pairing);
     return (
         <SettingsPage
@@ -20,7 +20,8 @@ export function SettingsSlot(props: { m: AppModel; titleStrip: ReactNode; pairin
             gameTitle={manifest?.title ?? pack?.title}
             connectedClients={live.connectedClients}
             stayAwakeOn={stayAwakeOn}
-            onToggleStayAwake={() => void toggleStayAwake()}
+            stayAwakeHeld={stayAwakeHeld}
+            onToggleStayAwake={toggleStayAwake}
             llmSettings={prefs.llmSettings}
             onChangeLlmSettings={prefs.setLlmSettings}
             aiUsage={prefs.aiUsage}

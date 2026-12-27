@@ -8,6 +8,7 @@
  * needs no game).
  */
 
+import { checkMapPinch } from './ui-check-map-pinch.mjs';
 import path from 'node:path';
 import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
@@ -70,6 +71,7 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
             await checkSlotGeometry({ browser: b, engine, game, url, ready, expect, outDir });
         await checkRefRows({ browser: b, engine, game, url, ready, expect });
         await checkPad({ browser: b, engine, game, url, ready, expect });
+        await checkMapPinch({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }

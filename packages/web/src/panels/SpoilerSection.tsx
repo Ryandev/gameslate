@@ -1,13 +1,9 @@
-import {
-    SPOILER_LEVEL_LABELS,
-    SPOILER_LEVELS,
-    SpoilerLevelSchema,
-    type SpoilerLevel,
-} from '@gameslate/sdk';
+import { SPOILER_LEVEL_LABELS, SPOILER_LEVELS, type SpoilerLevel } from '@gameslate/sdk';
+import { ChoiceRows, type ChoiceOption } from './ChoiceRows.js';
 
 /*
- * The game's spoiler level in Settings (SPOILERS-01): a dropdown, with the level's sentence under
- * it. The first-open pop-up (SpoilerFirstOpen.tsx) asks with radio buttons instead.
+ * The game's spoiler level in Settings (SPOILERS-01): a row per level, each with its sentence
+ * (SETTINGS-354), the same rows the first-open pop-up (SpoilerFirstOpen.tsx) asks with.
  */
 
 export interface SpoilerSettings {
@@ -27,29 +23,23 @@ export const SPOILER_LEVEL_HELP: Record<SpoilerLevel, string> = {
     all: 'Everything the guide knows, ahead or not.',
 };
 
+/** The three levels as rows, in order, each with its line (here and in the first-open question). */
+export const SPOILER_LEVEL_OPTIONS: readonly ChoiceOption<SpoilerLevel>[] = SPOILER_LEVELS.map(
+    l => ({ value: l, label: SPOILER_LEVEL_LABELS[l], help: SPOILER_LEVEL_HELP[l] }),
+);
+
 export function SpoilerLevelPicker(props: {
     level: SpoilerLevel;
     onChange: (level: SpoilerLevel) => void;
 }) {
     return (
-        <label className="ai-field spoiler-level">
-            <span>How much to show</span>
-            <select
-                className="fm-input"
-                value={props.level}
-                onChange={e => {
-                    const level = SpoilerLevelSchema.safeParse(e.currentTarget.value);
-                    if (level.success) props.onChange(level.data);
-                }}
-            >
-                {SPOILER_LEVELS.map(l => (
-                    <option key={l} value={l}>
-                        {SPOILER_LEVEL_LABELS[l]}
-                    </option>
-                ))}
-            </select>
-            <span className="spoiler-level-help">{SPOILER_LEVEL_HELP[props.level]}</span>
-        </label>
+        <ChoiceRows
+            legend="How much to show"
+            look="settings"
+            options={SPOILER_LEVEL_OPTIONS}
+            value={props.level}
+            onChange={props.onChange}
+        />
     );
 }
 
@@ -65,7 +55,7 @@ export function SpoilerSection(props: SpoilerSettings) {
     return (
         <div className="settings-section spoiler-section">
             <p className="qr-help">For {props.gameTitle}, on this device.</p>
-            {/* on a plate: the dropdown's words read on any theme's page (THEME-02) */}
+            {/* on a plate: the rows' words read on any theme's page (THEME-02) */}
             <div className="settings-plate ai-fields">
                 <SpoilerLevelPicker level={props.level} onChange={props.onLevel} />
                 {props.revealed > 0 && (

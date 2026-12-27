@@ -26,6 +26,7 @@ import type { UsageRecord } from '../ai/llm-usage.js';
 import { useLatest } from '../hooks/useLatest.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AiHelpSheet, NoAiNote } from './AiHelp.js';
+import { ChoiceRows, type ChoiceOption } from './ChoiceRows.js';
 import { useChatOff } from '../chat/chatOff.js';
 import { UsageBlock } from './AiUsage.js';
 
@@ -41,7 +42,6 @@ export interface AiSectionProps {
     pageHost?: string;
 }
 
-const isKind = (v: string): v is AiKind => AI_KINDS.some(k => k === v);
 /* the address and key must sit unchanged this long before anything is asked of the provider */
 const SETTLE_MS = 600;
 
@@ -162,29 +162,39 @@ function AddressField(props: {
     );
 }
 
+const KIND_OPTIONS: readonly ChoiceOption<AiKind>[] = AI_KINDS.map(k => ({
+    value: k,
+    label: AI_KIND_INFO[k].label,
+}));
+
+/** SETTINGS-12, SETTINGS-354: a row per type. An arrow key picks every row it passes, so the
+ * settings left behind (a typed key included) are kept here, in memory only, and come back when
+ * their row is picked again (SETTINGS-357); the device's limits are always the current ones. */
 function KindPicker(props: AiSectionProps) {
     const { llmSettings: s } = props;
+    const left = useRef<Partial<Record<AiKind, LlmSettings>>>({});
     return (
-        <label className="ai-field">
-            <span>Type of AI key</span>
-            <select
-                className="fm-input"
-                value={s.kind}
-                onChange={e => {
-                    const kind = e.currentTarget.value;
-                    if (!isKind(kind) || kind === s.kind) return;
-                    props.onChangeLlmSettings(
-                        switchKind(s, kind, props.pageHost ?? window.location.hostname),
-                    );
-                }}
-            >
-                {AI_KINDS.map(k => (
-                    <option key={k} value={k}>
-                        {AI_KIND_INFO[k].label}
-                    </option>
-                ))}
-            </select>
-        </label>
+        <ChoiceRows
+            legend="Type of AI key"
+            look="settings"
+            options={KIND_OPTIONS}
+            value={s.kind}
+            onChange={kind => {
+                if (kind === s.kind) return;
+                left.current[s.kind] = s;
+                const back = left.current[kind];
+                const fresh = switchKind(s, kind, props.pageHost ?? window.location.hostname);
+                props.onChangeLlmSettings(
+                    back === undefined
+                        ? fresh
+                        : {
+                              ...back,
+                              tokensPerDay: s.tokensPerDay,
+                              tokensPerMonth: s.tokensPerMonth,
+                          },
+                );
+            }}
+        />
     );
 }
 

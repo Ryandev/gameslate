@@ -83,10 +83,10 @@ describe('SPOILERS-03: the first-open pop-up', () => {
         /* no dropdown: one radio row per level, named and described as the spec words them */
         expect(dialog.querySelector('select')).toBeNull();
         expect(
-            [...dialog.querySelectorAll('.spoiler-level-row')].map(row => [
+            [...dialog.querySelectorAll('.choice-row')].map(row => [
                 row.querySelector('input')?.value,
-                row.querySelector('.spoiler-level-name')?.textContent,
-                row.querySelector('.spoiler-level-desc')?.textContent,
+                row.querySelector('.choice-row-name')?.textContent,
+                row.querySelector('.choice-row-desc')?.textContent,
             ]),
         ).toEqual([
             [
@@ -104,8 +104,8 @@ describe('SPOILERS-03: the first-open pop-up', () => {
 
     it('Continue saves the level chosen, by tapping anywhere on its row, and never asks again', () => {
         const { r, saved } = openGame();
-        const row = theDialog().querySelectorAll<HTMLElement>('.spoiler-level-row')[2];
-        r.click(row?.querySelector<HTMLElement>('.spoiler-level-desc') ?? undefined);
+        const row = theDialog().querySelectorAll<HTMLElement>('.choice-row')[2];
+        r.click(row?.querySelector<HTMLElement>('.choice-row-desc') ?? undefined);
         expect(radios().map(x => x.checked)).toEqual([false, false, true]);
         /* nothing saved before Continue */
         expect(saved.current.games).toEqual({});
@@ -211,7 +211,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
 
     it("another game opened while it's up asks afresh, for that game, and frees the app after", () => {
         const { r, saved, appRoot, switchTo } = openGame();
-        r.click(theDialog().querySelectorAll<HTMLElement>('.spoiler-level-row')[0]);
+        r.click(theDialog().querySelectorAll<HTMLElement>('.choice-row')[0]);
         switchTo('h');
         expect(
             document.getElementById(theDialog().getAttribute('aria-labelledby') ?? '')?.textContent,

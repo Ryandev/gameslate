@@ -1,0 +1,89 @@
+import { useId, type KeyboardEvent } from 'react';
+import { guard } from '@gameslate/sdk';
+
+/*
+ * One choice out of a short, fixed list (SETTINGS-354): every choice shown at once as a row, one
+ * marked, each with its line where it has one. A tap anywhere on a row picks it at once. Used by
+ * the first-open spoiler question (`look="ask"`) and by Settings (`look="settings"`).
+ */
+
+export interface ChoiceOption<T extends string> {
+    value: T;
+    label: string;
+    /** the line under the name, read out as the radio button's description */
+    help?: string;
+}
+
+const ARROW_STEP: Record<string, number> = {
+    ArrowDown: 1,
+    ArrowRight: 1,
+    ArrowUp: -1,
+    ArrowLeft: -1,
+};
+
+export function ChoiceRows<T extends string>(props: {
+    /** the group's visible name (Settings); a pop-up names it by its own question instead */
+    legend?: string;
+    labelledBy?: string;
+    options: readonly ChoiceOption<T>[];
+    value: T;
+    onChange: (value: T) => void;
+    look: 'ask' | 'settings';
+}) {
+    guard(
+        (props.legend === undefined) !== (props.labelledBy === undefined),
+        'a choice group is named by a legend or by labelledBy, one of them',
+    );
+    const id = useId();
+    const { options } = props;
+    /* the arrow keys move the choice, wrapping at the ends, as native radio buttons do */
+    const onKeyDown = (e: KeyboardEvent<HTMLFieldSetElement>) => {
+        const step = ARROW_STEP[e.key];
+        /* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
+        if (step === undefined || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        const at = options.findIndex(o => o.value === props.value);
+        const next = options[(at + step + options.length) % options.length];
+        if (!next) return;
+        e.preventDefault();
+        props.onChange(next.value);
+        const inputs = e.currentTarget.querySelectorAll('input');
+        inputs[options.indexOf(next)]?.focus();
+    };
+    return (
+        <fieldset
+            className={`choice-rows choice-rows-${props.look}`}
+            aria-labelledby={props.labelledBy}
+            onKeyDown={onKeyDown}
+        >
+            {props.legend !== undefined && (
+                <legend className="choice-legend">{props.legend}</legend>
+            )}
+            {options.map((o, i) => {
+                const chosen = o.value === props.value;
+                return (
+                    <label key={o.value} className={chosen ? 'choice-row is-chosen' : 'choice-row'}>
+                        <input
+                            type="radio"
+                            name={`${id}-choice`}
+                            value={o.value}
+                            checked={chosen}
+                            aria-describedby={o.help === undefined ? undefined : `${id}-${i}-help`}
+                            onChange={() => props.onChange(o.value)}
+                        />
+                        <span className="choice-row-text">
+                            <span className="choice-row-name">{o.label}</span>
+                            {o.help !== undefined && (
+                                <span id={`${id}-${i}-help`} className="choice-row-desc">
+                                    {o.help}
+                                </span>
+                            )}
+                        </span>
+                        <span className="choice-row-tick" aria-hidden="true">
+                            {chosen ? '✓' : ''}
+                        </span>
+                    </label>
+                );
+            })}
+        </fieldset>
+    );
+}

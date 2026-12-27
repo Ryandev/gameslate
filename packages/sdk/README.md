@@ -97,8 +97,18 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.50.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.51.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.51.0** (MAP-544 to MAP-551, #829): a map layer may carry `camera`, twelve numbers (a 3x4 matrix,
+  row by row), the camera its picture was painted from: `[pu, pv, w] = camera * [x, y, z, 1]`,
+  `u = pu / w`, `v = pv / w` in the floor's viewBox units. The core places anything on that floor
+  by it instead of by `affine`; `affine`, `headingSign` and `headingOffsetDeg` still give the
+  facing in the game's units, and state, pins and notes stay in those units. A place behind the
+  camera (`w <= 0`) is not drawn, tilt and rotation are off on the floor, and a tap that meets no
+  plane in front of the camera drops no note. `worldToMapPoint` may answer `behindCamera`, and
+  `findMapPointToWorld` answers nothing where a tap misses. A layer without `camera` is placed as
+  before. An older core ignores the field and draws the floor by `affine`, so a plugin using it
+  requires the sdk that holds it.
 - **0.50.0** (PADREF-97, #819): a `sequence` step may be `c-up`, `c-down`, `c-left` or `c-right`: the N64's
   C buttons, drawn as the arrow of that way and named "C-Up", "C-Down", "C-Left", "C-Right" (a
   screen reader, the hover title). A pad row's `sequence` accepts them (`SEQUENCE_WORDS`); a
