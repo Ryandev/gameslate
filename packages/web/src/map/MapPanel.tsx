@@ -10,7 +10,13 @@ import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
-import { MapBottomBar, MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
+import {
+    MapBottomBar,
+    MapChromeLayer,
+    MapPopoverLayer,
+    MapViewport,
+    nextOf,
+} from './MapPanelParts.js';
 import type { MapPanelProps } from './map-types.js';
 import { routeBanner } from './route-words.js';
 import { pinNameOnMap } from '../spoilers/pinSpoilers.js';
@@ -38,12 +44,14 @@ function useMapElements(): MapElements {
 /** The route banner's text: the route's words with its pins named at this screen's level
  * (SPOILERS-61), else the spotlit pin's, else none. */
 function bannerLabelFor(
-    p: Pick<MapPanelProps, 'activeTrail' | 'spotlight' | 'nextPinId' | 'nextStepTitle'>,
+    p: Pick<
+        MapPanelProps,
+        'activeTrail' | 'spotlight' | 'nextPinId' | 'nextStepTitle' | 'locationId'
+    >,
     nameOf: (pinId: string) => string | undefined,
 ): string | null {
     const trail = p.activeTrail?.trail;
-    const next =
-        p.nextPinId && p.nextStepTitle ? { pinId: p.nextPinId, title: p.nextStepTitle } : null;
+    const next = nextOf(p);
     if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf, next);
     const target = p.spotlight?.target;
     if (!target) return null;

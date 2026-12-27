@@ -43,6 +43,8 @@ export interface SpotPopoverProps extends Pick<
     spotCard: SpotCardState;
     /** the pin Next names and its step's title: a held pin's waypoint button says it (SPOILERS-72) */
     next?: NextNaming | null;
+    /** the place the card's pins are in (SPOILERS-75) */
+    placeId?: string;
     setSpotCard: Dispatch<SetStateAction<SpotCardState | null>>;
     setNoteDraft: Dispatch<SetStateAction<NoteDraft | null>>;
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
@@ -110,7 +112,7 @@ async function askAiAboutSpot(p: SpotPopoverProps): Promise<void> {
 
 /** The AI reply's buttons: wayfind to a pin, or continue the question in chat. */
 function ReplyButtons(props: SpotPopoverProps) {
-    const { spotCard, setSpotCard, onTriggerWayfind, onContinueNudgeInChat, next } = props;
+    const { spotCard, setSpotCard, onTriggerWayfind, onContinueNudgeInChat, next, placeId } = props;
     return (
         <>
             {spotCard.aiActions && spotCard.aiActions.length > 0 && (
@@ -128,7 +130,11 @@ function ReplyButtons(props: SpotPopoverProps) {
                             >
                                 <IconRoute size={13} />
                                 <span>
-                                    {wayfindWords(act.targetName, act.landmarkId, next ?? null)}
+                                    {wayfindWords(
+                                        act.targetName,
+                                        { pinId: act.landmarkId, placeId },
+                                        next ?? null,
+                                    )}
                                 </span>
                             </button>
                         ) : (

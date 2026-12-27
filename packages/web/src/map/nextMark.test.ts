@@ -91,6 +91,7 @@ describe('SPOILERS-66: Next names the pin with the step’s own title', () => {
         expect(nextNaming(ask({ inventory: ['sword', 'shield'] }))).toEqual({
             pinId: 'chest_1',
             title: 'Find the Slingshot',
+            placeId: 'deku_tree',
         });
         expect(nextNaming(ask({ inventory: ['sword'] }))?.title).toBe('Get the shield');
     });
@@ -190,11 +191,21 @@ describe('SPOILERS-74: Next is named wherever its step is', () => {
     it('names the step of another place than the one shown', () => {
         const a = ask({ inventory: ['sword', 'shield'], place: 'cellar' });
         expect(nextNaming(a)).toBeNull();
-        expect(nextNamingAnywhere(a)).toEqual({ pinId: 'chest_1', title: 'Find the Slingshot' });
+        expect(nextNamingAnywhere(a)).toEqual({
+            pinId: 'chest_1',
+            title: 'Find the Slingshot',
+            placeId: 'deku_tree',
+        });
     });
     it('names the step here as nextNaming does', () => {
         const a = ask({ inventory: ['sword', 'shield'] });
         expect(nextNamingAnywhere(a)).toEqual(nextNaming(a));
+    });
+    it("SPOILERS-75: a step with no place of its own is read in the player's, or the one shown", () => {
+        const a = { ...ask({ inventory: ['sword'] }), shownLocationId: 'cellar' };
+        expect(nextNamingAnywhere(a)?.pinId).toBe('shield_chest');
+        expect(nextNamingAnywhere(a)?.placeId).toBe('deku_tree');
+        expect(nextNaming(a)?.placeId).toBe('cellar');
     });
     it('is none where there is no pin to name', () => {
         expect(nextNamingAnywhere(ask({ inventory: [] }))).toBeNull();
