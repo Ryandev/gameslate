@@ -11,6 +11,7 @@ export const SETTINGS_PAGES = [
     'spoilers',
     'ai',
     'reading',
+    'storage',
     'updates',
     'about',
     'uninstall',

@@ -354,6 +354,7 @@ describe('SettingsPage', () => {
             'Share with another device',
             'Updates',
             'How to read GameSlate',
+            'Storage',
             'About',
             'Uninstall GameSlate',
         ]);
@@ -381,10 +382,42 @@ describe('SettingsPage', () => {
             ['Plugins', null],
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
+            ['Storage', null],
             ['About', CORE_VERSION],
             ['Uninstall GameSlate', null],
         ]);
         expect(shown(settings())).toBeNull();
+    });
+
+    it('SETTINGS-410: Storage is under Help, has its own address and breadcrumbs, and asks the PC for its sizes', async () => {
+        const answer = { totalBytes: 5 * 1024 * 1024, maps: [{ gameId: 'zz', bytes: 1024 }] };
+        const fetcher = vi.fn((url: string) =>
+            Promise.resolve(
+                url === '/api/storage'
+                    ? new Response(JSON.stringify(answer))
+                    : new Response('{}', { status: 404 }),
+            ),
+        );
+        vi.stubGlobal('fetch', fetcher);
+        const r = settings();
+        const help = [...r.container.querySelectorAll('.settings-group')].find(
+            g => g.querySelector('.settings-group-title')?.textContent === 'Help',
+        );
+        expect(
+            [...(help?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
+        ).toEqual(['How to read GameSlate', 'Storage', 'About']);
+        open(r, 'Storage');
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(window.location.hash).toBe('#settings/storage');
+        const crumbs = r.container.querySelector('nav[aria-label="Breadcrumbs"]');
+        expect([...(crumbs?.querySelectorAll('li') ?? [])].map(li => li.textContent)).toEqual([
+            'Settings',
+            'Storage',
+        ]);
+        expect(r.text()).toContain('GameSlate uses 5.0 MB on your PC.');
+        expect(fetcher).toHaveBeenCalledWith('/api/storage', expect.anything());
     });
 
     it('SETTINGS-157: a page has breadcrumbs, Settings then its title, and no back button', () => {
@@ -492,7 +525,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(9);
+            expect(heads(r)).toHaveLength(10);
         },
     );
 

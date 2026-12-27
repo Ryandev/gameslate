@@ -89,3 +89,28 @@
     min-width: 44px;
     min-height: 44px;
 }
+
+/* Settings → Storage (SETTINGS-411, 412): the total, then one line a game: its name, its size. */
+.storage-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.storage-total {
+    margin: 0;
+    color: var(--ink-strong);
+    font-weight: 600;
+}
+.storage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 44px;
+    padding: 8px 16px;
+    color: var(--ink-strong);
+}
+.storage-size {
+    color: var(--muted);
+    white-space: nowrap;
+}

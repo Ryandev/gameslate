@@ -193,6 +193,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/updates/accept': 'paired',
             'GET /api/uninstall': 'anyone',
             'POST /api/uninstall': 'pc',
+            'GET /api/storage': 'paired',
             'GET /api/network': 'anyone',
             'POST /api/network': 'anyone',
             'POST /api/certificate/reset': 'pc',

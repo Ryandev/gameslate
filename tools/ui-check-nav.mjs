@@ -38,6 +38,7 @@ export const SETTINGS_PAGE_IDS = [
     'spoilers',
     'ai',
     'reading',
+    'storage',
     'updates',
     'about',
     'uninstall',

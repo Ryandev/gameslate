@@ -21,7 +21,9 @@ import { appBuildRoutes } from './app-build.js';
 import { connectRoutes, type ConnectPhone } from '../pairing/connect-phone.js';
 import type { BuildQuestion } from '../plugins/build-question.js';
 import type { UpdateRoutes } from '../updates/update-routes.js';
+import os from 'node:os';
 import type { UninstallRoutes } from '../cli/uninstall.js';
+import { storageRoutes } from './storage-routes.js';
 import {
     certificateRoutes,
     landingRoutes,
@@ -174,6 +176,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.guides.routes(),
         ...ctx.updates.routes(),
         ...ctx.uninstall.routes(),
+        ...storageRoutes({ home: os.homedir(), localAssetsDir: ctx.localAssetsDir }),
         ...ctx.network.routes(),
         ...ctx.pairing.routes(),
         ...(ctx.connect ? connectRoutes(ctx.connect, ONLY_PC) : []),

@@ -109,7 +109,7 @@ function shown(home: string, dir: string, sep: string): string {
     return ['~', ...rel.split(path.sep)].join(sep);
 }
 
-const inside = (dir: string, root: string) => {
+export const inside = (dir: string, root: string) => {
     const rel = path.relative(root, dir);
     return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
