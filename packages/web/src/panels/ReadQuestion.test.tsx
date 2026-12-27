@@ -37,6 +37,12 @@ describe('FIRSTRUN-16: the read question pop-up', () => {
         ]);
     });
 
+    it('FIRSTRUN-16: the question is the pop-up’s heading, as the build question’s is, not the small caps line of the card in Settings', () => {
+        start(<ReadQuestion prompt={prompt()} onAnswer={() => Promise.resolve()} />);
+        expect(dialog()?.querySelector('h2')?.textContent).toBe("Read Majora's Mask?");
+        expect(dialog()?.querySelector('.sec-kicker')).toBeNull();
+    });
+
     it('FIRSTRUN-16: takes no answer for 600 ms, then each button answers with the prompt id', () => {
         const answer = vi.fn(() => Promise.resolve());
         start(<ReadQuestion prompt={prompt({ promptId: 'p9' })} onAnswer={answer} />);

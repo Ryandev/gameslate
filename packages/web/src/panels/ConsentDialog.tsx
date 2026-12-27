@@ -147,17 +147,20 @@ export function ConsentDialog({
             (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)),
         );
     const again = prompt.kind === 'update';
+    const title = again ? WORDS.titleAgain(prompt.game.name) : WORDS.title(prompt.game.name);
     return (
         <section
             className={popup ? 'consent-dialog consent-popup' : 'plugin-reading consent-dialog'}
             data-consent-plugin={prompt.plugin.id}
             aria-label={WORDS.title(prompt.game.name)}
         >
-            <div className="sec-kicker">
-                <span>
-                    {again ? WORDS.titleAgain(prompt.game.name) : WORDS.title(prompt.game.name)}
-                </span>
-            </div>
+            {popup ? (
+                <h2>{title}</h2>
+            ) : (
+                <div className="sec-kicker">
+                    <span>{title}</span>
+                </div>
+            )}
             {again ? (
                 <Everything prompt={prompt} />
             ) : (
