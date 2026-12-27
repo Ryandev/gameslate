@@ -69,8 +69,9 @@ export function permissionsListing(deps: PermissionViewDeps): PermissionsListing
                     blocks.kind === 'ok' &&
                     !blocks.folders.has(folder) &&
                     !blocks.heldAssets.has(g.pluginId),
-                sharedWith: offered.filter(o => o.gameId !== g.gameId && o.folders.includes(folder))
-                    .length,
+                sharedWith: offered
+                    .filter(o => o.gameId !== g.gameId && o.folders.includes(folder))
+                    .map(o => ({ gameId: o.gameId, title: shownText(o.title) })),
             })),
             answer: answerKindOf(answers, g.pluginId, g.gameId),
             paused: deps.paused(g.gameId),

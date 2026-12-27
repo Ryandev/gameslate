@@ -10,13 +10,20 @@ export type PermissionStatus = 'allowed' | 'partly-allowed' | 'blocked' | 'asks-
  * Never for others (`mixed`, as the answers list says it). */
 export type AnswerKind = 'none' | 'allow' | 'never' | 'mixed';
 
+/** Another game a folder is offered to: the page names it on the switch (SETTINGS-291). */
+export interface SharingGame {
+    gameId: string;
+    /** the game's own title, as text */
+    title: string;
+}
+
 export interface FolderSwitchInput {
     /** the folder as the cog offers it */
     folder: string;
     /** the folder is not blocked */
     on: boolean;
-    /** how many other games the same folder is offered to (a folder block is by folder) */
-    sharedWith: number;
+    /** the other games the same folder is offered to (a folder block is by folder) */
+    sharedWith: readonly SharingGame[];
 }
 
 export interface PermissionInputs {
@@ -45,7 +52,7 @@ export interface PermissionView {
     switches: {
         read: SwitchView;
         live: SwitchView;
-        folders: (SwitchView & { folder: string; sharedWith: number })[];
+        folders: (SwitchView & { folder: string; sharedWith: readonly SharingGame[] })[];
     };
 }
 

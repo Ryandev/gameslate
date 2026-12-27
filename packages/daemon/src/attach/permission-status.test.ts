@@ -6,8 +6,12 @@ import {
     type PermissionStatus,
 } from './permission-status.js';
 
-const on = (folder: string) => ({ folder, on: true, sharedWith: 0 });
-const off = (folder: string) => ({ folder, on: false, sharedWith: 0 });
+const on = (folder: string) => ({ folder, on: true, sharedWith: [] });
+const off = (folder: string) => ({ folder, on: false, sharedWith: [] });
+const sharing = [
+    { gameId: 'x', title: 'X' },
+    { gameId: 'y', title: 'Y' },
+];
 
 const base: PermissionInputs = {
     damaged: null,
@@ -87,11 +91,11 @@ describe('the status of a game, one function (SETTINGS-252)', () => {
     it('the switches shown are the inputs: folder names and how many games share them', () => {
         const view = permissionStatus({
             ...base,
-            folders: [{ folder: '~/Games/a', on: true, sharedWith: 2 }, off('~/Games/b')],
+            folders: [{ folder: '~/Games/a', on: true, sharedWith: sharing }, off('~/Games/b')],
         });
         expect(view.switches.folders).toEqual([
-            { folder: '~/Games/a', sharedWith: 2, on: true, usable: true },
-            { folder: '~/Games/b', sharedWith: 0, on: false, usable: true },
+            { folder: '~/Games/a', sharedWith: sharing, on: true, usable: true },
+            { folder: '~/Games/b', sharedWith: [], on: false, usable: true },
         ]);
         expect(view.problem).toBeNull();
     });

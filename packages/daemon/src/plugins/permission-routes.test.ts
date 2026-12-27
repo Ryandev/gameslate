@@ -128,7 +128,7 @@ describe('the Permissions routes', () => {
                             read: { on: true, usable: true },
                             live: { on: true, usable: true },
                             folders: [
-                                { folder: '~/Games/g', on: true, usable: true, sharedWith: 0 },
+                                { folder: '~/Games/g', on: true, usable: true, sharedWith: [] },
                             ],
                         },
                     },

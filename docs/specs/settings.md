@@ -1298,7 +1298,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   wrapper already running is refused at its next message and its next poll, within a second. When
   the file can be used again what it says holds; an answer that was given only in memory is gone
   and the game asks again.
-- SETTINGS-291 A folder switch belongs to every game that offers the folder. The payload says which
+- **SETTINGS-291** A folder switch belongs to every game that offers the folder. The payload says which
   (`sharedWith`: the ids and titles of the other games), so the page names them on the switch
   before it is pressed.
 - SETTINGS-292 Answering the files question for a game after Remove clears the "agree again" mark
