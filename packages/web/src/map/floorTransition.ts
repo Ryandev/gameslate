@@ -1,4 +1,4 @@
-import { guard, type MapLayer } from '@gameslate/sdk';
+import { guard, layerViewBox, type MapLayer } from '@gameslate/sdk';
 
 /*
  * How two floors of one place sit against each other, from their drawings' own `affine` (world
@@ -119,6 +119,20 @@ export function floorTransition(from: MapLayer, to: MapLayer, vb: ViewBox): Floo
         return { kind: 'apart' };
     }
     return { kind: 'marry' };
+}
+
+/**
+ * `floorTransition` for two floors of a place, each on its own canvas (MAP-500): floors on
+ * different canvases share no frame, so they are `apart`.
+ */
+export function floorTransitionIn(
+    place: { viewBox: [number, number] },
+    from: MapLayer,
+    to: MapLayer,
+): FloorTransition {
+    const [a, b] = [layerViewBox(place, from), layerViewBox(place, to)];
+    if (a[0] !== b[0] || a[1] !== b[1]) return { kind: 'apart' };
+    return floorTransition(from, to, a);
 }
 
 /**

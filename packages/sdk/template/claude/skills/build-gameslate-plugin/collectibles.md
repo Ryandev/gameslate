@@ -534,3 +534,7 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
   Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.
 - **A way in that is part of an actor (a temple that rises, a turtle) has no exit to mark.** Read the actor's
   place as the maps are built and give it a mark of its own (2026-12-27).
+- **A checklist row reads unknown until the source sends it as not found,** not only as found (2026-12-27).
+- **A category that ticks needs a `doneWord`,** or its ticked rows say "Opened", the default, of a bone that was found (2026-12-27).
+- **A boss's pin has a plain label ("Boss"), and the name goes in `holds` with `holdsRevealWhen`.** A goal's copy of a
+  pin carries no `collectedBy`, `context` or `holds`, or one beating ticks two (2026-12-27).

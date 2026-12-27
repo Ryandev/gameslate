@@ -163,8 +163,9 @@ select {
     padding: 0;
 }
 .fm-topbar-cog.active {
-    border-color: var(--trim);
-    color: var(--trim);
+    /* the icon's red, not a game's gold (SETTINGS-171; --brand-red: panels/settings-shell.css) */
+    border-color: var(--brand-red);
+    color: var(--brand-red);
 }
 
 .fm-panel-tabs {
@@ -2223,6 +2224,25 @@ select {
     outline: 3px solid #fff;
     outline-offset: 3px;
     box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
+}
+
+/* The pin of the place the player is in on a world picture (MAP-504): a solid ring in the ink,
+ * inside the Next ring's room and apart from the open pin's white one. */
+.map-landmark.is-here-pin :is(.landmark-token, .landmark-dot, .glyph-token) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* the exit back to the place just left is gold for a moment (MAP-519), as a floor sign's far end is */
+.map-landmark.is-lit-exit :is(.landmark-token, .landmark-dot, .glyph-token) {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
+/* "Open map" on a pin's card (MAP-499): a touch target of 44 px */
+.spot-action-btn.open-map-btn {
+    min-height: 44px;
 }
 
 /* The pin NEXT names (MAP-388): a second ring outside the pin's own, the accent's, with a thin dark
