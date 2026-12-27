@@ -367,7 +367,7 @@
 - **ITEMS-93** An item's card has a labelled **Dropped by** line, after Where and before Needs, naming
   the enemies that drop it, from the enemy notes built on the player's PC: the actors with a `name`
   whose drops hold that item's id (QUEST-100), in the file's order, each name once, at most four and
-  then "and N more", N counting only those that may be named. Below the Everything spoiler level only
+  then "+N more", N counting only those that may be named. Below the Everything spoiler level only
   an actor the game says was met is named (the rule of the Ref list, QUEST-10); the unmet are neither
   named nor counted. With none left to name, the line is the entry's `droppedBy` sentence (QUEST-101),
   and with no sentence there is no line. _(#766, the maintainer's design: the names are on the
@@ -378,3 +378,10 @@
 - **ITEMS-95** A notes file that can't be read, or isn't built yet, is the entry's `droppedBy` sentence
   too, never "nothing drops it". The line and the names in it go nowhere but the screen: the chat
   prompt holds none of it. _(#766)_
+- **ITEMS-96** The Dropped by line reads as a tidy wrapped list at any width from 320 px, with no
+  commas: each name is a chip drawn as the Needs chips on the same card are (the `guide-need` look,
+  the same height), a button where it opens its enemy, with the 44 px touch area invisible around
+  it (THEME-05); "+N more" is plain text after them; the chips wrap with a small gap and never overlap
+  one another; their invisible touch areas may reach a neighbour's, as the Needs line's do, but a tap
+  on a chip's middle is always that chip; nothing overflows sideways. _(#766 tidy, the lead's
+  pick; this also changed ITEMS-93's "and N more" to "+N more"; tools/ui-check-dropped-by.mjs)_
