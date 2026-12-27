@@ -8,8 +8,13 @@ import type { ReactNode } from 'react';
  * the pack didn't give is left out, and an entry with none says nothing rather than a placeholder.
  */
 
-type FactKind = 'where' | 'needs' | 'reward';
-const LABEL: Record<FactKind, string> = { where: 'Where', needs: 'Needs', reward: 'Reward' };
+type FactKind = 'where' | 'droppedBy' | 'needs' | 'reward';
+const LABEL: Record<FactKind, string> = {
+    where: 'Where',
+    droppedBy: 'Dropped by',
+    needs: 'Needs',
+    reward: 'Reward',
+};
 
 function Fact({ kind, children }: { kind: FactKind; children: ReactNode }) {
     return (
@@ -37,6 +42,8 @@ function RewardText({ reward }: { reward: Reward }) {
 
 export interface FactLinesProps {
     where?: string | undefined;
+    /** the enemies that drop it, or the pack's sentence (ITEMS-93): after Where, before Needs */
+    droppedBy?: ReactNode;
     /** a requirement in words, before the items */
     needsText?: string | null | undefined;
     /** the needed items, drawn held or not; absent when there are none */
@@ -44,12 +51,13 @@ export interface FactLinesProps {
     reward?: Reward | undefined;
 }
 
-export function FactLines({ where, needsText, needItems, reward }: FactLinesProps) {
+export function FactLines({ where, droppedBy, needsText, needItems, reward }: FactLinesProps) {
     const hasNeeds = Boolean(needsText) || Boolean(needItems);
-    if (!where && !hasNeeds && !reward) return null;
+    if (!where && !droppedBy && !hasNeeds && !reward) return null;
     return (
         <dl className="facts">
             {where && <Fact kind="where">{where}</Fact>}
+            {droppedBy && <Fact kind="droppedBy">{droppedBy}</Fact>}
             {hasNeeds && (
                 <Fact kind="needs">
                     {needsText && <span className="fact-needs-text">{needsText}</span>}

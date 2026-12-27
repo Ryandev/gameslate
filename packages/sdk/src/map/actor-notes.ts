@@ -20,6 +20,9 @@ export const ActorDropSchema = z
     .object({
         /** what it drops, as the game names it */
         item: Text,
+        /** the catalogue item it is, so an item's card can name the enemies that drop it (QUEST-100,
+         * sdk 0.47.0); `item` stays the text the enemy's card draws and is never matched */
+        itemId: CatalogueIdSchema.optional(),
         /** the chance a defeat drops it, 0 < chance <= 1; absent when the game gives none */
         chance: z.number().gt(0).max(1).optional(),
         /** the game's own record that the player has had this drop (a rare-drop bit): ticked on

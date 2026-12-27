@@ -97,8 +97,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.46.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.47.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.47.0** (QUEST-100, QUEST-101, ITEMS-93 to ITEMS-95, #766): two optional fields. An actor note's drop may
+  name `itemId` (a catalogue item id), and an `itemGuide` entry may carry `droppedBy`, a sentence. An
+  item's card then draws a labelled "Dropped by" line naming the enemies whose notes drop it (their
+  names are on the player's disc, so a pack can't commit them), the `droppedBy` sentence while none can
+  be named. Both schemas are strict: a plugin using either field needs this sdk, an older core refuses
+  the file and the pack, so a plugin using either declares `minSdk` 0.47.0 or newer. `droppedBy` is
+  at most 200 characters. Nothing of it goes to the chat or off the PC.
 - **0.46.0** (SETTINGS-173, SHELL-58, #741): a plugin's "May read" line for a program named `*.exe`
   ends "when you start it, and GameSlate asks" on a Windows PC only (a game is found running
   there), "when it runs in an emulator" for an emulator's game there, and "when you launch it

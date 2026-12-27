@@ -72,6 +72,7 @@ describe('progressCountProblems (ITEMS-42, design rule 12)', () => {
         ['an armour bar', { id: 'c', label: 'C', max: 10, role: 'armor' }, 0],
         ['keys (ITEMS-80)', { id: 'c', label: 'C', max: 10, role: 'keys' }, 1],
         ['a time', { id: 'c', label: 'C', max: 10, format: 'duration' }, 0],
+        ['time played (ITEMS-99)', { id: 'c', label: 'C', max: 10, format: 'playtime' }, 0],
         ['a count with no whole', { id: 'c', label: 'C' }, 0],
     ] as const)('%s: %i problems', (_, counter, n) => {
         expect(progressCountProblems(catalogue([counter], [set('rooms')]))).toHaveLength(n);

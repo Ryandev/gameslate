@@ -7,6 +7,8 @@ import { render } from './testing/render.js';
 import { state } from './testing/fixtures.js';
 import { scopeAt } from './testing/spoilers.js';
 import { settingsForKind, type LlmSettings } from './ai/ai-settings.js';
+import type { ConsentState } from './session/consent-messages.js';
+import { consentState, prompt } from './testing/consent.js';
 
 /*
  * SHELL-23 to SHELL-27 through the whole shell: the App over a stand-in app model and stand-in
@@ -110,6 +112,8 @@ interface Link {
     llm?: LlmSettings;
     /** the plugin whose newer asset code the game's maps lack (MAP-101) */
     olderBy?: string | null;
+    /** what the PC asks or waits for (SHELL-60, SHELL-61) */
+    consent?: ConsentState;
     /** the game's plugin failed a read (REPORTS-25) */
     readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
     /** a known game in a version no plugin checked (SHELL-32) */
@@ -176,7 +180,7 @@ function modelFor(link: Link): AppModel {
             unsupportedGame: link.unsupportedVersion ? 'soh.elf (buildId abc …)' : null,
             unsupportedVersion: link.unsupportedVersion ?? null,
             readingStopped: link.readingStopped ?? null,
-            consent: null,
+            consent: link.consent ?? null,
             screensAway: 0,
             networkOn: null,
             pageIsStale: false,
@@ -283,6 +287,14 @@ describe('the shell with no game live', () => {
         expect(s.text()).toContain('Last played: The Game');
         expect(s.text()).not.toContain('Forest');
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
+    });
+
+    it('SHELL-60, SHELL-61: a first-time question holds the steps back; with none, or only a plugin update’s, they are drawn', () => {
+        const steps = (consent?: ConsentState) =>
+            shell({ ...NO_GAME, consent }).r.container.querySelector('main.no-game-steps ol');
+        expect(steps(consentState({ prompts: [prompt()] }))).toBeNull();
+        expect(steps()).not.toBeNull();
+        expect(steps(consentState({ prompts: [prompt({ kind: 'update' })] }))).not.toBeNull();
     });
 
     it('SHELL-57: with no game live the Map is not an empty page: the body gives the next steps, and a streaming game or Settings has none', () => {
@@ -597,4 +609,45 @@ describe('the rebuild notice on Inventory and Ref (MAP-101)', () => {
             r.unmount();
         },
     );
+});
+
+describe("ITEMS-94: the app hands a name's ask to the Ref page (the real wiring)", () => {
+    const NOTES = {
+        bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' } },
+        ghoul: { name: 'Ghoul', hp: 9, seenWhen: { flag: 'ghoul' } },
+    };
+    function refWith(enemyFocus: { key: string; seq: number } | null) {
+        const base = modelFor({ conn: 'live', running: true, panel: 'reference' });
+        const pack = base.pack as unknown as { catalogue: Record<string, unknown> };
+        model.current = {
+            ...base,
+            pack: {
+                ...pack,
+                catalogue: {
+                    ...pack.catalogue,
+                    actorNotes: { file: 'e.json', reference: { id: 'foes', title: 'Foes' } },
+                },
+            },
+            prefs: { ...base.prefs, refOpen: { 'undefined:foes': true } },
+            gameState: state({ flags: { bat: true, ghoul: true } }),
+            actorNotes: NOTES,
+            actorNotesProblem: null,
+            localAssets: { ...base.localAssets, actors: new Set<string>() },
+            enemyFocus,
+            showEnemy: vi.fn(),
+        } as unknown as AppModel;
+        return render(<App />);
+    }
+    const open = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('.actor-entry.is-open .guide-entry-title')].map(
+            e => e.textContent,
+        );
+
+    it('ITEMS-94: the enemy the model says was asked for is open on the Ref page', () => {
+        expect(open(refWith({ key: 'ghoul', seq: 1 }))).toEqual(['Ghoul']);
+    });
+
+    it('ITEMS-94: with no ask, none is open', () => {
+        expect(open(refWith(null))).toEqual([]);
+    });
 });

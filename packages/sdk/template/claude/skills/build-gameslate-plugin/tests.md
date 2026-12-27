@@ -251,3 +251,13 @@ Read before you write the plugin's tests.
   marked ten more, and work was briefed on gaps that weren't there (2026-12-27).
 - **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
   file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
+- **A new link from one page to another is tapped on a real save, from several places.** A list that starts on
+  the player's own area hid the enemy a chip pointed to, and every unit test had passed (2026-12-27).
+- **A step's mark is where its text sends the player first.** Read each step's first place against its mark:
+  Castlevania's second Clock Room was marked on the save room named three sentences later (2026-12-27).
+- **No mark a row's "Show on map" opens is one the same state ticks as done,** and the row's words say what is
+  there. A fountain's button opened a finished Owl Statue the row never mentioned (2026-12-27).
+- **A row's words name what its button shows, or describe it.** Test it: a word of the pin's name stands in the
+  row's text, with a short table for people the row only describes (2026-12-27).
+- **A step with no `done` is never ticked, and Next walks past it.** Each such step says why it has none: "Sink to
+  the temple" stayed open for the rest of the game (2026-12-27).

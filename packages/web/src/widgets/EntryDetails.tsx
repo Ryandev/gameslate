@@ -4,6 +4,9 @@ import { IconNoteBadge, type IconNote } from '../icons.js';
 import { FactLines } from './FactLines.js';
 import { NeedItems } from './GuideBits.js';
 import { rowRevealed } from '../pad/padSpoilers.js';
+import { DroppedByText, useDroppedByEnv } from './DroppedByLine.js';
+import { droppedByLine } from './droppedBy.js';
+import { useSpoilers } from './Spoilers.js';
 
 /* What a guide entry says once opened, wherever it opens: a Ref row, a Ref slot, an item's slot. */
 
@@ -53,10 +56,21 @@ export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
     const needs = entry.needs ?? [];
     /* a row held back (PADREF-34) stays out until its reveal is met: unknown does not reveal */
     const rows = (entry.rows ?? []).filter(r => rowRevealed(r, state, ctx));
+    const { scope } = useSpoilers();
+    const env = useDroppedByEnv();
+    const dropped = droppedByLine({
+        itemId: entry.item,
+        sentence: entry.droppedBy,
+        notes: env.notes,
+        problem: env.problem,
+        scope,
+        state,
+    });
     return (
         <>
             <FactLines
                 where={entry.where}
+                droppedBy={dropped && <DroppedByText line={dropped} show={env.show} />}
                 needsText={entry.needsText}
                 needItems={
                     needs.length > 0 && (

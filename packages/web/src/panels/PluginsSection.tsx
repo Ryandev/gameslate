@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import { NotFoundNote } from './NotFoundNote.js';
+import { GameNotes, InputHints, lastBuildFailed } from './GameMapsNotes.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { mapsAreOlder, olderMapsNote } from '../map/mapsCode.js';
@@ -113,10 +114,6 @@ export function mapsStatus(
     }
 }
 
-/* only a `built` or `none` record can say its last run failed; `unknown` has no record to ask */
-const lastBuildFailed = (maps: MapsBuilt): boolean =>
-    maps.state !== 'unknown' && maps.lastBuildFailed === true;
-
 /* the games with a row: a folder to build from, a running build, or maps to say something about
  * with no folder found (older, or unreadable: SETTINGS-45), whose row then says how to build */
 const shownGames = (plugin: PluginView, job: JobStatus | null) =>
@@ -139,11 +136,6 @@ const installedOf = (p: PluginView): MapsBuilder => ({
     name: p.name,
     version: p.version,
 });
-
-function RecordedFailure(props: { maps: MapsBuilt; job: JobStatus | null }) {
-    if (!lastBuildFailed(props.maps) || props.job?.state === 'failed') return null;
-    return <p className="plugin-job-note is-error">The last build failed.</p>;
-}
 
 function GameMaps(props: {
     game: Game;
@@ -168,11 +160,7 @@ function GameMaps(props: {
             <div className="sec-kicker">
                 <span>{game.title}</span>
             </div>
-            {hints.map(hint => (
-                <p key={hint} className="plugin-job-note plugin-input-hint">
-                    {hint}
-                </p>
-            ))}
+            <InputHints hints={hints} />
             <p className={`plugin-job-note${game.maps.state === 'unknown' ? ' is-error' : ''}`}>
                 {mapsStatus(game.maps)}
             </p>
@@ -180,7 +168,7 @@ function GameMaps(props: {
             {older && <p className="plugin-job-note is-error">{older}</p>}
             {/* SETTINGS-141: the record's word, so it outlives a restart; this game's failed job
              * on screen says it with its reason (another game's doesn't count: `ours`) */}
-            <RecordedFailure maps={game.maps} job={ours} />
+            <GameNotes game={game} job={ours} pluginId={props.pluginId} api={api} />
             {game.unoffered.map(u => (
                 /* SETTINGS-43: found, but it leads outside the game folders */
                 <p key={u.folder} className="plugin-job-note is-error">
