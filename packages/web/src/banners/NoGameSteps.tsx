@@ -9,9 +9,10 @@ import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
  */
 export function NoGameSteps(props: {
     lastPlayed: string | null;
-    pairing: PairingView | undefined;
+    /** who this page is to the PC: the Connect card is its own (FIRSTRUN-01); none until it says */
+    pairing?: PairingView | undefined;
     /** the screens that are not on the PC (`null` until the PC says) */
-    away: number | null;
+    away?: number | null;
     recheck?: () => void;
     /** the link to the PC is live: when it goes live the PC is asked what it is (SHELL-58) */
     live?: boolean;
@@ -39,7 +40,7 @@ export function NoGameSteps(props: {
             {/* FIRSTRUN-01: where a first-time player sees it, before any game */}
             <ConnectCard
                 pairing={props.pairing}
-                away={props.away}
+                away={props.away ?? null}
                 full={ask.asked}
                 told={ask.problem}
                 {...(props.recheck ? { recheck: props.recheck } : {})}
