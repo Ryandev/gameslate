@@ -1,11 +1,8 @@
 import { crossPath } from './cross.js';
 import type { Pad } from './types.js';
 
-/**
- * An N64 pad (PADREF-11, PADREF-15). The body's outline and where each button sits are traced from
- * LambBrainz's scan of the shell (thingiverse.com/thing:5859650, Creative Commons Attribution; THIRD_PARTY_NOTICES.md),
- * laid flat, smoothed and mirrored; the buttons' shapes are our own.
- */
+/*! Derived from LambBrainz's N64 Controller Shell (Creative Commons Attribution, https://www.thingiverse.com/thing:5859650): the N64 pad's outline and where its buttons sit, traced from the scan, laid flat, smoothed, mirrored and scaled; see THIRD_PARTY_NOTICES.md in @gameslate/sdk */
+/** An N64 pad (PADREF-11, PADREF-15). The buttons' shapes are our own. */
 export const N64_PAD: Pad = {
     id: 'n64',
     height: 408,

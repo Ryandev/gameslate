@@ -58,9 +58,10 @@ in the package (`node_modules/jsqr/LICENSE`).
 ## LambBrainz, N64 Controller Shell (Creative Commons Attribution)
 
 <https://www.thingiverse.com/thing:5859650>, a scan of the controller's shell by LambBrainz
-(<https://www.thingiverse.com/LambBrainz/designs>). The outline of the N64 pad and where its buttons sit (`packages/sdk/src/pads/n64.ts`) are traced from
-it: laid flat, smoothed, mirrored and scaled. The scan itself is not in this repository. The outline keeps that
-licence; which version of it the page names isn't recorded here (unknown, 2026-12-27).
+(<https://www.thingiverse.com/LambBrainz/designs>). The outline of the N64 pad and where its
+buttons sit (`packages/sdk/src/pads/n64.ts`) are traced from it: laid flat, smoothed, mirrored and
+scaled. The scan itself is not in this repository. The outline keeps that licence. Which version of
+it the page gives is unknown: the page refuses an automated read (2026-12-27).
 
 ## cloudflare/doom-wasm (Chocolate Doom), the demo page's game engine: GPL-2.0-or-later
 

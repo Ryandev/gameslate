@@ -23,12 +23,14 @@ function thirdPartyLicences(): Plugin {
     };
 }
 
-/* GameSlate's own licence goes with the app (LICENCE-04): Settings → About links it, the demo site
+/* GameSlate's own licence, and the notices of the work in it that is others', go with the app
+ * (LICENCE-04, LICENCE-08): Settings → About links it, the demo site
  * serves it, and an update on Windows, which replaces only app/, brings it to a PC whose top folder
  * still holds the MIT one. Our .md goes as .txt, which a browser shows. */
 const OWN_LICENCE = [
     ['LICENSE', 'LICENSE.txt'],
     ['PLUGIN-EXCEPTION.md', 'PLUGIN-EXCEPTION.txt'],
+    ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.txt'],
 ] as const;
 
 function ownLicence(): Plugin {

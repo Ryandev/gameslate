@@ -3,12 +3,13 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfigFromFile, type Plugin } from 'vite';
+import { build, loadConfigFromFile, type Plugin } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { isPermissive } from '../tools/audit-deps.mjs';
 import { RELEASE_FILES } from '../tools/package-release.mjs';
 import { TESTER_FILES } from '../tools/package-windows-tester.mjs';
+import { exeStrings } from '../tools/windows-exe.mjs';
 import { webpLicence } from '../tools/third-party-licences.mjs';
 import { ROOT, specifiersOf } from './walk-imports';
 
@@ -147,6 +148,15 @@ describe('what we ship', () => {
                 expect(files).toContainEqual([name, name]);
     });
 
+    it("LICENCE-04: an updated Windows install has both in app, where the exe's copyright line points", () => {
+        /* an update replaces app alone: everything outside it is as the first zip left it */
+        const inApp = TESTER_FILES.filter(([, to]) => to.startsWith('app/'));
+        for (const name of ['LICENSE', 'PLUGIN-EXCEPTION.md'])
+            expect(inApp).toContainEqual([name, `app/${name}`]);
+        const named = /\((.+)\)$/.exec(exeStrings('2.5.0', 'v24.0.0').LegalCopyright ?? '')?.[1];
+        expect(inApp).toContainEqual(['LICENSE', named?.replaceAll('\\', '/')]);
+    });
+
     it("LICENCE-07: the image writer's licence names libwebp's too", () => {
         expect(webpLicence(ROOT)).toContain('Apache License');
         expect(webpLicence(ROOT)).toMatch(/Copyright \(c\) 2010, Google Inc\./);
@@ -160,9 +170,62 @@ describe('what we ship', () => {
                 new Map([
                     ['LICENSE.txt', read('LICENSE')],
                     ['PLUGIN-EXCEPTION.txt', read('PLUGIN-EXCEPTION.md')],
+                    ['THIRD_PARTY_NOTICES.txt', read('THIRD_PARTY_NOTICES.md')],
                 ]),
             );
         },
         60_000,
     );
+});
+
+/* a derived file's credit: the comment bundlers keep (packages/drive's are no part of the web app) */
+const CREDIT = /^\/\*! Derived from (.+?) \(/m;
+const PAD = 'packages/sdk/src/pads/n64.ts';
+
+describe('work by others in what we ship', () => {
+    it.each(['production', 'demo'])(
+        'LICENCE-08: a text in the web app built for %s names every work the notices name',
+        async mode => {
+            const works = [...read('THIRD_PARTY_NOTICES.md').matchAll(/^## (.+)$/gm)].map(
+                m => m[1],
+            );
+            expect(works.length).toBeGreaterThan(3);
+            const shipped = [...(await licenceFilesOf(mode)).values()].map(String).join('\n');
+            expect(works.filter(work => !shipped.includes(`## ${work}\n`))).toEqual([]);
+            const author = CREDIT.exec(read(PAD))?.[1]?.split("'")[0];
+            expect(author).toBe('LambBrainz');
+            expect(shipped).toContain(author);
+        },
+        60_000,
+    );
+
+    /* a real bundle, minified: room, not a budget */
+    it("LICENCE-08: the traced pad's credit stays in a minified bundle that holds its outline", async () => {
+        const built = await build({
+            configFile: false,
+            logLevel: 'silent',
+            build: {
+                write: false,
+                minify: 'esbuild',
+                lib: { entry: path.join(ROOT, PAD), formats: ['es'], fileName: 'pad' },
+            },
+        });
+        const code = JSON.stringify(built);
+        expect(code).toContain('M200 30C185.2 30');
+        expect(code).toContain('https://www.thingiverse.com/thing:5859650');
+    }, 60_000);
+
+    it("LICENCE-08: the sdk's npm package carries the notices its credit names", () => {
+        const { files } = z
+            .object({ files: z.array(z.string()) })
+            .parse(JSON.parse(read('packages/sdk/package.json')));
+        expect(files).toContain('THIRD_PARTY_NOTICES.md');
+        expect(read(PAD)).toContain('see THIRD_PARTY_NOTICES.md in @gameslate/sdk */');
+        /* the same section as the app's own notices: a copy that must exist, as npm takes only the
+         * sdk's folder */
+        const section = /^## LambBrainz[\s\S]*?(?=\n## |$(?![\s\S]))/m;
+        const own = section.exec(read('packages/sdk/THIRD_PARTY_NOTICES.md'))?.[0].trim();
+        expect(own).toContain('thing:5859650');
+        expect(section.exec(read('THIRD_PARTY_NOTICES.md'))?.[0].trim()).toBe(own);
+    });
 });

@@ -70,7 +70,7 @@ The tester's folder, unpacked from the zip by hand:
 GameSlate-<first version>\
   GameSlate.cmd  Setup-GameSlate.ps1  README-tester.txt  LICENSE  PLUGIN-EXCEPTION.md
   THIRD_PARTY_NOTICES.md
-  app\       GameSlate.exe, gameslate.mjs, web\, plugins\, …   the running build
+  app\       GameSlate.exe, LICENSE, PLUGIN-EXCEPTION.md, gameslate.mjs, web\, plugins\, …   the running build
   update\    state.json, next\ (a verified build waiting), previous\ (the build before),
              trial (a new build's first start), put-back and failed\ (a build that didn't start)
 ```

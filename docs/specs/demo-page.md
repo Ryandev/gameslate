@@ -114,7 +114,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   judgment the notice does not pretend to settle. So the source offer says it plainly: GameSlate's
   code is GPL-3.0-or-later (the maintainer, 2026-12-27) and the plugin's is under its repository's
   licence, both of which go with the engine's "version 2 or later", and to the extent the page is one
-  work with the engine it is distributed under GPL-3.0-or-later as a whole; the source of the engine **and of
+  work with the engine it is distributed under GPL-3.0-or-later as a whole. A few of the engine's
+  files state no licence version of their own (`net_websockets.c`, `icon.c` and `debug.h` among them):
+  GPL-2's section 9 lets a recipient choose any version when the program names none, but whether that
+  is how to read a file that is silent in a tree that says "version 2 or later" is not settled here.
+  The source of the engine **and of
   the page's own code** (this repository and the plugin, at their exact commits) is served beside
   it, and the licences of what is bundled are checked (`yarn audit:deps`). The maintainer settles
   the question if it is doubted. Narrowing the coupling (writing the thinker's table index into

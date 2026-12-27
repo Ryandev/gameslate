@@ -30,8 +30,14 @@ blob that runs with our code".
   `PLUGIN-EXCEPTION.md`, and the web app's build carries both as text, for Settings → About, the demo
   site and an update on Windows, which replaces only `app\`. The daemon sends them as plain text, and has a device ask again each time:
   only the build's hashed `/assets/` are cached for good.
+  The Windows zip also carries `LICENSE` and `PLUGIN-EXCEPTION.md` in `app\`, and the exe's copyright
+  line names that one: a 2.4.2 install keeps its MIT `LICENSE` in the top folder after an update.
 - **LICENCE-05** A built plugin carries its repository's `LICENSE`.
 - **LICENCE-06** The dependency audit fails on a package under the GPL, version 3 included, and
   `PLUGIN-EXCEPTION.md` says why the app can take none.
 - **LICENCE-07** The licence beside the image writer's WebAssembly holds both `@jsquash/webp`'s
   Apache-2.0 and the BSD notice of Google's libwebp, which is compiled into it.
+- **LICENCE-08** Work by others in the bundles is credited there: the web app's build, the demo's
+  included, carries `THIRD_PARTY_NOTICES.md` as text and it names every such work, the credit of
+  the traced N64 pad stays in a bundle a minifier made, and the sdk's npm package carries the
+  notices of what it holds.
