@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-    hashOfPluginPlace,
-    isCanonicalHash,
-    placeFromHash,
-    pluginPlaceFromHash,
-} from './settings-route.js';
+import { hashOfPluginPlace } from './plugin-hash.js';
+import { isCanonicalHash, placeFromHash, pluginPlaceFromHash } from './settings-route.js';
 
 describe('SETTINGS-313: a plugin has its own address', () => {
     it('reads #settings/plugins/<id> and its credits', () => {

@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-    hashOfPluginPlace,
-    pluginPlaceFromHash,
-    type PluginPlace,
-} from '../settings/settings-route.js';
+import { hashOfPluginPlace } from '../settings/plugin-hash.js';
+import { pluginPlaceFromHash, type PluginPlace } from '../settings/settings-route.js';
 
 /**
  * Which plugin's page Settings → Plugins is at, kept in the address bar's `#` like the page

@@ -40,7 +40,7 @@ export interface PluginPlace {
 
 /* a plugin id is plain characters: nothing here can be a path or markup */
 const PLUGIN_ID = /^[a-z0-9][a-z0-9._-]*$/i;
-const PLUGINS_PREFIX = `${PREFIX}plugins/`;
+export const PLUGINS_PREFIX = `${PREFIX}plugins/`;
 
 /** The plugin a hash names (`#settings/plugins/<id>` or `…/<id>/credits`), or null. The id is
  * only ever compared with the PC's list, never used to build a path or HTML. */
@@ -51,12 +51,6 @@ export function pluginPlaceFromHash(hash: string): PluginPlace | null {
     if (rest.length > 0 || (more !== undefined && more !== 'credits')) return null;
     return { id, credits: more === 'credits' };
 }
-
-/** The hash of a plugin's page; `#settings/plugins` for none. */
-export const hashOfPluginPlace = (place: PluginPlace | null): string =>
-    place === null
-        ? hashOfPlace('plugins')
-        : `${PLUGINS_PREFIX}${place.id}${place.credits ? '/credits' : ''}`;
 
 /** Whether an address is already the one `place` is shown at, so it is not rewritten: a
  * plugin's page is its own address under Plugins. */

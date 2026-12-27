@@ -1,5 +1,6 @@
 import type { PluginsResponse } from '@gameslate/sdk';
-import { hashOfPluginPlace, type PluginPlace } from './settings-route.js';
+import { hashOfPluginPlace } from './plugin-hash.js';
+import type { PluginPlace } from './settings-route.js';
 
 export interface Crumb {
     label: string;
