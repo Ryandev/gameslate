@@ -138,3 +138,7 @@ Read before you name anything the player may not have met: missions, checklist r
   on a file of every kind the game has, made by the decoder (2026-12-25).
 - **Test "Only what I've found" without the dungeon's map:** holding it counts every room as found, so
   everything shows and the test proves nothing (gameslate-shipofharkinian, 2026-12-26).
+- **A walkthrough step with no `revealWhen` is always named at the default level.** To keep one back until
+  it is Next or done, set its reveal to its own `done`: the app shows Next whatever the reveal says. Where
+  one flag opens many places at once (a second castle), test the default level with the flag just set and
+  list what it names (2026-12-26).

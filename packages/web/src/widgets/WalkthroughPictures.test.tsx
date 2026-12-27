@@ -356,3 +356,88 @@ describe('SPOILERS-53: never an empty box', () => {
         ]);
     });
 });
+
+describe('SPOILERS-59: the next step before Hint has no empty box', () => {
+    /* the sword is done and has its picture; the slingshot, next in the same chapter, waits for Hint */
+    const one: WalkthroughData = {
+        chapters: [
+            {
+                id: 'forest',
+                title: 'Kokiri Forest',
+                locationId: 'forest',
+                steps: [
+                    { id: 'sword', title: 'Get the sword', text: 'Crawl.', done: { has: 'sword' } },
+                    {
+                        id: 'sling',
+                        title: 'Find the Slingshot',
+                        text: 'Up.',
+                        done: { has: 'sling' },
+                    },
+                ],
+            },
+        ],
+    };
+    const drawn = (level: SpoilerLevel, asked: string[] = []) => {
+        const s = state({ inventory: ['sword'] });
+        return render(
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={one}
+                    state={s}
+                    ctx={{}}
+                    guide={stubGuide({
+                        stepArt: step => (asked.push(step.id), ART),
+                    })}
+                    shuffling="plain"
+                />,
+                scopeAt(level, { state: s, here: 'temple' }),
+            ),
+        );
+    };
+    it('SPOILERS-59: the next step on a card shows its name with a "?" where the picture goes', () => {
+        screen(true);
+        const r = drawn('found');
+        const tile = r.container.querySelector('.step-grid .actor-tile.is-next');
+        expect(tile?.textContent).toContain('Find the Slingshot');
+        expect(tile?.querySelector('.step-pic.is-card.is-unseen')).not.toBeNull();
+        expect(tile?.querySelector('.step-pic.is-bare')).toBeNull();
+    });
+
+    it('SPOILERS-59: the next step on the phone trail has a "?" stop, named', () => {
+        screen(false);
+        const r = drawn('found');
+        const stop = r.container.querySelector('ol.step-trail li.is-next');
+        expect(stop?.textContent).toContain('Find the Slingshot');
+        expect(stop?.querySelector('.step-pic.is-round.is-unseen')).not.toBeNull();
+    });
+
+    it('SPOILERS-59: no step of the chapter is drawn as an empty (bare) picture at any level', () => {
+        for (const wide of [true, false]) {
+            screen(wide);
+            for (const level of ['found', 'left', 'all'] as const)
+                expect(drawn(level).container.querySelector('.step-pic.is-bare')).toBeNull();
+        }
+    });
+
+    it('SPOILERS-59: the withheld step’s picture is never asked for; the others are', () => {
+        screen(true);
+        const found: string[] = [];
+        drawn('found', found);
+        expect(found).toContain('sword');
+        expect(found).not.toContain('sling');
+        const all: string[] = [];
+        drawn('all', all);
+        expect(all).toContain('sling');
+    });
+
+    it('SPOILERS-59: the next stop’s "?" keeps the accent ring, not the grey one', () => {
+        const css = readFileSync(join(import.meta.dirname, 'step-pictures.css'), 'utf8');
+        const grey = css.indexOf('.step-trail .step-pic.is-round.is-unseen {');
+        const accent = css.indexOf('.step-trail .is-next .step-pic.is-round.is-unseen {');
+        expect(grey).toBeGreaterThan(0);
+        expect(accent).toBeGreaterThan(grey);
+        expect(css.slice(accent, css.indexOf('}', accent))).toContain(
+            'border-color: var(--accent)',
+        );
+    });
+});

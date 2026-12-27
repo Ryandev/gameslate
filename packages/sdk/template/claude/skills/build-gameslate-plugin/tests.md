@@ -220,9 +220,25 @@ Read before you write the plugin's tests.
   (2026-12-26).
 - **A promise about "every" gets a sweep over every one.** Four chosen scenes kept their names under the
   Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
+- **After moving to a new sdk, run `yarn support --write` before the full check:** the sdk words the
+  features, so a new one can put every README's support table out of date. It stopped a release at its
+  last step (0.45.0, 2026-12-26).
+- **A made-up spawn or flag in a test is packed as the game's file packs it.** Tests that gave a hole its
+  plain number passed while no hole of the real game was named: its archive keeps the turn above seven
+  other bits. Run new marks on the real archive before calling them done (2026-12-26).
 - **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
   been removed (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
 - **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
   `_lair`, and with them a throne room whose label still named its king (2026-12-26).
+- **Hold the pack's JSON under a named size in a test.** An entry per pickup took one pack from 314 to
+  1,313 KB, which a phone reads at every wake, and no check saw it (2026-12-26).
+- **A sweep over cards tests the reveals, not the words:** assert each number, each text and each "any of
+  these" with two places apart; swapping them had left every test green (2026-12-26).
+- **Check an order of steps against how each place is reached,** not only against what a source lists: three
+  masks "in any order" would have left a player stuck, for each opens the way to the next (2026-12-26).
+- **Look at every step's picture on one sheet, open one trail step per layout, and try the longest text:**
+  unreadable words, a faceless giant and a button off a phone's edge passed every test (2026-12-26).
+- **A release step is tried in a fresh clone with a plain `yarn install`.** GitHub has no `node_modules`
+  there, so a script that imports a package runs as `yarn node`, not `node` (2026-12-26).

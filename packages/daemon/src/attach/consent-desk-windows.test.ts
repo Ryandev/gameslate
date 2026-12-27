@@ -42,6 +42,7 @@ function rig() {
     const stopped: string[] = [];
     const exeLooked: number[] = [];
     const folders: string[] = [];
+    const said: Array<[string | null, string | undefined]> = [];
     const plugins = [{ manifest: manifest() }];
     const consents = new ReadingConsents(dir, () => {});
     const desk = new ConsentDesk({
@@ -54,14 +55,14 @@ function rig() {
             return null;
         },
         log: () => {},
-        say: () => {},
+        say: (notice, only) => void said.push([notice, only]),
         readable: a => read.push(a),
         unreadable: g => stopped.push(g),
         programSeen: (gameId, pid) => seen.push([gameId, pid]),
         runFolder: (gameId, exe) => folders.push(`seen ${gameId} ${exe}`),
         programGone: gameId => folders.push(`gone ${gameId}`),
     });
-    return { desk, consents, seen, read, stopped, exeLooked, folders };
+    return { desk, consents, seen, read, stopped, exeLooked, folders, said };
 }
 const RUN = { startTime: '133000000000000000', path: '/home/user/Games/soh/soh.exe' };
 const program = (over: Partial<Parameters<ConsentDesk['fromProgram']>[0]> = {}) => ({
@@ -233,10 +234,27 @@ describe('WINGAME-12: a question belongs to its run', () => {
         expect(r.desk.mayReadRun(run)).toBe(false);
     });
 
+    it('WINGAME-26: "You chose Never" goes when the program quits, as the other notices do', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'never');
+        const never = r.said.find(([n]) => n !== null)?.[0];
+        expect(never).toMatch(/you chose Never/);
+        r.desk.runEnded(run);
+        expect(r.said.at(-1)).toEqual([null, never]);
+    });
+
     it('WINGAME-12: another run keeps its own question when an earlier run ends', () => {
         const r = rig();
         r.desk.fromProgram(program({ pid: 701, run: { ...RUN, startTime: '133000000000000009' } }));
         r.desk.runEnded(run);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('WINGAME-12: the same process id with another start time (a new run) keeps the question of the run in hand', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.runEnded({ ...run, startTime: '133000000000000009' });
         expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
 

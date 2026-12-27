@@ -2,6 +2,13 @@
   "//": "Preset plugins built in their own repositories: yarn build fetches each release, checks its sha256 and unpacks it into dist/plugins/<id>/.",
   "plugins": [
     {
+      "id": "blasphemous",
+      "repo": "Ryandev/gameslate-blasphemous",
+      "version": "0.2.0",
+      "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.2.0/blasphemous-0.2.0.zip",
+      "sha256": "9bd39818b2ab0930d2d57fe78e7701fdd4b6a97a8c2d027b9fac155e65d249e1"
+    },
+    {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
       "version": "0.3.1",
@@ -39,9 +46,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.57",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.57/ps1-0.4.57.zip",
-      "sha256": "4b2d5be04352e7c1e39e1c3185281bb2fcfbdbe259502e55b94888ae0e4c31f0"
+      "version": "0.4.58",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.58/ps1-0.4.58.zip",
+      "sha256": "22e1c4ebc310086567c2007ad22f47d6f23485e5d86a4dddd9eea6f3b452c8f4"
     },
     {
       "id": "ps3",
@@ -53,9 +60,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.33",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.33/shipofharkinian-0.8.33.zip",
-      "sha256": "3a836a124d9dbae5a535f8b0ec5eb2c9935fc0627cd62880d0f10ed26f724b5e"
+      "version": "0.8.35",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.35/shipofharkinian-0.8.35.zip",
+      "sha256": "e011ea4d58dc1128a6ccd7e312f9aeaf6129bd1380e706025858906e4e00987c"
     },
     {
       "id": "timesplitters-2",

@@ -309,7 +309,7 @@ describe('QUEST-90 to QUEST-94: what the lead found on real pictures', () => {
         expect(r.container.querySelector('.actor-details')?.firstElementChild).toBe(name);
     });
 
-    it('QUEST-93: the tick sits with the name, not over the picture’s corner', () => {
+    it('QUEST-93: the tick is in the label, out of the name’s line, for the stylesheet to put on the corner', () => {
         threeColumns();
         const r = render(
             underSpoilers(
