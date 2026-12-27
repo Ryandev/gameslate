@@ -51,7 +51,7 @@ function rig(kind: 'desk' | 'wrapper' = 'desk') {
         blocks,
         plugins: () => l.plugins,
         pc: () => null,
-        exePathOf: () => null,
+        exePathOf: () => ({ kind: 'gone' }),
         log: () => {},
         say: () => {},
         readable: () => {},

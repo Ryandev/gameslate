@@ -30,7 +30,7 @@ async function promptSeenBy(asker: Asker) {
         blocks: new ReadingBlocks(tmp, () => {}),
         plugins: () => [{ manifest }],
         pc: () => null,
-        exePathOf: () => null,
+        exePathOf: () => ({ kind: 'gone' }),
         log: () => {},
         say: () => {},
         readable: () => {},

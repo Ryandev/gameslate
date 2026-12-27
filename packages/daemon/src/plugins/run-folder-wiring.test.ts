@@ -55,6 +55,7 @@ function rig(inputs: unknown[] = [main, rom]) {
         say: () => {},
         reading: new ReadingNow(() => 0),
         unread: () => {},
+        exePathOf: () => ({ kind: 'gone' }),
     });
     const job = {
         done: Promise.resolve({

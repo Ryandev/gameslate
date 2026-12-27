@@ -102,6 +102,22 @@ describe('the first-time read dialog', () => {
         expect(d.container.querySelectorAll('.consent-warning.is-error')).toHaveLength(4);
     });
 
+    it('SETTINGS-368: a path the daemon could not see is one sentence where the File line would be', () => {
+        const d = render(
+            <ConsentDialog
+                prompt={prompt({ file: null, warnings: [{ kind: 'path-unseen' }] })}
+                onAnswer={noAnswer}
+            />,
+        );
+        const lines = [...d.container.querySelectorAll('.consent-line, .consent-warning')].map(
+            e => e.textContent,
+        );
+        expect(lines[1]).toBe(
+            "GameSlate can't see which file this is, so it can't tell whether it is in your game folders.",
+        );
+        expect(d.text()).not.toContain('File:');
+    });
+
     it('SETTINGS-111: the sentences come from the web for every kind the daemon sends, the file ones too', () => {
         for (const w of WarningSchema.options) {
             const kind = w.shape.kind.value;

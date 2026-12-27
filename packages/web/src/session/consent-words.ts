@@ -50,6 +50,8 @@ export const WORDS = {
                 return 'This file is outside your game folders.';
             case 'hidden-in-home':
                 return 'This file is in a hidden folder in your home folder.';
+            case 'path-unseen':
+                return "GameSlate can't see which file this is, so it can't tell whether it is in your game folders.";
             case 'also-wanted':
                 return `${w.plugin} also wants to read this program.`;
             case 'found-running':

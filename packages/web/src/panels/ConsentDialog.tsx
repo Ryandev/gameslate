@@ -40,7 +40,7 @@ function Warnings({
 
 /* a warning sits under the line it is about: where the file is, how it started, which build */
 const ABOUT_FILE = (w: ConsentPrompt['warnings'][number]) =>
-    w.kind === 'outside-game-folders' || w.kind === 'hidden-in-home';
+    w.kind === 'outside-game-folders' || w.kind === 'hidden-in-home' || w.kind === 'path-unseen';
 const ABOUT_STARTED = (w: ConsentPrompt['warnings'][number]) => w.kind === 'found-running';
 const ABOUT_BUILD = (w: ConsentPrompt['warnings'][number]) => w.kind === 'build-not-listed';
 const ABOUT_PROGRAM = (w: ConsentPrompt['warnings'][number]) => w.kind === 'also-wanted';
