@@ -2,6 +2,7 @@ import type { Catalogue } from './catalogue.js';
 import type { Condition } from '../condition.js';
 import { collectReferences } from '../condition.js';
 import { guideConditionSites, guideSections } from '../guide.js';
+import { rowPinSites } from '../row-pins.js';
 
 /* Every place a catalogue holds a condition, labelled for the pack check's messages. */
 
@@ -18,6 +19,7 @@ function missionSites(cat: Catalogue): Site[] {
             ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
             ...siteIf(`mission ${m.id}.when`, m.when),
             ...siteIf(`mission ${m.id}.revealWhen`, m.revealWhen),
+            ...rowPinSites(`mission ${m.id}`, m.pins),
             ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
         ])
         .concat(

@@ -242,3 +242,7 @@ Read before you write the plugin's tests.
   unreadable words, a faceless giant and a button off a phone's edge passed every test (2026-12-26).
 - **A release step is tried in a fresh clone with a plain `yarn install`.** GitHub has no `node_modules`
   there, so a script that imports a package runs as `yarn node`, not `node` (2026-12-26).
+- **Contrast is measured on the game's own theme, a width in Safari's engine too:** text that passed on
+  the plain theme was unreadable on Castlevania's (2026-12-26).
+- **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
+  one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).

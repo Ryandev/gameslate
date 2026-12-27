@@ -306,6 +306,27 @@ async function heldProblems(page) {
     });
 }
 
+/* ITEMS-92: a slot's count ("×3") runs over a round slot's edge onto the pale page, so it carries the
+ * slot's own fill under it. Not every page holds a counted item: the check sets one on a real slot */
+async function countProblems(page) {
+    return page.$$eval('[data-frame="page"] .mm-mask-slot:not(.is-blank)', slots => {
+        const slot = slots.find(s => s.getBoundingClientRect().height > 0);
+        if (!slot) return [];
+        const count = document.createElement('span');
+        count.className = 'slot-count';
+        count.textContent = '×3';
+        slot.append(count);
+        const fill = window.getComputedStyle(count).backgroundColor;
+        count.remove();
+        const own = document.createElement('i');
+        own.style.color = 'var(--slot-bg)';
+        slot.append(own);
+        const want = window.getComputedStyle(own).color;
+        own.remove();
+        return fill === want ? [] : [`a slot's count has no plate under it (${fill}, not ${want})`];
+    });
+}
+
 /* pages ITEMS-15 found no counter card on, so a game that loses them all fails loud */
 const countersMeasured = { missed: 0 };
 
@@ -368,6 +389,7 @@ async function cardProblems(page) {
             .find(c => /^rgba\((?:[^,]+,){3}\s*(?:0|0?\.\d+)\)$|\/\s*(?:0|0?\.\d+)\)$/.test(c)),
     );
     if (seeThrough) problems.push(`a slot's fill lets the page through (${seeThrough})`);
+    problems.push(...(await countProblems(page)));
     problems.push(...(await heldProblems(page)));
     return problems;
 }

@@ -17,6 +17,8 @@ export * from './pads/index.js';
 export * from './ref-manual.js';
 export * from './ref-pad.js';
 export * from './facts.js';
+export * from './row-pins.js';
+export * from './guide-pins.js';
 export * from './mission-labels.js';
 export * from './status.js';
 export * from './map/pins.js';

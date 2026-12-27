@@ -281,10 +281,16 @@ Read before you read the game's actor list, or put enemies or people on a map or
   pieces, and scenes that hide who it is; test each (gameslate-ps1, -ps3, 2026-12-24 and 25).
 - **Every enemy and boss has a tip on its card: how to beat it,** in two or three short sentences
   (`actorNotes`), from the first release. Both fresh judges put a card without one at or near the
-  top of their faults (2026-12-25). Of Zelda's 136, over a dozen were wrong or misleading after every
-  test had passed, so:
+  top of their faults (2026-12-25). Every test passes on a wrong tip: over a dozen of Zelda's 136 were,
+  and 43 of Castlevania's 146 (2026-12-27), so a second agent reads every one against the code, and:
   - read the actor's update and damage functions, not only its damage table. A table says what a hit does,
     never whether it lands: Dark Link rolls clear of the arrows his table says hurt him;
+  - read the parts and the shots too, each with its own hit box, speed and element: Malachi's green ball
+    doesn't poison, his swipe does, and the Fire Demon's running flames are only drawn;
+  - read the branch built for this enemy (files are shared through `#ifdef`) and what changes as others
+    fall: Fake Sypha calls enemies only once she is the last;
+  - check "jump it" and "duck it" against heights: the Minotaur is about 65 px tall, a jump clears 69;
+  - where the decomp has only assembly, the player's own disc has the code, before "can't tell";
   - look for dodging and for a hard state switched on and off, and note in the evidence when the claim
     holds: a Floormaster can't be hurt in flight, a Stalfos leaps the hookshot that would stun it;
   - check "nothing", "only", "little" and "one hit" in the code. A weapon of 0 damage may still knock

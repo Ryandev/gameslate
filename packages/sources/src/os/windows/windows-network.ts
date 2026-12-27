@@ -48,6 +48,7 @@ export const WINDOWS_NETSTAT_TABLES = ['UDP', 'UDPv6'] as const;
 export const windowsNetwork: OsNetwork = {
     isLanAddress: windowsIsLanAddress,
     pcOs: 'windows',
+    findsRunningGames: true,
     udpPortExposure: async port => {
         const netstat = windowsNetstatPath(process.env);
         const tables = await Promise.all(

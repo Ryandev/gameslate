@@ -399,6 +399,22 @@ describe('review of #726: a run, its question, and what is listed as read', () =
         expect(never.identifications()).toBe(3);
     });
 
+    it('GAMEDIR-43: a run that changes while it is being opened takes its question, and its folder, with it', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        const run = {
+            gameId: 'g',
+            pid: 700,
+            buildId: GAME_BUILD,
+            startTime: String(r.game.game.startTime),
+            path: GAME_PATH,
+        };
+        r.game.game.startTime += 1n;
+        r.step();
+        expect(r.desk.mayReadRun(run)).toBe(false);
+    });
+
     it.each([
         ['gone', (r: ReturnType<typeof rig>) => r.game.game.pids.delete(700)],
         ['changed', (r: ReturnType<typeof rig>) => void (r.game.game.startTime += 1n)],
