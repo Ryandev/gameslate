@@ -916,6 +916,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   listing every name in full: never a wrapped row. There is no Back button. It draws no player
   marker, no walked trail and no route or waypoint. Showing another place replaces the tab,
   never two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
+- **MAP-489** The tabs of MAP-310 are measured as they are drawn, each at least 44 px wide, so a
+  set a few pixels too wide for the room is the dropdown, never a last tab cut ("Zora Ca") against
+  the buttons beside it: at 390 px, with the tabs "1F", "1F", "B1" and the place, whatever the
+  place's name, the row is either one line whose tab text is whole and stops short of the buttons,
+  or the dropdown. _(#781)_
 - **MAP-311** Picking a tab of the player's own place ends the visit: the tab goes, the Map is the
   player's own place on the floor picked, and Follow as it was before "Show on map" (on if it was
   on, off if it was off). Tapping Follow (the control) ends it too, and turns Follow on, as a tap
@@ -941,6 +946,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
   withheld). _(#596)_
+- **MAP-317** On a place the player visits from another (MAP-310), whose floors have no buttons, a
+  MAP-312 tag does not name a floor: it says "To Upper floor" or "To Lower floor" (up or down by the
+  floors' heights, MAP-351; a drop, lower; a way between level floors, "To Other floor"). Where the
+  tags on the shown floor lead to several floors the same way, they are told apart by height, the
+  nearest first: "Upper floor", "2nd upper floor", "3rd upper floor", likewise lower and other;
+  a floor with no height given counts as nearest. Read out, a tag says the way once ("Up to the
+  upper floor", "Drop to the lower floor", "To the other floor"), and each tag to a different floor
+  has its own words. A route's own tags (MAP-13) name no floor there either ("From Upper floor").
+  The player's own place may have a floor of the floor's own name, which would read as a button that
+  is not there. Tapping the tag shows that floor of the same place, as at any other time. The words
+  carry no floor name, so nothing is leaked of a floor the level withholds. The player's own place
+  names its floors as MAP-312 says. _(#788)_
 - **MAP-350** A link that names no map cell (older plugins; MAP-340) could hang its tag in the empty
   space of a room not drawn, which gives the room away. So at "Only what I've found", where the shown
   floor holds rooms back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag of a link naming no

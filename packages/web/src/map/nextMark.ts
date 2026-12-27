@@ -79,9 +79,19 @@ export function nextNaming(ask: NextPinAsk): NextNaming | null {
     if (!named) return null;
     const placeId = named.step.locationId ?? named.chapter.locationId;
     if (placeId !== undefined && placeId !== ask.shownLocationId) return null;
-    return named.step.pinId === undefined
-        ? null
-        : { pinId: named.step.pinId, title: named.step.title };
+    return namingOf(named, ask.shownLocationId);
+}
+
+/** The pin and title of Next's step, with its place: the step's own, else `elsewhere`, the place a
+ * step with none is read in (SPOILERS-75). */
+function namingOf(
+    named: NonNullable<ReturnType<typeof nextGoalStep>>,
+    elsewhere: string | undefined,
+): NextNaming | null {
+    const { step, chapter } = named;
+    if (step.pinId === undefined) return null;
+    const placeId = step.locationId ?? chapter.locationId ?? elsewhere;
+    return { pinId: step.pinId, title: step.title, ...(placeId === undefined ? {} : { placeId }) };
 }
 
 /**
@@ -90,9 +100,7 @@ export function nextNaming(ask: NextPinAsk): NextNaming | null {
  */
 export function nextNamingAnywhere(ask: NextPinAsk): NextNaming | null {
     const named = nextGoalStep(ask);
-    return named?.step.pinId === undefined
-        ? null
-        : { pinId: named.step.pinId, title: named.step.title };
+    return named ? namingOf(named, ask.state?.locationId) : null;
 }
 
 /** `nextNamingAnywhere` for the app's own pack, state and level. */

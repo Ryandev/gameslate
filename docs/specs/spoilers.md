@@ -54,6 +54,8 @@ the app would otherwise draw.
   centralized not within the map tab. Secondly I want radio box selection not drop down. The
   button should read as 'Ok' or 'Continue' not 'Done'"_. Escape does nothing rather than keep the
   level chosen, so the only answer is one the player tapped.
+  On the first run it comes after the read and build questions (FIRSTRUN-17), and waits while
+  Settings, Chat or a guide is the page (FIRSTRUN-20).
 - **SPOILERS-04** A device that saved the old switches starts every game at the nearest level:
   either "Hide items not found yet" or "Hide quests not reached yet" saved on → "What's left, not
   what it is"; both saved off → "Everything"; otherwise (neither saved, or one saved off alone,
@@ -442,3 +444,16 @@ device and never sent anywhere but as the filter above.
   (Show on map on Next's card): the toasts say it as for a step in the current place, never
   "Wayfinding" alone. The title is read from the screen's own walkthrough state; nothing new goes
   on the wire. _(#745)_
+- **SPOILERS-75** A pin id names a pin only within its place (the same id is in many places), so a
+  route to a held pin reads as Next's pin (SPOILERS-66, 74) only where the pin is in the place of
+  Next's step: a route to a pin of the same id in another place reads "Wayfinding" alone, on the
+  banner, the toasts, the chat chip and the waypoint button. A step that names no place is read in
+  the place the screen is in (the player's, or the one the Map shows). A route says the place it
+  was made in (`placeId` on its waypoint, the one id of a place, never a name), so a screen that
+  views another place words it by that place; a route that says none (a sender from before) is
+  "Wayfinding" alone. _(#774)_
+- **SPOILERS-76** The chip of a pin shown on the Map (Show on map for a pin of another area) where
+  the level holds the pin back says the step's title if it is Next's own pin (the same id in the
+  same place, SPOILERS-75), else "Shown on the map": never "?" and never the pin's own name. The
+  pin's own label is not sent with the highlight, so a map that cannot yet name the pin says
+  "Pinned Location", not the name. _(#782)_

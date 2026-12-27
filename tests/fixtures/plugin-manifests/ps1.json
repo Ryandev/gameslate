@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.63",
+    "version": "0.4.64",
     "sdkApi": 5,
-    "minSdk": "0.46.0",
+    "minSdk": "0.47.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -117,7 +117,7 @@
             "aliases": [
                 "sotn"
             ],
-            "mapsSince": "0.4.62",
+            "mapsSince": "0.4.64",
             "inputs": [
                 {
                     "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -322,10 +322,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "c19bb78c8f96b42f840005b49ebd68e10a07c7dadea85595bf9be3feaf8f73fc"
+        "sha256": "4e9fc937a7506e3a500946d21037f935dd0728d28b2c34a8f79707acb19c5f43"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "3f7e549758233f5b5701b317fdc5bd827f7a1338b8b1d7d6d8f719c23845acbf"
+        "sha256": "a4b70862bb7b6644f191e1e654a2d4d9a65a5115068170c5fb068bf2261e54c1"
     }
 }

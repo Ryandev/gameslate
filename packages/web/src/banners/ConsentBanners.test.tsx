@@ -6,10 +6,28 @@ import {
     ConsentBanners,
     ConsentToast,
     consentHoldsGame,
+    consentReadingGame,
     consentSpeaksOf,
 } from './ConsentBanners.js';
 
 afterEach(() => vi.useRealTimers());
+
+describe('FIRSTRUN-22: the names of the games waited for', () => {
+    const named = (...names: string[]) =>
+        consentState({
+            reading: names.map((name, i) => ({
+                game: { id: `g${i}`, name },
+                plugin: { id: 'p', name: 'P' },
+            })),
+        });
+    it('FIRSTRUN-22: one game, two games, and more, in plain words', () => {
+        expect(consentReadingGame(null)).toBeNull();
+        expect(consentReadingGame(named())).toBeNull();
+        expect(consentReadingGame(named('A'))).toBe('A');
+        expect(consentReadingGame(named('A', 'B'))).toBe('A and B');
+        expect(consentReadingGame(named('A', 'B', 'C', 'D'))).toBe('A, B and 2 more');
+    });
+});
 
 describe('SHELL-61: what holds the no-game words back', () => {
     it('a first-time question and a waiting line hold them; a plugin update’s question and nothing do not', () => {

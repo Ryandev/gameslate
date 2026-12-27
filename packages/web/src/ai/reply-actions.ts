@@ -174,7 +174,7 @@ function routeTo(
     return {
         label: sentLabel(label, stops),
         objectiveId,
-        waypoints: [...start, ...sentStops(stops)],
+        waypoints: [...start, ...sentStops(stops, state.locationId)],
     };
 }
 

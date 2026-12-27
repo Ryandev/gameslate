@@ -1,9 +1,16 @@
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { prompt } from '../testing/consent.js';
 import { WarningSchema } from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
 import { ConsentDialog } from './ConsentDialog.js';
+
+const press = (click: () => void) =>
+    act(async () => {
+        click();
+        await Promise.resolve();
+    });
 
 const noAnswer = () => Promise.resolve();
 
@@ -39,9 +46,9 @@ describe('the first-time read dialog', () => {
     it("SETTINGS-107: each button answers with the prompt id; the daemon's refusal is shown", async () => {
         const answer = vi.fn(() => Promise.reject(new Error('already answered')));
         const d = render(<ConsentDialog prompt={prompt()} onAnswer={answer} />);
-        d.click(d.button('Not now'));
-        d.click(d.button('Never'));
-        d.click(d.button('Allow'));
+        /* each press is answered before the next: the buttons are off while one is on its way */
+        for (const name of ['Not now', 'Never', 'Allow'])
+            await press(() => d.button(name)?.click());
         expect(answer.mock.calls).toEqual([
             ['p1', 'not-now'],
             ['p1', 'never'],
