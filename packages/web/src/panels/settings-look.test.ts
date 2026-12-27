@@ -42,11 +42,40 @@ describe("Settings' own look", () => {
 
     it("SETTINGS-171: the shell's cog is the icon's red while Settings is open, not the game's gold", () => {
         const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
-        const start = styles.indexOf('.fm-topbar-cog.active {');
+        /* it names .tool-btn too: `.tool-btn.active` (the game's accent and backing, later in the
+         * file) ties a bare `.fm-topbar-cog.active` and wins, which showed the game's gold */
+        const start = styles.indexOf('.tool-btn.fm-topbar-cog.active {');
         const block = styles.slice(start, styles.indexOf('}', start));
         expect(start).toBeGreaterThan(0);
         expect(block).toContain('color: var(--brand-red)');
         expect(block).toContain('border-color: var(--brand-red)');
-        expect(block).not.toContain('--trim');
+        expect(block).toContain('background: var(--panel-bg)');
+        expect(block).not.toMatch(/--trim|--accent|--active/);
+    });
+
+    it("SETTINGS-201: the cog's badge is amber with dark lettering, and the cog stays 44 px", () => {
+        const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
+        const block = (sel: string) => {
+            const start = styles.indexOf(`${sel} {`);
+            expect(start, `no rule for ${sel}`).toBeGreaterThan(-1);
+            return styles.slice(start, styles.indexOf('}', start));
+        };
+        const badge = block('.fm-cog-badge');
+        expect(badge).toContain('background: var(--waiting)');
+        expect(badge).toMatch(/color:\s*#1[0-9a-f]1[0-9a-f]1[0-9a-f]/i);
+        /* three classes: `.tool-btn.icon-only` (34 px, later in the file) ties two and wins */
+        const cog = block('.tool-btn.icon-only.fm-topbar-cog');
+        expect(cog).toMatch(/width:\s*44px[^}]*height:\s*44px/);
+        /* and the bar never squeezes it under its touch area */
+        expect(cog).toContain('flex-shrink: 0');
+    });
+
+    it("SETTINGS-201: the number hangs off the gear's top corner, so the gear shows whole", () => {
+        const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
+        const start = styles.indexOf('.fm-cog-badge {');
+        const badge = styles.slice(start, styles.indexOf('}', start));
+        expect(start).toBeGreaterThan(-1);
+        expect(badge).toMatch(/top:\s*-\d+px/);
+        expect(badge).toMatch(/right:\s*-\d+px/);
     });
 });

@@ -44,21 +44,21 @@ stop?".
 
 When an agent hands back and a slot is free (`Sharing the tree with agents` below), start the
 next game-support item at once, unless the maintainer has said to stop or to wait. The backlog,
-ranked: what the maintainer asked for that isn't done, then the packs' own README "Limitations"
-and open "Support" tickets, then review notes and gaps found on the way. A PR watch or waiting on
+ranked: what the maintainer asked for that isn't done, then what the plan's next game or feature
+needs, then open "Support" tickets a player would notice. A PR watch or waiting on
 an answer doesn't fill a slot. Say in a line what was started.
 
 Why: on 2026-12-21 three agents handed back by 12:00 and nothing new started until 13:30, while
 both Sonic packs listed gaps; the backlog rule above covered only time the maintainer was away.
 The maintainer: "why did you stop then?"
 
-The backlog is never "done". When the list in hand runs short (one kind of work, such as Ref
-manuals), build the next one at once from every pack's README Limitations, Caveats and
-"untested" rows and every plugin repo's open tickets, pick what needs neither the PC nor the
-maintainer, and brief agents on it. Don't report "the end of the list" or ask what to do next.
-Why: on 2026-12-23 the lead let slots sit empty, offered the maintainer two options and called
-the PC the blocker, with ten repos of open gaps to hand. The maintainer: "you need to act as
-the team leader, chose tickets/work and delegate/review to subagents".
+**A game that is finished is closed, and an empty list is an answer.** A finished game is reopened only for
+something hit in play or plainly broken; other new work is a new thing a player can point at, with its
+"done when" written first. When nothing is worth doing, stop and say so: never fill a slot with polish,
+a guess nobody has hit, or one more review. Why: on 2026-12-27 a guess that an up arrow could read as
+"north" had become a ticket, a branch and a question; the maintainer: "If I ask you to keep improving
+it, you will keep refining it, regardless of it is better or not", and "ok" to this rule. It replaces
+the 2026-12-23 one that the backlog is never done.
 
 ## A ticket says only what was checked
 
