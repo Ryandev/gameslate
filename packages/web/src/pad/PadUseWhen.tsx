@@ -85,10 +85,9 @@ export function PadUseWhen({ pad, use }: { pad: PadId; use: PadUse }) {
                 <span className="pad-lead">
                     {press}
                     {pressedTwice(use) && press}
-                    {!heldThrough(use) && together && <Held pad={pad} use={use} />}
+                    {together && <Held pad={pad} use={use} />}
                 </span>
                 {heldThrough(use) && motion}
-                {heldThrough(use) && together && <Held pad={pad} use={use} />}
             </span>
             {caption !== null && <span className="pad-use-cap">{caption}</span>}
         </span>

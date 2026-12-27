@@ -1,8 +1,14 @@
-import { ReferenceEntrySchema, ReferenceSectionSchema, type ReferenceEntry } from '@gameslate/sdk';
+import {
+    ReferenceEntrySchema,
+    ReferenceSectionSchema,
+    type PadUse,
+    type ReferenceEntry,
+} from '@gameslate/sdk';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { PadPanel } from './PadPanel.js';
+import { PadUseWhen } from './PadUseWhen.js';
 
 /* Six small leftovers from the first review of #605 (ticket #753). */
 
@@ -67,6 +73,37 @@ describe('PADREF-92: a box taller than the screen is brought to its heading', ()
     it('leaves a tall box whose top is in view, and a short one past the foot nearest', () => {
         expect(opened(100, window.innerHeight + 400)).toHaveLength(0);
         expect(opened(window.innerHeight - 50, 400)[0]).toMatchObject({ block: 'nearest' });
+    });
+});
+
+describe('PADREF-95: a held press with a motion and another held button is drawn as it is said', () => {
+    it('draws the press and what is held with it, then the arrows', () => {
+        const use: PadUse = {
+            entryId: 'e',
+            entryTitle: 'E',
+            label: 'x',
+            detail: 'd',
+            text: 'x',
+            buttons: ['Cross'],
+            with: ['L1'],
+            sequence: ['down', 'up'],
+            when: ['held'],
+            needs: [],
+            also: [],
+        };
+        const r = render(<PadUseWhen pad="ps" use={use} />);
+        const lead = r.container.querySelector('.pad-lead');
+        const arrows = r.container.querySelector('.oca-note');
+        expect(lead?.querySelector('.pad-held-one')).not.toBeNull();
+        /* the arrows come after the whole lead, held button included */
+        expect(arrows).not.toBeNull();
+        expect(
+            Boolean(
+                (lead?.compareDocumentPosition(arrows ?? lead) ?? 0) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+            ),
+        ).toBe(true);
+        expect(lead?.contains(arrows)).toBe(false);
     });
 });
 
