@@ -42,34 +42,15 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { SettingsPage } from './packages/web/src/panels/SettingsPage.tsx';
 
-const noop = () => undefined;
-const everything = base => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
-const plugin = (id, name, update) => ({
-    id, name, version: '1.0.0', untested: false, updateNotices: [], notices: false, author: null,
-    installed: { url: 'https://example.test/' + id, updates: true, autoUpdate: false, previous: null,
-        update, checkError: null, index: null },
-});
-const waiting = { version: '1.1.0', sha256: 'a'.repeat(64), wants: ['read'], automatic: false, waitingForGame: false };
-const make = over => ({
-    titleStrip: null, connStatus: 'live', isGameRunning: true, gameId: 'oot', gameTitle: 'Ocarina of Time',
-    connectedClients: 2, stayAwakeOn: true, onToggleStayAwake: noop,
-    llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
-    aiUsage: { day: '', tokens: 0 }, chatOptions: { hintTier: 1, drawMapTrails: false },
-    onChangeChatOptions: noop,
-    plugins: everything({ data: { plugins: [plugin('a', 'Example Quest', waiting), plugin('b', 'Other', null)], known: [], reading: [] }, error: null }),
-    pairing: everything({ view: { asker: 'pc', hasMain: true, devices: [], pending: [] }, error: null, code: null }),
-    spoilers: { gameTitle: 'Ocarina of Time', level: 'left', revealed: 0, onLevel: noop, onHideRevealed: noop },
-    ...over,
-});
+import { listProps } from './tools/ui-check-settings-list-fixture.mjs';
+
 window.mountList = quiet => {
     localStorage.clear();
     document.body.replaceChildren();
     const host = document.createElement('div');
     host.style.cssText = 'min-height:100vh;display:flex;flex-direction:column';
     document.body.append(host);
-    const props = quiet
-        ? make({ plugins: everything({ data: { plugins: [plugin('b', 'Other', null)], known: [], reading: [] }, error: null }) })
-        : make({});
+    const props = listProps(quiet);
     flushSync(() => createRoot(host).render(<SettingsPage {...props} />));
 };
 `;
