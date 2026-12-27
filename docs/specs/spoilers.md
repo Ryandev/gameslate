@@ -426,3 +426,8 @@ device and never sent anywhere but as the filter above.
   a pin the level names reads "Wayfind: <name>" as before. _(#745)_
 - **SPOILERS-73** Once the route to a held pin from a reply's button is on, the button reads "View
   waypoint" (with a map) or "Waypoint set" (without), with no colon and no "?". _(#745)_
+- **SPOILERS-74** A route to Next's own pin where the level holds the pin back reads "Wayfind: <the
+  step's title>" also when Next's step is in another place than the one the player is in or views
+  (Show on map on Next's card): the toasts say it as for a step in the current place, never
+  "Wayfinding" alone. The title is read from the screen's own walkthrough state; nothing new goes
+  on the wire. _(#745)_

@@ -85,6 +85,32 @@ export function nextNaming(ask: NextPinAsk): NextNaming | null {
 }
 
 /**
+ * `nextNaming` without the test of the place shown: Next's pin and step title wherever the step
+ * is, for a route's words (SPOILERS-74). Null where `nextNaming` is, but for the place.
+ */
+export function nextNamingAnywhere(ask: NextPinAsk): NextNaming | null {
+    const named = nextGoalStep(ask);
+    return named?.step.pinId === undefined
+        ? null
+        : { pinId: named.step.pinId, title: named.step.title };
+}
+
+/** `nextNamingAnywhere` for the app's own pack, state and level. */
+export function nextNamingAnywhereOfModel(
+    m: Pick<AppModel, 'pack' | 'gameState' | 'spoilers'>,
+): NextNaming | null {
+    const { pack, gameState } = m;
+    return nextNamingAnywhere({
+        walkthrough: pack?.catalogue.walkthrough,
+        shuffling: pack && gameState ? variantShuffling(gameState, pack.catalogue) : 'plain',
+        state: gameState,
+        ctx: pack && gameState ? createEvaluationContext(pack.catalogue, gameState) : null,
+        scope: m.spoilers.scope,
+        shownLocationId: '',
+    });
+}
+
+/**
  * What Next names for the pin rules (MAP-440): the goal `{ locationId, pinId }` of the step NEXT
  * shows, asked as `nextPinId` asks and without the test of the place shown; null whenever NEXT
  * shows nothing, as the rules of MAP-425 want.

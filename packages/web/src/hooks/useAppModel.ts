@@ -21,7 +21,7 @@ import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
-import { nextNamingOfModel, withNextGoal } from '../map/nextMark.js';
+import { nextNamingAnywhereOfModel, withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -261,7 +261,8 @@ function useMapAssistants({
         /* not loaded: nothing is named (SPOILERS-64, 70) */
         pinName: pinId => pinNameOnMapWhenLoaded(pinId, locMap, gameState, nameBase),
         landmarkName: lm => pinNameWhenLoaded(lm, gameState, nameBase),
-        next: nextNamingOfModel({ pack, gameState, spoilers }, null),
+        /* Next's step may be in another place than the player's: its title is still its words */
+        next: nextNamingAnywhereOfModel({ pack, gameState, spoilers }),
         send: live.send,
         showSpotlight: live.showSpotlight,
         broadcastTrail: live.broadcastTrail,
