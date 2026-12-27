@@ -320,10 +320,51 @@ describe('Walkthrough', () => {
         expect(r.button('Hint')).toBeUndefined();
     });
 
-    /* fail-loud: an unread flag isn't "not done", so it can't be named as the next step */
-    it("doesn't offer a step whose state isn't read as the next one", () => {
+    /* fail-loud: an unread flag isn't "not done", so it can't be named as the next step, and it
+     * isn't "finished" either (MISSIONS-55, 56) */
+    it("MISSIONS-55: doesn't offer a step whose state isn't read as the next one, and doesn't say the guide is finished", () => {
         const r = renderWalkthrough(state({ inventory: ['sword', 'slingshot'] }), guide());
+        expect(r.text()).toContain("Can't read your progress yet.");
+        expect(r.text()).not.toContain('Every step the game tracks is done.');
+        expect(r.text()).not.toContain('Beat Gohma');
+    });
+
+    it('MISSIONS-56: every step read and done says it is finished', () => {
+        const r = renderWalkthrough(
+            state({ inventory: ['sword', 'slingshot'], flags: { gohma: true } }),
+            guide(),
+        );
         expect(r.text()).toContain('Every step the game tracks is done.');
+        expect(r.text()).not.toContain("Can't read your progress yet.");
+    });
+
+    it('MISSIONS-56: steps with no condition at all are not counted as unread', () => {
+        const plain: WalkthroughData = {
+            chapters: [
+                {
+                    id: 'c',
+                    title: 'C',
+                    steps: [
+                        { id: 'a', title: 'A', text: 't', done: { has: 'sword' } },
+                        { id: 'b', title: 'B', text: 't' },
+                    ],
+                },
+            ],
+        };
+        const s = state({ inventory: ['sword'] });
+        const r = render(
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={plain}
+                    state={s}
+                    ctx={{}}
+                    guide={guide()}
+                    shuffling="plain"
+                />,
+                scopeAt('found', { state: s }),
+            ),
+        );
+        expect(r.text()).not.toContain("Can't read your progress yet.");
     });
 });
 

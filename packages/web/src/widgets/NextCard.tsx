@@ -1,5 +1,5 @@
 import type { Walkthrough as WalkthroughData } from '@gameslate/sdk';
-import { findNextStep, type WalkthroughReach } from '@gameslate/sdk';
+import { evaluate, findNextStep, type WalkthroughReach } from '@gameslate/sdk';
 import { useRef, useState } from 'react';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { scroller } from './keepInPlace.js';
@@ -75,10 +75,20 @@ export function NextCard(
     const { scope } = useSpoilers();
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
     if (!next) {
+        /* MISSIONS-55, 56: no next step is "finished" only when every step with a condition was read */
+        const unread = props.walkthrough.chapters.some(c =>
+            c.steps.some(
+                s => s.done !== undefined && evaluate(s.done, props.state, props.ctx) === 'unknown',
+            ),
+        );
         return (
             <div className="guide-next is-done">
                 <span className="guide-next-kicker">Walkthrough</span>
-                <p className="guide-next-title">Every step the game tracks is done.</p>
+                <p className="guide-next-title">
+                    {unread
+                        ? "Can't read your progress yet."
+                        : 'Every step the game tracks is done.'}
+                </p>
             </div>
         );
     }
