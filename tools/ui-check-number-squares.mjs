@@ -54,7 +54,7 @@ window.mountSquares = (found, number = '3') => {
                 done={{ done: found, auto: found, manual: false }} onOpen={noop}
                 glyph={{ glyph: 'secret', role: 'secret' }} />
             <MapPinButton lm={lm} label="5. Get away" kind="exit" left="20%" top="50%"
-                objective={{ number: number === '3' ? '5' : number, tag: 'Exit: Get away', row: 'Get away' }} tokenUrl={null}
+                objective={{ number: number === '3' ? '5' : number, words: 'Exit: Get away' }} tokenUrl={null}
                 isSpotlighted={false} doneWord="Opened" onOpen={noop}
                 done={{ done: found, auto: found, manual: false }}
                 glyph={{ glyph: 'exit', role: 'place' }} />
@@ -139,7 +139,12 @@ function measure() {
             looks: window.getComputedStyle(document.querySelector('.kind-exit .number-square'))
                 .backgroundColor,
         };
-    return { pin: look(pin), row: look(row), covered, exit };
+    /* what is drawn beside each square (MAP-515): the row's whole label is there for a screen reader */
+    const words = [
+        '.map-landmark.kind-poi .landmark-tag',
+        '.goal-item-main > span:first-child',
+    ].map(sel => document.querySelector(sel)?.textContent ?? null);
+    return { pin: look(pin), row: look(row), covered, exit, words };
 }
 
 /* in the page: how far each square's number is from its edge's inside, the nearer side */
@@ -179,6 +184,10 @@ function judge(theme, m, fail) {
             m.pin.look[key] === m.row.look[key],
             `${theme}: ${key} differs: pin ${m.pin.look[key]}, row ${m.row.look[key]}`,
         );
+    fail(
+        m.words.every(w => w === 'Secret'),
+        `${theme}: MAP-515: beside the squares are ${JSON.stringify(m.words)}, not "Secret"`,
+    );
     const { width, height, corners, gold, ink } = m.pin.look;
     fail(width === height, `${theme}: ${width} by ${height} is no square`);
     fail(parseFloat(corners) < width / 3, `${theme}: corners of ${corners} read as a circle`);

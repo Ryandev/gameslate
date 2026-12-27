@@ -3,13 +3,10 @@ import { findObjectiveNumber } from './objective-number.js';
 
 describe('findObjectiveNumber', () => {
     it.each([
-        [
-            '2. Locate the hangar',
-            { number: '2', tag: 'Locate the hangar', row: 'Locate the hangar' },
-        ],
-        ['12. 3 guards', { number: '12', tag: '3 guards', row: '3 guards' }],
-        ['Secret 3 of 4', { number: '3', tag: 'Secret 3', row: 'Secret 3 of 4' }],
-        ['Secret 10 of 12', { number: '10', tag: 'Secret 10', row: 'Secret 10 of 12' }],
+        ['2. Locate the hangar', { number: '2', words: 'Locate the hangar' }],
+        ['12. 3 guards', { number: '12', words: '3 guards' }],
+        ['Secret 3 of 4', { number: '3', words: 'Secret' }],
+        ['Secret 10 of 12', { number: '10', words: 'Secret' }],
     ])('MAP-512, MAP-515: reads the number of "%s"', (label, expected) => {
         expect(findObjectiveNumber(label)).toEqual(expected);
     });

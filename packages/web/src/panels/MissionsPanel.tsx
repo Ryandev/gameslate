@@ -140,7 +140,7 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
             {numbered && <NumberSquare number={numbered.number} />}
             <div className="goal-item-main">
                 {/* the square is a picture, so its number is said with the words (MAP-515) */}
-                <span aria-hidden={numbered && 'true'}>{numbered?.row ?? obj.label}</span>
+                <span aria-hidden={numbered && 'true'}>{numbered?.words ?? obj.label}</span>
                 {numbered && <span className="visually-hidden">{obj.label}</span>}
                 {prog && view.status !== 'complete' && (
                     <span className="goal-prog-pill">
