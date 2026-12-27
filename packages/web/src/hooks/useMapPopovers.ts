@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { isSharedFloor } from '../session/sharedLayers.js';
+import { useReloadHold } from '../session/reloadHold.js';
 import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
 import { pointInPolygon } from '../map/floorplan.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
@@ -87,6 +88,8 @@ function viewBoxPointAt(
 /** The note editor: a new note at a map point, the player, or the view's centre; then saved. */
 function useNoteDraft(d: MapPopoverDeps, closeOthers: () => void) {
     const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
+    /* a note being written holds a reload, focused or not (SHELL-65) */
+    useReloadHold(noteDraft !== null);
     const noteTitleInputRef = useRef<HTMLInputElement | null>(null);
 
     const openNoteDraftAtUv = (u: number, v: number, exactWorld?: [number, number, number]) => {
