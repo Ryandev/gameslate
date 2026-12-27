@@ -422,6 +422,30 @@ describe('arrangeMapLabels', () => {
         expect(tag.dataset.labelSide).toBe('mark');
     });
 
+    /* the mark's dot is 8 px, so -8 is a 24 px square in its middle */
+    it.each([
+        ['nothing', '', ['-8px', '-8px']],
+        ["a pin's middle", 'map-landmark', ['-16px', '-8px']],
+        ["a group's count", 'map-cluster', ['-16px', '-8px']],
+    ])("MAP-521: beside %s, a mark's tap square is drawn off it", (_what, className, at) => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 100, 40));
+        const tag = tagEl(box(46, 16, 8, 8));
+        viewport.append(tag);
+        if (className) {
+            const beside = pinAtBox(box(54, 8, 24, 24));
+            beside.className = className;
+            viewport.append(beside);
+        }
+        arrangeMapLabels(viewport);
+        const drawn = ['--tag-tap-x', '--tag-tap-y'].map(v => tag.style.getPropertyValue(v));
+        expect([tag.dataset.labelSide, tag.style.getPropertyValue('--tag-tap')]).toEqual([
+            'mark',
+            '24px',
+        ]);
+        expect(drawn).toEqual(at);
+    });
+
     it('MAP-369: with every side taken, a tag never runs off the map or under a pin', () => {
         const viewport = document.createElement('div');
         placeAt(viewport, box(0, 0, 120, 60));
