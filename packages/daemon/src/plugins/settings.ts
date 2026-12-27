@@ -32,6 +32,11 @@ export const SWITCHES_UNWRITABLE = "Can't save your plugin switches";
 type Read =
     { kind: 'ok'; settings: Settings } | { kind: 'problem'; reason: string; detail: string };
 
+export interface SwitchesSnapshot {
+    problem(): string | null;
+    isOn(pluginId: string, feature: PluginFeature): boolean;
+}
+
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function load(file: string): Read {
@@ -85,16 +90,24 @@ export class PluginSettings {
         return loaded;
     }
 
+    /** One read of the file, answering every question of a pass from it: a pass over the games
+     * can't see two versions of the file (SETTINGS-177). */
+    snapshot(): SwitchesSnapshot {
+        const now = this.read();
+        return {
+            problem: () => (now.kind === 'problem' ? now.reason : null),
+            isOn: (pluginId, feature) =>
+                now.kind === 'ok' && !(now.settings.off[pluginId] ?? []).includes(feature),
+        };
+    }
+
     /** Why every switch reads off (the file can't be used), or null. */
     problem(): string | null {
-        const now = this.read();
-        return now.kind === 'problem' ? now.reason : null;
+        return this.snapshot().problem();
     }
 
     isOn(pluginId: string, feature: PluginFeature): boolean {
-        const now = this.read();
-        if (now.kind === 'problem') return false;
-        return !(now.settings.off[pluginId] ?? []).includes(feature);
+        return this.snapshot().isOn(pluginId, feature);
     }
 
     /** Returns the reason the switch wasn't kept, or null. A damaged file is never replaced. */

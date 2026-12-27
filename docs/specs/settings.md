@@ -1093,8 +1093,9 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   changed (the change is refused with the reason, and the file is never overwritten) until the file
   is fixed or removed. The cog's Plugins section says so in one sentence that names `plugins.json`
   (the same for both faults); the log carries the difference and the parser's words, never the
-  file's contents. The daemon reads the file at each use, so a fix by hand
-  takes effect there at once. A launch wrapper already
+  file's contents. The daemon reads the file once for each pass over the
+  games (and at each other use), so a fix by hand takes effect there at once and a pass never sees
+  two versions of it. A launch wrapper already
   running reads it once, as it starts: one that started with a damaged file reads nothing for that
   whole session, one that started with a good file goes on if the file is damaged later, and a file
   fixed while it runs is picked up the next time the game starts.
