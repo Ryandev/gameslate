@@ -580,6 +580,35 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(writer.setPluginLive('demo', ['g', 'h', 'h2'], true)).toMatch(/each game/);
     });
 
+    for (const [game, maps] of [
+        ['g', 'with maps'],
+        ['h', 'without maps'],
+    ] as const) {
+        it(`SETTINGS-272, 298: Remove on a game ${maps} under the plugin's old live hold ends the hold, now and after a restart, and the plugin's other game stays off`, () => {
+            oldOff(['live']);
+            const other = game === 'g' ? 'h' : 'g';
+            const first = rig();
+            expect(first.writer.reconcile(true)).toBeNull();
+            expect(first.writer.remove(game)).toBeNull();
+            const readNow = () => {
+                const now = first.blocks.now();
+                if (now.kind !== 'ok') throw new Error('expected ok');
+                return now;
+            };
+            expect(readNow().liveOff.has(game)).toBe(false);
+            expect(readNow().heldLive.has('demo')).toBe(false);
+            expect(readNow().liveOff.has(other)).toBe(true);
+            /* a restart: new stores over the same files, and the old switches reconciled again */
+            const again = rig();
+            expect(again.writer.reconcile(true)).toBeNull();
+            const later = again.blocks.now();
+            if (later.kind !== 'ok') throw new Error('expected ok');
+            expect(later.liveOff.has(game)).toBe(false);
+            expect(later.heldLive.has('demo')).toBe(false);
+            expect(later.liveOff.has(other)).toBe(true);
+        });
+    }
+
     it('SETTINGS-298: the old plugin-wide live off holds too, and on with a game added since is not "mixed"', () => {
         const demoGames = ['g', 'h'];
         const { writer, blocks } = rig({ demoGames });
