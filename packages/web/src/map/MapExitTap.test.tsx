@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapLandmark, SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
+import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from '../hooks/useMapGestures.js';
 import type { MapPanelProps } from './map-types.js';
 import { openPlaceOf } from './openPlace.js';
 import { LIT_END_MS } from '../hooks/useFloorTags.js';
@@ -134,9 +135,9 @@ describe('MAP-518: tapping an exit opens the map it leads to', () => {
         expect(r.opened).toEqual([]);
     });
 
-    const touch = (type: string) =>
+    const touch = (type: string, fingers: Array<[number, number]> = []) =>
         Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
-            touches: [],
+            touches: fingers.map(([clientX, clientY]) => ({ clientX, clientY })),
             changedTouches: [],
         });
 
@@ -186,6 +187,57 @@ describe('MAP-518: tapping an exit opens the map it leads to', () => {
             expect(r.text()).toContain('Open map');
             act(() => pin()?.click());
             expect(opened).toEqual([]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    /* a finger down at (100, 100), then the moves given, then the hold's time */
+    function heldWith(...moves: Array<Array<[number, number]>>) {
+        const m = mounted();
+        act(() => {
+            m.pin()?.dispatchEvent(touch('touchstart', [[100, 100]]));
+        });
+        for (const fingers of moves)
+            act(() => {
+                m.pin()?.dispatchEvent(touch('touchmove', fingers));
+            });
+        act(() => {
+            vi.advanceTimersByTime(LONG_PRESS_MS + 20);
+        });
+        return m;
+    }
+
+    it("lets a finger held still wander the Map's own slop and still opens the card", () => {
+        vi.useFakeTimers();
+        try {
+            const { r } = heldWith([[100 + LONG_PRESS_SLOP_PX - 5, 100]]);
+            expect(r.text()).toContain('Open map');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('a finger that wanders past it is a drag: no card, and the tap after it is not swallowed', () => {
+        vi.useFakeTimers();
+        try {
+            const { r, opened, pin } = heldWith([[100 + LONG_PRESS_SLOP_PX + 12, 100]]);
+            expect(r.text()).not.toContain('Open map');
+            act(() => pin()?.click());
+            expect(opened).toEqual(['cave']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('a second finger ends the hold', () => {
+        vi.useFakeTimers();
+        try {
+            const { r } = heldWith([
+                [100, 100],
+                [140, 100],
+            ]);
+            expect(r.text()).not.toContain('Open map');
         } finally {
             vi.useRealTimers();
         }
