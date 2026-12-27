@@ -144,6 +144,92 @@ describe('Walkthrough', () => {
         expect(r.text()).toContain('It is in a chest upstairs.');
     });
 
+    describe('SPOILERS-77: Show how at "Where to go next"', () => {
+        const drawn = (
+            level: SpoilerLevel,
+            reveals: string[] = [],
+            onReveal = (_k: string) => {},
+        ) =>
+            render(
+                underSpoilers(
+                    <Walkthrough
+                        walkthrough={walkthrough}
+                        state={midway}
+                        ctx={{}}
+                        guide={guide()}
+                        shuffling="plain"
+                    />,
+                    scopeAt(level, { state: midway, reveals }),
+                    onReveal,
+                ),
+            );
+        const next = (r: ReturnType<typeof drawn>) => r.container.querySelector('.guide-next');
+
+        it('SPOILERS-77: the card shows the title, what it needs and Show on map; the directions wait', () => {
+            const r = drawn('left');
+            expect(next(r)?.querySelector('.guide-next-title')?.textContent).toBe(
+                'Find the Slingshot',
+            );
+            expect(next(r)?.textContent).not.toContain('It is in a chest upstairs.');
+            expect(next(r)?.querySelector('.guide-step-text')).toBeNull();
+            expect(next(r)?.textContent).toContain('sword');
+            expect(r.button('Show how')).toBeDefined();
+            expect(r.button('Hint')).toBeUndefined();
+        });
+
+        it('SPOILERS-77, SPOILERS-78: Show how asks for its own reveal key, for that step', () => {
+            const heard: string[] = [];
+            const r = drawn('left', [], k => heard.push(k));
+            r.click(r.button('Show how'));
+            expect(heard).toEqual(['how:slingshot']);
+        });
+
+        it('SPOILERS-78: once remembered the directions are open, with no button', () => {
+            const r = drawn('left', ['how:slingshot']);
+            expect(next(r)?.querySelector('.guide-step-text')?.textContent).toBe(
+                'It is in a chest upstairs.',
+            );
+            expect(r.button('Show how')).toBeUndefined();
+        });
+
+        it("SPOILERS-78: another step's Show how does not open this one", () => {
+            expect(
+                next(drawn('left', ['how:gohma']))?.querySelector('.guide-step-text'),
+            ).toBeNull();
+        });
+
+        it('SPOILERS-80: the first level keeps Hint, and Everything shows them at once', () => {
+            const first = drawn('found');
+            expect(first.button('Hint')).toBeDefined();
+            expect(first.button('Show how')).toBeUndefined();
+            expect(next(first)?.querySelector('.guide-step-text')).toBeNull();
+            const all = drawn('all');
+            expect(next(all)?.querySelector('.guide-step-text')?.textContent).toBe(
+                'It is in a chest upstairs.',
+            );
+            expect(all.button('Show how')).toBeUndefined();
+        });
+
+        it("SPOILERS-81: the step's Ask, which carries the directions, waits for them too", () => {
+            const asked: string[] = [];
+            const withAsk = (reveals: string[]) =>
+                render(
+                    underSpoilers(
+                        <Walkthrough
+                            walkthrough={walkthrough}
+                            state={midway}
+                            ctx={{}}
+                            guide={guide({}, [], asked)}
+                            shuffling="plain"
+                        />,
+                        scopeAt('left', { state: midway, reveals }),
+                    ),
+                );
+            expect(withAsk([]).text()).not.toContain('Ask about this');
+            expect(withAsk(['how:slingshot']).text()).toContain('Ask about this');
+        });
+    });
+
     it("picks out the catalogue's item names in the next step's title", () => {
         const r = renderWalkthrough(midway, guide({ keyNames: ['Slingshot', 'Bombs'] }));
         const names = [...r.container.querySelectorAll('.guide-next-title .key-name')];

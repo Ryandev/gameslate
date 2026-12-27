@@ -60,7 +60,8 @@ export function useGoToNext() {
 
 /**
  * What to do next: the step's title over its picture (MISSIONS-42), its directions behind a Hint
- * tap so a glance spoils little. The picture waits for Hint at "Only what I've found" (SPOILERS-53).
+ * tap ("Only what I've found") or Show how ("Where to go next", SPOILERS-77), so a glance spoils
+ * little. The picture waits for the same tap (SPOILERS-53, 79).
  */
 export function NextCard(
     props: Shared & {
@@ -98,8 +99,8 @@ export function NextCard(
             </div>
         );
     }
-    /* SPOILERS-54: the directions are open at once below Hint's level */
-    const open = props.hinted || scope.level !== 'found';
+    /* SPOILERS-81: `hinted` is stepHowOpen's answer for this step, made once by the walkthrough */
+    const open = props.hinted;
     const art = nextArt(props.guide, scope, next, open);
     return (
         <div
@@ -125,18 +126,18 @@ export function NextCard(
                 )}
             </p>
             <PassedOver {...props} steps={next.passedOver} />
-            {open ? (
-                <>
-                    {!next.tracked && (
-                        <p className="guide-next-note">
-                            The game doesn’t record this step, so this card stays on it.
-                        </p>
-                    )}
-                    <StepDetails {...props} chapter={next.chapter} step={next.step} />
-                </>
-            ) : (
+            {open && !next.tracked && (
+                <p className="guide-next-note">
+                    The game doesn’t record this step, so this card stays on it.
+                </p>
+            )}
+            {/* SPOILERS-77: at the middle level what it needs and Show on map stay, the directions wait */}
+            {(open || scope.level === 'left') && (
+                <StepDetails {...props} chapter={next.chapter} step={next.step} how={open} />
+            )}
+            {!open && (
                 <button type="button" className="guide-act guide-hint" onClick={props.onHint}>
-                    Hint
+                    {scope.level === 'left' ? 'Show how' : 'Hint'}
                 </button>
             )}
         </div>

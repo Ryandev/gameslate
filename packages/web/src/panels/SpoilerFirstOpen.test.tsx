@@ -68,7 +68,7 @@ const press = (key: string, shiftKey = false) => {
 };
 
 describe('SPOILERS-03: the first-open pop-up', () => {
-    it('asks once, over the whole app, with a title, three radio rows and level 2 chosen', () => {
+    it('SPOILERS-82: asks once, over the whole app, with a title, three radio rows and level 2 chosen', () => {
         const { r } = openGame();
         const dialog = theDialog();
         expect(dialog.getAttribute('aria-modal')).toBe('true');
@@ -94,11 +94,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
                 'Only what I’ve found',
                 'Only what you’ve found or reached is named. The rest stays out of sight.',
             ],
-            [
-                'left',
-                'Where to go next',
-                'Shows what to do next. Everything after that stays a “?”.',
-            ],
+            ['left', 'Where to go next', 'Shows where to go next. How to do it is one tap away.'],
             ['all', 'Everything', 'Everything the guide knows, ahead or not.'],
         ]);
         expect(radios().map(x => x.checked)).toEqual([false, true, false]);

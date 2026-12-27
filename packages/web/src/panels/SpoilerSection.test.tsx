@@ -30,7 +30,7 @@ function section(over: Partial<SpoilerSettings> = {}) {
 }
 
 describe('Settings → Spoilers', () => {
-    it('SPOILERS-01: one dropdown for the game, its three levels in order, the level chosen', () => {
+    it('SPOILERS-01, SPOILERS-82: one dropdown for the game, its three levels in order, the level chosen', () => {
         const { r, heard } = section();
         expect(r.text()).toContain('For Game, on this device.');
         expect(options(r.container)).toEqual([
@@ -41,7 +41,7 @@ describe('Settings → Spoilers', () => {
         const select = r.container.querySelector('select');
         expect(select?.value).toBe('left');
         expect(r.container.querySelector('.spoiler-level-help')?.textContent).toBe(
-            'Shows what to do next. Everything after that stays a “?”.',
+            'Shows where to go next. How to do it is one tap away.',
         );
         choose(select, 'found');
         expect(heard).toEqual(['found']);

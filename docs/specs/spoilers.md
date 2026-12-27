@@ -43,7 +43,7 @@ the app would otherwise draw.
   level's name and one line under it, and the whole row its tap target, 44 px or more:
   - "Only what I've found": "Only what you've found or reached is named. The rest stays out of
     sight."
-  - "Where to go next": "Shows what to do next. Everything after that stays a "?"."
+  - "Where to go next": "Shows where to go next. How to do it is one tap away." (SPOILERS-82)
   - "Everything": "Everything the guide knows, ahead or not."
 
   The level it starts at is chosen (the default, SPOILERS-02, or SPOILERS-04's). It needs an
@@ -353,13 +353,15 @@ device and never sent anywhere but as the filter above.
   only for a step done or the next one: no later step's picture is requested at all, not only
   hidden. At "Only what I've found" the next step's picture waits for Hint (SPOILERS-55). _(#731)_
 - **SPOILERS-54** The middle level is called "Where to go next" and is the default. In Missions'
-  walkthrough, at "Where to go next": the next step shows its directions, its picture and Show on
-  map at once, with no Hint tap; the steps after it in its chapter are blank "?" cards with no
+  walkthrough, at "Where to go next": the next step shows its title, its place, what it needs and
+  Show on map, with its directions and its picture of who or what behind one tap on Show how
+  (SPOILERS-77 to 79); the steps after it in its chapter are blank "?" cards with no
   title (a step reached, or whose pack reveal holds, or revealed, is drawn); the chapters ahead
   are one line, "Still ahead: 8 more chapters", that opens nothing, as at the first level; a
   finished chapter still shows and the current one is open. "Only what I've found": the next
   step's title with the rest behind Hint, the later steps "?" cards, the chapters ahead counted.
-  "Everything": every title and picture, every chapter. _(#731; the lead, 2026-12-26)_
+  "Everything": every title and picture, every chapter. _(#731; changed by #840: the 2026-12-26
+  "directions at once, with no Hint tap" gave the whole solution at the level meant for hints)_
 - **SPOILERS-55** At "Only what I've found", before Hint is tapped, the next step's picture is
   the place only if the step's area is one visited (SPOILERS-12; a game that records no visits
   is not been there), and never who or what; after Hint it is drawn whole. _(#731)_
@@ -457,3 +459,29 @@ device and never sent anywhere but as the filter above.
   same place, SPOILERS-75), else "Shown on the map": never "?" and never the pin's own name. The
   pin's own label is not sent with the highlight, so a map that cannot yet name the pin says
   "Pinned Location", not the name. _(#782)_
+
+## How to do a step is one tap away (#840)
+
+- **SPOILERS-77** At "Where to go next" the Next card shows the step's title, its place by name
+  (where SPOILERS-55's place rule lets it be named), what it needs and Show on map. Its directions
+  and the picture of who or what are behind one button, **Show how**, which opens them in the card.
+  _(#840)_
+- **SPOILERS-78** Show how is remembered for that step, among the player's reveals under the key
+  `how:<step id>`: the card stays open after a reload, the step after it starts closed, and "Hide
+  revealed again" closes it. It draws nothing the level keeps back apart from this step's
+  directions. _(#840)_
+- **SPOILERS-79** Until Show how is tapped, the Next card's picture is the place alone, by the
+  rules SPOILERS-55 has for the first level (the visited place's whole picture, no spot, no ring,
+  never who or what), and the step's own card in its chapter is as SPOILERS-59 says before Hint.
+  A Show how tap draws the picture whole. _(#840)_
+- **SPOILERS-80** "Only what I've found" is as it was (the Hint button, SPOILERS-54, 55).
+  "Everything" shows the directions at once, with no Show how. _(#840)_
+- **SPOILERS-81** One function, `stepHowOpen` (`packages/web/src/widgets/step-how.ts`), says
+  whether a step's directions are drawn, and every place that draws them asks it: the Next card,
+  and the step's Ask (the chat's "Help me with this step", whose prompt carries the directions, so
+  it waits for them too). The Map's Next card and a side quest's steps draw no directions, only a
+  title or a label, and keep to that. A step that is not Next opens its directions with the tap
+  that opens its row. _(#840)_
+- **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
+  go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
+  _(#840)_
