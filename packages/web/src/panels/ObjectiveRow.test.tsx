@@ -59,7 +59,7 @@ describe('ObjectiveRow', () => {
         ['2. Locate the hangar', true, '2', 'Locate the hangar'],
         ['2. Locate the hangar', false, undefined, '2. Locate the hangar'],
         ['Collect 2 of 5 hearts', true, undefined, 'Collect 2 of 5 hearts'],
-    ])('MAP-510, MAP-513: "%s", with a pin here: %s', (label, canPinBase, number, words) => {
+    ])('MAP-512, MAP-515: "%s", with a pin here: %s', (label, canPinBase, number, words) => {
         const r = render(
             <ObjectiveRow
                 obj={{ ...lamp, label }}

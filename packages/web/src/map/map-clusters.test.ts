@@ -87,7 +87,7 @@ describe('clearOfPins', () => {
 describe('spreadApart', () => {
     const at = (id: string, u: number, v: number) => ({ id, u, v });
 
-    it('MAP-512: parts two along their own line, half the lack each, and leaves the rest', () => {
+    it('MAP-514: parts two along their own line, half the lack each, and leaves the rest', () => {
         const moved = spreadApart([at('a', 10, 10), at('b', 10, 14), at('far', 50, 50)], 10);
         expect([...moved]).toEqual([
             ['a', { u: 10, v: 7 }],
@@ -95,7 +95,7 @@ describe('spreadApart', () => {
         ]);
     });
 
-    it('MAP-512: parts two on one spot, and a knot of three', () => {
+    it('MAP-514: parts two on one spot, and a knot of three', () => {
         const pair = spreadApart([at('a', 5, 5), at('b', 5, 5)], 10);
         expect(pair.get('a')).toEqual({ u: 0, v: 5 });
         expect(pair.get('b')).toEqual({ u: 10, v: 5 });
@@ -106,7 +106,7 @@ describe('spreadApart', () => {
                 expect(Math.hypot(a.u - b.u, a.v - b.v)).toBeGreaterThan(9.5);
     });
 
-    it('MAP-512: moves nothing that is far enough apart', () => {
+    it('MAP-514: moves nothing that is far enough apart', () => {
         expect(spreadApart([at('a', 0, 0), at('b', 10, 0)], 10).size).toBe(0);
     });
 });

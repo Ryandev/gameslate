@@ -1958,8 +1958,8 @@ select {
     color: color-mix(in srgb, #b8862b 60%, var(--ink));
 }
 
-/* An objective's number in a gold square, the same on its pin and its Missions row (MAP-510).
- * Fixed colours, as every ring's: the two match in any theme, the number at 8.7:1 on the gold (MAP-511). */
+/* An objective's number in a gold square, the same on its pin and its Missions row (MAP-512).
+ * Fixed colours, as every ring's: the two match in any theme, the number at 8.7:1 on the gold (MAP-513). */
 .number-square {
     flex-shrink: 0;
     display: inline-flex;
@@ -1979,7 +1979,7 @@ select {
     line-height: 1;
 }
 
-/* on a way out's door, which stays (MAP-514): the same square, smaller, on its corner */
+/* on a way out's door, which stays (MAP-516): the same square, smaller, on its corner */
 .number-square.is-corner {
     position: absolute;
     left: -9px;

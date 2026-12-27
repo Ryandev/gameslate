@@ -151,7 +151,7 @@ describe('a pin whose objective has a number', () => {
         ['a picture', { tokenUrl: '/local-assets/g/icons/key.webp' }],
         ['a glyph', { glyph: { glyph: 'secret', role: 'secret' } }],
         ['neither', {}],
-    ] as const)('MAP-510: draws the square alone in place of %s', (_name, over) => {
+    ] as const)('MAP-512: draws the square alone in place of %s', (_name, over) => {
         const { button } = numbered(over);
         expect(button.querySelector('.number-square')?.textContent).toBe('3');
         expect(button.querySelectorAll('.landmark-token, .landmark-dot')).toHaveLength(1);
@@ -165,7 +165,7 @@ describe('a pin whose objective has a number', () => {
         ['no word', { done: false, auto: false, manual: false }, 'Opened', {}, 'not done'],
         ['no word, done', { done: true, auto: true, manual: false }, 'Opened', {}, 'done'],
     ] as const)(
-        'MAP-513: %s: its tag is short, its name whole',
+        'MAP-515: %s: its tag is short, its name whole',
         (_n, done, doneWord, over, says) => {
             const { button } = numbered({ done, doneWord, ...over });
             expect(button.getAttribute('aria-label')).toBe(`Secret 3 of 4, ${says}`);
@@ -176,7 +176,7 @@ describe('a pin whose objective has a number', () => {
         },
     );
 
-    it('MAP-515: found has the tick every pin has, and Next its words and ring', () => {
+    it('MAP-517: found has the tick every pin has, and Next its words and ring', () => {
         const found = numbered({ done: { done: true, auto: true, manual: false } }).button;
         expect(found.classList.contains('is-done')).toBe(true);
         expect(found.querySelector('.number-square .token-done-pip svg')).not.toBeNull();
@@ -186,7 +186,7 @@ describe('a pin whose objective has a number', () => {
         expect(next.getAttribute('aria-label')).toBe('Next: Secret 3 of 4, not found');
     });
 
-    it('MAP-510: a pin without a number has no square and no name of its own', () => {
+    it('MAP-512: a pin without a number has no square and no name of its own', () => {
         const { button } = pinButton();
         expect(button.querySelector('.number-square')).toBeNull();
         expect(button.hasAttribute('aria-label')).toBe(false);
@@ -195,7 +195,7 @@ describe('a pin whose objective has a number', () => {
     const tagOf = (kind: 'exit' | 'objective', label: string) =>
         pinNumber(pin('way_out', { kind, requiresObjective: 'o' }), [{ id: 'o', label }])?.tag;
 
-    it('MAP-514: a way out says so where its words do not', () => {
+    it('MAP-516: a way out says so where its words do not', () => {
         expect(tagOf('exit', '2. Meet the spy')).toBe('Exit: Meet the spy');
         expect(tagOf('exit', '5. Exit building')).toBe('Exit building');
         expect(tagOf('objective', '2. Meet the spy')).toBe('Meet the spy');

@@ -310,7 +310,7 @@ describe("MAP-108: an objective's pin is called by the objective's numbered labe
         ['second on one difficulty', '2. Locate secret hangar'],
         ['third on another', '3. Locate secret hangar'],
     ])(
-        'MAP-108, MAP-510: draws the pin as %s: its square, its tag and its title',
+        'MAP-108, MAP-512: draws the pin as %s: its square, its tag and its title',
         (_name, label) => {
             const r = render(
                 <MapPanel
@@ -367,7 +367,7 @@ describe("MAP-108: an objective's pin is called by the objective's numbered labe
     };
     const gap = ([a, b]: number[]) => Math.abs((b ?? NaN) - (a ?? NaN));
 
-    it('MAP-512: two numbered pins on each other part while the Map groups pins', () => {
+    it('MAP-514: two numbered pins on each other part while the Map groups pins', () => {
         const unnumbered = secrets.map(o => ({ ...o, label: 'A secret' }));
         const own = gap(lefts(unnumbered, 2));
         expect(own).toBeGreaterThan(0);

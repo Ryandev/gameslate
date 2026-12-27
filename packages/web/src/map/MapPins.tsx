@@ -69,8 +69,8 @@ export const pinLabel = (
 /* whether a way out's words leave out that it is one */
 const hidesExit = (kind: string, words: string) => kind === 'exit' && !/\bexit\b/i.test(words);
 
-/** The number of the active objective a pin needs, as its label gives it (MAP-510). A way
- * out's tag says "Exit" where the words don't (MAP-514). */
+/** The number of the active objective a pin needs, as its label gives it (MAP-512). A way
+ * out's tag says "Exit" where the words don't (MAP-516). */
 export function pinNumber(
     lm: MapLandmark,
     activeObjectives: ReadonlyArray<{ id: string; label: string }>,
@@ -82,7 +82,7 @@ export function pinNumber(
         : numbered;
 }
 
-/* A numbered pin's name for a screen reader (MAP-513): its square is a picture, and its state a
+/* A numbered pin's name for a screen reader (MAP-515): its square is a picture, and its state a
  * colour. "Opened" is only the word of a pin whose category gives none, so it reads "done". */
 function numberedName(props: {
     kind: string;
@@ -101,7 +101,7 @@ function numberedName(props: {
 
 /* What marks the pin's place: its objective's number, else its picture, its glyph or a dot. A way
  * out keeps its door, with the number on its corner: where its tag has no room, a number alone
- * wouldn't say it is the way out (MAP-514). */
+ * wouldn't say it is the way out (MAP-516). */
 function PinToken(props: {
     kind: string;
     number?: string;
@@ -199,7 +199,7 @@ export function MapPinButton(props: {
     lm: MapLandmark;
     /** what the pin says (`pinLabel`) */
     label: string;
-    /** its objective's number, drawn as the square its Missions row has (MAP-510) */
+    /** its objective's number, drawn as the square its Missions row has (MAP-512) */
     objective?: ObjectiveNumber;
     kind: string;
     left: string;

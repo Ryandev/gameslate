@@ -1,5 +1,5 @@
 /*
- * An objective's number, for the gold square its pin and its Missions row share (MAP-510). The
+ * An objective's number, for the gold square its pin and its Missions row share (MAP-512). The
  * number is the one its label already gives, never its place in the list, which counts rows the
  * pack doesn't number. Two exact forms only: "2. Locate the hangar" and "Secret 3 of 4". Any other
  * number in a label ("Collect 2 of 5 hearts", "1.5 km") is not the objective's own.

@@ -117,7 +117,7 @@ function LandmarkPin(props: {
     fought: readonly string[] | undefined;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
-    /** where it is drawn when that isn't its own point (MAP-512) */
+    /** where it is drawn when that isn't its own point (MAP-514) */
     drawnAt: { u: number; v: number } | undefined;
 }) {
     const { lm, view, unseen } = props;
@@ -156,10 +156,10 @@ const PRIORITY_KINDS = new Set(['entry', 'exit', 'objective']);
 /* A bubble's centre keeps this share of the group radius (40 px) from a kept pin: 30 px, its
  * own radius (13 px) and a token's with padding (17 px). */
 const BUBBLE_CLEARANCE_OF_RADIUS = 0.75;
-/* Two numbered squares' centres keep this share of it: 24 px, a square and its edge (MAP-512). */
+/* Two numbered squares' centres keep this share of it: 24 px, a square and its edge (MAP-514). */
 const SQUARE_CLEARANCE_OF_RADIUS = 0.6;
 
-/** Where the numbered pins are drawn at overview zoom, so that each one's number shows (MAP-512). */
+/** Where the numbered pins are drawn at overview zoom, so that each one's number shows (MAP-514). */
 function spreadNumbered(
     singles: readonly MapLandmark[],
     p: Pick<Parameters<typeof MapMarkers>[0], 'view' | 'art' | 'grouping'>,

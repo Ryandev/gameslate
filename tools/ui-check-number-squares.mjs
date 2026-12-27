@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
- * Offline check of an objective's number in its gold square (docs/specs/map.md, MAP-511, MAP-515),
+ * Offline check of an objective's number in its gold square (docs/specs/map.md, MAP-513, MAP-517),
  * in the real built CSS: the real map pin and the real Missions row, mounted in a browser with the
  * app's own colours and again with a pale theme's. The two squares match in number, size, corners
  * and colours, and the number reads on the gold; the found tick leaves the number uncovered. A way
- * out keeps its door, the square on its corner off the door and the tick (MAP-514).
+ * out keeps its door, the square on its corner off the door and the tick (MAP-516).
  * Run `yarn build:web` first, then `node tools/ui-check-number-squares.mjs`; --append-css FILE adds
  * rules after the built ones (to prove the check fails on a breakage).
  */
@@ -177,16 +177,16 @@ async function main() {
                 `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}${css}${APPENDED}</style></head><body><div id="host"></div></body></html>`,
             );
             await page.addScriptTag({ content: live });
-            /* MAP-511 */
+            /* MAP-513 */
             await page.evaluate(() => window.mountSquares(false));
             const open = await page.evaluate(measure);
             judge(theme, open, fail);
             looks.push(JSON.stringify(open.pin?.look));
-            /* MAP-515 */
+            /* MAP-517 */
             await page.evaluate(() => window.mountSquares(true));
             const found = await page.evaluate(measure);
             fail(found.covered !== null, `${theme}: a found pin has no tick`);
-            /* MAP-514 */
+            /* MAP-516 */
             fail(found.exit, `${theme}: a way out has no door or no square`);
             fail(found.exit?.onDoor < MAX_ON_DOOR, `${theme}: the square hides the door`);
             fail(found.exit?.onTick === 0, `${theme}: the square lies on the exit's tick`);
@@ -205,7 +205,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        'ui-check-number-squares: the pin and the row draw one square, in two themes (MAP-511), the tick leaves the number clear (MAP-515), and a way out keeps its door (MAP-514)',
+        'ui-check-number-squares: the pin and the row draw one square, in two themes (MAP-513), the tick leaves the number clear (MAP-517), and a way out keeps its door (MAP-516)',
     );
 }
 

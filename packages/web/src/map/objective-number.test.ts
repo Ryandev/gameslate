@@ -10,7 +10,7 @@ describe('findObjectiveNumber', () => {
         ['12. 3 guards', { number: '12', tag: '3 guards', row: '3 guards' }],
         ['Secret 3 of 4', { number: '3', tag: 'Secret 3', row: 'Secret 3 of 4' }],
         ['Secret 10 of 12', { number: '10', tag: 'Secret 10', row: 'Secret 10 of 12' }],
-    ])('MAP-510, MAP-513: reads the number of "%s"', (label, expected) => {
+    ])('MAP-512, MAP-515: reads the number of "%s"', (label, expected) => {
         expect(findObjectiveNumber(label)).toEqual(expected);
     });
 
@@ -30,7 +30,7 @@ describe('findObjectiveNumber', () => {
         'Objective 1',
         'Get the Blue Passcard (opens 2 doors)',
         '',
-    ])('MAP-510: "%s" has no number of its own', label => {
+    ])('MAP-512: "%s" has no number of its own', label => {
         expect(findObjectiveNumber(label)).toBeUndefined();
     });
 });

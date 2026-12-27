@@ -133,7 +133,7 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
     const { obj } = props;
     const view = objectiveRowView(props);
     const { prog } = view;
-    /* the square its pin has (MAP-510), so none on a row without a pin here */
+    /* the square its pin has (MAP-512), so none on a row without a pin here */
     const numbered = props.canPinBase ? findObjectiveNumber(obj.label) : undefined;
     return (
         <div className={`goal-item ${view.status === 'complete' ? 'is-done' : ''}`}>

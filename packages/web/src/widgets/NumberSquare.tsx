@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /** An objective's number in a gold square: the same mark on its pin and its Missions row
- * (MAP-510). A picture only: the words beside it, or the pin's name, say the number. */
+ * (MAP-512). A picture only: the words beside it, or the pin's name, say the number. */
 export function NumberSquare(props: {
     number: string;
     className?: string;

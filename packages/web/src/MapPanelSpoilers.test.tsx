@@ -278,7 +278,7 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         },
     );
 
-    it('MAP-515: a numbered pin kept back as a "?" has no square and no number', () => {
+    it('MAP-517: a numbered pin kept back as a "?" has no square and no number', () => {
         const secret = { ...boss, requiresObjective: 'o' };
         const panel = {
             mapConfig: oneLayerMap([secret, lever]),
