@@ -11,6 +11,7 @@ import { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
 import { floorButtonLabels } from '../map/floor-names.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { AppModel } from './useAppModel.js';
+import type { CameFrom } from '../map/exitTap.js';
 import type { PanelId } from '../settings/appConfig.js';
 
 /* ITEMS-76, MAP-310: the Map opened on an area the player isn't in, held until the player taps
@@ -24,6 +25,8 @@ export interface ViewedArea {
     wasFollowing: boolean;
     /** the floor that holds the pin, which the map opens on */
     layerId?: string;
+    /** opened by tapping an exit: the place left, whose exit back lights (MAP-519) */
+    cameFrom?: CameFrom;
 }
 
 export interface ViewedAreaDeps {
@@ -52,6 +55,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
     const { resumeFollow, resumeLayer, homeMap } = d;
     const wasFollowing = viewedArea?.wasFollowing ?? false;
     const layerId = viewedArea?.layerId;
+    const cameFrom = viewedArea?.cameFrom;
     const id = viewedArea?.gameId === gameId ? viewedArea?.locationId : undefined;
     const area = id !== undefined && id !== gameState?.locationId ? manifest?.locations[id] : null;
     const difficulty = gameState?.difficulty;
@@ -106,7 +110,12 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             customPinsForLocation: [],
             activeObjectives: objectives,
             activeObjectiveIds: new Set(objectives.map(o => o.id)),
-            viewing: { hereName: d.hereName, onFollow: () => leave('', true), layerId },
+            viewing: {
+                hereName: d.hereName,
+                onFollow: () => leave('', true),
+                layerId,
+                cameFrom,
+            },
         };
     }, [
         id,
@@ -121,6 +130,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
         homeMap,
         wasFollowing,
         layerId,
+        cameFrom,
     ]);
 }
 
@@ -169,10 +179,18 @@ export function showAreaPin(
 export function openPlaceMap(
     d: Pick<ViewedAreaDeps, 'gameId' | 'setViewedArea' | 'showSpotlight'> & {
         followNow: { current: boolean };
+        /** while a place is already shown, the follow it was opened with: the way back is the same */
+        wasFollowing?: boolean;
     },
     locationId: string,
+    cameFrom?: CameFrom,
 ): void {
-    d.setViewedArea({ gameId: d.gameId, locationId, wasFollowing: d.followNow.current });
+    d.setViewedArea({
+        gameId: d.gameId,
+        locationId,
+        wasFollowing: d.wasFollowing ?? d.followNow.current,
+        ...(cameFrom ? { cameFrom } : {}),
+    });
     d.showSpotlight(null);
 }
 

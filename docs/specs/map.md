@@ -1416,6 +1416,21 @@ The web half.
   that same place behaves the same, Next included; an `area` naming another place keeps its rule. A
   pin of kind `exit` keeps the naming rule it has, and `standsFor` alone reveals nothing and hides
   nothing. The Open map button has its own gate (MAP-499).
+- **MAP-518** Tapping an exit pin goes straight to the map of the place it leads to, with no card,
+  as a floor sign goes to its floor: the exit names its place in `opensPlace`, or with none in its
+  `area`, the level draws it by name, the place may be opened (`placeOpenable`, MAP-499) and has a
+  map. An exit that does not pass keeps its card, as does one that names the place the Map is
+  showing. A long press or a right click on such an exit opens its card, with its route and note,
+  and the tap after a long press does nothing. A pin that is not an exit, a pin placed by hand and
+  a route's tag are unchanged; an exit with `opensPlace` keeps the naming rule it has (MAP-511).
+- **MAP-519** On the place opened by an exit, every exit there that leads back to the place just
+  left lights for 1.5 s, as the far end of a floor's way does (MAP-450): none is nearer than
+  another, for each place of a game has its own origin, so one is right and none is a lie. Only a
+  pin the level draws counts, and it lights once, from when it is first drawn.
+- **MAP-520** The way back to following the player from a place opened by an exit is the one the
+  first place opened from Missions has (MAP-311): opening another place from it keeps that.
+  In a real browser, tapping an exit shows the other place's map and its way back is lit
+  (`tools/ui-check-whole-map.mjs`).
 
 ### Tapping between floors crossfades them in place (#597)
 

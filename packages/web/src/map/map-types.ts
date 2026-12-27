@@ -11,6 +11,7 @@ import type {
     Position3D,
     SpotlightTarget,
 } from '@gameslate/sdk';
+import type { CameFrom } from './exitTap.js';
 import type { LocalAssets } from '../session/registryData.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
@@ -152,7 +153,13 @@ export interface MapPanelProps {
     /** the place shown, named in the map's corner */
     place: Place;
     /** MAP-310: set while the map shows a place the player isn't in: where they are, and the way back */
-    viewing?: { hereName: string; onFollow: () => void; layerId?: string };
+    viewing?: {
+        hereName: string;
+        onFollow: () => void;
+        layerId?: string;
+        /** the place an exit was tapped in: its exit back lights (MAP-519) */
+        cameFrom?: CameFrom;
+    };
     /** MAP-311: `now` is kept as whether Follow is on (while the player's own place shows); `resume`, when set on arrival, turns it on once */
     followMemo?: {
         now: { current: boolean };
@@ -168,7 +175,10 @@ export interface MapPanelProps {
     onRequestNudge: () => void;
     onPlotRouteToLandmark: (lm: MapLandmark) => void;
     /** the pin cards' "Open map" (MAP-499): which places have a map, and how to open one; none: no button */
-    openPlace?: { hasMap: (placeId: string) => boolean; open: (placeId: string) => void };
+    openPlace?: {
+        hasMap: (placeId: string) => boolean;
+        open: (placeId: string, cameFrom?: CameFrom) => void;
+    };
     /** one route through several pins, in visiting order */
     onPlotRouteThrough: (pins: MapLandmark[], label: string) => void;
     onTriggerWayfind: (action: Extract<ReplyAction, { kind: 'waypoint' }>) => void;

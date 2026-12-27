@@ -2233,6 +2233,13 @@ select {
     outline-offset: 2px;
 }
 
+/* the exit back to the place just left is gold for a moment (MAP-519), as a floor sign's far end is */
+.map-landmark.is-lit-exit :is(.landmark-token, .landmark-dot, .glyph-token) {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
 /* "Open map" on a pin's card (MAP-499): a touch target of 44 px */
 .spot-action-btn.open-map-btn {
     min-height: 44px;

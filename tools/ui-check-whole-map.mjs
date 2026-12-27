@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Offline check of a Whole map of many places (docs/specs/map.md, MAP-499 to MAP-502, MAP-504), at
+ * Offline check of a Whole map of many places (docs/specs/map.md, MAP-499 to MAP-502, MAP-504, MAP-519), at
  * a phone (390 px) and iPad landscape (1180 x 820), in the real built CSS. A made-up world picture
  * is wider than the places' own maps (a floor's own `viewBox`); its pins open places, one of them
  * standing for a place with no pin of its own. The page draws the app's own MapMarkers with the
@@ -50,6 +50,8 @@ const LANDMARKS = [
     pin('meadow', 'Sacred Meadow', 200, 200, { opensPlace: 'meadow', standsFor: ['forest_temple'] }),
     pin('mountain', 'Death Mountain', 1400, 700, { opensPlace: 'mountain' }),
     pin('lake', 'Lake', 800, 450, { opensPlace: 'lake' }),
+    pin('back_exit', 'Back exit', 600, 300, { kind: 'exit', opensPlace: 'meadow' }),
+    pin('other_exit', 'Other exit', 1000, 600, { kind: 'exit', opensPlace: 'sea' }),
 ];
 const noop = () => undefined;
 window.mountWorld = next => {
@@ -64,7 +66,7 @@ window.mountWorld = next => {
                             gameState: null, pinRules: [], activeObjectives: [] }} categories={[]}
                             isSpotlit={() => false} doneState={() => ({ done: false, auto: false, manual: false })}
                             onOpen={noop} playerPinRef={{ current: null }} grouping={null} unseen={new Set()}
-                            placeNames={false} placeMarks={placeMarksOf(scope)} />
+                            placeNames={false} placeMarks={{ ...placeMarksOf(scope), lit: lm => lm.id === 'back_exit' }} />
                     </div>
                 </div>
                 <div id="card" className="spot-popover" style={{ position: 'relative' }}>
@@ -139,6 +141,8 @@ function measure() {
             .replace(/, you are here$/, ''),
         ringed: b.classList.contains('is-next-pin'),
         here: b.classList.contains('is-here-pin'),
+        lit: b.classList.contains('is-lit-exit'),
+        glow: window.getComputedStyle(b.firstElementChild).boxShadow,
         marker: box(b.firstElementChild),
     }));
     const open = [...document.querySelectorAll('button')].find(b => b.textContent === 'Open map');
@@ -167,6 +171,17 @@ function judge(label, scene, m, fail) {
         JSON.stringify(here) === JSON.stringify(['Sacred Meadow']),
         `${label}: "you are here" on ${JSON.stringify(here)}, not the pin of the player's place`,
     );
+    /* MAP-519: the exit back is gold (a ring in the accent colour), and no other pin is */
+    const lit = m.pins.filter(p => p.lit).map(p => p.name);
+    fail(
+        JSON.stringify(lit) === JSON.stringify(['Back exit']),
+        `${label}: lit exits ${JSON.stringify(lit)}, not the one back`,
+    );
+    for (const p of m.pins)
+        fail(
+            /0px 0px 0px 5px/.test(p.glow) === p.lit,
+            `${label}: "${p.name}" ${p.lit ? 'has no ring' : 'has a ring'} (box-shadow ${p.glow})`,
+        );
     for (const p of m.pins)
         fail(inside(p.marker, m.viewport), `${label}: "${p.name}" lies outside the wide canvas`);
     fail(m.open !== null, `${label}: no "Open map" button`);
@@ -293,7 +308,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-whole-map: ${measured} maps measured: Next and "you are here" on the right pins, the wide canvas fits, "Open map" is a ${TARGET} px target`,
+        `ui-check-whole-map: ${measured} maps measured: Next and "you are here" on the right pins, the exit back lit, the wide canvas fits, "Open map" is a ${TARGET} px target`,
     );
 }
 
