@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
+import { variantShuffling, type GameState, type PinCategory, type PinRule } from '@gameslate/sdk';
 
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { useCheckNotes } from '../notes/checkNotes.js';
@@ -30,7 +30,12 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
-import { pinNameOnMap } from '../spoilers/pinSpoilers.js';
+import {
+    HELD_PIN_NAME,
+    pinNameAtLevel,
+    pinNameOnMap,
+    type PinSpoilerContext,
+} from '../spoilers/pinSpoilers.js';
 import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
@@ -243,6 +248,13 @@ function useMapAssistants({
     complete,
     nudge,
 }: ReturnType<typeof useCore> & ReturnType<typeof useChatAndNudge>) {
+    const spoilerCtx = (state: GameState): PinSpoilerContext => ({
+        scope: spoilers.scope,
+        state,
+        pinRules,
+        manualDoneForGame: pins.manualDoneForGame,
+        pinCategories: pack?.catalogue.pinCategories,
+    });
     const way = wayfinding({
         gameState,
         positionRef: live.positionRef,
@@ -250,14 +262,13 @@ function useMapAssistants({
         customPinsForLocation: pins.customPinsForLocation,
         pinName: pinId =>
             locMap && gameState
-                ? pinNameOnMap(pinId, locMap.layers, gameState.locationId, {
-                      scope: spoilers.scope,
-                      state: gameState,
-                      pinRules,
-                      manualDoneForGame: pins.manualDoneForGame,
-                      pinCategories: pack?.catalogue.pinCategories,
-                  })
+                ? pinNameOnMap(pinId, locMap.layers, gameState.locationId, spoilerCtx(gameState))
                 : undefined,
+        /* not loaded: nothing is named (SPOILERS-64) */
+        landmarkName: lm =>
+            gameState
+                ? pinNameAtLevel(lm, gameState.locationId, spoilerCtx(gameState))
+                : HELD_PIN_NAME,
         send: live.send,
         showSpotlight: live.showSpotlight,
         broadcastTrail: live.broadcastTrail,

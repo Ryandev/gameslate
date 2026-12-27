@@ -386,3 +386,18 @@ device and never sent anywhere but as the filter above.
   name: the trail's label for one pin is the word "Wayfind" and its stop has no label, so a screen
   at a lower level names the pin as its own level does (SPOILERS-60). A route whose stop that
   screen keeps back reads "Route" there, whatever label it came with. _(#745)_
+- **SPOILERS-63** The chat's chip for a one-pin route (`<words> on Map`) is said at the level of the
+  screen the player asked on: "Route to <name>" where that level names the pin, "Wayfind: ?" where
+  it holds the pin back. What goes to the other screens stays the pin's id and the word "Wayfind"
+  (SPOILERS-62). _(#745)_
+- **SPOILERS-64** A route to a pin that a screen's map does not have is named by the sender's
+  level, never by the receiver's: the stop carries the pin's label only when the sender's level
+  names the pin, and a screen that lacks the pin reads that label, or "?" when none came. A screen
+  that has the pin always names it by its own level (SPOILERS-60), label or not. A screen that has
+  not loaded its game names no pin ("?"). A pin hidden only by an unexplored cell, drawn in full
+  before when routed to, is now a visible "?" at its true position: the route shows where it is
+  anyway. _(#745)_
+- **SPOILERS-65** A spotlight of a pin is named on the Map by the pin's own level, whatever label
+  came with it, and is sent to the other screens as the pin's id with no label while the sender's
+  level holds the pin back. "Route all" sends pin ids and no labels. A spotlight of an objective
+  keeps the objective's own words. _(#745)_

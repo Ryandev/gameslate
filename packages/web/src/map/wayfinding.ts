@@ -4,6 +4,7 @@ import type { PanelId, WaypointAction } from '../settings/appConfig.js';
 import type { LocationMap } from '../chat/nudge.js';
 import { routeWaypoints } from '../chat/nudge.js';
 import { noteLayer } from './map-focus.js';
+import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
 import { WAYFIND_WORD } from './route-words.js';
 import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
 
@@ -16,6 +17,9 @@ export interface WayfindingDeps {
      * A pin of the map goes to the other screens as its id alone, a note of the player's with its
      * label (SPOILERS-62). */
     pinName: (pinId: string) => string | undefined;
+    /** what this screen's level calls any pin, also one its map lacks; "?" while the game or map
+     * is not loaded (SPOILERS-64) */
+    landmarkName: (lm: MapLandmark) => string;
     send: (payload: ClientWsMessage) => void;
     showSpotlight: (target: SpotlightTarget | null) => void;
     broadcastTrail: (trail: MapTrail | null) => void;
@@ -43,6 +47,22 @@ function wayfindTrail(
     };
 }
 
+/** The spotlight as sent to the other screens: a pin this level holds back goes as its id, with
+ * no label (SPOILERS-65). */
+function spotlightMessage(
+    target: SpotlightTarget | null,
+    pinName: WayfindingDeps['pinName'],
+): ClientWsMessage {
+    if (!target) return { type: 'spotlight', clear: true };
+    const held = target.landmarkId !== undefined && pinName(target.landmarkId) === HELD_PIN_NAME;
+    return {
+        type: 'spotlight',
+        objectiveId: target.objectiveId,
+        landmarkId: target.landmarkId,
+        ...(held ? {} : { label: target.label }),
+    };
+}
+
 /** Pointing at things on the map: spotlights and waypoint routes, shared with every screen. */
 export function wayfinding(deps: WayfindingDeps) {
     const { mapShown, flashToast } = deps;
@@ -57,16 +77,7 @@ export function wayfinding(deps: WayfindingDeps) {
     };
 
     const sendSpotlight = (target: SpotlightTarget | null, switchToMapIfEnabled = false) => {
-        deps.send(
-            target
-                ? {
-                      type: 'spotlight',
-                      objectiveId: target.objectiveId,
-                      landmarkId: target.landmarkId,
-                      label: target.label,
-                  }
-                : { type: 'spotlight', clear: true },
-        );
+        deps.send(spotlightMessage(target, deps.pinName));
         deps.showSpotlight(target);
         if (!target) return;
         if (switchToMapIfEnabled && mapShown) deps.setActivePanel('map');
@@ -82,12 +93,15 @@ export function wayfinding(deps: WayfindingDeps) {
                 ? noteLayer(custom, map.layers)
                 : undefined
             : map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
-        const name = custom ? lm.label : (deps.pinName(lm.id) ?? lm.label);
+        const onMap = custom ? undefined : deps.pinName(lm.id);
+        const name = custom ? lm.label : (onMap ?? deps.landmarkName(lm));
+        /* SPOILERS-64: a pin this map lacks carries its label, only where this level names it */
+        const carried = custom || (onMap === undefined && name !== HELD_PIN_NAME);
         const target = {
             landmarkId: lm.id,
             world: lm.world,
             layerId: layer?.id,
-            ...(custom ? { label: lm.label } : {}),
+            ...(carried ? { label: lm.label } : {}),
         };
         const waypoints = routeWaypoints(deps.gameState?.position, target);
         deps.broadcastTrail(
@@ -151,7 +165,6 @@ export function trailThrough(
             ...pins.map(lm => {
                 const layerId = layerOf(lm);
                 return {
-                    label: lm.label,
                     world: lm.world,
                     landmarkId: lm.id,
                     ...(layerId ? { layerId } : {}),

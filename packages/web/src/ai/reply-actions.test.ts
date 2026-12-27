@@ -202,11 +202,10 @@ describe('reply waypoints skip pins from a category the player does not show', (
             categoryShown: categoryShownForCase(c),
             spoilers: EVERYTHING_SCOPE,
         });
-        const routed = [
-            ...(r.trail?.waypoints ?? []).map(w => w.landmarkId),
-            ...waypointTargets(r),
-        ];
-        expect(routed.includes('cache') || routed.includes('Supply Cache')).toBe(c.offered);
+        /* a route's stops are ids (SPOILERS-62), a button's target is the pin's name */
+        const routedIds = (r.trail?.waypoints ?? []).map(w => w.landmarkId);
+        expect(waypointTargets(r).includes('Supply Cache')).toBe(c.offered);
+        expect(routedIds.includes('cache')).toBe(c.offered);
     });
 
     it('still routes to a hidden-category pin the player tapped', () => {

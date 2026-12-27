@@ -46,6 +46,7 @@ function routesFrom(level: SpoilerLevel, mapShown: boolean) {
         locMap: map,
         customPinsForLocation: [],
         pinName: nameAt(level),
+        landmarkName: lm => pinNameAtLevel(lm, 'temple', ctxAt(level)),
         send: () => undefined,
         showSpotlight: () => undefined,
         broadcastTrail: t => {
@@ -201,6 +202,9 @@ describe('SPOILERS-60, 61: the Map showing the route', () => {
         const m = mapAt(level, 'boss_door');
         expect(m.container.textContent).not.toContain(NAME);
         expect(m.container.textContent).toContain('Wayfind: ?');
+        /* the Next label is drawn, as the word alone (SPOILERS-60) */
+        expect(m.container.textContent).toContain('Next');
+        expect(m.container.textContent).not.toContain('Next:');
     });
 
     it('Everything: the banner and the pin say it', () => {

@@ -44,7 +44,10 @@ function bannerLabelFor(
     const trail = p.activeTrail?.trail;
     if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf);
     const target = p.spotlight?.target;
-    return target ? (target.label ?? 'Pinned Location') : null;
+    if (!target) return null;
+    /* SPOILERS-65: a spotlit pin of the map is named as this level names it, whatever label came */
+    const named = target.landmarkId === undefined ? undefined : nameOf(target.landmarkId);
+    return named ?? target.label ?? 'Pinned Location';
 }
 
 /** What this screen's level calls a pin of the map's floors (SPOILERS-60). */

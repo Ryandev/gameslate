@@ -33,15 +33,48 @@ export const sentStops = (stops: readonly RouteStop[]): MapTrail['waypoints'] =>
 export const sentLabel = (label: string, stops: readonly RouteStop[]): string =>
     stops.length === 1 && stops[0]?.onMap === true ? WAYFIND_WORD : label;
 
-/** What a screen's banner says of a route; `nameOf` is that screen's `pinNameOnMap`. */
+/** What a screen's banner says of a route; `nameOf` is that screen's `pinNameOnMap`. A pin that
+ * screen does not know (`nameOf` undefined) is named by the stop's own label, which a sender puts
+ * there only when its level names the pin (SPOILERS-64); without one it reads as held back. */
 export function routeBanner(
     trail: MapTrail,
     nameOf: (pinId: string) => string | undefined,
 ): string {
-    const ids = trail.waypoints.flatMap(w => (w.landmarkId === undefined ? [] : [w.landmarkId]));
-    const last = ids.at(-1);
-    if (trail.label === WAYFIND_WORD && last !== undefined) {
-        return `${WAYFIND_WORD}: ${nameOf(last) ?? HELD_PIN_NAME}`;
+    const pins = trail.waypoints.flatMap(w => (w.landmarkId === undefined ? [] : [w]));
+    const last = pins.at(-1);
+    if (trail.label === WAYFIND_WORD && last?.landmarkId !== undefined) {
+        return `${WAYFIND_WORD}: ${nameOf(last.landmarkId) ?? last.label ?? HELD_PIN_NAME}`;
     }
-    return ids.some(id => nameOf(id) === HELD_PIN_NAME) ? ROUTE_WORD : trail.label;
+    return pins.some(w => w.landmarkId !== undefined && nameOf(w.landmarkId) === HELD_PIN_NAME)
+        ? ROUTE_WORD
+        : trail.label;
+}
+
+/** `chipLabel` for the stops a reply can route to, as the reply's `trailChip` field. */
+export function chipFor(
+    trail: MapTrail | null,
+    targets: ReadonlyMap<string, { label: string; shown?: boolean }>,
+): { trailChip?: string } {
+    const chip =
+        trail &&
+        chipLabel(trail, id => {
+            const t = targets.get(id);
+            return t?.shown === false ? HELD_PIN_NAME : t?.label;
+        });
+    return chip === undefined || chip === null ? {} : { trailChip: chip };
+}
+
+/** The chat chip for a one-pin route, said at the sender's level (SPOILERS-63): "Route to <name>"
+ * where its level names the pin, else "Wayfind: ?". Any other route keeps its own label
+ * (undefined here). */
+export function chipLabel(
+    trail: MapTrail,
+    nameOf: (pinId: string) => string | undefined,
+): string | undefined {
+    const last = trail.waypoints.at(-1)?.landmarkId;
+    if (trail.label !== WAYFIND_WORD || last === undefined) return undefined;
+    const name = nameOf(last);
+    return name === undefined || name === HELD_PIN_NAME
+        ? `${WAYFIND_WORD}: ${HELD_PIN_NAME}`
+        : `Route to ${name}`;
 }
