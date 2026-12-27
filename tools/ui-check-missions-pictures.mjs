@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { builtStylesheet } from './ui-check-built-css.mjs';
+import { howProblems } from './missions-how-problems.mjs';
 import { load } from './ui-check-missions-pictures-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -91,6 +92,8 @@ function measure() {
         ring: all('.guide-next .step-pic-ring').length,
         whole: !!heroPic?.classList.contains('is-whole'),
         unseen: all('.step-pic.is-unseen').length,
+        directions: all('.guide-next .guide-step-text').length,
+        showHow: all('.guide-next button').filter(b => b.textContent.trim() === 'Show how').length,
         pictures: all('.step-pic').length,
         grids: all('.step-grid, .step-trail').length,
         listRows: all('ol.guide-steps > li').length,
@@ -297,7 +300,14 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
     const art = drawn({ wide, withArt: true });
     const m = await inPage(browser, sheet, art, { size });
     /* SPOILERS-56: at the middle level the steps after the next are "?" cards or stops, the same size */
-    const left = await inPage(browser, sheet, drawn({ wide, withArt: true, level: 'left' }), {
+    /* SPOILERS-77: `left` has the next step's how shown (k3's), as after a tap on Show how */
+    const left = await inPage(
+        browser,
+        sheet,
+        drawn({ wide, withArt: true, level: 'left', reveals: ['how:k3'] }),
+        { size },
+    );
+    const closed = await inPage(browser, sheet, drawn({ wide, withArt: true, level: 'left' }), {
         size,
     });
     const plain = await inPage(browser, sheet, drawn({ wide, withArt: false }), { size });
@@ -324,11 +334,8 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
             !first.hero?.place || outside(first.hero.pic, first.hero.place),
             'SPOILERS-55: the whole place does not cover the Next card',
         ],
-        [
-            left.unseen !== 3,
-            `SPOILERS-56: ${left.unseen} "?" drawn at the middle level, wanted three`,
-        ],
     ])
+        .concat(howProblems({ closed, opened: left }))
         .concat(drawnProblems(m, size, wide))
         .concat(drawnProblems(left, size, wide).map(p => `at the middle level: ${p}`))
         .map(p => `${name}: ${p}`);

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { tapsScript } from './missions-taps-entry.mjs';
+import { howProblems } from './missions-how-problems.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LAYOUTS = {
@@ -24,6 +25,8 @@ const SKINS = {
     'deep gold': '--page-top:#dcc88c;--page-bottom:#947b43',
 };
 const MIN_CONTRAST = 4.5;
+/* the smallest height a button may have for a finger */
+const MIN_TAP_PX = 44;
 /* the space over "Next": what the card leaves under its last line, less a rounding */
 const MIN_KICKER_GAP_PX = 14;
 /* a door reason as long as a pack gives (seen on Ocarina, 390 px wide) */
@@ -160,6 +163,40 @@ async function hintProblems(page, layout) {
     return out;
 }
 
+/* runs in the page: what the middle level's Next card shows of how to do the step */
+function howMeasure() {
+    const count = sel => document.querySelectorAll(sel).length;
+    return {
+        directions: count('.guide-next .guide-step-text'),
+        showHow: [...document.querySelectorAll('.guide-next button')].filter(
+            b => b.textContent.trim() === 'Show how',
+        ).length,
+        unseen: count('.step-pic.is-unseen'),
+    };
+}
+
+/* SPOILERS-77 to 79: "Where to go next" keeps the directions behind a real tap on Show how */
+async function showHowProblems(page) {
+    await page.evaluate(() => window.mountWalkthrough('left'));
+    const closed = await page.evaluate(howMeasure);
+    const out = [];
+    const button = page.locator('.guide-next button', { hasText: 'Show how' });
+    if (closed.showHow === 1) {
+        const box = await button.boundingBox();
+        if (!box || box.height < MIN_TAP_PX)
+            out.push(
+                `SPOILERS-77: Show how is ${box?.height ?? 0}px high, a finger needs ${MIN_TAP_PX}`,
+            );
+        await button.click();
+    }
+    const opened = await page.evaluate(howMeasure);
+    out.push(...howProblems({ closed, opened }));
+    const ratio = await contrastOf(page, '.guide-next .guide-step-text');
+    if (ratio !== null && ratio < MIN_CONTRAST)
+        out.push(`SPOILERS-77: the directions after Show how read at ${ratio.toFixed(2)}:1`);
+    return out;
+}
+
 /* runs in the page */
 function goneToNext(opened) {
     const card = document.querySelector('.guide-next');
@@ -258,6 +295,7 @@ export async function tapFailures(browser, engine) {
                 const found = [
                     ...(await openedProblems(page, layout)),
                     ...(await hintProblems(page, layout)),
+                    ...(await showHowProblems(page)),
                     ...(await tapNextProblems(page)),
                     ...(await kickerProblems(page)),
                     ...(await routeProblems(page, layout)),

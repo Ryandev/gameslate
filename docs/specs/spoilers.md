@@ -91,8 +91,9 @@ the app would otherwise draw.
   counted under it ("3 more not reached yet", MISSIONS-21), never named. The walkthrough draws the
   chapters reached and counts the chapters ahead ("Still ahead: 3 more chapters", MISSIONS-16).
   At level 2 every quest is listed, the unseen ones (SPOILERS-05) as "?" rows in their place; the
-  walkthrough is as SPOILERS-54 says: the next step's directions at once, the steps after it "?"
-  cards, the chapters ahead counted. The next step stays behind its Hint tap at level 1 only.
+  walkthrough is as SPOILERS-54 says: the next step's title and place, its directions behind Show
+  how (SPOILERS-77), the steps after it "?" cards, the chapters ahead counted. At level 1 the next
+  step's directions stay behind its Hint tap.
 - **SPOILERS-11** Ref at level 1 draws its unlocked entries (found, or revealed by the pack, or
   with no lock and naming nothing unseen) and leaves out the rest. At level 2 a locked entry is a
   "?" in its place, in a list or a slot grid.
