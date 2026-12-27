@@ -140,11 +140,11 @@ None. The page has no script and no form, and loads only its own origin's files.
   Outline picked, and Follow on. The picture tool presses the toolbar's own buttons, by their
   titles, and takes no picture until each reads as the picture says. _(the maintainer,
   2026-12-20, #95)_
-- **SITE-09** What the page quotes of a tab is on it: Missions' rows ("Secret 1 of 4", with
+- **SITE-09** What the page quotes of a tab is on it: Missions' rows ("Secret" beside its numbered square, with
   "About 8 m north-west of the Strength Symbiote" under it, the exit, On Map) are on the Missions tab the picture
   shows, and Chat's suggested questions ("Where is the blue key?", "How do I reach the exit?")
   are in the pack's data the demo recorded; the picture tool takes no picture of a tab missing
-  one. Ask Guide is not among them: the demo's chat is off (DEMO-06, CHAT-13), so its ask buttons are not drawn. The Chat picture stops above the demo's note that its chat is off. _(#95)_
+  one (words only a screen reader gets don't count). Ask Guide is not among them: the demo's chat is off (DEMO-06, CHAT-13), so its ask buttons are not drawn. The Chat picture stops above the demo's note that its chat is off. _(#95)_
 
 - **SITE-10** Near the top, after the hero and before any tab's section, a "Does it work for me?"
   section holds a table whose columns are Game, Version, Linux and Windows. It lists every game
