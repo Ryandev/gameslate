@@ -9,6 +9,7 @@ import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { nextNamingOfModel } from './nextMark.js';
+import { openPlaceOf } from './openPlace.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
 import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
@@ -124,6 +125,7 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             onClearOverlay={() => live.broadcastTrail(null)}
             onRequestNudge={() => void nudge.runMapNudge(1)}
             {...routesIn(way, viewed)}
+            openPlace={openPlaceOf(m)}
             onPlotRouteThrough={way.plotRouteThrough}
             onContinueNudgeInChat={nudge.continueNudgeInChat}
             {...cells}

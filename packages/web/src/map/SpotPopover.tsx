@@ -17,6 +17,7 @@ import { RevealButton, UnseenMark } from '../widgets/Spoilers.js';
 import { ActorFactsCard } from '../widgets/ActorFactsCard.js';
 import { EnemyCardBar } from './EnemyCardBar.js';
 import { wayfindWords, type NextNaming } from './route-words.js';
+import { OpenMapButton } from './OpenMapButton.js';
 
 /*
  * The card that opens when a map pin (or the nudge highlight) is tapped: its hint, a second hint
@@ -43,6 +44,9 @@ export interface SpotPopoverProps extends Pick<
     spotCard: SpotCardState;
     /** the pin Next names and its step's title: a held pin's waypoint button says it (SPOILERS-72) */
     next?: NextNaming | null;
+    /** the place the card's pin opens, offered as "Open map" (MAP-499) */
+    opensPlace?: string | null;
+    onOpenPlace?: (placeId: string) => void;
     /** the place the card's pins are in (SPOILERS-75) */
     placeId?: string;
     setSpotCard: Dispatch<SetStateAction<SpotCardState | null>>;
@@ -363,6 +367,7 @@ function SpotActions(props: SpotPopoverProps) {
                     Guided step
                 </button>
             )}
+            <OpenMapButton {...props} close={() => setSpotCard(null)} />
             {spotLm && routable && (
                 <button
                     type="button"

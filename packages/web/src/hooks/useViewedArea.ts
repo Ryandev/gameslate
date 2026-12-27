@@ -162,6 +162,18 @@ export function showAreaPin(
     d.setActivePanel('map');
 }
 
+/** "Open map" on a pin that opens a place (MAP-499): shows that place as a visited place, on the
+ * floor the Map opens it on, with no pin lit and no route. */
+export function openPlaceMap(
+    d: Pick<ViewedAreaDeps, 'gameId' | 'setViewedArea' | 'showSpotlight'> & {
+        followNow: { current: boolean };
+    },
+    locationId: string,
+): void {
+    d.setViewedArea({ gameId: d.gameId, locationId, wasFollowing: d.followNow.current });
+    d.showSpotlight(null);
+}
+
 /** The app model's pieces `useViewedArea` reads. */
 export function useViewedAreaOf(
     m: Pick<AppModel, 'gameId' | 'gameState' | 'manifest' | 'loc' | 'shell' | 'live' | 'locMap'>,

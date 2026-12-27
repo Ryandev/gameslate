@@ -10,13 +10,8 @@ import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
-import {
-    MapBottomBar,
-    MapChromeLayer,
-    MapPopoverLayer,
-    MapViewport,
-    nextOf,
-} from './MapPanelParts.js';
+import { MapBottomBar, MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
+import { nextOf } from './nextOf.js';
 import type { MapPanelProps } from './map-types.js';
 import { routeBanner } from './route-words.js';
 import { pinNameOnMap } from '../spoilers/pinSpoilers.js';

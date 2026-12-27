@@ -1,3 +1,4 @@
+import { withPlaceLayers } from './sharedLayers.js';
 import { z } from 'zod';
 import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gameslate/sdk';
 import {
@@ -133,14 +134,14 @@ async function applyManifest(
     const read = await readLocalManifest(lResp);
     if (sink.isCancelled()) return;
     if (!read.local) {
-        sink.setManifest(parsedM.data);
+        sink.setManifest(withPlaceLayers(parsedM.data));
         sink.setMapsProblem(read.problem);
         return;
     }
     const merged = mergeLocalAssets(parsedM.data, read.local, localBase);
     if (merged.conflicts.length > 0)
         console.error('local-assets manifest.json disagrees with itself', merged.conflicts);
-    sink.setManifest(merged.manifest);
+    sink.setManifest(withPlaceLayers(merged.manifest));
     sink.setMapsProblem(mapsProblemOf(merged));
 }
 

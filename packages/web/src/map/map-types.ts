@@ -162,6 +162,8 @@ export interface MapPanelProps {
     onClearOverlay: () => void;
     onRequestNudge: () => void;
     onPlotRouteToLandmark: (lm: MapLandmark) => void;
+    /** the pin cards' "Open map" (MAP-499): which places have a map, and how to open one; none: no button */
+    openPlace?: { hasMap: (placeId: string) => boolean; open: (placeId: string) => void };
     /** one route through several pins, in visiting order */
     onPlotRouteThrough: (pins: MapLandmark[], label: string) => void;
     onTriggerWayfind: (action: Extract<ReplyAction, { kind: 'waypoint' }>) => void;

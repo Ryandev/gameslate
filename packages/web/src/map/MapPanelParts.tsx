@@ -28,6 +28,7 @@ import { NudgeCard } from '../chat/NudgeCard.js';
 import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
 import { SpotPopover } from './SpotPopover.js';
+import { spotCardExtras } from './OpenMapButton.js';
 import { openPins, type MapPopovers } from '../hooks/useMapPopovers.js';
 import type { MapElements } from '../hooks/useMapRouting.js';
 import type { useMapView } from '../hooks/useMapView.js';
@@ -157,18 +158,6 @@ function linkedPin(layer: MapLayer, pins: VisiblePins, id: string) {
     return lm && pins.named(lm);
 }
 
-/* SPOILERS-72: the pin Next names and its step's title, as the card's waypoint button says them */
-export const nextOf = (p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'locationId'>) =>
-    p.nextPinId && p.nextStepTitle
-        ? { pinId: p.nextPinId, title: p.nextStepTitle, placeId: p.locationId }
-        : null;
-
-/** What a pin card needs to word a route to a held pin: Next's pin, and the card's place. */
-const spotRoute = (p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'locationId'>) => ({
-    next: nextOf(p),
-    placeId: p.locationId,
-});
-
 /* SPOILERS-24: a pin drawn by name whose context is held back offers that context's own Reveal;
  * once pressed, the card opens again on the pin as it now is, context and all */
 function heldContextFor(
@@ -239,7 +228,7 @@ export function MapPopoverLayer({
             {spotCard && !noteDraft && (
                 <SpotPopover
                     spotCard={spotCard}
-                    {...spotRoute(p)}
+                    {...spotCardExtras(p, spotCard, pins)}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
                     actors={actorsOfCard(spotCard.payload.landmark, p, pins.unseen.ids)}
                     setSpotCard={pop.setSpotCard}
