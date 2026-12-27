@@ -22,7 +22,16 @@ const gem = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 
 /* long single words, as the real weapons have: on a phone tile they must not break mid-word */
-const LONG = ['Broadsword', 'Pentagram', 'Crissaegrim', 'Hippogryph', 'Alucard Shield'];
+const LONG = [
+    'Broadsword',
+    'Pentagram',
+    'Crissaegrim',
+    'Hippogryph',
+    'Alucard Shield',
+    'Mammothhunter',
+    'Thunderstaff10',
+    'Doppelhanger40',
+];
 
 const pack = packData({
     items: [
