@@ -915,3 +915,67 @@ function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
         log: () => {},
     };
 }
+
+describe('switching on is read back too, and a damaged folders record stops every change (#546 finding 10)', () => {
+    it('SETTINGS-289: a main switch or a live switch turned on that the store did not keep is not kept', () => {
+        /* both games start switched off; every store claims success and writes nothing */
+        put('permissions.json', storeWith('g', { read: false, live: false }));
+        const blocks = new ReadingBlocks(dir, () => {});
+        Object.assign(blocks, { setGame: () => null, setRecord: () => null });
+        Object.assign(blocks.permissions, { write: () => null });
+        const { writer } = rig({ blocks });
+        expect(writer.setRead('g', true)).toBe(NOT_KEPT);
+        expect(writer.setLive('g', true)).toBe(NOT_KEPT);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-289: a live switch turned on over a plugin-wide hold that stays is not kept', () => {
+        put('permissions.json', { ...storeWith('g', { live: false }), held: { demo: ['live'] } });
+        const blocks = new ReadingBlocks(dir, () => {});
+        /* the game's own record is written, but the hold is never dropped */
+        Object.assign(blocks.permissions, {
+            write: (next: { games: Map<string, unknown> }) => {
+                fs.writeFileSync(
+                    file('permissions.json'),
+                    JSON.stringify({
+                        version: 1,
+                        games: Object.fromEntries(next.games),
+                        held: { demo: ['live'] },
+                    }),
+                );
+                return null;
+            },
+        });
+        const { writer } = rig({ blocks });
+        expect(writer.setLive('g', true)).toBe(NOT_KEPT);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-263: with the folders record damaged every change says why and writes nothing', () => {
+        fs.writeFileSync(file('game-folders.json'), '{ nope');
+        const { writer } = rig();
+        for (const result of [
+            writer.setRead('g', false),
+            writer.setLive('g', false),
+            writer.setFolder('g', '~/Games/g', false),
+            writer.setPluginLive('demo', ['g', 'h'], false),
+            writer.remove('g'),
+        ])
+            expect(result).toMatch(/folders you agreed to/);
+        expect(fs.existsSync(file('permissions.json'))).toBe(false);
+        expect(fs.existsSync(file('reading-blocks.json'))).toBe(false);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-286: the maps hold blocks no folder while the PC cannot say where its folders are', () => {
+        put('permissions.json', { ...storeWith('g', {}), held: { demo: ['assets'] } });
+        const waiting = rig({ foldersKnown: false });
+        expect(waiting.writer.reconcile(false)).toBeNull();
+        const none = waiting.blocks.now();
+        expect(none.kind === 'ok' && none.folders.size).toBe(0);
+        const ready = rig();
+        expect(ready.writer.reconcile(false)).toBeNull();
+        const blocked = ready.blocks.now();
+        expect(blocked.kind === 'ok' && [...blocked.folders]).toEqual(['~/Games/g']);
+    });
+});
