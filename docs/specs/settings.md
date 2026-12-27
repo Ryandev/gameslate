@@ -1613,6 +1613,12 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
   the core's newer pin, Update automatically, Go back or Remove is being sent, those buttons and Remove
   plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.
+- **SETTINGS-354** The address a plugin was added by link from can carry a private token, so the
+  PC sends it, and any text made from it (a failed update check's reason), only to the PC's own
+  browser and to paired devices. To any other device `GET /api/plugins` says the plugin was added
+  by link (`installed` is there, its `url` empty) and that its last check failed (a fixed
+  sentence, not the reason), and the page reads "Added by link" (SETTINGS-314). No other route or
+  live message that anyone may read carries an installed plugin's address or check error.
 
 ## Needs you, the page (#546, part 7b)
 

@@ -1,4 +1,4 @@
-import type { FileLine, BuildAsk, MapsBuilt, PluginView } from '@gameslate/sdk';
+import type { FileLine, BuildAsk, InstalledInfo, MapsBuilt, PluginView } from '@gameslate/sdk';
 import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
@@ -39,6 +39,22 @@ function lookedForLines(game: ManifestGame): FileLine[] {
     return fileLines(grants);
 }
 
+/** What a device that isn't paired is told in place of a failed check's own words, which name the
+ * address the plugin was added from (SETTINGS-354). */
+export const CHECK_FAILED_WORD = 'The last update check failed';
+
+/** The install record as a device that isn't paired may read it: the address (which may carry a
+ * token) and any text made from it are left out; that the plugin was added by link, and that a
+ * check failed, are kept (SETTINGS-354). */
+function withoutAddress(info: InstalledInfo | null, paired: boolean): InstalledInfo | null {
+    if (info === null || paired) return info;
+    return {
+        ...info,
+        url: '',
+        checkError: info.checkError === null ? null : CHECK_FAILED_WORD,
+    };
+}
+
 /** One plugin as GET /api/plugins lists it: its switches, what it may read, and each game with
  * its folders and blocks (SETTINGS-72, 73, 76). */
 export function pluginViewOf(
@@ -74,7 +90,7 @@ export function pluginViewOf(
         version: manifest.version,
         untested: untestedToSay(manifest.testedWith, ctx.coreVersion),
         updateNotices: updateNotices(manifest),
-        installed: ctx.install?.installer.info(manifest.id, dir) ?? null,
+        installed: withoutAddress(ctx.install?.installer.info(manifest.id, dir) ?? null, paired),
         notices: hasNotices(manifest.id, dir, ctx.log),
         author: manifest.author ?? null,
         credits: manifest.credits ?? [],

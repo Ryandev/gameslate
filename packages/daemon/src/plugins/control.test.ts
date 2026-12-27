@@ -47,6 +47,8 @@ import { SWITCHES_UNUSABLE } from './settings.js';
 import { ASSET_CODE, grantsFor, loaded, PIN_CATEGORIES } from '../testing/plugin-control.js';
 import { routeServer } from '../testing/route-server.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
+import type { InstallRoutes } from '../install/install-routes.js';
+import type { PluginInstaller } from '../install/installer.js';
 
 let home = '';
 const pcFolders = () => gameFolderRoots(home, () => {});
@@ -79,6 +81,7 @@ function control(
         reading?: PluginControlOptions['reading'];
         /* the job ends with this error instead of a result */
         fails?: Error;
+        install?: PluginControlOptions['install'];
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -116,6 +119,7 @@ function control(
         log: opts.log ?? (() => {}),
         gameFolders: opts.gameFolders ?? (() => pcFolders()),
         refreshFolders: opts.refreshFolders ?? (() => Promise.resolve()),
+        ...(opts.install ? { install: opts.install } : {}),
     });
 }
 
@@ -639,6 +643,56 @@ describe('PluginControl', () => {
         } finally {
             server.close();
         }
+    });
+});
+
+describe('PluginControl: the address a plugin was added from', () => {
+    const ADDRESS = 'https://example.test/m.json?token=SECRET123';
+    const installed = {
+        url: ADDRESS,
+        updates: true,
+        autoUpdate: false,
+        previous: null,
+        update: null,
+        checkError: `${ADDRESS}: HTTP 404`,
+        index: null,
+    };
+    const withLink = () =>
+        control({
+            install: {
+                installer: {
+                    info: () => installed,
+                    knownList: () => [],
+                    damaged: null,
+                } as unknown as PluginInstaller,
+                routes: { routes: () => [] } as unknown as InstallRoutes,
+            },
+        });
+    const answer = async (paired: boolean) => {
+        const server = routeServer(withLink().routes(() => paired));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        try {
+            const port = (server.address() as { port: number }).port;
+            return await (await fetch(`http://127.0.0.1:${port}/api/plugins`)).text();
+        } finally {
+            await new Promise(r => server.close(r));
+        }
+    };
+
+    it('SETTINGS-354: a device that is not paired is told neither the address nor a word made from it, only that it was added by link and a check failed', async () => {
+        const text = await answer(false);
+        expect(text).not.toContain('SECRET123');
+        expect(text).not.toContain('example.test');
+        const [plugin] = PluginsResponseSchema.parse(JSON.parse(text)).plugins;
+        expect(plugin?.installed).toMatchObject({ url: '', updates: true });
+        expect(plugin?.installed?.checkError).toBe('The last update check failed');
+    });
+
+    it("SETTINGS-354: a paired device, and the PC itself, are told the address and the check's own words", async () => {
+        const text = await answer(true);
+        const [plugin] = PluginsResponseSchema.parse(JSON.parse(text)).plugins;
+        expect(plugin?.installed?.url).toBe(ADDRESS);
+        expect(plugin?.installed?.checkError).toBe(`${ADDRESS}: HTTP 404`);
     });
 });
 
