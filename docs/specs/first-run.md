@@ -309,6 +309,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   draw it, the PC sends every paired screen the first-time state while such a game is read, and
   once more when it stops: one message when the game is allowed, none while nothing changes, one
   at each refresh of the PC's files.
+- **FIRSTRUN-23** While a game has not been asked about (the spoiler question, SPOILERS-03, is not
+  answered), what Chat suggests and what the AI is told hold to what the player has found, as the
+  level "Only what I've found" does, whatever the device's starting level: an open objective's name
+  is in neither. Once the question is answered, the player's level applies as before. Settings and
+  the pop-up still show the level they would pre-select (the device's starting level).
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 
