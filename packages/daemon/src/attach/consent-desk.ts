@@ -67,6 +67,12 @@ export interface ConsentDeskDeps extends FolderDeps {
     unreadable: (gameId: string) => void;
 }
 
+/* the game and plugin of a state line: ids and names, no version */
+const namedOf = (slots: ReturnType<typeof slotsOf>) => ({
+    game: slots.game,
+    plugin: { id: slots.plugin.id, name: slots.plugin.name },
+});
+
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
 export class ConsentDesk {
@@ -434,7 +440,11 @@ export class ConsentDesk {
         const state = this.stateOf(screen);
         const says =
             state.problem !== null ||
-            state.prompts.length + state.paused.length + state.blockedAllowed.length > 0;
+            state.prompts.length +
+                state.paused.length +
+                state.blockedAllowed.length +
+                state.waiting.length >
+                0;
         if (!says && this.screens.get(screen) !== true) return;
         this.screens.set(screen, says);
         screen.send(JSON.stringify(state));
@@ -460,34 +470,25 @@ export class ConsentDesk {
         const consents = this.files().consents;
         const prompts: ConsentPrompt[] = [];
         const blockedAllowed: ConsentState['blockedAllowed'] = [];
+        const waiting: ConsentState['waiting'] = [];
         for (const session of this.sessions.values()) {
             const found = this.find(session.attach.gameId);
             if (!found) continue;
             const slots = slotsOf(found);
             const decision = this.decisionOf(session);
+            const named = namedOf(slots);
             if (decision.kind === 'refused' && decision.reason === 'blocked-though-allowed')
-                blockedAllowed.push({
-                    game: slots.game,
-                    plugin: { id: slots.plugin.id, name: slots.plugin.name },
-                });
+                blockedAllowed.push(named);
+            if (decision.kind === 'refused' && decision.reason === 'not-now') waiting.push(named);
             if (decision.kind === 'ask' && session.promptId)
                 prompts.push(firstPrompt(session, found, session.promptId, screen));
         }
-        const paused = this.pauses.list().map(p => {
-            const found = this.find(p.gameId);
-            const pause = this.pauses.get(p.owner.id, p.gameId);
-            return { found, p, notNow: pause?.notNow ?? false };
-        });
         const pausedOut: ConsentState['paused'] = [];
-        for (const { found, p, notNow } of paused) {
+        for (const p of this.pauses.list()) {
+            const found = this.find(p.gameId);
             if (!found) continue;
-            const slots = slotsOf(found);
-            pausedOut.push({
-                pauseId: p.pauseId,
-                notNow,
-                game: slots.game,
-                plugin: { id: slots.plugin.id, name: slots.plugin.name },
-            });
+            const notNow = this.pauses.get(p.owner.id, p.gameId)?.notNow ?? false;
+            pausedOut.push({ pauseId: p.pauseId, notNow, ...namedOf(slotsOf(found)) });
             /* after Not now the question waits in Settings; the banner still says it is paused */
             if (!notNow) prompts.push(updatePrompt(found, p, screen));
         }
@@ -495,6 +496,7 @@ export class ConsentDesk {
             type: CONSENT_MESSAGE_TYPE,
             problem: consents.kind === 'problem' ? consents.reason : null,
             prompts,
+            waiting,
             paused: pausedOut,
             blockedAllowed,
         };

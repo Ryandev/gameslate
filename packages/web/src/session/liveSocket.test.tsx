@@ -103,6 +103,7 @@ describe('openLiveSocket rejected messages', () => {
             prompts: [],
             paused: [],
             blockedAllowed: [],
+            waiting: [],
         };
         for (let i = 0; i < 5; i++) FakeSocket.last.receive(state);
         expect(onConsent).toHaveBeenCalledTimes(5);

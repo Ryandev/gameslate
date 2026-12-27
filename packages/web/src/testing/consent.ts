@@ -22,6 +22,7 @@ export const consentState = (over: Partial<ConsentState> = {}): ConsentState => 
     prompts: [],
     paused: [],
     blockedAllowed: [],
+    waiting: [],
     ...over,
 });
 

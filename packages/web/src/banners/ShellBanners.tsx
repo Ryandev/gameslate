@@ -3,6 +3,7 @@ import type { AppModel } from '../hooks/useAppModel.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
+import { consentHoldsGame } from './ConsentBanners.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { PairingRefusedBanner } from './PairingRefusedBanner.js';
@@ -57,6 +58,7 @@ export function ShellBanners({
                 gameUnread={m.live.unsupportedGame !== null}
                 pageStale={m.live.pageIsStale}
                 lastPlayed={lastPlayed}
+                asked={consentHoldsGame(m.live.consent)}
             />
             {/* the last game's problems are not this screen's message (SHELL-23) */}
             {stream === 'streaming' && (

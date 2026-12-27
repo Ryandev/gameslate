@@ -67,6 +67,36 @@ describe('the pause in the notification area and under the bar', () => {
         expect(b.text()).toBe('');
     });
 
+    it('SETTINGS-175: after Not now one line says the game is running and waits to be allowed, its name as text', () => {
+        const state = consentState({
+            waiting: [
+                {
+                    game: { id: 'mm', name: "Majora's Mask" },
+                    plugin: { id: 'soh', name: 'Ship of Harkinian' },
+                },
+            ],
+        });
+        const b = render(<ConsentBanners consent={state} onOpenPlugin={vi.fn()} />);
+        expect(b.container.querySelectorAll('.consent-banner')).toHaveLength(1);
+        /* nothing to open: the question is answered again when the game next starts */
+        expect(b.container.querySelector('button')).toBeNull();
+        expect(b.container.querySelector('.consent-banner')?.textContent).toContain(
+            "Majora's Mask is running, but not read. Start it again to be asked.",
+        );
+        const odd = render(
+            <ConsentBanners
+                consent={consentState({
+                    waiting: [
+                        { game: { id: 'x', name: '<b>Odd</b>' }, plugin: { id: 'p', name: 'P' } },
+                    ],
+                })}
+                onOpenPlugin={vi.fn()}
+            />,
+        );
+        expect(odd.container.querySelector('b')).toBeNull();
+        expect(odd.text()).toContain('<b>Odd</b> is running, but not read.');
+    });
+
     it('SETTINGS-117: a blocked game whose plugin is allowed says both', () => {
         const state = consentState({
             blockedAllowed: [
