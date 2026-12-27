@@ -646,7 +646,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
     const draw = (
         mission: CatalogueMission,
         flags: Record<string, boolean>,
-        over: { section?: string } = {},
+        over: { section?: string; guide?: GuideContext } = {},
     ) => {
         const s = state({ flags: { ...FLAGS, ...flags }, counters: { trade: 7 } });
         const m = over.section ? { ...mission, section: over.section } : mission;
@@ -659,7 +659,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
-                guide={stubGuide()}
+                guide={over.guide ?? stubGuide()}
             />,
         );
     };
@@ -729,6 +729,37 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
     it('marks no step when every step is done, and none can be a Next', () => {
         const all = draw(trade, { trade_a: true, trade_b: true, trade_c: true, trade_d: true });
         expect(all.container.querySelector('[aria-current="step"]')).toBeNull();
+    });
+
+    it('MISSIONS-63: a failed mission marks no step Next, keeps its done steps struck, and has no Show on map', () => {
+        const failing: CatalogueMission = {
+            ...trade,
+            failed: { flag: 'trade_failed' },
+            pins: [{ pinId: 'trade-pin', locationId: 'inn' }],
+        };
+        const guide = stubGuide({ otherArea: () => () => undefined });
+        /* the control: the same pin on a mission not failed does draw the button */
+        const live = draw(failing, { trade_a: true, trade_failed: false }, { guide });
+        expect(live.container.textContent).toContain('Show on map');
+        const { container } = draw(
+            failing,
+            { trade_a: true, trade_b: true, trade_failed: true },
+            { guide },
+        );
+        expect(container.textContent).toContain('Failed');
+        expect(container.querySelectorAll('.mission-steps li')).toHaveLength(4);
+        expect(container.querySelector('[aria-current="step"]')).toBeNull();
+        expect(container.querySelector('.mission-step-next')).toBeNull();
+        expect(container.textContent).not.toContain('Next');
+        expect(container.querySelectorAll('.mission-steps li.is-done')).toHaveLength(2);
+        expect(container.textContent).not.toContain('Show on map');
+    });
+
+    it('MISSIONS-63: the same mission, not failed, still marks its Next step', () => {
+        const live = { ...trade, failed: { flag: 'trade_failed' } };
+        const { container } = draw(live, { trade_a: true, trade_b: true, trade_failed: false });
+        const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
+        expect([...marked].map(li => li.textContent)).toEqual(['Step cNext']);
     });
 
     it('a section of several quests still draws its count', () => {

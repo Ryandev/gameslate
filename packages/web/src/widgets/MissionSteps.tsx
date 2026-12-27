@@ -22,15 +22,18 @@ function nextStep(steps: readonly ConditionResult[]): number {
     return steps[next] === 'unmet' ? next : -1;
 }
 
-/** A mission's steps, the done ones struck out and the next marked "Next" (MISSIONS-40). */
+/** A mission's steps, the done ones struck out and the next marked "Next" (MISSIONS-40); a failed
+ * mission marks none, there being nothing left to do in it (MISSIONS-63). */
 export function MissionSteps({
     steps,
     done,
+    failed,
 }: {
     steps: NonNullable<CatalogueMission['steps']>;
     done: readonly ConditionResult[];
+    failed: boolean;
 }) {
-    const next = nextStep(done);
+    const next = failed ? -1 : nextStep(done);
     return (
         <ol className="mission-steps">
             {steps.map((step, i) => (

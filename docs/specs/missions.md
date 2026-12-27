@@ -362,3 +362,8 @@
 - **MISSIONS-62** A timeline entry with a time and no picture of its `shows` (MISSIONS-51) has the
   piece of map of its `pins`, as a mission has and held back as one is (MISSIONS-61); one missed has none, there being no place to go.
   _(as MISSIONS-59: the Bombers' Notebook sits over the Side Quests)_
+- **MISSIONS-63** A mission whose status is failed marks no step "Next", in words or by
+  `aria-current` (MISSIONS-40): there is nothing left to do in it. Its steps already done stay
+  struck out, it has no "Show on map" (nothing is left to go to), and an active mission is
+  unchanged. _(#820: a failed side quest still showed one step bright, tagged "Next", and a player
+  read it as an instruction)_
