@@ -295,6 +295,8 @@ describe('SettingsPage', () => {
         it('SETTINGS-170: values are the live state, and an unknown one is left out', () => {
             const r = settings({ plugins: withPlugins([review, ready1]), connectedClients: 3 });
             expect(headOf(r, 'Plugins')).toEqual(['Plugins', '2']);
+            /* SETTINGS-370: Games says how many games the plugins list */
+            expect(headOf(r, 'Games')).toEqual(['Games', '0']);
             expect(headOf(r, 'Share with another device')).toEqual([
                 'Share with another device',
                 '3',
@@ -350,6 +352,7 @@ describe('SettingsPage', () => {
             'Spoilers',
             'Chat AI',
             'Connection',
+            'Games',
             'Plugins',
             'Share with another device',
             'Updates',
@@ -378,6 +381,7 @@ describe('SettingsPage', () => {
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
             ['Connection', '● Connected'],
+            ['Games', null],
             ['Plugins', null],
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
@@ -492,7 +496,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(9);
+            expect(heads(r)).toHaveLength(10);
         },
     );
 

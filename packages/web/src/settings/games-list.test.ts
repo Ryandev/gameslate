@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import type { JobStatus } from '@gameslate/sdk';
+import { pluginView } from '../testing/plugins.js';
+import { filterGames, gamesOf, groupGames, mapsHeadline } from './games-list.js';
+
+type Game = ReturnType<typeof pluginView>['games'][number];
+
+const base = pluginView().games[0];
+if (base === undefined) throw new Error('the fixture has a game');
+const game = (id: string, title: string, over: Partial<Game> = {}): Game => ({
+    ...base,
+    id,
+    title,
+    ...over,
+});
+const plugins = [
+    pluginView({
+        id: 'n64',
+        name: 'Nintendo 64',
+        games: [game('mk', 'Mario Kart'), game('ys', 'Yoshi’s Story')],
+    }),
+    pluginView({ id: 'idtech1', name: 'idTech 1', games: [game('doom', 'Doom')] }),
+];
+
+describe('SETTINGS-371, 373: the games list', () => {
+    it('SETTINGS-371: every game, with its plugin, grouped by plugin name and sorted by title', () => {
+        const groups = groupGames(gamesOf(plugins));
+        expect(groups.map(g => [g.plugin.name, g.games.map(e => e.game.title)])).toEqual([
+            ['idTech 1', ['Doom']],
+            ['Nintendo 64', ['Mario Kart', 'Yoshi’s Story']],
+        ]);
+    });
+
+    it('SETTINGS-373: a game stays when its title or plugin holds every word, in any case', () => {
+        const all = gamesOf(plugins);
+        const ids = (q: string) => filterGames(all, q).map(e => e.game.id);
+        expect(ids('')).toEqual(['doom', 'mk', 'ys']);
+        expect(ids('YOSHI')).toEqual(['ys']);
+        expect(ids('nintendo kart')).toEqual(['mk']);
+        expect(ids('  ')).toEqual(['doom', 'mk', 'ys']);
+        expect(ids('zelda')).toEqual([]);
+    });
+});
+
+describe('SETTINGS-376: the maps headline and its button', () => {
+    const running = (gameId: string): JobStatus => ({
+        id: 1,
+        gameId,
+        folder: 'f',
+        state: 'running',
+        total: 4,
+        done: 1,
+        built: 0,
+        upToDate: 0,
+        failed: 0,
+        notes: [],
+        failures: [],
+    });
+    const head = (over: Partial<Game> = {}, job: JobStatus | null = null) =>
+        mapsHeadline(game('g', 'G', over), job);
+
+    it('none built: as you play, Build', () => {
+        expect(head({ maps: { state: 'none' } })).toMatchObject({
+            headline: 'Maps are built as you play',
+            button: 'Build',
+        });
+    });
+    it('built: every map is built, Rebuild', () => {
+        const maps = {
+            state: 'built',
+            at: '2026-12-01T00:00:00Z',
+            code: { state: 'current' },
+        } as const;
+        expect(head({ maps })).toMatchObject({
+            headline: 'Every map is built',
+            button: 'Rebuild',
+        });
+    });
+    it('a running build of this game: Stop; another game’s job is not this one’s', () => {
+        expect(head({}, running('g'))).toMatchObject({
+            headline: 'Building every map…',
+            button: 'Stop',
+        });
+        expect(head({}, running('other')).button).toBe('Build');
+    });
+    it('paused: the game blocked, or every folder blocked: no button', () => {
+        const paused = { headline: 'Maps are paused (the game’s files are off)', button: null };
+        expect(head({ blocked: true })).toMatchObject(paused);
+        expect(head({ sources: [{ label: 'a', folder: 'f', blocked: true }] })).toMatchObject(
+            paused,
+        );
+    });
+    it('no folder: says so and offers no button; unknown says so and offers Build', () => {
+        expect(head({ sources: [] })).toMatchObject({ button: null });
+        expect(head({ sources: [] }).headline).toMatch(/No game files/);
+        const unknown = head({ maps: { state: 'unknown', reason: 'no record', code: null } });
+        expect(unknown.headline).toMatch(/Can’t tell whether maps are built/);
+        expect(unknown.button).toBe('Build');
+    });
+});

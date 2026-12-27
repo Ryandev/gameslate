@@ -1,0 +1,134 @@
+import { useContext, useState } from 'react';
+import type { JobStatus } from '@gameslate/sdk';
+import type { PluginsApi } from '../hooks/usePlugins.js';
+import { mapsHeadline, type GameEntry } from '../settings/games-list.js';
+import { hashOfPluginPlace } from '../settings/plugin-hash.js';
+import { FilesAsk, MayChange } from './PluginFiles.js';
+import { PlayingTag } from './PluginRows.js';
+import { SettingsButton, SettingsButtons } from './SettingsButton.js';
+import { SettingsIcon } from './SettingsIcons.js';
+
+/* A game's page in Settings → Games (SETTINGS-374 to 378): its maps, and the plugin that provides
+ * it. Build and Stop send what the Plugins page sends. */
+
+const NOW_WORDS = 'Each area is built the first time you reach it, with a short wait.';
+const BUILD_WORDS =
+    'Makes every map now, so there’s no waiting later. It takes a while and uses more disk space.';
+
+/** The Maps block: how maps are made now, its one button, and what the button would change. */
+function MapsBlock(props: {
+    entry: GameEntry;
+    job: JobStatus | null;
+    api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+}) {
+    const { entry, job, api } = props;
+    const mayChange = useContext(MayChange);
+    const [reviewing, setReviewing] = useState(false);
+    const [problem, setProblem] = useState<string | null>(null);
+    const { headline, button, folder } = mapsHeadline(entry.game, job);
+    const files = entry.plugin.files;
+    const start = async () => {
+        if (folder !== null) await api.startJob(entry.game.id, folder);
+    };
+    const press = () => {
+        setProblem(null);
+        if (button === 'Stop') {
+            api.cancelJob().catch((e: unknown) => setProblem(reasonOf(e)));
+        } else if (!files.accepted) {
+            setReviewing(true);
+        } else {
+            start().catch((e: unknown) => setProblem(reasonOf(e)));
+        }
+    };
+    const reviews = button !== 'Stop' && !files.accepted;
+    return (
+        <section className="settings-group" aria-labelledby="game-maps-title">
+            <h3 className="settings-group-title" id="game-maps-title">
+                Maps
+            </h3>
+            <div className="settings-list game-maps">
+                <p className="game-maps-headline">{headline}</p>
+                {mayChange && button !== null && (
+                    <SettingsButtons>
+                        <SettingsButton kind={button === 'Stop' ? 'plain' : 'next'} onClick={press}>
+                            {reviews ? 'Review files' : button}
+                        </SettingsButton>
+                    </SettingsButtons>
+                )}
+                {problem && (
+                    <p className="plugin-job-note is-error" role="alert">
+                        {problem}
+                    </p>
+                )}
+                <dl className="game-maps-now">
+                    <dt>Now</dt>
+                    <dd>{button === 'Stop' ? 'Every map is being built.' : NOW_WORDS}</dd>
+                    {button !== null && button !== 'Stop' && (
+                        <>
+                            <dt>{button}</dt>
+                            <dd>{BUILD_WORDS}</dd>
+                        </>
+                    )}
+                </dl>
+                {reviewing && (
+                    <FilesAsk
+                        lines={files.lines}
+                        grants={files.grants}
+                        problem={files.problem}
+                        allowLabel="Allow and build"
+                        onAllow={async grants => {
+                            await api.acceptFiles(entry.plugin.id, grants);
+                            await start();
+                            setReviewing(false);
+                        }}
+                        onCancel={() => setReviewing(false)}
+                    />
+                )}
+            </div>
+        </section>
+    );
+}
+
+const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function GamePage(props: {
+    entry: GameEntry;
+    playing: boolean;
+    job: JobStatus | null;
+    api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+}) {
+    const { entry } = props;
+    const { plugin } = entry;
+    return (
+        <div className="game-page">
+            <h3 className="game-title">{entry.game.title}</h3>
+            <p className="plugin-row-line">
+                {entry.plugin.name}
+                {props.playing && (
+                    <>
+                        {' · '}
+                        <PlayingTag />
+                    </>
+                )}
+            </p>
+            <MapsBlock entry={entry} job={props.job} api={props.api} />
+            <ul className="settings-list">
+                <li>
+                    <a
+                        className="settings-row plugin-row"
+                        href={hashOfPluginPlace({ id: plugin.id, credits: false })}
+                    >
+                        <span className="plugin-row-text">
+                            <span className="settings-row-title">Provided by</span>
+                            <span className="plugin-row-line">{plugin.name}</span>
+                        </span>
+                        <span className="settings-state">{plugin.version}</span>
+                        <span className="settings-chevron">
+                            <SettingsIcon name="chevron" size={16} />
+                        </span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    );
+}
