@@ -42,7 +42,7 @@ export const TAB_LABEL: Record<PanelId, string> = {
 
 /** A page's name in its title strip: the theme's words for it, else the app's. */
 export function pageTitle(page: Page, titles: Partial<Record<PanelId, string>>): string {
-    if (page === 'settings') return 'Settings';
+    if (page === 'settings') return 'GameSlate settings';
     return isGuidePage(page) ? 'Guide' : (titles[page] ?? TAB_LABEL[page]);
 }
 

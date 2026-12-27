@@ -1187,3 +1187,6 @@ missing is the number on the cog.
   or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
   visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
   name, and the plugins are not read for it.
+- **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
+  "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
+  opened from the list (Settings, then the page's title); the home has none.

@@ -393,6 +393,13 @@ describe('SettingsPage', () => {
         expect(shown(r)).toBeNull();
     });
 
+    it('SETTINGS-300: the home has no breadcrumbs (the page is titled once); a page keeps them', () => {
+        const r = settings();
+        expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
+        open(r, 'About');
+        expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).not.toBeNull();
+    });
+
     it('SETTINGS-158: each page has its own # address, and the address opens it', async () => {
         const r = settings();
         open(r, 'About');

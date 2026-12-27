@@ -3,7 +3,14 @@ import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
 import type { PanelId } from '../settings/appConfig.js';
 import { render } from '../testing/render.js';
-import { MapPlaceholder, mapBuildFor, TopBar, type MapBuild, type Page } from './ShellChrome.js';
+import {
+    MapPlaceholder,
+    mapBuildFor,
+    pageTitle,
+    TopBar,
+    type MapBuild,
+    type Page,
+} from './ShellChrome.js';
 
 describe('MapPlaceholder', () => {
     const show = (
@@ -129,6 +136,12 @@ describe('MapPlaceholder', () => {
 
     it('says no floorplan is registered for a game that builds none', () => {
         expect(text('not-offered')).toContain('No floorplan is registered for "Forest".');
+    });
+});
+
+describe('pageTitle', () => {
+    it('SETTINGS-300: Settings is titled in the mock-up’s words', () => {
+        expect(pageTitle('settings', {})).toBe('GameSlate settings');
     });
 });
 
