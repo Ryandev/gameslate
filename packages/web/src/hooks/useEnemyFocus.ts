@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PanelId } from '../settings/appConfig.js';
-import type { FilterPicks } from '../widgets/actorFilters.js';
+import { ALL_PICKED, type FilterPicks } from '../widgets/actorFilters.js';
 
 /** The enemy an item's "Dropped by" name asked Ref to open, and the press's number so asking the
  * same one again opens it again (ITEMS-94). */
@@ -26,9 +26,10 @@ export function useEnemyFocus(setActivePanel: (p: PanelId) => void, canShow: boo
 }
 
 /** An enemy list's own state: which enemy is open, and the chips picked (kept while the page is
- * open, QUEST-23). A name's ask (ITEMS-94) opens that enemy with no chip left on that could hide
- * it, and opens the section first when it is closed (`onToggle` takes the state it is in); each
- * ask counts, so one that was closed since opens again. */
+ * open, QUEST-23). A name's ask (ITEMS-94) opens that enemy with the explicit "All" held (an empty
+ * set would read as never tapped, and a `startsOnHere` chip would hide an enemy of another area:
+ * ITEMS-97), and opens the section first when it is closed (`onToggle` takes the state it is in);
+ * each ask counts, so one that was closed since opens again. */
 export function useActorListState(list: {
     focus?: EnemyFocus | null | undefined;
     bare?: boolean | undefined;
@@ -45,7 +46,7 @@ export function useActorListState(list: {
     const seq = list.focus?.seq ?? 0;
     useEffect(() => {
         if (key === null) return;
-        setPicks({});
+        setPicks(ALL_PICKED);
         setOpenKey(key);
         const s = latest.current;
         if (s.bare !== true && !s.open) s.onToggle(s.open);

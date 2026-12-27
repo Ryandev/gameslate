@@ -525,3 +525,5 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **Check who a pin is, not only that it exists:** beside each state write the name the quest wants, and
   compare it with the built map's label. A wrong pin copied into pack and table passes every other check.
   Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.
+- **A way in that is part of an actor (a temple that rises, a turtle) has no exit to mark.** Read the actor's
+  place as the maps are built and give it a mark of its own (2026-12-27).

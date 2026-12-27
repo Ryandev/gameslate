@@ -4,7 +4,7 @@ import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { actorMet } from './ActorFactsCard.js';
 import { actorNameView } from './actorNameView.js';
 
-/** How many enemies the line names before "and N more" (ITEMS-93). */
+/** How many enemies the line names before "+N more" (ITEMS-93). */
 export const DROPPED_BY_NAMED = 4;
 
 export type DroppedBy =

@@ -43,7 +43,8 @@ export const consentSpeaksOf = (consent: ConsentState | null, notice: string | n
 /** Whether a game is running that the question or the waiting line is about: the no-game words
  * would contradict it (SHELL-60). */
 export const consentHoldsGame = (consent: ConsentState | null | undefined): boolean =>
-    consent != null && consent.prompts.length + consent.waiting.length > 0;
+    consent != null &&
+    consent.prompts.filter(q => q.kind === 'first').length + consent.waiting.length > 0;
 
 /** The game the PC has allowed and is reading, whose first data is on its way: the page says it
  * waits for it (FIRSTRUN-22), not that no game streams. Its name is text in its slot. */

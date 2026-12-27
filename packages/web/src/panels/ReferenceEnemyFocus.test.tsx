@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PackData } from '@gameslate/sdk';
+import type { ActorFilter, PackData } from '@gameslate/sdk';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
@@ -9,10 +9,25 @@ import { ReferencePanel } from './ReferencePanel.js';
 
 /* ITEMS-94: a name in an item's "Dropped by" line opens that enemy in the pack's enemy list */
 const NOTES: ActorNotes = {
-    bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' } },
-    ghoul: { name: 'Ghoul', hp: 9, seenWhen: { flag: 'ghoul' } },
+    bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' }, filters: { area: ['temple'] } },
+    ghoul: { name: 'Ghoul', hp: 9, seenWhen: { flag: 'ghoul' }, filters: { area: ['crypt'] } },
 };
-const base = { actorNotes: { file: 'e.json', reference: { id: 'enemies', title: 'Enemies' } } };
+/* an Area chip that starts on where the player is (QUEST-23): the player stands in the temple */
+const AREA: ActorFilter = {
+    id: 'area',
+    label: 'Area',
+    startsOnHere: true,
+    choices: [
+        { id: 'temple', label: 'Temple', locationId: 'temple' },
+        { id: 'crypt', label: 'Crypt', locationId: 'crypt' },
+    ],
+};
+const base = {
+    actorNotes: {
+        file: 'e.json',
+        reference: { id: 'enemies', title: 'Enemies', filters: [AREA] },
+    },
+};
 const plain: PackData = packData(base);
 const manual: PackData = packData({
     ...base,
@@ -95,5 +110,22 @@ describe('ITEMS-94: Ref opens the enemy a name asked for', () => {
             expect(openOnes(again.r)).toEqual([]);
             expect(onToggleSection.mock.calls.length).toBeLessThanOrEqual(1);
         }
+    });
+});
+
+describe('ITEMS-97: a name asks for the enemy whatever area the player is in', () => {
+    const held = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('[aria-pressed="true"]')].map(e => e.textContent);
+
+    it('ITEMS-97: an enemy only in another area than the player\'s is open and in view, with "All" held', () => {
+        const { r } = panel(plain, { key: 'ghoul', seq: 1 }, { 'game:enemies': true });
+        expect(openOnes(r)).toEqual(['Ghoul']);
+        expect(held(r)).toEqual(['All']);
+        expect(r.container.querySelector('.actor-none')).toBeNull();
+    });
+
+    it("ITEMS-97: with no ask the list starts on the player's own area, as it did", () => {
+        const { r } = panel(plain, null, { 'game:enemies': true });
+        expect(held(r)).toEqual(['Temple']);
     });
 });

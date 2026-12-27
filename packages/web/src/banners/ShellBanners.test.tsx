@@ -104,6 +104,28 @@ describe('the shell banners with the first-time read prompt', () => {
     });
 });
 
+describe('the shell banners with no game live (SHELL-60, SHELL-61)', () => {
+    const NO_GAME = 'No game streaming.';
+    const said = (consent: ConsentState | null) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+        );
+        const text = shell(consent).r.text();
+        vi.unstubAllGlobals();
+        return text;
+    };
+
+    it('SHELL-60: a first-time question for a running game replaces the no-game line', () => {
+        expect(said(consentState({ prompts: [prompt()] }))).not.toContain(NO_GAME);
+    });
+
+    it('SHELL-61: with nothing asked, or only a plugin update’s question, the no-game line is said', () => {
+        expect(said(null)).toContain(NO_GAME);
+        expect(said(consentState({ prompts: [prompt({ kind: 'update' })] }))).toContain(NO_GAME);
+    });
+});
+
 describe('the shell banners with the rebuild strip', () => {
     it('SHELL-53: the strip sits among the banners in the page flow, beside the others and not over them', () => {
         vi.stubGlobal(

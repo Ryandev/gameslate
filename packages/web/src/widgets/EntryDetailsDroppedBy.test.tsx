@@ -57,7 +57,13 @@ describe('ITEMS-93: the Dropped by line of an item card', () => {
     });
 
     it('ITEMS-93: at Everything every named enemy is named; the unmet below it are neither named nor counted', () => {
-        expect(dropped(card('all', {}, env()))).toBe('Zombie, Bat');
+        const r = card('all', {}, env());
+        expect(
+            [...r.container.querySelectorAll('.fact.is-droppedBy > .guide-need')].map(
+                e => e.textContent,
+            ),
+        ).toEqual(['Zombie', 'Bat']);
+        expect(dropped(r)).not.toContain(',');
         expect(dropped(card('found', { zombie: true }, env()))).toBe('Zombie');
     });
 
@@ -102,6 +108,26 @@ describe('ITEMS-93: the Dropped by line of an item card', () => {
 });
 
 describe('ITEMS-94: a name opens that enemy', () => {
+    it('ITEMS-96: a name is a chip button where it opens its enemy and a span where not, and "+N more" is plain text', () => {
+        const many: Record<string, ActorFacts> = {};
+        for (const k of ['a', 'b', 'c', 'd', 'e', 'f']) {
+            many[k] = { name: k.toUpperCase(), drops: [{ item: 'x', itemId: 'ring' }] };
+        }
+        const withShow = card('all', {}, env({ notes: many, show: vi.fn() }));
+        const chips = [...withShow.container.querySelectorAll('.fact.is-droppedBy > .guide-need')];
+        expect(chips).toHaveLength(4);
+        expect(chips.map(c => c.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON']);
+        const more = withShow.container.querySelector('.fact.is-droppedBy > .drop-more');
+        expect(more?.textContent).toBe('+2 more');
+        expect(more?.tagName).toBe('SPAN');
+        const plain = card('all', {}, env({ notes: many }));
+        expect(
+            [...plain.container.querySelectorAll('.fact.is-droppedBy > .guide-need')].map(
+                c => c.tagName,
+            ),
+        ).toEqual(['SPAN', 'SPAN', 'SPAN', 'SPAN']);
+    });
+
     it('ITEMS-94: each name is a button asking the app to open that enemy, by its key', () => {
         const show = vi.fn();
         const r = card('all', {}, env({ show }));

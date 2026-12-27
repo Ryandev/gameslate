@@ -411,3 +411,5 @@ bundles; a package without a licence file fails the build) and copies the repo's
   `yarn release-plugins --maps <id>/<game>=changed|same`: only `changed` asks them to.
   Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
   (2026-12-26).
+- **A number at the top of its field (32767) is the game's own mark, not an amount.** List every value at the
+  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27).

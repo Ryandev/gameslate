@@ -27,25 +27,29 @@ export function DroppedByProvider(props: { value: DroppedByEnv; children: ReactN
 
 export const useDroppedByEnv = (): DroppedByEnv => useContext(DroppedByContext);
 
-/** The line's words: the names, each opening its enemy, "and N more"; or the pack's sentence. Names
+/** The line's words: the names, each opening its enemy, "+N more"; or the pack's sentence. Names
  * are the game's own text, drawn as text in their own slots. */
 export function DroppedByText({ line, show }: { line: DroppedBy; show: DroppedByEnv['show'] }) {
     if (line.kind === 'sentence') return line.text;
     return (
         <>
-            {line.names.map((n, i) => (
-                <span key={n.key}>
-                    {i > 0 && ', '}
-                    {show ? (
-                        <button type="button" className="text-link-btn" onClick={() => show(n.key)}>
-                            {n.name}
-                        </button>
-                    ) : (
-                        n.name
-                    )}
-                </span>
-            ))}
-            {line.more > 0 && ` and ${line.more} more`}
+            {line.names.map(n =>
+                show ? (
+                    <button
+                        key={n.key}
+                        type="button"
+                        className="guide-need drop-chip"
+                        onClick={() => show(n.key)}
+                    >
+                        {n.name}
+                    </button>
+                ) : (
+                    <span key={n.key} className="guide-need">
+                        {n.name}
+                    </span>
+                ),
+            )}
+            {line.more > 0 && <span className="drop-more">{`+${line.more} more`}</span>}
         </>
     );
 }

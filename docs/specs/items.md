@@ -188,6 +188,14 @@
   the counter row and in chip text (`{counter:id}`); the milliseconds are left off, since they
   are noise at that length. Under an hour keeps 1'23"456 (ITEMS-38), and a time below zero keeps
   its sign (ITEMS-40: -2h 00m 00s). _(#565, item 7: "449'03\"200" for about 7.5 hours)_
+- **ITEMS-99** A counter of format `playtime` (whole milliseconds of time played) reads without
+  the milliseconds, on the Items card, the counter row and in chip text (`{counter:id}`): "42s"
+  under a minute, "8m 31s" under an hour, "2h 24m 58s" from an hour, the parts after the first two
+  digits, cut and never rounded up (59 999 ms is "59s"), a time below zero keeping its sign. A
+  value that isn't whole milliseconds is a "Pack error", as for `duration`; a `playtime` opens no
+  checklist. `duration` is unchanged: race times keep their milliseconds. A core older than the sdk
+  that names `playtime` refuses the pack, as for any format it doesn't know, so a plugin using it
+  declares `minSdk`. _(#786: Castlevania's Play Time read 8'31"983 in its first hour)_
 - **ITEMS-39** The counter row's "Pack error" is drawn as the Items card draws it: in the error
   colour, readable on the game's own surface (4.5:1), smaller than a count, with the pack's fault
   (which counter, which value) on hover and on a line under it (ITEMS-46).
@@ -367,7 +375,7 @@
 - **ITEMS-93** An item's card has a labelled **Dropped by** line, after Where and before Needs, naming
   the enemies that drop it, from the enemy notes built on the player's PC: the actors with a `name`
   whose drops hold that item's id (QUEST-100), in the file's order, each name once, at most four and
-  then "and N more", N counting only those that may be named. Below the Everything spoiler level only
+  then "+N more", N counting only those that may be named. Below the Everything spoiler level only
   an actor the game says was met is named (the rule of the Ref list, QUEST-10); the unmet are neither
   named nor counted. With none left to name, the line is the entry's `droppedBy` sentence (QUEST-101),
   and with no sentence there is no line. _(#766, the maintainer's design: the names are on the
@@ -378,3 +386,17 @@
 - **ITEMS-95** A notes file that can't be read, or isn't built yet, is the entry's `droppedBy` sentence
   too, never "nothing drops it". The line and the names in it go nowhere but the screen: the chat
   prompt holds none of it. _(#766)_
+- **ITEMS-96** The Dropped by line reads as a tidy wrapped list at any width from 320 px, with no
+  commas: each name is a chip drawn as the Needs chips on the same card are (the `guide-need` look,
+  the same height), a button where it opens its enemy, with the 44 px touch area invisible around
+  it (THEME-05); "+N more" is plain text after them; the chips wrap with 10 px between rows and never
+  overlap one another; their invisible touch areas may reach a neighbour's, as the Needs line's do, but a tap
+  on a chip's middle or its drawn edges is always that chip; nothing overflows sideways. _(#766 tidy, the lead's
+  pick; this also changed ITEMS-93's "and N more" to "+N more"; tools/ui-check-dropped-by.mjs)_
+- **ITEMS-97** A name in the Dropped by line opens its enemy whatever area the player stands in: the
+  ask holds the explicit "All" chip, so a filter that starts on the player's own area (QUEST-23)
+  does not hide an enemy of another area behind "No enemies match". _(#780)_
+- **ITEMS-98** With the Dropped by line last of an entry's facts and something after them (a place's
+  divider, what it is for, notes), at least 10 px lie between the line and what follows it; a facts
+  list that ends in Needs, or with nothing after it, gets no extra room. _(#780;
+  tools/ui-check-dropped-by.mjs)_
