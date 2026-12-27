@@ -73,7 +73,10 @@ describe('ObjectiveRow', () => {
             />,
         );
         expect(r.container.querySelector('.number-square')?.textContent).toBe(number);
-        expect(r.container.querySelector('.goal-item-main')?.textContent).toBe(words);
+        expect(r.container.querySelector('.goal-item-main > span')?.textContent).toBe(words);
+        /* heard, with what is hidden from a screen reader gone: the whole label, its number once */
+        for (const hidden of r.container.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+        expect(r.spoken()).toBe(`${label}${canPinBase ? 'On Map' : 'Ask Guide'}`);
     });
 
     it("MISSIONS-28: shows an objective's detail under its label, and nothing without one", () => {

@@ -173,7 +173,11 @@ function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[]
     const pinMarks = pins.flatMap(pin => {
         const marker = pin.firstElementChild;
         if (!marker || !isShown(marker)) return [];
-        return [pin.classList.contains(NEXT_PIN_CLASS) ? nextRingBox(boxOf(pin)) : boxOf(marker)];
+        const mark = pin.classList.contains(NEXT_PIN_CLASS)
+            ? nextRingBox(boxOf(pin))
+            : boxOf(marker);
+        /* a way out's number is on its door's corner, past the door's own box (MAP-516) */
+        return [mark, ...[...marker.querySelectorAll('.number-square')].map(boxOf)];
     });
     const others = [
         ...viewport.querySelectorAll('.partner-mark'),

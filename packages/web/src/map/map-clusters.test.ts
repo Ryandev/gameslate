@@ -103,7 +103,22 @@ describe('spreadApart', () => {
         expect(knot).toHaveLength(3);
         for (const [i, a] of knot.entries())
             for (const b of knot.slice(i + 1))
-                expect(Math.hypot(a.u - b.u, a.v - b.v)).toBeGreaterThan(9.5);
+                expect(Math.max(Math.abs(a.u - b.u), Math.abs(a.v - b.v))).toBeGreaterThan(9.5);
+    });
+
+    it('MAP-514: parts a diagonal pair until their corners are clear', () => {
+        const moved = spreadApart([at('a', 0, 0), at('b', 7, 8)], 10);
+        const [a, b] = [moved.get('a'), moved.get('b')];
+        expect(Math.max((b?.u ?? 0) - (a?.u ?? 0), (b?.v ?? 0) - (a?.v ?? 0))).toBeCloseTo(10);
+        expect(a?.u).toBeCloseTo(-0.875);
+        expect(a?.v).toBeCloseTo(-1);
+    });
+
+    it('MAP-514: moves only the other one beside a fixed point, and neither of two fixed', () => {
+        const a = { ...at('a', 10, 10), fixed: true };
+        expect([...spreadApart([a, at('b', 10, 14)], 10)]).toEqual([['b', { u: 10, v: 20 }]]);
+        expect([...spreadApart([at('b', 10, 14), a], 10)]).toEqual([['b', { u: 10, v: 20 }]]);
+        expect(spreadApart([a, { ...at('b', 10, 14), fixed: true }], 10).size).toBe(0);
     });
 
     it('MAP-514: moves nothing that is far enough apart', () => {

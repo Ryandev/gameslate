@@ -4,7 +4,8 @@
  * in the real built CSS: the real map pin and the real Missions row, mounted in a browser with the
  * app's own colours and again with a pale theme's. The two squares match in number, size, corners
  * and colours, and the number reads on the gold; the found tick leaves the number uncovered. A way
- * out keeps its door, the square on its corner off the door and the tick (MAP-516).
+ * out keeps its door, the square on its corner off the door and the tick (MAP-516), where the
+ * spread of numbers expects it (MAP-514). A two-digit number fits its square, on all three.
  * Run `yarn build:web` first, then `node tools/ui-check-number-squares.mjs`; --append-css FILE adds
  * rules after the built ones (to prove the check fails on a breakage).
  */
@@ -33,12 +34,14 @@ const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { MapPinButton, pinNumber } from './packages/web/src/map/MapPins.tsx';
+import { CORNER_NUMBER_PX } from './packages/web/src/map/numbered-pins.ts';
 import { ObjectiveRow } from './packages/web/src/panels/MissionsPanel.tsx';
 const noop = () => undefined;
-const obj = { id: 'o', label: 'Secret 3 of 4', completedByFlags: ['f'] };
+window.CORNER_NUMBER_PX = CORNER_NUMBER_PX;
 const lm = { id: 's', label: 'Secret', world: [0, 0, 0], kind: 'poi', requiresObjective: 'o' };
 let root = null;
-window.mountSquares = found => {
+window.mountSquares = (found, number = '3') => {
+    const obj = { id: 'o', label: 'Secret ' + number + ' of 12', completedByFlags: ['f'] };
     const host = document.getElementById('host');
     root?.unmount();
     root = createRoot(host);
@@ -51,7 +54,7 @@ window.mountSquares = found => {
                 done={{ done: found, auto: found, manual: false }} onOpen={noop}
                 glyph={{ glyph: 'secret', role: 'secret' }} />
             <MapPinButton lm={lm} label="5. Get away" kind="exit" left="20%" top="50%"
-                objective={{ number: '5', tag: 'Exit: Get away', row: 'Get away' }} tokenUrl={null}
+                objective={{ number: number === '3' ? '5' : number, tag: 'Exit: Get away', row: 'Get away' }} tokenUrl={null}
                 isSpotlighted={false} doneWord="Opened" onOpen={noop}
                 done={{ done: found, auto: found, manual: false }}
                 glyph={{ glyph: 'exit', role: 'place' }} />
@@ -96,6 +99,7 @@ function measure() {
                 gold: s.backgroundColor,
                 ink: s.color,
                 edge: s.borderColor,
+                edgeWidth: s.borderTopWidth,
                 font: `${s.fontSize} ${s.fontWeight}`,
             },
         };
@@ -125,10 +129,32 @@ function measure() {
         door && {
             onDoor: over(corner, door) / (door.width * door.height),
             onTick: exitTick ? over(corner, exitTick) : 0,
+            /* the number's centre from the pin's, which is where the spread puts it */
+            offsets: ['left', 'top'].map((side, i) => {
+                const size = i === 0 ? 'width' : 'height';
+                const pinBox = document.querySelector('.kind-exit').getBoundingClientRect();
+                return pinBox[side] + pinBox[size] / 2 - corner[side] - corner[size] / 2;
+            }),
+            expected: window.CORNER_NUMBER_PX,
             looks: window.getComputedStyle(document.querySelector('.kind-exit .number-square'))
                 .backgroundColor,
         };
     return { pin: look(pin), row: look(row), covered, exit };
+}
+
+/* in the page: how far each square's number is from its edge's inside, the nearer side */
+function numberRoom() {
+    return [...document.querySelectorAll('.number-square')].map(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el.firstChild);
+        const n = range.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const edge = parseFloat(window.getComputedStyle(el).borderLeftWidth);
+        return {
+            number: el.firstChild.textContent,
+            room: Math.min(n.left - box.left, box.right - n.right) - edge,
+        };
+    });
 }
 
 const channels = rgb => (rgb.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
@@ -192,6 +218,15 @@ async function main() {
             fail(found.exit?.onTick === 0, `${theme}: the square lies on the exit's tick`);
             fail(found.exit?.looks === open.pin?.look.gold, `${theme}: the exit's gold differs`);
             fail(found.covered === 0, `${theme}: the tick covers ${found.covered} px² of the 3`);
+            fail(
+                found.exit?.offsets.every(o => Math.abs(o - found.exit.expected) < 1),
+                `${theme}: the exit's number is ${found.exit?.offsets} px off its pin's centre, not ${found.exit?.expected}`,
+            );
+            await page.evaluate(() => window.mountSquares(false, '10'));
+            const rooms = await page.evaluate(numberRoom);
+            fail(rooms.length === 3, `${theme}: ${rooms.length} squares with a 10, not 3`);
+            for (const r of rooms)
+                fail(r.number === '10' && r.room >= 0, `${theme}: a ${r.number} has ${r.room} px`);
             await page.close();
         }
     } finally {

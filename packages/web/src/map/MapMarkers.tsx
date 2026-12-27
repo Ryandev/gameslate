@@ -21,7 +21,8 @@ import { actorNotesKey } from '../notes/actorNotes.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { foughtBossPins } from './bossPins.js';
-import { clearOfPins, clusterPins, spreadApart, type PlacedCluster } from './map-clusters.js';
+import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
+import { spreadNumbered, type NumberedSpread } from './numbered-pins.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
 import { PartnerPins } from '../MapPartners.js';
 import type { PartnerOnMap } from '../partners.js';
@@ -156,22 +157,9 @@ const PRIORITY_KINDS = new Set(['entry', 'exit', 'objective']);
 /* A bubble's centre keeps this share of the group radius (40 px) from a kept pin: 30 px, its
  * own radius (13 px) and a token's with padding (17 px). */
 const BUBBLE_CLEARANCE_OF_RADIUS = 0.75;
-/* Two numbered squares' centres keep this share of it: 24 px, a square and its edge (MAP-514). */
-const SQUARE_CLEARANCE_OF_RADIUS = 0.6;
 
-/** Where the numbered pins are drawn at overview zoom, so that each one's number shows (MAP-514). */
-function spreadNumbered(
-    singles: readonly MapLandmark[],
-    p: Pick<Parameters<typeof MapMarkers>[0], 'view' | 'art' | 'grouping'>,
-): ReadonlyMap<string, { u: number; v: number }> {
-    if (!p.grouping) return new Map();
-    /* a "?" pin names no objective (unseenPin), so it has no number and stays where it is */
-    const numbered = singles.filter(lm => pinNumber(lm, p.art.activeObjectives));
-    return spreadApart(
-        numbered.map(lm => ({ id: lm.id, ...pointOf(lm, p.view) })),
-        p.grouping.radius * SQUARE_CLEARANCE_OF_RADIUS,
-    );
-}
+/* zoomed in, every pin is on its own point */
+const NO_SPREAD: NumberedSpread = { drawnAt: new Map(), numbers: [] };
 
 /** Grouping pins at overview zoom: the radius in viewBox units, and what a tap on a group does. */
 export interface PinGrouping {
@@ -191,6 +179,7 @@ export function layoutLandmarks({
     grouping,
     nextId,
     nextGoal,
+    art,
 }: {
     landmarks: readonly MapLandmark[];
     view: MapView3D;
@@ -201,7 +190,14 @@ export function layoutLandmarks({
     nextId?: string;
     /** a pin that stands for the goal NEXT names is never in a group either (MAP-442) */
     nextGoal?: NextGoal | null;
-}): { singles: MapLandmark[]; clusters: PlacedCluster[] } {
+    /** whose numbers the pins carry (MAP-512) */
+    art: Pick<LocalPinArt, 'activeObjectives'>;
+}): {
+    singles: MapLandmark[];
+    clusters: PlacedCluster[];
+    /** where a numbered pin is drawn off its own point (MAP-514) */
+    drawnAt: NumberedSpread['drawnAt'];
+} {
     const isPriority = (lm: MapLandmark) => {
         const kind = effectiveLandmarkKind(lm);
         const glyph = glyphFor(lm, kind, categories)?.glyph;
@@ -216,17 +212,23 @@ export function layoutLandmarks({
         const p = pointOf(lm, view);
         return { lm, id: lm.id, u: p.u, v: p.v, keep: isPriority(lm) };
     });
-    const clusters = grouping
-        ? clearOfPins(
-              clusterPins(points, grouping.radius),
-              points.filter(p => p.keep),
-              grouping.radius * BUBBLE_CLEARANCE_OF_RADIUS,
-          )
-        : [];
-    const grouped = new Set(clusters.flatMap(c => c.ids));
+    const groups = grouping ? clusterPins(points, grouping.radius) : [];
+    const grouped = new Set(groups.flatMap(c => c.ids));
     const shown = points.filter(p => !grouped.has(p.id));
+    /* the spotlight and a route end at the true point, so a pin they mark stays on it */
+    const { drawnAt, numbers } = grouping
+        ? spreadNumbered(
+              shown.map(p => ({ ...p, fixed: isSpotlit(p.lm) })),
+              art.activeObjectives,
+              grouping.radius,
+          )
+        : NO_SPREAD;
+    const kept = shown.filter(p => p.keep).map(p => drawnAt.get(p.id) ?? p);
+    const clusters = grouping
+        ? clearOfPins(groups, [...kept, ...numbers], grouping.radius * BUBBLE_CLEARANCE_OF_RADIUS)
+        : [];
     const singles = [...shown.filter(p => !p.keep), ...shown.filter(p => p.keep)].map(p => p.lm);
-    return { singles, clusters };
+    return { singles, clusters, drawnAt };
 }
 
 /** A group of nearby pins at overview zoom: its count; a tap zooms in on its members' centroid. */
@@ -313,13 +315,15 @@ function LandmarkPins(
         | 'unseen'
         | 'nextPinId'
         | 'nextGoal'
-        | 'grouping'
-    > & { singles: readonly MapLandmark[]; fought: ReadonlyMap<string, readonly string[]> },
+    > & {
+        singles: readonly MapLandmark[];
+        fought: ReadonlyMap<string, readonly string[]>;
+        drawnAt: NumberedSpread['drawnAt'];
+    },
 ) {
     /* a "?" pin is marked "Next" alone: its name is the level's to keep (MAP-392) */
     const nextOf = (lm: MapLandmark): NextPin | undefined =>
         !isNextPin(lm, props) ? undefined : props.unseen.has(lm.id) ? 'unnamed' : 'named';
-    const drawnAt = spreadNumbered(props.singles, props);
     return props.singles.map(lm => (
         <LandmarkPin
             key={lm.id}
@@ -334,7 +338,7 @@ function LandmarkPins(
             onOpen={props.onOpen}
             fought={props.fought.get(lm.id)}
             unseen={props.unseen.has(lm.id)}
-            drawnAt={drawnAt.get(lm.id)}
+            drawnAt={props.drawnAt.get(lm.id)}
         />
     ));
 }
@@ -372,7 +376,7 @@ export function MapMarkers(props: {
     nextActorId?: string;
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
-    const { singles, clusters } = layoutLandmarks({ ...props, nextId: props.nextPinId, view });
+    const { singles, clusters, drawnAt } = layoutLandmarks({ ...props, nextId: props.nextPinId });
     const fought = foughtBossPins(singles, props.enemies, view);
     const token = (id: string, kind: string, label: string, notes?: string) =>
         pinTokenUrl(art, { id, kind, label, notes });
@@ -400,6 +404,7 @@ export function MapMarkers(props: {
             <LandmarkPins
                 {...props}
                 singles={singles}
+                drawnAt={drawnAt}
                 view={view}
                 art={art}
                 fought={fought}

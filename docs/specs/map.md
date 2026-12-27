@@ -1500,17 +1500,19 @@ in a square gold background?"
   give none. A row whose objective has no pin on this map has no square, and keeps its label. A
   pin or a row without a number looks as it did.
 - **MAP-513** The pin's square and the row's match: the same number, a square with rounded corners
-  (never the round of a pin group's count), the same size and the same gold, whatever the theme's
+  (never the round of a pin group's count), the same size, edge and gold, whatever the theme's
   own colours, the number at least 4.5:1 on it.
 - **MAP-514** While the Map groups pins (zoomed out), two numbered squares that would lie on each
-  other are drawn just far enough apart for both numbers to show; zoomed in, and with grouping
-  off, each is on its own spot.
+  other are drawn just far enough apart for both numbers to show, a way out's by the number on its
+  door's corner, and a group's count keeps clear of where they are drawn. A pin the spotlight or a
+  route marks stays on its own spot, where the line ends, and only the other one moves. Zoomed in,
+  and with grouping off, each is on its own spot.
 - **MAP-515** The words beside a square don't repeat what it says: the tag reads "Secret 3" or
   "Locate the hangar", the row "Secret 3 of 4" or "Locate the hangar". A screen reader hears the
   whole label and the state: "Secret 3 of 4, not found", "Secret 2 of 4, found", and "done" or
   "not done" where the pack has no word of its own.
 - **MAP-516** A way out still reads as one: its pin keeps its door, with the square, smaller, on
-  the door's corner and clear of the found tick, and its tag and its name for a screen reader start with "Exit: " unless its words already say "exit".
+  the door's corner, clear of the found tick and of every label, and its tag and its name for a screen reader start with "Exit: " unless its words already say "exit".
 - **MAP-517** A numbered pin is found, Next, open or shown from Missions in the looks every pin
   has: dimmed with the green tick, Next's round ring, the open pin's white line. The tick
   leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.

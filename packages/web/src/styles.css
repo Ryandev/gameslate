@@ -1968,7 +1968,7 @@ select {
     box-sizing: border-box;
     width: 22px;
     height: 22px;
-    border: 1.5px solid #1a1712;
+    border: 2px solid #1a1712;
     border-radius: 5px;
     background: #dcae45;
     color: #1a1712;
@@ -1986,6 +1986,7 @@ select {
     top: -9px;
     width: 16px;
     height: 16px;
+    border-width: 1.5px;
     border-radius: 4px;
     font-size: 11px;
 }

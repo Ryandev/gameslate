@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
+import {
+    guardNotNull,
+    type GameState,
+    type MapLandmark,
+    type PinCategory,
+    type PinRule,
+} from '@gameslate/sdk';
 import { layoutLandmarks, localPinArt, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
 import { projectWorldToMap3D } from './map-projection.js';
 
@@ -130,6 +136,7 @@ describe('layoutLandmarks (#12)', () => {
             view,
             categories,
             isSpotlit: lm => lm.id === spotlit,
+            art: { activeObjectives: [] },
             grouping,
         });
 
@@ -161,6 +168,7 @@ describe('layoutLandmarks (#12)', () => {
                 view,
                 categories,
                 isSpotlit: () => false,
+                art: { activeObjectives: [] },
                 grouping,
                 nextId: 'ammo2',
             });
@@ -182,6 +190,7 @@ describe('layoutLandmarks (#12)', () => {
                 view,
                 categories,
                 isSpotlit: () => false,
+                art: { activeObjectives: [] },
                 grouping,
                 nextGoal,
             });
@@ -197,5 +206,69 @@ describe('layoutLandmarks (#12)', () => {
         const { singles, clusters } = layout(null);
         expect(clusters).toEqual([]);
         expect(singles.map(p => p.id)).toEqual(['ammo1', 'ammo2', 'ammo3', 'far', 'key']);
+    });
+
+    describe('MAP-514: numbered pins', () => {
+        const radius = 40; /* one viewBox unit is one pixel */
+        /* x across, z down */
+        const flat = {
+            ...view,
+            layer: { ...layer, affine: [1, 0, 0, 0, 1, 0] as typeof layer.affine },
+        };
+        const objectives = [1, 2].map(n => ({ id: `o${n}`, label: `Secret ${n} of 2` }));
+        const spot = (id: string, x: number, z: number, extra: Partial<MapLandmark> = {}) =>
+            at(id, x, { world: [x, 0, z], ...extra });
+        const one = (x: number, z: number, extra: Partial<MapLandmark> = {}) =>
+            spot('one', x, z, { kind: 'objective', requiresObjective: 'o1', ...extra });
+        const lay = (landmarks: MapLandmark[], spotlit = '') =>
+            layoutLandmarks({
+                landmarks,
+                view: flat,
+                categories,
+                isSpotlit: lm => lm.id === spotlit,
+                grouping: { radius },
+                art: { activeObjectives: objectives },
+            });
+        const two = spot('two', 200, 200, { kind: 'exit', requiresObjective: 'o2' });
+
+        it('parts a square from the number on a door, not from the door', () => {
+            /* over the door's number, though 14 px from the door's centre */
+            const near = lay([one(190, 190), two]).drawnAt;
+            const a = near.get('one');
+            const b = near.get('two');
+            guardNotNull(a, 'the square stayed');
+            guardNotNull(b, 'the door stayed');
+            expect(Math.max(Math.abs(a.u - (b.u - 10)), Math.abs(a.v - (b.v - 10)))).toBeCloseTo(
+                24,
+            );
+            /* on the door's far side, its number is a square's width away already */
+            expect(lay([one(215, 208), two]).drawnAt.size).toBe(0);
+        });
+
+        it('leaves a pin the spotlight or a route marks on its own point', () => {
+            expect([...lay([one(190, 190), two], 'two').drawnAt.keys()]).toEqual(['one']);
+            expect([...lay([one(190, 190), two], 'one').drawnAt.keys()]).toEqual(['two']);
+        });
+
+        /* a way out moved by a spotlit square, and a group near its door or near its number */
+        it.each([
+            ['door', 180, 240, 204, { u: 214, v: 200 }],
+            ['number', 200, 150, 182, { u: 176, v: 190 }],
+        ])(
+            "draws a group's bubble clear of where the %s is drawn",
+            (_what, squareX, groupX, groupZ, drawn) => {
+                const ammo = [0, 1, 2].map(i =>
+                    spot(`a${i}`, groupX, groupZ, { category: 'ammo' }),
+                );
+                const { clusters, drawnAt } = lay([one(squareX, 190), two, ...ammo], 'one');
+                expect(drawnAt.has('two')).toBe(true);
+                const [bubble] = clusters;
+                guardNotNull(bubble, 'no group');
+                const from = (p: { u: number; v: number }) =>
+                    Math.hypot(p.u - drawn.u, p.v - drawn.v);
+                expect(from(bubble)).toBeLessThan(30);
+                expect(from(bubble.drawn)).toBeGreaterThanOrEqual(30 - 1e-9);
+            },
+        );
     });
 });

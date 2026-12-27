@@ -139,7 +139,9 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
         <div className={`goal-item ${view.status === 'complete' ? 'is-done' : ''}`}>
             {numbered && <NumberSquare number={numbered.number} />}
             <div className="goal-item-main">
-                <span>{numbered?.row ?? obj.label}</span>
+                {/* the square is a picture, so its number is said with the words (MAP-515) */}
+                <span aria-hidden={numbered && 'true'}>{numbered?.row ?? obj.label}</span>
+                {numbered && <span className="visually-hidden">{obj.label}</span>}
                 {prog && view.status !== 'complete' && (
                     <span className="goal-prog-pill">
                         {prog.current}/{prog.target} · {view.remaining} left
