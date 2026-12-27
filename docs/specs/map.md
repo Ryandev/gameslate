@@ -1452,6 +1452,18 @@ The web half.
   first place opened from Missions has (MAP-311): opening another place from it keeps that.
   In a real browser, tapping an exit shows the other place's map and its way back is lit
   (`tools/ui-check-whole-map.mjs`).
+- **MAP-553** (#832) A place shared by several doors (a shop, a fairy fountain, a grotto) has an exit
+  the game itself only knows by where the player came in. A plugin marks it `backTo: 'came-from'`
+  and names no place. On a place opened by tapping an exit (MAP-518), a tap on such an exit opens
+  the place just left, with no card, under the rules of MAP-518 (drawn by name, openable, has a
+  map). Each entry has its own: entered from A, it leads to A; later entered from C, to C.
+- **MAP-554** On arrival such an exit lights for 1.5 s as an exit that names the place does (MAP-519).
+- **MAP-555** On a place reached any other way (following the player, the Whole map, the place
+  list), such an exit opens its card as before: the Map does not guess where the player came from.
+- **MAP-556** An exit that names no place for another reason (a hole to a grotto, "turns you back")
+  is untouched, and the core never reads an exit's label: only the `backTo` field says it.
+- **MAP-557** Each of MAP-553 to MAP-556 has a test that fails without the change
+  (`packages/web/src/map/MapExitBack.test.tsx`, `exitTap.test.ts`).
 
 ### Tapping between floors crossfades them in place (#597)
 
@@ -1675,3 +1687,37 @@ map, MAP-518), never from a game's name.
   the picture's own across-and-up difference between the player and the next turn, 0 up and
   clockwise, with no division by the floor's width or height. _(#829, the lead's look at the
   real maps: 24 degrees off in Arni Village; an old fault on every non-square floor)_
+- **MAP-564** While the Map is zoomed, the ground is never blank. The picture of the ground (Render,
+  Hybrid, a floor drawn from a render with cells hidden, the raw picture) has the same picture
+  beneath it, the stand-in, painted all the time at one fixed layout size (twice the whole map,
+  MAP-569) and stretched by CSS to the live zoom: soft, but there when a phone's browser throws the
+  drawn picture away to draw it again at the new size (#841, the maintainer, 2026-12-27: "why not
+  just zoom in the pixelated data until its loaded in at higher resolution"). It is seen by
+  opacity (near 0 when settled so no soft edge shows round the real picture, 1 while a zoom is
+  under way), never by display or visibility, so a pinch changes only its transform and the browser
+  has laid it out and painted it already, as a new floor or picture is shown. Its layout size is
+  the same before, during and after a pinch. A floor drawn from its mesh has none: its canvas keeps
+  its own drawing.
+- **MAP-565** The stand-in is seen from the first frame the zoom changes and stays through the whole
+  pinch, and for as long after as the sharp picture takes to be drawn: it goes only when the ground
+  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom. A sharp
+  picture for a zoom the pinch has left changes nothing. Panning alone changes no size and shows
+  none.
+- **MAP-566** The sharp picture takes the stand-in's place with no flash or jump: it is the same
+  place and size, over it, and the stand-in is seen no more from under it. The stand-in follows the
+  camera's zoom, not the last sharp one, so there is nothing to catch up.
+- **MAP-567** The stand-in is the same picture cut the same way as the real one: a room the spoiler
+  level hides (a cell not shown, MAP-19, MAP-27) is hidden in it too, at every level, and fog is
+  drawn in it as in the picture. It never shows what the picture does not.
+- **MAP-568** Lines, pins, names and the player stay sharp and on their places throughout: they are
+  not in the stand-in, they are laid out at the real size each frame as before. The stand-in holds
+  the ground and nothing else, and takes no taps: for a floor hiding rooms it is the cut picture
+  alone, with no fog or shapes drawn a second time. The ground with its stand-in is one stacking
+  context, so the picture stays under the Hybrid lines, the heights and the trail drawn after it.
+- **MAP-569** The stand-in costs memory only for one more layer of the ground at one fixed size: it
+  is the same address, so the browser fetches and decodes the picture once and both show that one
+  bitmap, and `will-change: transform` keeps it from being drawn again at every size. Its layer is
+  twice the whole map (about 1.3 million device pixels for the whole map on a 390 px phone at 3x,
+  four times that at 2x), or the whole map where twice would pass a budget of 25 million device
+  pixels (about 100 MB drawn, `STAND_IN_MAX_LAYER_PIXELS`), and there is none where even the whole
+  map passes it. It changes with the map's size or the screen's, never in a pinch. _(#841)_

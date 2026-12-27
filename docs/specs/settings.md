@@ -14,6 +14,22 @@
   _(the maintainer, 2026-12-09)_
 - **SETTINGS-07** "Keep the screen awake" is a switch in its own "This screen" section, whose
   card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
+- **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
+  saved device settings. After a reload it is as the player left it, with no visit to Settings.
+  Where the browser wants a tap first, the first tap anywhere takes the lock, and a tap while
+  it is refused tries again. _(#838, the maintainer, 2026-12-27)_
+- **SETTINGS-362** Each time the page comes back into view the lock is taken again, and when
+  the browser lets it go while the page is in view. The silent video used on plain http pages is
+  played again if it stopped. _(#838)_
+- **SETTINGS-363** The switch shows the player's choice. The card says "Awake" only
+  while a lock is held; when the choice is on and nothing is held, the card says "Tap to retry" and the row says "The browser
+  isn't letting this screen stay awake. Tap anywhere to try again." _(#838)_
+- **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
+  Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
+- **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
+  and taps take no lock. _(#838)_
+- **SETTINGS-366** A choice nobody can read (storage blocked, a saved value that isn't yes or
+  no) counts as not yet chosen. _(#838)_
 - **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
   closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
   steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,
@@ -38,7 +54,7 @@
   question and the reply at about four characters a token, and Settings says how many tokens
   were estimated that way. _(the maintainer, 2026-12-12: replaces the quota line of 2026-12-11;
   "optional limits" replaced the same day by SETTINGS-34; the estimate, review 2026-12-12)_
-- **SETTINGS-12** Chat AI starts with a dropdown, "Type of AI key": Anthropic API key; OpenAI API
+- **SETTINGS-12** Chat AI starts with a row per type under "Type of AI key" (SETTINGS-354), not a dropdown: Anthropic API key; OpenAI API
   key; Google Gemini; OpenRouter; LiteLLM (self-hosted); Ollama / LM Studio (local); Other
   OpenAI-compatible. _(the maintainer, 2026-12-12; Google Gemini added the same day)_
 - **SETTINGS-13** Each type shows only the fields it needs: a key (none for Ollama / LM Studio;
@@ -1652,3 +1668,30 @@ still reachable (the table in the commit that built this).
   and the word "Needs you" while that row is not dismissed.
 - **SETTINGS-350** On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
   the breadcrumbs are there and nothing has a `title`: `tools/ui-check-settings-needs-you.mjs`.
+
+## Settings: every choice shown, one tapped (#833)
+
+**Decided (the maintainer, 2026-12-27):** "the spoiler level selection, when we have an enum/radio
+form, lets use multiple choices with a single selection style, not a dropdown, we have lots of
+space, lets use it". It changes the 2026-12-16 "dropdown" decision for Settings (SPOILERS-01). The
+rule: one choice out of a short, fixed list shows every choice at once, one marked, each with its
+line of explanation where it has one. No dropdown (`docs/game-skins.md`, UI checklist). The Map's
+floors and places stay tabs, a dropdown only where they don't fit (the maintainer, 2026-12-25).
+
+- **SETTINGS-354** Settings → Spoilers "How much to show" and Settings → Chat AI "Type of AI key"
+  are rows, one per choice, drawn by ONE shared component (`ChoiceRows`) that the first-open
+  spoiler question uses too. On a Settings page the rows wear Settings' own look, not the pop-up's.
+- **SETTINGS-355** A tap anywhere on a row picks it at once, with no Save. Rows are at least 44 px
+  high, in one column, and neither clip nor scroll sideways at 360 px.
+- **SETTINGS-356** The rows are real radio buttons: the group is named (a fieldset and its legend),
+  the arrow keys move the choice, a screen reader hears the name and its line, and the choice is
+  marked by more than colour (a tick and a heavier name beside the outline).
+- **SETTINGS-357** Changing the type of AI key does what the dropdown did (`switchKind`: the new
+  type's address and model, the device's limits kept, the old type's key never carried over).
+  An arrow key picks every row it passes, so each type's own typed key is kept while Settings is
+  open: moving across rows and back finds the key still there. It is held in memory only, and
+  only the chosen type's settings are ever saved or sent.
+- **SETTINGS-358** SPOILERS-01, SETTINGS-12, CHAT-05 and the UI checklist say rows, not a dropdown;
+  the tests that expected a `<select>` expect the rows (a decided change, not a weakened test).
+- **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
+  The Map's pickers are outside it.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { MAX_ZOOM, MIN_ZOOM, PAN_MIN_ZOOM } from './mapZoomGestures.js';
 import type { Camera } from './useMapGestures.js';
+import { GroundStandIn, groundDrawn } from './groundStandIn.js';
 
 /*
  * The map camera: zoom and pan of the map viewport inside the stage, kept in refs and applied
@@ -91,6 +92,15 @@ export class MapCamera {
         private readonly setHud: Dispatch<SetStateAction<HudState>>,
     ) {}
 
+    /** the ground's stand-in while the sharp picture is drawn again at a new size (MAP-564) */
+    readonly standIn = new GroundStandIn({
+        sharp: () => groundDrawn(this.viewportElRef.current),
+        size: () => this.geomRef.current,
+        pixelRatio: () => window.devicePixelRatio || 1,
+        later: (run, ms) => window.setTimeout(run, ms),
+        cancel: handle => window.clearTimeout(Number(handle)),
+    });
+
     syncHudState = (): void => {
         const c = this.camRef.current;
         const zoomPct = Math.round(c.zoom * 100);
@@ -115,6 +125,7 @@ export class MapCamera {
         vp.style.height = `${(vpH * c.zoom).toFixed(1)}px`;
         vp.style.left = `${c.panX.toFixed(1)}px`;
         vp.style.top = `${c.panY.toFixed(1)}px`;
+        this.standIn.note(vp, c.zoom);
     };
 
     private setPan(zoom: number, panX: number, panY: number): void {
@@ -245,6 +256,12 @@ export function useMapCamera(opts: {
     camera.vbW = vbW;
     camera.vbH = vbH;
     camera.onResetAngles = opts.onResetAngles;
+
+    /* the stand-in's pending wait goes with the panel (MAP-564) */
+    useEffect(() => {
+        camera.standIn.start();
+        return () => camera.standIn.dispose();
+    }, [camera]);
 
     /* Re-measure on resize/rotation (again once the layout settles) and when the stage resizes. */
     useEffect(() => {

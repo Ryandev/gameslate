@@ -78,6 +78,8 @@ export const STORAGE_KEYS = {
     lastState: 'gameslate.lastState',
     completedPins: 'gameslate.completedPins',
     customPins: 'gameslate.customPins',
+    /* the player's yes or no to "Keep the screen awake"; absent until they choose (SETTINGS-361) */
+    stayAwake: 'gameslate.stayAwake',
 };
 
 /** The plugin version whose rebuild toast the player dismissed for this game (SHELL-55). */

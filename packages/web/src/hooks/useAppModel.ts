@@ -119,7 +119,7 @@ function useCore() {
         setActivePanel,
         actorLoad.notes !== null && pack?.catalogue.actorNotes?.reference !== undefined,
     );
-    const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
+    const { stayAwakeOn, stayAwakeHeld, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
     const registry = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
     const { manifest, hintGraph, localAssets, mapsProblem, status: registryStatus } = registry;
@@ -156,6 +156,7 @@ function useCore() {
         nav,
         setActivePanel,
         stayAwakeOn,
+        stayAwakeHeld,
         toggleStayAwake,
         manifest,
         hintGraph,
@@ -407,6 +408,7 @@ export function useAppModel() {
         nav: m.nav,
         setActivePanel: m.setActivePanel,
         stayAwakeOn: m.stayAwakeOn,
+        stayAwakeHeld: m.stayAwakeHeld,
         toggleStayAwake: m.toggleStayAwake,
         manifest: m.manifest,
         localAssets: m.localAssets,

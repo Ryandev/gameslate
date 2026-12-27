@@ -1,13 +1,14 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { SPOILER_LEVEL_LABELS, SPOILER_LEVELS, type SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@gameslate/sdk';
 import {
     gameToAskAbout,
     levelFor,
     withLevel,
     type SpoilerPrefs,
 } from '../spoilers/spoiler-prefs.js';
-import { SPOILER_LEVEL_HELP } from './SpoilerSection.js';
+import { ChoiceRows } from './ChoiceRows.js';
+import { SPOILER_LEVEL_OPTIONS } from './SpoilerSection.js';
 
 /*
  * The first time a game is opened here, a pop-up over the whole app asks how much to show
@@ -115,30 +116,13 @@ export function SpoilerFirstOpen(props: {
                     How much should GameSlate show of what you haven’t seen yet? You can change it
                     later in Settings.
                 </p>
-                <fieldset className="spoiler-levels" aria-labelledby={`${id}-question`}>
-                    {SPOILER_LEVELS.map(l => (
-                        <label
-                            key={l}
-                            className={
-                                l === level ? 'spoiler-level-row is-chosen' : 'spoiler-level-row'
-                            }
-                        >
-                            <input
-                                type="radio"
-                                name={`${id}-level`}
-                                value={l}
-                                checked={l === level}
-                                onChange={() => setLevel(l)}
-                            />
-                            <span className="spoiler-level-text">
-                                <span className="spoiler-level-name">
-                                    {SPOILER_LEVEL_LABELS[l]}
-                                </span>
-                                <span className="spoiler-level-desc">{SPOILER_LEVEL_HELP[l]}</span>
-                            </span>
-                        </label>
-                    ))}
-                </fieldset>
+                <ChoiceRows
+                    labelledBy={`${id}-question`}
+                    look="ask"
+                    options={SPOILER_LEVEL_OPTIONS}
+                    value={level}
+                    onChange={setLevel}
+                />
                 <button
                     type="button"
                     className="tool-btn active spoiler-continue"

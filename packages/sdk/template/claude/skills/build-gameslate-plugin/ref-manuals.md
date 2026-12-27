@@ -273,6 +273,21 @@ Read when you write a walkthrough, a Ref manual or hint text.
 
 ## Pitfalls seen in real plugins: Ref manuals and guides
 
+- **A step lists everything it can't be done without, and an errand it hides is a step of its own.** Test
+  it: walk the guide from a new game with only what earlier steps give, and fail on an item a step's
+  words name that is in neither its `needs`, an earlier step nor what it gives (a short table holds
+  the exceptions, each with why). What gets used up is in `needs` even when an earlier step gave it.
+  Why: Majora's Mask sent the maintainer to break ice "with bombs from West Clock Town" with only the
+  bow under Needs and no step to buy a Bomb Bag; the same test then found 20 more
+  (gameslate-shipofharkinian's `plugin/step-needs.test.ts`, 2026-12-27).
+- **For each step, ask who or what must already have happened for this person, door or fight to be
+  there, and name the step that says so.** No item check sees it. Read the actor's create check and
+  the room's story layers, or the part's script, and compare the step with the side quests, which
+  often know. If nothing earlier sends the player, add a step, ticked by that event or by anything
+  that can only come after it, and put the mark on what comes first. Why: The Wind Waker sent Link
+  to pirates who hadn't come and to a Tingle still in jail, and Demon's Souls marked a fight that
+  can't be won yet (2026-12-27).
+
 - **A Reference panel states rules, not tables.** "Game rules stated as text" (2026-12-06) covers
   a single rule the player reads: a cap, a cup's level limit, an unlock. A whole gameplay table
   restated as text (a type chart, a damage table) is still the table: leave it out until the
