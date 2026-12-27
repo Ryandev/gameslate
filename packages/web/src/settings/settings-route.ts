@@ -6,6 +6,7 @@ export const SETTINGS_PAGES = [
     'needs',
     'connection',
     'plugins',
+    'permissions',
     'share',
     'screen',
     'spoilers',
@@ -29,6 +30,7 @@ const isPageId = (v: string): v is SettingsPageId => SETTINGS_PAGES.some(id => i
 export function placeFromHash(hash: string): SettingsPlace {
     if (!hash.startsWith(PREFIX)) return null;
     if (pluginPlaceFromHash(hash) !== null) return 'plugins';
+    if (permissionGameFromHash(hash) !== null) return 'permissions';
     const id = hash.slice(PREFIX.length);
     return isPageId(id) ? id : null;
 }
@@ -53,10 +55,22 @@ export function pluginPlaceFromHash(hash: string): PluginPlace | null {
     return { id, credits: more === 'credits' };
 }
 
+export const PERMISSIONS_PREFIX = `${PREFIX}permissions/`;
+
+/** The game a Permissions address names (`#settings/permissions/<game id>`), or null. Like a
+ * plugin's id it is only ever compared with the PC's list (SETTINGS-392). */
+export function permissionGameFromHash(hash: string): string | null {
+    if (!hash.startsWith(PERMISSIONS_PREFIX)) return null;
+    const id = hash.slice(PERMISSIONS_PREFIX.length);
+    return PLUGIN_ID.test(id) && id !== '.' && id !== '..' ? id : null;
+}
+
 /** Whether an address is already the one `place` is shown at, so it is not rewritten: a
- * plugin's page is its own address under Plugins. */
+ * plugin's page is its own address under Plugins, a game's under Permissions. */
 export const isCanonicalHash = (hash: string, place: SettingsPlace): boolean =>
-    hash === hashOfPlace(place) || (place === 'plugins' && pluginPlaceFromHash(hash) !== null);
+    hash === hashOfPlace(place) ||
+    (place === 'plugins' && pluginPlaceFromHash(hash) !== null) ||
+    (place === 'permissions' && permissionGameFromHash(hash) !== null);
 
 /** The hash that opens `place`: `#settings` for the home list. */
 export const hashOfPlace = (place: SettingsPlace): string =>

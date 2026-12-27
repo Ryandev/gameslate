@@ -22,6 +22,10 @@ import {
 import { PluginsPage } from './PluginsPage.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import { pluginCrumbs } from '../settings/plugin-crumbs.js';
+import { permissionCrumbs } from '../settings/permission-crumbs.js';
+import { usePermissions } from '../hooks/usePermissions.js';
+import { usePermissionPlace } from '../hooks/usePermissionPlace.js';
+import { PermissionsPage } from './PermissionsPage.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -144,12 +148,23 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
-/* a plugin's own page adds its steps after "Plugins" (SETTINGS-313) */
+/* a plugin's own page adds its steps after "Plugins" (SETTINGS-313), a game's after "Permissions"
+ * (SETTINGS-392) */
 function laterCrumbs(
     place: SettingsPlace,
     plugin: ReturnType<typeof usePluginPlace>,
     data: Parameters<typeof pluginCrumbs>[1],
+    permissions: {
+        place: ReturnType<typeof usePermissionPlace>;
+        api: ReturnType<typeof usePermissions>;
+    },
 ): ReturnType<typeof pluginCrumbs> {
+    if (place === 'permissions')
+        return permissionCrumbs(
+            permissions.place.gameId,
+            permissions.api.data,
+            permissions.place.go,
+        );
     return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
 }
 
@@ -178,8 +193,18 @@ export function SettingsPage(props: SettingsPageProps) {
     const share = useShare();
     const updates = useUpdates();
     const needs = useSettingsNeeds(props, updates.data);
+    const permissionPlace = usePermissionPlace();
+    const permissions = usePermissions(place === 'permissions');
     const { rows, settled } = useSettingsRows(props, share, updates, {
         needs: <NeedsYouPage rows={needs.rows} onGo={go} onDismiss={needs.dismiss} />,
+        permissions: (
+            <PermissionsPage
+                api={permissions}
+                gameId={permissionPlace.gameId}
+                mayChange={mayChangeOf(props.pairing.view)}
+                onGo={permissionPlace.go}
+            />
+        ),
     });
     /* an address for a page that isn't there (Updates outside the tester's build) shows the list,
      * and the address says so, once the list is known */
@@ -211,7 +236,10 @@ export function SettingsPage(props: SettingsPageProps) {
                     steps={[
                         { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
                         { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
-                        ...laterCrumbs(place, plugin, props.plugins.data),
+                        ...laterCrumbs(place, plugin, props.plugins.data, {
+                            place: permissionPlace,
+                            api: permissions,
+                        }),
                     ]}
                 />
             )}
@@ -240,12 +268,13 @@ function useSettingsRows(
     props: SettingsPageProps,
     share: ReturnType<typeof useShare>,
     updates: ReturnType<typeof useUpdates>,
-    bodies: { needs: ReactNode },
+    bodies: { needs: ReactNode; permissions: ReactNode },
 ): { rows: ReadonlyMap<SettingsPageId, Row>; settled: boolean } {
     const disc = useDisc(props.connStatus === 'live');
     const mayChange = mayChangeOf(props.pairing.view);
     const made: Record<Exclude<SettingsPageId, 'updates'>, Row> = {
         needs: { title: 'Needs you', body: bodies.needs },
+        permissions: { title: 'Permissions', body: bodies.permissions },
         ...firstRows(props, share, disc, mayChange),
         ...lastRows(props),
     };

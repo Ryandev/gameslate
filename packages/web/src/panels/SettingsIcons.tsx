@@ -8,6 +8,7 @@ const PATHS: Record<SettingsPageId | 'phone' | 'chevron' | 'close', ReactNode> =
         <path d="M2 9a14 14 0 0 1 20 0M5 13a9 9 0 0 1 14 0M8.5 16.5a4 4 0 0 1 7 0M12 20h.01" />
     ),
     plugins: <path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10" />,
+    permissions: <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6zM9 12l2 2 4-4" />,
     share: <path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" />,
     screen: <path d="M3 5h18v11H3zM8 20h8M12 16v4" />,
     spoilers: (

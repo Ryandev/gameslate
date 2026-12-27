@@ -20,7 +20,7 @@ const PreviewResponseSchema = z.object({ preview: PluginPreviewSchema });
 
 /** Said after a change this page made, so every reader of the PC's plugins here reads again now
  * (a Not now on the pop-up is a button on the Map a moment later), not at its next poll. */
-const CHANGED = 'gameslate:plugins-changed';
+export const CHANGED = 'gameslate:plugins-changed';
 
 const JOB_POLL_MS = 1000;
 const IDLE_POLL_MS = 5000;

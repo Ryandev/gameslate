@@ -351,6 +351,7 @@ describe('SettingsPage', () => {
             'Chat AI',
             'Connection',
             'Plugins',
+            'Permissions',
             'Share with another device',
             'Updates',
             'How to read GameSlate',
@@ -379,6 +380,7 @@ describe('SettingsPage', () => {
             ['Chat AI', null],
             ['Connection', '● Connected'],
             ['Plugins', null],
+            ['Permissions', null],
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
             ['About', CORE_VERSION],
@@ -492,7 +494,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(9);
+            expect(heads(r)).toHaveLength(10);
         },
     );
 

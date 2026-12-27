@@ -1695,3 +1695,42 @@ floors and places stay tabs, a dropdown only where they don't fit (the maintaine
   the tests that expected a `<select>` expect the rows (a decided change, not a weakened test).
 - **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
   The Map's pickers are outside it.
+
+## Settings → Permissions: every game's state and switches (#546 part 4, the page)
+
+The web half of the Permissions section above, against `4-permissions.png`, on the routes the daemon
+already has (`GET /api/permissions`, `POST /api/permissions/read|live|folder|remove`; no new route).
+The page works out nothing: the status word and each switch come from the daemon's payload
+(SETTINGS-252). SETTINGS-390 to 409 are reserved for it. **Left for later, with the reason:** the
+mock-up's "Exact details" row, its program and file-type lines and its Downloads group need fields
+the payload doesn't carry (the plugin's plain names beside file names, a plugin-side change), and
+the Games page's link from "A game" to its permissions waits for that page to land.
+
+- **SETTINGS-390** Settings has a Permissions page at `#settings/permissions`, in the "Your PC" group of
+  the home list. It lists every game `GET /api/permissions` names,
+  one row each: the game's title, its plugin's name, and its status as a mark and a word.
+- **SETTINGS-391** The word is the payload's status (Allowed, Partly allowed, Blocked, Asks first) and
+  nothing else: the page repeats none of the status rules, so a payload whose switches disagree with
+  its status still shows the status it was sent, on the list and on the game's page alike.
+- **SETTINGS-392** A game has its own page at `#settings/permissions/<game id>`, with breadcrumbs
+  Settings, Permissions, the game's title (a step returns to the list). It shows "Let GameSlate read
+  this game", then under "While you play" "Follow the game live", then under "Files, to build maps"
+  one switch per folder the payload lists, each as a mark and a word (On, Off), never by colour alone.
+  An address naming no game the PC lists shows the list.
+- **SETTINGS-393** A folder switch that is shared names the other games on its row, in the game's
+  titles as text, before it is pressed (SETTINGS-291).
+- **SETTINGS-394** Pressing a switch posts the opposite to the matching route with the game's id (and
+  the folder for a folder) and shows what the PC answers, never what was asked: nothing changes
+  on the screen until the PC's list says so, and a refusal's reason is written on the page.
+- **SETTINGS-395** "Remove permissions" is a red-outlined button; it opens one popup that says what
+  goes (this game's answers, block, live switch and the files it agreed) and what stays (folder
+  blocks, the game's maps, notes, pins and progress) before it asks, and its confirm posts
+  `remove` for that game. Cancel posts nothing.
+- **SETTINGS-396** While the PC says a file can't be used (`problem`), the page says so in the PC's
+  words at the top, and no switch or Remove is usable (the games show the Blocked the PC sends).
+- **SETTINGS-397** A screen that may only look (PAIRING-17) shows the switches as they are, unusable,
+  and no Remove button.
+- **SETTINGS-398** The page reads the PC's list when it opens, after each change, and when another part
+  of Settings has changed the PC's plugins, so a status shown here and elsewhere agree.
+- SETTINGS-399 On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
+  and nothing has a `title`: the Thinkpad's pictures (`tools/ui-check-nav.mjs` lists the page).
