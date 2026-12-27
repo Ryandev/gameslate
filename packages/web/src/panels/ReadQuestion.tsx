@@ -4,6 +4,7 @@ import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import type { ConsentAnswer, ConsentPrompt } from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
 import { ConsentDialog } from './ConsentDialog.js';
+import { readQuestionKey } from './readQuestionRules.js';
 import { holdTab, inertAllBut } from './SpoilerFirstOpen.js';
 
 /*
@@ -14,10 +15,12 @@ import { holdTab, inertAllBut } from './SpoilerFirstOpen.js';
 export function ReadQuestion(props: {
     prompt: ConsentPrompt;
     onAnswer: (promptId: string, answer: ConsentAnswer) => Promise<void>;
+    /** put away for now, from the Close an answer that keeps failing offers */
+    onClose?: () => void;
 }) {
     const backdrop = useRef<HTMLDivElement>(null);
     const dialog = useRef<HTMLElement>(null);
-    const quiet = useQuietAfter(props.prompt.promptId);
+    const quiet = useQuietAfter(readQuestionKey(props.prompt));
     useLayoutEffect(() => {
         const node = backdrop.current;
         if (!node) return undefined;
@@ -42,6 +45,7 @@ export function ReadQuestion(props: {
                     onAnswer={props.onAnswer}
                     quiet={quiet}
                     popup
+                    {...(props.onClose ? { onClose: props.onClose } : {})}
                 />
             </section>
         </div>,

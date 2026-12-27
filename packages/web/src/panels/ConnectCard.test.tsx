@@ -283,6 +283,8 @@ describe('where the page shows it', () => {
                 mayChange
                 pairing={pairing}
                 hold={false}
+                readAway={null}
+                onReadAway={() => undefined}
             />
         );
     };
@@ -604,6 +606,8 @@ describe('the ask is spent (FIRSTRUN-04)', () => {
             mayChange
             pairing={PC}
             hold={false}
+            readAway={null}
+            onReadAway={() => undefined}
         />
     );
 

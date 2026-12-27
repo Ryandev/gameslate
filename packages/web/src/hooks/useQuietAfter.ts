@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
 /** How long after a question appears, or changes into another, a tap is not taken as an answer:
- * longer than a finger takes to land on what it saw a moment ago. The same 600 ms as the read
- * question's (SETTINGS-176, #748), kept here as that change is not on this branch. */
+ * longer than a finger takes to land on what it saw a moment ago. The same 600 ms for the read
+ * question (SETTINGS-176, FIRSTRUN-16) and the build question (FIRSTRUN-10). */
 export const QUIET_MS = 600;
 
 /** True from the first render, and again whenever `key` changes, until `QUIET_MS` have passed. */

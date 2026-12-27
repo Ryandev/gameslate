@@ -6,6 +6,7 @@ import { CardAskProvider } from '../panels/ConnectCard.js';
 import { questionData, questionPlugin } from '../testing/buildQuestion.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { consentState, pausedEntry, prompt } from '../testing/consent.js';
+import { readQuestionKey } from '../panels/readQuestionRules.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { render } from '../testing/render.js';
 import { ShellBanners } from './ShellBanners.js';
@@ -17,7 +18,12 @@ function shell(
     consent: ConsentState | null,
     unsupportedGame: string | null = null,
     over: Record<string, unknown> = {},
-    where: { stream?: 'streaming' | 'not-streaming'; mayChange?: boolean; hold?: boolean } = {},
+    where: {
+        stream?: 'streaming' | 'not-streaming';
+        mayChange?: boolean;
+        hold?: boolean;
+        readAway?: string;
+    } = {},
 ) {
     const openPlugin = vi.fn();
     const m = {
@@ -46,6 +52,8 @@ function shell(
                 mayChange={where.mayChange ?? true}
                 pairing={undefined}
                 hold={where.hold ?? false}
+                readAway={where.readAway ?? null}
+                onReadAway={vi.fn()}
             />,
         ),
     };
@@ -67,6 +75,20 @@ describe('the shell banners with the first-time read prompt', () => {
             "Read Majora's Mask?",
         );
         expect(r.text()).not.toContain('waits for your answer');
+    });
+
+    it('FIRSTRUN-16, 18: a question put away after a failing answer is the banner line and link again', () => {
+        const asking = prompt();
+        const { r } = shell(
+            consentState({ prompts: [asking] }),
+            null,
+            {},
+            {
+                readAway: readQuestionKey(asking),
+            },
+        );
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        expect(r.text()).toContain('waits for your answer');
     });
 
     it('FIRSTRUN-17, 18: where the pop-up waits (another page has the screen) the banner line and link stay', () => {
@@ -165,6 +187,8 @@ describe('the shell banners with the build question', () => {
                     mayChange={over.mayChange ?? true}
                     pairing={pc}
                     hold={over.hold ?? false}
+                    readAway={null}
+                    onReadAway={vi.fn()}
                 />
             </BuildAskedProvider>
         </CardAskProvider>
@@ -216,5 +240,20 @@ describe('the shell banners with the build question', () => {
         await settle();
         expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);
         expect(r.container.querySelector('[data-connect-card]')).toBeNull();
+    });
+
+    it('FIRSTRUN-16, 17: while the read question is unanswered the build question stays down; the read question returns when the pop-up that held it closes', async () => {
+        pcAnswering(false);
+        const consent = consentState({ prompts: [prompt()] });
+        const r = render(banners({ consent }));
+        await settle();
+        expect(asked()).toBeUndefined();
+        r.rerender(banners({ consent, hold: true }));
+        await settle();
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        r.rerender(banners({ consent }));
+        await settle();
+        const dialogs = [...document.body.querySelectorAll('[role="dialog"]')];
+        expect(dialogs.map(d => d.getAttribute('aria-label'))).toEqual(["Read Majora's Mask?"]);
     });
 });

@@ -251,8 +251,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   **Never**, each a finger's size (44 px) and reached by scrolling on a short screen; Allow is the
   main button. An answer is the same call as in Settings (SETTINGS-107's first answer wins, and
   the pop-up closes on every other screen). No answer is taken in the first 600 ms after it
-  appears or changes (SETTINGS-176). A refused answer says why in the pop-up and the question
-  stays.
+  appears or after anything it shows changes (the daemon keeps one id while a line, a warning or the
+  build changes, SETTINGS-176). A refused answer says why in the pop-up and the question stays,
+  with a **Close** that puts it away until what it shows changes: the banner's line and link are
+  then the way on (FIRSTRUN-18).
 - **FIRSTRUN-17** Never two at once, and the order is fixed: with a first-time read question and
   the build question both due, only the read question is up; the build question follows its Allow
   (FIRSTRUN-11), a moment after, alone. The read pop-up also waits while another pop-up has the

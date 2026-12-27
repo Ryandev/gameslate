@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consentState, pausedEntry, prompt } from '../testing/consent.js';
-import { readPopUpFor } from './readQuestionRules.js';
+import { readPopUpFor, readQuestionKey } from './readQuestionRules.js';
 
 /* which first-time read question is a pop-up now (FIRSTRUN-16 to 18) */
 
@@ -35,5 +35,16 @@ describe('which read question is the pop-up', () => {
             paused: [pausedEntry()],
         });
         expect(readPopUpFor({ consent: update, mayChange: true, hold: false })).toBeNull();
+    });
+
+    it('FIRSTRUN-16: one put away stays away while it is the same, and returns when what it shows changes', () => {
+        const p = prompt();
+        const asking = (q = p) => consentState({ prompts: [q] });
+        const away = readQuestionKey(p);
+        expect(readPopUpFor({ consent: asking(), mayChange: true, hold: false, away })).toBeNull();
+        const changed = prompt({ file: '~/elsewhere/game.elf' });
+        expect(
+            readPopUpFor({ consent: asking(changed), mayChange: true, hold: false, away })?.file,
+        ).toBe('~/elsewhere/game.elf');
     });
 });

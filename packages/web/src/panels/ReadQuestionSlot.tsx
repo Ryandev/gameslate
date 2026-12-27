@@ -1,20 +1,23 @@
 import { postConsentAnswer } from '../session/consent-answer.js';
-import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
-import { useTellAsked } from './BuildQuestionSlot.js';
+import type { ConsentAnswer, ConsentPrompt } from '../session/consent-messages.js';
 import { ReadQuestion } from './ReadQuestion.js';
-import { readPopUpFor } from './readQuestionRules.js';
+import { readQuestionKey } from './readQuestionRules.js';
 
-/** The read question where the shell shows it (FIRSTRUN-16 to 18): a pop-up for a screen that may
- * answer, first of the two, and told to what must not be beside it. */
+/** The read question where the shell shows it (FIRSTRUN-16 to 18): `prompt` is the one
+ * `readPopUpFor` chose, so the shell and this agree in the same render about whether it is up (the
+ * tray's Connect card and the .local toast read that, not a signal sent after the paint). */
 export function ReadQuestionSlot(props: {
-    consent: ConsentState | null;
-    mayChange: boolean;
-    hold: boolean;
+    prompt: ConsentPrompt | null;
+    onAway: (key: string) => void;
     onAnswer?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
 }) {
-    const prompt = readPopUpFor(props);
-    useTellAsked('read', prompt !== null);
-    return prompt === null ? null : (
-        <ReadQuestion prompt={prompt} onAnswer={props.onAnswer ?? postConsentAnswer} />
+    const { prompt } = props;
+    if (prompt === null) return null;
+    return (
+        <ReadQuestion
+            prompt={prompt}
+            onAnswer={props.onAnswer ?? postConsentAnswer}
+            onClose={() => props.onAway(readQuestionKey(prompt))}
+        />
     );
 }

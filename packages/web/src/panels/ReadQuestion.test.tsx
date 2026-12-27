@@ -74,4 +74,76 @@ describe('FIRSTRUN-16: the read question pop-up', () => {
         r.rerender(ui('b'));
         expect(button('Allow')?.disabled).toBe(true);
     });
+
+    it('FIRSTRUN-16: the same id with other things shown (a new line, a warning, another build) is a new question: quiet again', () => {
+        const ui = (over: Parameters<typeof prompt>[0]) => (
+            <ReadQuestion prompt={prompt(over)} onAnswer={() => Promise.resolve()} />
+        );
+        const r = start(ui({}));
+        pastQuiet();
+        expect(button('Allow')?.disabled).toBe(false);
+        r.rerender(ui({ build: { id: 'b2', name: '2.0.0', matchedBy: 'build-id' } }));
+        expect(button('Allow')?.disabled).toBe(true);
+        pastQuiet();
+        r.rerender(ui({ build: { id: 'b2', name: '2.0.0', matchedBy: 'build-id' }, file: '~/x' }));
+        expect(button('Allow')?.disabled).toBe(true);
+        pastQuiet();
+        r.rerender(
+            ui({
+                build: { id: 'b2', name: '2.0.0', matchedBy: 'build-id' },
+                file: '~/x',
+                warnings: [{ kind: 'found-running' }],
+            }),
+        );
+        expect(button('Allow')?.disabled).toBe(true);
+    });
+
+    it('FIRSTRUN-16: an answer that keeps failing can be put away with Close; no Close before a failure', async () => {
+        const away = vi.fn();
+        start(
+            <ReadQuestion
+                prompt={prompt()}
+                onAnswer={() => Promise.reject(new Error('PC not reachable'))}
+                onClose={away}
+            />,
+        );
+        pastQuiet();
+        expect(button('Close')).toBeUndefined();
+        await act(async () => {
+            button('Allow')?.click();
+            await Promise.resolve();
+        });
+        expect(dialog()?.textContent).toContain('PC not reachable');
+        act(() => button('Close')?.click());
+        expect(away).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('FIRSTRUN-16: the pop-up holds the focus and the page', () => {
+    it('FIRSTRUN-16: the focus moves into the dialog, and the rest of the page is inert until it goes', () => {
+        const page = document.createElement('main');
+        document.body.append(page);
+        const r = start(<ReadQuestion prompt={prompt()} onAnswer={() => Promise.resolve()} />);
+        expect(document.activeElement).toBe(dialog());
+        expect(page.hasAttribute('inert')).toBe(true);
+        r.unmount();
+        expect(page.hasAttribute('inert')).toBe(false);
+        page.remove();
+    });
+
+    it('FIRSTRUN-16: Tab goes round the dialog’s own buttons, from the last to the first and back', () => {
+        start(<ReadQuestion prompt={prompt()} onAnswer={() => Promise.resolve()} />);
+        pastQuiet();
+        const tab = (shiftKey: boolean) =>
+            act(() => {
+                dialog()?.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }),
+                );
+            });
+        button('Never')?.focus();
+        tab(false);
+        expect(document.activeElement).toBe(button('Allow'));
+        tab(true);
+        expect(document.activeElement).toBe(button('Never'));
+    });
 });

@@ -28,6 +28,8 @@ export function ShellBanners({
     pairing,
     recheck,
     hold,
+    readAway,
+    onReadAway,
 }: {
     m: AppModel;
     stream: StreamStatus;
@@ -40,8 +42,11 @@ export function ShellBanners({
     recheck?: () => void;
     /** another page or pop-up has the player's attention: the build question waits */
     hold: boolean;
+    /** the read question put away after a failing answer: the banner's line is then the way on */
+    readAway: string | null;
+    onReadAway: (key: string) => void;
 }) {
-    const readUp = readPopUpFor({ consent: m.live.consent, mayChange, hold });
+    const readUp = readPopUpFor({ consent: m.live.consent, mayChange, hold, away: readAway });
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
      * line under the bar says the sentence where Settings is in front instead */
@@ -59,6 +64,7 @@ export function ShellBanners({
             <ConnectBanner
                 pairing={pairing}
                 away={m.live.screensAway}
+                popUpUp={readUp !== null}
                 stream={stream}
                 {...(recheck ? { recheck } : {})}
             />
@@ -72,8 +78,7 @@ export function ShellBanners({
                 onOpenPlugin={m.shell.openPlugin}
                 inPopUp={readUp?.promptId ?? null}
             />
-            {/* FIRSTRUN-16 to 18: the read question, first of the two pop-ups */}
-            <ReadQuestionSlot consent={m.live.consent} mayChange={mayChange} hold={hold} />
+            <ReadQuestionSlot prompt={readUp} onAway={onReadAway} />
             {/* FIRSTRUN-10, 11: after the read question's Allow, never over it */}
             <BuildQuestionSlot
                 m={m}
