@@ -143,6 +143,15 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
+/* a plugin's own page adds its steps after "Plugins" (SETTINGS-313) */
+function laterCrumbs(
+    place: SettingsPlace,
+    plugin: ReturnType<typeof usePluginPlace>,
+    data: Parameters<typeof pluginCrumbs>[1],
+): ReturnType<typeof pluginCrumbs> {
+    return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
+}
+
 /** Settings, behind the bar's cog: a list of pages (connection, plugins, sharing, this screen,
  * spoilers, the AI, how to read the marks, About ...) and the page opened from it, each with
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
@@ -180,17 +189,16 @@ export function SettingsPage(props: SettingsPageProps) {
                     onClose={() => share.setShowQr(false)}
                 />
             )}
-            <SettingsBreadcrumbs
-                steps={[
-                    { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
-                    ...(place !== null && row
-                        ? [{ label: row.title, href: hashOfPlace(place), onGo: () => go(place) }]
-                        : []),
-                    ...(place === 'plugins'
-                        ? pluginCrumbs(plugin.place, props.plugins.data, plugin.go)
-                        : []),
-                ]}
-            />
+            {/* the home is titled once, by the shell's heading (SETTINGS-300): crumbs lead back to it */}
+            {place !== null && row && (
+                <SettingsBreadcrumbs
+                    steps={[
+                        { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
+                        { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
+                        ...laterCrumbs(place, plugin, props.plugins.data),
+                    ]}
+                />
+            )}
             {place !== null && row ? (
                 <section className="settings-card is-open" id={`settings-${place}`}>
                     <h2 className="settings-page-title">{row.title}</h2>
@@ -201,7 +209,11 @@ export function SettingsPage(props: SettingsPageProps) {
                     rows={rows}
                     playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                     devices={props.connStatus === 'live' ? props.connectedClients : 0}
-                    needs={needsOf(props.plugins.data?.plugins)}
+                    needs={
+                        mayChangeOf(props.pairing.view) === true
+                            ? needsOf(props.plugins.data?.plugins)
+                            : []
+                    }
                     onGo={go}
                 />
             )}

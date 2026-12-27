@@ -13,6 +13,7 @@ import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
 import { nextLiveActor } from '../map/nextMark.js';
+import { placeMarksOf } from '../map/placeMarks.js';
 import {
     categoryShownFor,
     hiddenByLiveActors,
@@ -21,6 +22,7 @@ import {
 } from '../map/pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
 import { partnersOnMap } from '../partners.js';
+import { isSharedFloor, ownFloors } from '../session/sharedLayers.js';
 import {
     pinAsNamed,
     pinAsShown,
@@ -80,6 +82,8 @@ function usePinsAsSeen(
         landmarks,
         /** what NEXT names for the goal pins, for the pins to be ringed (MAP-442) */
         nextGoal: scope.nextGoal,
+        /** the pins that open places: Next's, and the player's (MAP-502, MAP-504) */
+        placeMarks: placeMarksOf(scope),
         /** how the level views a pin that passed the filters: shown, masked ("?") or withheld */
         viewOf: spotlightView,
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
@@ -194,15 +198,14 @@ export function useVisiblePins(
     const spotTarget = p.spotlight?.target ?? null;
     const isSpotlighted = (lm: MapLandmark) => isSpotlit(lm, spotTarget, trail);
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
+    /* a shared floor takes no partner, and is not one of the place's own floors (MAP-509) */
+    const ownCount = ownFloors(p.mapConfig.layers).length;
     const partners = useMemo(
         () =>
-            partnersOnMap(
-                gameState?.partners,
-                p.locationId,
-                activeLayer,
-                p.mapConfig.layers.length,
-            ),
-        [gameState?.partners, p.locationId, activeLayer, p.mapConfig.layers.length],
+            isSharedFloor(activeLayer)
+                ? []
+                : partnersOnMap(gameState?.partners, p.locationId, activeLayer, ownCount),
+        [gameState?.partners, p.locationId, activeLayer, ownCount],
     );
     const { categoryShown, cellView } = usePinFilters(p, activeLayer);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */

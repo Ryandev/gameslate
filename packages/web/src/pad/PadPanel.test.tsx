@@ -370,7 +370,10 @@ describe('PADREF-10: a screen reader and the keyboard reach each button', () => 
         const rows = [...r.container.querySelectorAll('.pad-row')];
         expect(rows.map(x => x.getAttribute('data-label'))).toContain('Z');
         tap(r, '[data-label="Z"]');
-        expect(box(r)?.getAttribute('aria-live')).toBe('polite');
+        /* the polite region is its own, there before the box (PADREF-94) */
+        expect(r.container.querySelector('[aria-live="polite"]')?.textContent).toContain(
+            'what it does',
+        );
     });
 });
 
