@@ -6,7 +6,7 @@ import {
     type ReactNode,
     type RefObject,
 } from 'react';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel, UpdatesResponse } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
@@ -26,7 +26,8 @@ import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
 import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
 import { SettingsHome, type HomeRow } from './SettingsHome.js';
 import { CORE_VERSION } from '../connection/version.js';
-import { needsOf } from '../settings/settings-needs.js';
+import { useNeedsYou } from '../hooks/useNeedsYou.js';
+import { NeedsYouPage } from './NeedsYouPage.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
@@ -140,6 +141,17 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
+/* What waits on the player, as the home, the page and the cog's number all list it. Where the page
+ * may not change things "waiting on you" is untrue: nothing is listed (SETTINGS-204). */
+function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | null) {
+    const acts = mayChangeOf(props.pairing.view) === true;
+    return useNeedsYou({
+        plugins: acts ? props.plugins.data : null,
+        consent: acts ? props.consent : null,
+        updates: acts ? updates : null,
+    });
+}
+
 /** Settings, behind the bar's cog: a list of pages (connection, plugins, sharing, this screen,
  * spoilers, the AI, how to read the marks, About ...) and the page opened from it, each with
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
@@ -148,7 +160,11 @@ export function SettingsPage(props: SettingsPageProps) {
     useOnNewSeq(props.pluginFocus?.seq, () => go('plugins'));
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const share = useShare();
-    const { rows, settled } = useSettingsRows(props, share);
+    const updates = useUpdates();
+    const needs = useSettingsNeeds(props, updates.data);
+    const { rows, settled } = useSettingsRows(props, share, updates, {
+        needs: <NeedsYouPage rows={needs.rows} onGo={go} onDismiss={needs.dismiss} />,
+    });
     /* an address for a page that isn't there (Updates outside the tester's build) shows the list,
      * and the address says so, once the list is known */
     useEffect(() => {
@@ -192,11 +208,7 @@ export function SettingsPage(props: SettingsPageProps) {
                     rows={rows}
                     playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                     devices={props.connStatus === 'live' ? props.connectedClients : 0}
-                    needs={
-                        mayChangeOf(props.pairing.view) === true
-                            ? needsOf(props.plugins.data?.plugins)
-                            : []
-                    }
+                    needs={needs}
                     onGo={go}
                 />
             )}
@@ -210,11 +222,13 @@ export function SettingsPage(props: SettingsPageProps) {
 function useSettingsRows(
     props: SettingsPageProps,
     share: ReturnType<typeof useShare>,
+    updates: ReturnType<typeof useUpdates>,
+    bodies: { needs: ReactNode },
 ): { rows: ReadonlyMap<SettingsPageId, Row>; settled: boolean } {
     const disc = useDisc(props.connStatus === 'live');
-    const updates = useUpdates();
     const mayChange = mayChangeOf(props.pairing.view);
     const made: Record<Exclude<SettingsPageId, 'updates'>, Row> = {
+        needs: { title: 'Needs you', body: bodies.needs },
         ...firstRows(props, share, disc, mayChange),
         ...lastRows(props),
     };

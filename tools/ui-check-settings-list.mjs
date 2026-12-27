@@ -42,31 +42,15 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { SettingsPage } from './packages/web/src/panels/SettingsPage.tsx';
 import { TopBar } from './packages/web/src/panels/ShellChrome.tsx';
-import { useNeeds } from './packages/web/src/hooks/useNeeds.ts';
-import { needsOf } from './packages/web/src/settings/settings-needs.ts';
+import { useNeedsYou } from './packages/web/src/hooks/useNeedsYou.ts';
+
+import { listProps } from './tools/ui-check-settings-list-fixture.mjs';
 
 const noop = () => undefined;
-const everything = base => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
-const plugin = (id, name, update) => ({
-    id, name, version: '1.0.0', untested: false, updateNotices: [], notices: false, author: null,
-    installed: { url: 'https://example.test/' + id, updates: true, autoUpdate: false, previous: null,
-        update, checkError: null, index: null },
-});
-const waiting = { version: '1.1.0', sha256: 'a'.repeat(64), wants: ['read'], automatic: false, waitingForGame: false };
-const make = over => ({
-    titleStrip: null, connStatus: 'live', isGameRunning: true, gameId: 'oot', gameTitle: 'Ocarina of Time',
-    connectedClients: 2, stayAwakeOn: true, onToggleStayAwake: noop,
-    llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
-    aiUsage: { day: '', tokens: 0 }, chatOptions: { hintTier: 1, drawMapTrails: false },
-    onChangeChatOptions: noop,
-    plugins: everything({ data: { plugins: [plugin('a', 'Example Quest', waiting), plugin('b', 'Other', null)], known: [], reading: [] }, error: null }),
-    pairing: everything({ view: { asker: 'pc', hasMain: true, devices: [], pending: [] }, error: null, code: null }),
-    spoilers: { gameTitle: 'Ocarina of Time', level: 'left', revealed: 0, onLevel: noop, onHideRevealed: noop },
-    ...over,
-});
-/* the shell's bar over the page, its cog counting what the list holds (SETTINGS-200 to 202) */
+/* the shell's bar over the page, its cog counting what the list holds, from the one hook the page
+ * reads (SETTINGS-200 to 202, 347) */
 function Screen({ props }) {
-    const count = useNeeds(needsOf(props.plugins.data?.plugins)).items.length;
+    const count = useNeedsYou({ plugins: props.plugins.data, consent: null, updates: null }).count;
     return (
         <>
             <TopBar enabledPanels={[]} current="settings" tabsDisabled={false} onSelect={noop}
@@ -82,9 +66,12 @@ window.mountList = (quiet, longName) => {
     const host = document.createElement('div');
     host.style.cssText = 'min-height:100vh;display:flex;flex-direction:column';
     document.body.append(host);
-    const props = quiet
-        ? make({ plugins: everything({ data: { plugins: [plugin('b', 'Other', null)], known: [], reading: [] }, error: null }) })
-        : make(longName ? { gameTitle: 'The Legend of Zelda: Majora’s Mask, the Collector’s Edition, with every Extra Included' } : {});
+    const props = {
+        ...listProps(quiet),
+        ...(longName
+            ? { gameTitle: 'The Legend of Zelda: Majora’s Mask, the Collector’s Edition, with every Extra Included' }
+            : {}),
+    };
     flushSync(() => createRoot(host).render(<Screen props={props} />));
 };
 `;

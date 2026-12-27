@@ -1,4 +1,4 @@
-import { guard, type PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@gameslate/sdk';
 
 /* What waits on the player in Settings' list ("Needs you", SETTINGS-168): only what the PC says
  * now, from the plugins it lists. Nothing here is made up: with no update, there is no item. */
@@ -10,7 +10,9 @@ export interface NeedItem {
     title: string;
     why: string;
     /** the page that fixes it */
-    page: 'plugins';
+    page: 'plugins' | 'updates';
+    /** the next step's own words, the one solid red button (SETTINGS-344) */
+    action: string;
 }
 
 /** The update a plugin waits on the player for, or null: the one found at its URL, else the
@@ -38,6 +40,7 @@ export function needsOf(plugins: readonly PluginView[] | undefined): NeedItem[] 
                 title: `Review the ${p.name} update`,
                 why: 'It wants to read something new',
                 page: 'plugins',
+                action: 'Review',
             });
         else ready.push(`${p.id}@${u.version}`);
     }
@@ -49,10 +52,13 @@ export function needsOf(plugins: readonly PluginView[] | undefined): NeedItem[] 
             title: ready.length === 1 ? 'Install 1 update' : `Install ${ready.length} updates`,
             why: 'Ready when you are',
             page: 'plugins',
+            action: 'Install',
         },
     ];
 }
 
+/* the key the Settings list has always kept them under (SETTINGS-345): a dismissal made before the
+ * page was there stays one */
 const STORE = 'gameslate.settings.dismissed';
 
 /* the keys storage refused: kept here so a dismissal lasts until the page reloads */
@@ -70,17 +76,19 @@ export function readDismissed(): ReadonlySet<string> {
     }
 }
 
-/** Said after a dismissal, so every reader on this screen reads the store again (SETTINGS-202). */
-export const DISMISSED_EVENT = 'gameslate:needs-dismissed';
+/** The most keys kept, in memory and in storage alike: the newest. */
+const MAX_DISMISSED = 200;
 
-export function writeDismissed(keys: ReadonlySet<string>): void {
+/** Keeps the newest keys, writes them, and returns what is kept (what the player keeps seeing is
+ * what a reload will show, so memory is cut the same as storage). */
+export function writeDismissed(keys: ReadonlySet<string>): ReadonlySet<string> {
+    const kept = new Set([...keys].slice(-MAX_DISMISSED));
     try {
-        window.localStorage.setItem(STORE, JSON.stringify([...keys].slice(-200)));
+        window.localStorage.setItem(STORE, JSON.stringify([...kept]));
         unsaved = new Set();
     } catch {
         /* Recovered: storage is full or refused, so the dismissal lasts until the page reloads */
-        unsaved = keys;
+        unsaved = kept;
     }
-    /* a plain event cannot be cancelled, so it is always delivered */
-    guard(window.dispatchEvent(new Event(DISMISSED_EVENT)), 'the dismissal event was cancelled');
+    return kept;
 }
