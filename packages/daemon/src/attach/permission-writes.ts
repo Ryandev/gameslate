@@ -141,15 +141,26 @@ export class PermissionWriter {
         const offered = this.host.offered(gameId);
         if (offered === null) return NOT_OFFERED;
         if (!this.host.foldersOf(gameId).includes(folder)) return NOT_THIS_GAMES_FOLDER;
-        if (!on) return this.setFolderNamed(folder, true, true, gameId);
-        const { pluginId } = offered;
-        return this.commit(
-            `${gameId}: folder on`,
-            () =>
-                this.releaseMapsHold(pluginId, folder) ??
-                this.host.blocks.setFolder(folder, false, true),
-            now => !now.folders.has(folder) && !now.heldAssets.has(pluginId),
-        );
+        return this.setFolderNamed(folder, !on, true, gameId);
+    }
+
+    /* every loaded plugin whose games' maps are built from the folder: each one's old maps switch
+     * may hold it blocked (SETTINGS-286) */
+    private holdersOf(folder: string): string[] {
+        return this.host
+            .loadedGames()
+            .map(p => p.pluginId)
+            .filter(id => this.foldersOfPlugin(id).includes(folder));
+    }
+
+    /* Switching a folder on ends the hold of every plugin that covers it, else the next pass blocks
+     * it again: each one's other folders stay blocked, as the hold had them (SETTINGS-286). */
+    private allowFolder(folder: string): string | null {
+        for (const pluginId of this.holdersOf(folder)) {
+            const problem = this.releaseMapsHold(pluginId, folder);
+            if (problem !== null) return problem;
+        }
+        return this.host.blocks.setFolder(folder, false, true);
     }
 
     /* The player chose a folder for a plugin whose old maps switch is still held: the choice ends the
@@ -181,10 +192,15 @@ export class PermissionWriter {
         offered: boolean,
         game?: string,
     ): string | null {
+        const holders = blocked ? [] : this.holdersOf(folder);
         return this.commit(
             `${game ?? 'folder'}: folder ${blocked ? 'off' : 'on'}`,
-            () => this.host.blocks.setFolder(folder, blocked, offered),
-            now => now.folders.has(folder) === blocked,
+            () =>
+                blocked
+                    ? this.host.blocks.setFolder(folder, true, offered)
+                    : this.allowFolder(folder),
+            now =>
+                now.folders.has(folder) === blocked && holders.every(id => !now.heldAssets.has(id)),
         );
     }
 

@@ -59,6 +59,8 @@ function rig(
         offeredFolders?: string[];
         forgetFoldersThrows?: boolean;
         otherOffersNothing?: boolean;
+        /* the folders each game offers, where they differ from `offeredFolders` */
+        foldersByGame?: Map<string, string[]>;
     } = {},
 ) {
     const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
@@ -88,7 +90,8 @@ function rig(
         },
         offered: id => games[id] ?? null,
         foldersOf: id =>
-            id === 'g' || (id === 'k' && !opts.otherOffersNothing) ? offeredFolders : [],
+            opts.foldersByGame?.get(id) ??
+            (id === 'g' || (id === 'k' && !opts.otherOffersNothing) ? offeredFolders : []),
         loadedGames: () => [
             { pluginId: 'demo', gameIds: ['g', 'h'] },
             { pluginId: 'other', gameIds: ['k'] },
@@ -503,6 +506,49 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(writer.reconcile(false)).toBeNull();
         const after = blocks.now();
         expect(after.kind === 'ok' && [...after.folders]).toEqual(['~/Games/later']);
+    });
+
+    it('SETTINGS-286: a folder switched on ends every hold that covers it, and stays on at the next pass', () => {
+        /* demo's g and other's k offer the same folder, and other's old maps switch is off */
+        put('plugins.json', { off: { other: ['assets'] } });
+        const offeredFolders = ['~/Games/g'];
+        const { writer, blocks } = rig({ offeredFolders });
+        writer.reconcile(false);
+        expect(writer.setFolder('g', '~/Games/g', true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.folders]).toEqual([]);
+        expect(now.kind === 'ok' && now.heldAssets.size).toBe(0);
+        /* the next start does not block it again */
+        expect(writer.reconcile(false)).toBeNull();
+        const after = blocks.now();
+        expect(after.kind === 'ok' && after.folders.size).toBe(0);
+    });
+
+    it('SETTINGS-286: ending another plugin’s hold blocks that plugin’s other folders, as the hold had them', () => {
+        put('plugins.json', { off: { other: ['assets'] } });
+        const folders = new Map([
+            ['g', ['~/Games/g']],
+            ['k', ['~/Games/g', '~/Games/k-only']],
+        ]);
+        const { writer, blocks } = rig({ offeredFolders: ['~/Games/g'], foldersByGame: folders });
+        writer.reconcile(false);
+        expect(writer.setFolder('g', '~/Games/g', true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.folders]).toEqual(['~/Games/k-only']);
+        expect(now.kind === 'ok' && now.heldAssets.size).toBe(0);
+    });
+
+    it('SETTINGS-286, SETTINGS-281: the old folder route allowing a folder ends the holds too', () => {
+        put('plugins.json', { off: { demo: ['assets'] } });
+        const { writer, blocks } = rig();
+        writer.reconcile(false);
+        expect(writer.setFolderNamed('~/Games/g', false, true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && now.folders.size).toBe(0);
+        expect(now.kind === 'ok' && now.heldAssets.size).toBe(0);
+        expect(writer.reconcile(false)).toBeNull();
+        const after = blocks.now();
+        expect(after.kind === 'ok' && after.folders.size).toBe(0);
     });
 
     it('SETTINGS-268: maps off waits for the PC to know its folders, and for a folder to block', () => {
