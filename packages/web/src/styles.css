@@ -4831,6 +4831,15 @@ button.guide-need {
 .fact.is-droppedBy .drop-more {
     color: var(--muted);
 }
+/* a tap on a chip's drawn edge must not reach the next row's invisible area (ITEMS-96) */
+.fact.is-droppedBy {
+    row-gap: 10px;
+}
+/* ITEMS-98: the line last of the facts and something after them (a place's divider, uses, notes):
+ * room below it */
+.facts:has(> .fact.is-droppedBy:last-child):not(:last-child) {
+    margin-bottom: 6px;
+}
 /* ITEMS-35: a reward in tiers, one a line, the count first */
 .fact-tiers {
     margin: 0;
