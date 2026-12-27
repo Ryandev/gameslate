@@ -903,11 +903,32 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         expect(spoilerUp(s.r)).toBe(true);
     });
 
+    it('FIRSTRUN-12: a build question put away with Close comes back when the player has been to Settings and returns', async () => {
+        stubPc({ refuse: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        const notNow = [...document.querySelectorAll('button')].find(
+            b => b.textContent === 'Not now',
+        );
+        await act(async () => new Promise(r => setTimeout(r, 700)));
+        act(() => notNow?.click());
+        await settle();
+        const close = [...document.querySelectorAll('button')].find(b => b.textContent === 'Close');
+        act(() => close?.click());
+        expect(dialogs()).toEqual([]);
+        s.show({ ...STREAMING, settingsOpen: true }, consentState());
+        await settle();
+        s.show(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+    });
+
     it('FIRSTRUN-21: a request for the plugins that fails is not the PC having said: the spoiler question waits out its time, and is then asked all the same', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         stubPc({ fails: true });
         const s = shell(STREAMING, consentState());
-        await act(async () => {});
+        /* the request fails and its error is stored before anything is read */
+        for (let i = 0; i < 6; i++) await act(async () => {});
         expect(spoilerUp(s.r)).toBe(false);
         expect(spoiler.mounts).toBe(0);
         act(() => {
