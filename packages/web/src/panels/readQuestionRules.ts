@@ -5,9 +5,9 @@ import type { ConsentPrompt, ConsentState } from '../session/consent-messages.js
  * so the rule is tested without a page.
  */
 
-/** What the pop-up is about: the question's id and everything it shows. The daemon keeps one id
- * for a session while what it shows changes (a line, a warning, the build), so the buttons start
- * again, and wait out the quiet time, when any of it does (FIRSTRUN-16). */
+/** What the pop-up is about: the question's id and everything it shows. The PC gives a new id when
+ * what is asked changes; this holds the quiet time to what is shown as well, so a screen never
+ * takes a tap meant for other words (FIRSTRUN-16). */
 export const readQuestionKey = (p: ConsentPrompt): string =>
     JSON.stringify([
         p.promptId,

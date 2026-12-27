@@ -45,6 +45,11 @@ export const consentSpeaksOf = (consent: ConsentState | null, notice: string | n
 export const consentHoldsGame = (consent: ConsentState | null | undefined): boolean =>
     consent != null && consent.prompts.length + consent.waiting.length > 0;
 
+/** The game the PC has allowed and is reading, whose first data is on its way: the page says it
+ * waits for it (FIRSTRUN-22), not that no game streams. Its name is text in its slot. */
+export const consentReadingGame = (consent: ConsentState | null | undefined): string | null =>
+    consent?.reading[0]?.game.name ?? null;
+
 /** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
  * close button. `skipGameId` is a game whose own "Launch it through GameSlate" line it replaces. */
 export function ConsentBanners({

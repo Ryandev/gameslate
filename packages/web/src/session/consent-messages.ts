@@ -53,6 +53,8 @@ export const ConsentStateSchema = z.object({
     blockedAllowed: z.array(GamePluginSchema),
     /** answered Not now: the game runs and waits to be read (SETTINGS-175) */
     waiting: z.array(GamePluginSchema).default([]),
+    /** allowed and being read: the game runs and its first data is on its way (FIRSTRUN-22) */
+    reading: z.array(GamePluginSchema).default([]),
 });
 export type ConsentState = z.infer<typeof ConsentStateSchema>;
 export type ConsentPrompt = z.infer<typeof PromptSchema>;

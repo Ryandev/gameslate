@@ -54,6 +54,8 @@ the app would otherwise draw.
   centralized not within the map tab. Secondly I want radio box selection not drop down. The
   button should read as 'Ok' or 'Continue' not 'Done'"_. Escape does nothing rather than keep the
   level chosen, so the only answer is one the player tapped.
+  On the first run it comes after the read and build questions (FIRSTRUN-17), and waits while
+  Settings, Chat or a guide is the page (FIRSTRUN-20).
 - **SPOILERS-04** A device that saved the old switches starts every game at the nearest level:
   either "Hide items not found yet" or "Hide quests not reached yet" saved on → "What's left, not
   what it is"; both saved off → "Everything"; otherwise (neither saved, or one saved off alone,

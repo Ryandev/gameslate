@@ -10,7 +10,7 @@ covers, so the security lens reads this before any code (`.claude/rules/security
 maintainer, 2026-12-18, `network-access.md`). This spec is written for a press. Whether other
 devices may connect from the start is the maintainer's, see "Open questions for the lead".
 
-The Scan criteria (FIRSTRUN-01 to 09) and the Play criteria (FIRSTRUN-10 to 19) are built, bold,
+The Scan criteria (FIRSTRUN-01 to 09) and the Play criteria (FIRSTRUN-10 to 22) are built, bold,
 each held by a test (the trace asks for it). A promise a criterion keeps back is said in italics
 inside it as not built.
 
@@ -278,6 +278,24 @@ Linux the launch option is the player's yes to it, and the build question then f
   game and a blocked one are not first-time questions: they keep the banner and the toast.
 - **FIRSTRUN-19** A screen that may not answer gets one line on the Map for the build question
   (FIRSTRUN-13) and the read question's banner line (FIRSTRUN-18): never a pop-up it cannot close.
+- **FIRSTRUN-20** The spoiler question (SPOILERS-03) waits on the same pages as the other two:
+  while Settings, Chat or a guide is the page, or a guide is being added, it is not drawn, so the
+  order (FIRSTRUN-17) is the same wherever the player is when the game starts. Back on the game's
+  page the read question (if due), then the build question, then it come in turn.
+- **FIRSTRUN-21** It is decided in one render, not corrected after the paint: the spoiler question
+  is not drawn, not for a frame, while the PC has not yet said who this page is (the screen's own
+  rights, PAIRING-17) nor, for a page that may answer, whether it asks to build (FIRSTRUN-10): a
+  page that may answer is told "said" in the same commit that draws the build question, so no render
+  has the build question said and not asked. The wait is bounded: after 4 seconds of not being told
+  (a PC that never answers) the spoiler question is asked all the same, since the game's pages
+  stay held until it is answered (SPOILERS-03) and a blank page is never the outcome. A later build
+  question puts it away again, never beside it.
+- **FIRSTRUN-22** After the read question's Allow, until the first data of the game arrives, the
+  page says "Waiting for <game>…" (the game's name as text) in place of "No game streaming" and the
+  next steps, which would tell a player who just pressed Allow to start the game they started. The
+  PC says it: the first-time state names, as `reading`, each game it has allowed and is reading
+  (nothing for Not now or Never, and nothing while it still asks); the line goes when the game
+  streams, and with the link (a dropped link forgets it, FIRSTRUN-16).
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 

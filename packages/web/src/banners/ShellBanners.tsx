@@ -1,14 +1,13 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import type { PairingView } from '@gameslate/sdk';
-import { BuildQuestionSlot } from '../panels/BuildQuestionSlot.js';
-import { ReadQuestionSlot } from '../panels/ReadQuestionSlot.js';
+import { FirstRunQuestions } from './FirstRunQuestions.js';
 import { readPopUpFor } from '../panels/readQuestionRules.js';
 import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
-import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
+import { ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
-import { consentHoldsGame } from './ConsentBanners.js';
+import { consentHoldsGame, consentReadingGame } from './ConsentBanners.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { PairingRefusedBanner } from './PairingRefusedBanner.js';
@@ -46,6 +45,7 @@ export function ShellBanners({
     readAway: string | null;
     onReadAway: (key: string) => void;
 }) {
+    const reading = consentReadingGame(m.live.consent);
     const readUp = readPopUpFor({ consent: m.live.consent, mayChange, hold, away: readAway });
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
@@ -72,19 +72,13 @@ export function ShellBanners({
                 reason={m.pairingLink.refused}
                 onDismiss={m.pairingLink.dismiss}
             />
-            {/* SETTINGS-115: where the "Not read" notice sits, and in place of its launch line for the game it is about */}
-            <ConsentBanners
-                consent={m.live.consent}
-                onOpenPlugin={m.shell.openPlugin}
-                inPopUp={readUp?.promptId ?? null}
-            />
-            <ReadQuestionSlot prompt={readUp} onAway={onReadAway} />
-            {/* FIRSTRUN-10, 11: after the read question's Allow, never over it */}
-            <BuildQuestionSlot
+            <FirstRunQuestions
                 m={m}
                 mayChange={mayChange}
                 streaming={stream === 'streaming'}
-                hold={hold || readUp !== null}
+                hold={hold}
+                readUp={readUp}
+                onReadAway={onReadAway}
             />
             <UnreadGameBanner
                 detail={pausedHere || bodySaysIt ? null : line}
@@ -97,7 +91,8 @@ export function ShellBanners({
                 gameUnread={m.live.unsupportedGame !== null}
                 pageStale={m.live.pageIsStale}
                 lastPlayed={lastPlayed}
-                asked={consentHoldsGame(m.live.consent)}
+                asked={consentHoldsGame(m.live.consent) || reading !== null}
+                reading={reading}
             />
             {/* the last game's problems are not this screen's message (SHELL-23) */}
             {stream === 'streaming' && (
