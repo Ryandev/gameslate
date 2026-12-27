@@ -353,7 +353,8 @@ Anything with a place to move through, a track or a board still gets one.
 - **A whole-map layer's three traps** (2026-12-27): its id must be in `assets-manifest.json`'s `maps`, or only
   the outline is drawn; keep live actors off it with a room number no place has (a made-up height range too, for
   actors in no room, only beside a place's one floor, given no range itself: two ranges that don't meet make
-  a stacked floor, opened at 6 times); and give each place `reachedWhen`, or a pin whose
+  a stacked floor, opened at 6 times); and give each place `reachedWhen`, a region
+  named only by `placeNames` too (its `area` is what the name waits for), or a pin whose
   label holds an unvisited place's name ("Snowhead Temple", "Snowhead") reads "?".
 - **A second floor switches on the core's height filter.** Check a one-floor place's actors before and after:
   Death Mountain Trail lost all its enemies. Leave the height range out of a place's only own floor, and give
@@ -369,10 +370,13 @@ Anything with a place to move through, a track or a board still gets one.
   - name places with `placeNames`, the ones needed first at the top, not pins, which bunch into a count;
   - take outlines and points from the game's code, never traced by hand, which is game geometry. Clouds overlap,
     so test each place's point against the drawn ground.
-- **Run `yarn build:wasm` in a new worktree before the first test,** and start the full map builds early, in the
-  background: the pictures wait on nothing else (2026-12-27).
+- **Run `yarn build:wasm` in a new worktree before the first test.** Commit finished work, then start the full map
+  builds early, in the background: the pictures wait on nothing else (2026-12-27).
 - **Pin a boss where the fight is,** not at the nearest save room, so "Show on map" and Next lead there.
-
+- **A hub needs a pin for each way out,** on the level the player stands on there, and Next rings the one that
+  leads to its step's world (Demon's Souls, 2026-12-27).
+- **On a phone, a numbered callout goes beside a thin thing, not on it,** or it hides what it numbers
+  (Demon's Souls, 2026-12-27).
 - **A Whole map for a game of many places** (sdk 0.49.0, #794; set `minSdk` for it). A pin that
   stands for a place carries `opensPlace: '<location id>'` (checked against the game's `locations`
   when the manifest is read: a wrong id fails the build): its card has "Open map" if the plugin

@@ -154,6 +154,14 @@ Read before you name anything the player may not have met: missions, checklist r
   it is Next or done, set its reveal to its own `done`: the app shows Next whatever the reveal says. Where
   one flag opens many places at once (a second castle), test the default level with the flag just set and
   list what it names (2026-12-26).
+- **A boss's page opens when his fight starts, not when he is beaten:** the player wants it during the fight.
+  When you change what opens a name, change every row that carries it (pin, card, quest, Ref), and test with the
+  names the map build gives, not a list typed in the test (Blasphemous, 2026-12-27).
+- **A key or item held is no proof its giver was met:** some can be had another way. Open a person's name on
+  the meeting's own record (Demon's Souls, 2026-12-27).
+- **An item with a quest's name needs the quest's own reveal,** or the core keeps the quest's title a "?" until
+  the item is held. Test with `unseenNames` and no area visited; a bottle's "Water" or "Fairy" hides common
+  words the same way (The Wind Waker, 2026-12-27).
 - **"Been there" names an enemy only if it was there for the player then.** Compare a place's lists by age or time
   before a visit counts as a meeting: a child was told of Big Poes, and ten more kinds (2026-12-27).
 - **Text that is the same on every save says nothing relative to the player.** "Later places" is false for one

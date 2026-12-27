@@ -15,7 +15,8 @@ Before writing code, decide how it will be tested. If a function is hard to test
 
 ## Where tests live
 
-- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`.
+- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`. Never both `x.test.ts` and
+  `x.test.tsx`: the pair fails lint.
 - Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
   folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
   folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
@@ -33,7 +34,8 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - **Catalogues**: the pack contract test (schema-valid, every condition references known ids).
 - **Parsers** (WAD, BSP, O2R, registry formats): golden inputs → expected outputs.
 - **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
-  test fail, restore it.
+  test fail, restore it. Put no `timeout` round a script that does this: killed midway, it leaves the
+  code broken (2026-12-27).
   Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
   holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
   looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
