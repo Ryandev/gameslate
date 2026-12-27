@@ -181,3 +181,14 @@ export class ReadingBlocks {
         return null;
     }
 }
+
+/** What `reading-blocks.json` holds, read on its own (the migration reads its old game list,
+ * SETTINGS-266): the lists, or why it can't be used. Logs nothing. */
+export function readBlocksFile(
+    configDir: string,
+):
+    | { kind: 'ok'; games: string[]; folders: string[] }
+    | { kind: 'problem'; reason: string; detail: string } {
+    const loaded = load(path.join(configDir, FILE));
+    return loaded.kind === 'ok' ? { kind: 'ok', ...loaded.blocks } : loaded;
+}

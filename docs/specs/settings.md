@@ -1216,14 +1216,14 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   damaged or can't be read: every game's status is Blocked, every switch reads as unusable, no
   switch and no Remove can be used, and the status says why in fixed words for the banner (the
   path and the parser's text go to the log only). An absent file is the first run, not damage.
-- SETTINGS-266 The migration only keeps or reduces what is read; it is idempotent (a second run
+- **SETTINGS-266** The migration only keeps or reduces what is read; it is idempotent (a second run
   changes nothing), never deletes, edits or renames an old file, and runs from the old files until
   `permissions.json` has been written; the old files stay readable.
 - SETTINGS-267 Migration of a plugin's "Read the live game" off: each game of that plugin has its
   live switch off; on or absent: each has it on.
 - SETTINGS-268 Migration of a plugin's maps switch off: each of its games has every folder the cog
   offers it blocked; on or absent: no folder is blocked by it.
-- SETTINGS-269 Migration of a game on the old block list: its main switch is off; a game not on it:
+- **SETTINGS-269** Migration of a game on the old block list: its main switch is off; a game not on it:
   on. A blocked game no plugin offers now stays blocked, so a plugin added later finds it so.
 - SETTINGS-270 A plugin's old switch off whose plugin isn't loaded at the time is kept as held, and
   applied to each of its games as soon as it loads; until then its games' live reading and map
