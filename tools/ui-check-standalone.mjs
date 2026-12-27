@@ -20,6 +20,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-manual.mjs',
     'ui-check-map-bars.mjs',
     'ui-check-map-crossfade.mjs',
+    'ui-check-map-group.mjs',
     'ui-check-map-lit-end.mjs',
     'ui-check-map-tabs.mjs',
     'ui-check-next-mark.mjs',
