@@ -948,6 +948,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
   withheld). _(#596)_
+- **MAP-317** On a place the player visits from another (MAP-310), whose floors have no buttons, a
+  MAP-312 tag does not name a floor: it says "To Upper floor" or "To Lower floor" (up or down by the
+  floors' heights, MAP-351; a drop, lower; a way between level floors, "To Other floor"). Where the
+  tags on the shown floor lead to several floors the same way, they are told apart by height, the
+  nearest first: "Upper floor", "2nd upper floor", "3rd upper floor", likewise lower and other;
+  a floor with no height given counts as nearest. Read out, a tag says the way once ("Up to the
+  upper floor", "Drop to the lower floor", "To the other floor"), and each tag to a different floor
+  has its own words. A route's own tags (MAP-13) name no floor there either ("From Upper floor").
+  The player's own place may have a floor of the floor's own name, which would read as a button that
+  is not there. Tapping the tag shows that floor of the same place, as at any other time. The words
+  carry no floor name, so nothing is leaked of a floor the level withholds. The player's own place
+  names its floors as MAP-312 says. _(#788)_
 - **MAP-350** A link that names no map cell (older plugins; MAP-340) could hang its tag in the empty
   space of a room not drawn, which gives the room away. So at "Only what I've found", where the shown
   floor holds rooms back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag of a link naming no
@@ -1290,6 +1302,84 @@ nothing out of the registry's pins: the web leaves it out where Next is not that
   its ring and its "Next: <name>" label while Next is its goal, is not drawn at all when Next names
   another goal or nothing, an `always` pin is drawn in both cases and ringed only when Next is it,
   and the pins that have no goal are the same in each. _(`tools/ui-check-goal-pins.mjs`)_
+
+### A Whole map for games of many places (#794; the sdk half first)
+
+A game of many places can have one Whole map of its world, where a place the player has reached is
+a pin that opens that place's own map. Four optional additions to the registry, each used only by a
+plugin that sets `minSdk` for it; a plugin that uses none is read and drawn as before, and
+Castlevania's Whole map, which uses none, does not change by a pixel.
+
+The sdk half:
+
+- **MAP-490** A pin may carry `opensPlace`, a non-empty text: the id of one of the game's places
+  (`locations`). The field is optional, and a pin without it is read as before; an empty one is
+  refused. _(sdk, #794)_
+- **MAP-491** A game manifest whose pin, on a place's own floor or on a shared floor (MAP-495), has an
+  `opensPlace` that is no place of the game fails when it is read, in plain words naming the pin and
+  the place (`placeLinkProblems`), so a typo fails at build and at load and never draws a button
+  that goes nowhere.
+- **MAP-492** `placeToOpen(pin, hasMap, named)` is the place id a pin's card offers "Open map" for,
+  or `null`: the pin names a place, the plugin has a map for that place (`hasMap`), and the level
+  names the pin (`named`). A pin the level holds back ("?") and a place with no map give `null`.
+- **MAP-493** `placePinMarked(pin, next, reached)` is true when the pin opens the place Next's step
+  is in (`next.locationId`) and `reached(place)` holds: the place has been reached or the level
+  allows it. A pin that opens no place, a Next that names no place, and a `next` of `null` (MAP-425:
+  Next shows nothing) never mark, so a held-back goal's place is never marked.
+- **MAP-494** A floor may carry `viewBox`, two positive numbers (width, height): the shape of its
+  own canvas. `layerViewBox(map, layer)` is the floor's, else the place's own `viewBox`. A zero,
+  negative or one-number `viewBox` is refused; a floor without one is as before.
+- **MAP-495** A game manifest may carry `sharedLayers`: floors declared once for the game, each as a
+  floor of a place's map is, with an optional `places`, a non-empty list of place ids it is offered
+  in. Without `places` a shared floor is offered in every place that has a map. A `places` naming
+  no place of the game, an empty `places`, two shared floors of one id, and a shared floor whose id
+  is a floor of a place it is offered in, are refused when the manifest is read, in plain words.
+- **MAP-496** `placeLayers(manifest, placeId)` is a place's floors as the Map offers them: its own,
+  then the shared ones offered in it, in the order declared. A place with no map has none; a
+  manifest without `sharedLayers` gives each place's own floors exactly.
+- **MAP-497** Compatibility: a manifest, floor and pin that use none of this parse to what they did,
+  with none of the new keys added, and a Castlevania-shaped manifest (a Whole map floor declared
+  in each place, with goal pins, MAP-420) is read the same, floor for floor.
+- **MAP-498** `placeToOpen`, `placePinMarked`, `placeLayers`, `layerViewBox` and `placeLinkProblems`
+  are exported from the sdk's entry, as the sibling `map/` modules are.
+
+- **MAP-503** A pin may carry `standsFor`, a non-empty list of non-empty location ids: more places
+  it speaks for (Next is often in a place with no pin of its own on the world picture, a dungeon or
+  a house). Optional; a pin without it, an empty list or an empty id is read as before or refused
+  respectively. _(sdk, #794)_
+- **MAP-504** `pinStandsOn(pin, placeId)` is true when the pin's `opensPlace` or one of its
+  `standsFor` is that place, and false for a pin that names none. The Map's "you are here" mark on
+  such a pin uses it with the player's place.
+- **MAP-505** `placePinMarked` is true when Next's place is the pin's `opensPlace` or in its
+  `standsFor`, and `reached` holds of Next's place and, where the pin opens one, of the pin's own
+  place too (`opensPlace`): a mark for a place not yet reached tells the player something, so both
+  must be. A `null` Next, a Next that names no place, and a place not reached never mark.
+- **MAP-506** A manifest fails when read, in plain words, if a `standsFor` names no place of the
+  game, or if one place is named by two pins of one floor (`opensPlace` and `standsFor` together; a
+  pin naming a place twice itself counts once), on a place's own floor or a shared one
+  (`placeLinkProblems`). `pinStandsOn` is exported from the sdk's entry.
+- **MAP-507** A plugin's asset code may output `sharedLayers` (the floors of MAP-495, built from
+  the player's own files): the core writes them into the game's `manifest.json`, fails the asset
+  when a floor draws a floorplan no asset builds (MAP-21), keeps those of an up-to-date asset on a
+  rerun, and drops those no asset lists at the end of a complete run.
+- **MAP-508** The player's own `sharedLayers` are merged into the game's by id, a local floor over
+  a registry one of the same id, with its `svg` under the local-assets folder as a local place's
+  floors have.
+
+The web half, to be built next. These are not criteria yet (the spec trace holds a criterion with
+a test, and there is none), so they are not bold: MAP-499 to MAP-502 are kept for them, and each
+becomes a criterion in the change that builds it.
+
+- (MAP-499) A pin's card with `placeToOpen` not `null` has one button, "Open map", that shows
+  that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
+  and a held-back pin stays "?" with no button.
+- (MAP-500) A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
+  floors keep theirs; a floor without one is drawn as before.
+- (MAP-501) A shared floor is offered, as a floor button, in each place `placeLayers` says, and
+  the places' own floors keep their order.
+- (MAP-502) On a floor of pins that open places, Next's mark stands on the pin for the place
+  holding Next's step where `placePinMarked` says so, with the same ring and words as a goal pin's
+  (MAP-442); no mark where the place is not reached and the level holds it back.
 
 ### Tapping between floors crossfades them in place (#597)
 

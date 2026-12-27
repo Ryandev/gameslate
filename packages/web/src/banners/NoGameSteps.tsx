@@ -18,13 +18,15 @@ export function NoGameSteps(props: {
     live?: boolean;
     /** a game is running and waits for an answer: its own line says so, not these steps (SHELL-60) */
     asked?: boolean;
+    /** the game allowed and read, whose first data is on its way: the banner says so (FIRSTRUN-22) */
+    reading?: boolean;
 }) {
     const { lastPlayed, live = true, asked = false } = props;
     /* the tray's ask (FIRSTRUN-04): the whole card, and why a turn-on was refused */
     const ask = useCardAsk();
     const found = startsByItself(usePcOs(live));
     const such = lastPlayed ? `, such as ${lastPlayed}` : '';
-    if (asked) return <main className="fm-main no-game-steps" />;
+    if (asked || props.reading === true) return <main className="fm-main no-game-steps" />;
     return (
         <main className="fm-main no-game-steps">
             <h2 className="no-game-steps-title">Nothing to show yet</h2>

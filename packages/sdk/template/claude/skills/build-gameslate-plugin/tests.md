@@ -78,6 +78,11 @@ Read before you write the plugin's tests.
   (`--remote`) has no discs or downloaded files: three had failed unrun from 0.8.20 to 0.8.25, and
   a Legend of Mana commit went in with one failing (2026-12-24). A `.githooks/pre-push` can run
   them, as gameslate-idtech1's does.
+- **A gated test opens its disc or archive inside the test, never while the file loads,** and is run
+  once without it before the commit: one that read its archive at the top of the file failed wherever
+  there is none, CI included (Zelda 0.8.41, 2026-12-27).
+- **Run `yarn build` before taking pictures or handing back:** the typecheck and every test passed on
+  a spread argument that the build refuses (Zelda 0.8.41, 2026-12-27).
 - **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
   two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
   A table transcribed from a source is tested row by row against it, never by a total
