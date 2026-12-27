@@ -25,13 +25,13 @@ export function placeToOpen(
  * held-back goal's place is never marked.
  */
 export function placePinMarked(
-    pin: { opensPlace?: string | undefined },
+    pin: Stands,
     next: NextGoal | null | undefined,
     reached: (placeId: string) => boolean,
 ): boolean {
-    const place = pin.opensPlace;
-    if (place === undefined || next === null || next === undefined) return false;
-    return next.locationId === place && reached(place);
+    const at = next?.locationId;
+    if (at === undefined || !pinStandsOn(pin, at)) return false;
+    return reached(pin.opensPlace ?? at);
 }
 
 /** A floor's canvas shape: its own `viewBox`, else its place's. */
@@ -40,6 +40,13 @@ export function layerViewBox(
     layer: { viewBox?: readonly [number, number] | undefined },
 ): readonly [number, number] {
     return layer.viewBox ?? map.viewBox;
+}
+
+type Stands = { opensPlace?: string | undefined; standsFor?: readonly string[] | undefined };
+
+/** Whether the pin is the one for `placeId`: the place it opens, or one it stands for (MAP-504). */
+export function pinStandsOn(pin: Stands, placeId: string): boolean {
+    return pin.opensPlace === placeId || (pin.standsFor?.includes(placeId) ?? false);
 }
 
 type Placed = Pick<GameManifest, 'locations' | 'sharedLayers'>;
@@ -56,12 +63,29 @@ export function placeLayers(manifest: Placed, placeId: string): MapLayer[] {
     return [...own, ...shared.map(({ places: _places, ...layer }) => layer)];
 }
 
-const opensProblems = (layer: MapLayer, where: string, known: (id: string) => boolean) =>
-    layer.landmarks.flatMap(lm =>
-        lm.opensPlace !== undefined && !known(lm.opensPlace)
-            ? [`${where}, pin "${lm.id}" opens "${lm.opensPlace}", which is no place of the game`]
-            : [],
-    );
+const opensProblems = (layer: MapLayer, where: string, known: (id: string) => boolean) => {
+    const problems: string[] = [];
+    const namedBy = new Map<string, number>();
+    for (const lm of layer.landmarks) {
+        const places = new Set([
+            ...(lm.opensPlace ? [lm.opensPlace] : []),
+            ...(lm.standsFor ?? []),
+        ]);
+        if (lm.opensPlace !== undefined && !known(lm.opensPlace))
+            problems.push(
+                `${where}, pin "${lm.id}" opens "${lm.opensPlace}", which is no place of the game`,
+            );
+        for (const id of lm.standsFor ?? [])
+            if (!known(id))
+                problems.push(
+                    `${where}, pin "${lm.id}" stands for "${id}", which is no place of the game`,
+                );
+        for (const id of places) namedBy.set(id, (namedBy.get(id) ?? 0) + 1);
+    }
+    for (const [id, n] of namedBy)
+        if (n > 1) problems.push(`${where}: place "${id}" is named by two pins of one floor`);
+    return problems;
+};
 
 /* what is wrong with one shared floor, given the ones before it */
 function sharedProblems(manifest: Placed, layer: SharedLayer, before: readonly SharedLayer[]) {

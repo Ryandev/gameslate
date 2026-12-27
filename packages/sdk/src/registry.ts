@@ -85,6 +85,9 @@ export const LandmarkSchema = z.object({
     /** the place (a location id of the game) the pin's card opens as a visited place, with no route:
      * checked against the game's places when the manifest is read (MAP-490, MAP-491, #794) */
     opensPlace: z.string().min(1).optional(),
+    /** more places (location ids of the game) the pin speaks for, where Next or the player is in a
+     * place with no pin of its own on this picture (MAP-503, #794) */
+    standsFor: z.array(z.string().min(1)).min(1).optional(),
     /** Which of the pack's pin categories it is in (the player filters by these). */
     category: z.string().optional(),
     /** How this pin connects to others on the map, e.g. a switch "Opens" a door, a door is

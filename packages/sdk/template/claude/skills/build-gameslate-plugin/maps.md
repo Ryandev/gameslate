@@ -363,5 +363,6 @@ Anything with a place to move through, a track or a board still gets one.
   in the manifest's `sharedLayers` (with `places: [...]` to offer it in some places only; left out,
   every place with a map) instead of copying it into each place, and give it its own `viewBox` when
   it is not the shape of the places'. Next marks the pin that opens its step's place once that place
-  is reached or the level allows it. Castlevania's per-place Whole map floor with `goal` pins is
+  is reached or the level allows it. A pin may add `standsFor: ['<location id>', ...]` for places with no pin of their own (a dungeon
+  or house): Next or the player there marks this pin (one pin per place on a floor). Castlevania's per-place Whole map floor with `goal` pins is
   unchanged by all of this.

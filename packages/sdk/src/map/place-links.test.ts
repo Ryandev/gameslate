@@ -10,6 +10,7 @@ import * as sdk from '../index.js';
 import {
     layerViewBox,
     placeLayers,
+    pinStandsOn,
     placeLinkProblems,
     placePinMarked,
     placeToOpen,
@@ -221,5 +222,61 @@ describe("MAP-498: exported from the sdk's entry", () => {
         expect(sdk.placeLayers).toBe(placeLayers);
         expect(sdk.layerViewBox).toBe(layerViewBox);
         expect(sdk.placeLinkProblems).toBe(placeLinkProblems);
+    });
+});
+
+describe('MAP-503 to MAP-506: a pin that stands for more places', () => {
+    const stands = { opensPlace: 'temple', standsFor: ['dungeon', 'house'] };
+    it('MAP-503: keeps a non-empty list of ids, refuses an empty list or id', () => {
+        expect(LandmarkSchema.parse({ ...pin, standsFor: ['a'] }).standsFor).toEqual(['a']);
+        expect(LandmarkSchema.parse(pin)).not.toHaveProperty('standsFor');
+        expect(LandmarkSchema.safeParse({ ...pin, standsFor: [] }).success).toBe(false);
+        expect(LandmarkSchema.safeParse({ ...pin, standsFor: [''] }).success).toBe(false);
+    });
+    it('MAP-504: pinStandsOn is its place or any it stands for', () => {
+        expect(pinStandsOn(stands, 'temple')).toBe(true);
+        expect(pinStandsOn(stands, 'house')).toBe(true);
+        expect(pinStandsOn(stands, 'hyrule')).toBe(false);
+        expect(pinStandsOn({}, 'temple')).toBe(false);
+        expect(pinStandsOn({ standsFor: ['x'] }, 'x')).toBe(true);
+    });
+    it('MAP-505: Next in a stood-for place marks the pin, reached asked of its own place', () => {
+        const asked: string[] = [];
+        const reached = (id: string) => (asked.push(id), id === 'temple');
+        expect(placePinMarked(stands, { locationId: 'dungeon' }, reached)).toBe(true);
+        expect(asked).toEqual(['temple']);
+        expect(placePinMarked(stands, { locationId: 'dungeon' }, () => false)).toBe(false);
+        expect(placePinMarked(stands, { locationId: 'elsewhere' }, () => true)).toBe(false);
+        expect(placePinMarked(stands, null, () => true)).toBe(false);
+        expect(placePinMarked({ standsFor: ['x'] }, { locationId: 'x' }, id => id === 'x')).toBe(
+            true,
+        );
+    });
+    const on = (pins: object[], where: 'own' | 'shared' = 'own') => {
+        const l = layerOf('x', {
+            landmarks: [...pins.map((p, i) => pinAt(`p${i}`, p)), pinAt('b'), pinAt('c')],
+        });
+        return GameManifestSchema.safeParse(
+            where === 'own'
+                ? manifestOf({
+                      locations: { hyrule: placeOf([l]), temple: placeOf([layerOf('t')]) },
+                  })
+                : manifestOf({ sharedLayers: [l] }),
+        );
+    };
+    const said = (r: ReturnType<typeof on>) => r.error?.issues.map(i => i.message).join('|') ?? '';
+    it.each(['own', 'shared'] as const)(
+        'MAP-506 %s floor: unknown place and double naming',
+        where => {
+            expect(on([{ opensPlace: 'temple', standsFor: ['hyrule'] }], where).success).toBe(true);
+            expect(said(on([{ standsFor: ['nowhere'] }], where))).toContain('stands for "nowhere"');
+            const twice = on([{ opensPlace: 'temple' }, { standsFor: ['temple'] }], where);
+            expect(twice.success).toBe(false);
+            expect(said(twice)).toContain('place "temple" is named by two pins');
+            expect(on([{ opensPlace: 'temple', standsFor: ['temple'] }], where).success).toBe(true);
+        },
+    );
+    it('MAP-506: is exported from the entry', () => {
+        expect(sdk.pinStandsOn).toBe(pinStandsOn);
     });
 });

@@ -1324,6 +1324,22 @@ The sdk half:
 - **MAP-498** `placeToOpen`, `placePinMarked`, `placeLayers`, `layerViewBox` and `placeLinkProblems`
   are exported from the sdk's entry, as the sibling `map/` modules are.
 
+- **MAP-503** A pin may carry `standsFor`, a non-empty list of non-empty location ids: more places
+  it speaks for (Next is often in a place with no pin of its own on the world picture, a dungeon or
+  a house). Optional; a pin without it, an empty list or an empty id is read as before or refused
+  respectively. _(sdk, #794)_
+- **MAP-504** `pinStandsOn(pin, placeId)` is true when the pin's `opensPlace` or one of its
+  `standsFor` is that place, and false for a pin that names none. The Map's "you are here" mark on
+  such a pin uses it with the player's place.
+- **MAP-505** `placePinMarked` is true when Next's place is the pin's `opensPlace` or in its
+  `standsFor`, and `reached` holds of the pin's own place (`opensPlace`; a pin with `standsFor`
+  only, of the place Next is in). A `null` Next, a Next that names no place, and a place not
+  reached never mark.
+- **MAP-506** A manifest fails when read, in plain words, if a `standsFor` names no place of the
+  game, or if one place is named by two pins of one floor (`opensPlace` and `standsFor` together; a
+  pin naming a place twice itself counts once), on a place's own floor or a shared one
+  (`placeLinkProblems`). `pinStandsOn` is exported from the sdk's entry.
+
 The web half, to be built next. These are not criteria yet (the spec trace holds a criterion with
 a test, and there is none), so they are not bold: MAP-499 to MAP-502 are kept for them, and each
 becomes a criterion in the change that builds it.
