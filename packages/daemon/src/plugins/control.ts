@@ -464,7 +464,8 @@ export class PluginControl {
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
-            switchesProblem: this.opts.blocks.problem() === SWITCHES_UNUSABLE ? SWITCHES_UNUSABLE : null,
+            switchesProblem:
+                this.opts.blocks.problem() === SWITCHES_UNUSABLE ? SWITCHES_UNUSABLE : null,
             blocks: blocksSummary(this.opts.blocks.now(), this.loaded, pc),
             reading: readingEntries(this.opts.reading(), this.loaded),
         };

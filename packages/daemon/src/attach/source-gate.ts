@@ -6,6 +6,8 @@ import type { ReadingGate } from './launch-wrapper.js';
 import type { ReadingBlocks } from './reading-blocks.js';
 import { shownProgramName } from './reading-now.js';
 
+type BlocksNow = ReturnType<ReadingBlocks['now']>;
+
 /* Which memory sources may read: the plugin's live switch, then the player's blocks
  * (SETTINGS-73, 78). The block file is read at each ask. */
 export class SourceGate {
@@ -23,32 +25,38 @@ export class SourceGate {
     }
 
     live(): PinnedSource[] {
-        const on = this.switchedOn();
-        const blocked = this.blockedAmong(on);
+        const now = this.blocks.now();
+        const on = this.switchedOnBy(now);
+        const blocked = this.blockedAmong(on, now);
         return on.filter(s => !blocked.includes(s));
     }
 
     /** The sources whose game is followed live: its own switch is on, and its plugin's old switch is
      * not held off (SETTINGS-267, 270). While a file can't be used every source with a plugin is
-     * listed, so `blocked()` says why none is read. */
+     * listed, so `blocked()` says why none is read. One read of the files for the pass over the
+     * games: a pass can't see two versions of them (SETTINGS-177). */
     switchedOn(): PinnedSource[] {
+        return this.switchedOnBy(this.blocks.now());
+    }
+
+    blocked(): PinnedSource[] {
         const now = this.blocks.now();
+        return this.blockedAmong(this.switchedOnBy(now), now);
+    }
+
+    private switchedOnBy(now: BlocksNow): PinnedSource[] {
+        const answersUnusable = this.answersProblem() !== null;
         return this.loaded.sources.filter(s => {
             const owner = this.loaded.plugins.find(p =>
                 p.manifest.games.some(g => g.id === s.gameId),
             );
             if (!owner) return false;
-            if (now.kind === 'problem' || this.answersProblem() !== null) return true;
+            if (now.kind === 'problem' || answersUnusable) return true;
             return !now.liveOff.has(s.gameId) && !now.heldLive.has(owner.manifest.id);
         });
     }
 
-    blocked(): PinnedSource[] {
-        return this.blockedAmong(this.switchedOn());
-    }
-
-    private blockedAmong(on: PinnedSource[]): PinnedSource[] {
-        const now = this.blocks.now();
+    private blockedAmong(on: PinnedSource[], now: BlocksNow): PinnedSource[] {
         if (now.kind === 'problem' || this.answersProblem() !== null) return on;
         return on.filter(s => now.games.has(s.gameId));
     }

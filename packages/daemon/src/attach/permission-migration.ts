@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { PluginFeatureSchema, type PluginFeature } from '../plugins/settings.js';
+import { PluginFeatureSchema, SWITCHES_UNUSABLE, type PluginFeature } from '../plugins/settings.js';
 import type { GameRecord, PermissionContent } from './game-permissions.js';
 import { readBlocksFile } from './reading-blocks-file.js';
 import { parserWords } from './reading-consents.js';
@@ -28,8 +28,9 @@ export interface LegacyState {
     off: Readonly<Record<string, readonly PluginFeature[]>>;
 }
 
-export const LEGACY_PLUGINS_DAMAGED =
-    "Can't move your settings over: plugins.json is damaged or can't be read";
+/** The one sentence for a plugins.json that can't be read or is damaged (SETTINGS-177, 271): the
+ * store reports it as its problem, so every game is blocked until the file is fixed or removed. */
+export const LEGACY_PLUGINS_DAMAGED = SWITCHES_UNUSABLE;
 
 /**
  * Reads the old files strictly. A file that is absent is a first run; one that can't be read or

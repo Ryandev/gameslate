@@ -361,6 +361,7 @@ describe('the Permissions routes', () => {
                 'plugins',
                 'reading',
                 'refused',
+                'switchesProblem',
             ].sort(),
         );
         const game = view.plugins[0]?.games[0];

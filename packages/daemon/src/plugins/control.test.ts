@@ -320,6 +320,16 @@ describe('PluginControl', () => {
         expect(fs.readFileSync(path.join(home, '.config', 'plugins.json'), 'utf8')).toBe('{nope');
     });
 
+    it('SETTINGS-177, 266: once the store exists a damaged plugins.json is moot: no banner, and the store decides', () => {
+        expect(control().setFeature('demo', 'live', false)).toBeNull();
+        fs.writeFileSync(path.join(home, '.config', 'plugins.json'), '{nope');
+        const c = control();
+        expect(c.listing().switchesProblem).toBeNull();
+        expect(c.list()[0]?.features.live.on).toBe(false);
+        expect(c.setFeature('demo', 'live', true)).toBeNull();
+        expect(c.list()[0]?.features.live.on).toBe(true);
+    });
+
     it("SETTINGS-73: blocking a game drops its memory source for every reader, and only that game's", () => {
         const seen: PinnedSource[][] = [];
         const c = control({ onLiveSources: s => seen.push(s) });
