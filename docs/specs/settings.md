@@ -1190,3 +1190,5 @@ missing is the number on the cog.
 - **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
   "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
   opened from the list (Settings, then the page's title); the home has none.
+- **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
+  game's name does: with a name long enough for two lines it keeps its width equal to its height.

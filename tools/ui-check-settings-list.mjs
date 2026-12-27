@@ -76,7 +76,7 @@ function Screen({ props }) {
         </>
     );
 }
-window.mountList = quiet => {
+window.mountList = (quiet, longName) => {
     localStorage.clear();
     document.body.replaceChildren();
     const host = document.createElement('div');
@@ -84,7 +84,7 @@ window.mountList = quiet => {
     document.body.append(host);
     const props = quiet
         ? make({ plugins: everything({ data: { plugins: [plugin('b', 'Other', null)], known: [], reading: [] }, error: null }) })
-        : make({});
+        : make(longName ? { gameTitle: 'The Legend of Zelda: Majora’s Mask, the Collector’s Edition, with every Extra Included' } : {});
     flushSync(() => createRoot(host).render(<Screen props={props} />));
 };
 `;
@@ -232,6 +232,29 @@ async function checkCogFollowsList(page, win, ok) {
     );
 }
 
+/** A game whose name takes two lines: the green dot stays a circle (SETTINGS-301). */
+async function checkDotStaysRound(page, win, ok) {
+    await page.evaluate(() => window.mountList(false, true));
+    await page.waitForTimeout(100);
+    const dot = await page.evaluate(() => {
+        const d = document.querySelector('.settings-head-dot');
+        const line = document.querySelector('.settings-head-line');
+        if (!d || !line) return null;
+        const r = d.getBoundingClientRect();
+        return { w: r.width, h: r.height, lineH: line.getBoundingClientRect().height };
+    });
+    ok(dot !== null, `${win.name}: SETTINGS-301 no green dot beside a long game name`);
+    if (dot === null) return;
+    ok(
+        dot.lineH > 1.6 * 21 * 1.2,
+        `${win.name}: SETTINGS-301 the long name did not take two lines (${dot.lineH}px), so the check proves nothing`,
+    );
+    ok(
+        Math.abs(dot.w - dot.h) < 0.5,
+        `${win.name}: SETTINGS-301 the dot is ${dot.w}x${dot.h}px, not a circle`,
+    );
+}
+
 function judgeHead(at, m, ok) {
     ok(m.head !== null, `${at} SETTINGS-167 no header card`);
     if (m.head) {
@@ -359,6 +382,7 @@ async function main() {
                     `${win.name}: SETTINGS-168 a dot with nothing waiting`,
                 );
                 await checkCogFollowsList(page, win, ok);
+                await checkDotStaysRound(page, win, ok);
                 measured++;
             }
             await page.close();
