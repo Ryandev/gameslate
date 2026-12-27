@@ -27,10 +27,24 @@ describe('MAP-07: the nearest pin takes a tap', () => {
         gate.classList.add('kind-exit', 'opens-map');
         const enemy = pinAt(layer, 118, 100);
         enemy.classList.add('kind-enemy');
-        expect(nearestPin(enemy, 114, 100)).toBe(gate);
-        expect(nearestPin(gate, 119, 100)).toBe(gate);
+        expect(nearestPin(enemy, 110, 100)).toBe(gate);
+        expect(nearestPin(gate, 111, 100)).toBe(gate);
         /* out of the gate's own area: the enemy's */
         expect(nearestPin(gate, 135, 100)).toBe(enemy);
+    });
+
+    /* the reader of #845: the gate won across the whole 44 px area, so a tap squarely on an enemy
+     * 20 px from the gate opened the gate; it takes only a tap on its own drawn marker (radius 12.5
+     * here: half its 20 px box at the 1.25 scale) */
+    it('MAP-559: a tap on an enemy near the edge of the gate’s radius, or past it, is the enemy’s', () => {
+        const layer = document.createElement('div');
+        const gate = pinAt(layer, 100, 100);
+        gate.classList.add('kind-exit', 'opens-map');
+        const enemy = pinAt(layer, 124, 100);
+        enemy.classList.add('kind-enemy');
+        expect(nearestPin(enemy, 112, 100)).toBe(gate);
+        expect(nearestPin(enemy, 114, 100)).toBe(enemy);
+        expect(nearestPin(enemy, 120, 100)).toBe(enemy);
     });
 
     it('MAP-559: a boss or a chest beside the gate is still the nearest pin’s', () => {

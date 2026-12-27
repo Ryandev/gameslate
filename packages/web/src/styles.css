@@ -1919,10 +1919,9 @@ select {
     box-shadow: 0 0 0 3px rgba(125, 41, 56, 0.18);
 }
 
-/* A boss is drawn above an exit that opens a map (z 4), which is above ordinary enemies (3) and
- * their bars (3): MAP-559. The player and the Next ring are at 5 as well, later in the markup. */
-.map-landmark.role-boss,
-.map-landmark.is-live-boss {
+/* A boss whose marker lies over an exit that opens a map (z 4) is drawn above it: the label pass
+ * marks it (MAP-559). Every other boss keeps its place in the stack (MAP-375, MAP-302). */
+.map-landmark[data-over-exit] {
     z-index: 5;
 }
 
@@ -2502,7 +2501,7 @@ select {
 /* An exit that opens a map (MAP-559, MAP-560, #839): over ordinary enemies (3) and their bars,
  * under bosses (5) and the player; a larger marker with an arrow badge on its corner, which an
  * exit that opens nothing hasn't, so the two differ by more than colour. */
-.map-landmark.opens-map:not(.is-done):not(.is-spotlight):not(.is-open-pin) {
+.map-landmark.opens-map:not(.is-done):not(.is-spotlight):not(.is-open-pin):not(.is-next-pin) {
     z-index: 4;
 }
 

@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { arrangeMapLabels, labelPriority, type Box } from './map-labels.js';
 
@@ -234,5 +236,81 @@ describe('MAP-561: a shorter name is tried before the name is hidden', () => {
         gate.querySelector('.exit-to')?.remove();
         arrangeMapLabels(viewport);
         expect(sideOf(gate)).toBe('hidden');
+    });
+});
+
+describe('MAP-559: the stacking an exit that opens a map takes (the reader of #845)', () => {
+    const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+    const rule = (selector: string) => {
+        const at = css.indexOf(`${selector} {`);
+        return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
+    };
+
+    it('MAP-559: a gate that is also the Next pin keeps the Next pin’s z-index 5, not the gate’s 4', () => {
+        const gate = rule(
+            '.map-landmark.opens-map:not(.is-done):not(.is-spotlight):not(.is-open-pin):not(.is-next-pin)',
+        );
+        expect(gate).toMatch(/z-index: 4/);
+        expect(rule('.map-landmark.is-next-pin')).toMatch(/z-index: 5/);
+        /* every selector of the gate's rule excludes the Next pin, so nothing outranks `.is-next-pin` */
+        expect(css).not.toMatch(
+            /\.opens-map:not\(\.is-done\):not\(\.is-spotlight\):not\(\.is-open-pin\) \{/,
+        );
+    });
+
+    it('MAP-559: no boss is raised everywhere: only one whose marker lies over a gate, marked by the pass', () => {
+        expect(css).not.toMatch(
+            /\.map-landmark\.role-boss,\s*\.map-landmark\.is-live-boss \{\s*z-index/,
+        );
+        expect(rule('.map-landmark[data-over-exit]')).toMatch(/z-index: 5/);
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 400, 400));
+        const gate = pinAt(GATE, [100, 100], { name: 'Exit to Clock Town' });
+        const over = pinAt('kind-enemy role-boss', [104, 100], { name: 'Boss' });
+        const apart = pinAt('kind-enemy is-live-boss', [300, 300], { name: 'Other boss' });
+        viewport.append(gate, over, apart);
+        arrangeMapLabels(viewport);
+        expect(over.dataset.overExit).toBeDefined();
+        expect(apart.dataset.overExit).toBeUndefined();
+    });
+
+    /** a bar layer after its pin, a 28 x 8 box at `[x, y]`; shown only once its pin's label is */
+    const barFor = (pin: HTMLElement, [x, y]: readonly [number, number]) => {
+        const layer = document.createElement('span');
+        layer.className = 'enemy-bar-layer';
+        placeAt(
+            layer,
+            box(x - 14, y - 4, 28, 8),
+            () => pin.dataset.labelSide !== 'hidden' && pin.dataset.labelSide !== undefined,
+        );
+        return layer;
+    };
+
+    it('MAP-559: a bar shown only by the placement is marked on the same run, as on a first mount', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 400, 400));
+        const gate = pinAt(GATE, [100, 100], { name: 'Exit to Clock Town' });
+        const enemy = pinAt(ENEMY, [200, 200], { name: 'Enemy' });
+        const bar = barFor(enemy, [104, 100]);
+        viewport.append(gate, enemy, bar);
+        expect(enemy.dataset.labelSide).toBeUndefined();
+        arrangeMapLabels(viewport);
+        expect(enemy.dataset.labelSide).not.toBe('hidden');
+        expect(bar.dataset.underExit).toBeDefined();
+    });
+
+    it('MAP-302: a bar that lies over the player as well keeps its place over the player’s arrow', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 400, 400));
+        const gate = pinAt(GATE, [100, 100], { name: 'Exit to Clock Town' });
+        const player = document.createElement('div');
+        player.className = 'player-pin';
+        placeAt(player, box(92, 92, 24, 24));
+        const bar = document.createElement('span');
+        bar.className = 'enemy-bar-layer';
+        placeAt(bar, box(90, 96, 28, 8));
+        viewport.append(gate, player, bar);
+        arrangeMapLabels(viewport);
+        expect(bar.dataset.underExit).toBeUndefined();
     });
 });

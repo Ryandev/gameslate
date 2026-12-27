@@ -6,9 +6,9 @@ import {
     type PinDoneWord,
     type PlacedActor,
 } from '@gameslate/sdk';
-import { IconArrowRight, IconCheck } from '../icons.js';
-import { splitExitName } from './exitName.js';
-import { OPENS_MAP_CLASS } from './map-labels.js';
+import { IconCheck } from '../icons.js';
+import { NextWords, OpensMapBadge, PinName } from './MapPinWords.js';
+import { OPENS_MAP_CLASS } from './exit-pins.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
 import { useHoldForCard } from './pinHold.js';
@@ -18,18 +18,7 @@ import { doneStatusWord } from './pinDone.js';
 import { findObjectiveNumber, type ObjectiveNumber } from './objective-number.js';
 import { NumberSquare } from '../widgets/NumberSquare.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
-import {
-    NEXT_BREAK_CLASS,
-    NEXT_COLON_CLASS,
-    NEXT_FIRST_CLASS,
-    NEXT_NAME_CLASS,
-    nextLabel,
-    NEXT_PIN_CLASS,
-    NEXT_SECOND_CLASS,
-    NEXT_WORD_CLASS,
-    splitName,
-    type NextPin,
-} from './next-pin.js';
+import { nextLabel, NEXT_PIN_CLASS, type NextPin } from './next-pin.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
 
@@ -190,30 +179,6 @@ function pinButtonClasses(
     return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}${props.opens ? ` ${OPENS_MAP_CLASS}` : ''}`;
 }
 
-/* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
- * whole has no room (MAP-426); a "?" goal is "Next" alone. The words read as `nextLabel` says. */
-function NextWords({ name, next }: { name: string; next: NextPin }) {
-    if (next === 'unnamed') return <>Next</>;
-    const halves = splitName(name);
-    return (
-        <>
-            <span className={NEXT_WORD_CLASS}>Next</span>
-            <span className={NEXT_COLON_CLASS}>: </span>
-            <span className={NEXT_NAME_CLASS}>
-                {halves ? (
-                    <>
-                        <span className={NEXT_FIRST_CLASS}>{halves[0]}</span>
-                        <span className={NEXT_BREAK_CLASS}> </span>
-                        <span className={NEXT_SECOND_CLASS}>{halves[1]}</span>
-                    </>
-                ) : (
-                    name
-                )}
-            </span>
-        </>
-    );
-}
-
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
 export function MapPinButton(props: {
     lm: MapLandmark;
@@ -281,11 +246,7 @@ export function MapPinButton(props: {
                 tint={lm.tint}
                 tick={tick}
             />
-            {opens && (
-                <span className="opens-map-badge" aria-hidden="true">
-                    <IconArrowRight size={9} />
-                </span>
-            )}
+            {opens && <OpensMapBadge />}
             <span className="landmark-tag">
                 {props.next ? (
                     <NextWords name={name} next={props.next} />
@@ -294,19 +255,6 @@ export function MapPinButton(props: {
                 )}
             </span>
         </button>
-    );
-}
-
-/* A pin's name; an exit that opens a map has its "Exit to " in a span the label pass may drop, to
- * leave the place alone where the whole has no room (MAP-561). The words read the same whole. */
-function PinName({ name, opens }: { name: string; opens: boolean }) {
-    const parts = opens ? splitExitName(name) : undefined;
-    if (!parts) return <>{name}</>;
-    return (
-        <>
-            <span className="exit-to">{parts.to}</span>
-            {parts.place}
-        </>
     );
 }
 

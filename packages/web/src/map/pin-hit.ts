@@ -1,8 +1,17 @@
 import type { MouseEvent } from 'react';
-import { isOrdinaryEnemy, OPENS_MAP_CLASS } from './map-labels.js';
+import { isOrdinaryEnemy, OPENS_MAP_CLASS } from './exit-pins.js';
 
 /** half the 44 px touch area every pin takes taps across (MAP-07) */
 const HIT_RADIUS_PX = 22;
+
+/** How much larger a gate that opens a map is drawn than a pin's marker (the CSS's scale). */
+export const GATE_MARK_SCALE = 1.25;
+
+/** The radius of a gate's drawn marker: half its pin's box, at the scale it is drawn at. */
+const gateMarkRadius = (gate: HTMLElement): number => {
+    const r = gate.getBoundingClientRect();
+    return (Math.max(r.width, r.height) / 2) * GATE_MARK_SCALE;
+};
 
 /** A pin or live actor's centre on screen. */
 const centre = (el: HTMLElement) => {
@@ -39,13 +48,14 @@ export function nearestPin(tapped: HTMLElement, x: number, y: number): HTMLEleme
             bestDistance = distance;
         }
     }
-    /* an exit that opens a map is drawn above an ordinary enemy, so it takes a tap they share (MAP-559) */
+    /* an exit that opens a map is drawn above an ordinary enemy, so it takes a tap on its own drawn
+     * marker (not the whole 44 px area they share): MAP-559 */
     if (best && isOrdinaryEnemy(best)) {
         const gates = [
             ...(tapped.parentElement?.querySelectorAll<HTMLElement>(
                 `:scope > .map-landmark.${OPENS_MAP_CLASS}`,
             ) ?? []),
-        ].filter(pin => dist(pin) <= HIT_RADIUS_PX);
+        ].filter(pin => dist(pin) <= gateMarkRadius(pin));
         const gate = gates.sort((a, b) => dist(a) - dist(b))[0];
         if (gate) return gate;
     }

@@ -1625,7 +1625,11 @@ map, MAP-518), never from a game's name.
 - **MAP-559** Such an exit is drawn above ordinary enemies and above their health bars, and below
   bosses and the player; where it overlaps an ordinary enemy a tap on the exit opens its map, and
   a bar that lies over such an exit goes under it (`data-under-exit`, set by the label pass), while
-  every other bar stays over the player's arrow (MAP-302); its name may lie over an ordinary enemy's marker (it is drawn above it), though never over
+  every other bar, and one that lies over the player too, stays over the player's arrow (MAP-302),
+  the marking made after the labels are placed; a boss is raised over it only where its marker lies
+  over the exit (`data-over-exit`), no boss anywhere else (MAP-375); a Next pin that is such an exit
+  keeps the Next pin's place in the stack; a tap takes the exit instead of the nearer ordinary enemy
+  only on the exit's own drawn marker (its box at 1.25x), not the whole 44 px area; its name may lie over an ordinary enemy's marker (it is drawn above it), though never over
   another pin that is not an ordinary enemy.
 - **MAP-560** It reads as different at a glance from an exit or a mark that opens nothing by more
   than colour: its marker is larger and carries a small arrow badge.
