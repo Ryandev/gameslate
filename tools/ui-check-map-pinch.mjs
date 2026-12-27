@@ -153,17 +153,16 @@ const pinchStep = (page, type, d) =>
             const el = document.querySelector('.map-stage');
             const r = el.getBoundingClientRect();
             const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
-            const touch = (id, x) =>
-                new Touch({ identifier: id, target: el, clientX: x, clientY: cy });
+            const touch = (id, x) => ({ identifier: id, target: el, clientX: x, clientY: cy });
             const touches = type === 'touchend' ? [] : [touch(1, cx - d), touch(2, cx + d)];
-            el.dispatchEvent(
-                new TouchEvent(type, {
-                    touches,
-                    changedTouches: touches,
-                    bubbles: true,
-                    cancelable: true,
-                }),
-            );
+            /* a plain event carrying the fingers: Playwright's WebKit refuses `new Touch` ("Illegal
+             * constructor"), and the Map reads only `touches` */
+            const event = new window.Event(type, { bubbles: true, cancelable: true });
+            Object.defineProperties(event, {
+                touches: { value: touches },
+                changedTouches: { value: touches },
+            });
+            el.dispatchEvent(event);
             return new Promise(resolve => window.requestAnimationFrame(() => resolve(null)));
         },
         { type, d },
