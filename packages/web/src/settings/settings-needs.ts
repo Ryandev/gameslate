@@ -57,8 +57,9 @@ export function needsOf(plugins: readonly PluginView[] | undefined): NeedItem[] 
     ];
 }
 
-/* its own key (SETTINGS-345): the older list's names are not these */
-const STORE = 'gameslate.settings.needs-dismissed';
+/* the key the Settings list has always kept them under (SETTINGS-345): a dismissal made before the
+ * page was there stays one */
+const STORE = 'gameslate.settings.dismissed';
 
 /** The keys this device dismissed (a list in its own storage; nothing else is read from it). */
 export function readDismissed(): ReadonlySet<string> {

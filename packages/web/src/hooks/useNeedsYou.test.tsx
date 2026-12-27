@@ -59,6 +59,17 @@ describe('useNeedsYou', () => {
         again.unmount();
     });
 
+    it('SETTINGS-345: a dismissal the device made before this page is still a dismissal', () => {
+        window.localStorage.setItem('gameslate.settings.dismissed', JSON.stringify(['read:q1']));
+        const h = renderHook(() => useNeedsYou(inputs()));
+        expect(h.result.current.rows).toEqual([]);
+        act(() => h.result.current.dismiss('app:ready:2.0.0'));
+        expect(
+            JSON.parse(window.localStorage.getItem('gameslate.settings.dismissed') ?? '[]'),
+        ).toEqual(['read:q1', 'app:ready:2.0.0']);
+        h.unmount();
+    });
+
     it('SETTINGS-347: a dismissal in one reader reaches another on the same device at once', () => {
         const page = renderHook(() => useNeedsYou(inputs()));
         const cog = renderHook(() => useNeedsYou(inputs()));
