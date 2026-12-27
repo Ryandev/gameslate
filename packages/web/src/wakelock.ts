@@ -1,28 +1,73 @@
 /**
  * Keeps the screen awake on both secure contexts (`navigator.wakeLock`) and plain-HTTP LAN
  * origins, where that API is missing, via a silent 2×2 canvas stream in a muted inline `<video>`.
+ *
+ * A browser lets a lock go whenever the page is hidden, so while wanted (`enable` until `disable`)
+ * this takes it again when the page returns and when the lock is released in view (SETTINGS-362).
  */
 export class ScreenStayAwake {
     private wakeLock: WakeLockSentinel | null = null;
     private videoEl: HTMLVideoElement | null = null;
+    private videoPlaying = false;
     private timer: number | null = null;
-    private active = false;
+    private wanted = false;
+    private pending: Promise<boolean> | null = null;
+
+    /** `onChange` hears of every change of whether a lock is held. */
+    constructor(private readonly onChange?: (held: boolean) => void) {}
 
     /** True only while a lock (native or video) is actually held. */
+    holding(): boolean {
+        return (this.wakeLock !== null && !this.wakeLock.released) || this.videoPlaying;
+    }
+
+    /** Wants the lock from now on; true when one is held now. A refusal is retried by the next call. */
     async enable(): Promise<boolean> {
-        if (this.active) return true;
-        this.active = true;
-        if (await this.requestNativeLock()) return true;
-        if (await this.startVideoFallback()) return true;
-        /* Neither worked: reset so the next call (e.g. on the first tap) really retries. */
-        this.disable();
-        return false;
+        if (!this.wanted) {
+            this.wanted = true;
+            document.addEventListener('visibilitychange', this.onVisibility);
+        }
+        return this.acquire();
+    }
+
+    private readonly onVisibility = () => {
+        /* acquire() never rejects: a refusal is false, and onChange hears the result */
+        if (this.wanted && document.visibilityState === 'visible') void this.acquire();
+    };
+
+    /* One request at a time: a tap and a return to view together must not take two locks. */
+    private acquire(): Promise<boolean> {
+        this.pending ??= this.takeLock().finally(() => {
+            this.pending = null;
+        });
+        return this.pending;
+    }
+
+    private async takeLock(): Promise<boolean> {
+        if (this.holding()) return true;
+        const held = (await this.requestNativeLock()) || (await this.startVideoFallback());
+        if (!this.wanted) {
+            /* disable() ran while the request was out: let go of what it just got */
+            this.disable();
+            return false;
+        }
+        if (!held) this.dropVideo();
+        this.onChange?.(this.holding());
+        return held;
     }
 
     private async requestNativeLock(): Promise<boolean> {
         if (!('wakeLock' in navigator)) return false;
         try {
-            this.wakeLock = await navigator.wakeLock.request('screen');
+            const sentinel = await navigator.wakeLock.request('screen');
+            this.wakeLock = sentinel;
+            sentinel.addEventListener('release', () => {
+                if (this.wakeLock !== sentinel) return;
+                this.wakeLock = null;
+                this.onChange?.(this.holding());
+                /* acquire() never rejects: a refusal is false, and onChange hears the result */
+                if (this.wanted && document.visibilityState !== 'hidden') void this.acquire();
+            });
             return true;
         } catch {
             /* Recovered: refused without a user gesture, or the page is hidden: try the video fallback. */
@@ -31,6 +76,8 @@ export class ScreenStayAwake {
     }
 
     private async startVideoFallback(): Promise<boolean> {
+        const existing = this.videoEl;
+        if (existing) return this.playVideo(existing);
         const canvas = document.createElement('canvas');
         canvas.width = 2;
         canvas.height = 2;
@@ -57,22 +104,28 @@ export class ScreenStayAwake {
             pointerEvents: 'none',
         });
         video.srcObject = canvas.captureStream(1);
+        video.addEventListener('pause', () => {
+            this.videoPlaying = false;
+            this.onChange?.(this.holding());
+        });
         document.body.appendChild(video);
         this.videoEl = video;
+        return this.playVideo(video);
+    }
+
+    private async playVideo(video: HTMLVideoElement): Promise<boolean> {
         try {
             await video.play();
+            this.videoPlaying = true;
             return true;
         } catch {
-            /* Recovered: autoplay refused before a user gesture; enable() resets and the tap retries. */
+            /* Recovered: autoplay refused before a user gesture; the next tap or view retries. */
             return false;
         }
     }
 
-    disable(): void {
-        this.active = false;
-        /* release() rejects only if the browser already dropped the lock (tab hidden): nothing to undo. */
-        void this.wakeLock?.release().catch(() => undefined);
-        this.wakeLock = null;
+    private dropVideo(): void {
+        this.videoPlaying = false;
         if (this.timer !== null) {
             clearInterval(this.timer);
             this.timer = null;
@@ -83,5 +136,17 @@ export class ScreenStayAwake {
             this.videoEl.remove();
             this.videoEl = null;
         }
+    }
+
+    disable(): void {
+        const wasHeld = this.holding();
+        this.wanted = false;
+        document.removeEventListener('visibilitychange', this.onVisibility);
+        const sentinel = this.wakeLock;
+        this.wakeLock = null;
+        /* release() rejects only if the browser already dropped the lock (tab hidden): nothing to undo. */
+        void sentinel?.release().catch(() => undefined);
+        this.dropVideo();
+        if (wasHeld) this.onChange?.(false);
     }
 }

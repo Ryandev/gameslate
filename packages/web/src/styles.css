@@ -1157,6 +1157,43 @@ select {
     user-select: none;
 }
 
+/* MAP-564: the ground, with its stand-in beneath while a zoom is under way. The stand-in is the same
+ * picture at the size it was last drawn sharp (set by the camera), stretched to the live zoom: soft,
+ * never blank. It is hidden once the sharp one is drawn, and takes no taps. */
+.map-ground {
+    position: absolute;
+    inset: 0;
+    /* its own stacking context: the wrapper as a whole sits where the bare picture sat, under the
+     * lines, the heights and the trail drawn after it (MAP-568) */
+    isolation: isolate;
+}
+
+.map-ground > :not(.map-standin) {
+    position: relative;
+    z-index: 1;
+}
+
+.map-standin {
+    /* painted all the time at one fixed layout size, so a pinch changes only its transform; seen
+     * only while a zoom is under way: opacity near 0 when settled, never display or visibility,
+     * which would make the browser lay it out and paint it on the first frame of a pinch (MAP-564) */
+    opacity: 0.01;
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 0;
+    width: var(--standin-w, 100%);
+    height: var(--standin-h, 100%);
+    transform-origin: 0 0;
+    transform: scale(var(--standin-k, 1));
+    will-change: transform;
+    pointer-events: none;
+}
+
+.map-viewport.is-zooming .map-standin {
+    opacity: 1;
+}
+
 /* a floor's base map: the shown one and, while it fades out (MAP-335), the one just left; the fade's
  * length is set inline from FADE_MS, so the two stay together */
 .map-floor-layer {

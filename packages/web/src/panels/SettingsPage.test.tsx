@@ -45,6 +45,7 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
         gameTitle: 'Doom',
         connectedClients: 1,
         stayAwakeOn: false,
+        stayAwakeHeld: false,
         onToggleStayAwake: () => undefined,
         llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,
@@ -869,10 +870,22 @@ describe('SettingsPage', () => {
         r.click(r.button(/Keep the screen awake/));
         expect(onToggleStayAwake).toHaveBeenCalledOnce();
         leave(r);
-        expect(headOf(settings({ stayAwakeOn: true }), 'This screen')).toEqual([
-            'This screen',
-            '● Awake',
-        ]);
+        expect(headOf(settings({ stayAwakeOn: true, stayAwakeHeld: true }), 'This screen')).toEqual(
+            ['This screen', '● Awake'],
+        );
+    });
+
+    it('SETTINGS-363: never says Awake while nothing is held, and says so in the row', () => {
+        const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
+        expect(headOf(r, 'This screen')).toEqual(['This screen', '● Tap to retry']);
+        open(r, 'This screen');
+        expect(r.container.textContent).toContain(
+            "The browser isn't letting this screen stay awake.",
+        );
+        leave(r);
+        const held = settings({ stayAwakeOn: true, stayAwakeHeld: true });
+        open(held, 'This screen');
+        expect(held.container.textContent).not.toContain("isn't letting");
     });
 
     it.each([

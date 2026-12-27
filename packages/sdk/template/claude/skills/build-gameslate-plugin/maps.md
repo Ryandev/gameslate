@@ -108,6 +108,12 @@ Anything with a place to move through, a track or a board still gets one.
 
 ## Pitfalls seen in real plugins: Maps
 
+- **"No way out" is checked in the actors' code** (`nextEntrance` and its like), not only in the exit
+  list: Great Bay Temple's turtle and Stone Tower's emblem are actors, and the README said there was
+  no exit. One test follows every tap from the first field and lists each place no tap reaches, with why.
+- **One id for several of the game's scenes is a wrong map** unless they are one place. A test lists every
+  shared id with its reason: four Kokiri houses all showed the same one (Zelda 0.8.43, 2026-12-27).
+
 - **A collision triangle's winding alone doesn't tell a floor from a ceiling.** Strips
   alternate, one can start reversed, and a material can be two-sided: check the floors against
   where the items lie and what the room draws there.

@@ -14,6 +14,22 @@
   _(the maintainer, 2026-12-09)_
 - **SETTINGS-07** "Keep the screen awake" is a switch in its own "This screen" section, whose
   card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
+- **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
+  saved device settings. After a reload it is as the player left it, with no visit to Settings.
+  Where the browser wants a tap first, the first tap anywhere takes the lock, and a tap while
+  it is refused tries again. _(#838, the maintainer, 2026-12-27)_
+- **SETTINGS-362** Each time the page comes back into view the lock is taken again, and when
+  the browser lets it go while the page is in view. The silent video used on plain http pages is
+  played again if it stopped. _(#838)_
+- **SETTINGS-363** The switch shows the player's choice. The card says "Awake" only
+  while a lock is held; when the choice is on and nothing is held, the card says "Tap to retry" and the row says "The browser
+  isn't letting this screen stay awake. Tap anywhere to try again." _(#838)_
+- **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
+  Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
+- **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
+  and taps take no lock. _(#838)_
+- **SETTINGS-366** A choice nobody can read (storage blocked, a saved value that isn't yes or
+  no) counts as not yet chosen. _(#838)_
 - **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
   closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
   steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,

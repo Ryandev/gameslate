@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findMapPointToWorld, mapPointToWorld, worldToMapPoint } from '../logic.js';
 import { MapLayerSchema, type MapLayer } from '../registry.js';
@@ -157,8 +157,10 @@ describe('MAP-546: a tap is the line through the pixel meeting y = fallbackY', (
 
 describe('MAP-551: the sdk change note', () => {
     it('MAP-551: names camera, and what an older core does with it', () => {
-        const url = new URL('../../changes/floor-camera.md', import.meta.url);
-        const note = readFileSync(url, 'utf8');
+        /* publishing moves a change's note from changes/ into the README's Versions */
+        const waiting = new URL('../../changes/floor-camera.md', import.meta.url);
+        const published = new URL('../../README.md', import.meta.url);
+        const note = readFileSync(existsSync(waiting) ? waiting : published, 'utf8');
         expect(note).toContain('`camera`');
         expect(note).toContain('draws the floor by `affine`');
     });

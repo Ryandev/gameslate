@@ -40,6 +40,7 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
         gameTitle: 'Doom',
         connectedClients: 1,
         stayAwakeOn: false,
+        stayAwakeHeld: false,
         onToggleStayAwake: () => undefined,
         llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,

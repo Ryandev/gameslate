@@ -64,8 +64,11 @@ export function useLayerReady(waiting: boolean, key: string) {
             return probe.complete;
         };
         const check = () => {
-            const imgs = [...el.querySelectorAll('img')].every(img => img.complete);
-            if (imgs && [...el.querySelectorAll('image')].every(svgImageDrawn)) setReadyKey(key);
+            /* the stand-in beneath (MAP-564) is the same picture again: not waited for */
+            const real = (sel: string) =>
+                [...el.querySelectorAll(sel)].filter(e => !e.closest('.map-standin'));
+            const imgs = real('img').every(img => img instanceof HTMLImageElement && img.complete);
+            if (imgs && real('image').every(svgImageDrawn)) setReadyKey(key);
         };
         const said = (ev: Event) => {
             if (ev.target instanceof Element) done.set(ev.target, ev.target.getAttribute('href'));
