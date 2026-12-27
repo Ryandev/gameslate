@@ -27,7 +27,10 @@ export function openPlaceOf(
                     setViewedArea: m.shell.setViewedArea,
                     showSpotlight: m.live.showSpotlight,
                     followNow: memo.now,
-                    wasFollowing: m.shell.viewedArea?.wasFollowing,
+                    wasFollowing:
+                        m.shell.viewedArea?.gameId === m.gameId
+                            ? m.shell.viewedArea.wasFollowing
+                            : undefined,
                 },
                 placeId,
                 cameFrom,

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapLandmark, SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
+import type { MapPanelProps } from './map-types.js';
+import { openPlaceOf } from './openPlace.js';
 import { LIT_END_MS } from '../hooks/useFloorTags.js';
 import { openPlaceMap } from '../hooks/useViewedArea.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
@@ -32,6 +34,10 @@ describe('MAP-512: tapping an exit opens the map it leads to', () => {
             visited?: string[];
             hasMap?: (id: string) => boolean;
             label?: string;
+            /** the place the Map shows (default: the player's, meadow) and whether it is visited */
+            shows?: string;
+            visiting?: boolean;
+            spotlight?: MapPanelProps['spotlight'];
         } = {},
     ) {
         const opened: Array<[string, unknown]> = [];
@@ -39,8 +45,12 @@ describe('MAP-512: tapping an exit opens the map it leads to', () => {
             underSpoilers(
                 <MapPanel
                     {...props({
-                        locationId: 'meadow',
+                        locationId: over.shows ?? 'meadow',
                         gameState: here,
+                        ...(over.spotlight ? { spotlight: over.spotlight } : {}),
+                        ...(over.visiting
+                            ? { viewing: { hereName: 'Meadow', onFollow: () => undefined } }
+                            : {}),
                         mapConfig: oneLayerMap(pins),
                         mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
                         getSpotHint: lm =>
@@ -94,6 +104,36 @@ describe('MAP-512: tapping an exit opens the map it leads to', () => {
         expect(tap([held], { level: 'left', visited: ['cave'], label: '?' }).opened).toEqual([]);
     });
 
+    it('keeps its card for an exit that names the place the Map shows, on the own map', () => {
+        const r = tap([exit('door', { area: 'meadow' })]);
+        expect(r.opened).toEqual([]);
+        expect(r.card).toBe(true);
+    });
+
+    it('keeps its card for an exit that names the place being visited, and opens nothing again', () => {
+        const r = tap([exit('door', { area: 'cave' })], { shows: 'cave', visiting: true });
+        expect(r.opened).toEqual([]);
+        expect(r.card).toBe(true);
+    });
+
+    it('goes by area alone only where the place may be opened: at "found" a visited one', () => {
+        const pinsOf = () => [exit('door', { area: 'cave' })];
+        expect(tap(pinsOf(), { level: 'found', visited: ['cave'] }).opened).toHaveLength(1);
+        const unreached = tap(pinsOf(), { level: 'left', label: '?' });
+        expect(unreached.opened).toEqual([]);
+        expect(unreached.card).toBe(false);
+    });
+
+    it('opens no map for an exit a route or nudge spotlit while the level holds it back', () => {
+        const held = exit('door', { opensPlace: 'cave', revealWhen: { flag: 'seen' } });
+        const r = tap([held], {
+            level: 'left',
+            label: '?',
+            spotlight: { target: { landmarkId: 'door' }, seq: 1 },
+        });
+        expect(r.opened).toEqual([]);
+    });
+
     it('leaves a pin that is not an exit to its card, with the Open map button', () => {
         const r = tap([pin('door', { opensPlace: 'cave', kind: 'entry' } as never)]);
         expect(r.opened).toEqual([]);
@@ -114,30 +154,32 @@ describe('MAP-513: the exit back lights for a moment', () => {
         vi.unstubAllGlobals();
     });
 
-    const lit = (pins: MapLandmark[], cameFrom = { placeId: 'meadow', world: [10, 0, 10] }) => {
-        const r = render(
-            underSpoilers(
-                <MapPanel
-                    {...props({
-                        locationId: 'cave',
-                        gameState: state({ position: null, locationId: 'meadow' }),
-                        mapConfig: oneLayerMap(pins),
-                        mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
-                        viewing: {
-                            hereName: 'Meadow',
-                            onFollow: () => undefined,
-                            cameFrom: { ...cameFrom, world: [10, 0, 10] },
-                        },
-                    })}
-                />,
-                scopeAt('all', { state: here }),
-            ),
+    const CAME_FROM = { placeId: 'meadow', world: [10, 0, 10] } as const;
+    const ui = (pins: MapLandmark[], cameFrom = CAME_FROM) =>
+        underSpoilers(
+            <MapPanel
+                {...props({
+                    locationId: 'cave',
+                    gameState: state({ position: null, locationId: 'meadow' }),
+                    mapConfig: oneLayerMap(pins),
+                    mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
+                    viewing: {
+                        hereName: 'Meadow',
+                        onFollow: () => undefined,
+                        cameFrom,
+                    },
+                })}
+            />,
+            scopeAt('left', { state: here }),
         );
+
+    const lit = (pins: MapLandmark[]) => {
+        const r = render(ui(pins));
         const marked = () =>
             [...r.container.querySelectorAll<HTMLElement>('.map-landmark.is-lit-exit')].map(
                 b => b.textContent,
             );
-        return { marked, r };
+        return { marked, r, again: (next: MapLandmark[]) => r.rerender(ui(next)) };
     };
 
     it('is the nearest of several that lead to the place just left, and only that one', () => {
@@ -148,6 +190,31 @@ describe('MAP-513: the exit back lights for a moment', () => {
         ]);
         expect(marked().join()).toContain('near_back');
         expect(marked()).toHaveLength(1);
+    });
+
+    it('lights the nearest one that is drawn, not a nearer one the level holds back', () => {
+        const { marked } = lit([
+            exit('hidden_near', {
+                opensPlace: 'meadow',
+                world: [11, 0, 11],
+                revealWhen: { flag: 'seen' },
+            }),
+            exit('drawn_far', { opensPlace: 'meadow', world: [90, 0, 90] }),
+        ]);
+        expect(marked().join()).toContain('drawn_far');
+    });
+
+    it('lights a back exit that is first drawn after the tap, once', () => {
+        const { marked, again } = lit([exit('only', { opensPlace: 'sea' })]);
+        expect(marked()).toEqual([]);
+        again([exit('only', { opensPlace: 'sea' }), exit('late', { opensPlace: 'meadow' })]);
+        expect(marked().join()).toContain('late');
+        act(() => {
+            vi.advanceTimersByTime(LIT_END_MS + 10);
+        });
+        expect(marked()).toEqual([]);
+        again([exit('only', { opensPlace: 'sea' }), exit('late', { opensPlace: 'meadow' })]);
+        expect(marked()).toEqual([]);
     });
 
     it('is none where no exit leads back, and goes out after a moment', () => {
@@ -174,5 +241,37 @@ describe('MAP-514: the way back to following is the one a place opened from Miss
         expect(seen[0]).toMatchObject({ locationId: 'cave', wasFollowing: true });
         openPlaceMap(deps, 'cave');
         expect(seen[1]).toMatchObject({ wasFollowing: false });
+    });
+
+    function wired(viewedArea: unknown, followNow = false) {
+        const setViewedArea = vi.fn();
+        const m = {
+            gameId: 'g',
+            gameState: { locationId: 'meadow' },
+            manifest: { locations: { cave: { name: 'Cave', map: {} } } },
+            shell: { setViewedArea, viewedArea, followMemo: { now: { current: followNow } } },
+            live: { showSpotlight: vi.fn() },
+        } as never;
+        return { open: openPlaceOf(m).open, setViewedArea };
+    }
+    const from = { placeId: 'meadow', world: [1, 0, 1] } as const;
+
+    it('openPlaceOf: the place shown already keeps the follow it was opened with, and the exit it came by', () => {
+        const w = wired({ gameId: 'g', locationId: 'other', wasFollowing: true });
+        w.open('cave', from);
+        expect(w.setViewedArea).toHaveBeenCalledWith({
+            gameId: 'g',
+            locationId: 'cave',
+            wasFollowing: true,
+            cameFrom: from,
+        });
+    });
+
+    it("openPlaceOf: a place shown for another game is not the way back's: Follow as it is now", () => {
+        const w = wired({ gameId: 'h', locationId: 'other', wasFollowing: true }, false);
+        w.open('cave', from);
+        expect(w.setViewedArea).toHaveBeenCalledWith(
+            expect.objectContaining({ wasFollowing: false }),
+        );
     });
 });

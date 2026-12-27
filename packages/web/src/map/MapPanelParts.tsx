@@ -308,7 +308,10 @@ export function MapViewport({
     const { gameState, manualDoneForGame, pinRules } = p;
     const tilted = v.isTiltedOrRotated;
     const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
-    const litExit = useLitExit(p.viewing?.cameFrom, p.mapConfig.layers);
+    const litExit = useLitExit(
+        p.viewing?.cameFrom,
+        pins.landmarks.filter(lm => !pins.unseen.ids.has(lm.id)),
+    );
     /* Each render, labels clear the player as drawn then; a label shown by hover or tap stays over. */
     useLayoutEffect(() => {
         const viewport = el.viewport.current;
