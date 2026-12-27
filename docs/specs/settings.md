@@ -1360,6 +1360,17 @@ function mirrors the reductions the old files can say into them, and only adds, 
 - folder blocks already live in the old file, and Remove only forgets answers in the shared
   answers file, so an older version sees both as they are.
 
+**Coming back.** The old files are not read by anything once `permissions.json` exists, which would
+lose what the player blocked or switched off while the older version ran. So `permissions.json`
+keeps, under `legacy`, what the old files held at our last write (the first write takes them as
+they are, and every change of the write function takes them again once its mirror is written). At
+each start, before anything else is moved, a game the old block list holds that the record did not
+is turned off, and a plugin switch the old `plugins.json` holds off that the record did not is held
+as the old switches are (SETTINGS-267, 268, 270); then the old files become the record. Only
+reductions made since are applied, never a plain union: a game the player unblocked since, which the
+mirror still holds, is not blocked again. Old files that are damaged, or a store with no record,
+move nothing.
+
 A `plugins.json` that is damaged is left exactly as it is, and the change still holds: an older
 version reads it as everything off (SETTINGS-177), already as reduced as it can be, and writing one
 entry over it would turn every other plugin on there. Only a file that is absent is written, with the

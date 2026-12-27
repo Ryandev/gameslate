@@ -72,6 +72,8 @@ describe('the per-game permission store', () => {
             version: 1,
             games: {},
             held: {},
+            /* what the old files held at the first write (SETTINGS-295): none here */
+            legacy: { games: [], off: {} },
         });
     });
 

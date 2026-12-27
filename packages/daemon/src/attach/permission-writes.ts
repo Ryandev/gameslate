@@ -94,7 +94,7 @@ export class PermissionWriter {
         step: () => string | null,
         held: (now: Extract<BlocksNow, { kind: 'ok' }>) => boolean,
     ): string | null {
-        const problem = step();
+        const problem = step() ?? this.host.blocks.permissions.rememberLegacy();
         if (problem !== null) return problem;
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
@@ -330,6 +330,10 @@ export class PermissionWriter {
      * 268, 270). It only reduces, and does nothing the second time. Returns a reason, or null.
      */
     reconcile(announce: boolean): string | null {
+        /* what an older GameSlate reduced since our last write comes in first (SETTINGS-295) */
+        const absorbed = this.host.blocks.permissions.absorbLegacy();
+        if (absorbed.kind === 'problem') return absorbed.reason;
+        const moved = absorbed.kind === 'absorbed';
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
         const loaded = this.host.loadedGames();
@@ -344,7 +348,10 @@ export class PermissionWriter {
                       .map(p => this.foldersOfPlugin(p.pluginId).filter(f => !now.folders.has(f)))
                       .flat()
                 : [];
-        if (live.length === 0 && maps.length === 0) return null;
+        if (live.length === 0 && maps.length === 0) {
+            if (moved && announce) this.host.changed();
+            return null;
+        }
         for (const folder of new Set(maps)) {
             const problem = this.host.blocks.setFolder(folder, true, true);
             if (problem !== null) return problem;

@@ -4,7 +4,7 @@ import { PluginIdSchema } from '@gameslate/sdk';
 import { z } from 'zod';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
 import { PluginFeatureSchema, type PluginFeature } from '../plugins/settings.js';
-import { contentFromLegacy, readLegacy } from './permission-migration.js';
+import { contentFromLegacy, readLegacy, type LegacyState } from './permission-migration.js';
 import { parserWords } from './reading-consents.js';
 
 /*
@@ -31,6 +31,16 @@ export type GameRecord = z.infer<typeof RecordSchema>;
 /** What a game with no record has: readable, followed live, files agreed. */
 export const DEFAULT_RECORD: GameRecord = { read: true, live: true, filesAgain: false };
 
+/* What the old files held at our last write (SETTINGS-295): a change an older GameSlate makes to
+ * them since is the difference, read once at the next start. */
+const SeenSchema = z
+    .object({
+        games: z.array(z.string().max(MAX_GAME_ID)).max(MAX_GAMES),
+        off: z.record(z.string(), z.array(PluginFeatureSchema).max(2)),
+    })
+    .strict();
+export type LegacySeen = z.infer<typeof SeenSchema>;
+
 const FileSchema = z
     .object({
         version: z.literal(1),
@@ -38,6 +48,7 @@ const FileSchema = z
             .record(z.string().min(1).max(MAX_GAME_ID), RecordSchema)
             .refine(r => Object.keys(r).length <= MAX_GAMES),
         held: z.record(PluginIdSchema, z.array(PluginFeatureSchema).max(2)),
+        legacy: SeenSchema.optional(),
     })
     .strict();
 
@@ -70,14 +81,28 @@ const isDefault = (r: GameRecord) =>
     r.filesAgain === DEFAULT_RECORD.filesAgain;
 
 /** The file's text for `content`: sorted, default records and empty holds left out. */
-function textOf(content: PermissionContent): string {
+function textOf(content: PermissionContent, seen: LegacySeen | undefined): string {
     const games = [...content.games].filter(([, r]) => !isDefault(r)).sort(byKey);
     const held = [...content.held]
         .filter(([, features]) => features.size > 0)
         .map(([id, features]) => [id, [...features].sort()] as const)
         .sort(byKey);
-    const file = { version: 1, games: Object.fromEntries(games), held: Object.fromEntries(held) };
+    const file = {
+        version: 1,
+        games: Object.fromEntries(games),
+        held: Object.fromEntries(held),
+        ...(seen === undefined ? {} : { legacy: seen }),
+    };
     return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+/** What the old files hold, as the store keeps it: sorted, so the same state is the same text. */
+export function seenOf(legacy: LegacyState): LegacySeen {
+    const off = Object.entries(legacy.off)
+        .filter(([, features]) => features.length > 0)
+        .map(([id, features]) => [id, [...features].sort()] as const)
+        .sort(byKey);
+    return { games: [...legacy.blockedGames].sort(), off: Object.fromEntries(off) };
 }
 
 const byKey = (a: readonly [string, unknown], b: readonly [string, unknown]) =>
@@ -85,7 +110,7 @@ const byKey = (a: readonly [string, unknown], b: readonly [string, unknown]) =>
 
 type Read =
     | { kind: 'absent' }
-    | { kind: 'ok'; content: PermissionContent }
+    | { kind: 'ok'; content: PermissionContent; seen: LegacySeen | undefined }
     | { kind: 'problem'; reason: string; detail: string };
 
 function load(file: string): Read {
@@ -109,6 +134,7 @@ function load(file: string): Read {
                         Object.entries(parsed.data.held).map(([id, f]) => [id, new Set(f)]),
                     ),
                 },
+                seen: parsed.data.legacy,
             };
         }
         /* the schema's own words can quote what it was given: its code and where, only */
@@ -149,6 +175,59 @@ export class GamePermissions {
         return this.problem(loaded.reason, loaded.detail);
     }
 
+    /* what the old files held at our last write: the file's own record, or (a first write) the old
+     * files as they are now */
+    private keptSeen(): LegacySeen | undefined {
+        const loaded = load(this.file);
+        if (loaded.kind === 'ok') return loaded.seen;
+        if (loaded.kind === 'problem') return undefined;
+        const legacy = readLegacy(this.configDir);
+        return legacy.kind === 'ok' ? seenOf(legacy) : undefined;
+    }
+
+    /** The old files, as they are now, are what an older GameSlate will read: record them as the
+     * baseline the next start compares against (SETTINGS-295). Called by the write function once its
+     * mirror has been written. Returns why it couldn't, or null. */
+    rememberLegacy(): string | null {
+        const now = this.now();
+        if (now.kind === 'problem') return now.reason;
+        if (!now.stored) return null;
+        const legacy = readLegacy(this.configDir);
+        if (legacy.kind === 'problem') return null;
+        const seen = seenOf(legacy);
+        return JSON.stringify(seen) === JSON.stringify(this.keptSeen())
+            ? null
+            : this.write(now.content, seen);
+    }
+
+    /**
+     * What an older GameSlate reduced since our last write: a game it blocked, a plugin switch it
+     * turned off. Only those are applied (a union would undo what was unblocked since), then the old
+     * files become the baseline. A store with no record of the old files, or old files that are
+     * damaged, change nothing: nothing is guessed (SETTINGS-295, 271).
+     */
+    absorbLegacy(): { kind: 'problem'; reason: string } | { kind: 'absorbed' | 'nothing' } {
+        const loaded = load(this.file);
+        if (loaded.kind === 'problem') return { kind: 'problem', reason: loaded.reason };
+        if (loaded.kind === 'absent' || loaded.seen === undefined) return { kind: 'nothing' };
+        const legacy = readLegacy(this.configDir);
+        if (legacy.kind === 'problem') return { kind: 'nothing' };
+        const seen = seenOf(legacy);
+        if (JSON.stringify(seen) === JSON.stringify(loaded.seen)) return { kind: 'nothing' };
+        const before = loaded.seen;
+        const games = new Map(loaded.content.games);
+        for (const id of seen.games.filter(g => !before.games.includes(g)))
+            games.set(id, { ...recordOf(loaded.content, id), read: false });
+        const held = new Map(loaded.content.held);
+        for (const [pluginId, features] of Object.entries(seen.off)) {
+            const added = features.filter(f => !(before.off[pluginId] ?? []).includes(f));
+            if (added.length > 0)
+                held.set(pluginId, new Set([...(held.get(pluginId) ?? []), ...added]));
+        }
+        const problem = this.write({ games, held }, seen);
+        return problem === null ? { kind: 'absorbed' } : { kind: 'problem', reason: problem };
+    }
+
     private problem(reason: string, detail: string): PermissionsNow {
         const line = `${reason} (${this.file}: ${detail})`;
         if (line !== this.logged) this.log(line);
@@ -161,15 +240,15 @@ export class GamePermissions {
      * reads it back. Returns the reason it wasn't kept, or null. A change that makes more than
      * MAX_GAMES records is refused.
      */
-    write(next: PermissionContent): string | null {
-        const text = textOf(next);
+    write(next: PermissionContent, seen: LegacySeen | undefined = this.keptSeen()): string | null {
+        const text = textOf(next, seen);
         if ([...next.games.values()].filter(r => !isDefault(r)).length > MAX_GAMES)
             return PERMISSIONS_FULL;
         try {
             writePrivateFileOrThrow(this.configDir, `${this.file}.tmp`, text);
             fs.renameSync(`${this.file}.tmp`, this.file);
             const back = load(this.file);
-            if (back.kind !== 'ok' || textOf(back.content) !== text) {
+            if (back.kind !== 'ok' || textOf(back.content, back.seen) !== text) {
                 this.log(`${PERMISSIONS_UNWRITABLE} (${this.file}: what was read back differs)`);
                 return PERMISSIONS_UNWRITABLE;
             }

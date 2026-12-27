@@ -643,6 +643,36 @@ describe('going back to an older GameSlate (SETTINGS-295)', () => {
         expect(now.kind === 'ok' && now.heldLive.size).toBe(0);
     });
 
+    it('SETTINGS-295: what the player reduces in the older build comes back with them, and what was unblocked since is not blocked again', () => {
+        put('reading-blocks.json', { games: ['x'], folders: [] });
+        const { writer, blocks } = rig();
+        expect(writer.setRead('g', false)).toBeNull();
+        expect(writer.setRead('g', true)).toBeNull();
+        /* the older build: the player blocks h there, and its list still holds g from the mirror */
+        put('reading-blocks.json', { games: ['g', 'h'], folders: [] });
+        put('plugins.json', { off: { demo: ['live'] } });
+        expect(writer.reconcile(true)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        /* h is blocked as the older build left it, x stays as it was, g is not undone */
+        expect([...now.games].sort()).toEqual(['h', 'x']);
+        expect([...now.liveOff].sort()).toEqual(['g', 'h']);
+        /* a second start changes nothing, and what was seen is what the old files hold now */
+        const text = fs.readFileSync(file('permissions.json'), 'utf8');
+        expect(writer.reconcile(true)).toBeNull();
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe(text);
+    });
+
+    it('SETTINGS-295: a start with nothing changed in the old files writes nothing and tells nobody', () => {
+        const { writer } = rig();
+        expect(writer.setRead('g', false)).toBeNull();
+        calls = [];
+        const text = fs.readFileSync(file('permissions.json'), 'utf8');
+        expect(writer.reconcile(true)).toBeNull();
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe(text);
+        expect(calls).toEqual([]);
+    });
+
     it('SETTINGS-295: a damaged plugins.json is left as it is: an older build reads it as everything off, and no change repairs it into less', () => {
         put('permissions.json', storeWith('h', { read: false }));
         fs.writeFileSync(file('plugins.json'), '{ nope');
