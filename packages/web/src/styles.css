@@ -4822,6 +4822,15 @@ select {
 .fact-needs-text {
     flex-basis: 100%;
 }
+/* ITEMS-96: a name in the Dropped by line is a chip like a Needs chip (.guide-need); as a button it
+ * takes the page's type and has its 44 px touch area from the THEME-05 list below. */
+button.guide-need {
+    font: inherit;
+    cursor: pointer;
+}
+.fact.is-droppedBy .drop-more {
+    color: var(--muted);
+}
 /* ITEMS-35: a reward in tiers, one a line, the count first */
 .fact-tiers {
     margin: 0;
@@ -5788,6 +5797,7 @@ select {
  * its middle, so how it looks doesn't change. tools/ui-check-specs.mjs probes the area. */
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,
@@ -5804,6 +5814,7 @@ select {
 }
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,

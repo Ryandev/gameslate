@@ -75,7 +75,7 @@ describe('ITEMS-93: the "Dropped by" line, at every spoiler level', () => {
         },
     );
 
-    it('ITEMS-93: at most four names, then "and N more" counting only those that may be named', () => {
+    it('ITEMS-93: at most four names, then "+N more" counting only those that may be named', () => {
         const many: Record<string, ActorFacts> = Object.fromEntries(
             ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(k => [
                 k,

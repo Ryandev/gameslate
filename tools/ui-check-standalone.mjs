@@ -13,6 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const STANDALONE_CHECKS = [
     'ui-check-consent-reach.mjs',
+    'ui-check-dropped-by.mjs',
     'ui-check-floor-tags.mjs',
     'ui-check-goal-pins.mjs',
     'ui-check-manual.mjs',
