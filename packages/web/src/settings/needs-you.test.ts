@@ -38,6 +38,20 @@ describe('what waits on the player', () => {
         ]);
     });
 
+    it('SETTINGS-344: a read question that asks to review says Review, as its title does', () => {
+        const rows = needsYouOf({
+            ...none,
+            consent: consentState({ prompts: [prompt({ promptId: 'q9', kind: 'update' })] }),
+        });
+        expect(rows).toEqual([
+            expect.objectContaining({
+                key: 'read:q9',
+                title: "Review what Ship of Harkinian now reads for Majora's Mask",
+                action: 'Review',
+            }),
+        ]);
+    });
+
     it('SETTINGS-342: a question another screen answers is not ours to list', () => {
         const consent = consentState({ prompts: [prompt({ canAnswer: false })] });
         expect(needsYouOf({ ...none, consent })).toEqual([]);

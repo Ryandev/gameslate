@@ -23,7 +23,8 @@ function readQuestions(consent: ConsentState | null | undefined): NeedItem[] {
                     : `Review what ${p.plugin.name} now reads for ${p.game.name}`,
             why: 'GameSlate asks before it reads a game',
             page: 'plugins',
-            action: 'Answer',
+            /* the word of the title's action, as the plugins page says it */
+            action: p.kind === 'first' ? 'Answer' : 'Review',
         }));
 }
 
