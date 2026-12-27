@@ -1311,7 +1311,8 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   explicit test-only option, never by leaving the desk out.
 - **SETTINGS-289** Every write path is tested for a store that reads back as not what was asked
   (`setRead`, `setLive`, `setFolder`, `setFolderNamed`, `setPluginLive`, `setPluginMaps`, `remove`):
-  each returns "not kept" and tells nobody. The route's 500 logs a fixed line, never the error's
+  each returns "not kept" and tells nobody. The answers are read back too: a Remove whose answers
+  are still listed, or a main switch turned on with a Never still listed, is not kept. The route's 500 logs a fixed line, never the error's
   own text (it can hold a path).
 - **SETTINGS-290** With `reading-consents.json` damaged or unreadable, no game is read at all: the
   desk's decision is Blocked for every game, answers given only in memory included, and a launch

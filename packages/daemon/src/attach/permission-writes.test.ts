@@ -67,6 +67,8 @@ function rig(
         demoGames?: string[];
         /* the writer to the old files, where a test replaces it */
         legacy?: PermissionHost['legacy'];
+        /* the answers store says it forgot a game and keeps what it held */
+        forgetLies?: boolean;
     } = {},
 ) {
     const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
@@ -88,13 +90,30 @@ function rig(
         desk: {
             forgetGame: (id, which) => {
                 calls.push(`desk.forgetGame ${id} ${which}`);
-                return consents.forgetGame(id, which);
+                /* a store that says it forgot and kept the entry */
+                return opts.forgetLies ? 'forgot' : consents.forgetGame(id, which);
             },
             forgotten: (id, which) => calls.push(`desk.forgotten ${id} ${which}`),
-            answers: () => ({
-                problem: consents.now().kind === 'problem' ? 'damaged answers' : null,
-                answers: [],
-            }),
+            answers: () => {
+                const now = consents.now();
+                const rows = new Map<string, 'allow' | 'never' | 'some'>();
+                for (const e of now.entries) {
+                    const before = rows.get(e.gameId);
+                    rows.set(
+                        e.gameId,
+                        before === undefined || before === e.answer ? e.answer : 'some',
+                    );
+                }
+                return {
+                    problem: now.kind === 'problem' ? 'damaged answers' : null,
+                    answers: [...rows].map(([gameId, answer]) => ({
+                        plugin: { id: 'demo', name: 'Demo' },
+                        game: { id: gameId, name: gameId },
+                        answer,
+                        offered: true,
+                    })),
+                };
+            },
         },
         offered: id => games[id] ?? null,
         foldersOf: id =>
@@ -436,6 +455,26 @@ describe('Remove permissions (SETTINGS-272 to 276)', () => {
         expect(calls.filter(c => c.startsWith('desk.forgotten'))).toEqual([
             'desk.forgotten g nevers',
         ]);
+    });
+
+    it('SETTINGS-260, 289: a Remove whose answers are still there when read back is not kept, and puts everything back', () => {
+        setUp();
+        const before = stored();
+        const { writer } = rig({ forgetLies: true });
+        expect(writer.remove('g')).toBe(NOT_KEPT);
+        expect(stored()).toEqual(before);
+        expect(sentCalls()).toEqual([]);
+        expect(calls.filter(c => c.startsWith('desk.forgotten'))).toEqual([]);
+    });
+
+    it('SETTINGS-260, 289: turning the main switch on with a Never still there when read back is not kept', () => {
+        answered([consentEntry('g', 'never')]);
+        const { writer } = rig({ forgetLies: true });
+        writer.setRead('g', false);
+        calls = [];
+        expect(writer.setRead('g', true)).toBe(NOT_KEPT);
+        expect(recordOf('g')).toMatchObject({ read: false });
+        expect(sentCalls()).toEqual([]);
     });
 
     it('SETTINGS-284: a store the disk refused, or that reads back wrong, puts everything back', () => {

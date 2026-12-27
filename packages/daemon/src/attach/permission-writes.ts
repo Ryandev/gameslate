@@ -141,7 +141,7 @@ export class PermissionWriter {
                     written ?? (on ? null : this.mirrored(() => this.host.legacy.blockGame(gameId)))
                 );
             },
-            now => now.games.has(gameId) === !on,
+            now => now.games.has(gameId) === !on && (!on || this.answersOf(gameId, ['allow'])),
             () => (on ? this.host.desk?.forgotten(gameId, 'nevers') : undefined),
         );
     }
@@ -368,9 +368,16 @@ export class PermissionWriter {
                     filesAgain: offered?.hasMaps ?? false,
                 }));
             },
-            now => !now.games.has(gameId) && !now.liveOff.has(gameId),
+            now => !now.games.has(gameId) && !now.liveOff.has(gameId) && this.answersOf(gameId, []),
             () => this.host.desk?.forgotten(gameId, 'all'),
         );
+    }
+
+    /* the read-back of the answers: what is kept for the game, as the desk lists it now, is only
+     * `allowed` (none when empty): a store that said it forgot and kept the entry is not kept */
+    private answersOf(gameId: string, allowed: readonly string[]): boolean {
+        const rows = this.host.desk?.answers().answers ?? [];
+        return rows.every(r => r.game.id !== gameId || allowed.includes(r.answer));
     }
 
     /* what was answered for a game, forgotten through the desk; the reason it couldn't be, or null */
