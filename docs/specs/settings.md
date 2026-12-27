@@ -1128,7 +1128,7 @@ The word "permission" spans five stores with three different keys. Read this bef
 |---|---|---|---|---|---|
 | `reading-blocks.json` `games` | game id | games blocked from reading | the daemon (`ReadingBlocks.setGame`) | damaged or unreadable: every game blocked, no change possible; absent: none | **moves to `permissions.json`** (the main switch). The old list is read by the migration only, and by nothing once `permissions.json` exists |
 | `reading-blocks.json` `folders` | the folder as the cog names it (`~/…`), shared by every game that uses it | folders map builds may not use | the daemon | as above | **stays**: it is the per-folder switch of every game offering that folder, so one switch can serve several games and the page says so |
-| `reading-consents.json` | plugin + game + build ids | Allow or Never, with the builds it covers | the first-time prompt, Forget answer, plugin removal | damaged: allows nothing, session answers in memory only; absent: nothing answered | **stays** (an answer is not a switch: SETTINGS-258). Remove permissions clears a game's entries through the form that throws on a damaged file |
+| `reading-consents.json` | plugin + game + build ids | Allow or Never, with the builds it covers | the first-time prompt, Forget answer, plugin removal | damaged: nothing is read at all, an answer held in memory included (SETTINGS-290); absent: nothing answered | **stays** (an answer is not a switch: SETTINGS-258). Remove permissions clears a game's entries through the form that throws on a damaged file |
 | `plugins.json` `off` | plugin id | "live" and "assets" off for a whole plugin | `PluginSettings` | absent or damaged: everything on (another session changes the damaged case) | **moves** to per game: live to the game's "Follow the game live"; assets to its folders (SETTINGS-267, 268). Read by the migration only; the old routes write the per-game store |
 | `plugin-files.json` | plugin id | the files the player let the plugin read (FILES-07) | `FileGrants` | damaged: every build stops | **stays**, plugin-wide, never reduced for one game (SETTINGS-276) |
 | `game-folders.json` | plugin + game | folders agreed or declined for a game | the found-folder routes | damaged: nothing offered | **stays**; Remove permissions forgets this game's own entries |
@@ -1293,7 +1293,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   (`setRead`, `setLive`, `setFolder`, `setFolderNamed`, `setPluginLive`, `setPluginMaps`, `remove`):
   each returns "not kept" and tells nobody. The route's 500 logs a fixed line, never the error's
   own text (it can hold a path).
-- SETTINGS-290 With `reading-consents.json` damaged or unreadable, no game is read at all: the
+- **SETTINGS-290** With `reading-consents.json` damaged or unreadable, no game is read at all: the
   desk's decision is Blocked for every game, answers given only in memory included, and a launch
   wrapper already running is refused at its next message and its next poll, within a second. When
   the file can be used again what it says holds; an answer that was given only in memory is gone

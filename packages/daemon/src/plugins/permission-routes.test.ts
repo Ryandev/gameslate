@@ -204,6 +204,21 @@ describe('the Permissions routes', () => {
         });
     });
 
+    it('SETTINGS-290: with the answers file damaged the readers and a running wrapper are refused, and again allowed once it is fixed', () => {
+        const { control } = rig();
+        const answers = path.join(configDir(), 'reading-consents.json');
+        expect(control.gameBlocked('g')).toBe(false);
+        expect(control.liveSources().map(s => s.gameId)).toEqual(['g']);
+        fs.writeFileSync(answers, '{ nope');
+        expect(control.gameBlocked('g')).toBe(true);
+        expect(control.liveSources()).toEqual([]);
+        expect(control.blockedSources().map(s => s.gameId)).toEqual(['g']);
+        expect(control.gate().problem()).toMatch(/reading-consents\.json is damaged/);
+        fs.rmSync(answers);
+        expect(control.gameBlocked('g')).toBe(false);
+        expect(control.liveSources().map(s => s.gameId)).toEqual(['g']);
+    });
+
     it('SETTINGS-289: a fault inside a change answers 500 and logs a fixed line, never the error text', async () => {
         const { control } = rig();
         vi.spyOn(control.permissions, 'setLive').mockImplementation(() => {

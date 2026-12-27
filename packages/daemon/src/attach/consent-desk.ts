@@ -321,10 +321,15 @@ export class ConsentDesk {
         if (!found) return { kind: 'refused', reason: 'no-plugin' };
         if (session.attach.run !== undefined && session.attach.run.path === '')
             return { kind: 'refused', reason: 'no-file' };
-        const blocks = this.files().blocks;
+        const { blocks, consents } = this.files();
         const pause = this.pauses.get(found.owner.id, gameId);
         return decide({
-            blocked: blocks.kind === 'problem' || blocks.games.has(gameId),
+            /* a file that can't be used reads nothing: an answer held only in memory included
+             * (SETTINGS-290) */
+            blocked:
+                blocks.kind === 'problem' ||
+                consents.kind === 'problem' ||
+                blocks.games.has(gameId),
             buildId,
             listed: (found.game.builds ?? []).map(b => b.id),
             entries: this.entriesFor(found.owner, gameId),
@@ -449,6 +454,13 @@ export class ConsentDesk {
     stateFor(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {
         this.frame = null;
         return this.stateOf(screen);
+    }
+
+    /** Why the answers file can't be used (nothing is read meanwhile, SETTINGS-290), or null. */
+    problem(): string | null {
+        this.frame = null;
+        const consents = this.files().consents;
+        return consents.kind === 'problem' ? consents.reason : null;
     }
 
     /** The answers kept, for Settings (SETTINGS-119). Who may ask is the route's

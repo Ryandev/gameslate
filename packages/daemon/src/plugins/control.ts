@@ -174,12 +174,18 @@ export class PluginControl {
 
     /** Whether a game's state is refused: blocked, or the block file can't be used. */
     gameBlocked(gameId: string): boolean {
-        return this.opts.blocks.gameRefused(gameId);
+        return (
+            this.opts.blocks.gameRefused(gameId) || (this.opts.consent?.problem() ?? null) !== null
+        );
     }
 
     /** Which sources may read, and the titles the screens name them by (SETTINGS-73, 74). */
     gate(): SourceGate {
-        return new SourceGate(this.loaded, this.opts.blocks);
+        return new SourceGate(
+            this.loaded,
+            this.opts.blocks,
+            () => this.opts.consent?.problem() ?? null,
+        );
     }
 
     list(pc: PcGameFolders = this.opts.gameFolders(), paired = false): PluginView[] {

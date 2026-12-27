@@ -12,12 +12,14 @@ export class SourceGate {
     constructor(
         private readonly loaded: LoadedPlugins,
         private readonly blocks: Pick<ReadingBlocks, 'now'>,
+        /** why the answers file can't be used, or null: nothing is read while it can't (SETTINGS-290) */
+        private readonly answersProblem: () => string | null = () => null,
     ) {}
 
-    /** Why the block file can't be used (everything is then blocked), or null (SETTINGS-78). */
+    /** Why a file can't be used (everything is then blocked), or null (SETTINGS-78, 290). */
     problem(): string | null {
         const now = this.blocks.now();
-        return now.kind === 'problem' ? now.reason : null;
+        return now.kind === 'problem' ? now.reason : this.answersProblem();
     }
 
     live(): PinnedSource[] {
@@ -35,7 +37,7 @@ export class SourceGate {
                 p.manifest.games.some(g => g.id === s.gameId),
             );
             if (!owner) return false;
-            if (now.kind === 'problem') return true;
+            if (now.kind === 'problem' || this.answersProblem() !== null) return true;
             return !now.liveOff.has(s.gameId) && !now.heldLive.has(owner.manifest.id);
         });
     }
@@ -43,7 +45,7 @@ export class SourceGate {
     blocked(): PinnedSource[] {
         const now = this.blocks.now();
         const on = this.switchedOn();
-        if (now.kind === 'problem') return on;
+        if (now.kind === 'problem' || this.answersProblem() !== null) return on;
         return on.filter(s => now.games.has(s.gameId));
     }
 

@@ -350,19 +350,49 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(s.got.at(-1)?.waiting).toEqual([]);
     });
 
-    it('SETTINGS-118: with the file damaged an earlier Allow is not honoured, and an answer holds for the session', () => {
+    it('SETTINGS-290: with the file damaged nothing is read, the file is not touched, and fixing it asks again', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
         r.desk.answer(idOf(r), 'allow');
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
         const damaged = rig([A()]);
-        expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(damaged.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'blocked' });
+        expect(damaged.desk.mayRead('g')).toBe(false);
         expect(damaged.desk.stateFor({ canChange: true }).problem).toMatch(
             /reading-consents\.json/,
         );
-        damaged.desk.answer(idOf(damaged), 'allow');
-        expect(damaged.desk.mayRead('g')).toBe(true);
+        /* no question is shown, so no answer can be kept in memory either */
+        expect(damaged.desk.stateFor({ canChange: true }).prompts).toEqual([]);
         expect(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8')).toBe('{');
+        fs.rmSync(path.join(dir, 'reading-consents.json'));
+        expect(damaged.desk.mayRead('g')).toBe(false);
+        expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-290: a game already being read stops at the next ask when the file is damaged, and what the file says holds when it is fixed', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.mayRead('g')).toBe(true);
+        const good = fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8');
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.stopped).toEqual(['g']);
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), good);
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-290: an answer given only in memory while the file is damaged is gone when it is fixed', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const id = idOf(r);
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        /* a late answer to the question held in memory only, and reads nothing */
+        expect(r.desk.answer(id, 'allow')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(false);
+        fs.rmSync(path.join(dir, 'reading-consents.json'));
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
 
     it('SETTINGS-118: an answer past the 500 entries is refused with the reason, and nothing is read for it', () => {
