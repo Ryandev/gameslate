@@ -42,12 +42,15 @@ describe("Settings' own look", () => {
 
     it("SETTINGS-171: the shell's cog is the icon's red while Settings is open, not the game's gold", () => {
         const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
-        const start = styles.indexOf('.fm-topbar-cog.active {');
+        /* it names .tool-btn too: `.tool-btn.active` (the game's accent and backing, later in the
+         * file) ties a bare `.fm-topbar-cog.active` and wins, which showed the game's gold */
+        const start = styles.indexOf('.tool-btn.fm-topbar-cog.active {');
         const block = styles.slice(start, styles.indexOf('}', start));
         expect(start).toBeGreaterThan(0);
         expect(block).toContain('color: var(--brand-red)');
         expect(block).toContain('border-color: var(--brand-red)');
-        expect(block).not.toContain('--trim');
+        expect(block).toContain('background: var(--panel-bg)');
+        expect(block).not.toMatch(/--trim|--accent|--active/);
     });
 
     it("SETTINGS-201: the cog's badge is amber with dark lettering, and the cog stays 44 px", () => {

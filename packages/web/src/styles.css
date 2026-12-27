@@ -182,10 +182,12 @@ select {
     line-height: 18px;
     text-align: center;
 }
-.fm-topbar-cog.active {
-    /* the icon's red, not a game's gold (SETTINGS-171; --brand-red: panels/settings-shell.css) */
+.tool-btn.fm-topbar-cog.active {
+    /* the icon's red, not a game's gold (SETTINGS-171; --brand-red: panels/settings-shell.css); it
+     * names .tool-btn so it beats `.tool-btn.active`, the game's accent and backing */
     border-color: var(--brand-red);
     color: var(--brand-red);
+    background: var(--panel-bg);
 }
 
 .fm-panel-tabs {

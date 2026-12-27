@@ -1139,7 +1139,8 @@ no sub-pages" (`docs/game-skins.md`).
   devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
-- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold.
+- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold: with a game
+  playing too, whatever the game's skin makes its own active buttons.
 - _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
   on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
