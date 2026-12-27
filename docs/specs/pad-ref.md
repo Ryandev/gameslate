@@ -315,6 +315,8 @@ views), so a manual's Controls page embeds it as it is.
   drawn as the same tailed arrow as up, down, left and right, and named "C-Up", "C-Down", "C-Left" and
   "C-Right" (the name a screen reader gets and the hover title), wherever a sequence is drawn: a moves
   page, a Reference song entry, a pad row. A pad row's `sequence` accepts the four words; they are no
-  D-pad direction, so `withDirection` still refuses them. An older core prints them as words, so a
-  plugin using them requires the sdk that holds them. _(the lead's review of #817: both Zeldas' ocarina
+  D-pad direction, so `withDirection` still refuses them. In a Reference entry's or a moves page's
+  `sequence` an older core prints the words as text; in a pad row's `sequence` it refuses the pack
+  (the schemas are strict). Either way a plugin using them sets `minSdk` to the version that holds
+  them. _(the lead's review of #817: both Zeldas' ocarina
   songs showed "Up" for the C buttons)_

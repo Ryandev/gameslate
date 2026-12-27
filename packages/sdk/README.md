@@ -294,8 +294,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.37.0** (PADREF-33 to PADREF-38, #540): a pad row takes `needs` (1 to 6 item ids, all of them),
   `revealWhen` (the row is withheld until it holds), `also` (1 to 4 plain needs, always shown) and
   `sequence` (the motion before the press: `a`, `up`, `down`, `left`, `right`, `forward`, `back`,
-  `up-forward`, `down-forward`, `up-back`, `down-back`, and from the next version the C buttons
-  `c-up`, `c-down`, `c-left`, `c-right`; another word is refused for a row), and
+  `up-forward`, `down-forward`, `up-back`, `down-back`; another word is refused for a row), and
   `when` takes "pressed again". `padUses` takes an optional view of each row; a `PadUse` carries
   `needs`, `also` and `sequence`; a row with `needs` or `also` is never a button's plain use.
   **A pack that uses any of them sets `minSdk` to `0.37.0`**: the schemas are
