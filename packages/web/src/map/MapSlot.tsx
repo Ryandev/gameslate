@@ -109,7 +109,7 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             onRequestNudge={() => void nudge.runMapNudge(1)}
             onPlotRouteToLandmark={way.plotRouteToLandmark}
             onPlotRouteThrough={way.plotRouteThrough}
-            onTriggerWayfind={act => way.setWaypointFromAction(act, true)}
+            onTriggerWayfind={act => way.setWaypointFromAction(act, true, viewed?.locationId)}
             onContinueNudgeInChat={nudge.continueNudgeInChat}
             {...cells}
             getSpotHint={spot.getSpotHint}

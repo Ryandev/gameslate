@@ -442,3 +442,8 @@ device and never sent anywhere but as the filter above.
   (Show on map on Next's card): the toasts say it as for a step in the current place, never
   "Wayfinding" alone. The title is read from the screen's own walkthrough state; nothing new goes
   on the wire. _(#745)_
+- **SPOILERS-75** A pin id names a pin only within its place (the same id is in many places), so a
+  route to a held pin reads as Next's pin (SPOILERS-66, 74) only where the pin is in the place of
+  Next's step: a route to a pin of the same id in another place reads "Wayfinding" alone, on the
+  banner, the toasts, the chat chip and the waypoint button. A step that names no place of its own
+  holds for the pin of that id in whatever place the route is in. _(#774)_

@@ -229,7 +229,7 @@ function useChatAndNudge({
 }
 
 /** Wayfinding and the pin card. */
-function useMapAssistants({
+export function useMapAssistants({
     spoilers,
     prefs,
     flashToast,

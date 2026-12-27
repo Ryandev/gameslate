@@ -5,7 +5,7 @@ import type { LocationMap } from '../chat/nudge.js';
 import { routeWaypoints } from '../chat/nudge.js';
 import { noteLayer } from './map-focus.js';
 import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
-import { routeToast, WAYFIND_WORD, type NextNaming } from './route-words.js';
+import { routeToast, WAYFIND_WORD, type NextNaming, type PinAt } from './route-words.js';
 import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
 
 export interface WayfindingDeps {
@@ -66,7 +66,14 @@ function spotlightMessage(
     };
 }
 
-/** Pointing at things on the map: spotlights and waypoint routes, shared with every screen. */
+/** A pin of a place, as a route's words ask for it (SPOILERS-75). */
+function pinAt(pinId: string | undefined, placeId: string | undefined): PinAt | undefined {
+    return pinId === undefined ? undefined : { pinId, placeId };
+}
+
+/** Pointing at things on the map: spotlights and waypoint routes, shared with every screen. A
+ * route's words follow the place of its pin (SPOILERS-75): `setWaypointFromAction`'s `placeId`,
+ * the player's own where not said. */
 export function wayfinding(deps: WayfindingDeps) {
     const { mapShown, flashToast } = deps;
     /** Tells the player where to look: the Map here if this screen has one, else another screen. */
@@ -110,10 +117,15 @@ export function wayfinding(deps: WayfindingDeps) {
         deps.broadcastTrail(
             wayfindTrail(custom ? lm.label : false, lm.requiresObjective, waypoints),
         );
-        if (deps.activePanel !== 'map') revealOnMap(routeToast('to', name, lm.id, deps.next));
+        const pin = pinAt(lm.id, deps.gameState?.locationId);
+        if (deps.activePanel !== 'map') revealOnMap(routeToast('to', name, pin, deps.next));
     };
 
-    const setWaypointFromAction = (action: WaypointAction, fromMapCard = false) => {
+    const setWaypointFromAction = (
+        action: WaypointAction,
+        fromMapCard = false,
+        placeId = deps.gameState?.locationId,
+    ) => {
         const from = deps.positionRef.current ?? deps.gameState?.position ?? null;
         const mapName =
             action.landmarkId === undefined ? undefined : deps.pinName(action.landmarkId);
@@ -128,7 +140,8 @@ export function wayfinding(deps: WayfindingDeps) {
         deps.broadcastTrail(
             wayfindTrail(mapName === undefined && name, action.objectiveId, waypoints),
         );
-        const said = routeToast('to', name, action.landmarkId, deps.next);
+        const pin = pinAt(action.landmarkId, placeId);
+        const said = routeToast('to', name, pin, deps.next);
         if (fromMapCard) {
             deps.closeNudgeCard();
             flashToast(said);
@@ -136,7 +149,7 @@ export function wayfinding(deps: WayfindingDeps) {
             deps.setActivePanel('map');
             flashToast(said);
         } else {
-            flashToast(routeToast('sentTo', name, action.landmarkId, deps.next));
+            flashToast(routeToast('sentTo', name, pin, deps.next));
         }
     };
 
