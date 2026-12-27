@@ -309,3 +309,4 @@ views), so a manual's Controls page embeds it as it is.
   picture can't say (a plain round button, a stick on a pad with two), a label two buttons share
   shows both pictures, and a screen reader is still told the name. _(the maintainer, 2026-12-26:
   "keep the icon, but drop the text")_
+- **PADREF-91** When the only entry with a pad of its own is held back by the level, the moves the section's other entries share are still drawn, on the section's pad, as a set of their own: a withheld entry takes its own set with it and nothing else. _(ticket #753, from #605's first review)_

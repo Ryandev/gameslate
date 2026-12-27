@@ -121,16 +121,14 @@ function SetView({
 export function PadPanel({ pad, entries, view, rowView, needName, width }: PadPanelProps) {
     /* a set the level withholds (its own entry, or all its rows) is no set: no switch for it,
      * no title, and no pad drawn with every button faint (PADREF-07, PADREF-08) */
+    /* a held-back entry with a pad of its own is dropped before the sets are made, so the shared
+     * moves are still a set when it was the only one (PADREF-91) */
     const sets = padSets({
         id: 'pad',
         title: 'Pad',
         ...(pad ? { pad } : {}),
-        entries: [...entries],
-    }).filter(
-        s =>
-            padUses(s.pad, s.entries, view, rowView).uses.length > 0 &&
-            entries.every(e => e.id !== s.id || view(e) === 'shown'),
-    );
+        entries: entries.filter(e => e.pad === undefined || view(e) === 'shown'),
+    }).filter(s => padUses(s.pad, s.entries, view, rowView).uses.length > 0);
     const [setId, setSetId] = useState<string | null>(null);
     const [measureRef, measured] = useMeasuredWidth<HTMLDivElement>();
     const set = sets.find(s => s.id === setId) ?? sets[0];
