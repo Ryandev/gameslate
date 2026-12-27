@@ -95,11 +95,14 @@ export function ConsentDialog({
     prompt,
     onAnswer,
     quiet = false,
+    popup = false,
 }: {
     prompt: ConsentPrompt;
     onAnswer: (promptId: string, answer: ConsentAnswer) => Promise<void>;
     /** the question has just appeared or moved: its buttons take no tap yet (SETTINGS-176) */
     quiet?: boolean;
+    /** drawn in a pop-up (FIRSTRUN-16): Allow is the main button, each a finger's size */
+    popup?: boolean;
 }) {
     const [problem, setProblem] = useState<string | null>(null);
     const answer = (a: ConsentAnswer) =>
@@ -110,7 +113,7 @@ export function ConsentDialog({
     const again = prompt.kind === 'update';
     return (
         <section
-            className="plugin-reading consent-dialog"
+            className={popup ? 'consent-dialog consent-popup' : 'plugin-reading consent-dialog'}
             data-consent-plugin={prompt.plugin.id}
             aria-label={WORDS.title(prompt.game.name)}
         >
@@ -130,10 +133,10 @@ export function ConsentDialog({
                 </>
             )}
             {prompt.canAnswer ? (
-                <p className="consent-buttons">
+                <p className={popup ? 'connect-actions' : 'consent-buttons'}>
                     <button
                         type="button"
-                        className="text-link-btn"
+                        className={popup ? 'spot-action-btn primary' : 'text-link-btn'}
                         disabled={quiet}
                         onClick={() => void answer('allow')}
                     >

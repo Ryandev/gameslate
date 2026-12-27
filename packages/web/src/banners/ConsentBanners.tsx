@@ -50,12 +50,15 @@ export const consentHoldsGame = (consent: ConsentState | null | undefined): bool
 export function ConsentBanners({
     consent,
     onOpenPlugin,
+    inPopUp = null,
 }: {
     consent: ConsentState | null;
     onOpenPlugin: (pluginId: string) => void;
+    /** the question drawn as a pop-up instead (FIRSTRUN-16, 18): no line for it here */
+    inPopUp?: string | null;
 }) {
     if (!consent) return null;
-    const asking = consent.prompts.filter(q => q.kind === 'first');
+    const asking = consent.prompts.filter(q => q.kind === 'first' && q.promptId !== inPopUp);
     const lines: Array<{
         key: string;
         entry: Entry;

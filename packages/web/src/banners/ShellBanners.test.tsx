@@ -17,7 +17,7 @@ function shell(
     consent: ConsentState | null,
     unsupportedGame: string | null = null,
     over: Record<string, unknown> = {},
-    stream: 'streaming' | 'not-streaming' = 'not-streaming',
+    where: { stream?: 'streaming' | 'not-streaming'; mayChange?: boolean; hold?: boolean } = {},
 ) {
     const openPlugin = vi.fn();
     const m = {
@@ -41,24 +41,38 @@ function shell(
         r: render(
             <ShellBanners
                 m={m}
-                stream={stream}
+                stream={where.stream ?? 'not-streaming'}
                 lastPlayed={null}
-                mayChange
+                mayChange={where.mayChange ?? true}
                 pairing={undefined}
-                hold={false}
+                hold={where.hold ?? false}
             />,
         ),
     };
 }
 
 describe('the shell banners with the first-time read prompt', () => {
-    it('SETTINGS-107: a first-time prompt shows under the bar on any page, with the link to its card', () => {
-        const { r, openPlugin } = shell(consentState({ prompts: [prompt()] }));
+    it('FIRSTRUN-18: a first-time prompt a screen may not answer shows under the bar, with the link to its card', () => {
+        const { r, openPlugin } = shell(consentState({ prompts: [prompt({ canAnswer: false })] }));
         expect(r.text()).toContain(
             "Not read: Majora's Mask waits for your answer on what Ship of Harkinian may read.",
         );
         r.click(r.button('Settings → Ship of Harkinian'));
         expect(openPlugin).toHaveBeenCalledWith('soh');
+    });
+
+    it('FIRSTRUN-16, 18: for a screen that may answer it is the pop-up, and the banner line is not drawn beside it', () => {
+        const { r } = shell(consentState({ prompts: [prompt()] }));
+        expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+            "Read Majora's Mask?",
+        );
+        expect(r.text()).not.toContain('waits for your answer');
+    });
+
+    it('FIRSTRUN-17, 18: where the pop-up waits (another page has the screen) the banner line and link stay', () => {
+        const { r } = shell(consentState({ prompts: [prompt()] }), null, {}, { hold: true });
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        expect(r.text()).toContain('waits for your answer');
     });
 
     it("SETTINGS-115: a paused game, with no state of its own, replaces its own launch line by name, not another game's", () => {
@@ -84,7 +98,7 @@ describe('the shell banners with the rebuild strip', () => {
                 mapsOlderVersion: '0.3.0',
                 pairingLink: { refused: 'Not paired.', dismiss: vi.fn() },
             },
-            'streaming',
+            { stream: 'streaming' },
         );
         const strip = r.container.querySelector('.rebuild-strip');
         expect(strip).not.toBeNull();
@@ -135,11 +149,17 @@ describe('the shell banners with the build question', () => {
         assetProblems: [],
     } as unknown as AppModel;
     const pc: PairingView = { asker: 'pc', devices: [], pending: [], main: 'pc' };
-    const banners = (over: { mayChange?: boolean; hold?: boolean } = {}) => (
+    const banners = (
+        over: { mayChange?: boolean; hold?: boolean; consent?: ConsentState } = {},
+    ) => (
         <CardAskProvider>
             <BuildAskedProvider>
                 <ShellBanners
-                    m={game}
+                    m={
+                        over.consent
+                            ? { ...game, live: { ...game.live, consent: over.consent } }
+                            : game
+                    }
                     stream="streaming"
                     lastPlayed={null}
                     mayChange={over.mayChange ?? true}
@@ -175,5 +195,26 @@ describe('the shell banners with the build question', () => {
         expect(asked()).toBe('Build the maps for Ocarina of Time?');
         expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);
         expect(r.container.querySelector('.connect-modal')).toBeNull();
+    });
+
+    it('FIRSTRUN-17: never two at once, read first: another game’s read question is up alone, and the build question follows its answer', async () => {
+        pcAnswering(false);
+        const r = render(banners({ consent: consentState({ prompts: [prompt()] }) }));
+        await settle();
+        const dialogs = () => [...document.body.querySelectorAll('[role="dialog"]')];
+        expect(dialogs().map(d => d.getAttribute('aria-label'))).toEqual(["Read Majora's Mask?"]);
+        expect(asked()).toBeUndefined();
+        r.rerender(banners({ consent: consentState() }));
+        await settle();
+        expect(asked()).toBe('Build the maps for Ocarina of Time?');
+        expect(dialogs()).toHaveLength(1);
+    });
+
+    it('FIRSTRUN-17: the tray’s Connect card waits beneath the read question too', async () => {
+        pcAnswering(true);
+        const r = render(banners({ consent: consentState({ prompts: [prompt()] }) }));
+        await settle();
+        expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+        expect(r.container.querySelector('[data-connect-card]')).toBeNull();
     });
 });

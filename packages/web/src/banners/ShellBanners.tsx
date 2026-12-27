@@ -2,6 +2,8 @@ import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import type { PairingView } from '@gameslate/sdk';
 import { BuildQuestionSlot } from '../panels/BuildQuestionSlot.js';
+import { ReadQuestionSlot } from '../panels/ReadQuestionSlot.js';
+import { readPopUpFor } from '../panels/readQuestionRules.js';
 import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
@@ -39,6 +41,7 @@ export function ShellBanners({
     /** another page or pop-up has the player's attention: the build question waits */
     hold: boolean;
 }) {
+    const readUp = readPopUpFor({ consent: m.live.consent, mayChange, hold });
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
      * line under the bar says the sentence where Settings is in front instead */
@@ -64,13 +67,19 @@ export function ShellBanners({
                 onDismiss={m.pairingLink.dismiss}
             />
             {/* SETTINGS-115: where the "Not read" notice sits, and in place of its launch line for the game it is about */}
-            <ConsentBanners consent={m.live.consent} onOpenPlugin={m.shell.openPlugin} />
+            <ConsentBanners
+                consent={m.live.consent}
+                onOpenPlugin={m.shell.openPlugin}
+                inPopUp={readUp?.promptId ?? null}
+            />
+            {/* FIRSTRUN-16 to 18: the read question, first of the two pop-ups */}
+            <ReadQuestionSlot consent={m.live.consent} mayChange={mayChange} hold={hold} />
             {/* FIRSTRUN-10, 11: after the read question's Allow, never over it */}
             <BuildQuestionSlot
                 m={m}
                 mayChange={mayChange}
                 streaming={stream === 'streaming'}
-                hold={hold}
+                hold={hold || readUp !== null}
             />
             <UnreadGameBanner
                 detail={pausedHere || bodySaysIt ? null : line}

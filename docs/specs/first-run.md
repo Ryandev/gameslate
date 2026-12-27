@@ -10,7 +10,7 @@ covers, so the security lens reads this before any code (`.claude/rules/security
 maintainer, 2026-12-18, `network-access.md`). This spec is written for a press. Whether other
 devices may connect from the start is the maintainer's, see "Open questions for the lead".
 
-The Scan criteria (FIRSTRUN-01 to 09) and the Play criteria (FIRSTRUN-10 to 15) are built, bold,
+The Scan criteria (FIRSTRUN-01 to 09) and the Play criteria (FIRSTRUN-10 to 19) are built, bold,
 each held by a test (the trace asks for it). A promise a criterion keeps back is said in italics
 inside it as not built.
 
@@ -240,6 +240,33 @@ Linux the launch option is the player's yes to it, and the build question then f
   blocked, empty, or waiting for their own yes (GAMEDIR-07; the PC says "not found" by what a paired
   screen would be offered), and an unreadable list of folders (FILES-19), are not "not found":
   nothing is said for them.
+
+### The two pop-ups, one after the other
+
+- **FIRSTRUN-16** The read question (SETTINGS-107) of a game's first run is a pop-up, in place
+  of the banner's link into Settings: on whatever page is open, for a screen that may change
+  settings, over the whole app with the rest held inert and the focus in it (the build question's
+  dialog, FIRSTRUN-10). It says the question's own words (SETTINGS-116: "Read <game>?"
+  with the program, file and build lines of SETTINGS-110) and has **Allow**, **Not now** and
+  **Never**, each a finger's size (44 px) and reached by scrolling on a short screen; Allow is the
+  main button. An answer is the same call as in Settings (SETTINGS-107's first answer wins, and
+  the pop-up closes on every other screen). No answer is taken in the first 600 ms after it
+  appears or changes (SETTINGS-176). A refused answer says why in the pop-up and the question
+  stays.
+- **FIRSTRUN-17** Never two at once, and the order is fixed: with a first-time read question and
+  the build question both due, only the read question is up; the build question follows its Allow
+  (FIRSTRUN-11), a moment after, alone. The read pop-up also waits while another pop-up has the
+  screen (the spoiler question, adding a guide) and while Settings, Chat or a guide is the page:
+  Settings has the question first on Plugins, in view (SETTINGS-174). The tray's Connect card and
+  the offer to move to the .local name wait while either pop-up is up (SHELL-22).
+- **FIRSTRUN-18** The banner's line and link ("Not read: <game> waits for your answer ...",
+  SETTINGS-115) are for where the pop-up is not drawn: a screen that may not change settings, which
+  sees the same question as that line and its link to the question without buttons (SETTINGS-107),
+  and a page the pop-up waits on (FIRSTRUN-17). Where the pop-up is up the line is not also drawn
+  for that question. An update's question (a plugin that wants more, SETTINGS-112), a paused
+  game and a blocked one are not first-time questions: they keep the banner and the toast.
+- **FIRSTRUN-19** A screen that may not answer gets one line on the Map for the build question
+  (FIRSTRUN-13) and the read question's banner line (FIRSTRUN-18): never a pop-up it cannot close.
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 
