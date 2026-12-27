@@ -4,13 +4,15 @@ import {
     GameManifestSchema,
     guardNotNull,
     type LocationMapConfig,
+    type MapLandmark,
     type MapLayer,
     type Position3D,
 } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
+import { replyNamesKept } from '../ai/reply-filters.js';
 import { useLiveActors } from '../hooks/useLiveActors.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
-import { withPlaceLayers } from '../session/sharedLayers.js';
+import { withSharedFloors } from '../session/sharedLayers.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { pos, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
@@ -35,31 +37,39 @@ const layer = (id: string, over: Partial<MapLayer> = {}): MapLayer => ({
 
 /* the place has one floor of its own (heights 0 to 10); the world floor is offered before it
  * by priority and takes in every height */
-const placed = (): LocationMapConfig => {
-    const m = withPlaceLayers(
-        GameManifestSchema.parse({
-            schemaVersion: 1,
-            gameId: 'g',
-            requiresStateSchema: 1,
-            title: 'G',
-            capabilities: [],
-            locations: {
-                temple: {
-                    name: 'Temple',
-                    map: {
-                        viewBox: [100, 100],
-                        hysteresisMs: 500,
-                        layers: [layer('f1', { yRange: [0, 10] })],
-                    },
+const manifestOf = (sharedLandmarks?: MapLandmark[]) =>
+    GameManifestSchema.parse({
+        schemaVersion: 1,
+        gameId: 'g',
+        requiresStateSchema: 1,
+        title: 'G',
+        capabilities: [],
+        locations: {
+            temple: {
+                name: 'Temple',
+                map: {
+                    viewBox: [100, 100],
+                    hysteresisMs: 500,
+                    layers: [layer('f1', { yRange: [0, 10] })],
                 },
             },
-            sharedLayers: [layer('whole', { priority: 0, yRange: [0, 100], name: 'Whole map' })],
-            items: {},
-        }),
-    );
+        },
+        sharedLayers: [
+            layer('whole', {
+                priority: 0,
+                yRange: [0, 100],
+                name: 'Whole map',
+                ...(sharedLandmarks ? { landmarks: sharedLandmarks } : {}),
+            }),
+        ],
+        items: {},
+    });
+
+const placed = (sharedLandmarks?: MapLandmark[]): LocationMapConfig => {
+    const m = manifestOf(sharedLandmarks);
     const map = m.locations.temple?.map;
     guardNotNull(map, 'the place has a map');
-    return map;
+    return withSharedFloors(m, 'temple', map);
 };
 
 const actor = (id: string, y: number) => ({ id, label: id, x: 0, y, z: 0 });
@@ -124,10 +134,19 @@ describe('MAP-509: a shared floor is not a floor of the place', () => {
         expect(layerFor(at).playerLayer.id).toBe('f1');
     });
 
-    it('is a floor the player may pick', () => {
-        const out = layerFor(null);
-        act(() => out.setManualLayerId('whole'));
-        expect(layerFor(null).floors.map(f => f.id)).toContain('whole');
+    it('is a floor the player may pick: the same Map then shows it', () => {
+        const out: { current?: ReturnType<typeof useMapLayer> } = {};
+        const mapConfig = placed();
+        const gameState = state({ position: null });
+        const Probe = () => {
+            out.current = useMapLayer({ mapConfig, positionRef: { current: null }, gameState });
+            return null;
+        };
+        render(underSpoilers(<Probe />, scopeAt('all', { state: gameState })));
+        expect(out.current?.activeLayer.id).toBe('f1');
+        act(() => out.current?.setManualLayerId('whole'));
+        expect(out.current?.activeLayer.id).toBe('whole');
+        expect(out.current?.playerLayer.id).toBe('f1');
     });
 });
 
@@ -154,5 +173,112 @@ describe('MAP-509: partners and the player arrow on a shared floor', () => {
         r.click(whole);
         expect(r.container.querySelector('button.fl-btn.active')).toBe(whole);
         expect(partners()).toBe(0);
+    });
+
+    it("Follow on a shared floor takes the Map back to the place's own floor, with Follow on", () => {
+        const gameState = state({ position: pos(5, 5, 5) });
+        const r = render(<MapPanel {...props({ gameState, mapConfig: placed() })} />);
+        const buttons = () => [...r.container.querySelectorAll<HTMLElement>('button.fl-btn')];
+        r.click(buttons().at(-1));
+        expect(buttons().at(-1)?.classList.contains('active')).toBe(true);
+        r.click(r.button('Follow'));
+        expect(buttons()[0]?.classList.contains('active')).toBe(true);
+        expect(buttons().at(-1)?.classList.contains('active')).toBe(false);
+        expect(r.container.querySelector('.tool-btn.active')).not.toBeNull();
+    });
+});
+
+describe('MAP-509: nothing goes to or from a pin on a shared floor', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const world = [
+        { id: 'lake', label: 'Lake Hylia', world: [5, 0, 5] },
+        { id: 'c1', label: 'c1', world: [1, 0, 1], kind: 'calibration' },
+        { id: 'c2', label: 'c2', world: [2, 0, 2], kind: 'calibration' },
+        { id: 'c3', label: 'c3', world: [3, 0, 3], kind: 'calibration' },
+    ] as MapLandmark[];
+
+    const cardOn = (floorIndex: number) => {
+        const r = render(
+            <MapPanel
+                {...props({
+                    gameState: state({ position: pos(5, 5, 5) }),
+                    mapConfig: placed(world),
+                    getSpotHint: lm =>
+                        lm ? { title: lm.label, tier1: 'hint', landmark: lm } : null,
+                })}
+            />,
+        );
+        r.click([...r.container.querySelectorAll<HTMLElement>('button.fl-btn')].at(floorIndex));
+        const pin = [...r.container.querySelectorAll<HTMLElement>('button.map-landmark')].find(b =>
+            b.textContent?.includes('Lake'),
+        );
+        r.click(pin);
+        return r.text();
+    };
+
+    it('has no "Mark route" on the card of a pin of the shared floor', () => {
+        expect(cardOn(-1)).toContain('Lake Hylia');
+        expect(cardOn(-1)).not.toContain('Mark route');
+    });
+
+    it('keeps the name of a pin of a shared floor out of a reply the level holds back', () => {
+        const held = { ...world[0], revealWhen: { flag: 'seen' } } as MapLandmark;
+        const gameState = state({ position: null, locationId: 'temple', flags: { seen: false } });
+        const kept = replyNamesKept(
+            {
+                spoilers: scopeAt('left', { state: gameState }),
+                manifest: {
+                    ...manifestOf([held, ...world.slice(1)]),
+                },
+            },
+            gameState,
+        );
+        expect(kept('try Lake Hylia next')).toBe(true);
+    });
+
+    it("is read by nothing else: the manifest's own places hold only their own floors", () => {
+        const m = manifestOf(world);
+        expect(m.locations.temple?.map?.layers.map(l => l.id)).toEqual(['f1']);
+    });
+
+    it("a note started on a shared floor is put at the middle of the view, not at the player's room", () => {
+        const saved = vi.fn();
+        const r = render(
+            <MapPanel
+                {...props({
+                    gameState: state({ position: pos(20, 5, 30) }),
+                    mapConfig: placed(),
+                    onUpsertCustomPin: saved,
+                    positionRef: { current: pos(20, 5, 30) },
+                })}
+            />,
+        );
+        r.click([...r.container.querySelectorAll<HTMLElement>('button.fl-btn')].at(-1));
+        r.click(r.container.querySelector<HTMLElement>('[aria-label="Note"]') ?? undefined);
+        const input = r.container.querySelector<HTMLInputElement>('input[maxlength="120"]');
+        guardNotNull(input, 'the note form');
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+                input,
+                'Dig here',
+            );
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        act(() => {
+            r.container
+                .querySelector('form')
+                ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+        expect(saved).toHaveBeenCalledTimes(1);
+        const pin = saved.mock.calls[0]?.[0];
+        /* the player's room (20, 30) is not the view's centre */
+        expect([pin?.u, pin?.v]).toEqual([50, 50]);
     });
 });

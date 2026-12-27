@@ -1,4 +1,9 @@
-import { placeLayers, type GameManifest, type MapLayer } from '@gameslate/sdk';
+import {
+    placeLayers,
+    type GameManifest,
+    type LocationMapConfig,
+    type MapLayer,
+} from '@gameslate/sdk';
 
 const SHARED = 'shared';
 
@@ -14,30 +19,20 @@ export const ownFloors = <L extends MapLayer>(layers: readonly L[]): L[] => {
 };
 
 /**
- * The manifest with the floors the game declares once (`sharedLayers`, MAP-495) put into each
- * place that is offered them (MAP-501): every reader of a place's floors then reads them as its
- * own. A game that declares none is returned as it is.
+ * The place's map as the Map draws it: its own floors, then the shared ones it is offered
+ * (`sharedLayers`, MAP-495, MAP-501), marked as shared. Only what draws the Map, its floor tabs and
+ * the reply filter that hides names ask for them; every other reader of the manifest reads a
+ * place's own floors, so nothing has to remember to leave them out (MAP-509).
  */
-export function withPlaceLayers(manifest: GameManifest): GameManifest {
-    if (manifest.sharedLayers === undefined) return manifest;
-    const { sharedLayers: _shared, ...rest } = manifest;
-    const locations = Object.fromEntries(
-        Object.entries(manifest.locations).map(([id, loc]) => [
-            id,
-            loc.map
-                ? {
-                      ...loc,
-                      map: { ...loc.map, layers: markShared(manifest, id, loc.map.layers.length) },
-                  }
-                : loc,
-        ]),
-    );
-    return { ...rest, locations };
-}
-
-/* a place's floors, those it is offered from `sharedLayers` marked as shared */
-function markShared(manifest: GameManifest, placeId: string, ownCount: number): MapLayer[] {
-    return placeLayers(manifest, placeId).map((l, i) =>
-        i < ownCount ? l : { ...l, [SHARED]: true },
-    );
+export function withSharedFloors(
+    manifest: GameManifest | null,
+    placeId: string,
+    map: LocationMapConfig,
+): LocationMapConfig {
+    if (!manifest?.sharedLayers) return map;
+    const own = manifest.locations[placeId]?.map?.layers.length ?? map.layers.length;
+    const shared = placeLayers(manifest, placeId)
+        .slice(own)
+        .map(l => ({ ...l, [SHARED]: true }));
+    return shared.length === 0 ? map : { ...map, layers: [...map.layers, ...shared] };
 }

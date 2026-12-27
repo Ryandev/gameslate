@@ -41,12 +41,14 @@ export function spotCardExtras(
     p: CardProps,
     spotCard: NonNullable<MapPopovers['spotCard']>,
     pins: VisiblePins,
+    onSharedFloor = false,
 ) {
     const lm = spotCard.payload.landmark;
     const open = p.openPlace;
     return {
         next: nextOf(p),
         placeId: p.locationId,
+        noRoute: onSharedFloor,
         ...(lm && open
             ? {
                   opensPlace: placeToOpen(

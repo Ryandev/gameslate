@@ -61,6 +61,8 @@ export interface SpotPopoverProps extends Pick<
     pinCategories: readonly PinCategory[] | undefined;
     /** route through every remaining pin of this one's category, when there are several */
     routeAll?: { label: string; count: number; onRoute: () => void } | null;
+    /** the card is of a pin on a shared floor: no route goes to or from it (MAP-509) */
+    noRoute?: boolean;
     /** the pin with this id on the map (for a pin's links), if it's there */
     resolvePin: (id: string) => MapLandmark | undefined;
     /** open another pin's card (following a link) */
@@ -79,6 +81,7 @@ function spotPin(p: SpotPopoverProps) {
     /* MAP-62: a pin the game ticked that is still a place keeps its route */
     const routable =
         spotLm !== undefined &&
+        !p.noRoute &&
         spotDone !== null &&
         (!spotDone.done || isDonePlace(spotLm, spotDone, p.pinCategories));
     return {
@@ -378,7 +381,10 @@ function SpotActions(props: SpotPopoverProps) {
                     <span>Mark route</span>
                 </button>
             )}
-            <RouteAllButton routeAll={props.routeAll} close={() => setSpotCard(null)} />
+            <RouteAllButton
+                routeAll={props.noRoute ? null : props.routeAll}
+                close={() => setSpotCard(null)}
+            />
             {customPin && <NoteActions {...props} customPin={customPin} />}
             <AskOnly>
                 <button

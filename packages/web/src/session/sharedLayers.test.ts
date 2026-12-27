@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameManifestSchema, type MapLayer } from '@gameslate/sdk';
-import { withPlaceLayers } from './sharedLayers.js';
+import { isSharedFloor, withSharedFloors } from './sharedLayers.js';
 
 /* MAP-501 (#794): the floors a game declares once are the floors of each place it is offered in,
  * wherever the app reads a place's floors. */
@@ -37,15 +37,25 @@ const manifest = (extra: object) =>
     });
 
 describe('MAP-501: the floors a place is offered', () => {
-    it('are its own, then each shared floor offered in it', () => {
-        const m = withPlaceLayers(manifest({ sharedLayers: [layer('whole')] }));
-        expect(m.locations.a?.map?.layers.map(l => l.id)).toEqual(['a_f1', 'whole']);
-        expect(m.locations.b?.map?.layers.map(l => l.id)).toEqual(['b_f1', 'whole']);
-        expect(m.locations.bare?.map).toBeUndefined();
-        expect(m).not.toHaveProperty('sharedLayers');
+    const drawn = (m: ReturnType<typeof manifest>, id: string) => {
+        const map = m.locations[id]?.map;
+        if (!map) throw new Error('no map');
+        return withSharedFloors(m, id, map);
+    };
+    it('are its own, then each shared floor offered in it, marked as shared', () => {
+        const m = manifest({ sharedLayers: [layer('whole')] });
+        expect(drawn(m, 'a').layers.map(l => l.id)).toEqual(['a_f1', 'whole']);
+        expect(drawn(m, 'b').layers.map(isSharedFloor)).toEqual([false, true]);
+    });
+    it("leave the manifest's own places exactly as they were, for every other reader", () => {
+        const m = manifest({ sharedLayers: [layer('whole')] });
+        drawn(m, 'a');
+        expect(m.locations.a?.map?.layers.map(l => l.id)).toEqual(['a_f1']);
     });
     it('leave a game that declares none exactly as it was', () => {
         const m = manifest({});
-        expect(withPlaceLayers(m)).toBe(m);
+        const map = m.locations.a?.map;
+        if (!map) throw new Error('no map');
+        expect(withSharedFloors(m, 'a', map)).toBe(map);
     });
 });

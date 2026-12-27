@@ -1,6 +1,8 @@
 import { viewportClass, withMapMode } from './map-mode.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
+import { isSharedFloor } from '../session/sharedLayers.js';
+import { followOwn } from './followOwn.js';
 import { baseMapProps, useBaseMap } from './useBaseMap.js';
 import { guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
 import { IconClose } from '../icons.js';
@@ -228,7 +230,7 @@ export function MapPopoverLayer({
             {spotCard && !noteDraft && (
                 <SpotPopover
                     spotCard={spotCard}
-                    {...spotCardExtras(p, spotCard, pins)}
+                    {...spotCardExtras(p, spotCard, pins, isSharedFloor(activeLayer))}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
                     actors={actorsOfCard(spotCard.payload.landmark, p, pins.unseen.ids)}
                     setSpotCard={pop.setSpotCard}
@@ -354,7 +356,11 @@ export function MapBottomBar({
     onCenter,
     navProblem,
     mapsBuild,
-}: Pick<MapPartProps, 'p' | 'v' | 'el'> & {
+    activeLayer,
+    onShowOwn,
+}: Pick<MapPartProps, 'p' | 'v' | 'el' | 'activeLayer'> & {
+    /** back to the player's own floor (Follow on a shared floor, MAP-509) */
+    onShowOwn: () => void;
     bannerLabel: string | null;
     wayfinding: boolean;
     onCenter: () => void;
@@ -406,7 +412,11 @@ export function MapBottomBar({
                 mode={base.mode}
                 onChangeMode={mapMode => p.onChangeMapOptions(withMapMode(p.mapOptions, mapMode))}
                 follow={hudState.follow}
-                onToggleFollow={p.viewing ? p.viewing.onFollow : camera.toggleFollow}
+                onToggleFollow={
+                    p.viewing
+                        ? p.viewing.onFollow
+                        : followOwn(camera, hudState.follow, isSharedFloor(activeLayer), onShowOwn)
+                }
                 zoomPct={hudState.zoomPct}
                 onResetView={camera.resetView}
             />

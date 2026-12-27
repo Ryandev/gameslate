@@ -1364,10 +1364,11 @@ The web half.
 - **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
   floors keep theirs; a floor without one is drawn as before.
 - **MAP-501** A shared floor is offered, as a floor button, in each place `placeLayers` says, and
-  the places' own floors keep their order. The app puts the shared floors into each place's own list
-  once, when the manifest is read (`withPlaceLayers`), so the floor picker, the floor tags
-  (MAP-312, also on a visited place, MAP-317), the nav and the cells all read them as the place's
-  own, and a game that declares none is returned as it was.
+  the places' own floors keep their order. The app adds them (`withSharedFloors`) only for what
+  draws the Map, its floor buttons and the reply filter that hides names; every other reader of a
+  place's floors (the prompt, the nav, the cells, the chips, the step pictures) reads the place's
+  own, so a pin of a shared floor is in no route, waypoint or nudge. A game that declares none is
+  returned as it was.
 - **MAP-502** On a floor of pins that open places, Next's mark stands on the pin of the place
   holding Next's step, or of a place the pin stands for (MAP-503), with the ring and words of a goal
   pin's (MAP-442), where that place is reached (the player's own, or visited or reached by the save,
@@ -1375,13 +1376,15 @@ The web half.
   found" only a reached place. No mark where Next shows nothing (MAP-425). The pin that opens or
   stands for the player's own place reads "<name>, you are here" and has the class `is-here-pin`
   (MAP-504). A game with no such pins draws as before. In a real browser, with the built stylesheet, Next's ring
-  and "you are here" are on those pins, a wide floor's pins lie inside the Map, and "Open map" is
-  a 44 px target. _(`tools/ui-check-whole-map.mjs`)_
+  and "you are here" are on those pins, a wide floor's pins lie inside the Map, also in the real Map panel at the default level, from an
+  own floor to a wide one and back, and "Open map" is a 44 px target. _(`tools/ui-check-whole-map.mjs`)_
 - **MAP-509** A shared floor (`sharedLayers`) is no floor of a place's own: it does not count as
   one for the heights that tell the place's floors apart (live enemies and NPCs far above or below
   a one-floor place still show), takes no live enemy, NPC, partner or player arrow (the player is
   the pin that stands for their place, MAP-504), and is never the floor the Map opens on or moves
-  to by itself, only one the player picks.
+  to by itself, only one the player picks. Follow on it takes the Map back to the place's own
+  floor, a card of its pins has no route, and a note started there is put at the middle of the
+  view.
 - **MAP-510** A pin that opens a place is never folded into a count bubble at overview zoom: it is
   drawn, and labels give way.
 - **MAP-511** A pin that opens a place (`opensPlace`) is held back by the level as if its `area`

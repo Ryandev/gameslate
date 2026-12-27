@@ -210,6 +210,7 @@ export function MapPanel(props: MapPanelProps) {
                 <MapViewport {...parts} floorTags={floorTags} />
                 <MapBottomBar
                     {...parts}
+                    onShowOwn={() => layer.setManualLayerId(null)}
                     bannerLabel={bannerLabelFor(p, pinName)}
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}
