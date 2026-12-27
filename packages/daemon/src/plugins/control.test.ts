@@ -679,7 +679,7 @@ describe('PluginControl: the address a plugin was added from', () => {
         }
     };
 
-    it('SETTINGS-354: a device that is not paired is told neither the address nor a word made from it, only that it was added by link and a check failed', async () => {
+    it('SETTINGS-360: a device that is not paired is told neither the address nor a word made from it, only that it was added by link and a check failed', async () => {
         const text = await answer(false);
         expect(text).not.toContain('SECRET123');
         expect(text).not.toContain('example.test');
@@ -688,7 +688,7 @@ describe('PluginControl: the address a plugin was added from', () => {
         expect(plugin?.installed?.checkError).toBe('The last update check failed');
     });
 
-    it("SETTINGS-354: a paired device, and the PC itself, are told the address and the check's own words", async () => {
+    it("SETTINGS-360: a paired device, and the PC itself, are told the address and the check's own words", async () => {
         const text = await answer(true);
         const [plugin] = PluginsResponseSchema.parse(JSON.parse(text)).plugins;
         expect(plugin?.installed?.url).toBe(ADDRESS);

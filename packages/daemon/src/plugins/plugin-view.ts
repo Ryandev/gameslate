@@ -40,12 +40,12 @@ function lookedForLines(game: ManifestGame): FileLine[] {
 }
 
 /** What a device that isn't paired is told in place of a failed check's own words, which name the
- * address the plugin was added from (SETTINGS-354). */
+ * address the plugin was added from (SETTINGS-360). */
 export const CHECK_FAILED_WORD = 'The last update check failed';
 
 /** The install record as a device that isn't paired may read it: the address (which may carry a
  * token) and any text made from it are left out; that the plugin was added by link, and that a
- * check failed, are kept (SETTINGS-354). */
+ * check failed, are kept (SETTINGS-360). */
 function withoutAddress(info: InstalledInfo | null, paired: boolean): InstalledInfo | null {
     if (info === null || paired) return info;
     return {
