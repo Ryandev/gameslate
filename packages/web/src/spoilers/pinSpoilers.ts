@@ -215,6 +215,30 @@ export function pinNameOnMap(
     return undefined;
 }
 
+/** What a screen builds its pin names from: the game's state is the one thing that comes later. */
+export type PinNameBase = Omit<PinSpoilerContext, 'state' | 'cellView'>;
+
+/** `pinNameAtLevel` for the app's own state (SPOILERS-70): no game loaded, nothing is named. */
+export function pinNameWhenLoaded(
+    lm: MapLandmark,
+    state: GameState | null,
+    base: PinNameBase,
+): string {
+    return state ? pinNameAtLevel(lm, state.locationId, { ...base, state }) : HELD_PIN_NAME;
+}
+
+/** `pinNameOnMap` for the app's own state and map: undefined until both are loaded. */
+export function pinNameOnMapWhenLoaded(
+    id: string,
+    map: { layers: readonly MapLayer[] } | undefined,
+    state: GameState | null,
+    base: PinNameBase,
+): string | undefined {
+    return map && state
+        ? pinNameOnMap(id, map.layers, state.locationId, { ...base, state })
+        : undefined;
+}
+
 /** The drawn pins a route may go through: never a "?" pin (SPOILERS-12: no route). */
 export function pinsToRoute(
     drawn: readonly MapLandmark[],

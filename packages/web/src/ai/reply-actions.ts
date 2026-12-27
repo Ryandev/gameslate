@@ -22,7 +22,7 @@ import {
     WAYPOINT_TAG_GLOBAL_RE,
     type ReplyAction,
 } from './llm.js';
-import { chipFor, sentLabel, sentStops } from '../map/route-words.js';
+import { chipFor, sentLabel, sentStops, waypointWords } from '../map/route-words.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { isSpent, namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
@@ -229,15 +229,10 @@ class WaypointButtons {
         if (this.seen.has(key) || this.seen.has(labelKey)) return;
         this.seen.add(key);
         this.seen.add(labelKey);
-        const label =
-            customLabel && /^set waypoint/i.test(customLabel.trim())
-                ? shortenChipText(customLabel.trim(), 36)
-                : shortenChipText(`Set waypoint to ${t.label}`, 36);
         this.actions.push({
             kind: 'waypoint',
             id: `wp-${t.id}`,
-            label,
-            targetName: t.label,
+            ...waypointWords(t, customLabel),
             landmarkId: t.id,
             world: t.world,
             layerId: t.layerId,

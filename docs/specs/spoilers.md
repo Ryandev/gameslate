@@ -401,3 +401,19 @@ device and never sent anywhere but as the filter above.
   came with it, and is sent to the other screens as the pin's id with no label while the sender's
   level holds the pin back. "Route all" sends pin ids and no labels. A spotlight of an objective
   keeps the objective's own words. _(#745)_
+- **SPOILERS-66** A route to the pin Next names, where the screen's level holds that pin back, says
+  the step's own title, which every level shows on Next's card: the Map's banner and the "Wayfind"
+  toasts read "Wayfind: <the step's title>". Each screen reads the title from its own Next state;
+  nothing new goes to the other screens. The pin itself stays a "?" with "Next" at its side
+  (SPOILERS-60). Where the level names the pin, its name is said as before. _(#745)_
+- **SPOILERS-67** Any other pin the level holds back is routed to as "Wayfinding" alone (the banner;
+  the toasts "Wayfinding" and "Waypoint sent to Map"): no colon and no "?", since "Wayfind: ?"
+  reads as a fault. _(#745)_
+- **SPOILERS-68** On a phone the longest step title of the three games' walkthroughs wraps in the
+  route banner, and the banner's close button stays on the screen. _(#745)_
+- **SPOILERS-69** The button under an AI reply for a pin the player tapped and the level holds back
+  (the pin asked about, SPOILERS-25) names it "?" as the Map does: it reads "Set waypoint", its
+  waypoint carries "?" and no label, and it still sets the route. _(#745)_
+- **SPOILERS-70** What a screen calls a pin is built from the app's real state by one function of
+  it (`pinNameWhenLoaded`, `pinNameOnMapWhenLoaded`), tested without a fake: with no game loaded
+  nothing is named ("?"). _(#745)_

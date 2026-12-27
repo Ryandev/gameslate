@@ -1399,6 +1399,7 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
             customPinsForLocation: [],
             pinName: () => undefined,
             landmarkName: lm => lm.label,
+            next: null,
             send: () => undefined,
             showSpotlight: () => undefined,
             broadcastTrail: t => {

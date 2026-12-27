@@ -5,7 +5,7 @@ import type { LocationMap } from '../chat/nudge.js';
 import { routeWaypoints } from '../chat/nudge.js';
 import { noteLayer } from './map-focus.js';
 import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
-import { WAYFIND_WORD } from './route-words.js';
+import { routeToast, WAYFIND_WORD, type NextNaming } from './route-words.js';
 import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
 
 export interface WayfindingDeps {
@@ -20,6 +20,9 @@ export interface WayfindingDeps {
     /** what this screen's level calls any pin, also one its map lacks; "?" while the game or map
      * is not loaded (SPOILERS-64) */
     landmarkName: (lm: MapLandmark) => string;
+    /** the pin Next names here with its step's title, read from this screen's own state; null: none
+     * (SPOILERS-66). Never sent to the other screens. */
+    next: NextNaming | null;
     send: (payload: ClientWsMessage) => void;
     showSpotlight: (target: SpotlightTarget | null) => void;
     broadcastTrail: (trail: MapTrail | null) => void;
@@ -107,7 +110,7 @@ export function wayfinding(deps: WayfindingDeps) {
         deps.broadcastTrail(
             wayfindTrail(custom ? lm.label : false, lm.requiresObjective, waypoints),
         );
-        if (deps.activePanel !== 'map') revealOnMap(`Wayfinding to ${name}`);
+        if (deps.activePanel !== 'map') revealOnMap(routeToast('to', name, lm.id, deps.next));
     };
 
     const setWaypointFromAction = (action: WaypointAction, fromMapCard = false) => {
@@ -125,14 +128,15 @@ export function wayfinding(deps: WayfindingDeps) {
         deps.broadcastTrail(
             wayfindTrail(mapName === undefined && name, action.objectiveId, waypoints),
         );
+        const said = routeToast('to', name, action.landmarkId, deps.next);
         if (fromMapCard) {
             deps.closeNudgeCard();
-            flashToast(`Wayfinding to ${name}`);
+            flashToast(said);
         } else if (mapShown) {
             deps.setActivePanel('map');
-            flashToast(`Wayfinding to ${name}`);
+            flashToast(said);
         } else {
-            flashToast(`Waypoint sent to Map: ${name}`);
+            flashToast(routeToast('sentTo', name, action.landmarkId, deps.next));
         }
     };
 

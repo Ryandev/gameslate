@@ -38,11 +38,13 @@ function useMapElements(): MapElements {
 /** The route banner's text: the route's words with its pins named at this screen's level
  * (SPOILERS-61), else the spotlit pin's, else none. */
 function bannerLabelFor(
-    p: Pick<MapPanelProps, 'activeTrail' | 'spotlight'>,
+    p: Pick<MapPanelProps, 'activeTrail' | 'spotlight' | 'nextPinId' | 'nextStepTitle'>,
     nameOf: (pinId: string) => string | undefined,
 ): string | null {
     const trail = p.activeTrail?.trail;
-    if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf);
+    const next =
+        p.nextPinId && p.nextStepTitle ? { pinId: p.nextPinId, title: p.nextStepTitle } : null;
+    if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf, next);
     const target = p.spotlight?.target;
     if (!target) return null;
     /* SPOILERS-65: a spotlit pin of the map is named as this level names it, whatever label came */

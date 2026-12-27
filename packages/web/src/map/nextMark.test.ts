@@ -2,7 +2,7 @@ import { createEvaluationContext, type GameManifest, type Walkthrough } from '@g
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
-import { nextGoal, nextPinId, type NextPinAsk } from './nextMark.js';
+import { nextGoal, nextNaming, nextPinId, type NextPinAsk } from './nextMark.js';
 
 /* MAP-388, MAP-391, MAP-392, MAP-393: which pin NEXT's step marks on the Map. */
 
@@ -77,6 +77,20 @@ describe('MAP-388: the pin of the step NEXT shows', () => {
     it('follows NEXT: the first step not done, whatever pin a later step has', () => {
         expect(nextPinId(ask({ inventory: ['sword'] }))).toBe('shield_chest');
         expect(nextPinId(ask({ inventory: [] }))).toBeNull();
+    });
+});
+
+describe('SPOILERS-66: Next names the pin with the step’s own title', () => {
+    it('is read from the walkthrough, where nextPinId finds the pin', () => {
+        expect(nextNaming(ask({ inventory: ['sword', 'shield'] }))).toEqual({
+            pinId: 'chest_1',
+            title: 'Find the Slingshot',
+        });
+        expect(nextNaming(ask({ inventory: ['sword'] }))?.title).toBe('Get the shield');
+    });
+    it('is none where there is no pin to mark', () => {
+        expect(nextNaming(ask({ inventory: [] }))).toBeNull();
+        expect(nextNaming(ask({ inventory: ['sword', 'shield'], place: 'cellar' }))).toBeNull();
     });
 });
 

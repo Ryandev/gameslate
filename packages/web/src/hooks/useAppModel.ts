@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { variantShuffling, type GameState, type PinCategory, type PinRule } from '@gameslate/sdk';
+import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
 
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { useCheckNotes } from '../notes/checkNotes.js';
@@ -21,7 +21,7 @@ import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
-import { withNextGoal } from '../map/nextMark.js';
+import { nextNamingOfModel, withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -31,10 +31,9 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
 import {
-    HELD_PIN_NAME,
-    pinNameAtLevel,
-    pinNameOnMap,
-    type PinSpoilerContext,
+    pinNameOnMapWhenLoaded,
+    pinNameWhenLoaded,
+    type PinNameBase,
 } from '../spoilers/pinSpoilers.js';
 import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
@@ -248,27 +247,21 @@ function useMapAssistants({
     complete,
     nudge,
 }: ReturnType<typeof useCore> & ReturnType<typeof useChatAndNudge>) {
-    const spoilerCtx = (state: GameState): PinSpoilerContext => ({
+    const nameBase: PinNameBase = {
         scope: spoilers.scope,
-        state,
         pinRules,
         manualDoneForGame: pins.manualDoneForGame,
         pinCategories: pack?.catalogue.pinCategories,
-    });
+    };
     const way = wayfinding({
         gameState,
         positionRef: live.positionRef,
         locMap,
         customPinsForLocation: pins.customPinsForLocation,
-        pinName: pinId =>
-            locMap && gameState
-                ? pinNameOnMap(pinId, locMap.layers, gameState.locationId, spoilerCtx(gameState))
-                : undefined,
-        /* not loaded: nothing is named (SPOILERS-64) */
-        landmarkName: lm =>
-            gameState
-                ? pinNameAtLevel(lm, gameState.locationId, spoilerCtx(gameState))
-                : HELD_PIN_NAME,
+        /* not loaded: nothing is named (SPOILERS-64, 70) */
+        pinName: pinId => pinNameOnMapWhenLoaded(pinId, locMap, gameState, nameBase),
+        landmarkName: lm => pinNameWhenLoaded(lm, gameState, nameBase),
+        next: nextNamingOfModel({ pack, gameState, spoilers }, null),
         send: live.send,
         showSpotlight: live.showSpotlight,
         broadcastTrail: live.broadcastTrail,

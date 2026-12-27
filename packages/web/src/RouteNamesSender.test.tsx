@@ -50,6 +50,7 @@ function senderAt(level: SpoilerLevel, m: typeof map, gameState: typeof here | n
         pinName: nameAt(m, level),
         landmarkName: (lm: MapLandmark) =>
             gameState ? pinNameAtLevel(lm, 'temple', ctxAt(level)) : '?',
+        next: null,
         send: p => sent.push(p),
         showSpotlight: () => undefined,
         broadcastTrail: t => {
@@ -104,8 +105,8 @@ describe('SPOILERS-64: a pin the receiving screen does not know', () => {
     const cases = [
         { sender: 'all', receiver: 'all', text: `Wayfind: ${NAME}` },
         { sender: 'all', receiver: 'left', text: `Wayfind: ${NAME}` },
-        { sender: 'left', receiver: 'all', text: 'Wayfind: ?' },
-        { sender: 'left', receiver: 'left', text: 'Wayfind: ?' },
+        { sender: 'left', receiver: 'all', text: 'Wayfinding' },
+        { sender: 'left', receiver: 'left', text: 'Wayfinding' },
     ] as const;
     it.each(cases)('sender at $sender, receiver at $receiver unknown: $text', c => {
         const s = senderAt(c.sender, mapWithout);
@@ -113,7 +114,7 @@ describe('SPOILERS-64: a pin the receiving screen does not know', () => {
         const trail = s.trails[0];
         expect(trail).toBeDefined();
         if (!trail) return;
-        expect(routeBanner(trail, nameAt(mapWithout, c.receiver))).toBe(c.text);
+        expect(routeBanner(trail, nameAt(mapWithout, c.receiver), null)).toBe(c.text);
         expect(JSON.stringify(trail).includes(NAME)).toBe(c.sender === 'all');
     });
     it.each(levels)('a screen that knows the pin names it at its own level (%s)', receiver => {
@@ -121,8 +122,8 @@ describe('SPOILERS-64: a pin the receiving screen does not know', () => {
         s.way.plotRouteToLandmark(boss);
         const trail = s.trails[0];
         if (!trail) throw new Error('no trail');
-        expect(routeBanner(trail, nameAt(map, receiver))).toBe(
-            `Wayfind: ${receiver === 'all' ? NAME : '?'}`,
+        expect(routeBanner(trail, nameAt(map, receiver), null)).toBe(
+            receiver === 'all' ? `Wayfind: ${NAME}` : 'Wayfinding',
         );
     });
 });

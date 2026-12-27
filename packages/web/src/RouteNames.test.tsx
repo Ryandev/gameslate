@@ -47,6 +47,7 @@ function routesFrom(level: SpoilerLevel, mapShown: boolean) {
         customPinsForLocation: [],
         pinName: nameAt(level),
         landmarkName: lm => pinNameAtLevel(lm, 'temple', ctxAt(level)),
+        next: null,
         send: () => undefined,
         showSpotlight: () => undefined,
         broadcastTrail: t => {
@@ -105,7 +106,7 @@ describe.each(HELD)('SPOILERS-61, 62: every way to a route at "%s"', level => {
             expect(r.trails[0]?.waypoints.at(-1)?.landmarkId).toBe('boss_door');
             expect(r.toasts.join('|')).not.toContain(NAME);
             /* a screen without the map says only that it was marked */
-            expect(!mapShown || r.toasts.join('|').includes(HELD_PIN_NAME)).toBe(true);
+            expect(r.toasts.join('|')).not.toContain(HELD_PIN_NAME);
         }
     });
 
@@ -153,13 +154,13 @@ describe('SPOILERS-62: a screen names the route it is sent by its own level', ()
         waypoints: [{ landmarkId: 'boss_door', world: boss.world, layerId: 'f1' }],
     };
     it('a one-pin route reads as that screen names the pin', () => {
-        expect(routeBanner(wayfind, nameAt('left'))).toBe('Wayfind: ?');
-        expect(routeBanner(wayfind, nameAt('all'))).toBe(`Wayfind: ${NAME}`);
+        expect(routeBanner(wayfind, nameAt('left'), null)).toBe('Wayfinding');
+        expect(routeBanner(wayfind, nameAt('all'), null)).toBe(`Wayfind: ${NAME}`);
     });
     it('another label over a held-back stop reads "Route", and stands where none is held', () => {
         const other: MapTrail = { ...wayfind, label: `Route to ${NAME}` };
-        expect(routeBanner(other, nameAt('left'))).toBe('Route');
-        expect(routeBanner(other, nameAt('all'))).toBe(`Route to ${NAME}`);
+        expect(routeBanner(other, nameAt('left'), null)).toBe('Route');
+        expect(routeBanner(other, nameAt('all'), null)).toBe(`Route to ${NAME}`);
     });
 });
 
@@ -201,7 +202,9 @@ describe('SPOILERS-60, 61: the Map showing the route', () => {
     it.each(HELD)('%s: the banner, the pin and its Next label never say the name', level => {
         const m = mapAt(level, 'boss_door');
         expect(m.container.textContent).not.toContain(NAME);
-        expect(m.container.textContent).toContain('Wayfind: ?');
+        /* no step title given here: the held pin is "Wayfinding" alone (SPOILERS-67) */
+        expect(m.container.textContent).toContain('Wayfinding');
+        expect(m.container.textContent).not.toContain('Wayfind: ?');
         /* the Next label is drawn, as the word alone (SPOILERS-60) */
         expect(m.container.textContent).toContain('Next');
         expect(m.container.textContent).not.toContain('Next:');

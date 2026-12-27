@@ -1,4 +1,5 @@
 import type { MapTrail } from '@gameslate/sdk';
+import { shortenChipText } from '../ai/llm.js';
 import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
 
 /*
@@ -33,17 +34,64 @@ export const sentStops = (stops: readonly RouteStop[]): MapTrail['waypoints'] =>
 export const sentLabel = (label: string, stops: readonly RouteStop[]): string =>
     stops.length === 1 && stops[0]?.onMap === true ? WAYFIND_WORD : label;
 
+/** The words of a reply's "Set waypoint" button. A pin the level keeps back is offered only because
+ * the player tapped it, and is named as the Map names it: no name on the button, "?" as its target
+ * (SPOILERS-69), whatever label the model gave. */
+export function waypointWords(
+    t: { label: string; shown?: boolean },
+    modelLabel: string | undefined,
+): { label: string; targetName: string } {
+    if (t.shown === false) return { label: 'Set waypoint', targetName: HELD_PIN_NAME };
+    const own = modelLabel?.trim();
+    return {
+        label: shortenChipText(
+            own && /^set waypoint/i.test(own) ? own : `Set waypoint to ${t.label}`,
+            36,
+        ),
+        targetName: t.label,
+    };
+}
+
+/** The pin Next names on a screen and its step's title, which Next's card shows (SPOILERS-66). */
+export interface NextNaming {
+    pinId: string;
+    title: string;
+}
+
+/** What a route to one pin reads as, at this screen's level: "Wayfind: <name>"; where the level
+ * holds the pin back, "Wayfind: <the step's title>" if Next names it, else "Wayfinding" alone
+ * (SPOILERS-66, 67). */
+export function wayfindWords(name: string, pinId: string, next: NextNaming | null): string {
+    if (name !== HELD_PIN_NAME) return `${WAYFIND_WORD}: ${name}`;
+    return next?.pinId === pinId ? `${WAYFIND_WORD}: ${next.title}` : 'Wayfinding';
+}
+
+/** A toast for a route to one pin: "Wayfinding to <name>" (`sentTo`: "Waypoint sent to Map:
+ * <name>"), the held-back pin as `wayfindWords` says it. */
+export function routeToast(
+    kind: 'to' | 'sentTo',
+    name: string,
+    pinId: string | undefined,
+    next: NextNaming | null,
+): string {
+    const lead = kind === 'to' ? 'Wayfinding' : 'Waypoint sent to Map';
+    if (name !== HELD_PIN_NAME) return kind === 'to' ? `${lead} to ${name}` : `${lead}: ${name}`;
+    return pinId !== undefined && next?.pinId === pinId ? wayfindWords(name, pinId, next) : lead;
+}
+
 /** What a screen's banner says of a route; `nameOf` is that screen's `pinNameOnMap`. A pin that
  * screen does not know (`nameOf` undefined) is named by the stop's own label, which a sender puts
  * there only when its level names the pin (SPOILERS-64); without one it reads as held back. */
 export function routeBanner(
     trail: MapTrail,
     nameOf: (pinId: string) => string | undefined,
+    next: NextNaming | null,
 ): string {
     const pins = trail.waypoints.flatMap(w => (w.landmarkId === undefined ? [] : [w]));
     const last = pins.at(-1);
     if (trail.label === WAYFIND_WORD && last?.landmarkId !== undefined) {
-        return `${WAYFIND_WORD}: ${nameOf(last.landmarkId) ?? last.label ?? HELD_PIN_NAME}`;
+        const name = nameOf(last.landmarkId) ?? last.label ?? HELD_PIN_NAME;
+        return wayfindWords(name, last.landmarkId, next);
     }
     return pins.some(w => w.landmarkId !== undefined && nameOf(w.landmarkId) === HELD_PIN_NAME)
         ? ROUTE_WORD
