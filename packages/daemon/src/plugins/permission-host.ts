@@ -2,9 +2,11 @@ import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
 import { pausedProblem } from '../attach/consent-posts.js';
+import { shownText } from '../attach/consent-facts.js';
 import { snapshotFiles } from '../attach/file-snapshot.js';
+import { reviewAgain } from './file-grants.js';
 import { resolvedFolder } from '../game-folders/game-folders.js';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { FileGrant, PluginManifest } from '@gameslate/sdk';
 import type { PluginFeature } from './settings.js';
 import type { Route } from '../http/routes.js';
 import { permissionRoutes } from '../attach/permission-routes.js';
@@ -50,6 +52,28 @@ function offeredGames(control: PluginControl): OfferedGame[] {
             folders: foldersOf(control, g.id),
         })),
     );
+}
+
+/** The files question for one game whose permissions were removed, worded for that game. */
+export const filesAgainQuestion = (manifest: PluginManifest, gameId: string): string =>
+    reviewAgain(shownText(manifest.games.find(g => g.id === gameId)?.title ?? gameId));
+
+/** The player's yes to a plugin's files, for the game the question was asked for: that game's "agree
+ * again" mark is cleared and no sibling's (SETTINGS-292). Without a game no mark is cleared. */
+export function acceptFiles(
+    control: PluginControl,
+    answer: { pluginId: string; shown: readonly FileGrant[]; gameId: string | undefined },
+): string | null {
+    const { pluginId, shown, gameId } = answer;
+    const { plugins, hidden } = control.loadedPlugins();
+    const plugin = [...plugins, ...hidden].find(p => p.manifest.id === pluginId);
+    if (!plugin) return `no plugin ${pluginId}`;
+    const { manifest } = plugin;
+    if (gameId !== undefined && !manifest.games.some(g => g.id === gameId))
+        return `${shownText(manifest.name)} doesn't offer that game`;
+    const problem = control.opts.fileGrants.accept(manifest, shown);
+    if (problem !== null) return problem;
+    return control.permissions.filesAgreed(gameId === undefined ? [] : [gameId]);
 }
 
 /** What the Permissions page is sent: every game a loaded plugin offers, with its status. With no

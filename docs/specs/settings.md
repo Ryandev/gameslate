@@ -1301,9 +1301,12 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
 - **SETTINGS-291** A folder switch belongs to every game that offers the folder. The payload says which
   (`sharedWith`: the ids and titles of the other games), so the page names them on the switch
   before it is pressed.
-- SETTINGS-292 Answering the files question for a game after Remove clears the "agree again" mark
-  of that game only. A sibling marked by its own Remove asks at its own next build. The question
-  is worded for the game it is asked for.
+- **SETTINGS-292** Answering the files question for a game after Remove clears the "agree again"
+  mark of that game only: `POST /api/plugins/files` takes the game's id beside the plugin's, and a
+  game that plugin doesn't offer is refused. An answer with no game clears no game's mark. A
+  sibling marked by its own Remove asks at its own next build. The question is worded for the
+  game it is asked for ("Review the files this plugin reads for <title> again"), the title as
+  text.
 - SETTINGS-293 The old routes (`feature`, `block-game`, `block-folder`) go one release after the
   Permissions page ships, and go through the one write function until then.
 - SETTINGS-294 Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by

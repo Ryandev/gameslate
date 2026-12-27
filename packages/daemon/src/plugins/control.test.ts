@@ -6,6 +6,7 @@ import {
     GRANTS_UNWRITABLE,
     PLUGIN_CHANGED,
     REVIEW_FIRST,
+    reviewAgain,
 } from './file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
@@ -665,8 +666,11 @@ describe('PluginControl: the files a plugin reads', () => {
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         const c = control();
         expect(c.permissions.remove('g')).toBeNull();
-        expect(c.startJob('g', '~/Games/g')).toBe(REVIEW_FIRST);
+        /* the question is worded for the game, and answered for that game only (SETTINGS-292) */
+        expect(c.startJob('g', '~/Games/g')).toBe(reviewAgain('Game'));
         expect(c.acceptFiles('demo', GRANTS)).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBe(reviewAgain('Game'));
+        expect(c.acceptFiles('demo', GRANTS, 'g')).toBeNull();
         expect(c.startJob('g', '~/Games/g')).toBeNull();
     });
 

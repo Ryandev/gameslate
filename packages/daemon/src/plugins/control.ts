@@ -65,6 +65,8 @@ export const JobRequestSchema = z.object({ gameId: z.string(), folder: z.string(
 export const AcceptFilesSchema = z.object({
     pluginId: z.string(),
     grants: z.array(FileGrantSchema).max(MAX_FILE_GRANTS),
+    /** the game the question was asked for: only its "agree again" mark is cleared (SETTINGS-292) */
+    gameId: z.string().min(1).max(200).optional(),
 });
 
 export interface PluginControlOptions {
@@ -208,7 +210,9 @@ export class PluginControl {
         if (found.grants.length > 0) return REVIEW_FIRST;
         const now = this.opts.blocks.now();
         if (now.kind === 'problem') return now.reason;
-        return gameId !== undefined && now.filesAgain.has(gameId) ? REVIEW_FIRST : null;
+        return gameId !== undefined && now.filesAgain.has(gameId)
+            ? perm.filesAgainQuestion(manifest, gameId)
+            : null;
     }
 
     /** Whether the plugin's old maps switch is still held, its folders not yet written (SETTINGS-270):
@@ -219,15 +223,8 @@ export class PluginControl {
     }
 
     /** Records the grants the page showed for a loaded or hidden plugin (FILES-08, 11). */
-    acceptFiles(pluginId: string, shown: readonly FileGrant[]): string | null {
-        const plugin = [...this.loaded.plugins, ...this.loaded.hidden].find(
-            p => p.manifest.id === pluginId,
-        );
-        if (!plugin) return `no plugin ${pluginId}`;
-        const problem = this.opts.fileGrants.accept(plugin.manifest, shown);
-        if (problem !== null) return problem;
-        /* the plugin's grant answers it for every game of its that asked again (SETTINGS-276) */
-        return this.permissions.filesAgreed(plugin.manifest.games.map(g => g.id));
+    acceptFiles(pluginId: string, shown: readonly FileGrant[], gameId?: string): string | null {
+        return perm.acceptFiles(this, { pluginId, shown, gameId });
     }
 
     currentJob(): JobStatus | null {
@@ -423,7 +420,7 @@ export class PluginControl {
                         res,
                         body => {
                             const r = AcceptFilesSchema.parse(body);
-                            return this.acceptFiles(r.pluginId, r.grants);
+                            return this.acceptFiles(r.pluginId, r.grants, r.gameId);
                         },
                         MAX_ACCEPT_BODY_CHARS,
                     ),

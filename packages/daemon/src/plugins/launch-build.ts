@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { buildFolder, endedOf } from './game-build.js';
 import { lastRunOf } from '../assets/build-record.js';
-import { REVIEW_FIRST } from './file-grants.js';
+import { isReviewQuestion } from './file-grants.js';
 import type { PluginControl } from './control.js';
 
 /*
@@ -92,7 +92,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (declined(control, { gameId, pluginId: owner.id }, installed.sha256, said)) return;
     const files = control.filesProblem(owner, gameId);
     /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
-    if (files === REVIEW_FIRST) return;
+    if (files !== null && isReviewQuestion(files)) return;
     if (files !== null) return said(files);
     await opts.refreshFolders();
     /* blocked while the folders were looked up (MAP-83) */

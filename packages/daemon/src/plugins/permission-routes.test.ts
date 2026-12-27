@@ -29,9 +29,21 @@ afterEach(() => {
 
 const configDir = () => path.join(home, '.config');
 
-function rig(withDesk: 'desk' | 'none' | 'none-for-tests' = 'desk') {
+function rig(withDesk: 'desk' | 'none' | 'none-for-tests' = 'desk', twoGames = false) {
     fs.mkdirSync(configDir(), { recursive: true });
     const l = loaded();
+    const first = l.plugins[0];
+    if (twoGames && first)
+        l.plugins[0] = {
+            ...first,
+            manifest: {
+                ...first.manifest,
+                games: [
+                    ...first.manifest.games,
+                    ...first.manifest.games.map(g => ({ ...g, id: 'g2', title: 'Game two' })),
+                ],
+            },
+        };
     const blocks = new ReadingBlocks(configDir(), () => {});
     const consents = new ReadingConsents(configDir(), () => {});
     const consent = new ConsentDesk({
@@ -202,6 +214,48 @@ describe('the Permissions routes', () => {
             expect(refused.status).toBe(403);
             expect((await listing(await call('GET', ''))).games[0]?.switches.read.on).toBe(false);
         });
+    });
+
+    it('SETTINGS-292: the files answer clears the mark of the game it is given for, and no sibling’s', () => {
+        const { control } = rig('desk', true);
+        const manifest = control.manifests()[0]?.manifest;
+        if (!manifest) throw new Error('no plugin');
+        fs.writeFileSync(
+            path.join(configDir(), 'permissions.json'),
+            JSON.stringify({
+                version: 1,
+                games: {
+                    g: { read: true, live: true, filesAgain: true },
+                    g2: { read: true, live: true, filesAgain: true },
+                },
+                held: {},
+            }),
+        );
+        expect(control.filesProblem(manifest, 'g')).toMatch(/files/);
+        expect(control.filesProblem(manifest, 'g2')).toMatch(/files/);
+        expect(control.acceptFiles('demo', [], 'g')).toBeNull();
+        expect(control.filesProblem(manifest, 'g')).toBeNull();
+        /* the sibling was marked by its own Remove and asks at its own next build */
+        expect(control.filesProblem(manifest, 'g2')).toMatch(/files/);
+        /* a game this plugin doesn't offer clears nothing and says so */
+        expect(control.acceptFiles('demo', [], 'elsewhere')).toMatch(/doesn't offer/);
+        expect(control.filesProblem(manifest, 'g2')).toMatch(/files/);
+    });
+
+    it('SETTINGS-292: the question names the game it is asked for', () => {
+        const { control } = rig('desk', true);
+        const manifest = control.manifests()[0]?.manifest;
+        if (!manifest) throw new Error('no plugin');
+        fs.writeFileSync(
+            path.join(configDir(), 'permissions.json'),
+            JSON.stringify({
+                version: 1,
+                games: { g2: { read: true, live: true, filesAgain: true } },
+                held: {},
+            }),
+        );
+        expect(control.filesProblem(manifest, 'g2')).toContain('Game two');
+        expect(control.filesProblem(manifest, 'g')).toBeNull();
     });
 
     it('SETTINGS-290: with the answers file damaged the readers and a running wrapper are refused, and again allowed once it is fixed', () => {
