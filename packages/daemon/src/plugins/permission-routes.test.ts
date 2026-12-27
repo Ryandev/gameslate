@@ -334,14 +334,14 @@ describe('the Permissions routes', () => {
     it('SETTINGS-289: a fault inside a change answers 500 and logs a fixed line, never the error text', async () => {
         const { control } = rig();
         vi.spyOn(control.permissions, 'setLive').mockImplementation(() => {
-            throw new Error(
-                'EACCES: permission denied, open /home/someone/.config/permissions.json',
-            );
+            throw new Error('EACCES: permission denied, open /home/user/.config/permissions.json');
         });
         await served(control, async call => {
             const res = await call('POST', '/live', { gameId: 'g', on: false });
             expect(res.status).toBe(500);
-            expect(JSON.stringify(await res.json())).not.toContain('someone');
+            const body = JSON.stringify(await res.json());
+            expect(body).not.toContain('/home/user');
+            expect(body).not.toContain('EACCES');
         });
         expect(lines).toEqual(['[permissions] a change failed unexpectedly']);
     });
