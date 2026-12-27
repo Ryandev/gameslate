@@ -293,8 +293,10 @@ with no code, spec or README to explain them:
 Take the pictures at about six points from the first minutes to the last fight: at two points nobody saw
 that the Map hides where Next is (#635, 2026-12-25).
 
-One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
-picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save
+One agent per game, given the pictures' folder only: at most 5 findings, and "none" is a good answer.
+Only what stops a player or sends them wrong, never taste, polish or "could be misread"; the rest is
+dropped, with no ticket. Why: asked for 15, a judge finds 15 (the maintainer, 2026-12-27: "I'm worried
+you are searching for problems that aren't there"). Check each in the code before acting on it, for a judge can be wrong. A save
 put together by hand sets the items, the visited areas and the beaten counts as well as the totals, or its
 screens contradict each other or stand empty, and the
 judge is told which save it is. The pictures come from the branch about to be released.
