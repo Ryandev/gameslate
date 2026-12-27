@@ -13,7 +13,7 @@ import {
     type PermissionHost,
 } from './permission-writes.js';
 import { ReadingBlocks } from './reading-blocks.js';
-import { CONSENTS_DAMAGED, ReadingConsents, type ConsentEntry } from './reading-consents.js';
+import { ReadingConsents, type ConsentEntry } from './reading-consents.js';
 
 let dir: string;
 let calls: string[];
@@ -181,6 +181,48 @@ describe('every change goes through one write function (SETTINGS-260)', () => {
     });
 });
 
+describe('every way of changing a permission asks the same question first (SETTINGS-285)', () => {
+    const entryPoints: [string, (w: PermissionWriter) => string | null][] = [
+        ['setRead off', w => w.setRead('g', false)],
+        ['setRead on', w => w.setRead('g', true)],
+        ['setLive off', w => w.setLive('g', false)],
+        ['setLive on', w => w.setLive('g', true)],
+        ['setFolder', w => w.setFolder('g', '~/Games/g', false)],
+        ['setFolderNamed', w => w.setFolderNamed('~/Games/g', true, true)],
+        ['setPluginLive', w => w.setPluginLive('demo', ['g', 'h'], false)],
+        ['setPluginMaps', w => w.setPluginMaps('demo', ['g', 'h'], false)],
+        ['remove', w => w.remove('g')],
+    ];
+    const onDisk = () =>
+        ['permissions.json', 'reading-blocks.json'].map(f =>
+            fs.existsSync(file(f)) ? fs.readFileSync(file(f), 'utf8') : null,
+        );
+
+    it.each(entryPoints)(
+        'SETTINGS-285: %s changes nothing with the answers file damaged',
+        (_n, go) => {
+            const { writer } = rig();
+            fs.writeFileSync(file('reading-consents.json'), '{ nope');
+            const before = onDisk();
+            expect(go(writer)).toBe('damaged answers');
+            expect(onDisk()).toEqual(before);
+            expect(sentCalls()).toEqual([]);
+        },
+    );
+
+    it.each(entryPoints)(
+        'SETTINGS-285: %s changes nothing with permissions.json damaged',
+        (_n, go) => {
+            const { writer } = rig();
+            fs.writeFileSync(file('permissions.json'), '{ nope');
+            const before = onDisk();
+            expect(go(writer)).toMatch(/permissions.json is damaged/);
+            expect(onDisk()).toEqual(before);
+            expect(sentCalls()).toEqual([]);
+        },
+    );
+});
+
 describe('a switch never records an Allow (SETTINGS-258, 259)', () => {
     it('SETTINGS-259: turning the main switch on forgets a Never and nothing else', () => {
         answered([
@@ -208,7 +250,8 @@ describe('a switch never records an Allow (SETTINGS-258, 259)', () => {
         const { writer } = rig();
         writer.setRead('g', false);
         fs.writeFileSync(file('reading-consents.json'), '{ nope');
-        expect(writer.setRead('g', true)).toBe(CONSENTS_DAMAGED);
+        /* the shared pre-check (SETTINGS-285) answers first, with the desk's own words */
+        expect(writer.setRead('g', true)).toBe('damaged answers');
         expect(recordOf('g')).toMatchObject({ read: false });
     });
 

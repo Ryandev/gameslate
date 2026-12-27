@@ -1270,7 +1270,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   back. A step that fails (the answers file, the record of agreed folders, the store's write, a read-back that
   differs) leaves every file as it was and refreshes and pushes nothing (SETTINGS-261). Tested
   for each failing step.
-- SETTINGS-285 Every way of changing a permission (main switch, live, one folder, a folder by name,
+- **SETTINGS-285** Every way of changing a permission (main switch, live, one folder, a folder by name,
   the old plugin-wide live and maps switches, Remove) first asks the same question: can every file
   a switch depends on be used (`permissions.json`, `reading-blocks.json`, `reading-consents.json`,
   the record of agreed folders)? If not it returns the reason and writes nothing (SETTINGS-265).

@@ -51,6 +51,9 @@ export class PermissionWriter {
         step: () => string | null,
         held: (now: Extract<BlocksNow, { kind: 'ok' }>) => boolean,
     ): string | null {
+        /* the one pre-check every entry point shares: no file a switch depends on may be damaged */
+        const unusable = this.unusable();
+        if (unusable !== null) return unusable;
         const problem = step();
         if (problem !== null) return problem;
         const now = this.host.blocks.now();
@@ -177,8 +180,6 @@ export class PermissionWriter {
     remove(gameId: string): string | null {
         const offered = this.host.offered(gameId);
         if (offered === null && !this.isStored(gameId)) return GAME_UNKNOWN;
-        const unusable = this.unusable();
-        if (unusable !== null) return unusable;
         /* all or nothing: a step that fails, or a store that reads back wrong, puts every file back */
         const putBack = this.host.snapshot();
         const problem = this.commit(
