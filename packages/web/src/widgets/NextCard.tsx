@@ -11,6 +11,26 @@ import { StepPic } from './StepPic.js';
 import { StepDetails, type Shared } from './WalkthroughSteps.js';
 import { PassedOver } from './WalkthroughPassedOver.js';
 
+/* the step's area, or its chapter's, or where the player stands, and whether it may be named:
+ * visited, or here (SPOILERS-55) */
+function nextPlace(scope: SpoilerScope, next: NonNullable<ReturnType<typeof findNextStep>>) {
+    const where = next.step.locationId ?? next.chapter.locationId ?? scope.here;
+    const visited = where !== undefined && (scope.visited.has(where) || scope.here === where);
+    return { where, visited };
+}
+
+/* SPOILERS-77: at the middle level the card says where, under SPOILERS-55's visited rule */
+function nextPlaceName(
+    guide: Shared['guide'],
+    scope: SpoilerScope,
+    next: NonNullable<ReturnType<typeof findNextStep>>,
+): string | undefined {
+    const { where, visited } = nextPlace(scope, next);
+    return scope.level === 'left' && visited && where !== undefined
+        ? guide.locationName(where)
+        : undefined;
+}
+
 /* SPOILERS-53, SPOILERS-55: how much of Next's picture the level lets be drawn. Before Hint at the
  * first level it is the visited place's whole picture: no spot centred, no ring, never who or
  * what, for the spot and the figure are the answer. */
@@ -20,8 +40,7 @@ function nextArt(
     next: NonNullable<ReturnType<typeof findNextStep>>,
     open: boolean,
 ): StepArt | null {
-    const where = next.step.locationId ?? next.chapter.locationId ?? scope.here;
-    const visited = where !== undefined && (scope.visited.has(where) || scope.here === where);
+    const { visited } = nextPlace(scope, next);
     const allowed = artAllowance(scope.level, { done: false, next: true }, open, visited);
     if (allowed === 'none') return null;
     const art = guide.stepArt?.(next.step, next.chapter.locationId) ?? null;
@@ -102,6 +121,7 @@ export function NextCard(
     /* SPOILERS-81: `hinted` is stepHowOpen's answer for this step, made once by the walkthrough */
     const open = props.hinted;
     const art = nextArt(props.guide, scope, next, open);
+    const placeName = nextPlaceName(props.guide, scope, next);
     return (
         <div
             ref={props.card.ref}
@@ -125,6 +145,7 @@ export function NextCard(
                     ),
                 )}
             </p>
+            {placeName && <p className="guide-next-place">{placeName}</p>}
             <PassedOver {...props} steps={next.passedOver} />
             {open && !next.tracked && (
                 <p className="guide-next-note">

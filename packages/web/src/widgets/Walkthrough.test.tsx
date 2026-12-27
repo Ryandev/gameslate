@@ -198,6 +198,55 @@ describe('Walkthrough', () => {
             ).toBeNull();
         });
 
+        /* the slingshot step has no area of its own: its chapter's (deku_tree) is the place */
+        const placed = (over: { visited?: string[]; here?: string; level?: SpoilerLevel }) =>
+            next(
+                render(
+                    underSpoilers(
+                        <Walkthrough
+                            walkthrough={walkthrough}
+                            state={midway}
+                            ctx={{}}
+                            guide={guide({
+                                locationName: id =>
+                                    id === 'deku_tree' ? 'Deku Hollow' : undefined,
+                            })}
+                            shuffling="plain"
+                        />,
+                        scopeAt(over.level ?? 'left', {
+                            state: midway,
+                            visited: over.visited ?? [],
+                            ...('here' in over ? { here: over.here } : {}),
+                        }),
+                    ),
+                ),
+            );
+
+        it('SPOILERS-77: the closed card names the place when its area is visited', () => {
+            const card = placed({ visited: ['deku_tree'] });
+            expect(card?.querySelector('.guide-next-place')?.textContent).toBe('Deku Hollow');
+            expect(card?.querySelector('.guide-step-text')).toBeNull();
+        });
+
+        it('SPOILERS-77: the card names the place where the player stands, visited or not', () => {
+            expect(
+                placed({ here: 'deku_tree' })?.querySelector('.guide-next-place')?.textContent,
+            ).toBe('Deku Hollow');
+        });
+
+        it('SPOILERS-77: the card does not name a place not visited', () => {
+            expect(placed({ visited: ['forest'] })?.querySelector('.guide-next-place')).toBeNull();
+            expect(placed({})?.querySelector('.guide-next-place')).toBeNull();
+        });
+
+        it('SPOILERS-55: "Only what I\'ve found" keeps its card as it was, with no place line', () => {
+            expect(
+                placed({ level: 'found', visited: ['deku_tree'] })?.querySelector(
+                    '.guide-next-place',
+                ),
+            ).toBeNull();
+        });
+
         it('SPOILERS-80: the first level keeps Hint, and Everything shows them at once', () => {
             const first = drawn('found');
             expect(first.button('Hint')).toBeDefined();
