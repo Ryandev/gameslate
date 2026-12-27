@@ -1,6 +1,9 @@
 import type { GamePhase, JobStatus } from '@gameslate/sdk';
 import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import type { Busy } from '../settings/busy.js';
+import type { BusySaid } from '../hooks/useBusy.js';
 import type { PanelId } from '../settings/appConfig.js';
 import { render } from '../testing/render.js';
 import {
@@ -168,6 +171,8 @@ describe('TopBar', () => {
             guides?: Guide[];
             disabled?: boolean;
             needsCount?: number;
+            busy?: Busy | null;
+            said?: BusySaid;
         } = {},
     ) => {
         const picked: string[] = [];
@@ -184,6 +189,8 @@ describe('TopBar', () => {
                 onSelect={p => picked.push(p)}
                 onOpenSettings={() => picked.push('cog')}
                 needsCount={opts.needsCount ?? 0}
+                busy={opts.busy ?? null}
+                said={opts.said ?? ''}
             />,
         );
         return { r, picked, b: r.container };
@@ -204,6 +211,77 @@ describe('TopBar', () => {
         expect(cogOf(3)?.getAttribute('aria-label')).toBe('Settings, 3 waiting on you');
         expect(cogOf(0)?.getAttribute('aria-label')).toBe('Settings');
         expect(cogOf(3)?.querySelector('.fm-cog-badge')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    const busyOf = (fraction: number | null): Busy => ({
+        job: {
+            id: 1,
+            gameId: 'g',
+            folder: 'f',
+            state: 'running',
+            total: 10,
+            done: 4,
+            built: 4,
+            upToDate: 0,
+            failed: 0,
+            notes: [],
+            failures: [],
+        },
+        gameTitle: 'Game',
+        pluginId: 'p',
+        fraction,
+    });
+    const cogBar = (busy: Busy | null, needsCount = 0) =>
+        bar('map', { busy, needsCount }).b.querySelector('.fm-topbar-cog');
+
+    it('NOTICE-01: a running job puts a bar inside the cog as full as it is done; no job, no bar', () => {
+        const cog = cogBar(busyOf(0.4));
+        const fill = cog?.querySelector<HTMLElement>('.fm-cog-bar > span');
+        expect(fill?.style.width).toBe('40%');
+        expect(cog?.classList.contains('is-busy')).toBe(true);
+        /* the demo's checks read the count from the bar (tools/ui-check-demo-islands.mjs) */
+        const bar = cog?.querySelector('.fm-cog-bar');
+        expect(bar?.getAttribute('data-done')).toBe('4');
+        expect(bar?.getAttribute('data-total')).toBe('10');
+        expect(cogBar(null)?.querySelector('.fm-cog-bar')).toBeNull();
+        expect(cogBar(null)?.classList.contains('is-busy')).toBe(false);
+    });
+
+    it("NOTICE-01: the bar is the button's own and says nothing itself (the Settings row is the progressbar)", () => {
+        const cog = cogBar(busyOf(0.4));
+        expect(cog?.querySelector('.fm-cog-bar')?.getAttribute('aria-hidden')).toBe('true');
+        expect(cog?.querySelector('[role=progressbar]')).toBeNull();
+        expect(cog?.textContent).toBe('');
+    });
+
+    it('NOTICE-04: before the parts are counted the bar is marked unknown, which slides, or stripes under reduced motion', () => {
+        expect(cogBar(busyOf(null))?.querySelector('.fm-cog-bar')?.classList).toContain(
+            'is-unknown',
+        );
+        expect(cogBar(busyOf(0.4))?.querySelector('.fm-cog-bar')?.classList).not.toContain(
+            'is-unknown',
+        );
+        const css = fs.readFileSync('packages/web/src/styles.css', 'utf8');
+        const reduced = css.slice(css.indexOf('/* NOTICE-04'));
+        expect(reduced).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.fm-cog-bar\.is-unknown/);
+    });
+
+    it('NOTICE-03: the number reads 9+ above nine, and is never in the bar', () => {
+        expect(cogBar(busyOf(0.4), 9)?.querySelector('.fm-cog-badge')?.textContent).toBe('9');
+        expect(cogBar(busyOf(0.4), 10)?.querySelector('.fm-cog-badge')?.textContent).toBe('9+');
+        expect(cogBar(busyOf(0.4), 3)?.querySelector('.fm-cog-bar .fm-cog-badge')).toBeNull();
+    });
+
+    it('NOTICE-10: the cog is named busy beside how many wait, and a hidden status says the start and the end', () => {
+        expect(cogBar(busyOf(0.4), 2)?.getAttribute('aria-label')).toBe(
+            'Settings, busy, 2 waiting on you',
+        );
+        expect(cogBar(busyOf(0.4))?.getAttribute('aria-label')).toBe('Settings, busy');
+        const { b } = bar('map', { busy: busyOf(0.4), said: 'GameSlate is busy' });
+        const status = b.querySelector('[role=status]');
+        expect(status?.textContent).toBe('GameSlate is busy');
+        expect(status?.classList).toContain('visually-hidden');
+        expect(b.querySelector('.fm-topbar-cog')?.contains(status ?? null)).toBe(false);
     });
 
     it("SHELL-02: lays out the logo, the tabs and the cog, and keeps the logo's place without one", () => {
@@ -288,7 +366,7 @@ describe('TopBar', () => {
         );
         expect(tabs.slice(-2)).toEqual(['guide:g1', 'guide:g2']);
         expect(tabs).not.toContain('add');
-        const end = [...(b.querySelector('.fm-topbar-end')?.children ?? [])].map(
+        const end = [...(b.querySelectorAll('.fm-topbar-end > button') ?? [])].map(
             e => e.getAttribute('data-panel-tab') ?? 'add',
         );
         expect(end).toEqual(['add', 'settings']);

@@ -49,6 +49,7 @@ import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
+import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
@@ -148,6 +149,7 @@ async function checkGame(browser, game, demo) {
     /* THEME-02 holds on every game's pages, not only the Zelda ports' (it ran only in their
      * checks until 2026-12-10, and an empty objectives line on the gold went unseen) */
     await checkTheme(page, game, expect);
+    await checkBusy(page, game, expect);
     if (game in DEMO_LOCAL_ASSETS) {
         await checkPinPopover(page, game, expect);
         await checkPinAnchors(page, game, expect);

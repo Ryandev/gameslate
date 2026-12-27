@@ -22,6 +22,9 @@ import {
 import type { NudgeCardState } from '../map/map-types.js';
 import type { RegistryStatus } from '../hooks/useRegistryData.js';
 import type { Extraction } from '../session/registryData.js';
+import type { Busy } from '../settings/busy.js';
+import { cogName } from '../settings/busy.js';
+import type { BusySaid } from '../hooks/useBusy.js';
 
 /* The shell around the panels: tab bar, the all-hidden screen and the map's no-floorplan card. */
 
@@ -59,6 +62,10 @@ interface TopBarProps {
     onOpenSettings: () => void;
     /** how many items Settings' "Needs you" lists now: the number on the cog, none when 0 (SETTINGS-200) */
     needsCount: number;
+    /** what GameSlate is busy with: a bar inside the cog's button (NOTICE-01) */
+    busy?: Busy | null;
+    /** what a screen reader is told of the start and the end of a job (NOTICE-10) */
+    said?: BusySaid;
     /** the game's logo (its pack's theme, extracted from the player's files) */
     logo: { src: string; alt: string } | null;
     /** the game's own icon for a tab, where its theme names one the player's assets have */
@@ -112,6 +119,29 @@ function TabIcon(props: { panel: PanelId; gameIconSrc: string | null }) {
     if (props.gameIconSrc) return <img className="fm-tab-icon" src={props.gameIconSrc} alt="" />;
     const Icon = TAB_ICON[props.panel];
     return <Icon />;
+}
+
+/** The job's bar, along the bottom of the cog's button: as full as the job is done, or a short piece
+ * sliding while the parts are not counted yet (NOTICE-01, 04). It says nothing itself: the row at
+ * the top of Settings is the progress bar a screen reader meets (NOTICE-10). */
+function CogBar({ busy }: { busy: Busy | null }) {
+    if (!busy) return null;
+    const unknown = busy.fraction === null;
+    return (
+        <span
+            className={`fm-cog-bar${unknown ? ' is-unknown' : ''}`}
+            aria-hidden="true"
+            data-testid="map-build-progress"
+            data-done={busy.job.done}
+            data-total={busy.job.total}
+        >
+            <span
+                style={
+                    unknown ? undefined : { width: `${Math.round((busy.fraction ?? 0) * 100)}%` }
+                }
+            />
+        </span>
+    );
 }
 
 /**
@@ -174,23 +204,23 @@ export function TopBar(props: TopBarProps) {
                 </button>
                 <button
                     type="button"
-                    className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}`}
+                    className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}${props.busy ? ' is-busy' : ''}`}
                     data-panel-tab="settings"
-                    aria-label={
-                        props.needsCount > 0
-                            ? `Settings, ${props.needsCount} waiting on you`
-                            : 'Settings'
-                    }
+                    aria-label={cogName(Boolean(props.busy), props.needsCount)}
                     aria-current={current === 'settings' ? 'page' : undefined}
                     onClick={() => props.onOpenSettings()}
                 >
                     <IconCog />
+                    <CogBar busy={props.busy ?? null} />
                     {props.needsCount > 0 && (
                         <span className="fm-cog-badge" aria-hidden="true">
-                            {props.needsCount}
+                            {props.needsCount > 9 ? '9+' : props.needsCount}
                         </span>
                     )}
                 </button>
+                <span className="visually-hidden" role="status">
+                    {props.said ?? ''}
+                </span>
             </div>
         </header>
     );

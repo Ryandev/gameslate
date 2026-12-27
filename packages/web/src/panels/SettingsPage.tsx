@@ -20,6 +20,8 @@ import {
     type SettingsPlace,
 } from '../settings/settings-route.js';
 import { PluginsPage } from './PluginsPage.js';
+import { busyHash } from './BusyRow.js';
+import { useBusy } from '../hooks/useBusy.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import { pluginCrumbs } from '../settings/plugin-crumbs.js';
 import { AboutSection } from './AboutSection.js';
@@ -195,6 +197,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const page = useRef<HTMLDivElement>(null);
     useKeptPlace(place, page);
     const row = place === null ? undefined : rows.get(place);
+    const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     return (
         <div className="settings-page settings-own" ref={page}>
             {props.titleStrip}
@@ -226,6 +229,10 @@ export function SettingsPage(props: SettingsPageProps) {
                     playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                     devices={props.connStatus === 'live' ? props.connectedClients : 0}
                     needs={needs}
+                    busy={busy}
+                    onOpenBusy={b => {
+                        window.location.hash = busyHash(b);
+                    }}
                     onGo={go}
                 />
             )}

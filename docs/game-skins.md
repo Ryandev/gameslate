@@ -175,6 +175,13 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
 12. **Nothing pinned under the bar.** Everything a page shows, its options and status included,
     renders in its scrolling column; only a warning for every page may sit under the bar
     (SHELL-14). The one-time `.local` offer sits over the bar until dismissed: decided (SHELL-21).
+13. **A notice goes in one of five places** (the maintainer, 2026-12-27, #818; `docs/specs/notices.md`):
+    GameSlate is busy: the bar in the cog's button and the row at the top of Settings, no box, no
+    other bar. Something waits on you and the game goes on: the number on the cog and Needs you,
+    never a line on a page. The page can't show your game: one line under the tabs, the most
+    serious only, with its way out. You just did something: one short message at the bottom. Something
+    is missing from a page: the page says why in that spot, once; a pop-up only for a question the
+    game can't start without, or one the player opened.
 
 ## Design rules (every game)
 

@@ -59,6 +59,7 @@ export const SPEC_PREFIXES = [
     'NAMEDCOND',
     'NETCMD',
     'NETWORK',
+    'NOTICE',
     'OSDESK',
     'OSDIR',
     'OSNET',
