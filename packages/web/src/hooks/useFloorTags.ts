@@ -38,7 +38,7 @@ function useLitEnd(shown: string) {
  * comes out (MAP-315).
  */
 export function useFloorTags(
-    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions' | 'placeViewBox'>,
+    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions' | 'placeViewBox' | 'viewing'>,
     {
         layer,
         routing,
@@ -120,6 +120,7 @@ export function useFloorTags(
         changes: routing.floorChanges.map(c => directionByHeights(c, p.mapConfig.layers)),
         exits,
         onShowFloor,
+        visiting: p.viewing !== undefined,
         lit: lit && lit.floor === activeLayer.id ? { at: lit.at, to: lit.back } : null,
     };
 }
