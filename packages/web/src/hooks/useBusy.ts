@@ -43,6 +43,9 @@ export function useBusy(
         return () => timers.clear(id);
     }, [job?.state, job?.id, gone, watched, timers]);
     useEffect(() => {
+        /* the PC out of reach is not a job ending, nor a job starting again when it returns: what was
+         * last known stands until the PC speaks (NOTICE-01, NOTICE-10) */
+        if (!connected) return;
         const now = job ? `${job.id}:${job.state}` : 'none';
         if (now === was.current) return;
         const before = was.current;
@@ -50,7 +53,7 @@ export function useBusy(
         if (job?.state === 'running' && !before.endsWith(':running')) setSaid('GameSlate is busy');
         else if (before.endsWith(':running') && job?.state === 'done') setSaid('GameSlate is done');
         else if (before.endsWith(':running')) setSaid('GameSlate stopped');
-    }, [job]);
+    }, [job, connected]);
     const over = job?.state === 'done' && (job.id === gone || job.id !== watched);
     const shown = over ? null : job;
     return { busy: busyOf(shown, data?.plugins), said };

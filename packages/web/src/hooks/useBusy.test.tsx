@@ -114,4 +114,24 @@ describe('how a job ends (NOTICE-09, 10)', () => {
         expect(heard.join(' ')).not.toMatch(/\d/);
         vi.restoreAllMocks();
     });
+
+    it('NOTICE-10: the PC going out of reach and back mid-job is not an ending, nor a second start', () => {
+        const { timers } = clock();
+        let connected = true;
+        const d = data(job());
+        const heard: string[] = [];
+        const h = renderHook(() => useBusy(d, connected, timers));
+        const hear = () => {
+            const s = h.result.current.said;
+            if (s && heard.at(-1) !== s) heard.push(s);
+        };
+        hear();
+        connected = false;
+        h.rerender();
+        hear();
+        connected = true;
+        h.rerender();
+        hear();
+        expect(heard).toEqual(['GameSlate is busy']);
+    });
 });
