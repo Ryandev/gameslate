@@ -15,7 +15,8 @@ describe('SPOILERS-53: which steps may have a picture', () => {
         ['found', later, true, false],
         ['left', { done: true, next: false }, false, true],
         ['found', { done: true, next: false }, false, true],
-        ['left', { done: false, next: true }, false, true],
+        ['left', { done: false, next: true }, false, false],
+        ['left', { done: false, next: true }, true, true],
         ['found', { done: false, next: true }, false, false],
         ['found', { done: false, next: true }, true, true],
     ])('SPOILERS-53: %s, %j, hinted %s -> %s', (level, step, hinted, shown) => {
@@ -54,13 +55,15 @@ describe('MISSIONS-52: small icons are scaled without smoothing, large models ar
     });
 });
 
-describe('SPOILERS-55: how much of a picture is drawn', () => {
+describe('SPOILERS-79, SPOILERS-55: how much of a picture is drawn', () => {
     const next = { done: false, next: true };
     it.each<[SpoilerLevel, boolean, boolean, string]>([
         ['found', false, true, 'place'],
         ['found', false, false, 'none'],
         ['found', true, false, 'full'],
-        ['left', false, false, 'full'],
+        ['left', false, true, 'place'],
+        ['left', false, false, 'none'],
+        ['left', true, false, 'full'],
         ['all', false, false, 'full'],
     ])('SPOILERS-55: %s, hinted %s, place visited %s -> %s', (level, hinted, visited, drawn) => {
         expect(artAllowance(level, next, hinted, visited)).toBe(drawn);
