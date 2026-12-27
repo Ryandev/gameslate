@@ -1337,9 +1337,9 @@ The sdk half:
   `standsFor` is that place, and false for a pin that names none. The Map's "you are here" mark on
   such a pin uses it with the player's place.
 - **MAP-505** `placePinMarked` is true when Next's place is the pin's `opensPlace` or in its
-  `standsFor`, and `reached` holds of the pin's own place (`opensPlace`; a pin with `standsFor`
-  only, of the place Next is in). A `null` Next, a Next that names no place, and a place not
-  reached never mark.
+  `standsFor`, and `reached` holds of Next's place and, where the pin opens one, of the pin's own
+  place too (`opensPlace`): a mark for a place not yet reached tells the player something, so both
+  must be. A `null` Next, a Next that names no place, and a place not reached never mark.
 - **MAP-506** A manifest fails when read, in plain words, if a `standsFor` names no place of the
   game, or if one place is named by two pins of one floor (`opensPlace` and `standsFor` together; a
   pin naming a place twice itself counts once), on a place's own floor or a shared one

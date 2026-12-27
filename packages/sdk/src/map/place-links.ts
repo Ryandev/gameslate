@@ -31,7 +31,7 @@ export function placePinMarked(
 ): boolean {
     const at = next?.locationId;
     if (at === undefined || !pinStandsOn(pin, at)) return false;
-    return reached(pin.opensPlace ?? at);
+    return reached(at) && (pin.opensPlace === undefined || reached(pin.opensPlace));
 }
 
 /** A floor's canvas shape: its own `viewBox`, else its place's. */

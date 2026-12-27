@@ -240,12 +240,15 @@ describe('MAP-503 to MAP-506: a pin that stands for more places', () => {
         expect(pinStandsOn({}, 'temple')).toBe(false);
         expect(pinStandsOn({ standsFor: ['x'] }, 'x')).toBe(true);
     });
-    it('MAP-505: Next in a stood-for place marks the pin, reached asked of its own place', () => {
+    it('MAP-505: Next in a stood-for place marks the pin where both places are reached', () => {
         const asked: string[] = [];
-        const reached = (id: string) => (asked.push(id), id === 'temple');
+        const reached = (id: string) => (asked.push(id), true);
         expect(placePinMarked(stands, { locationId: 'dungeon' }, reached)).toBe(true);
-        expect(asked).toEqual(['temple']);
-        expect(placePinMarked(stands, { locationId: 'dungeon' }, () => false)).toBe(false);
+        expect(asked.sort()).toEqual(['dungeon', 'temple']);
+        const only = (ids: string[]) => (id: string) => ids.includes(id);
+        expect(placePinMarked(stands, { locationId: 'dungeon' }, only(['temple']))).toBe(false);
+        expect(placePinMarked(stands, { locationId: 'dungeon' }, only(['dungeon']))).toBe(false);
+        expect(placePinMarked(stands, { locationId: 'temple' }, only(['temple']))).toBe(true);
         expect(placePinMarked(stands, { locationId: 'elsewhere' }, () => true)).toBe(false);
         expect(placePinMarked(stands, null, () => true)).toBe(false);
         expect(placePinMarked({ standsFor: ['x'] }, { locationId: 'x' }, id => id === 'x')).toBe(
