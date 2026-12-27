@@ -127,6 +127,8 @@ Read before you name anything the player may not have met: missions, checklist r
   (gameslate-ps1, 2026-12-25).
 - **Gate a section's heading with the quests in it:** a quest held back by its title still showed
   its name as the heading over an empty list (gameslate-shipofharkinian, 2026-12-26).
+- **Gate a grid's items, not the grid:** a layout with a `revealWhen` is drawn as a box with no heading. Give
+  the grid a heading that names no twist, and look at the picture before writing the test (2026-12-27).
 - **A chapter or step titled with a bare place name hides that place's exits** while it is held back:
   "Dodongo's Cavern" became "Inside Dodongo's Cavern". Then build the registry again where the repo makes
   it from the steps, or the map keeps the old names (gameslate-shipofharkinian, 2026-12-26).
@@ -145,8 +147,9 @@ Read before you name anything the player may not have met: missions, checklist r
   done it. "Turn the water the other way" undid the route the second time (Majora's Great Bay). Put the
   condition first ("If the whirlpool still runs ..."), from which switches the game keeps.
 - **Tap "Show on map" at every step that keeps a name back.** It opens the pin's own place, whose map and
-  name can tell the scene. Pin such a step to the last place the player can see (a room of the area before
-  it) and give the step its own `revealWhen` (Castlevania's Gold Ring, 2026-12-27).
+  name can tell the scene. Give such a step its own `revealWhen` and a goal pin (MAP-421) on the last place the
+  player can see: it can mark any spot, so also the door out of the area they are in, without unmasking the
+  exit's own "?" (Castlevania's Gold Ring, 2026-12-27).
 - **A walkthrough step with no `revealWhen` is always named at the default level.** To keep one back until
   it is Next or done, set its reveal to its own `done`: the app shows Next whatever the reveal says. Where
   one flag opens many places at once (a second castle), test the default level with the flag just set and
@@ -155,3 +158,7 @@ Read before you name anything the player may not have met: missions, checklist r
   before a visit counts as a meeting: a child was told of Big Poes, and ten more kinds (2026-12-27).
 - **Text that is the same on every save says nothing relative to the player.** "Later places" is false for one
   standing in one of them; "other places" is true (2026-12-27).
+- **A set an older launch wrapper doesn't send is "unknown", and the Map draws unknown ground as explored.**
+  Send a "was read" flag and hide the floor on it (`revealWhen`), or an update shows the whole world (2026-12-27).
+- **Ids reach the page.** Give cells and goal pins ids that name nothing, and that don't move when a step is put
+  before them (a short hash, not a position): a Reveal is kept by id, so a moved one uncovers another place.

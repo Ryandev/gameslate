@@ -1,5 +1,7 @@
 import type { GameManifest, GameState } from '@gameslate/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { buildContextualChatPrompts } from '../ai/chat-chips.js';
+import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
 import type { WaypointAction } from '../settings/appConfig.js';
 import { oneLayerMap, packData, pin } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -92,6 +94,89 @@ describe('MAP-440: the app hands every page what NEXT names for the goal pins', 
 
     it('is null with the Map option "Next mark" off, so no goal pin is drawn for it', () => {
         expect(goalWith({ showNextMark: false })).toBeNull();
+    });
+});
+
+describe('FIRSTRUN-23: an unasked game holds Chat and the AI to what the player has found', () => {
+    const cave = {
+        schemaVersion: 1,
+        gameId: 'g',
+        requiresStateSchema: 2,
+        title: 'Test',
+        capabilities: [],
+        items: {},
+        locations: {
+            cave: {
+                name: 'Cave',
+                objectives: [
+                    { id: 'light', label: 'Light the Zorblax', completedByItems: ['lamp'] },
+                ],
+            },
+        },
+    } as unknown as GameManifest;
+    const caveState = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'cave',
+        position: null,
+        inventory: [],
+        objectives: {},
+        flags: {},
+        counters: {},
+    } as unknown as GameState;
+    const live = {
+        gameId: 'g',
+        gameState: caveState,
+        playerPlace: 'cave',
+        events: [],
+    } as unknown as Args[1];
+    const prefsWith = (startLevel: string, games: object) =>
+        ({
+            spoilers: { startLevel, games },
+            mapOptions: {},
+            updateSpoilers: () => undefined,
+        }) as unknown as Args[0];
+
+    /* what the app hands Chat's chips and the AI's prompt, from the scope the hook makes */
+    const toldFor = (startLevel: string, games: object) => {
+        const hook = renderHook(() =>
+            useSpoilerScope(prefsWith(startLevel, games), live, undefined, cave),
+        );
+        const { scope } = hook.result.current;
+        hook.unmount();
+        const chips = buildContextualChatPrompts({
+            pack: packData({}),
+            manifest: cave,
+            state: caveState,
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: scope,
+        });
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: cave,
+            hintGraph: null,
+            state: caveState,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scope,
+        });
+        return JSON.stringify(chips) + prompt;
+    };
+
+    beforeEach(() => localStorage.clear());
+
+    it.each(['found', 'left', 'everything'])(
+        'names no open objective at a starting level of %s while the game is not asked about',
+        startLevel => {
+            expect(toldFor(startLevel, {})).not.toContain('Light the Zorblax');
+        },
+    );
+
+    it('once the game is answered, the player’s level applies as before', () => {
+        expect(toldFor('found', { g: { level: 'everything' } })).toContain('Light the Zorblax');
+        expect(toldFor('everything', { g: { level: 'found' } })).not.toContain('Light the Zorblax');
     });
 });
 

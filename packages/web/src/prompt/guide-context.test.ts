@@ -73,6 +73,12 @@ describe('guideContext', () => {
         expect(guideContext(deps({ locMap: undefined })).hasStepArt?.(step, 'crypt')).toBe(want);
     });
 
+    it('MISSIONS-61: an icon’s items are those whose own picture it is', () => {
+        const g = guideContext(deps());
+        expect(g.itemsWithIcon?.('slingshot')).toEqual(['slingshot']);
+        expect(g.itemsWithIcon?.('gs_token')).toEqual([]);
+    });
+
     it('itemLabel falls back to the id for an item the catalogue lacks', () => {
         const g = guideContext(deps());
         expect([g.itemLabel('slingshot'), g.itemLabel('bow')]).toEqual(['Fairy Slingshot', 'bow']);

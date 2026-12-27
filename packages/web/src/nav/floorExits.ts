@@ -158,13 +158,14 @@ const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
 export const arrowOf = (direction: keyof typeof ARROW): string => ARROW[direction];
 const SPOKEN = { up: 'Up to', down: 'Down to', drop: 'Drop to', level: 'To' } as const;
 
-/** A tag's words (MAP-352): its arrow and "To 1F", and the same read out ("Up to 1F"), and whether
+/** A tag's words (MAP-352): its arrow and "To 1F", and the same read out ("Up to 1F"; `way`: of a floor named by the way it lies), and whether
  * the way is locked, which is drawn as a lock and never said: no reason is in a tag's words. */
-export function floorExitLabel(e: FloorExit, toName: string) {
+export function floorExitLabel(e: FloorExit, toName: string, way = false) {
     return {
         arrow: ARROW[e.direction],
         text: `To ${toName}`,
         locked: e.needs !== null,
-        spoken: `${SPOKEN[e.direction]} ${toName}`,
+        /* a way's own words ("the upper floor") say the direction once: "Up to the upper floor" */
+        spoken: `${SPOKEN[e.direction]} ${way ? `the ${toName.toLowerCase()}` : toName}`,
     };
 }
