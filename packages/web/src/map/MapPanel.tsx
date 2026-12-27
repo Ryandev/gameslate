@@ -18,8 +18,8 @@ import {
     nextOf,
 } from './MapPanelParts.js';
 import type { MapPanelProps } from './map-types.js';
-import { routeBanner } from './route-words.js';
-import { pinNameOnMap } from '../spoilers/pinSpoilers.js';
+import { routeBanner, type NextNaming } from './route-words.js';
+import { HELD_PIN_NAME, pinNameOnMap } from '../spoilers/pinSpoilers.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 
 /* Tapping the route banner zooms to at least this on its destination. */
@@ -41,6 +41,13 @@ function useMapElements(): MapElements {
     };
 }
 
+/** The chip of a held-back pin shown on the Map: Next's own pin (the same id in this place) says the
+ * step's title, any other a word, never "?" nor the pin's name (SPOILERS-76). */
+function shownHeldWords(pinId: string | undefined, placeId: string, next: NextNaming | null) {
+    const isNext = pinId !== undefined && next?.pinId === pinId && next.placeId === placeId;
+    return isNext ? next.title : 'Shown on the map';
+}
+
 /** The route banner's text: the route's words with its pins named at this screen's level
  * (SPOILERS-61), else the spotlit pin's, else none. */
 function bannerLabelFor(
@@ -57,6 +64,7 @@ function bannerLabelFor(
     if (!target) return null;
     /* SPOILERS-65: a spotlit pin of the map is named as this level names it, whatever label came */
     const named = target.landmarkId === undefined ? undefined : nameOf(target.landmarkId);
+    if (named === HELD_PIN_NAME) return shownHeldWords(target.landmarkId, p.locationId, next);
     return named ?? target.label ?? 'Pinned Location';
 }
 
