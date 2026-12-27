@@ -23,7 +23,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 
 ### Where a candidate comes from
 
-- **GAMEDIR-01** A folder is proposed from three sources and no other: the folder holding the
+- **GAMEDIR-01** A folder is proposed from four sources and no other, the fourth being a PC game's
+  checked file on Windows (GAMEDIR-40): the folder holding the
   program file the PC's own process table gives for the running game's process; for a program run
   from an AppImage, the folder holding the AppImage file the process's own environment names
   (`APPIMAGE`), used only when the program's own file lies inside the `APPDIR` that environment
@@ -93,7 +94,7 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 
 - **GAMEDIR-07** Nothing in the folder is read, listed to the player or counted before the player
   agrees; "No game files found in the usual places" isn't said above the offer. The game's row in Settings → Plugins says "<game> is running from <folder>. Build maps
-  from it?" (on a device that may change plugins, PAIRING-16) with the lines of the files the plugin reads (FILES-06) and the buttons "Use this
+  from it?" and "GameSlate remembers this folder for <game>." (on a device that may change plugins, PAIRING-16) with the lines of the files the plugin reads (FILES-06) and the buttons "Use this
   folder" and "Not this one". The folder is named as `shown` names every path (`~/…` inside the
   home folder, else only its last part, WINDOWS-08); the full path goes to the log only.
 - **GAMEDIR-08** The answer is one POST, `/api/plugins/game-folder`, from the PC's page or a paired
@@ -193,10 +194,13 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   (GAMEDIR-07, 08), remembered and judged again at each listing and build (GAMEDIR-09) as any
   other. What a yes covers is that folder for that plugin and game, and the plugin's declared
   files in it (FILES-04); it is not asked again for that folder.
-- **GAMEDIR-42** A folder of this source that the rule refuses (a game unzipped in Downloads, on
-  the Desktop or in Documents, WINDOWS-07) is said in the cog with the reason and one sentence of
-  what to do: "Move the game's folder to ~/Games and start it again." The sentence is fixed text,
-  with no path in it beyond how the folder is shown (WINDOWS-08), and no rule is loosened.
+- **GAMEDIR-42** A folder of this source that the rule refuses for the place itself (a game
+  unzipped in Downloads, on the Desktop or in Documents, WINDOWS-07) is said in the cog with the
+  reason, then a sentence of its own: "Move the game's folder to ~/Games and start it again."
+  Nothing else gets the sentence (a link inside the folder, a folder that couldn't be checked, a
+  folder swapped for a link since the check, another source), and it is said whatever else is
+  listed, an empty `~/Games/<game>` included. The sentence is fixed text, no rule is loosened.
+  A folder swapped for a link after the file was checked is refused, not offered under its target.
 - **GAMEDIR-43** The folder of a run lasts that run (GAMEDIR-18): it is forgotten when the run
   ends, when the game stops, and when the Allow is taken away (Forget, Never, a block). An
   agreement already made stays, as for any folder.
@@ -244,6 +248,7 @@ Nothing leaves the PC. What moves, who controls it, and where it goes:
 | What | Controlled by | Goes to, through |
 |---|---|---|
 | The program's file path | the process table of the PC (the player's own program) | the folder rule, then the log in full; the screen as `shown` names it (home-relative, else the last part) |
+| The checked program's path (a PC game on Windows) | the daemon's own check of the running program (WINGAME-05), never the process's `exePath`, a plugin or a request | the folder rule, after the Allow only; shown as `shown` names it; the full path to the log only |
 | The `APPIMAGE` value and the declared variable's value | the program's own environment (whoever started it: the player) | only judged by the folder rule as a candidate; never shown unless it passes |
 | The declared variable's name (`dataFolderEnv`) | the plugin (hostile): `[A-Z][A-Z0-9_]{0,63}`, never `HOME`, `PATH`, `XDG_*`, `TMP*` or a name saying it is a secret (GAMEDIR-14) | the PC's own lookup in the process's environment; the name appears on no screen |
 | A candidate's verdict and reason | the core's fixed words | the player's screen (the cog, any device that can open Settings) |

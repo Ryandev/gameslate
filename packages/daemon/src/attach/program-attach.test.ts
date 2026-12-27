@@ -12,7 +12,7 @@ import { windowsHost } from '../game-folders/windows-rule.js';
 import { manifestOf } from '../testing/consent.js';
 import { fakeDisk } from '../testing/fake-windows-disk.js';
 import { fakePe } from '../../../sources/src/testing/fake-pe.js';
-import { gameRig, GAME_BUILD, GAME_FILE, HEAP } from '../testing/windows-game-rig.js';
+import { gameRig, GAME_BUILD, GAME_FILE, GAME_PATH, HEAP } from '../testing/windows-game-rig.js';
 import { ConsentDesk } from './consent-desk.js';
 import { readingHooks } from './consent-wiring.js';
 import { ReadingNow } from './reading-now.js';
@@ -371,6 +371,22 @@ describe('review of #726: a run, its question, and what is listed as read', () =
         const never = rig({ read: () => ({ success: false, kind: 'unreadable' }) });
         for (let i = 0; i < 6; i++) never.step();
         expect(never.identifications()).toBe(3);
+    });
+
+    it('GAMEDIR-43: a run that changes while it is being opened takes its question, and its folder, with it', () => {
+        const r = rig();
+        r.step();
+        r.allow();
+        const run = {
+            gameId: 'g',
+            pid: 700,
+            buildId: GAME_BUILD,
+            startTime: String(r.game.game.startTime),
+            path: GAME_PATH,
+        };
+        r.game.game.startTime += 1n;
+        r.step();
+        expect(r.desk.mayReadRun(run)).toBe(false);
     });
 
     it('WINGAME-06: a copy that isn’t the one checked is said in one fixed sentence, with no path or hash', () => {

@@ -102,6 +102,8 @@ export class ConsentDesk {
             old.attach = attach;
             return this.settle(old);
         }
+        /* another run of the game: the first run's folder goes with it (GAMEDIR-43) */
+        if (old?.attach.run !== undefined) this.deps.programGone?.(attach.gameId);
         const session: Session = {
             attach,
             facts: this.factsOf(attach),
@@ -120,7 +122,8 @@ export class ConsentDesk {
     /* what the daemon saw of the program: taken again when the plugins load after it (SETTINGS-111) */
     private factsOf(attach: Attach): Facts | null {
         /* asked at each attach and at each refresh, so a plugin loaded mid-game is asked too (GAMEDIR-17) */
-        /* a PC game's folder is never offered for map builds here: that is its own design */
+        /* a PC game's folder is not looked up through its process: it is offered at the Allow, from the
+         * checked path (GAMEDIR-40) */
         if (attach.pid !== null && attach.run === undefined)
             this.deps.programSeen?.(attach.gameId, attach.pid);
         const found = this.find(attach.gameId);

@@ -127,6 +127,33 @@ describe('GAMEDIR-42: a game where the rule refuses it is told what to do, in fi
     });
 });
 
+describe('GAMEDIR-40, 42, 43: what a bad or another-source look does', () => {
+    it('GAMEDIR-40: a bad new path forgets the old folder, never keeps it', () => {
+        const r = rig();
+        r.running.seenRun(game, put('Apps', 'soh', 'oot.o2r'));
+        expect(r.choices().found).not.toBeNull();
+        r.running.seenRun(game, 'soh.exe');
+        expect(r.choices().found).toBeNull();
+    });
+
+    it('GAMEDIR-42: a program found by the process view in Downloads is never given the move sentence', () => {
+        const exe = put('Downloads', 'soh', 'oot.o2r');
+        const running = new RunningFolders(
+            configDir,
+            () => {},
+            () => ({
+                exePath: () => exe,
+                environment: () => '',
+            }),
+        );
+        running.seen(game, 1);
+        const pc = gameFolderRoots(home, () => {}, undefined, running);
+        const { unoffered } = gameFolderChoices(game, pc, { pluginId: 'demo', paired: true });
+        expect(unoffered.map(u => u.reason).join('\n')).toContain('Downloads');
+        expect(unoffered.map(u => u.reason).join('\n')).not.toContain(MOVE);
+    });
+});
+
 describe('GAMEDIR-43: the folder of a run lasts that run', () => {
     it('GAMEDIR-43: gone forgets it, and an agreement made stays', () => {
         const r = rig();

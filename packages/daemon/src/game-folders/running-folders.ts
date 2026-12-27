@@ -80,6 +80,7 @@ const own = (record: Record<string, string[]>, key: string): string[] =>
 /** What a screen and the journal say of a refused folder its data variable named: fixed words,
  * since the value is the process's own text and the plugin chose the variable (GAMEDIR-19). */
 export const DATA_FOLDER_WORDS = 'the folder its data variable names';
+export const CHANGED_WORDS = 'the folder changed since the game was checked';
 export const MOVE_WORDS = "Move the game's folder to ~/Games and start it again.";
 export const DATA_REFUSED_WORDS = "it isn't a folder GameSlate may offer";
 
@@ -96,7 +97,7 @@ export interface FoundFolder {
 export type Check = 'ask' | 'skip' | { refused: string };
 
 /** What the PC makes of the folders it found a game running from now (GAMEDIR-04..07). */
-export type Refusal = { folder: string; reason: string };
+export type Refusal = { folder: string; reason: string; advice?: boolean };
 export type Offer =
     | { kind: 'offer'; found: FoundFolder; dir: string; refused: Refusal[] }
     | { kind: 'none'; refused: Refusal[] };
@@ -115,6 +116,11 @@ interface Found {
     seed: string;
     candidates: Candidate[];
 }
+
+/* the candidate and the folder judged are one place, as the rule spells it (a link swapped in since
+ * the check leads elsewhere) */
+const sameFolder = (judged: string, candidate: string, pc: PcGameFolders): boolean =>
+    pc.host.ruleForm(judged) === pc.host.ruleForm(candidate);
 
 const idOf = (seed: string, dir: string): string =>
     crypto.createHash('sha256').update(`${seed}\0${dir}`).digest('hex').slice(0, 32);
@@ -250,20 +256,40 @@ export class RunningFolders {
         const refused: Refusal[] = [];
         /* a refusal names the folder and says why, but never for the data variable's value: a plugin
          * picks that variable, so its value may be anything the process holds (GAMEDIR-19) */
-        const refuse = (candidate: Candidate, named: string, reason: string): void => {
+        const refuse = (
+            candidate: Candidate,
+            named: string,
+            reason: string,
+            place = false,
+        ): void => {
             const fixed = candidate.source === 'data-env';
-            /* a game checked on Windows is told what to do about a place it may not be read from */
-            const advice = candidate.source === 'run' ? ` ${MOVE_WORDS}` : '';
+            /* a game checked on Windows is told what to do, in a sentence of its own, when the place
+             * itself is refused; a link or a folder that couldn't be checked is not cured by moving */
+            const advice = candidate.source === 'run' && place ? `. ${MOVE_WORDS}` : '';
             const said = fixed
                 ? { folder: DATA_FOLDER_WORDS, reason: DATA_REFUSED_WORDS }
-                : { folder: named, reason: `${reason}${advice}` };
+                : {
+                      folder: named,
+                      reason: `${reason}${advice}`,
+                      ...(advice ? { advice: true } : {}),
+                  };
             refused.push(said);
             this.noteRefusal(game.id, fixed ? said.folder : candidate.folder, said.reason);
         };
         for (const candidate of found.candidates) {
             const judged = judgeRunningFolder(candidate.folder, pc);
             if (judged.kind !== 'ok') {
-                refuse(candidate, shown(candidate.folder, pc.homePath), judged.reason);
+                refuse(
+                    candidate,
+                    shown(candidate.folder, pc.homePath),
+                    judged.reason,
+                    judged.place === true,
+                );
+                continue;
+            }
+            if (candidate.source === 'run' && !sameFolder(judged.dir, candidate.folder, pc)) {
+                /* the folder was swapped for a link since the file was checked (GAMEDIR-40) */
+                refuse(candidate, shown(candidate.folder, pc.homePath), CHANGED_WORDS);
                 continue;
             }
             const worth = known.includes(judged.dir) ? 'skip' : check(judged.dir);

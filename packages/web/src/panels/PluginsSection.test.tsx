@@ -1205,6 +1205,7 @@ describe('PluginsSection: plugins added by URL', () => {
             const r = render(<PluginsSection api={a} mayChange />);
             expect(r.text()).toContain('Doom is running from ~/Apps/doom-port');
             expect(r.text()).toContain('every .wad file');
+            expect(r.text()).toContain('GameSlate remembers this folder for Doom.');
             expect(r.button('Use this folder')).toBeTruthy();
             expect(a.answerFolder).not.toHaveBeenCalled();
         });

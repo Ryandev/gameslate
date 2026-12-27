@@ -274,6 +274,15 @@ describe('GAMEDIR-40, 43: the folder of a PC game is offered after the Allow, an
         expect(r.folders).toEqual([]);
     });
 
+    it('GAMEDIR-43: a game opened through a wrapper (Linux) keeps its folder when its Allow is taken away', () => {
+        const r = rig();
+        r.desk.fromWrapper({ gameId: 'g', program: 'emu', pid: 5, buildId: 'n64rom' });
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.forget('a', 'g');
+        expect(r.folders).toEqual([]);
+        expect(r.seen.length).toBeGreaterThan(0);
+    });
+
     it('GAMEDIR-43: the run ending, and the Allow taken away, forget the folder', () => {
         const r = rig();
         r.desk.fromProgram(program());
@@ -288,8 +297,8 @@ describe('GAMEDIR-40, 43: the folder of a PC game is offered after the Allow, an
     });
 });
 
-describe('WINGAME-11, change 9: a PC game’s folder is not offered for map builds', () => {
-    it('GAMEDIR: a run found on Windows is never handed to the folder search, and exePath is not asked', () => {
+describe('WINGAME-11, GAMEDIR-12: a PC game’s folder is not looked up through its process', () => {
+    it('GAMEDIR-12: a run found on Windows is never handed to the process look-up, and exePath is not asked', () => {
         const r = rig();
         r.desk.fromProgram(program());
         r.desk.refresh();

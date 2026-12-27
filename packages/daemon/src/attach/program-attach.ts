@@ -295,6 +295,7 @@ export class ProgramAttach {
         const pid = found.program.pid;
         if (refusal.refused === 'gone' || refusal.refused === 'changed') {
             /* not this run any more: let it go, and the next look identifies what is there */
+            this.desk.runEnded(runOf(found));
             found.program.close();
             this.runs.delete(pid);
             return;

@@ -140,7 +140,11 @@ export function runCandidate(exePath: string): Candidates {
 
 /** What judging a candidate found: the real folder, or why it is no game folder, in the
  * player's words (no full path in it). */
-export type RunningVerdict = { kind: 'ok'; dir: string } | { kind: 'refused'; reason: string };
+export type RunningVerdict =
+    | { kind: 'ok'; dir: string }
+    /** `place`: the rule refused the place itself (Downloads, a hidden folder), the one refusal
+     * that moving the game's folder cures */
+    | { kind: 'refused'; reason: string; place?: true };
 
 const refused = (reason: string): RunningVerdict => ({ kind: 'refused', reason });
 
@@ -181,7 +185,7 @@ export function judgeRunningFolder(folder: string, pc: PcGameFolders): RunningVe
         return refused(`${named} ${unreadableText(e, homePath)}`);
     }
     const why = [folder, real].map(p => problemOf(host.ruleForm(p), pc)).find(p => p !== null);
-    if (why) return refused(`${shown(real, homePath)}: ${why}`);
+    if (why) return { kind: 'refused', reason: `${shown(real, homePath)}: ${why}`, place: true };
     const mine = ownFolderProblem(real, pc);
     if (mine) return refused(`${shown(real, homePath)}: ${mine}`);
     try {
