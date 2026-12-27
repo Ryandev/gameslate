@@ -330,7 +330,7 @@ describe('SPOILERS-53: never an empty box', () => {
                         walkthrough={wt}
                         state={s}
                         ctx={{}}
-                        guide={stubGuide({ stepArt: () => ART })}
+                        guide={stubGuide({ stepArt: () => ART, hasStepArt: () => true })}
                         shuffling="plain"
                     />,
                     scopeAt(level, { state: s, reveals, here: 'temple' }),
@@ -346,8 +346,8 @@ describe('SPOILERS-53: never an empty box', () => {
         };
         /* the slingshot is next, Gohma is not tracked as done, "Leave" has no done condition */
         expect(names('left')).toEqual(['picture', '?', '?']);
-        /* the first level draws no picture before Hint, so the list keeps its plain rows */
-        expect(names('found')).toEqual([]);
+        /* before Hint the next step's "?" stands where its picture goes, in the same cards */
+        expect(names('found')).toEqual(['?', '?', '?']);
         expect(names('all')).toEqual(['picture', 'picture', 'picture']);
         expect(names('left', ['step:gohma', 'step:plain'])).toEqual([
             'picture',

@@ -65,6 +65,14 @@ describe('guideContext', () => {
         expect(guideContext(deps(over)).iconSrc('gs_token')).toBe(want);
     });
 
+    it.each([
+        ['one it shows is built', 'slingshot', true],
+        ['nothing it shows is built, nor its place', 'nuts', false],
+    ])('SPOILERS-59: hasStepArt says whether a step has a picture: %s', (_, item, want) => {
+        const step = { id: 's', title: 'S', text: 'S', shows: [{ item }] };
+        expect(guideContext(deps({ locMap: undefined })).hasStepArt?.(step, 'crypt')).toBe(want);
+    });
+
     it('itemLabel falls back to the id for an item the catalogue lacks', () => {
         const g = guideContext(deps());
         expect([g.itemLabel('slingshot'), g.itemLabel('bow')]).toEqual(['Fairy Slingshot', 'bow']);

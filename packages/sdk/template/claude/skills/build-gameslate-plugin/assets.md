@@ -409,3 +409,5 @@ bundles; a package without a licence file fails the build) and copies the repo's
   that reaches it (a note's wording, an enemy's rule) changes it, so gather such fixes into one
   release rather than ask players to rebuild for each. Say what you found with
   `yarn release-plugins --maps <id>/<game>=changed|same`: only `changed` asks them to.
+  Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
+  (2026-12-26).

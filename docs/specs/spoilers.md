@@ -370,6 +370,10 @@ device and never sent anywhere but as the filter above.
   The "?" stands for a step whose picture is kept back: it is drawn even when the guide has no
   picture for that step, since asking would reveal it (SPOILERS-53). The next stop's ring stays
   the accent colour with the "?" in it.
+  Once Hint is tapped, the step's card or stop draws the picture the Next card now draws; the step
+  after it starts at its own Hint again, and so does the same step when an earlier save makes it
+  Next again. A chapter whose only picture is the one that waits is drawn as cards or the trail
+  from the start, so Hint changes that picture and not the layout.
   The Next card itself draws no picture box at all when none is allowed. _(the lead on #733)_
 - **SPOILERS-57** A level already saved keeps its level: the stored words are unchanged, only the
   name and its line in Settings and the first-open pop-up differ. Items, the Map, the Manual and

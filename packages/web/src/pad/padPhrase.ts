@@ -18,29 +18,6 @@ function namesOf(pad: PadId, ids: readonly string[]): string[] {
         ...ids.filter(id => !inWhole(id)).map(id => nameOf(pad, id)),
     ];
 }
-const sentence = (words: readonly string[]) => {
-    const text = words.join(', ');
-    return text.charAt(0).toUpperCase() + text.slice(1);
-};
-
-/** Buttons any of which does it: "L1 or R1", bracketed where it is part of a "+" (PADREF-51). */
-const anyOf = (names: readonly string[]) =>
-    names.length > 1 ? `(${names.join(' or ')})` : (names[0] ?? '');
-
-/** The condition a use is done under: its buttons when it takes several, and its `when` words. */
-export function conditionOf(pad: PadId, use: PadUse): string {
-    const pressed = namesOf(pad, use.buttons);
-    const held = namesOf(pad, use.with);
-    const holding = use.when?.includes('held') === true && held.length > 0;
-    const words = (use.when ?? []).filter(w => !(holding && w === 'held'));
-    const parts = [
-        ...(held.length > 0 && !holding ? [[anyOf(pressed), ...held].join(' + ')] : []),
-        ...(held.length === 0 && pressed.length > 1 ? [pressed.join(' or ')] : []),
-        ...(holding ? [`holding ${held.join(' and ')}`] : []),
-        ...words,
-    ];
-    return parts.length === 0 ? 'By itself' : sentence(parts);
-}
 
 /** The press's names: a D-pad the row gives a direction is said with it ("D-pad down", PADREF-82). */
 const pressNames = (pad: PadId, use: PadUse): string[] =>
