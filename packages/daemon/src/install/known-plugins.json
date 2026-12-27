@@ -1365,14 +1365,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.61",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.61/ps1-0.4.61.zip",
-            "sha256": "e4406c903d3a896593d560ff82a479d0bdb5bc37e86789d180dd2eada5e7274d",
+            "version": "0.4.62",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.62/ps1-0.4.62.zip",
+            "sha256": "1cc11fc16d7cf7fee2396ee1a4ea55ca059d763774efffb678fe185be29032f9",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.61",
+                "version": "0.4.62",
                 "sdkApi": 5,
                 "minSdk": "0.45.0",
                 "games": [
@@ -1487,7 +1487,7 @@
                         "aliases": [
                             "sotn"
                         ],
-                        "mapsSince": "0.4.61",
+                        "mapsSince": "0.4.62",
                         "inputs": [
                             {
                                 "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -1692,11 +1692,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "054a84458e531a393d346107aa04cd0b994520d3b22ac1e766f012c6d34b15ba"
+                    "sha256": "37aca040f5825262fe4dd201fa4bff532563647ec52f126228a6b983970ddcd9"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "8a2b2b318325616976e0be56fd4827989512a760d7a37247a5d1a2fc57e8bc2f"
+                    "sha256": "7a2e41f5c2984e2a8a7e9092793312e113b2dab400831d8bbef7ae20391ba152"
                 }
             }
         },
@@ -1891,20 +1891,20 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.37",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.37/shipofharkinian-0.8.37.zip",
-            "sha256": "8282f9b479e17186ade3f3c08d8a805ef86831e1c1a85050d2333570041be42b",
+            "version": "0.8.38",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.38/shipofharkinian-0.8.38.zip",
+            "sha256": "9bbf76b874811cb24aa425cf00df835b8e892a81505244246649f384e0385bdb",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.37",
+                "version": "0.8.38",
                 "sdkApi": 5,
                 "minSdk": "0.46.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
-                        "mapsSince": "0.8.37",
+                        "mapsSince": "0.8.38",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -2099,7 +2099,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "2c493f6fb75a7bff7ddbd8211fe6fc45f115fa10d812b449eb898eab2571cfa3"
+                    "sha256": "d67888cf42ac2a5f3b290b5f6178265a880c9c1bcb388e94bbdfae860cc6f04f"
                 },
                 "wasm": [
                     {
@@ -2109,7 +2109,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "5daf5c06b8284436c8438559c522262becf5b827499061304a9c13bccdad0fc7"
+                    "sha256": "e280c369992f143d11db9e65be3a63d256ce7244c47a2c7627b69eccfa25341b"
                 }
             }
         },
