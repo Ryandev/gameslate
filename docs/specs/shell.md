@@ -108,9 +108,35 @@
   `state:patch` and `heartbeat`: the daemon sends those once, so the page would stay wrong), or the
   third rejected message of the page's life arrives (non-JSON, unknown types and patches count
   towards that), the page says "This page doesn't understand the PC's GameSlate (updated?).
-  Reload the page." until it is reloaded, and the link no longer shows as connected. It never
-  reloads itself (`gaming-pc.md`: no reload bar, decided 2026-12-12), and one stray patch,
-  heartbeat, non-JSON or unknown message alone shows nothing. _(#30, 2026-12-18)_
+  Reload the page." until it is reloaded, and the link no longer shows as connected. This message
+  itself never reloads the page (no bar and no button to press: the page only becomes the new one
+  as SHELL-62 to SHELL-68 say), and one stray patch, heartbeat, non-JSON or unknown message alone
+  shows nothing. _(#30, 2026-12-18; the reload clause replaced 2026-12-27, #825)_
+- **SHELL-62** A page that comes back from the background (it becomes visible again) asks the PC
+  which web app it serves now, and reloads itself once if that isn't the one it runs. There is
+  no bar and nothing to press. This replaces the 2026-12-12 decision that a page never reloads
+  by itself. _(the maintainer, 2026-12-27, #825: "why can we not detect a new version on window
+  being active again (from background) and reload the page if there is a new version?")_
+- **SHELL-63** A page that stays in front (left open beside the TV) does the same when its link
+  to the PC comes back after it dropped, which is what an install of GameSlate on the PC does
+  (it restarts). The first connection of a page asks nothing. _(#825)_
+- **SHELL-64** The reloaded page opens where it was: on the same tab, on Settings if it was
+  open, and on the same place and floor of the Map when the Map was showing a place the player
+  isn't in (Show on map). _(#825)_
+- **SHELL-65** The page never takes away something half done: while text is typed and not sent
+  or saved (the chat's box, or a field being edited) or a chat answer is arriving, it waits, and
+  reloads when that is finished. _(#825)_
+- **SHELL-66** It can't loop: a tab reloads at most once for each web app the PC serves (it
+  remembers the one it reloaded for), and a second, different one reloads again. When the PC
+  can't be asked, or its answer isn't one, nothing happens. _(#825)_
+- **SHELL-67** What is compared is the web app itself, not GameSlate's version number, since a
+  deploy to the PC changes the app and not the number: the PC answers `GET /api/app-build` with
+  the built page's own file names (`{ build }`, the `/assets/` files of its `index.html`, sorted),
+  and the page reads its own from the document it loaded. Nothing of the player is in the
+  answer. A page with no built files of its own (the dev server) never reloads. _(#825)_
+- **SHELL-68** The demo page, and a page that already runs the app the PC serves, never reload
+  themselves.
+  _(#825)_
 - **SHELL-28** A game's state is the player's progress only once its run has reached play. A run
   goes from the first state the PC reads of the game (it started, or GameSlate attached to it) to
   the game stopping. It reaches play at its first state in a stage (phase `in_stage`); after that,

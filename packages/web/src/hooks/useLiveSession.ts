@@ -25,6 +25,7 @@ import {
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
+import { checkPageApp } from '../session/appUpdate.js';
 import { useLinkStatus } from './useLinkStatus.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
@@ -382,6 +383,8 @@ export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
             onDisconnected: () => linkDropped(link.setters),
             onIncompatible: () => link.setters.setPageIsStale(true),
             onConsent: link.setters.setConsent,
+            /* the demo brings its own line and has no PC to ask (SHELL-68) */
+            onAppMayHaveChanged: transport ? undefined : checkPageApp,
         });
         /* every dependency is a stable setter or ref (the transport is chosen once): the socket opens once */
     }, [
