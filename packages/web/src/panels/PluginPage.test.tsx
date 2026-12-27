@@ -1357,20 +1357,6 @@ describe('a plugin page: plugins added by URL', () => {
         ).not.toContain("Can't tell");
     });
 
-    it('SETTINGS-177: says every plugin reads as off while plugins.json is damaged, and nothing when it is not', () => {
-        const why =
-            "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in GameSlate's config folder.";
-        const r = render(
-            <PluginsSection mayChange api={api({ data: data([], { switchesProblem: why }) })} />,
-        );
-        expect(r.text()).toContain(why);
-        expect(r.text()).toContain('plugins.json');
-        expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(why);
-        expect(
-            render(<PluginsSection mayChange api={api({ data: data([]) })} />).text(),
-        ).not.toContain('plugins.json');
-    });
-
     it("says why plugins can't be added while the install record is damaged", () => {
         const a = api({ data: data([], { installError: 'installed.json is damaged' }) });
         const r = render(<OnPluginPage mayChange api={a} />);

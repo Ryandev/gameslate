@@ -67,6 +67,15 @@ describe('SETTINGS-310: the installed plugins, one row each', () => {
         const r = page(pluginsApi({ plugins: [] }));
         expect(r.text()).toContain('No plugins installed.');
     });
+
+    it('SETTINGS-177: says every plugin reads as off while plugins.json is damaged, and nothing when it is not', () => {
+        const why =
+            "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in GameSlate's config folder.";
+        const r = page(pluginsApi({ switchesProblem: why }));
+        expect(r.text()).toContain(why);
+        expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(why);
+        expect(page(pluginsApi({})).text()).not.toContain('plugins.json');
+    });
 });
 
 describe('SETTINGS-322: the plugin of the game being played comes first, marked Playing', () => {

@@ -8,6 +8,11 @@ export function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>
             {!data && !error && <p className="plugin-job-note">Loading…</p>}
             {data?.plugins.length === 0 && <p className="plugin-job-note">No plugins installed.</p>}
             {data?.installError && <p className="plugin-job-note is-error">{data.installError}</p>}
+            {data?.switchesProblem && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {data.switchesProblem}
+                </p>
+            )}
             {data?.foldersError && <p className="plugin-job-note is-error">{data.foldersError}</p>}
         </>
     );
