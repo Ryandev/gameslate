@@ -7,7 +7,6 @@ import {
     type FileGrant,
     type JobStatus,
     type MapsBuilt,
-    type MapsBuiltResponse,
     type PluginManifest,
     type PluginsResponse,
     type PluginView,
@@ -96,10 +95,13 @@ export interface PluginControlOptions {
     blocks: ReadingBlocks;
     /** the first-time read prompt (SETTINGS-107..113); absent: no answer route, nothing asked */
     consent?: ConsentDesk;
+    /** the player's Not now to the first-run build question (FIRSTRUN-12) */
+    buildQuestion?: BuildQuestion;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
 
+import type { BuildQuestion } from './build-question.js';
 import { assetJobFor, keepOutcome, startedStatus } from '../assets/job-spec.js';
 import { foundFolderPosts } from './found-folders.js';
 export { assetJobFor, registryInputsFor } from '../assets/job-spec.js';
@@ -123,6 +125,7 @@ export class PluginControl {
 
     constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
+        opts.buildQuestion?.offeredBy(e => this.ownerOf(e.gameId)?.id === e.pluginId);
     }
 
     /** Whether an answer posted to its routes reaches `desk` (SETTINGS-107). */
@@ -175,6 +178,7 @@ export class PluginControl {
             loaded: this.loaded,
             blocks: this.opts.blocks.now(),
             mapsBuilt: (gameId: string) => this.mapsBuilt(gameId),
+            control: this,
         };
         return this.loaded.plugins.map(entry => pluginViewOf(view, entry, pc, paired));
     }
@@ -183,15 +187,6 @@ export class PluginControl {
     mapsBuilt(gameId: string): MapsBuilt {
         const installed = this.loaded.assets.get(gameId)?.assetCode ?? null;
         return readMapsBuilt(path.join(this.opts.localAssetsDir, gameId), installed);
-    }
-
-    /** A loaded game's plugin and maps, for the Map (MAP-17); null for a game no plugin loaded
-     * provides. */
-    mapsBuiltFor(gameId: string): MapsBuiltResponse | null {
-        const owner = this.ownerOf(gameId);
-        if (!owner) return null;
-        const plugin = { pluginId: owner.id, name: owner.name, version: owner.version };
-        return { plugin, maps: this.mapsBuilt(gameId) };
     }
 
     /** Why the plugin's asset code may not read files yet, or null (FILES-07, 09). */
@@ -218,11 +213,10 @@ export class PluginControl {
         const plugin = this.loaded.plugins.find(p => p.manifest.id === pluginId);
         if (!plugin) return `no plugin ${pluginId}`;
         /* map building turned on asks first (FILES-11) */
-        if (feature === 'assets' && on) {
-            const problem = this.filesProblem(plugin.manifest);
-            if (problem) return problem;
-        }
-        this.opts.settings.set(pluginId, feature, on);
+        const asks = feature === 'assets' && on ? this.filesProblem(plugin.manifest) : null;
+        if (asks) return asks;
+        const kept = this.opts.settings.set(pluginId, feature, on);
+        if (kept !== null) return kept;
         if (feature === 'live') this.opts.onLiveSources(this.liveSources(), this.blockedSources());
         return null;
     }
@@ -433,9 +427,12 @@ export class PluginControl {
     private serveMapsBuilt(res: http.ServerResponse, rawId: string): void {
         const games = this.manifests().flatMap(p => p.manifest.games);
         const id = games.find(g => encodeURIComponent(g.id) === rawId)?.id;
-        const answer = id ? this.mapsBuiltFor(id) : null;
-        if (answer) replyNoStore(res, 200, answer);
-        else replyNoStore(res, 404, { error: 'no loaded plugin provides that game' });
+        /* a loaded game's plugin and maps, for the Map (MAP-17) */
+        const owner = id === undefined ? undefined : this.ownerOf(id);
+        if (id === undefined || !owner)
+            return replyNoStore(res, 404, { error: 'no loaded plugin provides that game' });
+        const plugin = { pluginId: owner.id, name: owner.name, version: owner.version };
+        replyNoStore(res, 200, { plugin, maps: this.mapsBuilt(id) });
     }
 
     /* only a loaded plugin's own file: the id is matched, never joined into a path */
@@ -462,6 +459,7 @@ export class PluginControl {
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
+            switchesProblem: this.opts.settings.problem(),
             blocks: blocksSummary(this.opts.blocks.now(), this.loaded, pc),
             reading: readingEntries(this.opts.reading(), this.loaded),
         };

@@ -281,6 +281,10 @@ export const MapTrailWaypointSchema = z.object({
     world: z.tuple([z.number(), z.number(), z.number()]),
     label: boundedText().optional(),
     layerId: boundedId().optional(),
+    /* the place the pin is in: pin ids are unique only within their place, so a screen worded by
+     * another place's Next tells a route to its own pin from one to the pin of that id here
+     * (SPOILERS-75); a sender from before it sends none */
+    placeId: boundedId().optional(),
 });
 export type MapTrailWaypoint = z.infer<typeof MapTrailWaypointSchema>;
 
@@ -389,6 +393,10 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         /** a game whose reads stopped on its plugin's failure (REPORTS-25) */
         readingStopped: ReadingStoppedSchema.nullable().optional(),
         connectedClients: z.number().int().nonnegative().optional(),
+        /** the screens that are not on the PC itself (FIRSTRUN-08) */
+        screensAway: z.number().int().nonnegative().optional(),
+        /** whether other devices may connect now: a page re-reads the network when it changes */
+        networkOn: z.boolean().optional(),
         recentEvents: z.array(SessionEventSchema).optional(),
         activeSpotlight: SpotlightTargetSchema.nullable().optional(),
         activeTrail: MapTrailSchema.nullable().optional(),
@@ -485,6 +493,10 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         seq: z.number().int(),
         timestamp: z.number(),
         connectedClients: z.number().int().nonnegative().optional(),
+        /** the screens that are not on the PC itself (FIRSTRUN-08) */
+        screensAway: z.number().int().nonnegative().optional(),
+        /** whether other devices may connect now: a page re-reads the network when it changes */
+        networkOn: z.boolean().optional(),
     }),
     z.object({
         type: z.literal('daemon:shutdown'),

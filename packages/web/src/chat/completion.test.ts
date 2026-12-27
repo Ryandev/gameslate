@@ -464,7 +464,9 @@ describe('reply tags copied from a data section with its escapes', () => {
         const res = await answer(
             'Over there. [[TRAIL:shop\\u003C1\\u003E|Route to Fish \\u0026 Chips]]',
         );
-        expect(res.trail?.label).toBe('Route to Fish & Chips');
-        expect(res.trail?.waypoints.map(w => w.label).at(-1)).toBe('Fish & Chips');
+        /* SPOILERS-62: a one-pin route goes as the pin's id, named by each screen */
+        expect(res.trail?.label).toBe('Wayfind');
+        expect(res.trail?.waypoints.map(w => w.landmarkId).at(-1)).toBe('shop<1>');
+        expect(res.trail?.waypoints.at(-1)?.label).toBeUndefined();
     });
 });

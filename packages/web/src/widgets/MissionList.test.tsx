@@ -32,6 +32,7 @@ function renderMissions(flags: Record<string, boolean>, hideDone = false) {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={hideDone}
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
 }
@@ -93,6 +94,7 @@ it("puts a mission's detail on its own row, not beside the status", () => {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={false}
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
     const detail = container.querySelector('.goal-item-detail');
@@ -118,6 +120,7 @@ it('MISSIONS-20: says what a section shares once, under its title, and each miss
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={false}
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
     const [greece, crete] = [...container.querySelectorAll('.goal-section')];
@@ -147,6 +150,7 @@ it('counts the whole section when finished missions are hidden', () => {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
     expect(container.querySelector('.sec-kicker span:last-child')?.textContent).toBe('1/2');
@@ -172,6 +176,7 @@ it("says what a section's count leaves out, quietly", () => {
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         const kicker = container.querySelector('.sec-kicker > span:last-child');
@@ -235,6 +240,7 @@ describe('SPOILERS-10: quests not reached yet', () => {
                     ctx={createEvaluationContext(catalogue, s)}
                     hideDone={opts.hideDone ?? false}
                     onAsk={noop}
+                    guide={stubGuide()}
                 />,
                 scopeAt(opts.level ?? 'found', {
                     catalogue,
@@ -367,6 +373,7 @@ describe('SPOILERS-10: quests not reached yet', () => {
                         ctx={createEvaluationContext(catalogue, s)}
                         hideDone={false}
                         onAsk={noop}
+                        guide={stubGuide()}
                     />,
                     scopeAt('left', { catalogue, state: s }),
                 ),
@@ -484,6 +491,7 @@ describe('SPOILERS-29: a section kept back by its own reveal', () => {
                     hideDone={false}
                     onAsk={noop}
                     sections={catalogue.missionSections}
+                    guide={stubGuide()}
                 />,
                 scopeAt(level, { catalogue, state: s }),
             ),
@@ -651,6 +659,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
     };
@@ -690,6 +699,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         expect(pill(container)).toBeUndefined();
@@ -708,6 +718,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
@@ -735,6 +746,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         expect(container.querySelector('.sec-kicker')?.textContent).toContain('0/2');

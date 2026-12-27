@@ -113,8 +113,9 @@ what waits is in italics, with why.
 - **WINGAME-11** The question for a program found running shows the program, its file (to a
   screen that may change settings) and its warnings, with "found running" among them. The path is
   the one WINGAME-05 found, handed to the desk with the run: the desk never asks the OS for it. A
-  path that isn't known means no question and no read. The program's folder is not offered for map
-  builds (its own design), and `exePath` stays refused on Windows.
+  path that isn't known means no question and no read. The program's folder is offered for map
+  builds only after the Allow, and on its own question (GAMEDIR-40, 41); `exePath` stays refused
+  on Windows.
 - **WINGAME-12** A question belongs to one run of the program (process id and start time), is
   withdrawn when that program quits or another run takes its place, and "Not now" does not carry
   over. Two copies of one game running put one question at a time. An Allow given to a plugin

@@ -70,7 +70,7 @@ const replyTurn = (result: CompletionResult, tier: DisplayTurn['tier']): Display
     content: result.cleanText,
     tier,
     metaNote: result.metaNote,
-    trailLabel: result.trail?.label,
+    trailLabel: result.trailChip ?? result.trail?.label,
     actions: result.actions,
 });
 

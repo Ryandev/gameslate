@@ -3,13 +3,13 @@
         {
             "id": "blasphemous",
             "repo": "Ryandev/gameslate-blasphemous",
-            "version": "0.2.0",
-            "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.2.0/blasphemous-0.2.0.zip",
-            "sha256": "9bd39818b2ab0930d2d57fe78e7701fdd4b6a97a8c2d027b9fac155e65d249e1",
+            "version": "0.2.1",
+            "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.2.1/blasphemous-0.2.1.zip",
+            "sha256": "866372da37cf3f9cd2086a3b426b6d7a3bf3851b292cfcafe734815b3e0b46cc",
             "manifest": {
                 "id": "blasphemous",
                 "name": "Blasphemous",
-                "version": "0.2.0",
+                "version": "0.2.1",
                 "sdkApi": 5,
                 "minSdk": "0.34.0",
                 "credits": [],
@@ -46,11 +46,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "7fcf15dea95368a6c49922d8281bd0334c45e35e360c064c138ae6ad0146f771"
+                    "sha256": "720d04ae97ea27890b1c220c8063511c7ea3a0b8600f106c999844c1fed597b1"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "eb2037d717de0e04036cb5bce70055416be2e34814eefb81c038a2eb81b9cea6"
+                    "sha256": "8533e52ffb191ea85aeeb7f881adbebcd66e813e46201dae8aea562b800cd635"
                 }
             }
         },
@@ -1365,16 +1365,16 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.58",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.58/ps1-0.4.58.zip",
-            "sha256": "22e1c4ebc310086567c2007ad22f47d6f23485e5d86a4dddd9eea6f3b452c8f4",
+            "version": "0.4.64",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.64/ps1-0.4.64.zip",
+            "sha256": "a534357f294fe3c1fd5e439b49d8e2adc2e2c6e584bec36b71cb7186726637b7",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.58",
+                "version": "0.4.64",
                 "sdkApi": 5,
-                "minSdk": "0.45.0",
+                "minSdk": "0.47.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1382,6 +1382,7 @@
                         "aliases": [
                             "cc"
                         ],
+                        "mapsSince": "0.4.47",
                         "inputs": [
                             {
                                 "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -1420,6 +1421,7 @@
                         "aliases": [
                             "vs"
                         ],
+                        "mapsSince": "0.4.50",
                         "inputs": [
                             {
                                 "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -1452,6 +1454,7 @@
                         "aliases": [
                             "lom"
                         ],
+                        "mapsSince": "0.4.46",
                         "inputs": [
                             {
                                 "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -1484,6 +1487,7 @@
                         "aliases": [
                             "sotn"
                         ],
+                        "mapsSince": "0.4.64",
                         "inputs": [
                             {
                                 "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -1516,6 +1520,7 @@
                         "aliases": [
                             "fft"
                         ],
+                        "mapsSince": "0.4.50",
                         "inputs": [
                             {
                                 "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
@@ -1548,6 +1553,7 @@
                         "aliases": [
                             "ct"
                         ],
+                        "mapsSince": "0.4.46",
                         "inputs": [
                             {
                                 "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -1580,6 +1586,7 @@
                         "aliases": [
                             "xg"
                         ],
+                        "mapsSince": "0.4.50",
                         "inputs": [
                             {
                                 "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -1685,11 +1692,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "b57ab989c60b8dbc80e30fe4649add0b21306bbf76260e8e7dddb9c617fe7c93"
+                    "sha256": "4e9fc937a7506e3a500946d21037f935dd0728d28b2c34a8f79707acb19c5f43"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "35a1b06ed5f04c1250b40833baf04ef4da57ea0b7d4fa96d2f25476e1f2d0b9b"
+                    "sha256": "a4b70862bb7b6644f191e1e654a2d4d9a65a5115068170c5fb068bf2261e54c1"
                 }
             }
         },
@@ -1884,19 +1891,20 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.35",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.35/shipofharkinian-0.8.35.zip",
-            "sha256": "e011ea4d58dc1128a6ccd7e312f9aeaf6129bd1380e706025858906e4e00987c",
+            "version": "0.8.40",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.40/shipofharkinian-0.8.40.zip",
+            "sha256": "02fead6925d6e53ad0937f1b4a7ee5a40b52700d220e8fd7f9c013e8881cdc6e",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.35",
+                "version": "0.8.40",
                 "sdkApi": 5,
-                "minSdk": "0.45.0",
+                "minSdk": "0.46.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
+                        "mapsSince": "0.8.40",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -1964,6 +1972,7 @@
                     },
                     {
                         "id": "2ship2harkinian",
+                        "mapsSince": "0.8.40",
                         "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
                         "inputs": [
                             {
@@ -2090,7 +2099,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "9b336361e95c09778a2f96e8b708cdfcc9c43fb9619cbaebc09aaeed39fc4d87"
+                    "sha256": "0c4d30348a345260f798dc6afb248393508e535c91ccd0c35697e9b7a4c4dd72"
                 },
                 "wasm": [
                     {
@@ -2100,7 +2109,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "95d12b7ec1bc5ecce282270ed546d02630e15c615c8d6d727833f32962a589de"
+                    "sha256": "e9d60d9dbc11e89c29500af3228e8914e54bfdb9aeae557bdef4c81cc43605ae"
                 }
             }
         },

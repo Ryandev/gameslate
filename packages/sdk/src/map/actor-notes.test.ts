@@ -107,3 +107,21 @@ describe('QUEST-14: the names are safe', () => {
         expect(cat({ namesSafe: 'yes' })).toBe(false);
     });
 });
+
+describe('QUEST-100: a drop names the catalogue item it is', () => {
+    it('takes an itemId beside the drop text, and keeps it apart from what the card draws', () => {
+        const file = {
+            actors: { x: { drops: [{ item: 'Crissaegrim, rarely', itemId: 'crissaegrim' }] } },
+        };
+        expect(ActorNotesFileSchema.parse(file)).toEqual(file);
+    });
+
+    it.each([
+        ['an empty itemId', { item: 'A', itemId: '' }],
+        ['an itemId that is no id', { item: 'A', itemId: 'Two Words!' }],
+    ])('refuses %s', (_c, drop) => {
+        expect(ActorNotesFileSchema.safeParse({ actors: { x: { drops: [drop] } } }).success).toBe(
+            false,
+        );
+    });
+});

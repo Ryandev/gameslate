@@ -12,7 +12,7 @@ import { shownProgramName } from './reading-now.js';
 export class SourceGate {
     constructor(
         private readonly loaded: LoadedPlugins,
-        private readonly settings: Pick<PluginSettings, 'isOn'>,
+        private readonly settings: Pick<PluginSettings, 'snapshot'>,
         private readonly blocks: Pick<ReadingBlocks, 'now'>,
     ) {}
 
@@ -23,22 +23,28 @@ export class SourceGate {
     }
 
     live(): PinnedSource[] {
-        const blocked = this.blocked();
-        return this.switchedOn().filter(s => !blocked.includes(s));
+        const on = this.switchedOn();
+        const blocked = this.blockedAmong(on);
+        return on.filter(s => !blocked.includes(s));
     }
 
+    /** One read of plugins.json for the whole pass over the games. */
     switchedOn(): PinnedSource[] {
+        const switches = this.settings.snapshot();
         return this.loaded.sources.filter(s => {
             const owner = this.loaded.plugins.find(p =>
                 p.manifest.games.some(g => g.id === s.gameId),
             );
-            return owner ? this.settings.isOn(owner.manifest.id, 'live') : false;
+            return owner ? switches.isOn(owner.manifest.id, 'live') : false;
         });
     }
 
     blocked(): PinnedSource[] {
+        return this.blockedAmong(this.switchedOn());
+    }
+
+    private blockedAmong(on: PinnedSource[]): PinnedSource[] {
         const now = this.blocks.now();
-        const on = this.switchedOn();
         if (now.kind === 'problem') return on;
         return on.filter(s => now.games.has(s.gameId));
     }

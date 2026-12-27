@@ -1238,6 +1238,110 @@ select {
     max-width: 34rem;
 }
 
+/* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
+ * and over a game's page when the tray or `gameslate connect` asked for it. Its words are the
+ * plate's ink, every long word broken so nothing runs off a 360 px screen. */
+.connect-card {
+    max-width: 34rem;
+    margin: 16px 0 0;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.connect-card h2 {
+    margin: 0;
+    font-size: 16px;
+}
+.connect-card p {
+    margin: 0;
+}
+.connect-card .network-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.connect-card .qr-help,
+.connect-card .share-url {
+    color: var(--muted);
+}
+.connect-card .tool-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+}
+.connect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.connect-problem {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+.connect-joined {
+    font-weight: 700;
+}
+.connect-scan {
+    font-weight: 700;
+    font-size: 16px;
+}
+/* the code with its address and buttons beside it where there is room (FIRSTRUN-01) */
+.connect-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+}
+.connect-card .share-qr {
+    width: min(70vw, 220px);
+}
+.connect-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.connect-about > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+}
+.connect-about {
+    width: 100%;
+}
+.connect-about > summary::after {
+    content: '\25BE';
+    margin-left: 8px;
+}
+.connect-about p {
+    margin-top: 6px;
+}
+.connect-small {
+    align-self: flex-start;
+    margin: 12px 0 0;
+    min-height: 44px;
+}
+/* over a running game the card is the share sheet's scrolling pop-up (FIRSTRUN-01) */
+.connect-modal .connect-card {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
 /* SHELL-32 to 41: a game found in a version no plugin checked, said in the page's body where the
  * Map would be. Plain ink on the page, the link and the buttons at a finger's size, the build id
  * selectable in one tap, every long word broken so nothing runs off a 360 px screen. */
@@ -1852,6 +1956,45 @@ select {
     border-color: #b8862b;
     background: color-mix(in srgb, #b8862b 16%, var(--surface));
     color: color-mix(in srgb, #b8862b 60%, var(--ink));
+}
+
+/* An objective's number in a gold square, the same on its pin and its Missions row (MAP-512).
+ * Fixed colours, as every ring's: the two match in any theme, the number at 8.7:1 on the gold (MAP-513). */
+.number-square {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #1a1712;
+    border-radius: 5px;
+    background: #dcae45;
+    color: #1a1712;
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* on a way out's door, which stays (MAP-516): the same square, smaller, on its corner */
+.number-square.is-corner {
+    position: absolute;
+    left: -9px;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border-width: 1.5px;
+    border-radius: 4px;
+    font-size: 11px;
+}
+
+/* the found tick, further out than on a round pin: it would cover the number */
+.number-square .token-done-pip {
+    right: -8px;
+    bottom: -8px;
 }
 
 .landmark-token.is-mechanism-ring {
@@ -2684,6 +2827,12 @@ select {
     font-variant-numeric: tabular-nums;
     color: var(--slot-ink-strong);
 }
+/* over a round slot's edge it lies on the pale page, where light figures can't be read (ITEMS-92) */
+[data-frame='page'] .slot-count {
+    background: var(--slot-bg);
+    border-radius: 999px;
+    padding: 0 4px;
+}
 
 .mm-mask-slot:hover {
     border-color: var(--border-strong);
@@ -3136,6 +3285,14 @@ select {
     flex-direction: column;
     gap: 6px;
     margin-top: 0;
+}
+
+/* a row's Show on map, under all it says, at the row's own edge, as its detail is (MISSIONS-58) */
+.goal-item-acts {
+    flex-basis: 100%;
+}
+.goal-item-acts:empty {
+    display: none;
 }
 
 /* a sequence's steps: a full-width row under the title, not a third column beside it */
@@ -4704,6 +4861,24 @@ select {
 .fact-needs-text {
     flex-basis: 100%;
 }
+/* ITEMS-96: a name in the Dropped by line is a chip like a Needs chip (.guide-need); as a button it
+ * takes the page's type and has its 44 px touch area from the THEME-05 list below. */
+button.guide-need {
+    font: inherit;
+    cursor: pointer;
+}
+.fact.is-droppedBy .drop-more {
+    color: var(--muted);
+}
+/* a tap on a chip's drawn edge must not reach the next row's invisible area (ITEMS-96) */
+.fact.is-droppedBy {
+    row-gap: 10px;
+}
+/* ITEMS-98: the line last of the facts and something after them (a place's divider, uses, notes):
+ * room below it */
+.facts:has(> .fact.is-droppedBy:last-child):not(:last-child) {
+    margin-bottom: 6px;
+}
 /* ITEMS-35: a reward in tiers, one a line, the count first */
 .fact-tiers {
     margin: 0;
@@ -4996,6 +5171,11 @@ select {
 }
 .seg-viewed .fl-btn {
     position: relative;
+}
+/* the tabs' own least width, in the unseen row that is measured too: a short name ("1F") is 44 px
+ * wide as a tab, so measuring its text alone judged the row narrower than it is (MAP-489) */
+.seg-viewed .fl-btn,
+.floor-measure .fl-btn.tab-size {
     min-width: 44px;
 }
 /* the plate is a floor button's height, so the bar does not grow; the touch area is 44 px high
@@ -5670,6 +5850,7 @@ select {
  * its middle, so how it looks doesn't change. tools/ui-check-specs.mjs probes the area. */
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,
@@ -5686,6 +5867,7 @@ select {
 }
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,
@@ -6204,6 +6386,10 @@ select {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+    /* QUEST-102: an even margin inside the tile's frame, in the same share of every tile (the small
+     * pictures elsewhere keep their own 2px: this is the grid's frame, not the picture) */
+    padding: 7%;
+    box-sizing: border-box;
 }
 /* no picture built: the name alone, in a frame of the same size */
 .actor-tile-blank {

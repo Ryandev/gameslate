@@ -1,11 +1,19 @@
 import type { ReactNode } from 'react';
-import type { CustomMapPin, MapLandmark, PinDoneWord, PlacedActor } from '@gameslate/sdk';
+import {
+    effectiveLandmarkKind,
+    type CustomMapPin,
+    type MapLandmark,
+    type PinDoneWord,
+    type PlacedActor,
+} from '@gameslate/sdk';
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
 import { barFill } from './enemyHealth.js';
 import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
+import { findObjectiveNumber, type ObjectiveNumber } from './objective-number.js';
+import { NumberSquare } from '../widgets/NumberSquare.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 import {
     NEXT_BREAK_CLASS,
@@ -57,6 +65,82 @@ export const pinLabel = (
     lm: MapLandmark,
     activeObjectives: ReadonlyArray<{ id: string; label: string }>,
 ): string => activeObjectives.find(o => o.id === lm.requiresObjective)?.label ?? lm.label;
+
+/* whether a way out's words leave out that it is one */
+const hidesExit = (kind: string, words: string) => kind === 'exit' && !/\bexit\b/i.test(words);
+
+/** The number of the active objective a pin needs, as its label gives it (MAP-512). A way
+ * out's tag says "Exit" where the words don't (MAP-516). */
+export function pinNumber(
+    lm: MapLandmark,
+    activeObjectives: ReadonlyArray<{ id: string; label: string }>,
+): ObjectiveNumber | undefined {
+    const objective = activeObjectives.find(o => o.id === lm.requiresObjective);
+    const numbered = objective && findObjectiveNumber(objective.label);
+    return numbered && hidesExit(effectiveLandmarkKind(lm), numbered.tag)
+        ? { ...numbered, tag: `Exit: ${numbered.tag}` }
+        : numbered;
+}
+
+/* A numbered pin's name for a screen reader (MAP-515): its square is a picture, and its state a
+ * colour. "Opened" is only the word of a pin whose category gives none, so it reads "done". */
+function numberedName(props: {
+    kind: string;
+    label: string;
+    next?: NextPin;
+    done: { done: boolean; auto: boolean; manual: boolean };
+    doneWord: PinDoneWord;
+}): string {
+    const said = (word: PinDoneWord | 'Done') => (word === 'Opened' ? 'Done' : word).toLowerCase();
+    const state = props.done.done
+        ? said(doneStatusWord(props.done, props.doneWord))
+        : `not ${said(props.doneWord)}`;
+    const exit = hidesExit(props.kind, props.label) ? 'Exit: ' : '';
+    return `${props.next ? 'Next: ' : ''}${exit}${props.label}, ${state}`;
+}
+
+/* What marks the pin's place: its objective's number, else its picture, its glyph or a dot. A way
+ * out keeps its door, with the number on its corner: where its tag has no room, a number alone
+ * wouldn't say it is the way out (MAP-516). */
+function PinToken(props: {
+    kind: string;
+    number?: string;
+    tokenUrl: string | null | undefined;
+    glyph?: { glyph: GlyphId; role: PinRole } | null;
+    ring: string;
+    tint: MapLandmark['tint'];
+    tick: ReactNode;
+}) {
+    const { number, tokenUrl, glyph, tick } = props;
+    const pip = tick && <span className="token-done-pip">{tick}</span>;
+    if (number !== undefined && props.kind === 'exit' && glyph)
+        return (
+            <GlyphToken glyph={glyph.glyph} role={glyph.role} tint={props.tint}>
+                <NumberSquare number={number} className="is-corner" />
+                {pip}
+            </GlyphToken>
+        );
+    if (number !== undefined)
+        return (
+            <NumberSquare number={number} className="landmark-token is-glyph">
+                {pip}
+            </NumberSquare>
+        );
+    if (tokenUrl)
+        return (
+            <span className={`landmark-token ${props.ring}`}>
+                <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+                {pip}
+            </span>
+        );
+    if (glyph)
+        return (
+            <GlyphToken glyph={glyph.glyph} role={glyph.role} tint={props.tint}>
+                {pip}
+            </GlyphToken>
+        );
+    return <span className="landmark-dot">{tick}</span>;
+}
 
 /* `is-place`: the game ticked a pin the pack keeps a place (MAP-180); a hand tick is not that, and
  * the player's tick wins over the game's (MAP-190), so a pin ticked both ways keeps the line. */
@@ -115,6 +199,8 @@ export function MapPinButton(props: {
     lm: MapLandmark;
     /** what the pin says (`pinLabel`) */
     label: string;
+    /** its objective's number, drawn as the square its Missions row has (MAP-512) */
+    objective?: ObjectiveNumber;
     kind: string;
     left: string;
     top: string;
@@ -135,7 +221,8 @@ export function MapPinButton(props: {
     /** a boss pin whose boss is live on the Map: it steps back (MAP-366) */
     fought?: readonly string[];
 }) {
-    const { lm, kind, tokenUrl, done, glyph } = props;
+    const { lm, kind, tokenUrl, done, glyph, objective } = props;
+    const name = objective?.tag ?? props.label;
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
     const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
@@ -143,8 +230,9 @@ export function MapPinButton(props: {
         <button
             type="button"
             data-fought-by={fought.by}
-            className={pinButtonClasses(props, !!tokenUrl || !!glyph)}
+            className={pinButtonClasses(props, !!objective || !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
+            aria-label={objective && numberedName(props)}
             title={
                 done.done
                     ? `${props.label} (${doneStatusWord(done, props.doneWord)})`
@@ -152,20 +240,17 @@ export function MapPinButton(props: {
             }
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
-            {tokenUrl ? (
-                <span className={`landmark-token ${ring}`}>
-                    <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
-                    {tick && <span className="token-done-pip">{tick}</span>}
-                </span>
-            ) : glyph ? (
-                <GlyphToken glyph={glyph.glyph} role={glyph.role} tint={lm.tint}>
-                    {tick && <span className="token-done-pip">{tick}</span>}
-                </GlyphToken>
-            ) : (
-                <span className="landmark-dot">{tick}</span>
-            )}
+            <PinToken
+                kind={kind}
+                number={objective?.number}
+                tokenUrl={tokenUrl}
+                glyph={glyph}
+                ring={ring}
+                tint={lm.tint}
+                tick={tick}
+            />
             <span className="landmark-tag">
-                {props.next ? <NextWords name={props.label} next={props.next} /> : props.label}
+                {props.next ? <NextWords name={name} next={props.next} /> : name}
             </span>
         </button>
     );

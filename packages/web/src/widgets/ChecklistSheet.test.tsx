@@ -1397,6 +1397,9 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
             positionRef: { current: null },
             locMap: twoFloors,
             customPinsForLocation: [],
+            pinName: () => undefined,
+            landmarkName: lm => lm.label,
+            next: null,
             send: () => undefined,
             showSpotlight: () => undefined,
             broadcastTrail: t => {

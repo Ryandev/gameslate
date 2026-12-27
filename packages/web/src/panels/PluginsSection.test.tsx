@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
 import { prompt } from '../testing/consent.js';
@@ -72,6 +72,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
             known: [],
             refused: [],
             installError: null,
+            switchesProblem: null,
             foldersError: null,
             blocks: { problem: null, games: [], folders: [] },
             reading: [],
@@ -92,6 +93,8 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         setAutoUpdate: vi.fn(async () => {}),
         acceptFiles: vi.fn(async () => {}),
         answerFolder: vi.fn(async () => {}),
+        enableMaps: vi.fn(async () => {}),
+        buildAnswer: vi.fn(async () => {}),
         ...over,
     };
 }
@@ -161,6 +164,7 @@ describe('PluginsSection', () => {
                 known: [],
                 refused: [],
                 installError: null,
+                switchesProblem: null,
                 foldersError: null,
                 blocks: { problem: null, games: [], folders: [] },
                 reading: [],
@@ -184,6 +188,7 @@ describe('PluginsSection', () => {
                 known: [],
                 refused: [],
                 installError: null,
+                switchesProblem: null,
                 foldersError: null,
                 blocks: { problem: null, games: [], folders: [] },
                 reading: [],
@@ -219,6 +224,7 @@ describe('PluginsSection', () => {
                         known: [],
                         refused: [],
                         installError: null,
+                        switchesProblem: null,
                         foldersError: null,
                         blocks: { problem: null, games: [], folders: [] },
                         reading: [],
@@ -249,6 +255,7 @@ describe('PluginsSection', () => {
                         known: [],
                         refused: [],
                         installError: null,
+                        switchesProblem: null,
                         foldersError: null,
                         blocks: { problem: null, games: [], folders: [] },
                         reading: [],
@@ -277,6 +284,7 @@ describe('PluginsSection', () => {
                                 known: [],
                                 refused: [],
                                 installError: null,
+                                switchesProblem: null,
                                 foldersError: null,
                                 blocks: { problem: null, games: [], folders: [] },
                                 reading: [],
@@ -309,6 +317,7 @@ describe('PluginsSection: which plugin is open', () => {
                 known: [],
                 refused: [],
                 installError: null,
+                switchesProblem: null,
                 foldersError: null,
                 blocks: { problem: null, games: [], folders: [] },
                 reading: [],
@@ -503,6 +512,7 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
     known: [],
     refused: [],
     installError: null,
+    switchesProblem: null,
     foldersError: null,
     blocks: { problem: null, games: [], folders: [] },
     reading: [],
@@ -1205,6 +1215,7 @@ describe('PluginsSection: plugins added by URL', () => {
             const r = render(<PluginsSection api={a} mayChange />);
             expect(r.text()).toContain('Doom is running from ~/Apps/doom-port');
             expect(r.text()).toContain('every .wad file');
+            expect(r.text()).toContain('GameSlate remembers this folder for Doom.');
             expect(r.button('Use this folder')).toBeTruthy();
             expect(a.answerFolder).not.toHaveBeenCalled();
         });
@@ -1314,6 +1325,20 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(
             render(<PluginsSection mayChange api={api({ data: data([plugin]) })} />).text(),
         ).not.toContain("Can't tell");
+    });
+
+    it('SETTINGS-177: says every plugin reads as off while plugins.json is damaged, and nothing when it is not', () => {
+        const why =
+            "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in GameSlate's config folder.";
+        const r = render(
+            <PluginsSection mayChange api={api({ data: data([], { switchesProblem: why }) })} />,
+        );
+        expect(r.text()).toContain(why);
+        expect(r.text()).toContain('plugins.json');
+        expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(why);
+        expect(
+            render(<PluginsSection mayChange api={api({ data: data([]) })} />).text(),
+        ).not.toContain('plugins.json');
     });
 
     it("says why plugins can't be added while the install record is damaged", () => {
@@ -1498,6 +1523,7 @@ describe('what GameSlate reads (#25)', () => {
         known: [],
         refused: [],
         installError: null,
+        switchesProblem: null,
         foldersError: null,
         blocks: { problem: null, games: [], folders: [] },
         reading: [],
@@ -1720,7 +1746,8 @@ describe('what GameSlate reads (#25)', () => {
         expect(a.blockFolder).toHaveBeenCalledWith('~/Games/gone', false);
     });
 
-    it("SETTINGS-107: the question is in its plugin's card, answered from there; another plugin's isn't", () => {
+    it('SETTINGS-174: every question is at the top of the Plugins page, above the cards, answered from there', () => {
+        vi.useFakeTimers();
         const answer = vi.fn(async () => {});
         const mine = prompt({
             plugin: { id: 'idtech1', name: 'idTech 1', version: '0.1.0' },
@@ -1738,10 +1765,135 @@ describe('what GameSlate reads (#25)', () => {
                 onAnswerConsent={answer}
             />,
         );
-        const dialogs = r.container.querySelectorAll('.plugin-block .plugin-body .consent-dialog');
-        expect(dialogs).toHaveLength(1);
+        /* none inside a card, whatever its plugin */
+        expect(r.container.querySelectorAll('.plugin-block .consent-dialog')).toHaveLength(0);
+        const dialogs = [...r.container.querySelectorAll('.consent-dialog')];
+        expect(dialogs).toHaveLength(2);
+        /* before the first card in the page's order */
+        const card = r.container.querySelector('.plugin-block');
+        for (const d of dialogs)
+            expect(
+                d.compareDocumentPosition(card as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+        act(() => void vi.advanceTimersByTime(700));
         r.click(r.button('Allow'));
         expect(answer).toHaveBeenCalledWith('p1', 'allow');
+    });
+
+    describe('SETTINGS-176: no answer is taken for a moment after a question appears or moves', () => {
+        afterEach(() => vi.useRealTimers());
+        const q = (id: string, plugin: string) =>
+            prompt({ promptId: id, plugin: { id: plugin, name: plugin, version: '1' } });
+        const mount = (prompts: ReturnType<typeof q>[], answer = vi.fn(async () => {})) => {
+            const at = (ps: typeof prompts) => (
+                <PluginsSection
+                    mayChange
+                    api={api()}
+                    consent={consentState({ prompts: ps })}
+                    onAnswerConsent={answer}
+                />
+            );
+            const r = render(at(prompts));
+            return { r, answer, show: (ps: typeof prompts) => r.rerender(at(ps)) };
+        };
+        const allowTap = (r: ReturnType<typeof render>) => {
+            const b = r.container.querySelector<HTMLButtonElement>('.consent-dialog button');
+            b?.click();
+        };
+
+        it('SETTINGS-176: a tap on the second question taken for the first one answered is not an answer', () => {
+            vi.useFakeTimers();
+            const { r, answer, show } = mount([q('q1', 'a'), q('q2', 'b')]);
+            act(() => void vi.advanceTimersByTime(700));
+            allowTap(r);
+            expect(answer).toHaveBeenCalledTimes(1);
+            expect(answer).toHaveBeenLastCalledWith('q1', 'allow');
+            show([q('q2', 'b')]);
+            vi.advanceTimersByTime(200);
+            allowTap(r);
+            expect(answer).toHaveBeenCalledTimes(1);
+            act(() => void vi.advanceTimersByTime(600));
+            allowTap(r);
+            expect(answer).toHaveBeenLastCalledWith('q2', 'allow');
+        });
+
+        it('SETTINGS-176: a question arriving over a card the player is tapping takes no answer from that tap', () => {
+            vi.useFakeTimers();
+            const { r, answer, show } = mount([]);
+            show([q('q1', 'a')]);
+            allowTap(r);
+            expect(answer).not.toHaveBeenCalled();
+            act(() => void vi.advanceTimersByTime(700));
+            allowTap(r);
+            expect(answer).toHaveBeenCalledWith('q1', 'allow');
+        });
+
+        it('SETTINGS-176: a page opened on a question takes no answer at once either', () => {
+            vi.useFakeTimers();
+            const { r, answer } = mount([q('q1', 'a')]);
+            allowTap(r);
+            expect(answer).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("SETTINGS-174: the banner's link brings the question into view, and nothing else scrolls the page", () => {
+        const scrolled: string[] = [];
+        const had = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+        afterEach(() => {
+            if (had) Object.defineProperty(Element.prototype, 'scrollIntoView', had);
+            else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+            scrolled.length = 0;
+        });
+        const mount = () => {
+            Object.defineProperty(Element.prototype, 'scrollIntoView', {
+                configurable: true,
+                value(this: Element) {
+                    scrolled.push(
+                        this.getAttribute('data-consent-plugin') ??
+                            (this.classList.contains('plugin-block') ? 'card' : 'other'),
+                    );
+                },
+            });
+            const two = [
+                prompt({
+                    promptId: 'q1',
+                    plugin: { id: 'idtech1', name: 'idTech 1', version: '1' },
+                }),
+                prompt({ promptId: 'q2', plugin: { id: 'b', name: 'B', version: '1' } }),
+            ];
+            const data = {
+                ...(api().data as PluginsResponse),
+                plugins: [plugin, { ...plugin, id: 'b', name: 'B', games: [] }],
+            };
+            const at = (prompts: typeof two, seq: number) => (
+                <PluginsSection
+                    mayChange
+                    api={api({ data })}
+                    gameId="doom"
+                    consent={consentState({ prompts })}
+                    focusPluginId="b"
+                    focusSeq={seq}
+                />
+            );
+            const r = render(at(two, 1));
+            return { r, two, at };
+        };
+
+        it("SETTINGS-174: each press of the link scrolls to that plugin's question, also with Plugins already open", () => {
+            const { r, two, at } = mount();
+            expect(scrolled).toContain('b');
+            const before = scrolled.filter(s => s === 'b').length;
+            r.rerender(at(two, 2));
+            expect(scrolled.filter(s => s === 'b')).toHaveLength(before + 1);
+        });
+
+        it('SETTINGS-174: the last question going (answered elsewhere) scrolls nothing', () => {
+            const { r, two, at } = mount();
+            scrolled.length = 0;
+            r.rerender(at([two[0] as (typeof two)[number]], 1));
+            r.rerender(at([], 1));
+            expect(scrolled).toEqual([]);
+        });
     });
 
     it("SETTINGS-115: a pause's link opens that plugin's card, over the playing one, even when the list loads after, and again on a second tap", () => {

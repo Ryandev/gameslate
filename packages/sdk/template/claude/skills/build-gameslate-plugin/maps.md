@@ -350,4 +350,39 @@ Anything with a place to move through, a track or a board still gets one.
   shut way, and compare the map with a finished save: what is still grey or pinned there is a square
   nobody enters, or a rule of yours that is wrong. Check boss arenas and a second character's road
   before leaving a room out (gameslate-ps1 SOTN-77, 2026-12-25).
+- **A whole-map layer's three traps** (2026-12-27): its id must be in `assets-manifest.json`'s `maps`, or only
+  the outline is drawn; keep live actors off it with a room number no place has (a made-up height range too, for
+  actors in no room, only beside a place's one floor, given no range itself: two ranges that don't meet make
+  a stacked floor, opened at 6 times); and give each place `reachedWhen`, or a pin whose
+  label holds an unvisited place's name ("Snowhead Temple", "Snowhead") reads "?".
+- **A second floor switches on the core's height filter.** Check a one-floor place's actors before and after:
+  Death Mountain Trail lost all its enemies. Leave the height range out of a place's only own floor, and give
+  the whole map a `priority` after them all, or it opens when the room isn't read (2026-12-27).
+  Tap to it and back in the real app, in a place with one floor and in one with several.
+- **A game with a world map of its own: ask the save first** (both Zeldas, 2026-12-27):
+  - find what the pause menu reads before inferring places from chests or events, and what a warp, a randomizer,
+    a reset cycle and a new game do to it;
+  - a region is not a place: list the scenes behind each bit, and name a place only where nothing else sets it
+    (a shop in the woods marks Majora's "Deku Palace");
+  - look in the scene's own header for its area (Ocarina's command 0x19) before writing a table by hand, and
+    check the table against it over the player's files;
+  - name places with `placeNames`, the ones needed first at the top, not pins, which bunch into a count;
+  - take outlines and points from the game's code, never traced by hand, which is game geometry. Clouds overlap,
+    so test each place's point against the drawn ground.
+- **Run `yarn build:wasm` in a new worktree before the first test,** and start the full map builds early, in the
+  background: the pictures wait on nothing else (2026-12-27).
 - **Pin a boss where the fight is,** not at the nearest save room, so "Show on map" and Next lead there.
+
+- **A Whole map for a game of many places** (sdk NEXT, #794; set `minSdk` for it). A pin that
+  stands for a place carries `opensPlace: '<location id>'` (checked against the game's `locations`
+  when the manifest is read: a wrong id fails the build): its card has "Open map" if the plugin
+  has a map for that place, none while the level holds the pin back. Declare the world floor once
+  in the manifest's `sharedLayers` (with `places: [...]` to offer it in some places only; left out,
+  every place with a map) instead of copying it into each place, and give it its own `viewBox` when
+  it is not the shape of the places'. A floor built from the player's own files (its pins and
+  size read from them) is returned by asset code as `{ kind: 'sharedLayers', id, layers: [...] }`
+  (sdk NEXT, MAP-507): the same floors, written to the game's local `manifest.json` and merged over
+  the manifest's by id; each floor's `svg` is a floorplan another output builds (`maps/<id>.svg`). Next marks the pin that opens its step's place once that place
+  is reached or the level allows it. A pin may add `standsFor: ['<location id>', ...]` for places with no pin of their own (a dungeon
+  or house): Next or the player there marks this pin (one pin per place on a floor). Castlevania's per-place Whole map floor with `goal` pins is
+  unchanged by all of this.

@@ -1117,6 +1117,8 @@ PAIRING-21):
   | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC; primary (PAIRING-60) |
   | `POST /api/pairing/claim` (PAIRING-59) | anyone, once: refused when GameSlate has a primary |
   | `GET /reset-pairing` (PAIRING-19) | PC |
+  | `POST /api/build-question` (whom the player said Not now to, FIRSTRUN-12; read in `GET /api/plugins`) | paired |
+  | `POST /api/first-boot` (PAIRING-65), `POST /api/connect-card`, `POST /api/connect` (FIRSTRUN-04, 05): each a POST the PC alone may make, because answering clears what it tells | PC |
   | `POST /api/uninstall` (UNINSTALL-) | PC |
   | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,

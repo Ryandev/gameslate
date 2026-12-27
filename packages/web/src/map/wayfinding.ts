@@ -4,6 +4,8 @@ import type { PanelId, WaypointAction } from '../settings/appConfig.js';
 import type { LocationMap } from '../chat/nudge.js';
 import { routeWaypoints } from '../chat/nudge.js';
 import { noteLayer } from './map-focus.js';
+import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
+import { routeToast, WAYFIND_WORD, type NextNaming, type PinAt } from './route-words.js';
 import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
 
 export interface WayfindingDeps {
@@ -11,6 +13,16 @@ export interface WayfindingDeps {
     positionRef: MutableRefObject<Position3D | null>;
     locMap: LocationMap | undefined;
     customPinsForLocation: CustomMapPin[];
+    /** what this screen's level calls a pin of the map (SPOILERS-60); undefined: not a pin of it.
+     * A pin of the map goes to the other screens as its id alone, a note of the player's with its
+     * label (SPOILERS-62). */
+    pinName: (pinId: string) => string | undefined;
+    /** what this screen's level calls any pin, also one its map lacks; "?" while the game or map
+     * is not loaded (SPOILERS-64) */
+    landmarkName: (lm: MapLandmark) => string;
+    /** the pin Next names here with its step's title, read from this screen's own state; null: none
+     * (SPOILERS-66). Never sent to the other screens. */
+    next: NextNaming | null;
     send: (payload: ClientWsMessage) => void;
     showSpotlight: (target: SpotlightTarget | null) => void;
     broadcastTrail: (trail: MapTrail | null) => void;
@@ -24,7 +36,53 @@ export interface WayfindingDeps {
     closeNudgeCard: () => void;
 }
 
-/** Pointing at things on the map: spotlights and waypoint routes, shared with every screen. */
+/** A route to one stop: named only for a stop that is no pin of the map (`ownName`, else false),
+ * so each screen names a pin of the map as its own level does (SPOILERS-62). */
+function wayfindTrail(
+    ownName: string | false,
+    objectiveId: string | undefined,
+    waypoints: MapTrail['waypoints'],
+): MapTrail {
+    return {
+        label: ownName ? `${WAYFIND_WORD}: ${ownName}` : WAYFIND_WORD,
+        objectiveId,
+        waypoints,
+    };
+}
+
+/** The spotlight as sent to the other screens: a pin this level holds back goes as its id, with
+ * no label (SPOILERS-65). */
+function spotlightMessage(
+    target: SpotlightTarget | null,
+    pinName: WayfindingDeps['pinName'],
+): ClientWsMessage {
+    if (!target) return { type: 'spotlight', clear: true };
+    const held = target.landmarkId !== undefined && pinName(target.landmarkId) === HELD_PIN_NAME;
+    return {
+        type: 'spotlight',
+        objectiveId: target.objectiveId,
+        landmarkId: target.landmarkId,
+        ...(held ? {} : { label: target.label }),
+    };
+}
+
+/** A pin of a place, as a route's words ask for it (SPOILERS-75). */
+function pinAt(pinId: string | undefined, placeId: string | undefined): PinAt | undefined {
+    return pinId === undefined ? undefined : { pinId, placeId };
+}
+
+/** The floor a pin is on: a note of the player's by its own, a pin of the map by where it is. */
+function layerOf(map: LocationMap, lm: MapLandmark, custom: CustomMapPin | undefined) {
+    if (!custom) return map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
+    return map.layers.length > 0 ? noteLayer(custom, map.layers) : undefined;
+}
+
+/** A waypoint's place, where it is known. */
+const inPlace = (placeId: string | undefined) => (placeId === undefined ? {} : { placeId });
+
+/** Pointing at things on the map: spotlights and waypoint routes, shared with every screen. A
+ * route's words follow the place of its pin (SPOILERS-75): `setWaypointFromAction`'s `placeId`,
+ * the player's own where not said. */
 export function wayfinding(deps: WayfindingDeps) {
     const { mapShown, flashToast } = deps;
     /** Tells the player where to look: the Map here if this screen has one, else another screen. */
@@ -38,61 +96,67 @@ export function wayfinding(deps: WayfindingDeps) {
     };
 
     const sendSpotlight = (target: SpotlightTarget | null, switchToMapIfEnabled = false) => {
-        deps.send(
-            target
-                ? {
-                      type: 'spotlight',
-                      objectiveId: target.objectiveId,
-                      landmarkId: target.landmarkId,
-                      label: target.label,
-                  }
-                : { type: 'spotlight', clear: true },
-        );
+        deps.send(spotlightMessage(target, deps.pinName));
         deps.showSpotlight(target);
         if (!target) return;
         if (switchToMapIfEnabled && mapShown) deps.setActivePanel('map');
         else if (deps.connectedClients > 1) flashToast('Marked on Map screen');
     };
 
-    const plotRouteToLandmark = (lm: MapLandmark) => {
+    const plotRouteToLandmark = (lm: MapLandmark, placeId = deps.gameState?.locationId) => {
         const map = deps.locMap;
         if (!map) return;
         const custom = deps.customPinsForLocation.find(cp => cp.id === lm.id);
-        const layer = custom
-            ? map.layers.length > 0
-                ? noteLayer(custom, map.layers)
-                : undefined
-            : map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
-        const target = { landmarkId: lm.id, world: lm.world, label: lm.label, layerId: layer?.id };
-        deps.broadcastTrail({
-            label: `Wayfind: ${lm.label}`,
-            objectiveId: lm.requiresObjective,
-            waypoints: routeWaypoints(deps.gameState?.position, target),
-        });
-        if (deps.activePanel !== 'map') revealOnMap(`Wayfinding to ${lm.label}`);
+        const layer = layerOf(map, lm, custom);
+        const onMap = custom ? undefined : deps.pinName(lm.id);
+        const name = custom ? lm.label : (onMap ?? deps.landmarkName(lm));
+        /* SPOILERS-64: a pin this map lacks carries its label, only where this level names it */
+        const carried = custom || (onMap === undefined && name !== HELD_PIN_NAME);
+        const target = {
+            landmarkId: lm.id,
+            world: lm.world,
+            layerId: layer?.id,
+            ...inPlace(placeId),
+            ...(carried ? { label: lm.label } : {}),
+        };
+        const waypoints = routeWaypoints(deps.gameState?.position, target);
+        deps.broadcastTrail(
+            wayfindTrail(custom ? lm.label : false, lm.requiresObjective, waypoints),
+        );
+        const pin = pinAt(lm.id, placeId);
+        if (deps.activePanel !== 'map') revealOnMap(routeToast('to', name, pin, deps.next));
     };
 
-    const setWaypointFromAction = (action: WaypointAction, fromMapCard = false) => {
+    const setWaypointFromAction = (
+        action: WaypointAction,
+        fromMapCard = false,
+        placeId = deps.gameState?.locationId,
+    ) => {
         const from = deps.positionRef.current ?? deps.gameState?.position ?? null;
+        const mapName =
+            action.landmarkId === undefined ? undefined : deps.pinName(action.landmarkId);
+        const name = mapName ?? action.targetName;
         const target = {
             landmarkId: action.landmarkId,
             world: action.world,
-            label: action.targetName,
             layerId: action.layerId,
+            ...inPlace(placeId),
+            ...(mapName === undefined ? { label: action.targetName } : {}),
         };
-        deps.broadcastTrail({
-            label: `Wayfind: ${action.targetName}`,
-            objectiveId: action.objectiveId,
-            waypoints: routeWaypoints(from, target),
-        });
+        const waypoints = routeWaypoints(from, target);
+        deps.broadcastTrail(
+            wayfindTrail(mapName === undefined && name, action.objectiveId, waypoints),
+        );
+        const pin = pinAt(action.landmarkId, placeId);
+        const said = routeToast('to', name, pin, deps.next);
         if (fromMapCard) {
             deps.closeNudgeCard();
-            flashToast(`Wayfinding to ${action.targetName}`);
+            flashToast(said);
         } else if (mapShown) {
             deps.setActivePanel('map');
-            flashToast(`Wayfinding to ${action.targetName}`);
+            flashToast(said);
         } else {
-            flashToast(`Waypoint sent to Map: ${action.targetName}`);
+            flashToast(routeToast('sentTo', name, pin, deps.next));
         }
     };
 
@@ -125,7 +189,6 @@ export function trailThrough(
             ...pins.map(lm => {
                 const layerId = layerOf(lm);
                 return {
-                    label: lm.label,
                     world: lm.world,
                     landmarkId: lm.id,
                     ...(layerId ? { layerId } : {}),

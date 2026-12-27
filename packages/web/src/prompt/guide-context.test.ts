@@ -73,6 +73,12 @@ describe('guideContext', () => {
         expect(guideContext(deps({ locMap: undefined })).hasStepArt?.(step, 'crypt')).toBe(want);
     });
 
+    it('MISSIONS-61: an icon’s items are those whose own picture it is', () => {
+        const g = guideContext(deps());
+        expect(g.itemsWithIcon?.('slingshot')).toEqual(['slingshot']);
+        expect(g.itemsWithIcon?.('gs_token')).toEqual([]);
+    });
+
     it('itemLabel falls back to the id for an item the catalogue lacks', () => {
         const g = guideContext(deps());
         expect([g.itemLabel('slingshot'), g.itemLabel('bow')]).toEqual(['Fairy Slingshot', 'bow']);
@@ -151,5 +157,20 @@ describe('guideContext', () => {
         ])('none for %s', (_, over, locationId, pinId) => {
             expect(elsewhere(over).otherArea?.(pinId, locationId) ?? null).toBeNull();
         });
+
+        it.each([
+            [true, false],
+            [false, true],
+        ])(
+            'ITEMS-75, MAP-381: hiddenWhen reading %s, the pin there is opened: %s',
+            (day, isOpened) => {
+                const night = pin('night_npc', { kind: 'npc', hiddenWhen: { flag: 'day' } });
+                const g = elsewhere({
+                    gameState: state({ locationId: 'deku_tree', flags: { day } }),
+                    locationNames: { lab: { name: 'Lab', map: oneLayerMap([night]) } },
+                });
+                expect(typeof g.otherArea?.('night_npc', 'lab') === 'function').toBe(isOpened);
+            },
+        );
     });
 });

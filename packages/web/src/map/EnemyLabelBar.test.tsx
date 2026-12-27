@@ -147,6 +147,15 @@ describe('the bar is readable and above (MAP-302)', () => {
         expect(at(8)).not.toContain('is-full');
     });
 
+    it('MAP-306: a hurt enemy is drawn over unhurt ones, a boss over both', () => {
+        const full = enemy({ id: 'f', health: { left: 9, full: 9 } });
+        const none = enemy({ id: 'n' });
+        const hurt = enemy({ id: 'h', health: { left: 1, full: 9 } });
+        const boss = enemy({ id: 'b', boss: true, health: { left: 9, full: 9 } });
+        expect(drawOrder([hurt, boss, full, none]).map(e => e.id)).toEqual(['f', 'n', 'h', 'b']);
+        expect(drawOrder([boss, full, hurt, none]).map(e => e.id)).toEqual(['f', 'n', 'h', 'b']);
+    });
+
     it('a boss over the rest by drawing order, never by a class of its own (no leak under a "?")', () => {
         const hurt = enemy({ id: 'h', health: { left: 1, full: 9 } });
         const boss = enemy({ id: 'b', boss: true, health: { left: 1, full: 9 } });

@@ -26,7 +26,7 @@ export function MapViewedTabs({
         <div className="map-floors" ref={spaceRef}>
             <div className="seg-floors floor-measure" ref={rowRef} aria-hidden="true">
                 {labels.map((label, i) => (
-                    <span key={i} className="fl-btn">
+                    <span key={i} className="fl-btn tab-size">
                         {label}
                     </span>
                 ))}

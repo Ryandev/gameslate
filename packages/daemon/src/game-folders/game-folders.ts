@@ -64,6 +64,8 @@ export interface RunningFolderSource {
     problem(): string | null;
     /** a game's process was matched: looks where it runs from (GAMEDIR-01, 02) */
     seen(game: PluginManifest['games'][number], pid: number): void;
+    /** a PC game's run may be read: the folder of the path the daemon checked (GAMEDIR-40) */
+    seenRun(game: PluginManifest['games'][number], exePath: string): void;
     /** forgets what was agreed for a plugin, with its file grants (GAMEDIR-15); throws while the
      * record can't be read or written */
     forgetPlugin(pluginId: string): void;

@@ -20,6 +20,7 @@ import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
 import { checkLanding } from './ui-check-landing.mjs';
 import { tapFailures } from './missions-taps.mjs';
 import { plateFailures } from './place-plate.mjs';
+import { rowPinFailures } from './row-pins.mjs';
 import { checkReadingStopped } from './ui-check-reading-stopped.mjs';
 import { checkUnsupportedVersion } from './ui-check-unsupported-version.mjs';
 
@@ -84,6 +85,8 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         expect("a long place name's plate, webkit", plate.length === 0, plate.join('; '));
         const taps = await tapFailures(safari.raw, 'webkit');
         expect('taps on Missions, webkit', taps.length === 0, taps.join('; '));
+        const rows = await rowPinFailures(safari.raw, 'webkit');
+        expect("a row's Show on map, webkit", rows.length === 0, rows.join('; '));
         for (const [engine, b] of [
             ['chrome', browser],
             ['webkit', safari],

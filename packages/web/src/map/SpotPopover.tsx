@@ -16,6 +16,7 @@ import type { NoteDraft } from '../notes/note-draft.js';
 import { RevealButton, UnseenMark } from '../widgets/Spoilers.js';
 import { ActorFactsCard } from '../widgets/ActorFactsCard.js';
 import { EnemyCardBar } from './EnemyCardBar.js';
+import { wayfindWords, type NextNaming } from './route-words.js';
 
 /*
  * The card that opens when a map pin (or the nudge highlight) is tapped: its hint, a second hint
@@ -40,6 +41,10 @@ export interface SpotPopoverProps extends Pick<
     | 'onTriggerWayfind'
 > {
     spotCard: SpotCardState;
+    /** the pin Next names and its step's title: a held pin's waypoint button says it (SPOILERS-72) */
+    next?: NextNaming | null;
+    /** the place the card's pins are in (SPOILERS-75) */
+    placeId?: string;
     setSpotCard: Dispatch<SetStateAction<SpotCardState | null>>;
     setNoteDraft: Dispatch<SetStateAction<NoteDraft | null>>;
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
@@ -107,7 +112,7 @@ async function askAiAboutSpot(p: SpotPopoverProps): Promise<void> {
 
 /** The AI reply's buttons: wayfind to a pin, or continue the question in chat. */
 function ReplyButtons(props: SpotPopoverProps) {
-    const { spotCard, setSpotCard, onTriggerWayfind, onContinueNudgeInChat } = props;
+    const { spotCard, setSpotCard, onTriggerWayfind, onContinueNudgeInChat, next, placeId } = props;
     return (
         <>
             {spotCard.aiActions && spotCard.aiActions.length > 0 && (
@@ -124,7 +129,13 @@ function ReplyButtons(props: SpotPopoverProps) {
                                 }}
                             >
                                 <IconRoute size={13} />
-                                <span>Wayfind: {act.targetName}</span>
+                                <span>
+                                    {wayfindWords(
+                                        act.targetName,
+                                        { pinId: act.landmarkId, placeId },
+                                        next ?? null,
+                                    )}
+                                </span>
                             </button>
                         ) : (
                             <AskOnly key={act.id}>

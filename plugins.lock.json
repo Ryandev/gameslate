@@ -4,9 +4,9 @@
     {
       "id": "blasphemous",
       "repo": "Ryandev/gameslate-blasphemous",
-      "version": "0.2.0",
-      "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.2.0/blasphemous-0.2.0.zip",
-      "sha256": "9bd39818b2ab0930d2d57fe78e7701fdd4b6a97a8c2d027b9fac155e65d249e1"
+      "version": "0.2.1",
+      "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.2.1/blasphemous-0.2.1.zip",
+      "sha256": "866372da37cf3f9cd2086a3b426b6d7a3bf3851b292cfcafe734815b3e0b46cc"
     },
     {
       "id": "dreamcast",
@@ -46,9 +46,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.58",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.58/ps1-0.4.58.zip",
-      "sha256": "22e1c4ebc310086567c2007ad22f47d6f23485e5d86a4dddd9eea6f3b452c8f4"
+      "version": "0.4.64",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.64/ps1-0.4.64.zip",
+      "sha256": "a534357f294fe3c1fd5e439b49d8e2adc2e2c6e584bec36b71cb7186726637b7"
     },
     {
       "id": "ps3",
@@ -60,9 +60,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.35",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.35/shipofharkinian-0.8.35.zip",
-      "sha256": "e011ea4d58dc1128a6ccd7e312f9aeaf6129bd1380e706025858906e4e00987c"
+      "version": "0.8.40",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.40/shipofharkinian-0.8.40.zip",
+      "sha256": "02fead6925d6e53ad0937f1b4a7ee5a40b52700d220e8fd7f9c013e8881cdc6e"
     },
     {
       "id": "timesplitters-2",

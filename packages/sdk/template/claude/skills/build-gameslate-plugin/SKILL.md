@@ -212,7 +212,7 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   of tenths, cut as the game cuts it (30 rooms are 31 tenths, 3.1%; `toFixed` on 3.18 says 3.2), and
   your strip and AI facts draw it through `getCounterView`, never their own `toFixed`. The counter
   row draws it as its card does from ITEMS-38 (a core before then shows the raw 2006 there).
-- Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), give an item
+- Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), `format: 'playtime'` for time played (8m 31s, then 2h 24m 58s; sdk 0.48.0), give an item
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
 - The Inventory panel's top row of key and token counts is the catalogue's `counterRow` (sdk
