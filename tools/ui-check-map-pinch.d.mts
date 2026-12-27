@@ -1,0 +1,15 @@
+export interface GroundSample {
+    picture: boolean;
+    zoom: number;
+    standIn: boolean;
+    sharpDrawn: boolean;
+    flat: number;
+}
+export const SIZES: Array<[string, { width: number; height: number }]>;
+export const FLAT_SHARE: number;
+export function judgePinch(
+    at: string,
+    samples: { rest: GroundSample; frames: GroundSample[]; after: GroundSample },
+    expect: (ok: boolean, message: string) => void,
+): void;
+export function checkMapPinch(where: Record<string, unknown>): Promise<void>;

@@ -1635,3 +1635,29 @@ in a square gold background?"
   the picture's own across-and-up difference between the player and the next turn, 0 up and
   clockwise, with no division by the floor's width or height. _(#829, the lead's look at the
   real maps: 24 degrees off in Arni Village; an old fault on every non-square floor)_
+- **MAP-564** While the Map is zoomed, the ground is never blank. The picture of the ground (Render,
+  Hybrid, a floor drawn from a render with cells hidden, the raw picture) has the same picture
+  beneath it, the stand-in, laid out at the size the sharp picture was last drawn and stretched by
+  the zoom since: soft, but there when a phone's browser throws the drawn picture away to draw it
+  again at the new size (#841, the maintainer, 2026-12-27: "why not just zoom in the pixelated data
+  until its loaded in at higher resolution"). A floor drawn from its mesh has none: its canvas keeps
+  its own drawing.
+- **MAP-565** The stand-in is on from the first frame the zoom changes and stays through the whole
+  pinch, and for as long after as the sharp picture takes to be drawn: it goes only when the ground
+  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom. A sharp
+  picture for a zoom the pinch has left changes nothing. Panning alone changes no size and shows
+  none.
+- **MAP-566** The sharp picture takes the stand-in's place with no flash or jump: it is the same
+  place and size, over it, and the stand-in goes from under it. The next zoom stretches the picture
+  just drawn, not the first.
+- **MAP-567** The stand-in is the same picture cut the same way as the real one: a room the spoiler
+  level hides (a cell not shown, MAP-19, MAP-27) is hidden in it too, at every level, and fog is
+  drawn in it as in the picture. It never shows what the picture does not.
+- **MAP-568** Lines, pins, names and the player stay sharp and on their places throughout: they are
+  not in the stand-in, they are laid out at the real size each frame as before. The stand-in holds
+  the ground and nothing else, and takes no taps.
+- **MAP-569** The stand-in costs memory only for one more layer of the ground at the size it was
+  last drawn: it is the same address, so the browser fetches and decodes the picture once and both
+  show that one bitmap, and it is on only while a zoom is under way (`will-change: transform` keeps
+  it from being drawn again at every size). It is bounded by the viewport at the zoom last drawn
+  (up to 6x), the same layer the real picture already is. _(#841)_

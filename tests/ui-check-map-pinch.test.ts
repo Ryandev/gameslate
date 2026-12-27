@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { FLAT_SHARE, SIZES, judgePinch, type GroundSample } from '../tools/ui-check-map-pinch.mjs';
+
+const at = (over: Partial<GroundSample> = {}): GroundSample => ({
+    picture: true,
+    zoom: 1,
+    standIn: false,
+    sharpDrawn: true,
+    flat: 0.3,
+    ...over,
+});
+const frames = (n: number, over: Partial<GroundSample> = {}) =>
+    Array.from({ length: n }, (_, i) => at({ zoom: 1 + i, standIn: true, ...over }));
+const said = (samples: Parameters<typeof judgePinch>[1]) => {
+    const out: string[] = [];
+    judgePinch('x', samples, (ok, msg) => void (ok || out.push(msg)));
+    return out;
+};
+
+describe('the ground in a pinch (MAP-564, 565, 566)', () => {
+    it('passes a pinch with the stand-in on throughout, and the sharp picture after', () => {
+        expect(said({ rest: at(), frames: frames(5), after: at({ zoom: 5 }) })).toEqual([]);
+        expect(SIZES.map(s => s[0])).toEqual(['iPad', '360 px phone']);
+    });
+
+    it('MAP-564: fails a frame where the stage is one flat colour, though the picture was not', () => {
+        const blank = frames(4);
+        blank[2] = at({ zoom: 3, standIn: true, flat: 0.995 });
+        expect(said({ rest: at(), frames: blank, after: at() }).join()).toMatch(/blank at step 3/);
+        expect(FLAT_SHARE).toBeGreaterThan(0.9);
+    });
+
+    it('MAP-564: a stage flat before the pinch too is not blamed on it', () => {
+        expect(
+            said({
+                rest: at({ flat: 0.99 }),
+                frames: frames(3, { flat: 0.99 }),
+                after: at({ flat: 0.99 }),
+            }),
+        ).toEqual([]);
+    });
+
+    it('MAP-565: fails a pinch with no stand-in, and one still there after', () => {
+        expect(
+            said({ rest: at(), frames: frames(3, { standIn: false }), after: at() }).join(),
+        ).toMatch(/stand-in was missing/);
+        expect(
+            said({ rest: at(), frames: frames(3), after: at({ standIn: true }) }).join(),
+        ).toMatch(/still on/);
+    });
+
+    it('MAP-566: fails a sharp picture that was not drawn, or a ground blank after', () => {
+        expect(
+            said({ rest: at(), frames: frames(3), after: at({ sharpDrawn: false }) }).join(),
+        ).toMatch(/not drawn/);
+        expect(said({ rest: at(), frames: frames(3), after: at({ flat: 1 }) }).join()).toMatch(
+            /blank after/,
+        );
+    });
+
+    it('a Map with no picture under it has nothing to measure', () => {
+        expect(said({ rest: at({ picture: false }), frames: [], after: at() })).toEqual([]);
+    });
+});

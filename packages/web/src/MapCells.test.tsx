@@ -144,32 +144,43 @@ describe('MAP-27: a rendered picture shows only the cells the level allows', () 
                 onCenterYLoaded={() => {}}
             />,
         );
-        const clip = container.querySelector('clipPath');
-        const image = container.querySelector('image');
-        return {
-            cut: [...(clip?.querySelectorAll('[data-cell]') ?? [])].map(e =>
-                e.getAttribute('data-cell'),
-            ),
-            /* the fog MAP-19 draws, in its one group */
-            outlines: [
-                ...container.querySelectorAll<SVGElement>('g.map-unexplored [data-cell]'),
-            ].map(e => `${e.getAttribute('data-cell') ?? ''} ${e.style.fill}`),
-            clipped: image?.getAttribute('clip-path') === `url(#${clip?.getAttribute('id') ?? ''})`,
-            href: image?.getAttribute('href'),
+        /* the picture and, under it while a zoom is under way, its stand-in (MAP-567) */
+        const part = (root: Element | null | undefined) => {
+            const clip = root?.querySelector('clipPath');
+            const image = root?.querySelector('image');
+            return {
+                cut: [...(clip?.querySelectorAll('[data-cell]') ?? [])].map(e =>
+                    e.getAttribute('data-cell'),
+                ),
+                /* the fog MAP-19 draws, in its one group */
+                outlines: [
+                    ...(root?.querySelectorAll<SVGElement>('g.map-unexplored [data-cell]') ?? []),
+                ].map(e => `${e.getAttribute('data-cell') ?? ''} ${e.style.fill}`),
+                clipped:
+                    image?.getAttribute('clip-path') === `url(#${clip?.getAttribute('id') ?? ''})`,
+                href: image?.getAttribute('href'),
+            };
         };
+        const ground = container.querySelector('.map-ground');
+        const real = part(ground?.firstElementChild);
+        expect(part(ground?.querySelector('.map-standin > svg')), 'MAP-567').toEqual(real);
+        return real;
     };
 
     it.each<[SpoilerLevel, string[], string[]]>([
         ['found', ['hall', 'hall'], []],
         ['left', ['hall', 'hall'], ['tower var(--plan-line-muted)']],
         ['all', ['hall', 'tower', 'hall'], []],
-    ])('at level %s', (level, cut, outlines) => {
-        const d = drawn(level);
-        expect(d.cut).toEqual(cut);
-        expect(d.outlines).toEqual(outlines);
-        expect(d.clipped).toBe(true);
-        expect(d.href).toBe('/local-assets/game/maps/castle.webp');
-    });
+    ])(
+        'MAP-567: at level %s the stand-in shows the same cells as the picture',
+        (level, cut, outlines) => {
+            const d = drawn(level);
+            expect(d.cut).toEqual(cut);
+            expect(d.outlines).toEqual(outlines);
+            expect(d.clipped).toBe(true);
+            expect(d.href).toBe('/local-assets/game/maps/castle.webp');
+        },
+    );
 
     it('draws a shape naming no cell as the plan does, and cuts no picture to it', () => {
         const backdrop = parseVectorFloorplan(
@@ -192,10 +203,11 @@ describe('MAP-27: a rendered picture shows only the cells the level allows', () 
                 onCenterYLoaded={() => {}}
             />,
         );
-        const clip = container.querySelector('clipPath');
+        const real = container.querySelector('.map-ground')?.firstElementChild;
+        const clip = real?.querySelector('clipPath');
         expect(clip?.children.length).toBe(1);
         expect(clip?.querySelector('rect')).toBeNull();
-        expect(container.querySelectorAll('svg > rect')).toHaveLength(1);
+        expect(real?.querySelectorAll(':scope > rect')).toHaveLength(1);
     });
 
     it('draws nothing, not the raw drawing of every cell, before the plan has loaded', () => {

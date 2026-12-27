@@ -1,5 +1,5 @@
 import { MapRouteLine } from './MapRouteLine.js';
-import { type CSSProperties, type RefObject } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
@@ -196,6 +196,23 @@ export type BaseMapProps = {
     onCenterYLoaded: (y: number) => void;
 };
 
+/**
+ * A picture of the ground with its stand-in beneath (MAP-564): the same picture, laid out at the
+ * size it was last drawn sharp and stretched to the live zoom, shown only while a zoom is under way
+ * (`.is-zooming` on the viewport). It is the same element as the real one, so a room the spoiler
+ * level hides is hidden in it too (MAP-567).
+ */
+function GroundStandIn({ stand, children }: { stand: ReactNode; children: ReactNode }) {
+    return (
+        <div className="map-ground">
+            {children}
+            <div className="map-standin" aria-hidden="true">
+                {stand}
+            </div>
+        </div>
+    );
+}
+
 function BaseMapPicture(props: BaseMapProps) {
     const { kind, view } = props;
     /* flat images rotate with the camera's yaw (the mesh projects itself) */
@@ -218,25 +235,37 @@ function BaseMapPicture(props: BaseMapProps) {
         );
     }
     if (kind === 'rendered' && props.renderedUrl) {
-        return (
+        const picture = (hidden: boolean) => (
             <img
-                src={props.renderedUrl}
-                alt={view.layer.name}
+                src={props.renderedUrl ?? undefined}
+                alt={hidden ? '' : view.layer.name}
                 className="map-img map-rendered-3d"
                 style={rotate ? { transform: rotate } : undefined}
                 draggable={false}
             />
         );
+        return <GroundStandIn stand={picture(true)}>{picture(false)}</GroundStandIn>;
     }
     /* never the raw SVG in its place: it draws every cell */
     if (kind === 'rendered-cells')
         return props.renderedUrl && props.plan ? (
-            <RenderedCells
-                url={props.renderedUrl}
-                plan={props.plan}
-                view={view}
-                cellView={props.cellView}
-            />
+            <GroundStandIn
+                stand={
+                    <RenderedCells
+                        url={props.renderedUrl}
+                        plan={props.plan}
+                        view={view}
+                        cellView={props.cellView}
+                    />
+                }
+            >
+                <RenderedCells
+                    url={props.renderedUrl}
+                    plan={props.plan}
+                    view={view}
+                    cellView={props.cellView}
+                />
+            </GroundStandIn>
         ) : null;
     if (kind === 'vector' && props.plan)
         return (
@@ -249,9 +278,15 @@ function BaseMapPicture(props: BaseMapProps) {
             />
         );
     if (kind === 'none') return null;
-    return (
-        <img src={props.rawSvgUrl} alt={view.layer.name} className="map-img" draggable={false} />
+    const raw = (hidden: boolean) => (
+        <img
+            src={props.rawSvgUrl}
+            alt={hidden ? '' : view.layer.name}
+            className="map-img"
+            draggable={false}
+        />
     );
+    return <GroundStandIn stand={raw(true)}>{raw(false)}</GroundStandIn>;
 }
 
 /* While tilted, a dashed stem drops from each raised pin to its spot on the floor. */
