@@ -196,10 +196,9 @@ describe('building a game by itself when it launches', () => {
         control.setFeature('demo', 'assets', false);
         await buildOnLaunch(control, 'g');
         expect(control.currentJob()).toBeNull();
-        /* the maps switch is every folder off: no folder is left to build from */
-        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([
-            '[maps] not building g on launch: no folder to build from',
-        ]);
+        /* the old maps switch off stands as a hold (SETTINGS-286): nothing is started, and the
+         * launch says nothing, as it does for any held plugin */
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
     });
 
     it('MAP-83: a blocked game or a blocked folder starts nothing', async () => {

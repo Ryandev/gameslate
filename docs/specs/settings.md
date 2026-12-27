@@ -1281,10 +1281,11 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   and no map is built that the old switch refused. The hold ends only when the player switches a
   folder on for one of the plugin's games: that choice ends it, and every other folder its games
   offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
-- SETTINGS-287 An old plugin-wide route touches only what the same old switch could have changed:
-  maps on unblocks only folders no other plugin's game offers; live on turns on only the games
-  whose live switch is off because of an earlier plugin-wide off (a game the player turned off by
-  itself stays off).
+- **SETTINGS-287** An old plugin-wide route touches only what the same old switch could have
+  changed: maps on unblocks only folders no other plugin's game offers (and maps off also stands
+  as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,
+  which is the state the old off leaves, and is refused when the player set some games by
+  themselves (a mixed state), so a game the player turned off by itself stays off.
 - SETTINGS-288 A daemon that has no consent desk is not allowed to build anything by itself: a
   missing desk is a refusal, not a yes (fail closed). A bare test control opts out through an
   explicit test-only option, never by leaving the desk out.

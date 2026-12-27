@@ -516,7 +516,8 @@ describe('PluginControl', () => {
         expect(c.startJob('g', '~/roms/missing')).toMatch(/not offered/);
         expect(c.startJob('other', '~/Games/g')).toMatch(/nothing extracts/);
         c.setFeature('demo', 'assets', false);
-        expect(c.startJob('g', '~/Games/g')).toMatch(/blocked in Settings/);
+        /* the old switch off also stands as a hold, so the refusal is the hold's (SETTINGS-286, 287) */
+        expect(c.startJob('g', '~/Games/g')).toMatch(/map building is switched off/);
     });
 
     it('SETTINGS-43: re-checks the folder as a job starts: one now linked to ~/.ssh is refused', () => {

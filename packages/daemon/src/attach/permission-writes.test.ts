@@ -57,6 +57,7 @@ function rig(
         foldersKnown?: boolean;
         offeredFolders?: string[];
         forgetFoldersThrows?: boolean;
+        otherOffersNothing?: boolean;
     } = {},
 ) {
     const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
@@ -85,7 +86,8 @@ function rig(
             }),
         },
         offered: id => games[id] ?? null,
-        foldersOf: id => (id === 'g' || id === 'k' ? offeredFolders : []),
+        foldersOf: id =>
+            id === 'g' || (id === 'k' && !opts.otherOffersNothing) ? offeredFolders : [],
         loadedGames: () => [
             { pluginId: 'demo', gameIds: ['g', 'h'] },
             { pluginId: 'other', gameIds: ['k'] },
@@ -498,6 +500,35 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         if (now.kind !== 'ok') throw new Error('expected ok');
         expect(now.heldLive.size).toBe(0);
         expect(now.liveOff.size).toBe(0);
+    });
+
+    it('SETTINGS-287: the old maps switch on unblocks only folders no other plugin offers', () => {
+        /* demo's g and other's k offer the same folder; demo's h offers its own */
+        const { writer, blocks } = rig({ offeredFolders: ['~/Games/shared'] });
+        put('reading-blocks.json', { games: [], folders: ['~/Games/shared'] });
+        expect(writer.setPluginMaps('demo', ['g', 'h'], true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.folders]).toEqual(['~/Games/shared']);
+        /* the other plugin's own old switch can still clear it (its games are the only ones left) */
+        const solo = rig({ offeredFolders: ['~/Games/shared'], otherOffersNothing: true });
+        expect(solo.writer.setPluginMaps('demo', ['g', 'h'], true)).toBeNull();
+        const after = solo.blocks.now();
+        expect(after.kind === 'ok' && after.folders.size).toBe(0);
+    });
+
+    it('SETTINGS-287: the old live switch on changes nothing a player set game by game', () => {
+        const { writer, blocks } = rig();
+        expect(writer.setLive('g', false)).toBeNull();
+        const before = fs.readFileSync(file('permissions.json'), 'utf8');
+        expect(writer.setPluginLive('demo', ['g', 'h'], true)).toMatch(/each game/);
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe(before);
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.liveOff]).toEqual(['g']);
+        /* with every game of the plugin off, which is what the old switch's off leaves, on turns them on */
+        expect(writer.setLive('h', false)).toBeNull();
+        expect(writer.setPluginLive('demo', ['g', 'h'], true)).toBeNull();
+        const all = blocks.now();
+        expect(all.kind === 'ok' && all.liveOff.size).toBe(0);
     });
 
     it('the old maps switch with no folder to block is held off, and on drops it', () => {

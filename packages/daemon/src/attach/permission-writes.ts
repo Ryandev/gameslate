@@ -14,6 +14,8 @@ export const NOT_OFFERED = 'nothing offers that game';
 export const NOT_THIS_GAMES_FOLDER = "that isn't a folder this game's maps are built from";
 export const NOT_KEPT = "That change didn't hold: it was not kept";
 export const GAME_UNKNOWN = 'GameSlate knows nothing of that game';
+export const MIXED_LIVE =
+    'Some of its games are set on their own: use each game’s switch in Permissions';
 
 /** What the writer asks of the daemon around it. */
 export interface PermissionHost {
@@ -164,6 +166,10 @@ export class PermissionWriter {
             () => {
                 const perms = this.host.blocks.permissions.now();
                 if (perms.kind === 'problem') return perms.reason;
+                /* "on" must not undo what the player set game by game: only the state the old "off"
+                 * leaves (every game off) is turned on, a mixed one is refused (SETTINGS-287) */
+                const off = gameIds.filter(id => !recordOf(perms.content, id).live);
+                if (on && off.length > 0 && off.length < gameIds.length) return MIXED_LIVE;
                 const games = new Map(perms.content.games);
                 for (const id of gameIds)
                     games.set(id, { ...recordOf(perms.content, id), live: on });
@@ -180,7 +186,15 @@ export class PermissionWriter {
 
     /** The old plugin-wide maps switch: every folder its games' maps are built from. */
     setPluginMaps(pluginId: string, gameIds: readonly string[], on: boolean): string | null {
-        const folders = [...new Set(gameIds.flatMap(id => this.host.foldersOf(id)))];
+        /* "on" clears only folders no other plugin's game offers: a shared folder may be blocked for
+         * another plugin's switch or by the player (SETTINGS-287) */
+        const others = this.host
+            .loadedGames()
+            .filter(p => p.pluginId !== pluginId)
+            .flatMap(p => p.gameIds.flatMap(id => this.host.foldersOf(id)));
+        const folders = [...new Set(gameIds.flatMap(id => this.host.foldersOf(id)))].filter(
+            f => !on || !others.includes(f),
+        );
         return this.commit(
             `${pluginId}: maps ${on ? 'on' : 'off'} for ${folders.length} folders`,
             () => {
@@ -188,14 +202,13 @@ export class PermissionWriter {
                     const problem = this.host.blocks.setFolder(folder, !on, true);
                     if (problem !== null) return problem;
                 }
-                /* with no folder offered there is nothing to block: "off" is kept as a hold until
-                 * there is one, so a plugin the player switched off is never on by default */
-                if (!on && folders.length === 0) return this.holdMaps(pluginId);
-                return on ? this.dropHold(pluginId, 'assets') : null;
+                /* "off" also stands as a hold, so a folder offered later is blocked too and nothing
+                 * is built meanwhile (SETTINGS-286) */
+                return on ? this.dropHold(pluginId, 'assets') : this.holdMaps(pluginId);
             },
             now =>
                 folders.every(f => now.folders.has(f) === !on) &&
-                now.heldAssets.has(pluginId) === (!on && folders.length === 0),
+                now.heldAssets.has(pluginId) === !on,
         );
     }
 
