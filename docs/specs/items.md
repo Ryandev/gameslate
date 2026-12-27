@@ -188,6 +188,14 @@
   the counter row and in chip text (`{counter:id}`); the milliseconds are left off, since they
   are noise at that length. Under an hour keeps 1'23"456 (ITEMS-38), and a time below zero keeps
   its sign (ITEMS-40: -2h 00m 00s). _(#565, item 7: "449'03\"200" for about 7.5 hours)_
+- **ITEMS-99** A counter of format `playtime` (whole milliseconds of time played) reads without
+  the milliseconds, on the Items card, the counter row and in chip text (`{counter:id}`): "42s"
+  under a minute, "8m 31s" under an hour, "2h 24m 58s" from an hour, the parts after the first two
+  digits, cut and never rounded up (59 999 ms is "59s"), a time below zero keeping its sign. A
+  value that isn't whole milliseconds is a "Pack error", as for `duration`; a `playtime` opens no
+  checklist. `duration` is unchanged: race times keep their milliseconds. A core older than the sdk
+  that names `playtime` refuses the pack, as for any format it doesn't know, so a plugin using it
+  declares `minSdk`. _(#786: Castlevania's Play Time read 8'31"983 in its first hour)_
 - **ITEMS-39** The counter row's "Pack error" is drawn as the Items card draws it: in the error
   colour, readable on the game's own surface (4.5:1), smaller than a count, with the pack's fault
   (which counter, which value) on hover and on a line under it (ITEMS-46).
