@@ -829,3 +829,53 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         expect(r.desk.answers().problem).toMatch(/reading-consents\.json is damaged/);
     });
 });
+
+describe('FIRSTRUN-16: a question’s id is its own, and moves when what it asks moves', () => {
+    it('FIRSTRUN-16: two desks (a daemon restart) give the same game different ids, and an old id answers nothing on the new one', () => {
+        const before = rig([A()]);
+        before.desk.attached(attach());
+        const staleId = idOf(before);
+        const after = rig([A()]);
+        after.desk.attached(attach());
+        expect(idOf(after)).not.toBe(staleId);
+        expect(after.desk.answer(staleId, 'allow')).toBe('that question was already answered');
+        expect(after.read).toEqual([]);
+        expect(after.consents.now().entries).toEqual([]);
+    });
+
+    it('FIRSTRUN-16: another game on a fresh desk never carries the first game’s id', () => {
+        const before = rig([A()]);
+        before.desk.attached(attach({ gameId: 'g' }));
+        const first = idOf(before);
+        const after = rig([
+            manifestOf({ id: 'a', name: 'A', version: '0.7.0', gameId: 'h', builds: [one] }),
+        ]);
+        after.desk.attached(attach({ gameId: 'h' }));
+        expect(idOf(after)).not.toBe(first);
+    });
+
+    it('FIRSTRUN-16: the id stays while nothing it asks changes, and is a new one when the plugin, its version or a warning changes', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const first = idOf(r);
+        r.desk.refresh();
+        expect(idOf(r)).toBe(first);
+        r.plugins[0] = {
+            manifest: manifestOf({ id: 'a', name: 'Plugin A', version: '0.8.0', builds: [one] }),
+        };
+        r.desk.refresh();
+        const second = idOf(r);
+        expect(second).not.toBe(first);
+        expect(r.desk.answer(first, 'allow')).toBe('that question was already answered');
+        r.plugins[0] = {
+            manifest: manifestOf({
+                id: 'a',
+                name: 'Plugin A renamed',
+                version: '0.8.0',
+                builds: [one],
+            }),
+        };
+        r.desk.refresh();
+        expect(idOf(r)).not.toBe(second);
+    });
+});
