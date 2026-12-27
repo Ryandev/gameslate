@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import type { Place } from '../app-props.js';
-import { REGISTRY_URL } from '../settings/appConfig.js';
+import type { MapLandmark } from '@gameslate/sdk';
+import { REGISTRY_URL, type WaypointAction } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
 import { useLeaveViewedAreaOf, useViewedAreaOf } from '../hooks/useViewedArea.js';
@@ -37,6 +38,19 @@ export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown:
 function nextProps(m: AppModel, viewed: Parameters<typeof nextNamingOfModel>[1]) {
     const next = nextNamingOfModel(m, viewed);
     return { nextPinId: next?.pinId ?? null, nextStepTitle: next?.title ?? null };
+}
+
+/** The Map's routes to a pin and from a card, made in the place the Map shows (SPOILERS-75): a
+ * pin's id means that place's pin, the player's own where no other place is viewed. */
+export function routesIn(
+    way: Pick<AppModel['way'], 'plotRouteToLandmark' | 'setWaypointFromAction'>,
+    viewed: { locationId?: string } | null | undefined,
+) {
+    const placeId = viewed?.locationId;
+    return {
+        onPlotRouteToLandmark: (lm: MapLandmark) => way.plotRouteToLandmark(lm, placeId),
+        onTriggerWayfind: (act: WaypointAction) => way.setWaypointFromAction(act, true, placeId),
+    };
 }
 
 type SlotProps = { m: AppModel; place: Place; givesHealth?: boolean };
@@ -107,9 +121,8 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             onUpgradeNudge={() => void nudge.runMapNudge(2)}
             onClearOverlay={() => live.broadcastTrail(null)}
             onRequestNudge={() => void nudge.runMapNudge(1)}
-            onPlotRouteToLandmark={way.plotRouteToLandmark}
+            {...routesIn(way, viewed)}
             onPlotRouteThrough={way.plotRouteThrough}
-            onTriggerWayfind={act => way.setWaypointFromAction(act, true, viewed?.locationId)}
             onContinueNudgeInChat={nudge.continueNudgeInChat}
             {...cells}
             getSpotHint={spot.getSpotHint}

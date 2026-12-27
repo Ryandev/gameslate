@@ -71,6 +71,15 @@ function pinAt(pinId: string | undefined, placeId: string | undefined): PinAt | 
     return pinId === undefined ? undefined : { pinId, placeId };
 }
 
+/** The floor a pin is on: a note of the player's by its own, a pin of the map by where it is. */
+function layerOf(map: LocationMap, lm: MapLandmark, custom: CustomMapPin | undefined) {
+    if (!custom) return map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
+    return map.layers.length > 0 ? noteLayer(custom, map.layers) : undefined;
+}
+
+/** A waypoint's place, where it is known. */
+const inPlace = (placeId: string | undefined) => (placeId === undefined ? {} : { placeId });
+
 /** Pointing at things on the map: spotlights and waypoint routes, shared with every screen. A
  * route's words follow the place of its pin (SPOILERS-75): `setWaypointFromAction`'s `placeId`,
  * the player's own where not said. */
@@ -94,15 +103,11 @@ export function wayfinding(deps: WayfindingDeps) {
         else if (deps.connectedClients > 1) flashToast('Marked on Map screen');
     };
 
-    const plotRouteToLandmark = (lm: MapLandmark) => {
+    const plotRouteToLandmark = (lm: MapLandmark, placeId = deps.gameState?.locationId) => {
         const map = deps.locMap;
         if (!map) return;
         const custom = deps.customPinsForLocation.find(cp => cp.id === lm.id);
-        const layer = custom
-            ? map.layers.length > 0
-                ? noteLayer(custom, map.layers)
-                : undefined
-            : map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
+        const layer = layerOf(map, lm, custom);
         const onMap = custom ? undefined : deps.pinName(lm.id);
         const name = custom ? lm.label : (onMap ?? deps.landmarkName(lm));
         /* SPOILERS-64: a pin this map lacks carries its label, only where this level names it */
@@ -111,13 +116,14 @@ export function wayfinding(deps: WayfindingDeps) {
             landmarkId: lm.id,
             world: lm.world,
             layerId: layer?.id,
+            ...inPlace(placeId),
             ...(carried ? { label: lm.label } : {}),
         };
         const waypoints = routeWaypoints(deps.gameState?.position, target);
         deps.broadcastTrail(
             wayfindTrail(custom ? lm.label : false, lm.requiresObjective, waypoints),
         );
-        const pin = pinAt(lm.id, deps.gameState?.locationId);
+        const pin = pinAt(lm.id, placeId);
         if (deps.activePanel !== 'map') revealOnMap(routeToast('to', name, pin, deps.next));
     };
 
@@ -134,6 +140,7 @@ export function wayfinding(deps: WayfindingDeps) {
             landmarkId: action.landmarkId,
             world: action.world,
             layerId: action.layerId,
+            ...inPlace(placeId),
             ...(mapName === undefined ? { label: action.targetName } : {}),
         };
         const waypoints = routeWaypoints(from, target);

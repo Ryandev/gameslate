@@ -26,7 +26,7 @@ const here = state({ position: null, locationId: 'temple', flags: { seen: false 
 const boss = pin('boss_door', { label: NAME, world: [40, 0, 40], revealWhen: { flag: 'seen' } });
 const lair = pin('lair', { label: 'Hidden Lair', world: [9, 0, 9], revealWhen: { flag: 'seen' } });
 const map = oneLayerMap([boss, lair]);
-const next: NextNaming = { pinId: 'boss_door', title: TITLE };
+const next: NextNaming = { pinId: 'boss_door', title: TITLE, placeId: 'temple' };
 const HELD: SpoilerLevel[] = ['found', 'left'];
 
 const ctxAt = (level: SpoilerLevel): PinSpoilerContext => ({
@@ -40,7 +40,7 @@ const nameAt = (level: SpoilerLevel) => (id: string) =>
     pinNameOnMap(id, map.layers, 'temple', ctxAt(level));
 const wayfindTo = (id: string, world: [number, number, number]): MapTrail => ({
     label: 'Wayfind',
-    waypoints: [{ landmarkId: id, world, layerId: 'f1' }],
+    waypoints: [{ landmarkId: id, world, layerId: 'f1', placeId: 'temple' }],
 });
 
 describe('SPOILERS-66, 67: the banner a route reads', () => {

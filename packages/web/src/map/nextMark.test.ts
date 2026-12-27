@@ -201,10 +201,11 @@ describe('SPOILERS-74: Next is named wherever its step is', () => {
         const a = ask({ inventory: ['sword', 'shield'] });
         expect(nextNamingAnywhere(a)).toEqual(nextNaming(a));
     });
-    it('SPOILERS-75: says no place for a step with none of its own', () => {
-        const a = ask({ inventory: ['sword'] });
+    it("SPOILERS-75: a step with no place of its own is read in the player's, or the one shown", () => {
+        const a = { ...ask({ inventory: ['sword'] }), shownLocationId: 'cellar' };
         expect(nextNamingAnywhere(a)?.pinId).toBe('shield_chest');
-        expect(nextNamingAnywhere(a)).not.toHaveProperty('placeId');
+        expect(nextNamingAnywhere(a)?.placeId).toBe('deku_tree');
+        expect(nextNaming(a)?.placeId).toBe('cellar');
     });
     it('is none where there is no pin to name', () => {
         expect(nextNamingAnywhere(ask({ inventory: [] }))).toBeNull();

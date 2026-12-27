@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import type { MapTrail, SpoilerLevel } from '@gameslate/sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GameManifest, MapTrail, SpoilerLevel } from '@gameslate/sdk';
+import { resolveTrailFromReplyOrQuery } from './ai/reply-actions.js';
 import { chipLabel, routeBanner, routeToast, wayfindWords } from './map/route-words.js';
 import type { NextNaming } from './map/route-words.js';
+import { routesIn } from './map/MapSlot.js';
 import { wayfinding } from './map/wayfinding.js';
 import type { WaypointAction } from './settings/appConfig.js';
 import {
@@ -10,8 +12,11 @@ import {
     pinNameWhenLoaded,
     type PinSpoilerContext,
 } from './spoilers/pinSpoilers.js';
+import { MapPanel } from './map/MapPanel.js';
+import { mapPanelProps as props } from './testing/mapPanelProps.js';
+import { render } from './testing/render.js';
 import { oneLayerMap, pin, state } from './testing/fixtures.js';
-import { scopeAt } from './testing/spoilers.js';
+import { scopeAt, underSpoilers } from './testing/spoilers.js';
 
 /* SPOILERS-75 (#774): a pin id names a pin only within its place; Next's step is in the cellar,
  * the player's route is to a pin of the same id in the temple. */
@@ -32,17 +37,23 @@ const ctxAt = (level: SpoilerLevel): PinSpoilerContext => ({
 });
 const nameAt = (level: SpoilerLevel) => (id: string) =>
     pinNameOnMap(id, map.layers, 'temple', ctxAt(level));
-const trail: MapTrail = {
+/* a route to `ex_1`, made in the place `placeId` */
+const trailIn = (placeId?: string): MapTrail => ({
     label: 'Wayfind',
-    waypoints: [{ landmarkId: 'ex_1', world: ex1.world, layerId: 'f1' }],
-};
+    waypoints: [
+        { landmarkId: 'ex_1', world: ex1.world, layerId: 'f1', ...(placeId ? { placeId } : {}) },
+    ],
+});
+const trail = trailIn();
 
 describe('SPOILERS-75: the words of a route to a pin of the same id in another place', () => {
     it.each(LEVELS)(
         '%s: the banner says "Wayfinding" for the temple, the title for the cellar',
         level => {
-            expect(routeBanner(trail, nameAt(level), next, 'temple')).toBe('Wayfinding');
-            expect(routeBanner(trail, nameAt(level), next, 'cellar')).toBe(`Wayfind: ${TITLE}`);
+            expect(routeBanner(trailIn('temple'), nameAt(level), next)).toBe('Wayfinding');
+            expect(routeBanner(trailIn('cellar'), nameAt(level), next)).toBe(`Wayfind: ${TITLE}`);
+            /* a route from a sender that says no place is not known to be Next's */
+            expect(routeBanner(trailIn(), nameAt(level), next)).toBe('Wayfinding');
         },
     );
 
@@ -68,13 +79,9 @@ describe('SPOILERS-75: the words of a route to a pin of the same id in another p
         );
     });
 
-    it('a step with no place of its own names the pin in whatever place the route is in', () => {
-        const anywhere: NextNaming = { pinId: 'ex_1', title: TITLE };
-        expect(routeBanner(trail, nameAt('left'), anywhere, 'temple')).toBe(`Wayfind: ${TITLE}`);
-    });
-
     function routes(mapShown: boolean, nextHere: NextNaming = next) {
         const toasts: string[] = [];
+        const trails: MapTrail[] = [];
         const way = wayfinding({
             gameState: here,
             positionRef: { current: null },
@@ -85,7 +92,9 @@ describe('SPOILERS-75: the words of a route to a pin of the same id in another p
             next: nextHere,
             send: () => undefined,
             showSpotlight: () => undefined,
-            broadcastTrail: () => undefined,
+            broadcastTrail: t => {
+                if (t) trails.push(t);
+            },
             mapShown,
             activePanel: 'chat',
             setActivePanel: () => undefined,
@@ -102,7 +111,7 @@ describe('SPOILERS-75: the words of a route to a pin of the same id in another p
             world: ex1.world,
             layerId: 'f1',
         };
-        return { toasts, way, action };
+        return { toasts, trails, way, action };
     }
 
     it('wayfinding: a route in the player\'s place is "Wayfinding", in Next\'s place the title', () => {
@@ -111,6 +120,12 @@ describe('SPOILERS-75: the words of a route to a pin of the same id in another p
         r.way.setWaypointFromAction(r.action, true);
         r.way.setWaypointFromAction(r.action, true, 'cellar');
         expect(r.toasts).toEqual(['Wayfinding', 'Wayfinding', `Wayfind: ${TITLE}`]);
+        /* the route says the place its pin is in, to every screen */
+        expect(r.trails.map(t => t.waypoints.at(-1)?.placeId)).toEqual([
+            'temple',
+            'temple',
+            'cellar',
+        ]);
         const off = routes(false);
         off.way.setWaypointFromAction(off.action);
         off.way.setWaypointFromAction(off.action, false, 'cellar');
@@ -122,5 +137,91 @@ describe('SPOILERS-75: the words of a route to a pin of the same id in another p
         r.way.plotRouteToLandmark(ex1);
         r.way.setWaypointFromAction(r.action, true);
         expect(r.toasts).toEqual([`Wayfind: ${TITLE}`, `Wayfind: ${TITLE}`]);
+    });
+});
+
+describe('SPOILERS-75: the banner of a route made in another place than the one viewed', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+    /* the player routed in `madeIn`; the Map shows the cellar, where Next is `ex_1` */
+    const bannerOf = (madeIn: string) =>
+        render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        gameState: here,
+                        mapConfig: map,
+                        locationId: 'cellar',
+                        nextPinId: 'ex_1',
+                        nextStepTitle: TITLE,
+                        activeTrail: { seq: 1, trail: trailIn(madeIn) },
+                    })}
+                />,
+                scopeAt('left', { state: here }),
+            ),
+        ).container.querySelector('.wayfind-title-txt')?.textContent;
+
+    it('says "Wayfinding" for the pin of the place the route was made in', () => {
+        expect(bannerOf('temple')).toBe('Wayfinding');
+    });
+    it("says the title for the pin of Next's own place", () => {
+        expect(bannerOf('cellar')).toBe(`Wayfind: ${TITLE}`);
+    });
+});
+
+describe('SPOILERS-75: the routes the Map makes are made in the place it shows', () => {
+    it("the pin route and the card's waypoint both carry the viewed place", () => {
+        const seen: unknown[] = [];
+        const way = {
+            plotRouteToLandmark: (...a: unknown[]) => seen.push(['pin', ...a.slice(1)]),
+            setWaypointFromAction: (...a: unknown[]) => seen.push(['card', ...a.slice(1)]),
+        };
+        const routes = routesIn(way, { locationId: 'cellar' });
+        routes.onPlotRouteToLandmark(ex1);
+        routes.onTriggerWayfind({
+            kind: 'waypoint',
+            id: 'w',
+            label: 'x',
+            targetName: 'x',
+            landmarkId: 'ex_1',
+            layerId: 'f1',
+            world: ex1.world,
+        });
+        expect(seen).toEqual([
+            ['pin', 'cellar'],
+            ['card', true, 'cellar'],
+        ]);
+    });
+});
+
+describe("SPOILERS-75: an AI reply's route says the place it was made in", () => {
+    it("the one-pin route carries the sender's place", () => {
+        const manifest: GameManifest = {
+            schemaVersion: 1,
+            gameId: 'game',
+            requiresStateSchema: 2,
+            title: 'Game',
+            capabilities: [],
+            locations: { temple: { name: 'Temple', map } },
+            items: {},
+        };
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: 'Head there.',
+            userQuery: 'where?',
+            manifest,
+            state: here,
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: here }),
+            focusedLandmark: ex1,
+        });
+        expect(r.trail?.waypoints.at(-1)?.placeId).toBe('temple');
     });
 });

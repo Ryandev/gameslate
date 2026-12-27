@@ -30,11 +30,15 @@ interface RouteStop {
 
 /** The stops as sent to the other screens: a pin of the map by its id alone, anything else
  * (a note of the player's, a live NPC) with its own label (SPOILERS-62). */
-export const sentStops = (stops: readonly RouteStop[]): MapTrail['waypoints'] =>
+export const sentStops = (
+    stops: readonly RouteStop[],
+    placeId: string | undefined,
+): MapTrail['waypoints'] =>
     stops.map(s => ({
         landmarkId: s.id,
         world: s.world,
         layerId: s.layerId,
+        ...(placeId === undefined ? {} : { placeId }),
         ...(s.onMap ? {} : { label: s.label }),
     }));
 
@@ -71,7 +75,7 @@ export function activeWaypointWords(targetName: string, mapShown: boolean): stri
 export interface NextNaming {
     pinId: string;
     title: string;
-    /** the place of Next's step; none: the step names no place, so any place's pin of that id */
+    /** the place of Next's step, the place the step is read in where it names none (SPOILERS-75) */
     placeId?: string;
 }
 
@@ -85,7 +89,7 @@ export interface PinAt {
 /** Whether `pin` is the pin Next names: the same id in the same place. */
 function isNextPin(pin: PinAt, next: NextNaming | null): next is NextNaming {
     if (next?.pinId !== pin.pinId) return false;
-    return next.placeId === undefined || next.placeId === pin.placeId;
+    return next.placeId === pin.placeId;
 }
 
 /** What a route to one pin reads as, at this screen's level: "Wayfind: <name>"; where the level
@@ -116,13 +120,12 @@ export function routeBanner(
     trail: MapTrail,
     nameOf: (pinId: string) => string | undefined,
     next: NextNaming | null,
-    placeId?: string,
 ): string {
     const pins = trail.waypoints.flatMap(w => (w.landmarkId === undefined ? [] : [w]));
     const last = pins.at(-1);
     if (trail.label === WAYFIND_WORD && last?.landmarkId !== undefined) {
         const name = nameOf(last.landmarkId) ?? last.label ?? HELD_PIN_NAME;
-        return wayfindWords(name, { pinId: last.landmarkId, placeId }, next);
+        return wayfindWords(name, { pinId: last.landmarkId, placeId: last.placeId }, next);
     }
     return pins.some(w => w.landmarkId !== undefined && nameOf(w.landmarkId) === HELD_PIN_NAME)
         ? ROUTE_WORD

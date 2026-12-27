@@ -52,7 +52,7 @@ function bannerLabelFor(
 ): string | null {
     const trail = p.activeTrail?.trail;
     const next = nextOf(p);
-    if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf, next, p.locationId);
+    if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf, next);
     const target = p.spotlight?.target;
     if (!target) return null;
     /* SPOILERS-65: a spotlit pin of the map is named as this level names it, whatever label came */
