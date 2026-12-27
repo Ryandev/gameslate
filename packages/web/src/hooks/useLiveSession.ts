@@ -327,6 +327,16 @@ function useLastPlayedOnStop(stopped: boolean, session: ReturnType<typeof useGam
     }, [stopped, beforePlay, setGameId, setGameState, positionRef, trailRef]);
 }
 
+/** What a dropped link leaves untold: the question asked is not known to be asked still, since the
+ * desk tells a screen only what is open, never that one was answered meanwhile (FIRSTRUN-16). */
+function linkDropped(setters: {
+    setConnStatus: (status: 'offline') => void;
+    setConsent: (consent: null) => void;
+}): void {
+    setters.setConnStatus('offline');
+    setters.setConsent(null);
+}
+
 /**
  * The live link to the daemon: game state and events, who else is connected, and the shared map
  * overlays (spotlight, trail, done/custom pins).
@@ -369,7 +379,7 @@ export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
             sink,
             transport,
             onSocket: ws => (wsRef.current = ws),
-            onDisconnected: () => link.setters.setConnStatus('offline'),
+            onDisconnected: () => linkDropped(link.setters),
             onIncompatible: () => link.setters.setPageIsStale(true),
             onConsent: link.setters.setConsent,
         });

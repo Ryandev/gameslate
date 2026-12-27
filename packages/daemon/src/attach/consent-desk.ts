@@ -11,6 +11,7 @@ import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
 import { factsOf, neverLine, shownText, type Facts } from './consent-facts.js';
 import {
     firstPrompt,
+    issueId,
     sameRun,
     slotsOf,
     updatePrompt,
@@ -325,13 +326,14 @@ export class ConsentDesk {
         const { gameId } = session.attach;
         const wasReadable = session.last === 'read';
         if (decision.kind === 'ask') {
-            session.promptId ??= `p${this.nextId++}`;
+            issueId(session, this.find(gameId));
             if (!session.journaled && this.screens.size === 0) {
                 session.journaled = true;
                 this.journalNoScreen(gameId);
             }
         } else {
             session.promptId = null;
+            session.asked = null;
         }
         if (
             decision.kind === 'refused' &&

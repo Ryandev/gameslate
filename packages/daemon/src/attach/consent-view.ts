@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { PluginManifest } from '@gameslate/sdk';
 import type { ConsentPrompt } from './consent-messages.js';
 import { shownText, type Facts, type Started } from './consent-facts.js';
@@ -41,6 +42,8 @@ export interface Session {
     attach: Attach;
     facts: Facts | null;
     promptId: string | null;
+    /** what the question with that id shows (`askedOf`): a new id when it changes */
+    asked?: string | null;
     notNowFirst: boolean;
     answeredNoBuild: boolean;
     journaled: boolean;
@@ -65,6 +68,23 @@ export function slotsOf(found: Found) {
             version: shownText(found.owner.version),
         },
     };
+}
+
+/** What a first-time question shows to a screen that may answer, as one string: the question has
+ * another id when this changes, so an answer meant for what was shown never lands on what is
+ * asked now (FIRSTRUN-16). */
+export const askedOf = (session: { attach: Attach; facts: Facts | null }, found: Found): string =>
+    JSON.stringify(firstPrompt(session, found, '', { canChange: true }));
+
+/** Gives the session's question its id: a random one, so one from before a restart names nothing
+ * now, and a new one when what is asked changes (a plugin updated, a warning gone), so an answer
+ * is only ever for what its screen showed (FIRSTRUN-16). */
+export function issueId(session: Session, found: Found | null): void {
+    if (found === null) return;
+    const asked = askedOf(session, found);
+    if (session.promptId !== null && session.asked === asked) return;
+    session.promptId = `p${crypto.randomUUID()}`;
+    session.asked = asked;
 }
 
 export function firstPrompt(

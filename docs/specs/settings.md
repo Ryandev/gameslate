@@ -780,7 +780,8 @@ change what is read.
   Settings at Plugins with that plugin's dialog in view (SETTINGS-174). It sits where the "Not read"
   notice sits (SETTINGS-75, the banner under the bar) and replaces "Launch <game> through
   GameSlate" there. On a read-only screen the link goes to the same place, which shows the
-  question without buttons (SETTINGS-107). _(decision 9b, 2026-12-22)_
+  question without buttons (SETTINGS-107). A first-time question a screen may answer is drawn as a
+  pop-up instead where it can be (FIRSTRUN-16 to 18). _(decision 9b, 2026-12-22)_
 - **SETTINGS-116** Every word of SETTINGS-107 to 115 comes from the core's own fixed
   text, with the plugin's, game's and program's names in their own slots as text. **What the app
   does today:** the web app has no translation system and no UI language setting: every word of
