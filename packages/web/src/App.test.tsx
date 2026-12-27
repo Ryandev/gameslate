@@ -542,3 +542,44 @@ describe('the rebuild notice on Inventory and Ref (MAP-101)', () => {
         },
     );
 });
+
+describe("ITEMS-94: the app hands a name's ask to the Ref page (the real wiring)", () => {
+    const NOTES = {
+        bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' } },
+        ghoul: { name: 'Ghoul', hp: 9, seenWhen: { flag: 'ghoul' } },
+    };
+    function refWith(enemyFocus: { key: string; seq: number } | null) {
+        const base = modelFor({ conn: 'live', running: true, panel: 'reference' });
+        const pack = base.pack as unknown as { catalogue: Record<string, unknown> };
+        model.current = {
+            ...base,
+            pack: {
+                ...pack,
+                catalogue: {
+                    ...pack.catalogue,
+                    actorNotes: { file: 'e.json', reference: { id: 'foes', title: 'Foes' } },
+                },
+            },
+            prefs: { ...base.prefs, refOpen: { 'undefined:foes': true } },
+            gameState: state({ flags: { bat: true, ghoul: true } }),
+            actorNotes: NOTES,
+            actorNotesProblem: null,
+            localAssets: { ...base.localAssets, actors: new Set<string>() },
+            enemyFocus,
+            showEnemy: vi.fn(),
+        } as unknown as AppModel;
+        return render(<App />);
+    }
+    const open = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('.actor-entry.is-open .guide-entry-title')].map(
+            e => e.textContent,
+        );
+
+    it('ITEMS-94: the enemy the model says was asked for is open on the Ref page', () => {
+        expect(open(refWith({ key: 'ghoul', seq: 1 }))).toEqual(['Ghoul']);
+    });
+
+    it('ITEMS-94: with no ask, none is open', () => {
+        expect(open(refWith(null))).toEqual([]);
+    });
+});

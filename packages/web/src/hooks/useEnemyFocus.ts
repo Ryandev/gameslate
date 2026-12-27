@@ -20,29 +20,36 @@ export function useEnemyFocus(setActivePanel: (p: PanelId) => void, canShow: boo
         },
         [setActivePanel],
     );
-    return { enemyFocus, showEnemy: canShow ? show : null };
+    /* the list that opened it hands the ask back: a later visit to Ref forces nothing */
+    const enemyApplied = useCallback(() => setEnemyFocus(null), []);
+    return { enemyFocus, showEnemy: canShow ? show : null, enemyApplied };
 }
 
 /** An enemy list's own state: which enemy is open, and the chips picked (kept while the page is
  * open, QUEST-23). A name's ask (ITEMS-94) opens that enemy with no chip left on that could hide
  * it, and opens the section first when it is closed (`onToggle` takes the state it is in); each
  * ask counts, so one that was closed since opens again. */
-export function useActorListState(
-    focus: EnemyFocus | null | undefined,
-    section: { bare: boolean | undefined; open: boolean; onToggle: (open: boolean) => void },
-) {
+export function useActorListState(list: {
+    focus?: EnemyFocus | null | undefined;
+    bare?: boolean | undefined;
+    open: boolean;
+    onToggle: (open: boolean) => void;
+    /** the ask is applied: the app drops it */
+    onFocusApplied?: (() => void) | undefined;
+}) {
     const [openKey, setOpenKey] = useState<string | null>(null);
     const [picks, setPicks] = useState<FilterPicks>({});
-    const latest = useRef(section);
-    latest.current = section;
-    const key = focus?.key ?? null;
-    const seq = focus?.seq ?? 0;
+    const latest = useRef(list);
+    latest.current = list;
+    const key = list.focus?.key ?? null;
+    const seq = list.focus?.seq ?? 0;
     useEffect(() => {
         if (key === null) return;
         setPicks({});
         setOpenKey(key);
         const s = latest.current;
         if (s.bare !== true && !s.open) s.onToggle(s.open);
+        s.onFocusApplied?.();
     }, [key, seq]);
     return { openKey, setOpenKey, picks, setPicks };
 }

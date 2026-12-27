@@ -378,4 +378,3 @@
 - **ITEMS-95** A notes file that can't be read, or isn't built yet, is the entry's `droppedBy` sentence
   too, never "nothing drops it". The line and the names in it go nowhere but the screen: the chat
   prompt holds none of it. _(#766)_
-

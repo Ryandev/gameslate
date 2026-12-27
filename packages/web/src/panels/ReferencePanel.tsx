@@ -29,6 +29,8 @@ interface ReferencePanelProps extends PanelChromeProps {
     actorPictureSrc: ActorPictureSrc;
     /** the enemy an item's "Dropped by" name asked to open (ITEMS-94) */
     enemyFocus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it */
+    onEnemyApplied?: () => void;
 }
 
 /** Quick Reference: the pack's catalogue reference sections, as accordions. */
@@ -68,6 +70,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
                         actorNotes={props.actorNotes}
                         actorPictureSrc={props.actorPictureSrc}
                         enemyFocus={props.enemyFocus ?? null}
+                        onEnemyApplied={props.onEnemyApplied}
                     />
                 </div>
             </section>
@@ -94,6 +97,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
                         onToggle={open => props.onToggleSection(`${pack.id}:${actorRef.id}`, open)}
                         pictureSrc={props.actorPictureSrc}
                         focus={props.enemyFocus ?? null}
+                        onFocusApplied={props.onEnemyApplied}
                     />
                 )}
             </div>

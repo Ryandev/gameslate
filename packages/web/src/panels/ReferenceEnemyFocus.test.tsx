@@ -23,8 +23,9 @@ function panel(
     pack: PackData,
     focus: { key: string; seq: number } | null,
     refOpen: Record<string, boolean>,
-    onToggleSection = vi.fn(),
+    fns = { onToggleSection: vi.fn(), onEnemyApplied: vi.fn() },
 ) {
+    const { onToggleSection, onEnemyApplied } = fns;
     const gameState = state({ flags: { bat: true, ghoul: true } });
     const ui = (f: typeof focus) =>
         underSpoilers(
@@ -41,11 +42,12 @@ function panel(
                 actorNotes={NOTES}
                 actorPictureSrc={() => null}
                 enemyFocus={f}
+                onEnemyApplied={onEnemyApplied}
             />,
             scopeAt('all', { state: gameState }),
         );
     const r = render(ui(focus));
-    return { r, ui, onToggleSection };
+    return { r, ui, onToggleSection, onEnemyApplied };
 }
 const openOnes = (r: ReturnType<typeof render>) =>
     [...r.container.querySelectorAll('.actor-entry.is-open .guide-entry-title')].map(
@@ -80,5 +82,18 @@ describe('ITEMS-94: Ref opens the enemy a name asked for', () => {
         const { r } = panel(manual, { key: 'bat', seq: 1 }, {});
         expect(r.container.querySelector('.ref-page-heading')?.textContent).toBe('Enemies');
         expect(openOnes(r)).toEqual(['Bat']);
+    });
+
+    it('ITEMS-94: the ask is handed back once applied, in the list and in a manual, so a later visit to Ref forces nothing', () => {
+        for (const pack of [plain, manual]) {
+            const { onEnemyApplied, onToggleSection } = panel(pack, { key: 'bat', seq: 1 }, {});
+            expect(onEnemyApplied).toHaveBeenCalledTimes(1);
+            /* the page then drops the ask, and Ref is drawn again: nothing is forced */
+            const again = panel(pack, null, { 'game:enemies': true });
+            expect(again.onEnemyApplied).not.toHaveBeenCalled();
+            expect(again.onToggleSection).not.toHaveBeenCalled();
+            expect(openOnes(again.r)).toEqual([]);
+            expect(onToggleSection.mock.calls.length).toBeLessThanOrEqual(1);
+        }
     });
 });

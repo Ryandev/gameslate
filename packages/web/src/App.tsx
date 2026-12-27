@@ -124,6 +124,8 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             onToggleSection={prefs.toggleRefSection}
             guide={guideFor(m)}
             actorNotes={m.actorNotes}
+            enemyFocus={m.enemyFocus}
+            onEnemyApplied={m.enemyApplied}
             actorPictureSrc={makeActorPictureSrc(
                 m.gameId,
                 m.localAssets.actors,

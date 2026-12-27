@@ -43,6 +43,8 @@ export interface ActorSectionProps {
     bare?: boolean;
     /** the enemy an item's "Dropped by" name asked to open; each ask opens it again (ITEMS-94) */
     focus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it, so Ref drawn again later forces nothing */
+    onFocusApplied?: () => void;
 }
 
 interface ActorRow {
@@ -255,22 +257,10 @@ function ActorRows({
     );
 }
 
-export function ActorSection({
-    section,
-    notes,
-    state,
-    open,
-    onToggle,
-    pictureSrc,
-    bare,
-    focus,
-}: ActorSectionProps) {
+export function ActorSection(props: ActorSectionProps) {
+    const { section, notes, state, open, onToggle, pictureSrc, bare } = props;
     const { scope } = useSpoilers();
-    const { openKey, setOpenKey, picks, setPicks } = useActorListState(focus, {
-        bare,
-        open,
-        onToggle,
-    });
+    const { openKey, setOpenKey, picks, setPicks } = useActorListState(props);
     const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
     const filters = drawnFilters(

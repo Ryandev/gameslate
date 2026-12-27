@@ -43,6 +43,8 @@ export interface ActorsProps {
     pictureSrc: ActorPictureSrc;
     /** the enemy an item's "Dropped by" name asked to open (ITEMS-94) */
     focus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it */
+    onFocusApplied?: (() => void) | undefined;
 }
 
 /** The kinds that have a page. */

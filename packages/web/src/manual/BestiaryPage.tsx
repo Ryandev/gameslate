@@ -24,6 +24,7 @@ export function BestiaryPage({ section, state, actors }: PageProps & { section: 
                     onToggle={() => undefined}
                     pictureSrc={list.pictureSrc}
                     focus={list.focus ?? null}
+                    onFocusApplied={list.onFocusApplied}
                 />
             ) : (
                 <p className="empty-note">

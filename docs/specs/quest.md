@@ -244,4 +244,3 @@
   words of its "Dropped by" line while no enemy can be named (ITEMS-93). Both fields are strict
   additions: an older core refuses the file and the pack, so a plugin using either needs the sdk that
   has them. Neither goes to the chat or off the PC. _(#766)_
-

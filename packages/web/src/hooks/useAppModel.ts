@@ -388,6 +388,7 @@ export function useAppModel() {
         actorNotesProblem: m.actorNotesProblem,
         enemyFocus: m.enemyFocus,
         showEnemy: m.showEnemy,
+        enemyApplied: m.enemyApplied,
         collectibleLoad: m.collectibleLoad,
         setCollectSheet: m.setCollectSheet,
         chat: m.chat,

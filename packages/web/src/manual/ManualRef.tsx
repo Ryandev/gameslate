@@ -49,25 +49,28 @@ function scroller(el: HTMLElement | null): HTMLElement | null {
     return null;
 }
 
-/** Ref as a game manual (#540): the sub bar and one page at a time. */
 /** A name in an item's "Dropped by" line brings the bestiary page of the enemy list to the front. */
-function usePageOfEnemy(
-    focus: EnemyFocus | null,
-    sections: readonly ManualSection[],
-    actorId: string | undefined,
-    pick: (id: string) => void,
-) {
-    const latest = useRef({ sections, actorId, pick });
-    latest.current = { sections, actorId, pick };
-    const seq = focus?.seq ?? 0;
+function usePageOfEnemy(p: {
+    focus: EnemyFocus | null;
+    sections: readonly ManualSection[];
+    actorId: string | undefined;
+    pick: (id: string) => void;
+    applied: (() => void) | undefined;
+}) {
+    const latest = useRef(p);
+    latest.current = p;
+    const seq = p.focus?.seq ?? 0;
     useEffect(() => {
         if (seq === 0) return;
         const l = latest.current;
         const page = l.sections.find(s => s.kind === 'bestiary' && s.ref === l.actorId);
+        /* no bestiary page to open it on: the ask is dropped, not kept for a later visit */
         if (page) l.pick(page.id);
+        else l.applied?.();
     }, [seq]);
 }
 
+/** Ref as a game manual (#540): the sub bar and one page at a time. */
 export function ManualRef(props: {
     pack: PackData;
     sections: readonly ManualSection[];
@@ -78,17 +81,20 @@ export function ManualRef(props: {
     actorPictureSrc: ActorPictureSrc;
     /** the enemy an item's "Dropped by" name asked to open: the bestiary page comes to the front */
     enemyFocus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it */
+    onEnemyApplied?: () => void;
 }) {
     const { pack, sections, state, guide, actorNotes, actorPictureSrc } = props;
     const focus = props.enemyFocus ?? null;
     const [picked, setPicked] = useState<string | null>(null);
     const section = sections.find(s => s.id === picked) ?? sections[0];
-    usePageOfEnemy(
-        props.enemyFocus ?? null,
+    usePageOfEnemy({
+        focus,
         sections,
-        pack.catalogue.actorNotes?.reference?.id,
-        setPicked,
-    );
+        actorId: pack.catalogue.actorNotes?.reference?.id,
+        pick: setPicked,
+        applied: props.onEnemyApplied,
+    });
     const top = useRef<HTMLDivElement>(null);
     const shown = useRef(section?.id);
     /* REFMAN-35: a new page opens at its top, not where the last one was read to */
@@ -104,7 +110,13 @@ export function ManualRef(props: {
     const actorSection = pack.catalogue.actorNotes?.reference;
     const actors =
         actorNotes && actorSection
-            ? { section: actorSection, notes: actorNotes, pictureSrc: actorPictureSrc, focus }
+            ? {
+                  section: actorSection,
+                  notes: actorNotes,
+                  pictureSrc: actorPictureSrc,
+                  focus,
+                  onFocusApplied: props.onEnemyApplied,
+              }
             : null;
     return (
         <div ref={top}>

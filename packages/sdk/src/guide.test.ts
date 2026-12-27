@@ -674,8 +674,13 @@ describe('QUEST-101: an item entry says what drops it in a sentence', () => {
             droppedBy: 'Some enemies in the keep',
         });
         expect(e.droppedBy).toBe('Some enemies in the keep');
-        expect(ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', droppedBy: '' }).success).toBe(
-            false,
-        );
+        for (const droppedBy of ['', 'x'.repeat(201)])
+            expect(ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', droppedBy }).success).toBe(
+                false,
+            );
+        expect(
+            ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', droppedBy: 'x'.repeat(200) })
+                .success,
+        ).toBe(true);
     });
 });
