@@ -14,7 +14,7 @@ import {
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
-import { MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
+import { MapPinButton, NotePin, noteLandmark, pinLabel, pinNumber } from './MapPins.js';
 import type { NextPin } from './next-pin.js';
 import { LiveActors } from './MapLiveActors.js';
 import { actorNotesKey } from '../notes/actorNotes.js';
@@ -22,6 +22,7 @@ import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { foughtBossPins } from './bossPins.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
+import { spreadNumbered, type NumberedSpread } from './numbered-pins.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
 import { PartnerPins } from '../MapPartners.js';
 import type { PartnerOnMap } from '../partners.js';
@@ -93,6 +94,14 @@ export function pinTokenUrl(
 
 const pct = mapPercent;
 
+const pointOf = (lm: MapLandmark, view: MapView3D) =>
+    projectWorldToMap3D(view, {
+        x: lm.world[0],
+        y: lm.world[1],
+        z: lm.world[2],
+        headingDeg: 0,
+    });
+
 /** A registry pin, placed by projecting its world position. */
 function LandmarkPin(props: {
     lm: MapLandmark;
@@ -109,19 +118,17 @@ function LandmarkPin(props: {
     fought: readonly string[] | undefined;
     /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
     unseen: boolean;
+    /** where it is drawn when that isn't its own point (MAP-514) */
+    drawnAt: { u: number; v: number } | undefined;
 }) {
     const { lm, view, unseen } = props;
-    const p = projectWorldToMap3D(view, {
-        x: lm.world[0],
-        y: lm.world[1],
-        z: lm.world[2],
-        headingDeg: 0,
-    });
+    const p = props.drawnAt ?? pointOf(lm, view);
     const kind = effectiveLandmarkKind(lm);
     return (
         <MapPinButton
             lm={lm}
             label={pinLabel(lm, props.art.activeObjectives)}
+            objective={pinNumber(lm, props.art.activeObjectives)}
             kind={kind}
             left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
@@ -151,6 +158,9 @@ const PRIORITY_KINDS = new Set(['entry', 'exit', 'objective']);
  * own radius (13 px) and a token's with padding (17 px). */
 const BUBBLE_CLEARANCE_OF_RADIUS = 0.75;
 
+/* zoomed in, every pin is on its own point */
+const NO_SPREAD: NumberedSpread = { drawnAt: new Map(), numbers: [] };
+
 /** Grouping pins at overview zoom: the radius in viewBox units, and what a tap on a group does. */
 export interface PinGrouping {
     radius: number;
@@ -169,6 +179,7 @@ export function layoutLandmarks({
     grouping,
     nextId,
     nextGoal,
+    art,
 }: {
     landmarks: readonly MapLandmark[];
     view: MapView3D;
@@ -179,7 +190,14 @@ export function layoutLandmarks({
     nextId?: string;
     /** a pin that stands for the goal NEXT names is never in a group either (MAP-442) */
     nextGoal?: NextGoal | null;
-}): { singles: MapLandmark[]; clusters: PlacedCluster[] } {
+    /** whose numbers the pins carry (MAP-512) */
+    art: Pick<LocalPinArt, 'activeObjectives'>;
+}): {
+    singles: MapLandmark[];
+    clusters: PlacedCluster[];
+    /** where a numbered pin is drawn off its own point (MAP-514) */
+    drawnAt: NumberedSpread['drawnAt'];
+} {
     const isPriority = (lm: MapLandmark) => {
         const kind = effectiveLandmarkKind(lm);
         const glyph = glyphFor(lm, kind, categories)?.glyph;
@@ -191,25 +209,26 @@ export function layoutLandmarks({
         );
     };
     const points = landmarks.map(lm => {
-        const p = projectWorldToMap3D(view, {
-            x: lm.world[0],
-            y: lm.world[1],
-            z: lm.world[2],
-            headingDeg: 0,
-        });
+        const p = pointOf(lm, view);
         return { lm, id: lm.id, u: p.u, v: p.v, keep: isPriority(lm) };
     });
-    const clusters = grouping
-        ? clearOfPins(
-              clusterPins(points, grouping.radius),
-              points.filter(p => p.keep),
-              grouping.radius * BUBBLE_CLEARANCE_OF_RADIUS,
-          )
-        : [];
-    const grouped = new Set(clusters.flatMap(c => c.ids));
+    const groups = grouping ? clusterPins(points, grouping.radius) : [];
+    const grouped = new Set(groups.flatMap(c => c.ids));
     const shown = points.filter(p => !grouped.has(p.id));
+    /* the spotlight and a route end at the true point, so a pin they mark stays on it */
+    const { drawnAt, numbers } = grouping
+        ? spreadNumbered(
+              shown.map(p => ({ ...p, fixed: isSpotlit(p.lm) })),
+              art.activeObjectives,
+              grouping.radius,
+          )
+        : NO_SPREAD;
+    const kept = shown.filter(p => p.keep).map(p => drawnAt.get(p.id) ?? p);
+    const clusters = grouping
+        ? clearOfPins(groups, [...kept, ...numbers], grouping.radius * BUBBLE_CLEARANCE_OF_RADIUS)
+        : [];
     const singles = [...shown.filter(p => !p.keep), ...shown.filter(p => p.keep)].map(p => p.lm);
-    return { singles, clusters };
+    return { singles, clusters, drawnAt };
 }
 
 /** A group of nearby pins at overview zoom: its count; a tap zooms in on its members' centroid. */
@@ -296,7 +315,11 @@ function LandmarkPins(
         | 'unseen'
         | 'nextPinId'
         | 'nextGoal'
-    > & { singles: readonly MapLandmark[]; fought: ReadonlyMap<string, readonly string[]> },
+    > & {
+        singles: readonly MapLandmark[];
+        fought: ReadonlyMap<string, readonly string[]>;
+        drawnAt: NumberedSpread['drawnAt'];
+    },
 ) {
     /* a "?" pin is marked "Next" alone: its name is the level's to keep (MAP-392) */
     const nextOf = (lm: MapLandmark): NextPin | undefined =>
@@ -315,6 +338,7 @@ function LandmarkPins(
             onOpen={props.onOpen}
             fought={props.fought.get(lm.id)}
             unseen={props.unseen.has(lm.id)}
+            drawnAt={props.drawnAt.get(lm.id)}
         />
     ));
 }
@@ -352,7 +376,7 @@ export function MapMarkers(props: {
     nextActorId?: string;
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
-    const { singles, clusters } = layoutLandmarks({ ...props, nextId: props.nextPinId, view });
+    const { singles, clusters, drawnAt } = layoutLandmarks({ ...props, nextId: props.nextPinId });
     const fought = foughtBossPins(singles, props.enemies, view);
     const token = (id: string, kind: string, label: string, notes?: string) =>
         pinTokenUrl(art, { id, kind, label, notes });
@@ -380,6 +404,7 @@ export function MapMarkers(props: {
             <LandmarkPins
                 {...props}
                 singles={singles}
+                drawnAt={drawnAt}
                 view={view}
                 art={art}
                 fought={fought}

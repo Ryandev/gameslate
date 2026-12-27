@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
@@ -34,16 +33,16 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
-import { readPopUpFor } from './panels/readQuestionRules.js';
-import { BuildAskedProvider, useBuildAsked } from './panels/BuildQuestionSlot.js';
+import { BuildAskedProvider } from './panels/BuildQuestionSlot.js';
 import { CardAskProvider } from './panels/ConnectCard.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
-import { consentHoldsGame } from './banners/ConsentBanners.js';
+import { consentHoldsGame, consentReadingGame } from './banners/ConsentBanners.js';
 import { NoGameSteps } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
+import { usePopUps } from './shellPopUps.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { useCogNeeds } from './hooks/useCogNeeds.js';
 import { PageContexts } from './PageContexts.js';
@@ -250,12 +249,19 @@ function PageBody(props: {
                             recheck={pairing.recheck}
                             live={m.live.connStatus === 'live'}
                             asked={consentHoldsGame(m.live.consent)}
+                            reading={consentReadingGame(m.live.consent) !== null}
                         />
                     )
                 ) : page === 'settings' ? (
                     <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
                 ) : isGuidePage(page) ? (
                     <GuideInFront guides={guides} />
+                ) : askSpoilersFor && page === 'chat' ? (
+                    /* the spoiler question waits while Chat is in front (FIRSTRUN-20), and Chat is
+                     * drawn as Settings is, never a blank page under the tab bar */
+                    <main className="fm-main">
+                        <ChatSlot m={m} chrome={chrome} />
+                    </main>
                 ) : askSpoilersFor ? (
                     <main className="fm-main" />
                 ) : (
@@ -312,34 +318,6 @@ export function App() {
     );
 }
 
-/** Which pop-up is up (so the .local toast waits, SHELL-22), and where the build question waits:
- * another pop-up is up, or the page in front is not the game's (Settings, Chat, a guide). */
-function usePopUps(
-    m: AppModel,
-    at: { live: boolean; adding: boolean; page: Page | null; mayChange: boolean },
-) {
-    const { live, adding, page, mayChange } = at;
-    const buildAsked = useBuildAsked();
-    const spoilerDue = live && spoilerQuestionFor(m) !== null;
-    const away = page === 'settings' || page === 'chat' || (page !== null && isGuidePage(page));
-    const [readAway, onReadAway] = useState<string | null>(null);
-    /* the read and build pop-ups wait for another page or pop-up of the player's, not for the
-     * spoiler question: that one comes after both (FIRSTRUN-17), though the game's own pages wait
-     * for its answer (SPOILERS-03) */
-    const hold = adding || away;
-    /* the read question's pop-up, from the same facts the banners draw it by (FIRSTRUN-17) */
-    const readAsked =
-        readPopUpFor({ consent: m.live.consent, mayChange, hold, away: readAway }) !== null;
-    const spoilerAsked = spoilerDue && !readAsked && !buildAsked;
-    return {
-        popUpOpen: spoilerAsked || (live && adding) || buildAsked || readAsked,
-        hold,
-        spoilerAsked,
-        readAway,
-        onReadAway,
-    };
-}
-
 /** The offer to move to the .local name, waiting while a pop-up is up (SHELL-22). */
 function HostToast({ popUpOpen }: { popUpOpen: boolean }) {
     const hostSwitch = useHostSwitch();
@@ -363,7 +341,6 @@ function Shell({ m }: { m: AppModel }) {
     useApplyTheme(themeShown(m, live));
     useBarColour(themeShown(m, live));
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
-
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
     const mayChange = mayChangeOf(pairing.view) === true;
     const needsCount = useCogNeeds(m.live.connStatus === 'live', mayChange);
@@ -374,11 +351,10 @@ function Shell({ m }: { m: AppModel }) {
         guide: guides.open,
         live,
     });
-    const titleStrip = <TitleStrip m={m} page={page} live={live} />;
     const chrome: PanelChromeProps = {
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
-        titleStrip,
+        titleStrip: <TitleStrip m={m} page={page} live={live} />,
     };
     const select = (next: Page) => {
         if (next === 'settings') return openSettings();
@@ -386,7 +362,8 @@ function Shell({ m }: { m: AppModel }) {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
-    const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange });
+    const known = pairing.view !== undefined;
+    const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange, known });
     const lastPlayed = lastPlayedOf(m, stream);
 
     return (

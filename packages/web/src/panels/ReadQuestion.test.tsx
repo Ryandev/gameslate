@@ -5,6 +5,12 @@ import { prompt } from '../testing/consent.js';
 import { render } from '../testing/render.js';
 import { ReadQuestion } from './ReadQuestion.js';
 
+const press = (click: () => void) =>
+    act(async () => {
+        click();
+        await Promise.resolve();
+    });
+
 /* the read question as a pop-up (FIRSTRUN-16) */
 
 afterEach(() => {
@@ -43,17 +49,17 @@ describe('FIRSTRUN-16: the read question pop-up', () => {
         expect(dialog()?.querySelector('.sec-kicker')).toBeNull();
     });
 
-    it('FIRSTRUN-16: takes no answer for 600 ms, then each button answers with the prompt id', () => {
+    it('FIRSTRUN-16: takes no answer for 600 ms, then each button answers with the prompt id', async () => {
         const answer = vi.fn(() => Promise.resolve());
         start(<ReadQuestion prompt={prompt({ promptId: 'p9' })} onAnswer={answer} />);
         act(() => button('Allow')?.click());
         expect(answer).not.toHaveBeenCalled();
         pastQuiet();
-        act(() => button('Not now')?.click());
+        await press(() => button('Not now')?.click());
         expect(answer).toHaveBeenCalledWith('p9', 'not-now');
-        act(() => button('Never')?.click());
+        await press(() => button('Never')?.click());
         expect(answer).toHaveBeenCalledWith('p9', 'never');
-        act(() => button('Allow')?.click());
+        await press(() => button('Allow')?.click());
         expect(answer).toHaveBeenLastCalledWith('p9', 'allow');
     });
 
@@ -122,6 +128,25 @@ describe('FIRSTRUN-16: the read question pop-up', () => {
         expect(dialog()?.textContent).toContain('PC not reachable');
         act(() => button('Close')?.click());
         expect(away).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('FIRSTRUN-16: while an answer is being sent', () => {
+    it('FIRSTRUN-16: the buttons are off, so one press is one answer, and back on if it is refused', async () => {
+        let refuse: (e: Error) => void = () => {};
+        const answer = vi.fn(() => new Promise<void>((_ok, no) => (refuse = no)));
+        start(<ReadQuestion prompt={prompt()} onAnswer={answer} />);
+        pastQuiet();
+        act(() => button('Allow')?.click());
+        expect(button('Allow')?.disabled).toBe(true);
+        expect(button('Never')?.disabled).toBe(true);
+        act(() => button('Never')?.click());
+        expect(answer).toHaveBeenCalledTimes(1);
+        await act(async () => {
+            refuse(new Error('no'));
+            await Promise.resolve();
+        });
+        expect(button('Allow')?.disabled).toBe(false);
     });
 });
 

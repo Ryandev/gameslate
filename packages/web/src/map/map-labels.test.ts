@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { guardNotNull } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import {
     arrangeMapLabels,
@@ -276,6 +277,29 @@ describe('arrangeMapLabels', () => {
             arrangeMapLabels(viewport);
             expect([a.dataset.labelSide, b.dataset.labelSide]).toEqual(['right', 'right']);
         });
+    });
+
+    it("MAP-516: keeps labels off the number on a way out's door", () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const other = pinEl(false);
+        const exit = pinEl(false);
+        const square = document.createElement('span');
+        square.className = 'number-square is-corner';
+        const [door] = exit.children;
+        guardNotNull(door, 'no door');
+        door.append(square);
+        /* the door is clear of the other pin's label, its number is not */
+        const at = box(125, 108, 22, 22);
+        placeAt(exit, at);
+        placeAt(door, at);
+        placeAt(square, box(118, 100, 16, 16));
+        viewport.append(other, exit);
+        arrangeMapLabels(viewport);
+        expect(other.dataset.labelSide).toBe('left');
+        square.remove();
+        arrangeMapLabels(viewport);
+        expect(other.dataset.labelSide).toBe('right');
     });
 
     it('keeps labels off a drawn player', () => {

@@ -3,6 +3,7 @@ import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
 import { PackConditionSchema } from '../condition.js';
 import { entryFactProblems, RewardSchema } from '../facts.js';
+import { StepShowSchema } from '../guide.js';
 import { rowPinOrderProblems, RowPinsSchema } from '../row-pins.js';
 
 /* A catalogue's missions (catalogue.ts re-exports them): split out to keep that file readable. */
@@ -48,6 +49,9 @@ export const MissionSchema = z
         /** where its next part is: Show on map opens the first whose `when` holds, while the
          * mission is still to do (MISSIONS-55, sdk 0.46.0) */
         pins: RowPinsSchema.optional(),
+        /** who or what it is about, one or two pictures the pack already has, drawn at its row's
+         * head (MISSIONS-59, sdk 0.49.0); never more than its own words tell */
+        shows: z.array(StepShowSchema).min(1).max(2).optional(),
         /** prompt for the "Ask Guide" button */
         ask: z.string().optional(),
     })
@@ -102,6 +106,14 @@ export function checkMissionFacts(cat: { missions: readonly CatalogueMission[] }
         ...rowPinOrderProblems({ where: `mission ${m.id}`, pins: m.pins ?? [] }),
     ]);
 }
+
+/** The items the missions show, with where, for the pack check (MISSIONS-59). */
+export const missionItemReferences = (missions: readonly CatalogueMission[]): [string, string][] =>
+    missions.flatMap(m =>
+        (m.shows ?? []).flatMap((s): [string, string][] =>
+            'item' in s ? [[`mission ${m.id}.shows`, s.item]] : [],
+        ),
+    );
 
 /** What checkCatalogue checks of a catalogue's missions: section notes and every mission's facts. */
 export function checkMissions(cat: {

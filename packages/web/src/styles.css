@@ -1981,6 +1981,45 @@ select {
     color: color-mix(in srgb, #b8862b 60%, var(--ink));
 }
 
+/* An objective's number in a gold square, the same on its pin and its Missions row (MAP-512).
+ * Fixed colours, as every ring's: the two match in any theme, the number at 8.7:1 on the gold (MAP-513). */
+.number-square {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #1a1712;
+    border-radius: 5px;
+    background: #dcae45;
+    color: #1a1712;
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* on a way out's door, which stays (MAP-516): the same square, smaller, on its corner */
+.number-square.is-corner {
+    position: absolute;
+    left: -9px;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border-width: 1.5px;
+    border-radius: 4px;
+    font-size: 11px;
+}
+
+/* the found tick, further out than on a round pin: it would cover the number */
+.number-square .token-done-pip {
+    right: -8px;
+    bottom: -8px;
+}
+
 .landmark-token.is-mechanism-ring {
     border-color: var(--border-strong);
     background: var(--surface-subtle);
@@ -3271,7 +3310,7 @@ select {
     margin-top: 0;
 }
 
-/* a row's Show on map, under all it says, at the title's edge (MISSIONS-58) */
+/* a row's Show on map, under all it says, at the row's own edge, as its detail is (MISSIONS-58) */
 .goal-item-acts {
     flex-basis: 100%;
 }
@@ -5155,6 +5194,11 @@ button.guide-need {
 }
 .seg-viewed .fl-btn {
     position: relative;
+}
+/* the tabs' own least width, in the unseen row that is measured too: a short name ("1F") is 44 px
+ * wide as a tab, so measuring its text alone judged the row narrower than it is (MAP-489) */
+.seg-viewed .fl-btn,
+.floor-measure .fl-btn.tab-size {
     min-width: 44px;
 }
 /* the plate is a floor button's height, so the bar does not grow; the touch area is 44 px high
@@ -6365,6 +6409,10 @@ button.guide-need {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+    /* QUEST-102: an even margin inside the tile's frame, in the same share of every tile (the small
+     * pictures elsewhere keep their own 2px: this is the grid's frame, not the picture) */
+    padding: 7%;
+    box-sizing: border-box;
 }
 /* no picture built: the name alone, in a frame of the same size */
 .actor-tile-blank {

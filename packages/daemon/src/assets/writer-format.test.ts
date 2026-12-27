@@ -36,7 +36,7 @@ const atlas = (id: string, format: 'png' | 'webp' = 'png'): AssetOutputWire => (
 });
 const GS3D_EMPTY = Uint8Array.from([71, 83, 51, 68, 1, ...new Array<number>(27).fill(0)]);
 const mesh = (id: string, data = 0): AssetOutputWire => ({ kind: 'mesh', id, data, atlas: 'c' });
-const none = { entries: [], locations: [], notes: [], labels: [] };
+const none = { entries: [], locations: [], notes: [], labels: [], sharedLayers: [] };
 
 /* a folder an earlier run built in PNG: icon "old", atlas "c" and a mesh linking it */
 function earlierPng(): string {
