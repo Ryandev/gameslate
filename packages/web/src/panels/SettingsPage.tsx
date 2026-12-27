@@ -12,6 +12,7 @@ import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
 import { useSettingsPlace } from '../hooks/useSettingsPlace.js';
 import {
+    gameIdFromHash,
     hashOfPlace,
     isSettingsHash,
     SETTINGS_PAGES,
@@ -25,6 +26,8 @@ import { ShareSheet } from './ShareSheet.js';
 import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
 import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
 import { SettingsHome, type HomeRow } from './SettingsHome.js';
+import { gamesRowOf, type GamesContext } from './SettingsGamesRow.js';
+import { useSettingsGame } from '../hooks/useSettingsGame.js';
 import { CORE_VERSION } from '../connection/version.js';
 import { needsOf } from '../settings/settings-needs.js';
 import { SpoilerSection } from './SpoilerSection.js';
@@ -95,6 +98,9 @@ function useShare() {
  * is a state (SETTINGS-165). */
 interface Row extends HomeRow {
     body: ReactNode;
+    /** the breadcrumb steps after Settings, where the page's title alone is not the one step
+     * (a game under Games, SETTINGS-226) */
+    steps?: readonly { label: string; href: string; onGo: () => void }[] | undefined;
 }
 
 /** Runs `onNew` when `seq` changes to a value after the first render: the shell's ask, again on
@@ -148,13 +154,24 @@ export function SettingsPage(props: SettingsPageProps) {
     useOnNewSeq(props.pluginFocus?.seq, () => go('plugins'));
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const share = useShare();
-    const { rows, settled } = useSettingsRows(props, share);
+    const nav = useSettingsGame();
+    const { rows, settled } = useSettingsRows(props, share, {
+        nav,
+        mayChange: mayChangeOf(props.pairing.view),
+        goGames: () => {
+            nav.close();
+            go('games');
+        },
+        goPlugins: () => go('plugins'),
+    });
     /* an address for a page that isn't there (Updates outside the tester's build) shows the list,
      * and the address says so, once the list is known */
     useEffect(() => {
         /* an address that names no page of the list at all is corrected at once */
         const hash = window.location.hash;
-        if (isSettingsHash(hash) && hash !== hashOfPlace(place)) correct(place);
+        /* a game's address is Games' own to read, against the PC's list (SETTINGS-220) */
+        const isGame = gameIdFromHash(hash) !== null;
+        if (isSettingsHash(hash) && hash !== hashOfPlace(place) && !isGame) correct(place);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the start: `place` then is what the address read as
     }, []);
     useEffect(() => {
@@ -177,7 +194,9 @@ export function SettingsPage(props: SettingsPageProps) {
                 steps={[
                     { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
                     ...(place !== null && row
-                        ? [{ label: row.title, href: hashOfPlace(place), onGo: () => go(place) }]
+                        ? (row.steps ?? [
+                              { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
+                          ])
                         : []),
                 ]}
             />
@@ -205,11 +224,13 @@ export function SettingsPage(props: SettingsPageProps) {
 function useSettingsRows(
     props: SettingsPageProps,
     share: ReturnType<typeof useShare>,
+    games: GamesContext,
 ): { rows: ReadonlyMap<SettingsPageId, Row>; settled: boolean } {
     const disc = useDisc(props.connStatus === 'live');
     const updates = useUpdates();
-    const mayChange = mayChangeOf(props.pairing.view);
+    const mayChange = games.mayChange;
     const made: Record<Exclude<SettingsPageId, 'updates'>, Row> = {
+        games: gamesRowOf(props, games),
         ...firstRows(props, share, disc, mayChange),
         ...lastRows(props),
     };

@@ -1,0 +1,104 @@
+/* Settings → Games and a game's page (SETTINGS-220 to 234): the shell's rows, lists and buttons
+ * (settings-shell.css), plus the search field, the Maps card and its words. */
+.games-page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.games-count,
+.games-system {
+    margin: 0;
+    color: var(--muted);
+    font-size: 16px;
+}
+.games-find {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--input-bg);
+    color: var(--ink);
+    font: inherit;
+}
+.games-find:focus-visible {
+    outline: 3px solid var(--ink-strong);
+    outline-offset: 2px;
+}
+/* a group's header is a button that wears a row's look */
+.games-group-head {
+    box-sizing: border-box;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.games-sublist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+    background: var(--surface-subtle);
+}
+.games-sublist li + li {
+    border-top: 1px solid var(--border);
+}
+.games-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 15px;
+}
+.games-note.is-error {
+    color: var(--danger-text);
+}
+.games-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.games-maps-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+.games-headline {
+    flex: 1 1 180px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--ink-strong);
+}
+.games-now {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    gap: 8px 12px;
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+.games-now dt {
+    font-weight: 600;
+    color: var(--ink-strong);
+}
+.games-now dd {
+    margin: 0;
+    color: var(--muted);
+}
+.games-now-row {
+    display: contents;
+}
+.games-sub {
+    display: block;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 400;
+}

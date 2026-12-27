@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    gameIdFromHash,
+    hashOfGame,
     hashOfPlace,
     hashOfUrl,
     isSettingsHash,
@@ -60,5 +62,33 @@ describe('what a hashchange did to Settings', () => {
         expect(change('#pair=abc', '')).toBe('other');
         expect(hashOfUrl(at(''))).toBe('');
         expect(hashOfUrl(at('#a=b'))).toBe('#a=b');
+    });
+});
+
+describe('the address of a game (SETTINGS-220)', () => {
+    it('SETTINGS-220: Games is a page of the closed list, and a game opens under it', () => {
+        expect(SETTINGS_PAGES).toContain('games');
+        expect(hashOfPlace('games')).toBe('#settings/games');
+        expect(placeFromHash('#settings/games/yoshis-story')).toBe('games');
+        expect(isSettingsHash('#settings/games/yoshis-story')).toBe(true);
+    });
+
+    it('SETTINGS-220: a game id reads back from its address, whatever characters it has', () => {
+        for (const id of ['yoshis-story', 'a b', 'x/y', 'é&=#?']) {
+            expect(gameIdFromHash(hashOfGame(id))).toBe(id);
+        }
+        expect(hashOfGame('x/y')).toBe('#settings/games/x%2Fy');
+    });
+
+    it.each([
+        '',
+        '#settings',
+        '#settings/games',
+        '#settings/games/',
+        '#settings/plugins/yoshis-story',
+        '#settings/games/%E0%A4%A',
+        '#settings/games/' + 'a'.repeat(300),
+    ])('SETTINGS-220: %j names no game', hash => {
+        expect(gameIdFromHash(hash)).toBeNull();
     });
 });

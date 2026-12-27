@@ -1166,3 +1166,59 @@ no sub-pages" (`docs/game-skins.md`).
   sends it as `waiting`, ids and names only), with no link: the question comes again the next time
   the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
   _(#741 item 3)_
+
+## Games and a game (#546, part 3)
+
+The Games page and a game's own page, on the shell's pages and addresses (SETTINGS-157, 158).
+Built from what the PC already sends (`/api/plugins`): a game's title, its plugin, its map state,
+whether reading it is blocked, its folders and the running build. What the PC doesn't send yet
+(a game's system, the disk space its maps use, a route that deletes maps) is left out of the page
+rather than made up; the pull request lists each.
+
+- **SETTINGS-220** Games has its own address, `#settings/games`, and a game its own,
+  `#settings/games/<id>`. The address is read against the closed list of pages and then against the
+  games the PC lists: an id that names no game (or a mistyped one, one holding markup or a path)
+  shows the Games list and the address says so, and the text of an address is never drawn or used
+  to build a path.
+- **SETTINGS-221** Settings' list has a Games row, first under "Your PC", whose value is the
+  number of games the PC lists; with none listed yet it has no value.
+- **SETTINGS-222** The Games page opens with the breadcrumbs "Settings › Games", the title "Games"
+  and one line, "<n> games GameSlate can follow." ("1 game" for one).
+- **SETTINGS-223** Under "Systems", games are grouped by the plugin that provides them, until the PC
+  names a game's system. Each group is a button at least 44 px high with its name and the number
+  of games, and says whether it is open in words (the list under it shows, or doesn't); every
+  group starts closed.
+- **SETTINGS-224** "Find a game" (a labelled field, "Name or console") keeps the games whose title or
+  group name contains what was typed, ignoring case, and opens the groups that still have a game;
+  with none left the page says "No game matches" and the typed text. Clearing it closes the groups.
+- **SETTINGS-225** "Playing now" is above Systems when a game is running and the PC lists it: its
+  title, a "Playing" mark and word, and a tap to its page. With nothing running, or a running game
+  the PC doesn't list, the heading isn't drawn.
+- **SETTINGS-226** A game's page has the breadcrumbs "Settings › Games › <title>", the title, and
+  the plugin that provides it under the title. Tapping "Games" returns to the list at the scroll
+  place it was left at, with the groups the player had open.
+- **SETTINGS-227** A game's Maps card says how maps are built now, as the headline with its
+  buttons: "Maps are built as you play" (Build); "Building every map…" (Stop); "Every map is built"
+  (Rebuild); "Maps are paused (the game's files are off)" (none); a PC that couldn't say whether
+  maps are built says exactly that and offers Build. Only the buttons of the state are drawn.
+- **SETTINGS-228** Under the headline: "Now", what is happening in words (for a running build, how
+  many of how many parts are done), then the one line saying what the main button does and what
+  it costs. The disk space the maps use is drawn only where the PC says it; today it doesn't, so
+  nothing is drawn in its place.
+- **SETTINGS-229** Build and Rebuild start the build from the game's first folder the player hasn't
+  blocked, and Stop cancels the running one, exactly as Settings → Plugins does. They are drawn
+  only for the PC and its paired devices (PAIRING-16); anyone else reads the state and is told so.
+  Build is off, with the reason in a line beside it, while the plugin's files aren't accepted yet, no
+  folder holds the game's files, or another build is running.
+- **SETTINGS-230** Delete is drawn only when the maps are built, off, in the red outline, with a line
+  saying that deleting maps from this page isn't available yet. It does nothing, and is not drawn
+  when no maps are built or the state is not known. (The route that removes files needs its own
+  security review first.)
+- **SETTINGS-231** The Permissions row says what the game's reading switch is, as a mark and a word:
+  "Reading allowed" or "Reading blocked". It is a plain row until the Permissions page exists.
+- **SETTINGS-232** "Provided by" names the plugin and its version, and opens Settings → Plugins.
+- **SETTINGS-233** On a phone (390 x 844) and an iPad (820 x 1180) the Games page and a game's page
+  are one column, everything tapped is at least 44 px high, the breadcrumbs lead back, no element has
+  a tooltip, and each state is a mark and a word (`tools/ui-check-settings-games.mjs`).
+- **SETTINGS-234** A game's id in the address is only compared with the list the PC sent: an address
+  of `#settings/games/<img src=x onerror=1>` draws no markup from it, and the page shows the list.

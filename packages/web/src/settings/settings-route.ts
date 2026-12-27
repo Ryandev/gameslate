@@ -4,6 +4,7 @@
  * address is read against. */
 export const SETTINGS_PAGES = [
     'connection',
+    'games',
     'plugins',
     'share',
     'screen',
@@ -28,7 +29,30 @@ const isPageId = (v: string): v is SettingsPageId => SETTINGS_PAGES.some(id => i
 export function placeFromHash(hash: string): SettingsPlace {
     if (!hash.startsWith(PREFIX)) return null;
     const id = hash.slice(PREFIX.length);
+    if (id.startsWith(GAME_PREFIX)) return 'games';
     return isPageId(id) ? id : null;
+}
+
+const GAME_PREFIX = 'games/';
+const GAME_ID_MAX = 200;
+
+/** The hash that opens one game's page under Games (SETTINGS-220). */
+export const hashOfGame = (gameId: string): string =>
+    `${PREFIX}${GAME_PREFIX}${encodeURIComponent(gameId)}`;
+
+/** The game id a hash names, or null: only ever compared with the games the PC lists, never used
+ * to build a path or markup (SETTINGS-220, 234). */
+export function gameIdFromHash(hash: string): string | null {
+    const start = `${PREFIX}${GAME_PREFIX}`;
+    if (!hash.startsWith(start)) return null;
+    const raw = hash.slice(start.length);
+    if (raw === '' || raw.length > GAME_ID_MAX) return null;
+    try {
+        return decodeURIComponent(raw);
+    } catch {
+        /* Recovered: an address with a broken escape names no game, so Settings shows the Games list. */
+        return null;
+    }
 }
 
 /** The hash that opens `place`: `#settings` for the home list. */

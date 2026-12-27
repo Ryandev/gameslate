@@ -339,6 +339,7 @@ describe('SettingsPage', () => {
             'This screen',
             'Spoilers',
             'Chat AI',
+            'Games',
             'Connection',
             'Plugins',
             'Share with another device',
@@ -367,6 +368,7 @@ describe('SettingsPage', () => {
             ['This screen', null],
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
+            ['Games', null],
             ['Connection', '● Connected'],
             ['Plugins', null],
             ['Share with another device', '1'],
@@ -416,7 +418,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(9);
+            expect(heads(r)).toHaveLength(10);
         },
     );
 
