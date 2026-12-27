@@ -70,6 +70,34 @@ describe('PADREF-92: a box taller than the screen is brought to its heading', ()
     });
 });
 
+describe('PADREF-93: a box closed by its rows going away stays shut when they return', () => {
+    it('does not open again without a tap', () => {
+        const crouch = entry('crouch', [row('Crouch', ['Z'])]);
+        const jump = entry('jump', [row('Jump', ['A'])]);
+        const entries = [jump, crouch];
+        const drawn = (level: 'shown' | 'withheld') => (
+            <PadPanel
+                pad={padOf(entries)}
+                entries={entries}
+                view={e => (e.id === 'crouch' ? level : 'shown')}
+                needName={() => null}
+                width={WIDE}
+            />
+        );
+        const r = render(drawn('shown'));
+        tap(r.container, '[data-label="Z"]');
+        expect(r.container.querySelector('.pad-box')).not.toBeNull();
+        /* the level takes Crouch away: its button, and so its box, are gone */
+        r.rerender(drawn('withheld'));
+        expect(r.container.querySelector('.pad-box')).toBeNull();
+        r.rerender(drawn('shown'));
+        expect(r.container.querySelector('.pad-box')).toBeNull();
+        expect(r.container.querySelector('[data-label="Z"]')?.getAttribute('aria-pressed')).toBe(
+            'false',
+        );
+    });
+});
+
 describe('PADREF-91: a withheld set takes only its own moves with it', () => {
     it('draws the shared moves on the section pad when the one set with its own pad is held back', () => {
         const shared = entry('moves', [row('Jump', ['A'])]);

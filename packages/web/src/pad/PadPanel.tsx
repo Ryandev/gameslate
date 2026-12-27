@@ -57,6 +57,8 @@ function SetView({
     const targets = padTapTargets(set.pad, byButton);
     /* a button whose uses went away (the level changed) is no longer tapped */
     const open = targets.find(t => t.id === picked && t.tappable);
+    /* the tap is forgotten with its uses, or the box opens again, untapped, when they return (PADREF-93) */
+    if (pick !== null && open === undefined) setPick(null);
     const labels = padLabels(set.pad, byButton);
     const layout = padLayout(set.pad, labels, width);
     const doing = new Set([...byButton].filter(([, u]) => u.length > 0).map(([id]) => id));
