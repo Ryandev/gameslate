@@ -29,6 +29,7 @@ import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
 import { daemonConnect, type ConnectPhone } from './pairing/connect-phone.js';
+import { BuildQuestion } from './plugins/build-question.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
@@ -84,6 +85,8 @@ export class GameSlateDaemon {
     readonly pairing: Pairing;
     /** the PC's ask for the Connect a phone or tablet card: the tray's choice, `gameslate connect` (FIRSTRUN-04) */
     readonly connect: ConnectPhone;
+    /** whom the player said not now to "Build the maps for <game>?" (FIRSTRUN-12) */
+    readonly buildQuestion: BuildQuestion;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
@@ -245,6 +248,7 @@ export class GameSlateDaemon {
         };
         this.pairing = daemonPairing(opts.configDir, () => this.network);
         this.connect = daemonConnect(this.pairing, () => this.network);
+        this.buildQuestion = new BuildQuestion(opts.configDir, line => console.warn(line));
         const serving = { network: () => this.network, wss: this.wss, ws: this.wsHost };
         this.network = daemonNetwork(opts, {
             serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
@@ -316,6 +320,7 @@ export class GameSlateDaemon {
             https: this.network.httpsFacts(this.policy.hostname),
             pairing: this.pairing,
             connect: this.connect,
+            buildQuestion: this.buildQuestion,
         };
     }
 

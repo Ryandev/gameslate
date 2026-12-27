@@ -20,6 +20,7 @@ function model(over: object = {}): Parameters<typeof NoMap>[0]['m'] {
         registryStatus: 'ready',
         mapsOlderBy: null,
         shell: { openPlugin: () => undefined },
+        live: { consent: null },
         ...over,
     } as unknown as Pick<
         AppModel,
@@ -32,6 +33,7 @@ function model(over: object = {}): Parameters<typeof NoMap>[0]['m'] {
         | 'registryStatus'
         | 'mapsOlderBy'
         | 'shell'
+        | 'live'
     >;
 }
 
@@ -216,6 +218,32 @@ describe('NoMap', () => {
         expect(t.text()).toContain('~/Games/g: every .z64 file');
         expect(t.button('Allow and build')).toBeDefined();
         t.unmount();
+    });
+
+    it('FIRSTRUN-10, 12: while the shell asks "Build the maps for <game>?" the Map keeps quiet; after Not now it offers MAP-82’s ask again', async () => {
+        const stubWith = (declined: object[]) =>
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((url: string) =>
+                    Promise.resolve(
+                        Response.json(
+                            url === '/api/build-question'
+                                ? { declined }
+                                : { ...plugins(null), plugins: [pluginOf()] },
+                        ),
+                    ),
+                ),
+            );
+        stubWith([]);
+        const asked = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        expect(asked.button('Allow and build')).toBeUndefined();
+        asked.unmount();
+        stubWith([{ gameId: 'g', pluginId: 'demo' }]);
+        const declined = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        expect(declined.button('Allow and build')).toBeDefined();
+        declined.unmount();
     });
 
     it('MAP-82: Allow sends the grants shown, then starts the build from the first unblocked folder', async () => {

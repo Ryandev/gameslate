@@ -26,6 +26,9 @@ export interface PluginsApi {
     /** the last request's problem, shown to the player */
     error: string | null;
     setFeature: (pluginId: string, feature: PluginFeature, on: boolean) => Promise<void>;
+    /** turns a plugin's map building on; throws the daemon's reason (the build question's press
+     * stops at it, FIRSTRUN-10) */
+    enableMaps: (pluginId: string) => Promise<void>;
     /** throws the daemon's reason, for the row that was tapped */
     startJob: (gameId: string, folder: string) => Promise<void>;
     cancelJob: () => Promise<void>;
@@ -76,6 +79,16 @@ const switches = (post: (url: string, body: object) => Promise<void>) => ({
         post('/api/plugins/block-game', { gameId, blocked }),
     blockFolder: (folder: string, blocked: boolean) =>
         post('/api/plugins/block-folder', { folder, blocked }),
+});
+
+/* the requests whose refusal is thrown to whoever pressed: a build's start (the row tapped), the
+ * folder answer, and the build question's turning map building on (FIRSTRUN-10) */
+const throwing = (send: (url: string, body: object) => Promise<void>) => ({
+    enableMaps: (pluginId: string) =>
+        send('/api/plugins/feature', { pluginId, feature: 'assets', on: true }),
+    startJob: (gameId: string, folder: string) => send('/api/jobs/start', { gameId, folder }),
+    answerFolder: (gameId: string, id: string, use: boolean) =>
+        send('/api/plugins/game-folder', { gameId, id, use }),
 });
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
@@ -154,8 +167,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         error: actionError ?? pollError,
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
-        startJob: (gameId, folder) => send('/api/jobs/start', { gameId, folder }),
-        answerFolder: (gameId, id, use) => send('/api/plugins/game-folder', { gameId, id, use }),
+        ...throwing(send),
         cancelJob: () => post('/api/jobs/cancel', {}),
         ...switches(post),
         preview: async url =>

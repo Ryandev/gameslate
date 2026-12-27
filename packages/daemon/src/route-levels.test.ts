@@ -21,6 +21,7 @@ import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { NetworkAccess } from './network/network-access.js';
 import { PackCatalog } from './pack/pack-views.js';
 import { ConnectPhone } from './pairing/connect-phone.js';
+import { BuildQuestion } from './plugins/build-question.js';
 import { ONLY_PAIRED, ONLY_PC } from './pairing/pairing.js';
 import { ProblemLog } from './problems/problem-log.js';
 import { ProblemRoutes } from './problems/problem-routes.js';
@@ -87,6 +88,7 @@ function fullContext(): HttpContext {
         network: networkAccess(),
         https: { httpsName: null, authority: null, hostname: 'testhost' },
         pairing: noPairing(tmp),
+        buildQuestion: new BuildQuestion(tmp, () => {}),
         connect: new ConnectPhone({
             main: () => 'pc',
             isOn: () => false,
@@ -204,6 +206,9 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             /* FIRSTRUN-04, 05: the PC's page asks whether the PC just asked for the Connect card; `gameslate connect` asks */
             'POST /api/connect-card': 'pc',
             'POST /api/connect': 'pc',
+            /* FIRSTRUN-12: whom the player said not now to the build question: any screen reads it, a device that may change plugins answers */
+            'GET /api/build-question': 'anyone',
+            'POST /api/build-question': 'paired',
             'OPTIONS /api/ping': 'anyone',
             'GET /api/guides': 'anyone',
             'POST /api/guides': 'paired',

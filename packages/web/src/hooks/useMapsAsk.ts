@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import type { FileGrant, FileLine, JobStatus, PluginsResponse } from '@gameslate/sdk';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 import { mapsJobOf } from './useMapsJob.js';
+import { useBuildQuestionMemory, type BuildQuestionMemory } from './useBuildQuestion.js';
+import type { ConsentState } from '../session/consent-messages.js';
+import { questionFor, type BuildQuestionFacts } from '../panels/buildQuestionRules.js';
 
 /**
  * What the Map shows about building a game's maps while it has no map to show (MAP-45, MAP-82):
@@ -55,12 +58,53 @@ function askFor(
 /** how long the Map looks every second after it opens, for a build the PC started at once (MAP-98) */
 const EARLY_LOOK_MS = 10_000;
 
-/** `mayChange`: this page may change plugins (PAIRING-16, 17); one that may not is offered no ask. */
+/* the Map's own ask (MAP-82) and its own button (FIRSTRUN-12): quiet while the build question is
+ * asked, which is shown in place of MAP-82's ask (FIRSTRUN-10), and for a page that may not change */
+function asks(o: {
+    data: PluginsResponse | null;
+    gameId: string | null;
+    mayChange: boolean;
+    question: QuestionFacts;
+    memory: BuildQuestionMemory;
+    api: PluginsApi;
+    setRefusal: (refusal: Refusal | null) => void;
+}): { ask: MapsAsk | null; own: BuildQuestionFacts | null } {
+    const { data, gameId, question } = o;
+    const shown = questionFor({ data, gameId, ...question, declined: o.memory.declined });
+    if (!o.mayChange || shown !== null || !data || gameId === null) return { ask: null, own: null };
+    return {
+        ask: askFor(data, gameId, o.api, o.setRefusal),
+        own: questionFor({ data, gameId, ...question, declined: [] }),
+    };
+}
+
+const reasonFor = (refusal: Refusal | null, gameId: string | null): string | null =>
+    refusal?.gameId === gameId ? refusal.reason : null;
+
+/** What the Map needs to know of the build question (FIRSTRUN-10 to 12): whether the game is being
+ * read, and the read question's state. */
+export interface QuestionFacts {
+    reading: boolean;
+    consent: ConsentState | null;
+}
+
+/** `mayChange`: this page may change plugins (PAIRING-16, 17); one that may not is offered no ask.
+ * While the build question is asked (the shell shows it), the Map's own ask stays quiet: it is
+ * shown in place of MAP-82's ask (FIRSTRUN-10); after a Not now, `own` is the build the Map offers
+ * itself (FIRSTRUN-12). */
 export function useMapsBuild(
     gameId: string | null,
     wanted: boolean,
     mayChange: boolean,
-): { job: JobStatus | null; ask: MapsAsk | null; refused: string | null } {
+    question: QuestionFacts = { reading: false, consent: null },
+): {
+    job: JobStatus | null;
+    ask: MapsAsk | null;
+    refused: string | null;
+    own: BuildQuestionFacts | null;
+    api: PluginsApi;
+    memory: BuildQuestionMemory;
+} {
     const [early, setEarly] = useState(true);
     const [refusal, setRefusal] = useState<Refusal | null>(null);
     useEffect(() => {
@@ -69,6 +113,7 @@ export function useMapsBuild(
         return () => window.clearTimeout(timer);
     }, [gameId]);
     const api = usePlugins(wanted, false, early ? 1000 : undefined);
+    const memory = useBuildQuestionMemory(wanted);
     const data = wanted ? api.data : null;
     const job = mapsJobOf(data?.job ?? null, gameId, wanted);
     /* "until a build runs" (MAP-89): a running build ends the reason, so it can't return after it */
@@ -76,7 +121,11 @@ export function useMapsBuild(
     useEffect(() => {
         if (running) setRefusal(null);
     }, [running]);
-    const ask = data && gameId !== null && mayChange ? askFor(data, gameId, api, setRefusal) : null;
-    const reason = refusal?.gameId === gameId ? refusal.reason : null;
-    return { job, ask, refused: job === null && mayChange ? reason : null };
+    return {
+        job,
+        refused: job === null && mayChange ? reasonFor(refusal, gameId) : null,
+        api,
+        memory,
+        ...asks({ data, gameId, mayChange, question, memory, api, setRefusal }),
+    };
 }

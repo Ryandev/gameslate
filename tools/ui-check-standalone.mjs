@@ -21,6 +21,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-place-plate.mjs',
     'ui-check-ask-hidden.mjs',
     'ui-check-connect.mjs',
+    'ui-check-build-question.mjs',
 ];
 
 /**

@@ -1,6 +1,7 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import type { PairingView } from '@gameslate/sdk';
+import { BuildQuestionSlot } from '../panels/BuildQuestion.js';
 import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
@@ -60,6 +61,8 @@ export function ShellBanners({
             />
             {/* SETTINGS-115: where the "Not read" notice sits, and in place of its launch line for the game it is about */}
             <ConsentBanners consent={m.live.consent} onOpenPlugin={m.shell.openPlugin} />
+            {/* FIRSTRUN-10, 11: after the read question's Allow, never over it */}
+            <BuildQuestionSlot m={m} mayChange={mayChange} streaming={stream === 'streaming'} />
             <UnreadGameBanner
                 detail={pausedHere || bodySaysIt ? null : line}
                 gameRunning={m.live.isGameRunning}

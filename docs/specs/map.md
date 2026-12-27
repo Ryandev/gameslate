@@ -424,7 +424,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   first offered folder that is not blocked; "Cancel" hides the ask until the Map is opened again.
   A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
   whether its page may, and an unpaired page is shown no ask. The ask is shown
-  only for a game whose plugin has map building on, and not while a build runs. _(#309: "when
+  only for a game whose plugin has map building on, and not while a build runs. While "Build the
+  maps for <game>?" (FIRSTRUN-10) is being asked of a game being read, the Map keeps this ask quiet; after
+  that question's Not now (FIRSTRUN-12) it is as above. _(#309: "when
   they haven't agreed, the Map asks there and then"; 2026-12-23: the earlier text had the ask shown to every page
   and refused by the PC, which PAIRING-17 forbids.)_
 - **MAP-83** Turning map building off, blocking the game or its folder, or pausing reading for it

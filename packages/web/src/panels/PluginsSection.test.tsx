@@ -92,6 +92,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         setAutoUpdate: vi.fn(async () => {}),
         acceptFiles: vi.fn(async () => {}),
         answerFolder: vi.fn(async () => {}),
+        enableMaps: vi.fn(async () => {}),
         ...over,
     };
 }
