@@ -18,10 +18,11 @@ export function shotButtons(shot) {
 /**
  * The text of a picture: the pieces of the app's text (each with how far down the app its box
  * ends, in CSS px) that end within the picture's `height`, so a quote below a crop isn't found.
+ * Nor is one only a screen reader gets (`heardOnly`): it is on the page and not in the picture.
  */
 export function textInPicture(pieces, height) {
     return pieces
-        .filter(p => height === undefined || p.bottom <= height)
+        .filter(p => !p.heardOnly && (height === undefined || p.bottom <= height))
         .map(p => p.text)
         .join(' ');
 }

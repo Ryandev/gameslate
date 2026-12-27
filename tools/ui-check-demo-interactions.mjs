@@ -288,7 +288,7 @@ export async function monstersShown(page) {
         return;
     }
     await tab.click();
-    await page.locator('.ref-acc-head', { hasText: 'Monsters' }).click();
+    await page.locator('.ref-bar-entry', { hasText: 'Monsters' }).click();
     const listed = await page
         .locator('.actor-entry .guide-entry-title, .actor-entry .actor-tile-name', {
             hasText: /^Serpentipede$/,

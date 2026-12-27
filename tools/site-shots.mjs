@@ -81,7 +81,11 @@ function textPieces(app) {
             range.selectNodeContents(n);
             const box = range.getBoundingClientRect();
             if (box.height > 0)
-                pieces.push({ text: n.textContent ?? '', bottom: box.bottom - top });
+                pieces.push({
+                    text: n.textContent ?? '',
+                    bottom: box.bottom - top,
+                    heardOnly: n.parentElement?.closest('.visually-hidden') != null,
+                });
         }
         return pieces;
     });

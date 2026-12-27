@@ -55,7 +55,8 @@ describe('ObjectiveRow', () => {
     });
 
     it.each([
-        ['Secret 3 of 4', true, '3', 'Secret 3 of 4'],
+        ['Secret 3 of 4', true, '3', 'Secret'],
+        ['Secret 3 of 4', false, undefined, 'Secret 3 of 4'],
         ['2. Locate the hangar', true, '2', 'Locate the hangar'],
         ['2. Locate the hangar', false, undefined, '2. Locate the hangar'],
         ['Collect 2 of 5 hearts', true, undefined, 'Collect 2 of 5 hearts'],

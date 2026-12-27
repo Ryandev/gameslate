@@ -143,7 +143,7 @@ describe('a map pin', () => {
 });
 
 describe('a pin whose objective has a number', () => {
-    const objective = { number: '3', tag: 'Secret 3', row: 'Secret 3 of 4' };
+    const objective = { number: '3', words: 'Secret' };
     const numbered = (over: Parameters<typeof pinButton>[0] = {}) =>
         pinButton({ label: 'Secret 3 of 4', objective, doneWord: 'Found', ...over });
 
@@ -167,7 +167,7 @@ describe('a pin whose objective has a number', () => {
     ] as const)('MAP-515: %s: its tag is short, its name whole', (_n, done, doneWord, says) => {
         const { button } = numbered({ done, doneWord });
         expect(button.getAttribute('aria-label')).toBe(`Secret 3 of 4, ${says}`);
-        expect(button.querySelector('.landmark-tag')?.textContent).toBe('Secret 3');
+        expect(button.querySelector('.landmark-tag')?.textContent).toBe('Secret');
         expect(button.querySelector('.number-square')?.getAttribute('aria-hidden')).toBe('true');
     });
 
@@ -177,7 +177,7 @@ describe('a pin whose objective has a number', () => {
         expect(found.querySelector('.number-square .token-done-pip svg')).not.toBeNull();
         const next = numbered({ next: 'named' }).button;
         expect(next.classList.contains('is-next-pin')).toBe(true);
-        expect(next.querySelector('.landmark-tag')?.textContent).toBe('Next: Secret 3');
+        expect(next.querySelector('.landmark-tag')?.textContent).toBe('Next: Secret');
         expect(next.getAttribute('aria-label')).toBe('Next: Secret 3 of 4, not found');
     });
 
@@ -188,7 +188,7 @@ describe('a pin whose objective has a number', () => {
     });
 
     const tagOf = (kind: 'exit' | 'objective', label: string) =>
-        pinNumber(pin('way_out', { kind, requiresObjective: 'o' }), [{ id: 'o', label }])?.tag;
+        pinNumber(pin('way_out', { kind, requiresObjective: 'o' }), [{ id: 'o', label }])?.words;
 
     it('MAP-516: a way out says so where its words do not', () => {
         expect(tagOf('exit', '2. Meet the spy')).toBe('Exit: Meet the spy');
@@ -197,7 +197,7 @@ describe('a pin whose objective has a number', () => {
         const { button } = pinButton({
             kind: 'exit',
             label: '2. Meet the spy',
-            objective: { number: '2', tag: 'Exit: Meet the spy', row: 'Meet the spy' },
+            objective: { number: '2', words: 'Exit: Meet the spy' },
             glyph: { glyph: 'exit', role: 'place' },
         });
         expect(button.querySelector('.is-place-ring > svg')).not.toBeNull();
