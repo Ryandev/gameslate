@@ -60,7 +60,7 @@ async function script() {
 
 /* runs in the page: each tag's edge and its dot's ring, and the theme's gold */
 function read() {
-    const style = el => window.getComputedStyle(el);
+    const style = (el, pseudo) => window.getComputedStyle(el, pseudo);
     const gold = style(document.getElementById('gold')).backgroundColor;
     return {
         gold,
@@ -71,6 +71,10 @@ function read() {
             edge: style(a.querySelector('.map-floor-label')).borderTopColor,
             fill: style(a.querySelector('.map-floor-label')).backgroundColor,
             ring: style(a.querySelector('.trail-dot')).boxShadow,
+            /* drawn in place of the words where they do not fit (MAP-543) */
+            markFill: style(a, '::before').backgroundColor,
+            markEdge: style(a, '::before').borderTopColor,
+            markRing: style(a, '::before').boxShadow,
         })),
     };
 }
@@ -90,6 +94,12 @@ function judge(at, m, litIndex, failures) {
             `tag ${i}'s fill is ${t.fill}, ${on ? 'not' : 'and not as usual, but'} the tint of the theme's gold ${m.tint}`,
         );
         need(t.ring.includes(m.gold) === on, `tag ${i}'s dot ring is ${t.ring}`);
+        need(
+            [t.markEdge === m.gold, t.markFill === m.tint, t.markRing.includes(m.gold)].every(
+                gold => gold === on,
+            ),
+            `MAP-543: tag ${i}'s round mark has the edge ${t.markEdge}, the fill ${t.markFill} and the ring ${t.markRing}`,
+        );
     });
 }
 
@@ -109,6 +119,11 @@ async function main() {
             );
             await page.addScriptTag({ content: live });
             await page.evaluate(() => window.mount());
+            /* the label pass isn't run here: both tags as it leaves one with no room for words */
+            await page.evaluate(() => {
+                for (const a of document.querySelectorAll('.map-floor-anchor'))
+                    a.dataset.labelSide = 'mark';
+            });
             const at = reduce ? 'reduced motion' : 'motion';
             await page.evaluate(`window.__read = ${read.toString()}`);
             judge(`${at}, nothing lit`, await page.evaluate(() => window.__read()), -1, failures);

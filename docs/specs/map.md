@@ -1004,7 +1004,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   screen (or within 24 px of its edge): then it is centred on it, at the zoom it had. While
   following the player nothing moves. Otherwise (floors that don't fade, tilted or turned) the
   camera is centred on where the way comes out as near the middle as the map's edges allow (the
-  camera never pans past the map, so that point is always in view, though at an edge not exactly
+  camera never pans past the map but for the top bar's room, MAP-542, so that point is always in view, though at an edge not exactly
   centred), at least as zoomed in as a tap on the route banner. MAP-13's tags do the same, centred
   on where the route arrives, or for "From <floor>" on the way's own place. _(#596; MAP-13 showed the floor but didn't centre)_
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
@@ -1058,8 +1058,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   on those sides. Where neither fits, the arrow alone in a small round mark on the way (a way with
   no arrow shows "⇄"), never a bare dot. The labels clear the pins, place names and the player
   (MAP-353), and a label never sits away from its dot. A sign's tap area grows a pixel at a time, in
-  turn, as far as the other signs' dots and tap areas leave room: a mark's is a square of 24 px
-  unless a neighbour's box stops it, and then as large as it leaves, down to its own dot; the
+  turn, as far as the other signs' dots and tap areas leave room (a mark's: MAP-541); the
   sign's accessible name always names the floor. Two ways to the same floor that need the same
   thing stay one (MAP-313). Zoomed in, the words come back as there is room. _(#629, #603's review:
   on Fire Temple's phone map 2 of 10 tags opened the wrong floor; #638's review: 14 of 32 signs
@@ -1069,6 +1068,28 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   a count. Where a mark and the player's arrow overlap, a tap goes to the mark (the arrow takes
   none); where a mark and a count overlap, the count takes the tap, as it does anywhere else.
   _(#651, #638's review: on a phone a mark hid part of Link's arrow and half of a "4")_
+- **MAP-541** A round mark's tap area is a square of 24 px wherever one fits over its dot, clear of
+  the other signs' tap areas and dots and of every pin's middle: in the middle if it can be, else
+  off it, away from the neighbour. So a tap on a pin's middle is the pin's, unless the pin lies
+  right under the mark's own 8 px dot. Of the squares that fit it takes the one least under a
+  group's count (which takes the tap there, MAP-375), then the one over least of a pin. Where none
+  of 24 px fits it is the largest that does, grown in turn with the others, down to its own dot.
+  Where two ways lie at one spot and one has its words, their shared dot doesn't stop the mark.
+  Where two marks' dots overlap (under 8 px apart) each keeps only its dot, MAP-369's one
+  exception: the one drawn last takes the tap where they meet, until zooming in parts them. A
+  worded sign (22 px high) gets 2 px round it before the marks grow, where its neighbours leave
+  them. The squares are found anew on every render, so a mark with nothing near it tries one
+  place. _(#651: 12 of 21 marks on Fire Temple's phone map were under 24 px, two of them 8 px)_
+- **MAP-542** No floor sign is out of reach under the floor buttons. Only the buttons take a tap in
+  the top bar's left column, so a sign the map shows beside them is tapped where it is. Zoomed in to
+  1.2 times or more, the map can be pulled down until its top edge is 12 px clear of the whole top
+  bar, whatever rows that holds. Nearer the opening zoom that room shrinks evenly to nothing, so
+  zooming out never makes the map jump; its other edges stay at the screen's, and at the opening
+  zoom the whole map sits where it did. _(#651: on Forest Temple, one zoom step in on an iPad, 7
+  signs took no tap: the column's empty part lay over them)_
+- **MAP-543** The far end of the way just taken lights (MAP-451) as a round mark too: its edge and a
+  ring round it are the theme's accent and its fill the tint. _(#651: a mark's dot is not drawn, so
+  on a phone most far ends never lit)_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with
@@ -1416,6 +1437,21 @@ The web half.
   that same place behaves the same, Next included; an `area` naming another place keeps its rule. A
   pin of kind `exit` keeps the naming rule it has, and `standsFor` alone reveals nothing and hides
   nothing. The Open map button has its own gate (MAP-499).
+- **MAP-518** Tapping an exit pin goes straight to the map of the place it leads to, with no card,
+  as a floor sign goes to its floor: the exit names its place in `opensPlace`, or with none in its
+  `area`, the level draws it by name, the place may be opened (`placeOpenable`, MAP-499) and has a
+  map. An exit that does not pass keeps its card, as does one that names the place the Map is
+  showing. A long press or a right click on such an exit opens its card, with its route and note,
+  and the tap after a long press does nothing. A pin that is not an exit, a pin placed by hand and
+  a route's tag are unchanged; an exit with `opensPlace` keeps the naming rule it has (MAP-511).
+- **MAP-519** On the place opened by an exit, every exit there that leads back to the place just
+  left lights for 1.5 s, as the far end of a floor's way does (MAP-450): none is nearer than
+  another, for each place of a game has its own origin, so one is right and none is a lie. Only a
+  pin the level draws counts, and it lights once, from when it is first drawn.
+- **MAP-520** The way back to following the player from a place opened by an exit is the one the
+  first place opened from Missions has (MAP-311): opening another place from it keeps that.
+  In a real browser, tapping an exit shows the other place's map and its way back is lit
+  (`tools/ui-check-whole-map.mjs`).
 
 ### Tapping between floors crossfades them in place (#597)
 

@@ -8,6 +8,7 @@ import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 import {
     MAX_ZOOM,
     MIN_ZOOM,
+    PAN_MIN_ZOOM,
     onDoubleClick,
     onWheel,
     onZoomKey,
@@ -22,7 +23,9 @@ import {
  * stage; the map's camera helpers are read through a ref, so they are always the current ones.
  */
 
-const LONG_PRESS_MS = 430;
+/** how long a finger holds still for a long press, and how far it may wander and still be one */
+export const LONG_PRESS_MS = 430;
+export const LONG_PRESS_SLOP_PX = 8;
 const DOUBLE_TAP_MS = 280;
 /* A gesture that starts on an overlay card (Ask AI reply, Nudge, options) belongs to that card:
  * the map must not pan/zoom or preventDefault it, or long replies can't be scrolled. */
@@ -134,7 +137,7 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
         g.startTouchY = only.clientY;
         g.lastX = g.startTouchX;
         g.lastY = g.startTouchY;
-        g.dragActive = env.camRef.current.zoom > 1.02;
+        g.dragActive = env.camRef.current.zoom > PAN_MIN_ZOOM;
         clearLongPress(ctx);
         g.longPressTimer = window.setTimeout(() => {
             g.longPressTimer = null;
@@ -259,9 +262,9 @@ function onTouchMove(ctx: GestureCtx, e: TouchEvent): void {
     const env = ctx.env();
     if (g.touchOnOverlay || closestFromEvent(e, OVERLAY_SELECTOR)) return;
     const [t0, t1] = [e.touches[0], e.touches[1]];
-    /* a finger that wanders more than 8 px is a drag, not a long-press */
+    /* a finger that wanders past the slop is a drag, not a long-press */
     if (e.touches.length === 1 && t0 && g.longPressTimer !== null) {
-        if (Math.hypot(t0.clientX - g.startTouchX, t0.clientY - g.startTouchY) > 8)
+        if (Math.hypot(t0.clientX - g.startTouchX, t0.clientY - g.startTouchY) > LONG_PRESS_SLOP_PX)
             clearLongPress(ctx);
     }
     if (e.touches.length === 2 && t0 && t1) {
@@ -271,7 +274,7 @@ function onTouchMove(ctx: GestureCtx, e: TouchEvent): void {
     const c = env.camRef.current;
     if (
         e.touches.length === 1 &&
-        (g.dragActive || c.zoom > 1.02 || env.angles3dRef.current.pitchDeg < 89)
+        (g.dragActive || c.zoom > PAN_MIN_ZOOM || env.angles3dRef.current.pitchDeg < 89)
     ) {
         onDragMove(ctx, e);
     }
@@ -333,7 +336,7 @@ function onTouchEnd(ctx: GestureCtx, e: TouchEvent): void {
         g.pinchDist = 0;
         g.lastX = remaining.clientX;
         g.lastY = remaining.clientY;
-        g.dragActive = ctx.env().camRef.current.zoom > 1.02;
+        g.dragActive = ctx.env().camRef.current.zoom > PAN_MIN_ZOOM;
     }
 }
 

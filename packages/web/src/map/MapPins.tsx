@@ -9,6 +9,7 @@ import {
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
+import { useHoldForCard } from './pinHold.js';
 import { barFill } from './enemyHealth.js';
 import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
@@ -177,12 +178,13 @@ function pinButtonClasses(
         isOpen?: boolean;
         next?: NextPin;
         here?: boolean;
+        lit?: boolean;
         glyph?: { role: PinRole } | null;
     },
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}`;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}`;
 }
 
 /* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
@@ -227,6 +229,10 @@ export function MapPinButton(props: {
     next?: NextPin;
     /** the pin stands for the place the player is in (MAP-504): "you are here" */
     here?: boolean;
+    /** the exit back to the place just left, lit for a moment (MAP-519) */
+    lit?: boolean;
+    /** where a tap goes elsewhere (an exit that opens its map): what a long press opens */
+    onCard?: (() => void) | undefined;
     done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
@@ -243,9 +249,11 @@ export function MapPinButton(props: {
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
     const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
+    const hold = useHoldForCard(props.onCard);
     return (
         <button
             type="button"
+            {...hold?.handlers}
             data-fought-by={fought.by}
             className={pinButtonClasses(props, !!objective || !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
@@ -255,7 +263,9 @@ export function MapPinButton(props: {
                     : `Tap for options: ${props.label}`
             }
             aria-label={pinAriaLabel(props, objective !== undefined)}
-            onClick={e => openNearestPin(e, () => props.onOpen(lm))}
+            onClick={e => {
+                if (!hold?.tookHold()) openNearestPin(e, () => props.onOpen(lm));
+            }}
         >
             <PinToken
                 kind={kind}

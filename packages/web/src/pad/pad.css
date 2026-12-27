@@ -77,6 +77,10 @@
     position: relative;
     margin-inline: auto;
 }
+/* the visually hidden live region is placed against this, not the page (SHELL-10) */
+.pad-set {
+    position: relative;
+}
 .pad-set.is-narrow .pad-figure {
     margin-inline: -12px;
 }
@@ -324,6 +328,11 @@
     border-radius: var(--radius-sm);
     scroll-margin: 8px;
     color: var(--ink);
+}
+/* a manual's bar is sticky over the page: a box brought to its heading stops below it. No variable
+ * holds the bar's height, so: its entries' 44px, its 1px rule, and 8px of room (manual.css) */
+.ref-manual .pad-box {
+    scroll-margin-top: 53px;
 }
 .pad-box:focus-visible {
     outline: 3px solid var(--accent-text);

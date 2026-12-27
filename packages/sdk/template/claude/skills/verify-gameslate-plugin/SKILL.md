@@ -754,7 +754,8 @@ not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing a
 2. Open every tab on a phone (390 by 844) and an iPad. Tap a pin, a list's count, "Show on map", Next.
 3. Ask of each: is it true, does it tell what's ahead, can I read it, does it say what to do now? A
    finished save shows what never ticks and what Next still asks for.
-4. Number at most 15 faults, worst first, a cropped picture each. Fix the top ones, then the next.
+4. Number at most 5 faults, worst first, a cropped picture each: only what stops a player or sends them
+   wrong. Fix those and stop; no taste, no polish, no "could be misread".
 5. Have a fresh agent read the fixes: that day every such read found a real fault in one.
 
 What made its pictures wrong on 2026-12-26:

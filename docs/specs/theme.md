@@ -10,7 +10,8 @@
   _(the maintainer, 2026-12-09)_
 - **THEME-04** Colours keep one meaning whatever the game: green is done; what's picked or
   current is marked in the theme's selection colours (its accent or its active colour), the same
-  everywhere; red is danger; health and magic keep their own colours.
+  everywhere; red is danger; health and magic keep their own colours. The Settings cog, when open, keeps
+  Settings' own red whatever the game (SETTINGS-171).
   _(the maintainer, 2026-12-09)_
 - **THEME-05** Everything tappable is at least 44 px in both directions. _(2026-12-09)_
 - **THEME-06** Counts are in the body font; monospace is only for versions and paths.

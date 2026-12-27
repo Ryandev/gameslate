@@ -173,14 +173,15 @@ export function SettingsPage(props: SettingsPageProps) {
                     onClose={() => share.setShowQr(false)}
                 />
             )}
-            <SettingsBreadcrumbs
-                steps={[
-                    { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
-                    ...(place !== null && row
-                        ? [{ label: row.title, href: hashOfPlace(place), onGo: () => go(place) }]
-                        : []),
-                ]}
-            />
+            {/* the home is titled once, by the shell's heading (SETTINGS-300): crumbs lead back to it */}
+            {place !== null && row && (
+                <SettingsBreadcrumbs
+                    steps={[
+                        { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
+                        { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
+                    ]}
+                />
+            )}
             {place !== null && row ? (
                 <section className="settings-card is-open" id={`settings-${place}`}>
                     <h2 className="settings-page-title">{row.title}</h2>
@@ -191,7 +192,11 @@ export function SettingsPage(props: SettingsPageProps) {
                     rows={rows}
                     playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                     devices={props.connStatus === 'live' ? props.connectedClients : 0}
-                    needs={needsOf(props.plugins.data?.plugins)}
+                    needs={
+                        mayChangeOf(props.pairing.view) === true
+                            ? needsOf(props.plugins.data?.plugins)
+                            : []
+                    }
                     onGo={go}
                 />
             )}

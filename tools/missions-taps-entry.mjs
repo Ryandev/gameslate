@@ -13,7 +13,7 @@ export const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Walkthrough } from './packages/web/src/widgets/Walkthrough.tsx';
-import { MapBottomBar } from './packages/web/src/map/MapPanelParts.tsx';
+import { MapBottomBar } from './packages/web/src/map/MapBottomBar.tsx';
 import { stubGuide } from './packages/web/src/testing/guide.ts';
 import { state } from './packages/web/src/testing/fixtures.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
