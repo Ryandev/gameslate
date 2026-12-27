@@ -72,10 +72,17 @@ export function readDismissed(): ReadonlySet<string> {
     }
 }
 
-export function writeDismissed(keys: ReadonlySet<string>): void {
+/** The most keys kept, in memory and in storage alike: the newest. */
+const MAX_DISMISSED = 200;
+
+/** Keeps the newest keys, writes them, and returns what is kept (what the player keeps seeing is
+ * what a reload will show, so memory is cut the same as storage). */
+export function writeDismissed(keys: ReadonlySet<string>): ReadonlySet<string> {
+    const kept = new Set([...keys].slice(-MAX_DISMISSED));
     try {
-        window.localStorage.setItem(STORE, JSON.stringify([...keys].slice(-200)));
+        window.localStorage.setItem(STORE, JSON.stringify([...kept]));
     } catch {
         /* Recovered: storage is full or refused, so the dismissal lasts until the page reloads */
     }
+    return kept;
 }

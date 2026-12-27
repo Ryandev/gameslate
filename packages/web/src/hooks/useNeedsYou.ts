@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { needsYouOf, type NeedsInputs } from '../settings/needs-you.js';
 import { readDismissed, writeDismissed, type NeedItem } from '../settings/settings-needs.js';
 
@@ -14,11 +14,20 @@ export function useNeedsYou(inputs: NeedsInputs): {
     dismiss: (key: string) => void;
 } {
     const [gone, setGone] = useState(readDismissed);
+    /* the latest set, so two dismissals in one tick build on each other */
+    const latest = useRef(gone);
+    latest.current = gone;
+    /* what this reader dismissed, whether or not storage took it: a later storage event brings
+     * back what others wrote, and never what was dismissed here (SETTINGS-345) */
+    const mine = useRef<ReadonlySet<string>>(new Set());
     useEffect(() => {
         const onOther = (ev: Event) => {
             const sent: unknown = ev instanceof CustomEvent ? ev.detail : null;
-            if (Array.isArray(sent)) setGone(new Set(sent.filter(k => typeof k === 'string')));
-            else setGone(readDismissed());
+            const heard = Array.isArray(sent)
+                ? sent.filter((k): k is string => typeof k === 'string')
+                : readDismissed();
+            latest.current = new Set([...heard, ...mine.current]);
+            setGone(latest.current);
         };
         window.addEventListener(DISMISSED_EVENT, onOther);
         window.addEventListener('storage', onOther);
@@ -34,8 +43,9 @@ export function useNeedsYou(inputs: NeedsInputs): {
     );
     const rows = all.filter(n => !gone.has(n.key));
     const dismiss = (key: string) => {
-        const next = new Set(gone).add(key);
-        writeDismissed(next);
+        const next = writeDismissed(new Set(latest.current).add(key));
+        mine.current = new Set([...mine.current, key]);
+        latest.current = next;
         setGone(next);
         /* the answer says only whether a listener cancelled it, which nothing here does */
         void window.dispatchEvent(new CustomEvent(DISMISSED_EVENT, { detail: [...next] }));

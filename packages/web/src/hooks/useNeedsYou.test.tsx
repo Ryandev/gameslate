@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UpdatesResponse } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import { consentState, prompt } from '../testing/consent.js';
@@ -92,5 +92,61 @@ describe('useNeedsYou', () => {
         } finally {
             window.localStorage.setItem = set;
         }
+    });
+
+    const two = {
+        plugins: null,
+        consent: consentState({ prompts: [prompt({ promptId: 'a' }), prompt({ promptId: 'b' })] }),
+        updates: null,
+    };
+
+    it('SETTINGS-345: two dismissals in one tick both stay', () => {
+        const h = renderHook(() => useNeedsYou(two));
+        act(() => {
+            h.result.current.dismiss('read:a');
+            h.result.current.dismiss('read:b');
+        });
+        expect(h.result.current.count).toBe(0);
+        expect(
+            JSON.parse(window.localStorage.getItem('gameslate.settings.dismissed') ?? '[]'),
+        ).toEqual(['read:a', 'read:b']);
+        h.unmount();
+    });
+
+    it('SETTINGS-345: a dismissal whose write failed is not undone by a later storage event', () => {
+        const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('full');
+        });
+        try {
+            const h = renderHook(() => useNeedsYou(two));
+            act(() => h.result.current.dismiss('read:a'));
+            act(() => {
+                window.dispatchEvent(new Event('storage'));
+            });
+            expect(h.result.current.rows.map(r => r.key)).toEqual(['read:b']);
+            h.unmount();
+        } finally {
+            refuse.mockRestore();
+        }
+    });
+
+    it('SETTINGS-345: the list kept is the same in memory and in storage: the oldest 200', () => {
+        const old = Array.from({ length: 200 }, (_, i) => `read:p${i}`);
+        window.localStorage.setItem('gameslate.settings.dismissed', JSON.stringify(old));
+        const asked = {
+            plugins: null,
+            consent: consentState({
+                prompts: [prompt({ promptId: 'p0' }), prompt({ promptId: 'p200' })],
+            }),
+            updates: null,
+        };
+        const h = renderHook(() => useNeedsYou(asked));
+        act(() => h.result.current.dismiss('read:p200'));
+        const inMemory = h.result.current.rows.map(r => r.key);
+        h.unmount();
+        const reloaded = renderHook(() => useNeedsYou(asked));
+        expect(inMemory).toEqual(['read:p0']);
+        expect(reloaded.result.current.rows.map(r => r.key)).toEqual(inMemory);
+        reloaded.unmount();
     });
 });
