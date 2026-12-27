@@ -2531,8 +2531,18 @@ select {
 }
 
 /* the shorter name, where the whole had no room (MAP-561) */
-.map-landmark[data-label-form='short'] .exit-to {
+.map-landmark[data-label-form='short'] .exit-to,
+.map-landmark[data-label-form='lines'] .exit-to {
     display: none;
+}
+
+/* two lines: the break between the halves is a block, centred (MAP-563) */
+.map-landmark[data-label-form='lines'] .exit-br {
+    display: block;
+}
+
+.map-landmark[data-label-form='lines'] .landmark-tag {
+    text-align: center;
 }
 
 .map-landmark.is-done .landmark-dot {

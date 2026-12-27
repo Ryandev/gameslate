@@ -1625,11 +1625,11 @@ map, MAP-518), never from a game's name.
 - **MAP-559** Such an exit is drawn above ordinary enemies and above their health bars, and below
   bosses and the player; where it overlaps an ordinary enemy a tap on the exit opens its map, and
   a bar that lies over such an exit goes under it (`data-under-exit`, set by the label pass), while
-  every other bar, and one that lies over the player too, stays over the player's arrow (MAP-302),
+  every other bar, a bar that lies over such an exit's name goes under it too, and one that lies over the player too, stays over the player's arrow (MAP-302),
   the marking made after the labels are placed; a boss is raised over it only where its marker lies
   over the exit (`data-over-exit`), no boss anywhere else (MAP-375); a Next pin that is such an exit
   keeps the Next pin's place in the stack; a tap takes the exit instead of the nearer ordinary enemy
-  only on the exit's own drawn marker (its box at 1.25x), not the whole 44 px area; its name may lie over an ordinary enemy's marker (it is drawn above it), though never over
+  only on the exit's own drawn marker, not the pin's padded box or the whole 44 px area; its name is placed clear of ordinary enemies' markers and health bars when any side is, and over them only when none is; its name may lie over an ordinary enemy's marker (it is drawn above it), though never over
   another pin that is not an ordinary enemy.
 - **MAP-560** It reads as different at a glance from an exit or a mark that opens nothing by more
   than colour: its marker is larger and carries a small arrow badge.
@@ -1642,8 +1642,14 @@ map, MAP-518), never from a game's name.
   opens its place. `tools/ui-check-exit-names.mjs` measures it in a browser; its judge
   (`tools/ui-check-exit-names-judge.mjs`) fails on measurements where a gate is unnamed, buried or
   not opening, and is tested offline on made-up measurements.
-- **MAP-563** The order of `labelPriority` and the placement are tested on a map of that shape:
-  with room for only four names, the four gates take them.
+- **MAP-563** Where neither the whole name nor the shorter one has a side clear, the name is tried
+  on two lines (the place broken between its words, "West" over "Clock Town", `data-label-form="lines"`,
+  as Next's label has); where no side is clear in any form it may lie over ordinary enemies' markers
+  and health bars (never over another gate), and last of all over marks that open nothing, never over
+  a chest or any other pin. The order of `labelPriority` and the placement are tested on a map of
+  that shape: with room for only four names, the four gates take them, and the placement is run in
+  node on the geometry of `tools/ui-check-exit-names-fixture.mjs` (390 x 844 and 820 x 1180) and on
+  gates 44 to 88 px apart, so all four are named without a browser (MAP-562).
 
 ## A floor painted from an angle (#829)
 

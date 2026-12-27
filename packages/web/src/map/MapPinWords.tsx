@@ -25,10 +25,20 @@ export function OpensMapBadge() {
 export function PinName({ name, opens }: { name: string; opens: boolean }) {
     const parts = opens ? splitExitName(name) : undefined;
     if (!parts) return <>{name}</>;
+    /* the place in two halves for the two-line form (MAP-563), which reads the same whole */
+    const halves = splitName(parts.place);
     return (
         <>
             <span className="exit-to">{parts.to}</span>
-            {parts.place}
+            {halves ? (
+                <>
+                    <span className="exit-first">{halves[0]}</span>
+                    <span className="exit-br"> </span>
+                    <span className="exit-second">{halves[1]}</span>
+                </>
+            ) : (
+                parts.place
+            )}
         </>
     );
 }

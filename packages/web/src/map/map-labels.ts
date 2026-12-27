@@ -11,7 +11,7 @@ import {
     OPENS_MAP_CLASS,
     OPENS_MAP_RANK,
     exitLook,
-    isOrdinaryEnemy,
+    exitMarks,
     markExitOverlaps,
 } from './exit-pins.js';
 import { boxOf, isShown, pinMarkBoxes, playerBoxes } from './pin-boxes.js';
@@ -318,7 +318,7 @@ function placeAllLabels(viewport: HTMLElement, pins: readonly HTMLElement[]): vo
     /* measure the whole words, not the shorter name the last run left */
     for (const pin of pins) delete pin.dataset.labelForm;
     const pinMarks = pinMarkBoxes(pins);
-    const enemyMarks = pinMarkBoxes(pins.filter(isOrdinaryEnemy));
+    const marks = exitMarks(viewport, pins);
     const markers = markerBoxes(pinMarks, viewport);
     const player = playerBoxes(viewport);
     const next = arrangeNextLabels(pins, [...markers, ...player], boxOf(viewport));
@@ -341,7 +341,13 @@ function placeAllLabels(viewport: HTMLElement, pins: readonly HTMLElement[]): vo
                 if (pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
                 const { width, height } = boxOf(tag);
                 return [
-                    { anchor: boxOf(pin), width, height, pin, ...exitLook(pin, width, enemyMarks) },
+                    {
+                        anchor: boxOf(pin),
+                        width,
+                        height,
+                        pin,
+                        ...exitLook(pin, { width, height }, marks),
+                    },
                 ];
             });
     const tagBoxes = arrangeFloorTags(
@@ -353,8 +359,8 @@ function placeAllLabels(viewport: HTMLElement, pins: readonly HTMLElement[]): vo
     const bounds = boxOf(viewport);
     const first = placeLabels([...partners, ...labelsOf()], obstacles, bounds);
     applyPlaced(first);
-    const taken = first.flatMap(({ label, side, short }) =>
-        side === 'hidden' ? [] : [placedBox(label, side, short)],
+    const taken = first.flatMap(({ label, side, form }) =>
+        side === 'hidden' ? [] : [placedBox(label, side, form)],
     );
     const unplaced = keepFoughtNames(pins, [...obstacles, ...taken], bounds);
     /* every side taken by the ordinary labels: the pin's name now ranks after the live bosses' and
@@ -365,11 +371,11 @@ function placeAllLabels(viewport: HTMLElement, pins: readonly HTMLElement[]): vo
     applyPlaced(placeLabels([...partners, ...labelsOf()], obstacles, bounds));
 }
 
-/* Marks each pin's side, and `data-label-form` `short` where its shorter name is the one drawn. */
+/* Marks each pin's side, and `data-label-form` `short` or `lines` where that form of its name is drawn. */
 function applyPlaced(placed: ReadonlyArray<PlacedLabel<{ pin: HTMLElement } & PinLabel>>): void {
-    for (const { label, side, short } of placed) {
+    for (const { label, side, form } of placed) {
         label.pin.dataset.labelSide = side;
-        if (short) label.pin.dataset.labelForm = 'short';
+        if (form !== 'whole') label.pin.dataset.labelForm = form;
         else delete label.pin.dataset.labelForm;
     }
 }

@@ -2,10 +2,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nearestPin, openNearestPin } from './pin-hit.js';
 
+/** a marker drawn 12 px across in a 20 px box */
+const MARKER = 12;
+
 function pinAt(layer: HTMLElement, cx: number, cy: number, size = 20): HTMLElement {
     const pin = document.createElement('button');
     pin.className = 'map-landmark';
     pin.getBoundingClientRect = () => new DOMRect(cx - size / 2, cy - size / 2, size, size);
+    /* the marker drawn inside the pin's box, which has padding round it */
+    const marker = document.createElement('span');
+    marker.getBoundingClientRect = () =>
+        new DOMRect(cx - MARKER / 2, cy - MARKER / 2, MARKER, MARKER);
+    pin.append(marker);
     layer.append(pin);
     return pin;
 }
@@ -25,26 +33,28 @@ describe('MAP-07: the nearest pin takes a tap', () => {
         const layer = document.createElement('div');
         const gate = pinAt(layer, 100, 100);
         gate.classList.add('kind-exit', 'opens-map');
-        const enemy = pinAt(layer, 118, 100);
+        const enemy = pinAt(layer, 108, 100);
         enemy.classList.add('kind-enemy');
-        expect(nearestPin(enemy, 110, 100)).toBe(gate);
-        expect(nearestPin(gate, 111, 100)).toBe(gate);
+        expect(nearestPin(enemy, 105, 100)).toBe(gate);
+        expect(nearestPin(gate, 105, 100)).toBe(gate);
         /* out of the gate's own area: the enemy's */
-        expect(nearestPin(gate, 135, 100)).toBe(enemy);
+        expect(nearestPin(gate, 112, 100)).toBe(enemy);
     });
 
     /* the reader of #845: the gate won across the whole 44 px area, so a tap squarely on an enemy
      * 20 px from the gate opened the gate; it takes only a tap on its own drawn marker (radius 12.5
      * here: half its 20 px box at the 1.25 scale) */
-    it('MAP-559: a tap on an enemy near the edge of the gate’s radius, or past it, is the enemy’s', () => {
+    /* the reader of #845: the gate won across the pin's whole padded box; it takes only a tap on its
+     * drawn marker (radius 6 here, half the 12 px marker, not half the 20 px box) */
+    it('MAP-559: a tap on an enemy just outside the gate’s drawn marker is the enemy’s', () => {
         const layer = document.createElement('div');
         const gate = pinAt(layer, 100, 100);
         gate.classList.add('kind-exit', 'opens-map');
-        const enemy = pinAt(layer, 124, 100);
+        const enemy = pinAt(layer, 112, 100);
         enemy.classList.add('kind-enemy');
-        expect(nearestPin(enemy, 112, 100)).toBe(gate);
-        expect(nearestPin(enemy, 114, 100)).toBe(enemy);
-        expect(nearestPin(enemy, 120, 100)).toBe(enemy);
+        expect(nearestPin(enemy, 105, 100)).toBe(gate);
+        expect(nearestPin(enemy, 108, 100)).toBe(enemy);
+        expect(nearestPin(enemy, 112, 100)).toBe(enemy);
     });
 
     it('MAP-559: a boss or a chest beside the gate is still the nearest pin’s', () => {

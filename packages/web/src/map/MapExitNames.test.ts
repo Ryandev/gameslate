@@ -314,3 +314,94 @@ describe('MAP-559: the stacking an exit that opens a map takes (the reader of #8
         expect(bar.dataset.underExit).toBeUndefined();
     });
 });
+
+describe('MAP-563: a gate with no side free for its name tries it on two lines, then over a hole', () => {
+    /** a gate in the middle of a map 140 wide, whose name is 150 / 105 / 62 px wide and 16 / 32 px high */
+    function gateWithLines() {
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 150, 200));
+        const gate = pinAt(GATE, [70, 100], { name: 'Exit to West Clock Town', width: 150 });
+        const tag = gate.querySelector('.landmark-tag');
+        const part = (cls: string, width: number) => {
+            const el = document.createElement('span');
+            el.className = cls;
+            tag?.append(el);
+            placeAt(el, box(0, 0, width, 16));
+        };
+        part('exit-to', 45);
+        part('exit-first', 30);
+        part('exit-second', 62);
+        viewport.append(gate);
+        return { viewport, gate };
+    }
+
+    it('MAP-563: uses the two-line form where only it fits, and says so', () => {
+        const { viewport, gate } = gateWithLines();
+        /* chests across the map above and below the gate: only the right side has any room */
+        const walls = [72, 128].map(y => {
+            const wall = pinAt('role-item', [70, y], { name: 'wall', shown: false });
+            placeAt(wall, box(0, y - 10, 150, 20));
+            placeAt(wall.firstElementChild ?? wall, box(0, y - 10, 150, 20));
+            return wall;
+        });
+        viewport.append(...walls);
+        arrangeMapLabels(viewport);
+        /* 105 px does not fit the 150 px map beside the marker, 62 does */
+        expect(sideOf(gate)).toBe('right');
+        expect(gate.dataset.labelForm).toBe('lines');
+    });
+
+    it('MAP-563: the name reads the same on two lines: the halves are in the markup', () => {
+        const { gate } = gateWithLines();
+        expect(gate.querySelector('.exit-first')).not.toBeNull();
+        expect(gate.querySelector('.exit-second')).not.toBeNull();
+    });
+});
+
+describe('MAP-559, MAP-563: clear of enemies and their bars first, over them only when no side is', () => {
+    const gateIn = () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 400, 400));
+        const gate = pinAt(GATE, [200, 200], { name: 'Exit to Clock Town' });
+        return { viewport, gate };
+    };
+
+    it('MAP-559: takes the left side, clear, rather than the right over an enemy’s marker', () => {
+        const { viewport, gate } = gateIn();
+        const enemy = pinAt(ENEMY, [230, 200], { name: 'Enemy', shown: false });
+        viewport.append(gate, enemy);
+        arrangeMapLabels(viewport);
+        expect(sideOf(gate)).toBe('left');
+    });
+
+    it('MAP-559: takes a side clear of an enemy’s health bar, rather than the first over one', () => {
+        const { viewport, gate } = gateIn();
+        const bar = document.createElement('span');
+        bar.className = 'enemy-bar-layer';
+        placeAt(bar, box(215, 192, 60, 8));
+        viewport.append(gate, bar);
+        arrangeMapLabels(viewport);
+        expect(sideOf(gate)).toBe('left');
+    });
+
+    it('MAP-559: goes over a bar only when every side has one, and then puts the bar under it', () => {
+        const { viewport, gate } = gateIn();
+        const bars = [
+            box(215, 192, 60, 8),
+            box(120, 192, 60, 8),
+            box(180, 215, 60, 8),
+            box(180, 175, 60, 8),
+        ].map(b => {
+            const bar = document.createElement('span');
+            bar.className = 'enemy-bar-layer';
+            placeAt(bar, b);
+            return bar;
+        });
+        viewport.append(gate, ...bars);
+        arrangeMapLabels(viewport);
+        expect(sideOf(gate)).toBe('right');
+        placeAt(gate.querySelector('.landmark-tag') ?? gate, box(215, 192, 90, 16));
+        arrangeMapLabels(viewport);
+        expect(bars[0]?.dataset.underExit).toBeDefined();
+    });
+});

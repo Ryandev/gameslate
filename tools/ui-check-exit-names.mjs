@@ -34,31 +34,20 @@ import { MapMarkers } from './packages/web/src/map/MapMarkers.tsx';
 import { placeMarksOf } from './packages/web/src/map/placeMarks.ts';
 import { exitToOpen } from './packages/web/src/map/exitTap.ts';
 import { arrangeMapLabels } from './packages/web/src/map/map-labels.ts';
+import { terminaFixture } from './tools/ui-check-exit-names-fixture.mjs';
 import { EVERYTHING_SCOPE } from './packages/web/src/spoilers/spoiler-scope.ts';
 
-const GATES = ['North', 'East', 'South', 'West'];
 const noop = () => undefined;
 
 window.mountField = (w, h) => {
     const layer = { id: 'field', name: 'Field', priority: 0, rooms: [], svg: 'f.svg', affine: [1, 0, 0, 0, 1, 0],
         headingOffsetDeg: 0, headingSign: 1, landmarks: [] };
     const view = { layer, vbW: w, vbH: h, angles: { yawDeg: 0, pitchDeg: 90 }, pivotY: 0 };
-    const [cx, cy, r] = [w / 2, h / 2, Math.min(w, h) * 0.38];
-    const at = [[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]];
-    const exit = (id, label, x, z, extra) => ({ id, label, kind: 'exit', world: [x, 0, z], ...extra });
-    const gates = GATES.map((g, i) =>
-        exit('gate' + i, 'Exit to ' + g + ' Clock Town', at[i][0], at[i][1], { opensPlace: g.toLowerCase() }));
-    /* two holes beside each gate: they open nothing, and they take the gate's sides */
-    const holes = at.flatMap(([x, z], i) => [
-        exit('holeA' + i, 'Hole to a grotto', x + 30, z + 6, {}),
-        exit('holeB' + i, 'Hole to a grotto', x - 30, z - 6, {}),
-    ]);
-    /* thirty enemies: three over each gate's marker and one whose bar lies over it, the rest apart */
-    const near = at.flatMap(([x, z], i) => [[-7, 3], [6, -4], [0, 9], [0, -13]].map(([dx, dz], j) =>
-        ({ id: 'e' + i + j, x: x + dx, z: z + dz })));
-    const apart = Array.from({ length: 30 - near.length }, (_, k) =>
-        ({ id: 'a' + k, x: 24 + ((k * 53) % (w - 48)), z: 24 + ((k * 97) % (h - 48)) }));
-    const enemies = [...near, ...apart].map(e => ({ id: e.id, label: 'Enemy ' + e.id, x: e.x, y: 0, z: e.z,
+    const f = terminaFixture(w, h);
+    const exit = (e, extra) => ({ id: e.id, label: e.label, kind: 'exit', world: [e.x, 0, e.z], ...extra });
+    const gates = f.gates.map(g => exit(g, { opensPlace: g.place }));
+    const holes = f.holes.map(e => exit(e, {}));
+    const enemies = f.enemies.map(e => ({ id: e.id, label: e.label, x: e.x, y: 0, z: e.z,
         health: { left: 6, full: 10 } }));
     window.__opened = [];
     const scope = { ...EVERYTHING_SCOPE, here: 'field', nextGoal: null };

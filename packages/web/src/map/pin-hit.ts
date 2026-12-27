@@ -4,13 +4,11 @@ import { isOrdinaryEnemy, OPENS_MAP_CLASS } from './exit-pins.js';
 /** half the 44 px touch area every pin takes taps across (MAP-07) */
 const HIT_RADIUS_PX = 22;
 
-/** How much larger a gate that opens a map is drawn than a pin's marker (the CSS's scale). */
-export const GATE_MARK_SCALE = 1.25;
-
-/** The radius of a gate's drawn marker: half its pin's box, at the scale it is drawn at. */
+/** The radius of a gate's drawn marker: half its first child's box, which is the marker, drawn at
+ * its own scale already (the pin's box has padding round it, MAP-559). */
 const gateMarkRadius = (gate: HTMLElement): number => {
-    const r = gate.getBoundingClientRect();
-    return (Math.max(r.width, r.height) / 2) * GATE_MARK_SCALE;
+    const r = (gate.firstElementChild ?? gate).getBoundingClientRect();
+    return Math.max(r.width, r.height) / 2;
 };
 
 /** A pin or live actor's centre on screen. */
