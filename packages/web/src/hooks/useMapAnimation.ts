@@ -272,8 +272,9 @@ export function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: R
     /* with either end behind a camera floor's camera there is no bearing on its picture; the
      * distance below is in the game's units and stays (MAP-549, MAP-550) */
     if (arrow && p && d) {
-        const bearingDeg =
-            (Math.atan2((d.u - p.u) / env.vbW, -(d.v - p.v) / env.vbH) * 180) / Math.PI;
+        /* one viewBox unit is as long across as down (the viewport has the floor's own aspect),
+         * so the bearing is of the raw difference: 0 up, clockwise (MAP-552) */
+        const bearingDeg = (Math.atan2(d.u - p.u, -(d.v - p.v)) * 180) / Math.PI;
         arrow.style.transform = `rotate(${bearingDeg.toFixed(1)}deg)`;
     }
     const label = env.wayfindDistRef.current;

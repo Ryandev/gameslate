@@ -1623,7 +1623,12 @@ in a square gold background?"
 - **MAP-547** Tilt and rotation are off on such a floor, and the floor change treats it as `apart`.
 - **MAP-548** A step's picture marks its place through the same function as the Map.
 - **MAP-549** A place behind the camera is not drawn; one past the edge is kept just inside the
-  floor's own `viewBox` (MAP-494), not the place's.
+  floor's own `viewBox` (MAP-494), not the place's. It is kept at least half a pin in (3.5% of the
+  floor's width, on both axes), so a pin at the side of a phone is not cut by the screen.
 - **MAP-550** Distances, "Here", the nudge and the chat stay in the game's units on such a floor.
 - **MAP-551** The sdk's change note names `camera` and what an older core does with it (draws the
   floor by `affine`).
+- **MAP-552** The route arrow points along the picture on a floor of any shape: its angle is that of
+  the picture's own across-and-up difference between the player and the next turn, 0 up and
+  clockwise, with no division by the floor's width or height. _(#829, the lead's look at the
+  real maps: 24 degrees off in Arni Village; an old fault on every non-square floor)_

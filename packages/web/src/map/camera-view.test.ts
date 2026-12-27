@@ -103,12 +103,27 @@ describe('MAP-549: behind the camera and past the edge', () => {
 
     it("MAP-549: a point past the edge is kept inside the floor's own viewBox, not the place's", () => {
         const right = projectWorldToMap3D(view(), { x: 1000, y: 0, z: 20, headingDeg: 0 });
-        expect(right.u).toBeCloseTo(396, 9);
+        expect(right.u).toBeCloseTo(386, 9);
         const low = projectWorldToMap3D(view(), { x: 0, y: -1000, z: 20, headingDeg: 0 });
-        expect(low.v).toBeCloseTo(297, 9);
+        expect(low.v).toBeCloseTo(286, 9);
         /* inside the floor but outside the place's 100 x 100: untouched */
         const inside = projectWorldToMap3D(view(), at);
         expect(inside.u).toBeCloseTo(250, 9);
+    });
+});
+
+describe('MAP-549: a pin is kept whole inside the edge on a phone', () => {
+    /* a pin is 22 px wide and a phone's Map 320 px across at the narrowest: its middle stays
+     * 11 px = 3.5% of the floor's width in, on both axes (a unit is as long across as down) */
+    it('MAP-549: a place past the edge lands at least half a pin inside, on every side', () => {
+        const right = projectWorldToMap3D(view(), { x: 1000, y: 0, z: 20, headingDeg: 0 });
+        expect(right.u).toBeLessThanOrEqual(400 - 14);
+        const left = projectWorldToMap3D(view(), { x: -1000, y: 0, z: 20, headingDeg: 0 });
+        expect(left.u).toBeGreaterThanOrEqual(14);
+        const low = projectWorldToMap3D(view(), { x: 0, y: -1000, z: 20, headingDeg: 0 });
+        expect(low.v).toBeLessThanOrEqual(300 - 14);
+        const high = projectWorldToMap3D(view(), { x: 0, y: 1000, z: 20, headingDeg: 0 });
+        expect(high.v).toBeGreaterThanOrEqual(14);
     });
 });
 
@@ -145,8 +160,8 @@ describe('MAP-548: a step marks its place through the shared projection', () => 
             { pinId: 'p', locationId: 'here' },
             () => false,
         );
-        /* the camera puts it at u 10200, v 150 on a 400 x 300 floor: 1% in from the right edge */
-        expect(got?.at?.fu).toBeCloseTo(0.99, 9);
+        /* the camera puts it at u 10200, v 150 on a 400 x 300 floor: 14 units (3.5% of the width) in from the right edge */
+        expect(got?.at?.fu).toBeCloseTo(386 / 400, 9);
         expect(got?.at?.fv).toBeCloseTo(0.5, 9);
     });
 
