@@ -80,6 +80,20 @@ function rig(kind: 'desk' | 'wrapper' = 'desk') {
 
 const OLD_FOLDERS = JSON.stringify({ folders: [], games: [] });
 
+describe('only the daemon moves the old switches to the new store (#546 finding 18)', () => {
+    it('SETTINGS-301: a control built with a desk moves them at start, and the wrapper’s or a command’s writes nothing', () => {
+        for (const kind of ['desk', 'wrapper'] as const) {
+            fs.rmSync(configDir(), { recursive: true, force: true });
+            fs.mkdirSync(configDir(), { recursive: true });
+            put('plugins.json', JSON.stringify({ off: { demo: ['live'] } }));
+            rig(kind);
+            expect(fs.existsSync(path.join(configDir(), 'permissions.json')), kind).toBe(
+                kind === 'desk',
+            );
+        }
+    });
+});
+
 describe('the live reader asks one question (SETTINGS-296)', () => {
     const refusals: [string, () => void][] = [
         ['its main switch is off', () => put('permissions.json', store({ read: false }))],

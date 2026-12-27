@@ -1364,6 +1364,9 @@ place, and every reader and builder is given that one answer.
   ends when the player switches one of its games on (every other game of the plugin stays off) or the
   old route turns the plugin on; after the first, the old page shows a mixed state and refuses to
   turn the plugin on as a whole (SETTINGS-287). The old plugin-wide off also stands as a hold.
+- **SETTINGS-301** Only the daemon moves the old plugin-wide switches to each game and writes the
+  store at start: the launch wrapper's control and a command's (`extract-assets`) read the store
+  and write none of it, so two processes never write it at once.
 - **SETTINGS-300** A damaged record of agreed folders (`game-folders.json`) is a damaged file like
   the others (SETTINGS-263): the page names it, every game reads Blocked, and no switch is shown
   as usable, since every change is refused while it lasts.
