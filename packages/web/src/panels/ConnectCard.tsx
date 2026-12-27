@@ -347,6 +347,7 @@ export function ConnectCard(props: {
             <button
                 type="button"
                 className="tool-btn connect-small"
+                data-connect-card=""
                 onClick={() => setOpened(true)}
             >
                 {CONNECT_LABEL}
@@ -356,7 +357,7 @@ export function ConnectCard(props: {
     const lines = [...stillTold(props.told, view?.lan === true, pressed), ...problemsOf(network)];
     if (view === undefined)
         return refused === null ? null : (
-            <section className="connect-card" aria-label={CONNECT_LABEL}>
+            <section className="connect-card" data-connect-card="" aria-label={CONNECT_LABEL}>
                 <h2>{CONNECT_LABEL}</h2>
                 <Problems lines={lines} />
                 <button type="button" className="tool-btn" onClick={refresh}>
@@ -365,7 +366,7 @@ export function ConnectCard(props: {
             </section>
         );
     return (
-        <section className="connect-card" aria-label={CONNECT_LABEL}>
+        <section className="connect-card" data-connect-card="" aria-label={CONNECT_LABEL}>
             <h2>{CONNECT_LABEL}</h2>
             {view.lan ? (
                 <Code
