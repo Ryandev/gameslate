@@ -1,4 +1,3 @@
-import { useNeeds } from '../hooks/useNeeds.js';
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
 import type { NeedItem } from '../settings/settings-needs.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -49,7 +48,7 @@ function HeaderCard(props: { playing: string | null; devices: number; onAdd: () 
 
 function NeedsYou(props: {
     items: readonly NeedItem[];
-    onOpen: (page: NeedItem['page']) => void;
+    onOpen: (page: SettingsPageId) => void;
     onDismiss: (key: string) => void;
 }) {
     if (props.items.length === 0) return null;
@@ -78,11 +77,21 @@ function NeedsYou(props: {
                             aria-label={`Dismiss: ${n.title}`}
                             onClick={() => props.onDismiss(n.key)}
                         >
-                            <SettingsIcon name="close" size={18} />
+                            Dismiss
                         </button>
                     </li>
                 ))}
             </ul>
+            <a
+                className="settings-need-all"
+                href={hashOfPlace('needs')}
+                onClick={e => {
+                    e.preventDefault();
+                    props.onOpen('needs');
+                }}
+            >
+                Everything that needs you
+            </a>
             <p className="settings-need-note">
                 Dismissed items come back only when there’s something new.
             </p>
@@ -137,10 +146,10 @@ export function SettingsHome(props: {
     rows: ReadonlyMap<SettingsPageId, HomeRow>;
     playing: string | null;
     devices: number;
-    needs: readonly NeedItem[];
+    needs: { rows: readonly NeedItem[]; dismiss: (key: string) => void };
     onGo: (id: SettingsPageId) => void;
 }) {
-    const { items, dismiss } = useNeeds(props.needs);
+    const { rows: items, dismiss } = props.needs;
     const dotted = new Set<string>(items.map(n => n.page));
     return (
         <>

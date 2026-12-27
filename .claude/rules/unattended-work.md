@@ -192,6 +192,9 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   twelve agents ran at once, the load reached 35-47, memory ran out, and every
   `check-and-commit` failed on sandbox time budgets until the agents stopped checking and handed
   their work back to be landed one by one.
+- **An install the maintainer is waiting for takes the laptop's slot first,** and agents' demos wait for it.
+  The agents don't idle meanwhile: long map builds run under `nice` and one shared `flock`, one at a
+  time (2026-12-27).
 - **Wait on a notification, never on a loop over a phrase.** A background loop that waits for
   a phrase in an agent's transcript (`until grep -q '"stop_reason":"end_turn"' …`) or on
   `pgrep -f` can never end. Agents and background commands notify when they finish. Why: on

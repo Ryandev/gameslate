@@ -1,13 +1,14 @@
 {
     "id": "blasphemous",
     "name": "Blasphemous",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "sdkApi": 5,
-    "minSdk": "0.34.0",
+    "minSdk": "0.48.0",
     "credits": [],
     "games": [
         {
             "id": "blasphemous",
+            "mapsSince": "0.3.0",
             "title": "Blasphemous",
             "inputs": [
                 {
@@ -38,10 +39,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "720d04ae97ea27890b1c220c8063511c7ea3a0b8600f106c999844c1fed597b1"
+        "sha256": "3e3aeb92a705c27647ad2e99f1db1768d6cb3d5899ac57fb8ab81a4796566c6f"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "8533e52ffb191ea85aeeb7f881adbebcd66e813e46201dae8aea562b800cd635"
+        "sha256": "bbda6fb570f517b4fe276592176d45ce20b81238b292e8cbc026682a2a4f4d80"
     }
 }

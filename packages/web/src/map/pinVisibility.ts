@@ -106,12 +106,16 @@ function isEnemyVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     return !(ctx.liveCoveredRooms.size > 0 && room !== undefined && ctx.liveCoveredRooms.has(room));
 }
 
-function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
-    if (!ctx.mapOptions.showUncollected) return false;
+/* Whether the objective a pin names is in this difficulty; a pin naming none always is. */
+function objectiveInPlay(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     if (!lm.requiresObjective) return true;
     /* MAP-47: its hiddenWhen has already been asked */
     if (ctx.difficultyUnknown && lm.hiddenWhen !== undefined) return true;
     return ctx.activeObjectiveIds.has(lm.requiresObjective);
+}
+
+function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
+    return ctx.mapOptions.showUncollected && objectiveInPlay(lm, ctx);
 }
 
 /* MAP-64: "Hide completed" takes a done pin, but not a done one that is still a place: it keeps
@@ -140,7 +144,10 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);
-    if (kind === 'entry' || kind === 'exit') return ctx.mapOptions.showEntryExits;
+    /* MAP-521: a way in or out that names an objective follows it, as that objective's pins do */
+    if (kind === 'entry' || kind === 'exit') {
+        return ctx.mapOptions.showEntryExits && objectiveInPlay(lm, ctx);
+    }
     if (kind === 'objective' || lm.requiresObjective) return isObjectivePinVisible(lm, ctx);
     /* poi: Stray Fairies, Skulltulas, secret walls, caches */
     return ctx.mapOptions.showSecrets;

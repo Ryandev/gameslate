@@ -46,7 +46,8 @@ Read before you write the plugin's tests.
   positions read in a real race must land on the decoded floors.
   The normal check skips them, so a change to what an extractor lists or outputs runs them with
   the ROMs set (one variable per game) before it's committed; a build from the ROM isn't a
-  substitute. On 2026-12-11 five ROM-gated tests had failed since that day's icons: four still
+  substitute. A new worktree has no `.env.local`: load the main checkout's, and read the run's "skipped" count,
+  or a disc test that never ran looks like a pass (2026-12-27). On 2026-12-11 five ROM-gated tests had failed since that day's icons: four still
   counted only the maps, and one searched a `.v64` dump's raw bytes. Search the game's bytes as
   `readRom` hands them back (big-endian), never the file as read from disk.
 - **A gated test that allows "a few missing" hides a real loss:** assert why each one is left out
@@ -124,7 +125,8 @@ Read before you write the plugin's tests.
   the core red where the plugin's own check never looks. Before the release,
   `git -C <core> grep -n '<old text>' -- tools tests` and fix what reads it in the same work.
   `yarn release-plugins` runs `ui:demo`, but not the Demo page workflow's checks (its attract
-  reels, DEMO-42 and the like), which run only on the core's `main`. Why: idtech1 0.10.8's
+  reels, DEMO-42 and the like), which run only on the core's `main`; `doom-engine.md` says how to try them
+  first. Why: idtech1 0.10.8's
   "Collected" (#167) passed its release, then the Demo page failed DEMO-42, whose check stripped
   only " (Opened|Done)" from a pin's title, so a taken pin's key changed and never read done.
 - **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
@@ -233,7 +235,15 @@ Read before you write the plugin's tests.
   last step (0.45.0, 2026-12-26).
 - **A made-up spawn or flag in a test is packed as the game's file packs it.** Tests that gave a hole its
   plain number passed while no hole of the real game was named: its archive keeps the turn above seven
-  other bits. Run new marks on the real archive before calling them done (2026-12-26).
+  other bits. Run new marks on the real archive before calling them done (2026-12-26), and a guard that rests
+  on a list on the player's own file before it ships: a made-up file holds only what the list has (2026-12-27).
+- **An extractor's fallback is listed by the disc test, and the list is empty.** Eleven of The Wind Waker's Next
+  pins stood mid-island because the real spot was looked for under a wrong name; the made-up disc is built
+  from the same names, so only the player's own showed it (2026-12-27).
+- **A player's position in a test stands on drawn ground,** or it proves a place no player can be in
+  (Demon's Souls, 2026-12-27).
+- **A tracked test names no guide:** a count and the game's own function are evidence enough (2026-12-27).
+- **vitest's JSON reporter writes a `.vitest/` folder in the repo:** delete it before you commit (2026-12-27).
 - **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
   been removed (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the

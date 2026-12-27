@@ -1606,3 +1606,4 @@ in a square gold background?"
 - **MAP-517** A numbered pin is found, Next, open or shown from Missions in the looks every pin
   has: dimmed with the green tick, Next's round ring, the open pin's white line. The tick
   leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.
+- **MAP-521** A way in or out that names an objective follows that objective as the objective's other pins do: it is drawn only while the objective is in this difficulty, or, while the difficulty is not known, unless its own "hidden when" holds (MAP-47). A way in or out that names no objective is always drawn, and the "ways in and out" switch still hides both.

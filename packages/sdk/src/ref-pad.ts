@@ -46,8 +46,8 @@ const ButtonIdsSchema = z
     .min(1)
     .max(ROW_BUTTONS_MAX);
 
-/** The steps a row's `sequence` may hold: the words the web draws as arrows (PADREF-37). The
- * last six are relative to the way the player faces. */
+/** The steps a row's `sequence` may hold: the words the web draws as arrows (PADREF-37). Six are
+ * relative to the way the player faces; the last four are the N64's C buttons (PADREF-97). */
 export const SEQUENCE_WORDS = [
     'a',
     'up',
@@ -60,6 +60,10 @@ export const SEQUENCE_WORDS = [
     'down-forward',
     'up-back',
     'down-back',
+    'c-up',
+    'c-down',
+    'c-left',
+    'c-right',
 ] as const;
 export const ROW_SEQUENCE_MAX = 8;
 export const ROW_NEEDS_MAX = 6;
@@ -67,8 +71,10 @@ export const ROW_ALSO_MAX = 4;
 export const ROW_ALSO_LENGTH = 40;
 const isSequenceWord = (w: string) => SEQUENCE_WORDS.some(x => x === w.toLowerCase());
 const SequenceWordSchema = z.string().refine(isSequenceWord, 'a word the pad draws');
-/** The way a held D-pad is held: a sequence's words but `a`, which is no direction (PADREF-53). */
-const isDirectionWord = (w: string) => w.toLowerCase() !== 'a' && isSequenceWord(w);
+/** The way a held D-pad is held: a sequence's words but `a`, which is no direction (PADREF-53), and
+ * the C buttons, which are not the D-pad (PADREF-97). */
+const isDirectionWord = (w: string) =>
+    w.toLowerCase() !== 'a' && !w.toLowerCase().startsWith('c-') && isSequenceWord(w);
 const DirectionWordSchema = z.string().refine(isDirectionWord, 'a direction the pad draws');
 /** The id of the D-pad on every pad (`pads/*.ts`): the only button a direction may go on. */
 const DPAD_ID = 'dpad';

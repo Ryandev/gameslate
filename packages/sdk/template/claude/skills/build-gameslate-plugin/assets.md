@@ -166,7 +166,8 @@ its atlases PNG, and the PC's build failed on the first picture (2026-12-18, #9)
 
 A mesh may link to an atlas another asset builds (one atlas per campaign): the core writes the
 mesh once the atlas is written, whatever order the builder threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
-failed, so a race or a missing atlas can't pass as a partial success.
+failed, so a race or a missing atlas can't pass as a partial success. With no `--input` it builds only the first
+folder the plugin offers: for a game in several, name each (Demon's Souls, 2026-12-27).
 
 In the sandbox:
 
@@ -399,7 +400,7 @@ bundles; a package without a licence file fails the build) and copies the repo's
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
-  2026-12-23).
+  2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
 - **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
   Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
 - **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of

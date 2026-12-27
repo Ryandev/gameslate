@@ -97,8 +97,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.49.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.50.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.50.0** (PADREF-97, #819): a `sequence` step may be `c-up`, `c-down`, `c-left` or `c-right`: the N64's
+  C buttons, drawn as the arrow of that way and named "C-Up", "C-Down", "C-Left", "C-Right" (a
+  screen reader, the hover title). A pad row's `sequence` accepts them (`SEQUENCE_WORDS`); a
+  Reference entry's `sequence` already took any word. `up`, `down`, `left` and `right` stay the
+  D-pad's. They are no `withDirection`. In a Reference entry's or a moves
+  page's `sequence` an older core prints the words as text; in a pad row's `sequence` it refuses the
+  pack (the schemas are strict). Either way a plugin using them sets `minSdk` to the version that
+  holds them.
 - **0.49.0** (MAP-490 to MAP-506, #794): a Whole map for games of many places. A pin may carry
   `opensPlace` (a location id: its card offers "Open map" for a place the plugin has a map for, and
   `placeToOpen` says which). A game manifest may carry `sharedLayers`, floors declared once and

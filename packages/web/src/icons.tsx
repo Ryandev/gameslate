@@ -245,6 +245,11 @@ const DIRECTIONS = {
     'down-forward': { turn: 45, name: 'Down and forward' },
     'up-back': { turn: -135, name: 'Up and back' },
     'down-back': { turn: 135, name: 'Down and back' },
+    /* the N64's C buttons: the arrow of the same way, named for the button (PADREF-97) */
+    'c-up': { turn: -90, name: 'C-Up' },
+    'c-down': { turn: 90, name: 'C-Down' },
+    'c-left': { turn: 180, name: 'C-Left' },
+    'c-right': { turn: 0, name: 'C-Right' },
 } satisfies Record<string, { turn: number; name: string }>;
 
 export type IconNote = 'A' | keyof typeof DIRECTIONS;
