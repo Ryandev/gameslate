@@ -3138,6 +3138,14 @@ select {
     margin-top: 0;
 }
 
+/* a row's Show on map, under all it says, at the title's edge (MISSIONS-58) */
+.goal-item-acts {
+    flex-basis: 100%;
+}
+.goal-item-acts:empty {
+    display: none;
+}
+
 /* a sequence's steps: a full-width row under the title, not a third column beside it */
 .mission-steps {
     flex-basis: 100%;
