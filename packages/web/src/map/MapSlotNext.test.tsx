@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Walkthrough } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
-import { MapSlot } from './MapSlot.js';
+import { MapSlot, nextProps } from './MapSlot.js';
 import { oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';
@@ -114,5 +114,19 @@ describe('MapSlot: the pin NEXT names', () => {
 
     it('MAP-392: marks nothing for a game with no walkthrough', () => {
         expect(slot({ locationId: 'temple', withWalkthrough: false })).toEqual([]);
+    });
+});
+
+describe('SPOILERS-75: the app hands the Map the place of the step NEXT names', () => {
+    it('the pin, its title and its place', () => {
+        const gameState = state({ position: null, locationId: 'temple' });
+        const pack = packData({ items: [{ id: 'tooth', label: 'Tooth' }], walkthrough });
+        const scope = scopeAt('all', { state: gameState, catalogue: pack.catalogue });
+        const m = { pack, gameState, spoilers: { scope } } as unknown as AppModel;
+        expect(nextProps(m, null)).toEqual({
+            nextPinId: 'creature',
+            nextStepTitle: 'Take the tooth',
+            nextPlaceId: 'temple',
+        });
     });
 });

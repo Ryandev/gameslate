@@ -27,35 +27,69 @@ describe('SPOILERS-76: the chip of a pin shown on the map', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
     });
-    const chipOf = (level: SpoilerLevel, shown: string, nextPlace = 'cellar') => {
-        const m = render(
+    /* Next is `ex_1` of `nextPlace`; the Map shows the cellar */
+    const bannerOf = (level: SpoilerLevel, shown: string, nextPlace: string | null = 'cellar') =>
+        render(
             underSpoilers(
                 <MapPanel
                     {...props({
                         gameState: here,
                         mapConfig: map,
                         locationId: 'cellar',
-                        nextPinId: nextPlace === 'cellar' ? 'ex_1' : null,
-                        nextStepTitle: nextPlace === 'cellar' ? TITLE : null,
-                        spotlight: { target: { landmarkId: shown }, seq: 1 },
+                        nextPinId: nextPlace ? 'ex_1' : null,
+                        nextStepTitle: nextPlace ? TITLE : null,
+                        nextPlaceId: nextPlace,
+                        spotlight: { target: { landmarkId: shown, label: NAME }, seq: 1 },
                     })}
                 />,
                 scopeAt(level, { state: here }),
             ),
-        );
-        return m.container.querySelector('.wayfind-title-txt')?.textContent;
-    };
+        ).container;
+    const chipOf = (...a: Parameters<typeof bannerOf>) =>
+        bannerOf(...a).querySelector('.wayfind-title-txt')?.textContent;
 
     it.each(LEVELS)("%s: Next's pin says the step's title, nowhere the pin's name", level => {
-        expect(chipOf(level, 'ex_1')).toBe(TITLE);
+        const c = bannerOf(level, 'ex_1');
+        expect(c.querySelector('.wayfind-title-txt')?.textContent).toBe(TITLE);
+        /* the whole chip: its text, its attributes, its buttons' labels */
+        const chip = c.querySelector('.wayfind-title-txt')?.parentElement ?? c;
+        const attrs = [chip, ...chip.querySelectorAll('*')].flatMap(e => [
+            e.getAttribute('title'),
+            e.getAttribute('aria-label'),
+        ]);
+        const all = [chip.textContent, ...attrs].join('|');
+        expect(all).not.toContain(NAME);
+        expect(all).not.toContain('?');
+        expect(c.textContent).not.toContain(NAME);
     });
 
     it.each(LEVELS)('%s: any other held-back pin says a word, no "?" and no name', level => {
         expect(chipOf(level, 'lair')).toBe('Shown on the map');
+        /* Next is the same id in another place: not this pin */
         expect(chipOf(level, 'ex_1', 'temple')).toBe('Shown on the map');
+        /* Next shows nothing (the step is held back or has no pin) */
+        expect(chipOf(level, 'ex_1', null)).toBe('Shown on the map');
+        expect(bannerOf(level, 'lair').textContent).not.toContain('Hidden Lair');
     });
 
     it("Everything: the pin's own name", () => {
         expect(chipOf('all', 'ex_1')).toBe(NAME);
+    });
+
+    it('a map that cannot name the pin yet says "Pinned Location", not the label that came', () => {
+        const c = render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        gameState: here,
+                        mapConfig: map,
+                        locationId: 'cellar',
+                        spotlight: { target: { landmarkId: 'nowhere' }, seq: 1 },
+                    })}
+                />,
+                scopeAt('left', { state: here }),
+            ),
+        ).container;
+        expect(c.querySelector('.wayfind-title-txt')?.textContent).toBe('Pinned Location');
     });
 });

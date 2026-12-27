@@ -18,7 +18,7 @@ import {
     nextOf,
 } from './MapPanelParts.js';
 import type { MapPanelProps } from './map-types.js';
-import { routeBanner, type NextNaming } from './route-words.js';
+import { isNextPin, routeBanner, type NextNaming, type PinAt } from './route-words.js';
 import { HELD_PIN_NAME, pinNameOnMap } from '../spoilers/pinSpoilers.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 
@@ -41,11 +41,13 @@ function useMapElements(): MapElements {
     };
 }
 
-/** The chip of a held-back pin shown on the Map: Next's own pin (the same id in this place) says the
+const pinOf = (pinId: string | undefined, placeId: string): PinAt | undefined =>
+    pinId === undefined ? undefined : { pinId, placeId };
+
+/** The chip of a held-back pin shown on the Map: Next's own pin (the same id in its place, SPOILERS-75) says the
  * step's title, any other a word, never "?" nor the pin's name (SPOILERS-76). */
-function shownHeldWords(pinId: string | undefined, placeId: string, next: NextNaming | null) {
-    const isNext = pinId !== undefined && next?.pinId === pinId && next.placeId === placeId;
-    return isNext ? next.title : 'Shown on the map';
+function shownHeldWords(pin: PinAt | undefined, next: NextNaming | null) {
+    return pin && isNextPin(pin, next) ? next.title : 'Shown on the map';
 }
 
 /** The route banner's text: the route's words with its pins named at this screen's level
@@ -53,7 +55,7 @@ function shownHeldWords(pinId: string | undefined, placeId: string, next: NextNa
 function bannerLabelFor(
     p: Pick<
         MapPanelProps,
-        'activeTrail' | 'spotlight' | 'nextPinId' | 'nextStepTitle' | 'locationId'
+        'activeTrail' | 'spotlight' | 'nextPinId' | 'nextStepTitle' | 'nextPlaceId' | 'locationId'
     >,
     nameOf: (pinId: string) => string | undefined,
 ): string | null {
@@ -64,7 +66,8 @@ function bannerLabelFor(
     if (!target) return null;
     /* SPOILERS-65: a spotlit pin of the map is named as this level names it, whatever label came */
     const named = target.landmarkId === undefined ? undefined : nameOf(target.landmarkId);
-    if (named === HELD_PIN_NAME) return shownHeldWords(target.landmarkId, p.locationId, next);
+    if (named === HELD_PIN_NAME)
+        return shownHeldWords(pinOf(target.landmarkId, p.locationId), next);
     return named ?? target.label ?? 'Pinned Location';
 }
 
