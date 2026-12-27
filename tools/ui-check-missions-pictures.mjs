@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { howProblems } from './missions-how-problems.mjs';
+
+/* the steps this check's walkthrough draws after the Next one */
+const PICTURES_LATER_STEPS = 3;
 import { load } from './ui-check-missions-pictures-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -335,7 +338,7 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
             'SPOILERS-55: the whole place does not cover the Next card',
         ],
     ])
-        .concat(howProblems({ closed, opened: left }))
+        .concat(howProblems({ closed, opened: left, laterSteps: PICTURES_LATER_STEPS }))
         .concat(drawnProblems(m, size, wide))
         .concat(drawnProblems(left, size, wide).map(p => `at the middle level: ${p}`))
         .map(p => `${name}: ${p}`);

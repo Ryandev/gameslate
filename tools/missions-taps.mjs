@@ -8,7 +8,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { tapsScript } from './missions-taps-entry.mjs';
-import { howProblems } from './missions-how-problems.mjs';
+import { howProblems, probeTouch, tapProblems } from './missions-how-problems.mjs';
+
+/* the steps this check's walkthrough draws after the Next one (missions-taps-entry.mjs: k3 to k8) */
+const LATER_STEPS = 6;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LAYOUTS = {
@@ -25,8 +28,6 @@ const SKINS = {
     'deep gold': '--page-top:#dcc88c;--page-bottom:#947b43',
 };
 const MIN_CONTRAST = 4.5;
-/* the smallest height a button may have for a finger */
-const MIN_TAP_PX = 44;
 /* the space over "Next": what the card leaves under its last line, less a rounding */
 const MIN_KICKER_GAP_PX = 14;
 /* a door reason as long as a pack gives (seen on Ocarina, 390 px wide) */
@@ -182,15 +183,12 @@ async function showHowProblems(page) {
     const out = [];
     const button = page.locator('.guide-next button', { hasText: 'Show how' });
     if (closed.showHow === 1) {
-        const box = await button.boundingBox();
-        if (!box || box.height < MIN_TAP_PX)
-            out.push(
-                `SPOILERS-77: Show how is ${box?.height ?? 0}px high, a finger needs ${MIN_TAP_PX}`,
-            );
+        /* THEME-05: probed with elementFromPoint, for the touch area is the ::after's 44 px */
+        out.push(...tapProblems(await button.evaluate(probeTouch)));
         await button.click();
     }
     const opened = await page.evaluate(howMeasure);
-    out.push(...howProblems({ closed, opened }));
+    out.push(...howProblems({ closed, opened, laterSteps: LATER_STEPS }));
     const ratio = await contrastOf(page, '.guide-next .guide-step-text');
     if (ratio !== null && ratio < MIN_CONTRAST)
         out.push(`SPOILERS-77: the directions after Show how read at ${ratio.toFixed(2)}:1`);
