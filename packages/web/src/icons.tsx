@@ -30,7 +30,7 @@ export function IconLock({ size = 12 }: { size?: number }) {
 }
 
 /** Steps with an arrow over their foot, climbing to the right or going down to it: a way to another
- * floor (MAP-490). Solid, for it is drawn 16 px wide on the Map. */
+ * floor (MAP-524). Solid, for it is drawn 16 px wide on the Map. */
 export function IconStairs({ to, size = 16 }: { to: 'up' | 'down'; size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="3">

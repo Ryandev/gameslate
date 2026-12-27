@@ -17,7 +17,7 @@ describe('clampPanTo', () => {
         expect(clampPanTo(tall, 1.5, -999, -10)).toEqual({ panX: 50, panY: -10 });
     });
 
-    it('MAP-492: a map pulled down does not jump as it is zoomed out to where it is whole', () => {
+    it('MAP-522: a map pulled down does not jump as it is zoomed out to where it is whole', () => {
         const wide = { stW: 1280, stH: 480, vpW: 480, vpH: 480, barH: 76 };
         const tops = Array.from({ length: 41 }, (_, i) => 1.4 - i * 0.01).map(
             zoom => clampPanTo(wide, zoom, 0, 500).panY,
@@ -55,7 +55,7 @@ describe('clampPanTo', () => {
             want: 100,
         },
         { what: 'the room comes with the zoom', g: geom, zoom: 1.11, panY: 500, want: 46 },
-    ])('MAP-492: $what', ({ g, zoom = 2, panY, want }) => {
+    ])('MAP-522: $what', ({ g, zoom = 2, panY, want }) => {
         expect(clampPanTo({ ...g, barH: 80 }, zoom, 0, panY).panY).toBeCloseTo(want);
     });
 });
@@ -79,7 +79,7 @@ function camera(
 }
 
 describe('MapCamera', () => {
-    it("MAP-492: a point at the map's top edge is centred clear of the stage's own top bar", () => {
+    it("MAP-522: a point at the map's top edge is centred clear of the stage's own top bar", () => {
         const c = camera({}, { offsetTop: 14, offsetHeight: 66 });
         c.centerOnMapPoint(200, 0, 2);
         expect(c.camRef.current.panY).toBe(92);

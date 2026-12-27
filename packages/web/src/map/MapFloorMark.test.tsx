@@ -5,7 +5,7 @@ import type { FloorChange } from '../nav/navMap.js';
 import { oneLayerMap } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 
-/* MAP-490: what the round mark of a floor sign shows, for each way a way can go. */
+/* MAP-524: what the round mark of a floor sign shows, for each way a way can go. */
 
 const [layer] = oneLayerMap([]).layers;
 const f1 = { ...layer!, id: 'f1', name: '1F' };
@@ -27,7 +27,7 @@ const exitMark = (direction: FloorExit['direction']): string => {
 };
 
 describe('the round mark of a floor sign', () => {
-    it('MAP-490: up, down, a drop and a level way each have a picture of their own, and no text', () => {
+    it('MAP-524: up, down, a drop and a level way each have a picture of their own, and no text', () => {
         const pictures = (['up', 'down', 'drop', 'level'] as const).map(exitMark);
         expect(pictures).not.toContain('none');
         expect(new Set(pictures).size).toBe(4);
@@ -37,7 +37,7 @@ describe('the round mark of a floor sign', () => {
     it.each([
         ['up', 'M6 11V3'],
         ['down', 'M18 2.5v8'],
-    ] as const)('MAP-490: the steps going %s have the arrow going the same way', (way, shaft) => {
+    ] as const)('MAP-524: the steps going %s have the arrow going the same way', (way, shaft) => {
         expect(exitMark(way)).toContain(shaft);
     });
 
@@ -47,7 +47,7 @@ describe('the round mark of a floor sign', () => {
         ['level', 'level', 'level'],
         ['drop', 'drop', 'drop'],
     ] as const)(
-        'MAP-490: a route going %s leaves by the mark for %s and lands at the one for %s',
+        'MAP-524: a route going %s leaves by the mark for %s and lands at the one for %s',
         (direction, leaves, lands) => {
             const change: FloorChange = {
                 ...way,

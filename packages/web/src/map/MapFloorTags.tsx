@@ -42,7 +42,7 @@ const isLit = (lit: LitEnd | null, to: string, at: RoutePoint, members?: readonl
 const nameOf = (layers: readonly MapLayer[], id: string) =>
     layers.find(l => l.id === id)?.name ?? id;
 
-/* What the round mark shows where the words do not fit (MAP-369, MAP-490): steps going up or down,
+/* What the round mark shows where the words do not fit (MAP-369, MAP-524): steps going up or down,
  * for an arrow alone reads as north or south on a map seen from above. */
 function MarkIcon({ direction }: { direction: FloorChange['direction'] }) {
     switch (direction) {

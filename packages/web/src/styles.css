@@ -659,7 +659,7 @@ select {
     pointer-events: auto;
 }
 
-/* MAP-492: the floors' column is as wide as the room beside the tools: only its buttons take a tap,
+/* MAP-522: the floors' column is as wide as the room beside the tools: only its buttons take a tap,
  * so what the map shows beside them can be tapped */
 .map-bar-top > .map-floors-and-place {
     pointer-events: none;
@@ -879,13 +879,13 @@ select {
     display: none;
 }
 
-/* MAP-369, MAP-490: no room for either: the steps alone in a small round mark on the way. The label is the
+/* MAP-369, MAP-524: no room for either: the steps alone in a small round mark on the way. The label is the
  * tap square, as large as the neighbours leave (up to 24 px), and drawn as nothing */
 .map-floor-anchor[data-label-side='mark'] .map-floor-label {
     /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
      * it never takes */
     z-index: 4;
-    /* over the dot, off its middle where a neighbour stands close (MAP-491) */
+    /* over the dot, off its middle where a neighbour stands close (MAP-521) */
     left: var(--tag-tap-x, -8px);
     top: var(--tag-tap-y, -8px);
     margin: 0;
@@ -959,7 +959,7 @@ select {
         0 0 0 5px var(--accent);
 }
 
-/* MAP-493: and where there was no room for words, the mark, with the same ring round it */
+/* MAP-523: and where there was no room for words, the mark, with the same ring round it */
 .map-floor-anchor.is-lit .map-floor-mark {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 35%, var(--surface));
