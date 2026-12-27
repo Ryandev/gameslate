@@ -1365,16 +1365,16 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.57",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.57/ps1-0.4.57.zip",
-            "sha256": "4b2d5be04352e7c1e39e1c3185281bb2fcfbdbe259502e55b94888ae0e4c31f0",
+            "version": "0.4.58",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.58/ps1-0.4.58.zip",
+            "sha256": "22e1c4ebc310086567c2007ad22f47d6f23485e5d86a4dddd9eea6f3b452c8f4",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.57",
+                "version": "0.4.58",
                 "sdkApi": 5,
-                "minSdk": "0.43.0",
+                "minSdk": "0.45.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1685,11 +1685,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "07625eaaeeb16c807d8f8db753d32e81d71a74ca4007bfb3abcca31e04e3032a"
+                    "sha256": "b57ab989c60b8dbc80e30fe4649add0b21306bbf76260e8e7dddb9c617fe7c93"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "59f85b3411d9153d404c9bc7bd5b7b94869bff9a25aceb79e9dea8cb8170bded"
+                    "sha256": "35a1b06ed5f04c1250b40833baf04ef4da57ea0b7d4fa96d2f25476e1f2d0b9b"
                 }
             }
         },
@@ -1884,16 +1884,16 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.33",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.33/shipofharkinian-0.8.33.zip",
-            "sha256": "3a836a124d9dbae5a535f8b0ec5eb2c9935fc0627cd62880d0f10ed26f724b5e",
+            "version": "0.8.35",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.35/shipofharkinian-0.8.35.zip",
+            "sha256": "e011ea4d58dc1128a6ccd7e312f9aeaf6129bd1380e706025858906e4e00987c",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.33",
+                "version": "0.8.35",
                 "sdkApi": 5,
-                "minSdk": "0.42.0",
+                "minSdk": "0.45.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
@@ -2015,6 +2015,12 @@
                                 "kind": "program"
                             },
                             {
+                                "id": "647eaa9b4de93af76a18450edb66256679dd949a",
+                                "version": "5.0.1",
+                                "name": "2s2h.elf",
+                                "kind": "program"
+                            },
+                            {
                                 "id": "NZSE.0",
                                 "name": "ZELDA MAJORA'S MASK",
                                 "kind": "image",
@@ -2084,11 +2090,17 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "4b6c0d366cf81fbcb1397d81dbc2cd72c998c78f43dba139d0b299188e717352"
+                    "sha256": "9b336361e95c09778a2f96e8b708cdfcc9c43fb9619cbaebc09aaeed39fc4d87"
                 },
+                "wasm": [
+                    {
+                        "file": "pack-texture.wasm",
+                        "sha256": "eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"
+                    }
+                ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "3c21140d3182ae9c5c0691fea52007c953a1f3d85e760e0c9812a058a18cff4f"
+                    "sha256": "95d12b7ec1bc5ecce282270ed546d02630e15c615c8d6d727833f32962a589de"
                 }
             }
         },
