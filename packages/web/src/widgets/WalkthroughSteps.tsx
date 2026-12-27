@@ -50,8 +50,18 @@ export function StepDetails({ chapter, step, state, ctx, guide }: StepProps) {
 }
 
 /** `art` undefined: the plain list row; null or art: a trail stop (MISSIONS-46), bare with null. */
-function StepRow(props: StepProps & { art?: StepArt | null; next: boolean; held?: boolean }) {
+function StepRow(
+    props: StepProps & {
+        art?: StepArt | null;
+        next: boolean;
+        held?: boolean;
+        goToNext: () => void;
+    },
+) {
     const [open, setOpen] = useState(false);
+    /* MISSIONS-53: the big card says the next step's directions, so a step open as it becomes the
+     * next one closes, for good: not to open again by itself once it is done */
+    if (open && props.next) setOpen(false);
     const status = getStepStatus(props.step, props.state, props.ctx);
     return (
         <li
@@ -60,8 +70,8 @@ function StepRow(props: StepProps & { art?: StepArt | null; next: boolean; held?
             <button
                 type="button"
                 className="guide-entry-head"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
+                aria-expanded={props.next ? undefined : open}
+                onClick={props.next ? props.goToNext : () => setOpen(!open)}
             >
                 {props.held ? (
                     <span className="step-pic is-round is-unseen">
@@ -89,6 +99,10 @@ type ChapterStepsProps = Shared & {
     rows: readonly StepRowView[];
     /** the id of the walkthrough's next step */
     nextId: string | undefined;
+    /** Hint has been tapped, so the next step's picture is drawn here too (SPOILERS-59) */
+    hinted: boolean;
+    /** brings the big Next card into view (MISSIONS-53) */
+    goToNext: () => void;
 };
 
 /* MISSIONS-45: a card is its picture, its name and its tick; a tap opens the step's text */
@@ -99,6 +113,8 @@ function StepCards({
     ...props
 }: ChapterStepsProps & { arts: (StepArt | null)[]; withheld: boolean[] }) {
     const [openKey, setOpenKey] = useState<string | null>(null);
+    /* closed for good as it becomes the next one, as a stop on the trail is (MISSIONS-53) */
+    if (openKey !== null && openKey === props.nextId) setOpenKey(null);
     const tiles: (PictureTile & { row: StepRowView })[] = rows.map((row, i) => {
         const { step, view } = row;
         const status = getStepStatus(step, props.state, props.ctx);
@@ -113,6 +129,7 @@ function StepCards({
             unseen: held,
             dom: `step-${i}`,
             className: step.id === props.nextId ? 'is-next' : '',
+            goTo: step.id === props.nextId ? props.goToNext : undefined,
             art:
                 held || waits ? (
                     <span className="step-pic is-card is-unseen">
@@ -183,21 +200,27 @@ function UnseenStop({ step, pictured }: { step: WalkthroughStep; pictured: boole
 export function ChapterSteps(props: ChapterStepsProps) {
     const { scope } = useSpoilers();
     const wide = useWide();
-    /* a named step whose picture waits (the next one, before Hint): no picture is asked for, and
+    /* a named step whose picture waits (the next one, until Hint): no picture is asked for, and
      * a "?" stands where it goes, so no box is ever empty (SPOILERS-59) */
     const withheld = props.rows.map(({ step, view }) => {
         const status = getStepStatus(step, props.state, props.ctx);
         const next = step.id === props.nextId;
         return (
             view !== 'masked' &&
-            !mayShowArt(scope.level, { done: status === 'done', next, named: !next }, false)
+            !mayShowArt(scope.level, { done: status === 'done', next, named: !next }, props.hinted)
         );
     });
     const arts = props.rows.map(({ step, view }, i) => {
         if (view === 'masked' || withheld[i] || !props.guide.stepArt) return null;
         return props.guide.stepArt(step, props.chapter.locationId);
     });
-    const pictured = arts.some(hasArt);
+    /* a "?" standing for a picture that waits makes the chapter a pictured one already, so Hint
+     * changes that one picture and not the whole layout (SPOILERS-59) */
+    const waiting = props.rows.some(
+        ({ step }, i) =>
+            withheld[i] && props.guide.hasStepArt?.(step, props.chapter.locationId) === true,
+    );
+    const pictured = waiting || arts.some(hasArt);
     if (pictured && wide) return <StepCards {...props} arts={arts} withheld={withheld} />;
     return (
         <ol className={`guide-steps ${pictured ? 'step-trail' : ''}`}>
