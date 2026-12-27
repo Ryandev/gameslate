@@ -10,7 +10,7 @@ export async function checkWindWaker(page, game, expect) {
     const nextText = (await next.count()) ? await next.first().innerText() : '';
     expect(
         game,
-        nextText.includes('Thaw Ice Ring Isle'),
+        nextText.includes('Learn the Earth God’s Lyric'),
         `Missions: the next step was "${nextText}"`,
     );
     await openPanel(page, 'Ref');
