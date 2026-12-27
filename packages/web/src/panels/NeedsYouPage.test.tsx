@@ -94,6 +94,31 @@ describe('the Needs you page', () => {
         r.unmount();
     });
 
+    it('SETTINGS-344: a row is labelled by its title whatever its key holds, spaces included', () => {
+        const rows = ['build:soh/mm 1', 'build:a b/c d'].map(key => ({
+            key,
+            title: `Title of ${key}`,
+            why: 'why',
+            page: 'plugins' as const,
+            action: 'Open',
+        }));
+        const r = render(
+            <NeedsYouPage rows={rows} onGo={() => undefined} onDismiss={() => undefined} />,
+        );
+        const items = [...r.container.querySelectorAll('.needs-row')];
+        expect(items).toHaveLength(2);
+        const ids = new Set<string>();
+        for (const row of items) {
+            const id = row.getAttribute('aria-labelledby') ?? '';
+            expect(id).not.toMatch(/\s/);
+            const title = r.container.querySelector(`[id="${id}"]`);
+            expect(title?.textContent).toBe(row.querySelector('.needs-title')?.textContent);
+            ids.add(id);
+        }
+        expect(ids.size).toBe(2);
+        r.unmount();
+    });
+
     it('SETTINGS-344: a row has a mark and the word, what waits, one solid red next step and no tooltip', () => {
         window.location.hash = '#settings/needs';
         const r = render(<SettingsPage {...props({ plugins: withGame(FAILED) })} />);

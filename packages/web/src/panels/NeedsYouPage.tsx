@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { NeedItem } from '../settings/settings-needs.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 
@@ -8,6 +9,8 @@ export function NeedsYouPage(props: {
     onGo: (page: NeedItem['page']) => void;
     onDismiss: (key: string) => void;
 }) {
+    /* a row's key holds game and plugin ids, spaces and all: an id of its own is made instead */
+    const base = useId();
     if (props.rows.length === 0) {
         return (
             <p className="needs-empty">
@@ -17,15 +20,15 @@ export function NeedsYouPage(props: {
     }
     return (
         <ul className="needs-list">
-            {props.rows.map(n => (
-                <li key={n.key} className="needs-row" aria-labelledby={`needs-${n.key}`}>
+            {props.rows.map((n, i) => (
+                <li key={n.key} className="needs-row" aria-labelledby={`${base}-${i}`}>
                     <p className="needs-state">
                         <span className="settings-dot" aria-hidden="true">
                             ●{' '}
                         </span>
                         Waiting on you
                     </p>
-                    <h3 className="needs-title" id={`needs-${n.key}`}>
+                    <h3 className="needs-title" id={`${base}-${i}`}>
                         {n.title}
                     </h3>
                     <p className="needs-why">{n.why}</p>
