@@ -261,7 +261,7 @@ describe('NoMap', () => {
         t.unmount();
     });
 
-    it('FIRSTRUN-13, 15: a page that may not answer is told in one line on the Map, and a game whose files are not found is said on the Map, with a way to Settings', async () => {
+    it('FIRSTRUN-13, 15, 19: a page that may not answer is told in one line on the Map, and a game whose files are not found is said on the Map, with a way to Settings', async () => {
         stubPluginsOf(pluginOf({ declined: false }));
         const viewer = render(<NoMap m={model(asking)} />);
         await settle();

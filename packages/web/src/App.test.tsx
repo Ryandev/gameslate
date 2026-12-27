@@ -710,6 +710,39 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         expect(spoilerUp(s.r)).toBe(false);
     });
 
+    it('FIRSTRUN-19: a screen that may not answer is shown the read question as the banner’s line, never a pop-up it cannot close', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify(
+                            url.startsWith('/api/pairing')
+                                ? { asker: 'unpaired', hasMain: true }
+                                : url === '/api/plugins'
+                                  ? questionData(
+                                        questionPlugin({
+                                            games: [questionGame({ id: 'zelda-ish' })],
+                                        }),
+                                    )
+                                  : { asked: false, problem: null },
+                        ),
+                    ),
+                ),
+            ),
+        );
+        const readOnly = consentState({
+            prompts: [prompt({ game: { id: 'zelda-ish', name: 'The Game' }, canAnswer: false })],
+        });
+        const s = shell(STREAMING, readOnly);
+        await settle();
+        expect(dialogs()).toEqual([]);
+        expect(s.r.text()).toContain('waits for your answer');
+        s.show(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual([]);
+    });
+
     it('FIRSTRUN-16: the read pop-up is up over the Map, not over Settings or Chat, where the banner’s line is the way on', async () => {
         stubPc();
         const over = shell(STREAMING);
