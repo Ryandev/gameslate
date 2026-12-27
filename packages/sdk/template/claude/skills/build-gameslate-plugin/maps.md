@@ -362,7 +362,10 @@ Anything with a place to move through, a track or a board still gets one.
   has a map for that place, none while the level holds the pin back. Declare the world floor once
   in the manifest's `sharedLayers` (with `places: [...]` to offer it in some places only; left out,
   every place with a map) instead of copying it into each place, and give it its own `viewBox` when
-  it is not the shape of the places'. Next marks the pin that opens its step's place once that place
+  it is not the shape of the places'. A floor built from the player's own files (its pins and
+  size read from them) is returned by asset code as `{ kind: 'sharedLayers', id, layers: [...] }`
+  (sdk NEXT, MAP-507): the same floors, written to the game's local `manifest.json` and merged over
+  the manifest's by id; each floor's `svg` is a floorplan another output builds (`maps/<id>.svg`). Next marks the pin that opens its step's place once that place
   is reached or the level allows it. A pin may add `standsFor: ['<location id>', ...]` for places with no pin of their own (a dungeon
   or house): Next or the player there marks this pin (one pin per place on a floor). Castlevania's per-place Whole map floor with `goal` pins is
   unchanged by all of this.

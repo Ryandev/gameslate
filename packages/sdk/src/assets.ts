@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { NavGraphSchema } from './navigation.js';
 import { MissionLabelsSchema } from './mission-labels.js';
-import { LocationMetaSchema, MapCellIdSchema } from './registry.js';
+import { LocationMetaSchema, MapCellIdSchema, SharedLayerSchema } from './registry.js';
 import { guard } from './guard.js';
 import { HEIGHTS_MAX_ABS, heightsProblem } from './heights.js';
 import { meshProblem } from './gs3d.js';
@@ -208,12 +208,19 @@ export type ImageEncoding = z.infer<typeof ImageEncodingSchema>;
  *   image     → by purpose: atlases/ (default), maps/, icons/ or actors/<id>.png | .webp
  *   notes     → notes/<id>.json (what a pack's `localSource` reads)
  *   labels    → labels/<id>.json (mission titles the daemon puts over the catalogue's)
+ *   sharedLayers → manifest.json (sharedLayers, MAP-507): floors every place may use, whose
+ *                  floorplans another output builds
  * The core encodes images from the pixels; every image of a game uses one format (the web app
  * reads one extension per game).
  */
 export const AssetOutputSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('floorplan'), id: AssetIdSchema, drawing: FloorplanDrawingSchema }),
     z.object({ kind: z.literal('location'), id: AssetIdSchema, location: LocationMetaSchema }),
+    z.object({
+        kind: z.literal('sharedLayers'),
+        id: AssetIdSchema,
+        layers: z.array(SharedLayerSchema).min(1).max(100),
+    }),
     z.object({ kind: z.literal('nav'), id: AssetIdSchema, graph: NavGraphSchema }),
     z.object({
         kind: z.literal('mesh'),

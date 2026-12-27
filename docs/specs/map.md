@@ -1339,6 +1339,13 @@ The sdk half:
   game, or if one place is named by two pins of one floor (`opensPlace` and `standsFor` together; a
   pin naming a place twice itself counts once), on a place's own floor or a shared one
   (`placeLinkProblems`). `pinStandsOn` is exported from the sdk's entry.
+- **MAP-507** A plugin's asset code may output `sharedLayers` (the floors of MAP-495, built from
+  the player's own files): the core writes them into the game's `manifest.json`, fails the asset
+  when a floor draws a floorplan no asset builds (MAP-21), keeps those of an up-to-date asset on a
+  rerun, and drops those no asset lists at the end of a complete run.
+- **MAP-508** The player's own `sharedLayers` are merged into the game's by id, a local floor over
+  a registry one of the same id, with its `svg` under the local-assets folder as a local place's
+  floors have.
 
 The web half, to be built next. These are not criteria yet (the spec trace holds a criterion with
 a test, and there is none), so they are not bold: MAP-499 to MAP-502 are kept for them, and each
