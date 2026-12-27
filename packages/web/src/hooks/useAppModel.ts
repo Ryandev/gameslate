@@ -15,6 +15,7 @@ import { useLocationInfo } from './useLocationInfo.js';
 import { usePackData } from './usePackData.js';
 import { spotCard, useNudge } from './useMapAssist.js';
 import { useMapPins } from './useMapPins.js';
+import { useEnemyFocus } from './useEnemyFocus.js';
 import { usePanelNav } from './usePanelNav.js';
 import { useRegistryData } from './useRegistryData.js';
 import { useShellState } from './useShellState.js';
@@ -92,6 +93,10 @@ function useCore() {
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
     const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
     const { setActivePanel } = nav;
+    const enemies = useEnemyFocus(
+        setActivePanel,
+        actorLoad.notes !== null && pack?.catalogue.actorNotes?.reference !== undefined,
+    );
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
     const registry = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
@@ -145,6 +150,8 @@ function useCore() {
         localNotesFile,
         checkNotes: notesLoad.notes,
         actorNotes: actorLoad.notes,
+        actorNotesProblem: actorLoad.problem,
+        ...enemies,
         collectibleLoad,
         setCollectSheet,
         spoilers,
@@ -378,6 +385,9 @@ export function useAppModel() {
         locMap: m.locMap,
         pins: m.pins,
         actorNotes: m.actorNotes,
+        actorNotesProblem: m.actorNotesProblem,
+        enemyFocus: m.enemyFocus,
+        showEnemy: m.showEnemy,
         collectibleLoad: m.collectibleLoad,
         setCollectSheet: m.setCollectSheet,
         chat: m.chat,

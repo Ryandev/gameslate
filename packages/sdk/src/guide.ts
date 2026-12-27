@@ -41,6 +41,10 @@ export const ReferenceEntrySchema = z
         notes: z.array(z.string()).optional(),
         /** where to get it: the detail's labelled Where line (ITEMS-34, QUEST-07) */
         where: z.string().min(1).optional(),
+        /** the words of the item's "Dropped by" line while no enemy can be named: the enemy notes
+         * aren't built, can't be read, or none of those that drop it is met yet (QUEST-101, ITEMS-93,
+         * sdk 0.47.0) */
+        droppedBy: z.string().min(1).optional(),
         /** what it takes besides the items in `needs`, a sentence: on the Needs line before them
          * ("Bombs, the Boomerang or the Hookshot for some") (sdk 0.5.16) */
         needsText: z.string().min(1).optional(),

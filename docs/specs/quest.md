@@ -237,3 +237,11 @@
 - **QUEST-99** The list opens on the choice whose `locationId` or any of whose `locationIds` is
   where the player is, and Ref draws the filter among the places as it does a one-place choice.
   _(#523)_
+- **QUEST-100** An actor note's drop may name the catalogue item it is (`itemId`, sdk 0.47.0), so the
+  core can match it: the drop's `item` text stays what the enemy's card draws ("Crissaegrim,
+  rarely") and is never matched by name. Absent, the drop names no item. _(#766)_
+- **QUEST-101** An item entry of the guide (`itemGuide`) may carry `droppedBy`, a sentence (sdk 0.47.0): the
+  words of its "Dropped by" line while no enemy can be named (ITEMS-93). Both fields are strict
+  additions: an older core refuses the file and the pack, so a plugin using either needs the sdk that
+  has them. Neither goes to the chat or off the PC. _(#766)_
+

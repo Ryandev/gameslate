@@ -363,3 +363,19 @@
 - **ITEMS-92** A slot's count ("×1") sits on a plate of the slot's own colour on a game's page, in every
   theme: it runs over a round slot's edge, and light figures on the pale page could not be read. _(found
   on Castlevania's rings, 2026-12-27)_
+
+- **ITEMS-93** An item's card has a labelled **Dropped by** line, after Where and before Needs, naming
+  the enemies that drop it, from the enemy notes built on the player's PC: the actors with a `name`
+  whose drops hold that item's id (QUEST-100), in the file's order, each name once, at most four and
+  then "and N more", N counting only those that may be named. Below the Everything spoiler level only
+  an actor the game says was met is named (the rule of the Ref list, QUEST-10); the unmet are neither
+  named nor counted. With none left to name, the line is the entry's `droppedBy` sentence (QUEST-101),
+  and with no sentence there is no line. _(#766, the maintainer's design: the names are on the
+  player's disc, so the pack can't commit them)_
+- **ITEMS-94** A name in the line opens that enemy's entry in the pack's enemy list (the Ref page's
+  `actorNotes.reference` section, or the manual's bestiary page): the page goes to Ref, the section
+  opens and the entry opens in it. _(#766)_
+- **ITEMS-95** A notes file that can't be read, or isn't built yet, is the entry's `droppedBy` sentence
+  too, never "nothing drops it". The line and the names in it go nowhere but the screen: the chat
+  prompt holds none of it. _(#766)_
+

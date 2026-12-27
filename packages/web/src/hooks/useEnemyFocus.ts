@@ -1,0 +1,48 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PanelId } from '../settings/appConfig.js';
+import type { FilterPicks } from '../widgets/actorFilters.js';
+
+/** The enemy an item's "Dropped by" name asked Ref to open, and the press's number so asking the
+ * same one again opens it again (ITEMS-94). */
+export interface EnemyFocus {
+    key: string;
+    seq: number;
+}
+
+/** A name in an item's "Dropped by" line brings the Ref page to the front and asks it to open that
+ * enemy's entry. `showEnemy` is null where the pack has no enemy list to open it in. */
+export function useEnemyFocus(setActivePanel: (p: PanelId) => void, canShow: boolean) {
+    const [enemyFocus, setEnemyFocus] = useState<EnemyFocus | null>(null);
+    const show = useCallback(
+        (key: string) => {
+            setEnemyFocus(prev => ({ key, seq: (prev?.seq ?? 0) + 1 }));
+            setActivePanel('reference');
+        },
+        [setActivePanel],
+    );
+    return { enemyFocus, showEnemy: canShow ? show : null };
+}
+
+/** An enemy list's own state: which enemy is open, and the chips picked (kept while the page is
+ * open, QUEST-23). A name's ask (ITEMS-94) opens that enemy with no chip left on that could hide
+ * it, and opens the section first when it is closed (`onToggle` takes the state it is in); each
+ * ask counts, so one that was closed since opens again. */
+export function useActorListState(
+    focus: EnemyFocus | null | undefined,
+    section: { bare: boolean | undefined; open: boolean; onToggle: (open: boolean) => void },
+) {
+    const [openKey, setOpenKey] = useState<string | null>(null);
+    const [picks, setPicks] = useState<FilterPicks>({});
+    const latest = useRef(section);
+    latest.current = section;
+    const key = focus?.key ?? null;
+    const seq = focus?.seq ?? 0;
+    useEffect(() => {
+        if (key === null) return;
+        setPicks({});
+        setOpenKey(key);
+        const s = latest.current;
+        if (s.bare !== true && !s.open) s.onToggle(s.open);
+    }, [key, seq]);
+    return { openKey, setOpenKey, picks, setPicks };
+}
