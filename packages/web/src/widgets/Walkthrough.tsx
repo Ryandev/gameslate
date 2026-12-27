@@ -75,8 +75,8 @@ function closedChapterArt(
     return shown ?? arts.at(-1) ?? null;
 }
 
-/* MISSIONS-14: an unread step is said under the count ("2/2", then "1 not tracked"), so a bare
- * full count only ever appears as the tick */
+/* MISSIONS-14: the count is one number over all the cards; only a flag that can't be read now is
+ * said under it ("2/2", then "1 not tracked"), so a bare full count only ever appears as the tick */
 function ChapterCard(
     props: Shared & {
         chapter: WalkthroughChapter;
@@ -98,6 +98,7 @@ function ChapterCard(
      * later step is, and to do before that; a flag that can't be read now stays aside, neither
      * done nor to do */
     const statuses = chapter.steps.map(step => getStepStatus(step, state, ctx));
+    /* a chapter in which no step can be read now has no count: nothing in it is known */
     const recorded = statuses.some(s => s !== 'untracked');
     const { count, untracked } = sectionCount(
         statuses.map((s, i) => {

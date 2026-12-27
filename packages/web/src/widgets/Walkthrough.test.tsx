@@ -670,7 +670,7 @@ describe('MISSIONS-14: one count over all of a chapter’s cards (#765)', () => 
         expect(badgeOf(r, 'Deku')?.textContent).toBe('2/4');
     });
 
-    it('the last card done, with unrecorded ones before it: all four, so the chapter shows its tick', () => {
+    it('the last card done, with unrecorded ones before it: the chapter still shows its tick, and no count', () => {
         const r = draw(
             [deku, after],
             state({ inventory: ['slingshot'], flags: { gohma: true, later: false } }),
@@ -686,6 +686,28 @@ describe('MISSIONS-14: one count over all of a chapter’s cards (#765)', () => 
         const chapter = { id: 'c', title: 'C', steps: [step('a', { flag: 'a' }), step('z')] };
         const r = draw([chapter], state({ flags: { a: true } }));
         expect(badgeOf(r, 'C')?.textContent).toBe('1/2');
+    });
+
+    it('a chapter whose only recorded steps are unread flags has no count: nothing in it is known', () => {
+        const chapter = {
+            id: 'c',
+            title: 'C',
+            steps: [step('u'), step('f', { flag: 'not-streamed' }), step('z')],
+        };
+        const r = draw([chapter, after], state({ flags: { later: false } }));
+        const badge = badgeOf(r, 'C');
+        expect(badge).toBeNull();
+    });
+
+    it('an unrecorded step after the last one done, with a later step still undone, is to do: 1 of 3', () => {
+        const chapter = {
+            id: 'c',
+            title: 'C',
+            steps: [step('a', { flag: 'a' }), step('z'), step('b', { flag: 'b' })],
+        };
+        const r = draw([chapter], state({ flags: { a: true, b: false } }));
+        expect(badgeOf(r, 'C')?.textContent).toBe('1/3');
+        expect(badgeOf(r, 'C')?.querySelector('.unknown-mark')).toBeNull();
     });
 
     it('a flag that is not read stays aside with the unknown mark: no count on a guess', () => {

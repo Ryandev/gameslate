@@ -216,8 +216,9 @@
   card says nothing. _(#568 item 2)_
 - **MISSIONS-38** A walkthrough chapter shows finished (the tick, MISSIONS-14) when every step the
   game records in it is done and the next step is in a later chapter, or there is none; its steps
-  the game doesn't record stay listed as they are, with their unknown mark. So Dodongo's Cavern gets its tick once the player is past it. While the next step is in that chapter, or
-  in an earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
+  the game doesn't record stay listed as they are, with their unknown mark. So Dodongo's Cavern
+  gets its tick once the player is past it. While the next step is in that chapter, or in an
+  earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
   _(#568 item 4; the lead, 2026-12-25)_
 - **MISSIONS-39** A walkthrough chapter the player has finished (MISSIONS-38's rule, so its tick
   shows) is never listed under "Still ahead", wherever it sits in the story: one done out of order,
