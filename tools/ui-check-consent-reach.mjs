@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { untilStill } from './ui-check-still.mjs';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -156,8 +157,9 @@ async function scrollAndPress(page) {
     await page.waitForTimeout(100);
     const away = await page.evaluate(measure);
     await page.evaluate(() => window.pressLink());
-    await page.waitForTimeout(900);
-    return { away, back: await page.evaluate(measure) };
+    /* the page scrolls smoothly: read where it arrives, which on a long page takes over a second */
+    const back = await untilStill(() => page.evaluate(measure));
+    return { away, back };
 }
 
 async function main() {
