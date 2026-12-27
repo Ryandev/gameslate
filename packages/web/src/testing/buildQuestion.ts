@@ -11,6 +11,8 @@ export const questionGame = (
     unoffered: [],
     blocked: false,
     maps: { state: 'none' },
+    /* the PC's answer: a folder that holds the files, not said no to, nothing ended */
+    build: { folder: '~/Games/oot', missing: false, declined: false, ended: null },
     ...over,
 });
 
@@ -24,7 +26,7 @@ export const questionPlugin = (over: Partial<PluginView> = {}): PluginView => ({
     notices: false,
     author: null,
     credits: [],
-    features: { live: { available: true, on: true }, assets: { available: true, on: false } },
+    features: { live: { available: true, on: true }, assets: { available: true, on: true } },
     mayRead: [],
     files: {
         lines: [{ folder: '~/Games/oot', files: 'the .o2r file' }],

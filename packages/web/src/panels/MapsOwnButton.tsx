@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import type { PluginsApi } from '../hooks/usePlugins.js';
-import type { BuildQuestionMemory } from '../hooks/useBuildQuestion.js';
 import { FilesAsk } from './PluginFiles.js';
-import { pressBuild, type BuildQuestionFacts } from './buildQuestionRules.js';
+import { pressBuild, type BuildApi, type BuildQuestionFacts } from './buildQuestionRules.js';
 
 /*
  * The empty Map's own Build maps (docs/specs/first-run.md, FIRSTRUN-12): after "Not now" to the
@@ -12,17 +10,17 @@ import { pressBuild, type BuildQuestionFacts } from './buildQuestionRules.js';
  */
 export function MapsOwnButton(props: {
     facts: Extract<BuildQuestionFacts, { kind: 'ask' }>;
-    api: Pick<PluginsApi, 'acceptFiles' | 'enableMaps' | 'startJob'>;
-    memory: Pick<BuildQuestionMemory, 'set'>;
+    api: BuildApi;
 }) {
-    const { facts, api, memory } = props;
+    const { facts, api } = props;
     const { plugin, game } = facts;
     const [asking, setAsking] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const needsAsk = !plugin.files.accepted || !plugin.features.assets.on;
     const build = async () => {
-        await memory.set(game.id, plugin.id, false);
         await pressBuild(api, facts);
+        /* forgotten once the press worked, so a refusal does not lose the Not now (FIRSTRUN-12) */
+        if (game.build?.declined) await api.buildAnswer(game.id, plugin.id, false);
     };
     const press = () => {
         setProblem(null);

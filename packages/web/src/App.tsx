@@ -33,6 +33,7 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
+import { BuildAskedProvider, useBuildAsked } from './panels/BuildQuestionSlot.js';
 import { CardAskProvider } from './panels/ConnectCard.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
@@ -296,15 +297,41 @@ export function App() {
     return (
         <NetworkProvider told={m.live.networkOn}>
             <CardAskProvider>
-                <Shell m={m} />
+                <BuildAskedProvider>
+                    <Shell m={m} />
+                </BuildAskedProvider>
             </CardAskProvider>
         </NetworkProvider>
     );
 }
 
+/** Which pop-up is up (so the .local toast waits, SHELL-22), and where the build question waits:
+ * another pop-up is up, or the page in front is not the game's (Settings, Chat, a guide). */
+function usePopUps(m: AppModel, live: boolean, adding: boolean, page: Page | null) {
+    const buildAsked = useBuildAsked();
+    const spoilerAsked = live && spoilerQuestionFor(m) !== null;
+    const away = page === 'settings' || page === 'chat' || (page !== null && isGuidePage(page));
+    return {
+        popUpOpen: spoilerAsked || (live && adding) || buildAsked,
+        hold: spoilerAsked || adding || away,
+    };
+}
+
+/** The offer to move to the .local name, waiting while a pop-up is up (SHELL-22). */
+function HostToast({ popUpOpen }: { popUpOpen: boolean }) {
+    const hostSwitch = useHostSwitch();
+    return (
+        <HostSwitchToast
+            state={hostSwitch.state}
+            popUpOpen={popUpOpen}
+            onCheck={() => void hostSwitch.check()}
+            onDismiss={hostSwitch.dismiss}
+        />
+    );
+}
+
 function Shell({ m }: { m: AppModel }) {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
-    const hostSwitch = useHostSwitch();
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
     const pairing = usePairing(m.live.connStatus, m.pairingLink.paired, shell.showGlobalSettings);
     const stream = m.live.stream;
@@ -334,6 +361,7 @@ function Shell({ m }: { m: AppModel }) {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
+    const { popUpOpen, hold } = usePopUps(m, live, guides.adding, page);
     const lastPlayed = lastPlayedOf(m, stream);
     const place: Place = { title: loc.placeTitle };
 
@@ -352,12 +380,7 @@ function Shell({ m }: { m: AppModel }) {
                 onAddGuide={() => guides.setAdding(true)}
             />
 
-            <HostSwitchToast
-                state={hostSwitch.state}
-                popUpOpen={(live && spoilerQuestionFor(m) !== null) || (live && guides.adding)}
-                onCheck={() => void hostSwitch.check()}
-                onDismiss={hostSwitch.dismiss}
-            />
+            <HostToast popUpOpen={popUpOpen} />
             <ShellBanners
                 m={m}
                 stream={stream}
@@ -365,6 +388,7 @@ function Shell({ m }: { m: AppModel }) {
                 mayChange={mayChangeOf(pairing.view) === true}
                 pairing={pairing.view}
                 recheck={pairing.recheck}
+                hold={hold}
             />
 
             <PageBody

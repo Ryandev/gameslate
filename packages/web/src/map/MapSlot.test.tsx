@@ -1,3 +1,4 @@
+import type { BuildAsk } from '@gameslate/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
@@ -168,7 +169,13 @@ describe('NoMap', () => {
     /* MAP-82: the plugin's files not yet agreed to, so the PC builds nothing and the Map asks */
     const grants = [{ folder: '~/Games/g', pattern: '*.z64' }];
     const pluginOf = (
-        over: { accepted?: boolean; on?: boolean; blocked?: boolean; gameBlocked?: boolean } = {},
+        over: {
+            accepted?: boolean;
+            on?: boolean;
+            blocked?: boolean;
+            gameBlocked?: boolean;
+            declined?: boolean;
+        } = {},
     ) => ({
         id: 'demo',
         name: 'Demo',
@@ -201,6 +208,13 @@ describe('NoMap', () => {
                 unoffered: [],
                 blocked: over.gameBlocked ?? false,
                 maps: { state: 'none' },
+                /* the PC's answer: the first folder that is not blocked holds the files */
+                build: {
+                    folder: over.blocked ? '~/Other' : '~/Games/g',
+                    missing: false,
+                    declined: over.declined ?? true,
+                    ended: null,
+                } as BuildAsk,
             },
         ],
     });
@@ -220,30 +234,57 @@ describe('NoMap', () => {
         t.unmount();
     });
 
-    it('FIRSTRUN-10, 12: while the shell asks "Build the maps for <game>?" the Map keeps quiet; after Not now it offers MAP-82’s ask again', async () => {
-        const stubWith = (declined: object[]) =>
-            vi.stubGlobal(
-                'fetch',
-                vi.fn((url: string) =>
-                    Promise.resolve(
-                        Response.json(
-                            url === '/api/build-question'
-                                ? { declined }
-                                : { ...plugins(null), plugins: [pluginOf()] },
-                        ),
-                    ),
-                ),
-            );
-        stubWith([]);
+    it('FIRSTRUN-10, 12: while the shell asks "Build the maps for <game>?" the Map keeps quiet; after Not now, as the PC says it, it offers MAP-82’s ask again', async () => {
+        stubPluginsOf(pluginOf({ declined: false }));
         const asked = render(paired(<NoMap m={model(asking)} />));
         await settle();
         expect(asked.button('Allow and build')).toBeUndefined();
         asked.unmount();
-        stubWith([{ gameId: 'g', pluginId: 'demo' }]);
+        stubPluginsOf(pluginOf({ declined: true }));
         const declined = render(paired(<NoMap m={model(asking)} />));
         await settle();
         expect(declined.button('Allow and build')).toBeDefined();
         declined.unmount();
+    });
+
+    it('FIRSTRUN-12: Allow and build on the Map forgets the Not now once the build has started', async () => {
+        const fetchFn = stubPluginsOf(pluginOf({ declined: true }));
+        const t = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        t.click(t.button('Allow and build'));
+        await settle();
+        await settle();
+        const posted = (fetchFn.mock.calls as unknown as Array<[string, { body?: string }?]>)
+            .filter(([, init]) => init?.body !== undefined)
+            .map(call => call[0]);
+        expect(posted).toEqual(['/api/plugins/files', '/api/jobs/start', '/api/build-question']);
+        t.unmount();
+    });
+
+    it('FIRSTRUN-13, 15: a page that may not answer is told in one line on the Map, and a game whose files are not found is said on the Map, with a way to Settings', async () => {
+        stubPluginsOf(pluginOf({ declined: false }));
+        const viewer = render(<NoMap m={model(asking)} />);
+        await settle();
+        expect(viewer.text()).toContain('Answer on the PC or a paired device');
+        expect(viewer.button('Allow and build')).toBeUndefined();
+        viewer.unmount();
+        const gone = pluginOf({ declined: false });
+        const game = gone.games[0];
+        if (game) game.build = { folder: null, missing: true, declined: false, ended: null };
+        stubPluginsOf(gone);
+        const opened: string[] = [];
+        const t = render(
+            paired(
+                <NoMap
+                    m={model({ ...asking, shell: { openPlugin: (id: string) => opened.push(id) } })}
+                />,
+            ),
+        );
+        await settle();
+        expect(t.text()).toContain("couldn't find this game's files");
+        t.click(t.button('Open the plugin in Settings'));
+        expect(opened).toEqual(['demo']);
+        t.unmount();
     });
 
     it('MAP-82: Allow sends the grants shown, then starts the build from the first unblocked folder', async () => {
@@ -262,8 +303,35 @@ describe('NoMap', () => {
         expect(posts).toEqual([
             ['/api/plugins/files', { pluginId: 'demo', grants }],
             ['/api/jobs/start', { gameId: 'g', folder: '~/Other' }],
+            /* the page's Not now is forgotten once the build started (FIRSTRUN-12) */
+            ['/api/build-question', { gameId: 'g', pluginId: 'demo', declined: false }],
         ]);
         t.unmount();
+    });
+
+    it('FIRSTRUN-14: the Map’s own ask builds from the folder the PC names, and none is offered where it names none (a partial source alone)', async () => {
+        const named = pluginOf();
+        const game = named.games[0];
+        if (game) game.build = { folder: '~/Other', missing: false, declined: true, ended: null };
+        const fetchFn = stubPluginsOf(named);
+        const t = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        t.click(t.button('Allow and build'));
+        await settle();
+        await settle();
+        const started = (fetchFn.mock.calls as unknown as Array<[string, { body?: string }?]>)
+            .filter(([url]) => url === '/api/jobs/start')
+            .map(call => JSON.parse(call[1]?.body ?? '{}') as unknown);
+        expect(started).toEqual([{ gameId: 'g', folder: '~/Other' }]);
+        t.unmount();
+        const none = pluginOf();
+        const g2 = none.games[0];
+        if (g2) g2.build = { folder: null, missing: false, declined: true, ended: null };
+        stubPluginsOf(none);
+        const empty = render(paired(<NoMap m={model(asking)} />));
+        await settle();
+        expect(empty.button('Allow and build')).toBeUndefined();
+        empty.unmount();
     });
 
     it('MAP-82: Cancel hides the ask and sends nothing', async () => {

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { FileGrant, FileLine, JobStatus, PluginsResponse } from '@gameslate/sdk';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 import { mapsJobOf } from './useMapsJob.js';
-import { useBuildQuestionMemory, type BuildQuestionMemory } from './useBuildQuestion.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { questionFor, type BuildQuestionFacts } from '../panels/buildQuestionRules.js';
 
@@ -35,8 +34,9 @@ function askFor(
     if (data.job?.state === 'running') return null;
     const plugin = data.plugins.find(p => p.games.some(g => g.id === gameId));
     const game = plugin?.games.find(g => g.id === gameId);
-    const folder = game?.sources.find(s => !s.blocked)?.folder;
-    if (!plugin || !game || folder === undefined) return null;
+    /* the folder the PC says holds the game's files (MAP-88), never a partial one */
+    const folder = game?.build?.folder;
+    if (!plugin || !game || folder === undefined || folder === null) return null;
     if (!plugin.features.assets.on || plugin.files.accepted) return null;
     if (game.blocked || game.maps.state !== 'none') return null;
     const { lines, grants, problem } = plugin.files;
@@ -48,9 +48,14 @@ function askFor(
             onRefused(null);
             await api.acceptFiles(plugin.id, shown);
             /* the ask is gone once the files are accepted: the reason is held for the Map (MAP-89) */
-            await api.startJob(gameId, folder).catch((e: unknown) => {
+            try {
+                await api.startJob(gameId, folder);
+                /* a yes here takes back a Not now, once the build started (FIRSTRUN-12) */
+                if (game.build?.declined) await api.buildAnswer(gameId, plugin.id, false);
+            } catch (e: unknown) {
+                /* Reported: the PC's reason is held for the Map to say (MAP-89) */
                 onRefused({ gameId, reason: e instanceof Error ? e.message : String(e) });
-            });
+            }
         },
     };
 }
@@ -65,16 +70,20 @@ function asks(o: {
     gameId: string | null;
     mayChange: boolean;
     question: QuestionFacts;
-    memory: BuildQuestionMemory;
     api: PluginsApi;
     setRefusal: (refusal: Refusal | null) => void;
-}): { ask: MapsAsk | null; own: BuildQuestionFacts | null } {
+}): { ask: MapsAsk | null; own: BuildQuestionFacts | null; said: BuildQuestionFacts | null } {
     const { data, gameId, question } = o;
-    const shown = questionFor({ data, gameId, ...question, declined: o.memory.declined });
-    if (!o.mayChange || shown !== null || !data || gameId === null) return { ask: null, own: null };
+    const shown = questionFor({ data, gameId, ...question });
+    /* what the Map says itself: where the files are not found, and, to a page that may not answer,
+     * that the question is answered elsewhere (FIRSTRUN-13, 15); never a pop-up */
+    const said = shown?.kind === 'not-found' || (shown && !o.mayChange) ? shown : null;
+    if (!o.mayChange || shown?.kind === 'ask' || !data || gameId === null)
+        return { ask: null, own: null, said };
     return {
         ask: askFor(data, gameId, o.api, o.setRefusal),
-        own: questionFor({ data, gameId, ...question, declined: [] }),
+        own: questionFor({ data, gameId, ...question, ignoreNo: true }),
+        said,
     };
 }
 
@@ -102,8 +111,9 @@ export function useMapsBuild(
     ask: MapsAsk | null;
     refused: string | null;
     own: BuildQuestionFacts | null;
+    /** what the Map says in words: files not found, or the answer is elsewhere */
+    said: BuildQuestionFacts | null;
     api: PluginsApi;
-    memory: BuildQuestionMemory;
 } {
     const [early, setEarly] = useState(true);
     const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -113,7 +123,6 @@ export function useMapsBuild(
         return () => window.clearTimeout(timer);
     }, [gameId]);
     const api = usePlugins(wanted, false, early ? 1000 : undefined);
-    const memory = useBuildQuestionMemory(wanted);
     const data = wanted ? api.data : null;
     const job = mapsJobOf(data?.job ?? null, gameId, wanted);
     /* "until a build runs" (MAP-89): a running build ends the reason, so it can't return after it */
@@ -125,7 +134,6 @@ export function useMapsBuild(
         job,
         refused: job === null && mayChange ? reasonFor(refusal, gameId) : null,
         api,
-        memory,
-        ...asks({ data, gameId, mayChange, question, memory, api, setRefusal }),
+        ...asks({ data, gameId, mayChange, question, api, setRefusal }),
     };
 }

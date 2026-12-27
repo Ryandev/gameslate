@@ -18,6 +18,10 @@ import {
 
 const PreviewResponseSchema = z.object({ preview: PluginPreviewSchema });
 
+/** Said after a change this page made, so every reader of the PC's plugins here reads again now
+ * (a Not now on the pop-up is a button on the Map a moment later), not at its next poll. */
+const CHANGED = 'gameslate:plugins-changed';
+
 const JOB_POLL_MS = 1000;
 const IDLE_POLL_MS = 5000;
 
@@ -29,6 +33,9 @@ export interface PluginsApi {
     /** turns a plugin's map building on; throws the daemon's reason (the build question's press
      * stops at it, FIRSTRUN-10) */
     enableMaps: (pluginId: string) => Promise<void>;
+    /** the player's Not now (true) or Ask again (false) to the first-run build question for a
+     * game: the PC keeps it and every screen reads it in `data`; throws the PC's reason */
+    buildAnswer: (gameId: string, pluginId: string, declined: boolean) => Promise<void>;
     /** throws the daemon's reason, for the row that was tapped */
     startJob: (gameId: string, folder: string) => Promise<void>;
     cancelJob: () => Promise<void>;
@@ -87,9 +94,29 @@ const throwing = (send: (url: string, body: object) => Promise<void>) => ({
     enableMaps: (pluginId: string) =>
         send('/api/plugins/feature', { pluginId, feature: 'assets', on: true }),
     startJob: (gameId: string, folder: string) => send('/api/jobs/start', { gameId, folder }),
+    buildAnswer: (gameId: string, pluginId: string, declined: boolean) =>
+        send('/api/build-question', { gameId, pluginId, declined }),
     answerFolder: (gameId: string, id: string, use: boolean) =>
         send('/api/plugins/game-folder', { gameId, id, use }),
 });
+
+const announceChange = (): void => {
+    /* a plain event cannot be cancelled, so it is always delivered */
+    guard(window.dispatchEvent(new Event(CHANGED)), 'the change event was cancelled');
+};
+
+/* reads again when another reader of the PC's plugins on this page made a change */
+function useReadOnChange(open: boolean, refresh: () => Promise<void>): void {
+    useEffect(() => {
+        if (!open) return undefined;
+        /* a failed read is the poll's to say; this only hurries it */
+        const again = () => {
+            refresh().catch(() => undefined);
+        };
+        window.addEventListener(CHANGED, again);
+        return () => window.removeEventListener(CHANGED, again);
+    }, [open, refresh]);
+}
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
@@ -104,6 +131,8 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         await okOrThrow(resp);
         setData(PluginsResponseSchema.parse(await resp.json()));
     }, []);
+
+    useReadOnChange(open, refresh);
 
     const running = data?.job?.state === 'running';
     useEffect(() => {
@@ -136,7 +165,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
                 const result: unknown = await resp.json();
                 return result;
             } finally {
-                await refresh().catch((e: unknown) => setPollError(errorText(e)));
+                await refresh().then(announceChange, (e: unknown) => setPollError(errorText(e)));
             }
         },
         [refresh],

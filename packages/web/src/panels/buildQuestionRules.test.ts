@@ -14,7 +14,6 @@ const ask = (over: Partial<Parameters<typeof questionFor>[0]> = {}) =>
         gameId: 'oot',
         reading: true,
         consent: consentState(),
-        declined: [],
         ...over,
     });
 
@@ -58,7 +57,7 @@ describe('when the question is asked', () => {
         const off = plugin({
             features: {
                 live: { available: true, on: true },
-                assets: { available: false, on: false },
+                assets: { available: false, on: true },
             },
         });
         expect(ask({ data: data(off) })).toBeNull();
@@ -67,36 +66,94 @@ describe('when the question is asked', () => {
         expect(ask({ data: running })).toBeNull();
     });
 
-    it('FIRSTRUN-12: not again after Not now for that game and plugin, and not before the PC has said who was told Not now', () => {
-        expect(ask({ declined: [{ gameId: 'oot', pluginId: 'soh' }] })).toBeNull();
-        expect(ask({ declined: [{ gameId: 'mm', pluginId: 'soh' }] })).not.toBeNull();
-        expect(ask({ declined: [{ gameId: 'oot', pluginId: 'other' }] })).not.toBeNull();
-        expect(ask({ declined: null })).toBeNull();
+    it('FIRSTRUN-10: map building turned off is the player’s choice: nothing is asked, and the Map’s own button is not offered either', () => {
+        const off = plugin({
+            features: {
+                live: { available: true, on: true },
+                assets: { available: true, on: false },
+            },
+        });
+        expect(ask({ data: data(off) })).toBeNull();
+        expect(ask({ data: data(off), ignoreNo: true })).toBeNull();
     });
 
-    it('FIRSTRUN-15: a game whose files are not found says so in the core’s words, and builds nothing', () => {
-        const none = plugin({ games: [game({ sources: [] })] });
+    it('FIRSTRUN-10: files already allowed are built by the PC as the game starts (MAP-80): nothing is flashed for it, though the Map’s own button stays', () => {
+        const allowed = plugin({ files: { ...plugin().files, accepted: true } });
+        expect(ask({ data: data(allowed) })).toBeNull();
+        expect(ask({ data: data(allowed), ignoreNo: true })).toMatchObject({ kind: 'ask' });
+    });
+
+    it('FIRSTRUN-12: not again after Not now, as the PC says it for that game', () => {
+        const said = (build: object) =>
+            data(plugin({ games: [game({ build: { ...game().build, ...build } as never })] }));
+        expect(ask({ data: said({ declined: true }) })).toBeNull();
+        expect(ask({ data: said({ declined: false }) })).not.toBeNull();
+        /* the Map's own button is there for it */
+        expect(ask({ data: said({ declined: true }), ignoreNo: true })).toMatchObject({
+            kind: 'ask',
+        });
+    });
+
+    it('FIRSTRUN-12, MAP-81: not after a cancelled or failed build either, and the Map’s own button stays', () => {
+        for (const ended of ['cancelled', 'failed'] as const) {
+            const gone = data(plugin({ games: [game({ build: { ...game().build!, ended } })] }));
+            expect(ask({ data: gone })).toBeNull();
+            expect(ask({ data: gone, ignoreNo: true })).toMatchObject({ kind: 'ask' });
+        }
+    });
+
+    it('FIRSTRUN-14: only from the folder the PC names, never a guess: none means nothing is asked', () => {
+        const noFolder = plugin({
+            games: [
+                game({ build: { folder: null, missing: false, declined: false, ended: null } }),
+            ],
+        });
+        expect(ask({ data: data(noFolder) })).toBeNull();
+        const named = plugin({
+            games: [
+                game({
+                    sources: [{ label: 'x', folder: '~/other', blocked: false }],
+                    build: { folder: '~/Games/oot', missing: false, declined: false, ended: null },
+                }),
+            ],
+        });
+        expect(ask({ data: data(named) })).toMatchObject({ folder: '~/Games/oot' });
+    });
+
+    it('FIRSTRUN-15: a game whose files the PC looked for and did not find says so, and builds nothing', () => {
+        const none = plugin({
+            games: [
+                game({
+                    sources: [],
+                    build: { folder: null, missing: true, declined: false, ended: null },
+                }),
+            ],
+        });
         expect(ask({ data: data(none) })).toMatchObject({ kind: 'not-found' });
-        /* a folder found but blocked, one waiting for its own yes, and an unreadable list are not "not found" */
-        expect(
-            ask({
-                data: data(
-                    plugin({
-                        games: [game({ sources: [{ label: 'x', folder: '~/a', blocked: true }] })],
-                    }),
-                ),
-            }),
-        ).toBeNull();
         expect(ask({ data: data(none, { foldersError: 'unreadable' }) })).toBeNull();
+        /* an empty folder, or one waiting for its own yes, is not "not found" */
+        const empty = plugin({
+            games: [
+                game({ build: { folder: null, missing: false, declined: false, ended: null } }),
+            ],
+        });
+        expect(ask({ data: data(empty) })).toBeNull();
     });
 });
 
 describe('one press (FIRSTRUN-10)', () => {
-    const facts = () => {
-        const found = ask();
-        if (found?.kind !== 'ask') throw new Error('the question is not asked');
-        return found;
-    };
+    /* the plugin's map building off, so the press has all three steps to take */
+    const facts = (): Extract<NonNullable<ReturnType<typeof ask>>, { kind: 'ask' }> => ({
+        kind: 'ask',
+        plugin: plugin({
+            features: {
+                live: { available: true, on: true },
+                assets: { available: true, on: false },
+            },
+        }),
+        game: game(),
+        folder: '~/Games/oot',
+    });
     const api = (
         over: Partial<Record<'acceptFiles' | 'enableMaps' | 'startJob', () => Promise<void>>> = {},
     ) => {
@@ -126,15 +183,8 @@ describe('one press (FIRSTRUN-10)', () => {
 
     it('FIRSTRUN-10: steps already done are not done again', async () => {
         const done = ask({
-            data: data(
-                plugin({
-                    files: { ...plugin().files, accepted: true },
-                    features: {
-                        live: { available: true, on: true },
-                        assets: { available: true, on: true },
-                    },
-                }),
-            ),
+            data: data(plugin({ files: { ...plugin().files, accepted: true } })),
+            ignoreNo: true,
         });
         if (done?.kind !== 'ask') throw new Error('not asked');
         const a = api();

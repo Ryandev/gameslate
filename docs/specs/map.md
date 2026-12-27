@@ -421,7 +421,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   reads no file (FILES-09); the Map, where its maps would be, shows the plugin's file lines
   (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
   "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
-  first offered folder that is not blocked; "Cancel" hides the ask until the Map is opened again.
+  folder the PC names for the game (`GET /api/plugins`, MAP-88's rule: one that holds the game's
+  files, never a partial one) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
   A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
   whether its page may, and an unpaired page is shown no ask. The ask is shown
   only for a game whose plugin has map building on, and not while a build runs. While "Build the

@@ -168,7 +168,7 @@ function GameMaps(props: {
             {older && <p className="plugin-job-note is-error">{older}</p>}
             {/* SETTINGS-141: the record's word, so it outlives a restart; this game's failed job
              * on screen says it with its reason (another game's doesn't count: `ours`) */}
-            <GameNotes game={game} job={ours} pluginId={props.pluginId} />
+            <GameNotes game={game} job={ours} pluginId={props.pluginId} api={api} />
             {game.unoffered.map(u => (
                 /* SETTINGS-43: found, but it leads outside the game folders */
                 <p key={u.folder} className="plugin-job-note is-error">

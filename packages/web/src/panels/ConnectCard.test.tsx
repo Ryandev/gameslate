@@ -275,7 +275,16 @@ describe('where the page shows it', () => {
             packLoad: { error: null, pack: null, loading: false },
             assetProblems: [],
         } as unknown as AppModel;
-        return <ShellWithAsk m={m} stream={stream} lastPlayed={null} mayChange pairing={pairing} />;
+        return (
+            <ShellWithAsk
+                m={m}
+                stream={stream}
+                lastPlayed={null}
+                mayChange
+                pairing={pairing}
+                hold={false}
+            />
+        );
     };
     const shell = (streaming: boolean, pairing: PairingView | undefined = PC) =>
         render(shellOf(streaming ? 'streaming' : 'not-streaming', pairing));
@@ -576,6 +585,7 @@ describe('the ask is spent (FIRSTRUN-04)', () => {
             lastPlayed={null}
             mayChange
             pairing={PC}
+            hold={false}
         />
     );
 

@@ -1,4 +1,5 @@
 import type { JobStatus, MapsBuilt, PluginView } from '@gameslate/sdk';
+import type { PluginsApi } from '../hooks/usePlugins.js';
 import { AskAgain } from './AskAgain.js';
 
 /* Lines of a game's row in Settings → Plugins that carry no logic of the row's own. */
@@ -26,6 +27,7 @@ export function GameNotes(props: {
     game: PluginView['games'][number];
     job: JobStatus | null;
     pluginId: string;
+    api: Pick<PluginsApi, 'buildAnswer'>;
 }) {
     const { game, job } = props;
     return (
@@ -33,7 +35,12 @@ export function GameNotes(props: {
             {lastBuildFailed(game.maps) && job?.state !== 'failed' && (
                 <p className="plugin-job-note is-error">The last build failed.</p>
             )}
-            <AskAgain gameId={game.id} pluginId={props.pluginId} />
+            <AskAgain
+                gameId={game.id}
+                pluginId={props.pluginId}
+                declined={game.build?.declined === true}
+                api={props.api}
+            />
         </>
     );
 }

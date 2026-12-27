@@ -1,35 +1,42 @@
-import { useState } from 'react';
-import type { AppModel } from '../hooks/useAppModel.js';
-import { useBuildQuestionMemory, type BuildQuestionMemory } from '../hooks/useBuildQuestion.js';
-import { usePlugins, type PluginsApi } from '../hooks/usePlugins.js';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import { FileLines } from './PluginFiles.js';
+import { holdTab, inertAllBut } from './SpoilerFirstOpen.js';
 import {
-    ANSWER_ELSEWHERE,
     BUILD_TIME_WORDS,
-    FILES_NOT_FOUND,
     pressBuild,
-    questionFor,
     type BuildQuestionFacts,
+    type BuildApi,
 } from './buildQuestionRules.js';
 
 /*
  * "Build the maps for <game>?" (docs/specs/first-run.md, FIRSTRUN-10 to 15): the second question of
- * a game's first run, after the read question's Allow. What it will read is FILES-06's own words,
- * the time is fixed words, and one press of Build maps does what the cog's three steps do, for
- * exactly the files shown. Not now is remembered for the game by the PC.
+ * a game's first run, after the read question's Allow, a pop-up for a screen that may answer. What
+ * it will read is FILES-06's own words, the time is fixed words, and one press of Build maps does
+ * what the cog's three steps do, for exactly the files shown. Not now is remembered for the game by
+ * the PC. A screen that may not answer, and a game whose files are not found, are told on the Map
+ * (MapQuestionNote), never in a pop-up that blocks the way to what it points at.
  */
 
 /** What a yes leaves behind, said plainly (FIRSTRUN-14). */
 export const BUILD_LEAVES =
-    'These files stay allowed for this plugin and map building stays on, so GameSlate may build again by itself if a game has no maps. You can turn that off in Settings.';
+    'These files stay allowed for this plugin and map building stays on, so GameSlate may build maps by itself for any of its games that has none. You can turn that off in Settings.';
 
-function Question(props: {
-    facts: Extract<BuildQuestionFacts, { kind: 'ask' }>;
-    api: Pick<PluginsApi, 'acceptFiles' | 'enableMaps' | 'startJob'>;
-    mayChange: boolean;
-    onNotNow: () => Promise<void>;
-}) {
+type AskFacts = Extract<BuildQuestionFacts, { kind: 'ask' }>;
+
+/** What the card is about: a new plugin, game or set of files is a new question, so its buttons
+ * start again (and wait out the quiet time) rather than being the same buttons as before. */
+export const questionKey = (facts: AskFacts): string =>
+    [
+        facts.plugin.id,
+        facts.game.id,
+        ...facts.plugin.files.grants.map(g => `${g.folder}\n${g.pattern}`),
+    ].join('\n');
+
+function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAway: () => void }) {
     const { plugin, game } = props.facts;
+    const quiet = useQuietAfter(questionKey(props.facts));
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const run = (act: () => Promise<void>) => {
@@ -43,9 +50,10 @@ function Question(props: {
             },
         );
     };
+    const off = busy || quiet;
     return (
         <>
-            <h2>Build the maps for {game.title}?</h2>
+            <h2 id={props.titleId}>Build the maps for {game.title}?</h2>
             <FileLines lines={plugin.files.lines} problem={plugin.files.problem} />
             <p className="connect-line">{BUILD_TIME_WORDS}</p>
             <p className="connect-line">{BUILD_LEAVES}</p>
@@ -54,121 +62,75 @@ function Question(props: {
                     {problem}
                 </p>
             )}
-            {props.mayChange ? (
-                <div className="connect-actions">
-                    {!plugin.files.problem && (
-                        <button
-                            type="button"
-                            className="spot-action-btn primary"
-                            disabled={busy}
-                            onClick={() => run(() => pressBuild(props.api, props.facts))}
-                        >
-                            Build maps
-                        </button>
-                    )}
+            <div className="connect-actions">
+                {!plugin.files.problem && (
                     <button
                         type="button"
-                        className="text-link-btn"
-                        disabled={busy}
-                        onClick={() => run(props.onNotNow)}
+                        className="spot-action-btn primary"
+                        disabled={off}
+                        onClick={() => run(() => pressBuild(props.api, props.facts))}
                     >
-                        Not now
+                        Build maps
                     </button>
-                </div>
-            ) : (
-                <p className="connect-line">{ANSWER_ELSEWHERE}</p>
-            )}
+                )}
+                <button
+                    type="button"
+                    className="text-link-btn"
+                    disabled={off}
+                    onClick={() => run(() => props.api.buildAnswer(game.id, plugin.id, true))}
+                >
+                    Not now
+                </button>
+                {problem && (
+                    /* a Not now that could not be kept, or a build that would not start: the
+                     * question can be put away until the page is opened again */
+                    <button type="button" className="text-link-btn" onClick={props.onAway}>
+                        Close
+                    </button>
+                )}
+            </div>
         </>
     );
 }
 
-function NotFound(props: { mayChange: boolean; onNotNow: () => Promise<void> }) {
-    const [problem, setProblem] = useState<string | null>(null);
-    return (
-        <>
-            <p className="connect-line">{FILES_NOT_FOUND}</p>
-            {problem && (
-                <p className="connect-problem" role="alert">
-                    {problem}
-                </p>
-            )}
-            {props.mayChange && (
-                <div className="connect-actions">
-                    <button
-                        type="button"
-                        className="text-link-btn"
-                        onClick={() => {
-                            /* the failure is caught and shown above: nothing is left to await at a click */
-                            void props
-                                .onNotNow()
-                                .catch((e: unknown) =>
-                                    setProblem(e instanceof Error ? e.message : String(e)),
-                                );
-                        }}
-                    >
-                        Not now
-                    </button>
-                </div>
-            )}
-        </>
-    );
-}
-
-/** The question card for `facts`, with its answers. */
-export function BuildQuestion(props: {
-    facts: BuildQuestionFacts;
-    api: Pick<PluginsApi, 'acceptFiles' | 'enableMaps' | 'startJob'>;
-    memory: Pick<BuildQuestionMemory, 'set'>;
-    mayChange: boolean;
-}) {
-    const { facts, memory } = props;
-    const notNow = () => memory.set(facts.game.id, facts.plugin.id, true);
-    const body =
-        facts.kind === 'ask' ? (
-            <Question facts={facts} api={props.api} mayChange={props.mayChange} onNotNow={notNow} />
-        ) : (
-            <NotFound mayChange={props.mayChange} onNotNow={notNow} />
-        );
-    /* a screen that may not answer sees the question in the page, with no buttons and nothing to
-     * dismiss, so it is never a pop-up it cannot close (FIRSTRUN-13) */
-    if (!props.mayChange)
-        return (
-            <section className="connect-card build-question" aria-label="Build the maps">
-                {body}
-            </section>
-        );
-    /* the scrolling pop-up the share sheet uses, so on a short screen its buttons are reached by
-     * scrolling; no click outside answers it, only a button does */
-    return (
-        <div className="settings-backdrop">
+/** The question for `facts`, as a pop-up over the whole app that the rest of the page waits
+ * behind: for a screen that may answer it. */
+export function BuildQuestion(props: { facts: AskFacts; api: BuildApi }) {
+    const backdrop = useRef<HTMLDivElement>(null);
+    const dialog = useRef<HTMLElement>(null);
+    const id = useId();
+    /* a Not now the PC could not keep, put away for now (the page opened again asks again) */
+    const [away, setAway] = useState<string | null>(null);
+    const key = questionKey(props.facts);
+    const hidden = away === key;
+    useLayoutEffect(() => {
+        const node = backdrop.current;
+        if (!node || hidden) return undefined;
+        const undo = inertAllBut(node);
+        dialog.current?.focus();
+        return undo;
+    }, [hidden]);
+    if (hidden) return null;
+    return createPortal(
+        <div ref={backdrop} className="settings-backdrop">
             <section
+                ref={dialog}
                 className="settings-modal connect-modal build-question"
                 role="dialog"
-                aria-label="Build the maps"
+                aria-modal="true"
+                aria-labelledby={`${id}-title`}
+                tabIndex={-1}
+                onKeyDown={holdTab}
             >
-                {body}
+                <Question
+                    key={key}
+                    facts={props.facts}
+                    api={props.api}
+                    titleId={`${id}-title`}
+                    onAway={() => setAway(key)}
+                />
             </section>
-        </div>
+        </div>,
+        document.body,
     );
-}
-
-/** The question where the shell shows it: under the bar, on every page, while a game is read. */
-export function BuildQuestionSlot(props: {
-    m: Pick<AppModel, 'gameId' | 'gameState' | 'pack' | 'live'>;
-    mayChange: boolean;
-    streaming: boolean;
-}) {
-    const { m } = props;
-    const wanted = props.streaming && m.pack?.buildsAssets === true && m.gameId !== null;
-    const api = usePlugins(wanted, false);
-    const memory = useBuildQuestionMemory(wanted);
-    const facts = questionFor({
-        data: wanted ? api.data : null,
-        gameId: m.gameId,
-        reading: m.gameState !== null,
-        consent: m.live.consent,
-        declined: memory.declined,
-    });
-    if (facts === null) return null;
-    return <BuildQuestion facts={facts} api={api} memory={memory} mayChange={props.mayChange} />;
 }

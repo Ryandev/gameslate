@@ -1,7 +1,6 @@
 import type { ConsentState } from '../session/consent-messages.js';
-import type { PluginsResponse, PluginView } from '@gameslate/sdk';
+import type { BuildAsk as GameBuild, PluginsResponse, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import type { Declined } from '../hooks/useBuildQuestion.js';
 
 /*
  * "Build the maps for <game>?" (docs/specs/first-run.md, FIRSTRUN-10 to 15): whether it is asked
@@ -9,6 +8,9 @@ import type { Declined } from '../hooks/useBuildQuestion.js';
  */
 
 type Game = PluginView['games'][number];
+
+/** What the question and the Map's own button use of the PC. */
+export type BuildApi = Pick<PluginsApi, 'acceptFiles' | 'enableMaps' | 'startJob' | 'buildAnswer'>;
 
 /** What the question is about, or why it says the game's files aren't found (FIRSTRUN-15). */
 export type BuildQuestionFacts =
@@ -34,46 +36,53 @@ const readQuestionOpen = (consent: ConsentState | null, gameId: string): boolean
         e => e.game.id === gameId,
     );
 
-/* the plugin and game the build question could be about: a plugin that builds maps for a game with
- * none built, not blocked, and not said Not now to (FIRSTRUN-10, 12, 14) */
+/* what the PC says of a game that has none built: asked, or the files are not there (FIRSTRUN-15);
+ * `ignoreNo`: the player's own no (Not now, a cancel or a failure) and the PC building by itself
+ * are left out, for the Map's own button (FIRSTRUN-12) */
 function candidate(
     data: PluginsResponse,
     gameId: string,
-    declined: readonly Declined[],
-): { plugin: PluginView; game: Game } | null {
+    ignoreNo: boolean,
+): { plugin: PluginView; game: Game; build: GameBuild } | null {
     const plugin = data.plugins.find(p => p.games.some(g => g.id === gameId));
     const game = plugin?.games.find(g => g.id === gameId);
-    if (!plugin || !game || !plugin.features.assets.available) return null;
+    const build = game?.build;
+    if (!plugin || !game || !build || !plugin.features.assets.available) return null;
+    /* map building off is the player's choice, whatever the game: nothing is asked (FIRSTRUN-10) */
+    if (!plugin.features.assets.on) return null;
     if (game.maps.state !== 'none' || game.blocked) return null;
-    return declined.some(d => d.gameId === gameId && d.pluginId === plugin.id)
-        ? null
-        : { plugin, game };
+    if (ignoreNo) return { plugin, game, build };
+    /* files already allowed: the PC builds by itself as the game starts (MAP-80), so no question
+     * is flashed for it; a no is the player's: Not now, or a cancel or failure of this build
+     * (MAP-81), over a restart too, since the PC says it */
+    if (plugin.files.accepted || build.declined || build.ended !== null) return null;
+    return { plugin, game, build };
 }
 
 /** What the build question is now, or null when it is not asked: only while the game is being read,
  * after the read question's Allow (FIRSTRUN-11); only for a plugin that builds maps for a game
- * with none built, never for a rebuild (FIRSTRUN-14); never again by itself after Not now
- * (FIRSTRUN-12). */
+ * with none built, never for a rebuild (FIRSTRUN-14); never again by itself after Not now or a
+ * cancelled or failed build (FIRSTRUN-12); only from a folder the PC says holds the game's files,
+ * and "not found" only when it looked and found nothing (FIRSTRUN-15). The PC decides each of
+ * these (`game.build`): this only reads them. */
 export function questionFor(facts: {
     data: PluginsResponse | null;
     gameId: string | null;
     /** the game's state is arriving: it is being read */
     reading: boolean;
     consent: ConsentState | null;
-    declined: readonly Declined[] | null;
+    /** the Map's own button: leave the player's no out */
+    ignoreNo?: boolean;
 }): BuildQuestionFacts | null {
-    const { data, gameId, consent, declined } = facts;
-    if (!data || gameId === null || !facts.reading || declined === null) return null;
+    const { data, gameId, consent } = facts;
+    if (!data || gameId === null || !facts.reading) return null;
     if (readQuestionOpen(consent, gameId) || data.job?.state === 'running') return null;
-    const found = candidate(data, gameId, declined);
+    const found = candidate(data, gameId, facts.ignoreNo === true);
     if (found === null) return null;
-    const { plugin, game } = found;
-    const folder = game.sources.find(s => !s.blocked)?.folder;
-    if (folder !== undefined) return { kind: 'ask', plugin, game, folder };
-    /* folders that exist but are all blocked are the player's own doing; a running game's folder
-     * waits for its own yes (GAMEDIR-07); the PC may not be able to say where it looks (FILES-19) */
-    const unsaid = game.sources.length > 0 || game.found != null || data.foldersError !== null;
-    return unsaid ? null : { kind: 'not-found', plugin, game };
+    const { plugin, game, build } = found;
+    if (build.folder !== null) return { kind: 'ask', plugin, game, folder: build.folder };
+    /* the PC may not be able to say where it looks (FILES-19) */
+    return build.missing && data.foldersError === null ? { kind: 'not-found', plugin, game } : null;
 }
 
 /** One press of Build maps (FIRSTRUN-10): the plugin's file grants the screen showed (FILES-08),
@@ -81,7 +90,7 @@ export function questionFor(facts: {
  * saying it. A refused start leaves the grants and the switch as just set. Throws the PC's
  * reason. */
 export async function pressBuild(
-    api: Pick<PluginsApi, 'acceptFiles' | 'enableMaps' | 'startJob'>,
+    api: Pick<BuildApi, 'acceptFiles' | 'enableMaps' | 'startJob'>,
     facts: Extract<BuildQuestionFacts, { kind: 'ask' }>,
 ): Promise<void> {
     const { plugin, game, folder } = facts;
