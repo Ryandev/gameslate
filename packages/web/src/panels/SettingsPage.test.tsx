@@ -271,6 +271,14 @@ describe('SettingsPage', () => {
             );
         });
 
+        it('SETTINGS-345: the home list dismisses with the word, as the page does, and no picture', () => {
+            const r = settings({ plugins: withPlugins([ready1]) });
+            const d = r.container.querySelector('.settings-need-dismiss');
+            expect(d?.textContent).toBe('Dismiss');
+            expect(d?.querySelector('svg')).toBeNull();
+            expect(d?.hasAttribute('title')).toBe(false);
+        });
+
         it('SETTINGS-168: dismissing clears the item and the dot, survives a reload, and returns for something new', () => {
             const r = settings({ plugins: withPlugins([ready1]) });
             r.click(r.container.querySelector<HTMLElement>('.settings-need-dismiss') ?? undefined);

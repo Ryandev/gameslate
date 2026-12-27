@@ -77,7 +77,7 @@ function NeedsYou(props: {
                             aria-label={`Dismiss: ${n.title}`}
                             onClick={() => props.onDismiss(n.key)}
                         >
-                            <SettingsIcon name="close" size={18} />
+                            Dismiss
                         </button>
                     </li>
                 ))}
