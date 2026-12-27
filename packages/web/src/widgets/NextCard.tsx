@@ -1,6 +1,7 @@
 import type { Walkthrough as WalkthroughData } from '@gameslate/sdk';
 import { findNextStep, type WalkthroughReach } from '@gameslate/sdk';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { splitOnNames } from './key-names.js';
 import { useSpoilers } from './Spoilers.js';
 import { artAllowance, hasArt, type StepArt } from './step-art.js';
@@ -28,13 +29,39 @@ function nextArt(
 }
 
 /**
+ * MISSIONS-53: how the next step's own card, stop or row brings the big card into view. The focus
+ * goes with it, so the keys carry on from there (its Hint, its Show on map), and the card is
+ * outlined until the focus leaves it: with both on the screen nothing scrolls, and a tap must
+ * still be seen to do something.
+ */
+export function useGoToNext() {
+    const ref = useRef<HTMLDivElement>(null);
+    const [called, setCalled] = useState(false);
+    const goToNext = () => {
+        setCalled(true);
+        ref.current?.focus({ preventScroll: true });
+        ref.current?.scrollIntoView({
+            block: 'nearest',
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        });
+    };
+    return { goToNext, card: { ref, called, onLeave: () => setCalled(false) } };
+}
+
+/**
  * What to do next: the step's title over its picture (MISSIONS-42), its directions behind a Hint
  * tap so a glance spoils little. The picture waits for Hint at "Only what I've found" (SPOILERS-53).
  */
 export function NextCard(
-    props: Shared & { walkthrough: WalkthroughData; reach: WalkthroughReach },
+    props: Shared & {
+        walkthrough: WalkthroughData;
+        reach: WalkthroughReach;
+        /** Hint has been tapped; the chapter's own card of this step follows it (SPOILERS-59) */
+        hinted: boolean;
+        onHint: () => void;
+        card: ReturnType<typeof useGoToNext>['card'];
+    },
 ) {
-    const [shown, setShown] = useState(false);
     const { scope } = useSpoilers();
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
     if (!next) {
@@ -46,10 +73,17 @@ export function NextCard(
         );
     }
     /* SPOILERS-54: the directions are open at once below Hint's level */
-    const open = shown || scope.level !== 'found';
+    const open = props.hinted || scope.level !== 'found';
     const art = nextArt(props.guide, scope, next, open);
     return (
-        <div className={`guide-next ${hasArt(art) ? 'has-pic' : ''}`}>
+        <div
+            ref={props.card.ref}
+            className={`guide-next ${hasArt(art) ? 'has-pic' : ''} ${props.card.called ? 'is-called' : ''}`}
+            role="group"
+            aria-label="Next"
+            tabIndex={-1}
+            onBlur={props.card.onLeave}
+        >
             {hasArt(art) && <StepPic art={art} variant="hero" />}
             {/* the chapter is the open one just below: the box needn't name it */}
             <span className="guide-next-kicker">Next</span>
@@ -75,11 +109,7 @@ export function NextCard(
                     <StepDetails {...props} chapter={next.chapter} step={next.step} />
                 </>
             ) : (
-                <button
-                    type="button"
-                    className="guide-act guide-hint"
-                    onClick={() => setShown(true)}
-                >
+                <button type="button" className="guide-act guide-hint" onClick={props.onHint}>
                     Hint
                 </button>
             )}

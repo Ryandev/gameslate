@@ -1,0 +1,84 @@
+/*
+ * The page missions-taps.mjs taps, bundled for a browser: the real Walkthrough and the Map's route
+ * bar mounted for real, so a tap does what it does in the app. Made-up steps and pictures, no
+ * game's data.
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export const ENTRY = `
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { Walkthrough } from './packages/web/src/widgets/Walkthrough.tsx';
+import { RouteBanner } from './packages/web/src/map/MapChrome.tsx';
+import { stubGuide } from './packages/web/src/testing/guide.ts';
+import { state } from './packages/web/src/testing/fixtures.ts';
+import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
+
+const svg = (fill) => 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="' + fill + '"/></svg>');
+const ART = { place: { url: svg('#3b5a3b'), at: { fu: 0.4, fv: 0.6 } }, subjects: [svg('#a33')] };
+/* longer than any pack's step, so the words fill the big card */
+const LONG = 'Melt the hall’s green door, light the three torches and pound the switch behind them: the pillar rises. '.repeat(5);
+const step = (id, title) => ({ id, title, text: LONG, done: { flag: id }, pinId: id, needs: ['key', 'lamp', 'rope'] });
+const walkthrough = { chapters: [
+    { id: 'keep', title: 'The Keep', locationId: 'keep', steps: [
+        step('k1', 'Take the key from the hall of the broken bridge'), step('k2', 'Climb the tower to the clock room'),
+        step('k3', 'Find the cellar'), step('k4', 'Light the braziers'), step('k5', 'Reach the clock'),
+        step('k6', 'Open the gate'), step('k7', 'Cross the bridge'), step('k8', 'Leave the keep'),
+    ] },
+] };
+const s = state({ flags: { k1: true, k2: false, k3: false, k4: false, k5: false, k6: false, k7: false, k8: false } });
+const root = () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    return createRoot(document.getElementById('host'));
+};
+
+window.mountWalkthrough = (level) => {
+    const guide = stubGuide({ stepArt: () => ART, locationName: () => 'the Keep of the Broken Bridge' });
+    flushSync(() => root().render(
+        <div id="scroller" style={{ height: '100vh', overflowY: 'auto' }}>
+            <div style={{ maxWidth: 746, margin: '0 auto', padding: 16 }}>
+                {underSpoilers(<Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={guide} shuffling="plain" />,
+                    scopeAt(level, { state: s }))}
+            </div>
+        </div>,
+    ));
+};
+
+window.mountRoute = (label, readout) => {
+    const distance = { current: null };
+    flushSync(() => root().render(
+        <div className="fm-map-panel" style={{ height: 600 }}><div className="map-stage"><div className="map-bar-bottom">
+            <RouteBanner label={label} wayfinding arrowRef={{ current: null }} distanceRef={distance}
+                onCenter={() => undefined} onClear={() => undefined} />
+        </div></div></div>,
+    ));
+    /* the Map's animation loop fills it on every frame */
+    distance.current.textContent = readout;
+};
+`;
+
+/** The page's script, for a <script> of its own. */
+export async function tapsScript() {
+    const out = await build({
+        stdin: {
+            contents: ENTRY,
+            resolveDir: ROOT,
+            loader: 'tsx',
+            sourcefile: 'missions-taps-entry.tsx',
+        },
+        bundle: true,
+        write: false,
+        format: 'iife',
+        platform: 'browser',
+        jsx: 'automatic',
+        define: { 'process.env.NODE_ENV': '"production"' },
+        loader: { '.svg': 'dataurl', '.png': 'dataurl' },
+        logLevel: 'silent',
+    });
+    return out.outputFiles[0].text;
+}

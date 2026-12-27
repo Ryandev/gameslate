@@ -50,8 +50,17 @@ export function StepDetails({ chapter, step, state, ctx, guide }: StepProps) {
 }
 
 /** `art` undefined: the plain list row; null or art: a trail stop (MISSIONS-46), bare with null. */
-function StepRow(props: StepProps & { art?: StepArt | null; next: boolean; held?: boolean }) {
-    const [open, setOpen] = useState(false);
+function StepRow(
+    props: StepProps & {
+        art?: StepArt | null;
+        next: boolean;
+        held?: boolean;
+        goToNext: () => void;
+    },
+) {
+    const [opened, setOpen] = useState(false);
+    /* MISSIONS-53: the big card already says the next step's directions, so it is gone to instead */
+    const open = opened && !props.next;
     const status = getStepStatus(props.step, props.state, props.ctx);
     return (
         <li
@@ -60,8 +69,8 @@ function StepRow(props: StepProps & { art?: StepArt | null; next: boolean; held?
             <button
                 type="button"
                 className="guide-entry-head"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
+                aria-expanded={props.next ? undefined : open}
+                onClick={props.next ? props.goToNext : () => setOpen(!open)}
             >
                 {props.held ? (
                     <span className="step-pic is-round is-unseen">
@@ -89,6 +98,10 @@ type ChapterStepsProps = Shared & {
     rows: readonly StepRowView[];
     /** the id of the walkthrough's next step */
     nextId: string | undefined;
+    /** Hint has been tapped, so the next step's picture is drawn here too (SPOILERS-59) */
+    hinted: boolean;
+    /** brings the big Next card into view (MISSIONS-53) */
+    goToNext: () => void;
 };
 
 /* MISSIONS-45: a card is its picture, its name and its tick; a tap opens the step's text */
@@ -113,6 +126,7 @@ function StepCards({
             unseen: held,
             dom: `step-${i}`,
             className: step.id === props.nextId ? 'is-next' : '',
+            goTo: step.id === props.nextId ? props.goToNext : undefined,
             art:
                 held || waits ? (
                     <span className="step-pic is-card is-unseen">
@@ -128,7 +142,8 @@ function StepCards({
     return (
         <PictureGrid
             tiles={tiles}
-            openKey={openKey}
+            /* a step whose details were open when it became the next one closes (MISSIONS-53) */
+            openKey={openKey === props.nextId ? null : openKey}
             onOpen={setOpenKey}
             showMark={false}
             className="step-grid"
@@ -183,14 +198,14 @@ function UnseenStop({ step, pictured }: { step: WalkthroughStep; pictured: boole
 export function ChapterSteps(props: ChapterStepsProps) {
     const { scope } = useSpoilers();
     const wide = useWide();
-    /* a named step whose picture waits (the next one, before Hint): no picture is asked for, and
+    /* a named step whose picture waits (the next one, until Hint): no picture is asked for, and
      * a "?" stands where it goes, so no box is ever empty (SPOILERS-59) */
     const withheld = props.rows.map(({ step, view }) => {
         const status = getStepStatus(step, props.state, props.ctx);
         const next = step.id === props.nextId;
         return (
             view !== 'masked' &&
-            !mayShowArt(scope.level, { done: status === 'done', next, named: !next }, false)
+            !mayShowArt(scope.level, { done: status === 'done', next, named: !next }, props.hinted)
         );
     });
     const arts = props.rows.map(({ step, view }, i) => {

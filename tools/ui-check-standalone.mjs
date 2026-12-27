@@ -21,6 +21,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-place-plate.mjs',
     'ui-check-ask-hidden.mjs',
     'ui-check-missions-pictures.mjs',
+    'ui-check-missions-taps.mjs',
 ];
 
 /**

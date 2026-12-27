@@ -793,6 +793,13 @@ select {
     color: var(--ink);
     box-shadow: var(--elev-shadow);
 }
+/* MAP-488: the bar is never wider than the Map, and its close button always shows */
+.map-bar-bottom > .trail-tag {
+    max-width: 100%;
+}
+.trail-tag > .plain-icon-btn {
+    flex-shrink: 0;
+}
 
 /*
  * A floor tag (MAP-13, MAP-312, MAP-353): a dot at the stairs or door and a label hung off it. The
@@ -986,8 +993,12 @@ select {
     padding: 0;
     cursor: pointer;
     display: inline-flex;
+    /* a long reason a door is shut goes under the name, and wraps there (MAP-488) */
+    flex-wrap: wrap;
+    min-width: 0;
+    text-align: left;
     align-items: center;
-    gap: 7px;
+    gap: 3px 7px;
 }
 
 .trail-tag.is-wayfind-hud {
@@ -1027,7 +1038,6 @@ select {
     background: var(--accent-soft);
     padding: 1px 6px;
     border-radius: 4px;
-    white-space: nowrap;
 }
 
 .nudge-suggestions {

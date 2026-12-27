@@ -43,7 +43,9 @@
   count, and its name as written, never struck through: struck through read as dropped, not
   achieved. A step the game doesn't record is counted aside, as a section's missions are
   (MISSIONS-17): the count is "2/2" with "1" and the unknown mark (ITEMS-30) under it, never "2/3" (one to do
-  that isn't known to be) nor a bare full count, which only ever appears as the tick. A chapter
+  that isn't known to be) nor a bare full count, which only ever appears as the tick. The next
+  step is to do whether the game records it or not, so a step not tracked that is Next is counted
+  in the total: "9/10", never "9/9" with a lone unknown mark under it. A chapter
   with a step not tracked is not shown as done while the next step is in it or before it
   (MISSIONS-38): no tick, not hidden by "Hide finished chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
   the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep "2/2", the
@@ -60,7 +62,8 @@
   2026-12-10)_
 - **MISSIONS-17** A section's count is over the missions whose state is read: "1/2" with "1" and
   the unknown mark (ITEMS-30) under it, as a chapter's (MISSIONS-14), or the unknown mark alone
-  when none is, never "0/7" for missions that aren't read. Found 2026-12-11 by a UI review of the N64 Missions pages;
+  when none is, never "0/7" for missions that aren't read. A
+  chapter alone counts one step that isn't read, the next one (MISSIONS-14). Found 2026-12-11 by a UI review of the N64 Missions pages;
   _(the maintainer, 2026-12-12: "not tracked" under the count, like chapters, not beside it)_
 - **MISSIONS-18** A mission's detail line runs the whole width of its row, under the title and
   the status, not squeezed beside them. Found 2026-12-11 by a UI review: F-Zero X's cups wrapped
@@ -246,7 +249,8 @@
   right, who or what the step is about (MISSIONS-44); with nobody to show, a gold ring marks the
   spot; a step with no pin but a known place gets that place's whole map, no ring. A dark fade
   under the words keeps them readable. On a phone the picture is on top and
-  the words under it. _(the maintainer, 2026-12-26, #731: Missions is "a bit of a slab of text";
+  the words under it. However long the directions, "Next" keeps the space above it that the last
+  line has below: the card grows. _(the maintainer, 2026-12-26, #731: Missions is "a bit of a slab of text";
   sketched and approved: "looks good, I'm happy with that")_
 - **MISSIONS-43** A walkthrough step may carry `shows`: one or two of `{ actor: '<actor id>' }`,
   `{ item: '<item id>' }` or `{ icon: '<icon id>' }`, the pictures the pack already has (an
@@ -278,8 +282,10 @@
   cards and the trail: its tick says it. _(#731; changes MISSIONS-05)_
 - **MISSIONS-48** A finished chapter's closed row has one small picture, a rounded rectangle as
   on the cards, before its name,
-  its last step's. An open chapter, one not finished and one whose last step has no picture draw
-  none. _(#731)_
+  that of the last of its steps that shows who or what it is about (MISSIONS-43); with none that
+  does, its last step's place. A tally at a chapter's end shows nobody and hid the boss before it.
+  An open chapter, one not finished and one with neither picture draw none. _(#731; #733, a
+  first-time player's look, 2026-12-26)_
 - **MISSIONS-49** The line under the page's title (the place's name and "Day 1" or "Child") is
   gone from Missions. _(#731: the maintainer asked why it was there)_
 - **MISSIONS-50** With no map built for a step's place, or no picture to show, the step is drawn
@@ -293,3 +299,12 @@
   the entry's title, only for an entry with a time; an entry with no time, no `shows` or no built
   picture is drawn as before. What an entry may show before the player has met it is the pack's to
   leave out, as its names are (MISSIONS-32). _(#731; the lead, 2026-12-26)_
+- **MISSIONS-53** Tapping the next step in its chapter (its card, its stop on the trail, its row
+  in a list) opens nothing: the big Next card already has its directions and its Show on map, so
+  that card comes into view, outlined in the theme's colour as the step's own card is, and the
+  focus moves to it, by a tap or by the keys. So a step before Hint can't be read past Hint
+  either. _(#733, a first-time player's look, 2026-12-26)_
+- **MISSIONS-54** What a trail stop opens (the directions, "Needs", "On the map in ...") is
+  written in the page's ink where the trail is on pale paper, a shade stronger than a title's so it
+  is at 4.5:1 or better on every part of it (THEME-02), and starts under the step's name, clear of the trail's line. _(#733, a first-time player's
+  look, 2026-12-26: near-white on pale blue, the line through the words)_

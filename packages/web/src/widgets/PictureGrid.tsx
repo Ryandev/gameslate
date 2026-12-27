@@ -35,6 +35,9 @@ export interface PictureTile {
     badge?: ReactNode;
     /** more classes on the tile (the next step's outline) */
     className?: string;
+    /** a tap goes here in place of opening details: what they would say is already on the page
+     * (the walkthrough's next step, MISSIONS-53) */
+    goTo?: () => void;
 }
 
 function Tile({
@@ -58,7 +61,7 @@ function Tile({
             <button
                 type="button"
                 className="actor-tile-btn"
-                aria-expanded={isOpen}
+                aria-expanded={t.goTo ? undefined : isOpen}
                 aria-controls={isOpen ? `actor-details-${t.dom}` : undefined}
                 onClick={e => onTap(t, e.currentTarget)}
             >
@@ -125,6 +128,10 @@ export function PictureGrid<T extends PictureTile>({
         ...(grid.current?.querySelectorAll<HTMLElement>('.actor-tile-btn') ?? []),
     ];
     const tap = (tile: PictureTile, el: HTMLElement) => {
+        if (tile.goTo) {
+            tile.goTo();
+            return;
+        }
         remember(tile.dom, el);
         onOpen(openKey === tile.key ? null : tile.key);
     };

@@ -1380,3 +1380,8 @@ Nothing is read from a game or a plugin.
   _(#594, the maintainer on 2026-12-25: the build stayed slow after the game closed)_
 - **MAP-481** A gentle build whose game quits before its worker has started (the downloads are
   still being fetched) starts as an ordinary one: every builder thread, and no rests. _(#594)_
+- **MAP-488** The route bar at the Map's bottom ("Wayfind: ...", its distance and why the way is
+  shut) is never wider than the Map: a long reason goes under the name and wraps there, and the
+  bar's close button is always on the screen. Where one line fits it stays one line. _(#733, a
+  first-time player's look, 2026-12-26: "needs the room cleared of enemies" pushed the close
+  button off a 390 px phone)_
