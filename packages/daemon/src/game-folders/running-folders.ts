@@ -210,6 +210,26 @@ export class RunningFolders {
         guard(!problem, () => `${problem}`);
     }
 
+    /** Forgets every folder agreed or declined for a game, whichever plugin it was for (Remove
+     * permissions, SETTINGS-272). Throws while the record can't be read or written, so its caller
+     * changes nothing; nothing to forget is not an error. A key is `plugin/game`, split at the
+     * first slash (a plugin's id holds none). */
+    forgetGame(gameId: string): void {
+        const r = this.read();
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (r.kind === 'problem') throw new Error(r.reason);
+        const mine = (key: string) => key.slice(key.indexOf('/') + 1) === gameId;
+        const without = (record: Record<string, string[]>) =>
+            Object.fromEntries(Object.entries(record).filter(([key]) => !mine(key)));
+        const had = [...Object.keys(r.file.agreed), ...Object.keys(r.file.declined)].some(mine);
+        if (!had) return;
+        const problem = this.save({
+            agreed: without(r.file.agreed),
+            declined: without(r.file.declined),
+        });
+        guard(!problem, () => `${problem}`);
+    }
+
     /** A game's process was matched: looks where it runs from (GAMEDIR-01, 02) and keeps what it
      * finds in memory, in place of what an earlier run found. Nothing is listed or read here. */
     seen(game: Game, pid: number): void {

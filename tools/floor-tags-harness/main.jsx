@@ -24,8 +24,10 @@ const link = (x, z, toLayer, over = {}) => ({
     ...over,
 });
 const holes = [150, 165, 180, 195, 210].map(x => link(x, 220, 'f1', { kind: 'drop' }));
+/* 1F: two ways near the map's top edge, under the floor buttons and beside them (MAP-542) */
+const TOP_EDGE = [link(14, 14, 'f2'), link(150, 48, 'f3')];
 const GRAPHS = {
-    f1: { schemaVersion: 1, areas: [square(0)], links: [link(300, 150, 'f2')] },
+    f1: { schemaVersion: 1, areas: [square(0)], links: [link(300, 150, 'f2'), ...TOP_EDGE] },
     f2: {
         schemaVersion: 1,
         areas: [square(10)],

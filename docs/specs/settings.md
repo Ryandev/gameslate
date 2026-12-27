@@ -1181,6 +1181,336 @@ no sub-pages" (`docs/game-skins.md`).
   the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
   _(#741 item 3)_
 
+## Permissions: one status, one switch set, one write function (#546 part 4, daemon half)
+
+Decided by the lead session on 2026-12-27, against the approved mock-up (`design/settings`,
+`4-permissions.png`). These decisions bind; the numbers are the lead's answers to the field list.
+The web page is a later step: this section is the daemon's half, the status every screen will use
+and the one way a permission changes. (SETTINGS-250 to SETTINGS-290 are reserved for it; checked
+free on every remote branch on 2026-12-27.)
+
+- **1** A game's switches are per game: "Let GameSlate read this game" (the main one), "Follow the
+  game live", and one per folder offered. No separate maps switch: with every folder off, maps are
+  paused. The store becomes per game. Moving today's settings over may only keep or reduce what
+  is read, with a test per old state.
+- **2** Level `paired` for all of it, as today. Raising it is the maintainer's to decide
+  (`pairing.md` leaves it open), not this page's.
+- **3** A switch never records an Allow. On an unanswered game, or one answered Never, turning
+  the main switch on means "Asks first"; the real question comes at the next start.
+- **4** `paired`, computed by one function in the daemon that every screen uses. What `anyone`
+  sees stays exactly what it is today.
+- **5 and 6** Remove permissions: afterwards the game is "Asks first", whatever it was. Its Allow,
+  its Never, its block and its live switch all go. Folder blocks stay (a folder can serve
+  several games). Maps, notes, pins and progress stay.
+- **7** Damaged file: a banner, the games shown as Blocked, the switches not usable. No fifth word.
+- **8** A damaged `plugins.json` reading as off is its own small change (another session); this
+  work does not touch that file's reader.
+- **9** No plugin-wide loss: Remove for one game does not touch its siblings. The plugin's grant is
+  kept; this game is marked as needing its files agreed again; the next build for it asks.
+
+### The keys: every permission store, today and as it becomes
+
+The word "permission" spans five stores with three different keys. Read this before touching one.
+
+| Store (file in the config folder) | Key | Holds | Written by | Fails as | Target |
+|---|---|---|---|---|---|
+| `reading-blocks.json` `games` | game id | games blocked from reading | the daemon (`ReadingBlocks.setGame`) | damaged or unreadable: every game blocked, no change possible; absent: none | **moves to `permissions.json`** (the main switch). The old list is read by the migration only, and by nothing once `permissions.json` exists |
+| `reading-blocks.json` `folders` | the folder as the cog names it (`~/…`), shared by every game that uses it | folders map builds may not use | the daemon | as above | **stays**: it is the per-folder switch of every game offering that folder, so one switch can serve several games and the page says so |
+| `reading-consents.json` | plugin + game + build ids | Allow or Never, with the builds it covers | the first-time prompt, Forget answer, plugin removal | damaged: nothing is read at all, an answer held in memory included (SETTINGS-290); absent: nothing answered | **stays** (an answer is not a switch: SETTINGS-258). Remove permissions clears a game's entries through the form that throws on a damaged file |
+| `plugins.json` `off` | plugin id | "live" and "assets" off for a whole plugin | `PluginSettings` | absent or damaged: everything on (another session changes the damaged case) | **moves** to per game: live to the game's "Follow the game live"; assets to its folders (SETTINGS-267, 268). Read by the migration only; the old routes write the per-game store |
+| `plugin-files.json` | plugin id | the files the player let the plugin read (FILES-07) | `FileGrants` | damaged: every build stops | **stays**, plugin-wide, never reduced for one game (SETTINGS-276) |
+| `game-folders.json` | plugin + game | folders agreed or declined for a game | the found-folder routes | damaged: nothing offered | **stays**; Remove permissions forgets this game's own entries |
+| `permissions.json` (new) | game id | per game `read` (main), `live`, `filesAgain`; and `held`: plugin-wide off switches whose plugin is not loaded yet | the one write function only | damaged or unreadable: every game Blocked, switches unusable | the per-game store |
+| memory only | game id | Not now, the question's id, update pauses, Reading now | the consent desk, the readers | lost at restart; asks again | unchanged |
+| compiled in (`NEVER_READ`) | program | programs never read | nobody | n/a | unchanged |
+
+### Security design (`.claude/rules/security-design.md`)
+
+Nothing here leaves the PC: no report, link, export, AI prompt or log line carries a permission.
+A permission decides what GameSlate reads, so each field and consent is listed.
+
+| Field | Who controls it | Who receives it |
+|---|---|---|
+| A game's main, live and folder switches (`permissions.json`, `reading-blocks.json` `folders`) | the player, from a paired screen or the PC, by the id of a game a loaded plugin offers; a plugin never, and no request names a path | the daemon, each reader (given only the sources not refused), each map build |
+| The status of a game, its switches and why (computed) | the daemon, from the files above | a paired screen only (`GET /api/permissions`); ids and the plugin's own titles as text, never a path, program name, process id or build id |
+| `filesAgain` | the daemon, set by Remove permissions | the next build for that game, which asks |
+| Remove permissions | the player, a paired screen or the PC | clears the game's answers, block, live switch and agreed folders; one log line (game id and what was cleared) |
+| The reading record, the exact files, Never read | as today (SETTINGS-71, 72, 104) | as today: `GET /api/plugins` (`anyone`), unchanged and gaining no field |
+
+Assumptions applied. A plugin is hostile: its titles are shown as text; it cannot call a route, and
+it cannot make the daemon store text it chose (a switch is for a game id a loaded plugin offers, a
+folder one the cog offers, nothing else is stored, at most 500 games). A stolen paired phone can
+already answer a prompt and unblock a game; a switch on its own gives it no more (SETTINGS-258: a
+switch never records an Allow, so nothing is read until a prompt the player sees is answered). The
+level is `paired`, as decided (answer 2).
+
+### Status: one function (`permissionStatus`)
+
+A game's status is one of four words, from one pure function the daemon owns; no screen works it
+out again. Its inputs: the game's main, live and folder switches, the answers kept for it (none,
+Allow, Never, or both across builds), a pause, and whether a file it depends on is damaged.
+
+| Status | When |
+|---|---|
+| Blocked | a file is damaged; or the main switch is off; or the answer is Never; or nothing is on (live off and every folder off) |
+| Asks first | the main switch is on, no Allow is held, an update's pause waits, and something is on that could read once the player says yes |
+| Allowed | main on, an Allow covers the game, live on, and every folder offered on |
+| Partly allowed | main on and an Allow held, but live is off, or a folder is off, or the Allow covers only some builds |
+
+Rows of the field list's matrix: no block, Allow, live off (row 3) is Partly allowed, or Blocked when
+no folder is on; block, Allow, live on (row 7) is Blocked; block, anything, live off (row 9) is
+Blocked. "Allowed" is never the word while the live switch is off or a block stands.
+
+### Criteria
+
+Plain lines are not yet held by a test; each becomes bold in the commit that adds its test.
+
+- SETTINGS-250 A game has three kinds of switch, and only these: "Let GameSlate read this game"
+  (the main), "Follow the game live", and one for each folder the game's maps may be built from.
+  There is no maps switch: with every folder off, maps are paused.
+- SETTINGS-251 The main switch off is Blocked: no reader is given the game, no state is taken, no
+  map is built. Every switch off is Blocked too, however the last one was turned off.
+- **SETTINGS-252** One pure function (`permissionStatus`) computes a game's status and what each of its
+  switches shows and can do, from the stores; every screen asks it, none repeats its rules.
+- **SETTINGS-253** "Allowed" is never the status while the live switch is off, a block stands, or any
+  folder offered is off; those are Partly allowed, or Blocked when nothing is on.
+- **SETTINGS-254** The first tests of the function are rows 3, 7 and 9 of the matrix: Allow with live
+  off is not Allowed; a block with an Allow is Blocked; a block with live off is Blocked.
+- **SETTINGS-255** Partly allowed: main on and an Allow held, with live off, or a folder off, or an
+  Allow that covers only some of the game's builds.
+- **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
+  that could read once the player says yes. A game answered Never reads nothing and is Blocked.
+- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
+  `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
+  The status is only on a `paired` route.
+- **SETTINGS-258** A switch never records an Allow. Nothing a switch does writes to the answers kept,
+  except the removals SETTINGS-259 and SETTINGS-272 name.
+- **SETTINGS-259** Turning the main switch on for a game answered Never forgets that Never and no more:
+  the game is Asks first and the first-time question comes at its next start. A game with no
+  answer is Asks first, the question comes at the next start. A game with an Allow is Allowed again.
+- **SETTINGS-260** Every change of a permission goes through one write function: it writes, reads the
+  file back, and only when the read-back is what was asked refreshes the consent desk and pushes
+  the sources to the readers (`onLiveSources`).
+- **SETTINGS-261** A write that did not hold (the disk refused, the read-back differs) returns its
+  reason, refreshes nothing and pushes nothing, so no screen is told something that isn't so.
+- **SETTINGS-262** A folder's block or allow goes through the same function, with the same refresh
+  and push after a write that held.
+- **SETTINGS-263** The write function refuses, changing nothing and saying why, when a file it must
+  read is damaged or unreadable (the form that throws, never one that changes memory only).
+- **SETTINGS-264** The per-game store is `permissions.json`, keyed by game id, at most 500 games, each
+  `read`, `live` (both default on) and `filesAgain` (default off); a game with no record has the
+  defaults. Written whole, by a temporary file and a rename, only by the write function.
+- **SETTINGS-265** While `permissions.json`, `reading-blocks.json` or `reading-consents.json` is
+  damaged or can't be read: every game's status is Blocked, every switch reads as unusable, no
+  switch and no Remove can be used, and the status says why in fixed words for the banner (the
+  path and the parser's text go to the log only). An absent file is the first run, not damage.
+- **SETTINGS-266** The migration only keeps or reduces what is read; it is idempotent (a second run
+  changes nothing), never deletes, edits or renames an old file (only the write function adds reductions
+  to them, SETTINGS-295), and runs from the old files until
+  `permissions.json` has been written; the old files stay readable.
+- **SETTINGS-267** Migration of a plugin's "Read the live game" off: each game of that plugin has its
+  live switch off; on or absent: each has it on.
+- **SETTINGS-268** Migration of a plugin's maps switch off: each of its games has every folder the cog
+  offers it blocked; on or absent: no folder is blocked by it.
+- **SETTINGS-269** Migration of a game on the old block list: its main switch is off; a game not on it:
+  on. A blocked game no plugin offers now stays blocked, so a plugin added later finds it so.
+- **SETTINGS-270** A plugin's old switch off whose plugin isn't loaded at the time is kept as held, and
+  applied to each of its games as soon as it loads; until then its games' live reading and map
+  builds stay off.
+- **SETTINGS-271** An old file that is damaged when the migration would read it is not migrated: the
+  games are Blocked (SETTINGS-265) until it is fixed; nothing is guessed from it.
+- **SETTINGS-272** Remove permissions for a game: afterwards its status is Asks first, from any state.
+  It forgets the game's Allow, Never, block, live switch (back to on), the folders agreed for it,
+  and a pending Not now or pause.
+- **SETTINGS-273** Remove permissions keeps folder blocks, the game's maps, the player's notes, pins and
+  progress, and the plugin's file grant. The pop-up says so (the page's).
+- **SETTINGS-274** Pressing Remove permissions again, or on a game with nothing to forget, is not an
+  error.
+- **SETTINGS-275** Remove permissions on a damaged file refuses loudly, changes nothing and says why:
+  it never answers done while the file still holds the Allow.
+- **SETTINGS-276** Remove for one game touches none of its sibling games and none of the plugin's
+  grant; it marks the game as needing its files agreed again, and the next build for that game
+  asks the files question (REVIEW_FIRST) until the player answers it.
+- **SETTINGS-277** A game that Asks first has nothing built for it by itself (no launch build, no
+  build as you play); the player's own press on Build still works, with its files question.
+- **SETTINGS-278** The routes the page needs are all `paired` and in the route-levels table. Each takes
+  the id of a game a loaded plugin offers, never a path or a plugin id; an unknown game id answers
+  404 and nothing is written.
+- **SETTINGS-279** Every body is read once with zod at the boundary; a body that fails answers 400, a
+  game id past 200 characters is refused, and a folder not offered to the game is refused.
+- **SETTINGS-280** A change logs one line to the PC's journal: the game id and the switch or
+  "removed", and nothing else (no path, no program, no plugin text).
+- **SETTINGS-281** The old routes `feature`, `block-game` and `block-folder` go through the same
+  write function and keep their levels; `consent-forget` stays as it is, since an answer is not a
+  switch (SETTINGS-258). They go when no page that calls them can still be open (open question 4).
+  A build started by the PC itself needs a status that reads (SETTINGS-277); with no consent desk
+  nothing is built by itself unless a test control says so (SETTINGS-288).
+- SETTINGS-282 Reading now, the exact files and folders, and Never read are untouched by this
+  work and stay as `GET /api/plugins` gives them; the prompt's path appears in no payload of the
+  new routes.
+- **SETTINGS-283** The status payload carries ids, the game's and plugin's own titles as text, statuses
+  and switch states; no path, program name, process id, build id or answer's builds.
+
+### Review round: what the first review found, and the lead's answers (2026-12-27)
+
+- **SETTINGS-284** Remove permissions does all of its steps or none: it copies the three files it
+  touches first (the answers, the agreed folders, the store), and a step that fails puts them all
+  back. A step that fails (the answers file, the record of agreed folders, the store's write, a read-back that
+  differs) leaves every file as it was and refreshes and pushes nothing (SETTINGS-261). Tested
+  for each failing step. What the desk shows of the answers forgotten (the "you chose Never" line,
+  a Not now) is withdrawn only once the change has held, never before: a Remove that failed leaves
+  the question where it was. An exception in the middle of a change rolls back the same way before it
+  goes on, and the rollback tries every file, writes only those whose bytes differ, and names (by
+  file name, no path) any it could not put back.
+- **SETTINGS-285** Every way of changing a permission (main switch, live, one folder, a folder by name,
+  the old plugin-wide live and maps switches, Remove) first asks the same question: can every file
+  a switch depends on be used (`permissions.json`, `reading-blocks.json`, `reading-consents.json`,
+  the record of agreed folders)? If not it returns the reason and writes nothing (SETTINGS-265).
+  Tested for each entry point with a damaged answers file and with a damaged `permissions.json`.
+- **SETTINGS-286** The move of a plugin's old maps switch off only keeps or reduces what is built.
+  Its hold on the plugin's maps stands (no map is built for it) and every pass blocks each folder
+  its games offer that isn't blocked yet, so a folder offered later is blocked at the next pass
+  and no map is built that the old switch refused. The hold ends only when the player switches a
+  folder on for one of the plugin's games: that choice ends it, and every other folder its games
+  offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
+  Switching a folder on, by the page or by the old `block-folder` route, ends the hold of every
+  plugin whose games offer that folder, not only the game's own, and blocks each such plugin's other
+  folders; the folder is then still on at the next pass.
+- **SETTINGS-287** An old plugin-wide route touches only what the same old switch could have
+  changed: maps on unblocks only folders no other plugin's game offers (and maps off also stands
+  as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,
+  which is the state the old off leaves, and is refused when the player set some games by
+  themselves (a mixed state), so a game the player turned off by itself stays off.
+- **SETTINGS-288** A daemon that has no consent desk is not allowed to build anything by itself: a
+  missing desk is a refusal, not a yes (fail closed). A bare test control opts out through an
+  explicit test-only option, never by leaving the desk out.
+- **SETTINGS-289** Every write path is tested for a store that reads back as not what was asked
+  (`setRead`, `setLive`, `setFolder`, `setFolderNamed`, `setPluginLive`, `setPluginMaps`, `remove`):
+  each returns "not kept" and tells nobody. The answers are read back too: a Remove whose answers
+  are still listed, or a main switch turned on with a Never still listed, is not kept. The route's 500 logs a fixed line, never the error's
+  own text (it can hold a path).
+- **SETTINGS-290** With `reading-consents.json` damaged or unreadable, no game is read at all: the
+  desk's decision is Blocked for every game, answers given only in memory included, and a launch
+  wrapper already running is refused at its next message and its next poll, within a second. When
+  the file can be used again what it says holds; an answer that was given only in memory is gone
+  and the game asks again.
+- **SETTINGS-291** A folder switch belongs to every game that offers the folder. The payload says which
+  (`sharedWith`: the ids and titles of the other games), so the page names them on the switch
+  before it is pressed.
+- **SETTINGS-292** Answering the files question for a game after Remove clears the "agree again"
+  mark of that game only: `POST /api/plugins/files` takes the game's id beside the plugin's, and a
+  game that plugin doesn't offer is refused. An answer with no game clears no game's mark. A
+  sibling marked by its own Remove asks at its own next build. The question is worded for the
+  game it is asked for ("Review the files this plugin reads for <title> again"), the title as
+  text. For the web step (#546 finding 22): the page of today (`usePlugins.ts`) sends no game id
+  with its files answer, so it clears no game's mark and a game that Remove marked asks again at
+  every build. The new page must send the id of the game the question was asked for, and its
+  test must show the mark gone for that game and kept for its sibling.
+- **SETTINGS-293** The old routes (`feature`, `block-game`, `block-folder`) go one release after the
+  Permissions page ships, and go through the one write function until then. (Held for the second
+  half: the old routes' test. The first half is the lead's decision, to be done by a ticket when
+  the page ships.)
+- **SETTINGS-294** Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by
+  a test over a game with both.
+- **SETTINGS-295** A player who goes back to an older GameSlate (the updater keeps one) is not given a
+  permission back that a newer one took away: nothing blocked, removed or switched off since the
+  move is read as allowed by the older version. Held by the choice recorded under "Going back to an
+  older version" below, and its test.
+
+### Round 1 of the review of the daemon half (the lead, 2026-12-27; ids 296 to 309 and 329 to 340)
+
+What the page says is what the daemon does: a question the page answers is asked once, in one
+place, and every reader and builder is given that one answer.
+
+- **SETTINGS-296** Whether a game is Blocked is asked in one place and given to everyone who reads
+  or builds. A live reader (the daemon's ingest of any source, the launch wrapper's gate at its
+  start and at each poll, `bridge:reading`) is refused while the game's main switch is off, its
+  live switch is off, its plugin's old live switch is held off, or any file it depends on can't be
+  used. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
+  the game's status is Blocked, whoever pressed it; a game that Asks first is still built on the
+  player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
+  itself, so a damaged one stops it too (SETTINGS-290).
+
+- **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
+  folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back
+  compare real paths, as a build does, so the page never says on where the build is refused;
+  switching a folder on clears every name it is blocked by.
+
+- **SETTINGS-298** A plugin's old "Read the live game" switch off stands as a hold, as its maps
+  switch does (SETTINGS-286): each loaded game of the plugin has its live switch written off, and
+  a game a later version adds is off too, so no game is on while the old page says Off. The hold
+  ends when the player switches one of its games on (every other game of the plugin stays off) or the
+  old route turns the plugin on; after the first, the old page shows a mixed state and refuses to
+  turn the plugin on as a whole (SETTINGS-287). The old plugin-wide off also stands as a hold.
+- **SETTINGS-303** The store's text is checked against its own schema before it replaces the file,
+  so a write that would not read back is refused with the store as it was, never renamed in and left
+  damaged across restarts. A key of the old `plugins.json` that is no plugin id (a hand-made one) is
+  left out of the migration and of what an older GameSlate's change brings in, and the journal says
+  once how many were left out, without their text.
+- **SETTINGS-353** Agreeing a plugin's files again goes through the same commit as every other
+  change: the games it covers are all written or none (a failure puts back what was written), the
+  readers are told once, and the journal holds one line naming the games.
+- **SETTINGS-352** Only the daemon moves the old plugin-wide switches to each game and writes the
+  store at start: the launch wrapper's control and a command's (`extract-assets`) read the store
+  and write none of it, so two processes never write it at once.
+- **SETTINGS-351** A damaged record of agreed folders (`game-folders.json`) is a damaged file like
+  the others (SETTINGS-263): the page names it, every game reads Blocked, and no switch is shown
+  as usable, since every change is refused while it lasts.
+- **SETTINGS-299** The journal holds one line per change that held (SETTINGS-280), whichever route
+  made it: Remove writes one line, not one for the answers and one for the rest; a change that was
+  rolled back writes none; and a change through an old route names the game ids it moved (the
+  plugin-wide switches, each game of the plugin; a folder by name, the games whose maps may be built
+  from it), never the plugin's id or a folder's path.
+
+### Going back to an older version (SETTINGS-295)
+
+The updater keeps the build before (`update\previous`) and puts a build that didn't start back
+(`docs/specs/updates.md`, UPDATES-16, 21), so an older GameSlate can start on this config folder.
+It reads the old files, never `permissions.json`. Chosen, the smaller sound option: the write
+function mirrors the reductions the old files can say into them, and only adds, never widens:
+
+- a game's main switch turned off adds the game to `reading-blocks.json` `games`;
+- a game's live switch turned off, or the old plugin-wide live switch turned off, adds `live` to
+  its plugin's `off` in `plugins.json` (the older version has no per-game live switch, so it
+  follows no game of that plugin live: more reduced there, never less); the old plugin-wide maps
+  switch turned off adds `assets`;
+- folder blocks already live in the old file, and Remove only forgets answers in the shared
+  answers file, so an older version sees both as they are.
+
+**Coming back.** The old files are not read by anything once `permissions.json` exists, which would
+lose what the player blocked or switched off while the older version ran. So `permissions.json`
+keeps, under `legacy`, what the old files held at our last write (the first write takes them as
+they are, and every change of the write function takes them again once its mirror is written). At
+each start, before anything else is moved, a game the old block list holds that the record did not
+is turned off, and a plugin switch the old `plugins.json` holds off that the record did not is held
+as the old switches are (SETTINGS-267, 268, 270); then the old files become the record. Only
+reductions made since are applied, never a plain union: a game the player unblocked since, which the
+mirror still holds, is not blocked again. Old files that are damaged, or a store with no record,
+move nothing.
+
+A `plugins.json` that is damaged is left exactly as it is, and the change still holds: an older
+version reads it as everything off (SETTINGS-177), already as reduced as it can be, and writing one
+entry over it would turn every other plugin on there. Only a file that is absent is written, with the
+one entry.
+
+Turning something back on never removes a mirrored entry: an older version stays at least as
+reduced as it was. The mirror is written once the store file exists and has been written for this
+change, and before the read-back is judged; if it can't be written, or the read-back differs,
+every file is put back as it was and the change is refused (SETTINGS-261, 284). The migration
+itself still never edits an old file (SETTINGS-266): only the write function adds to them, and
+only after `permissions.json` exists, so the migration never reads its own mirror.
+
+### Open questions (the lead's), now answered
+
+1. **A damaged answers file.** Answered (2026-12-27): the page says Blocked, so nothing is read,
+   an answer in memory included (SETTINGS-290).
+2. **Folder switches are shared.** Answered: a switch belongs to every game that offers the folder,
+   and the page names the others before it is pressed (SETTINGS-291).
+3. **Files question after Remove.** Answered: it clears the mark of that game only (SETTINGS-292).
+4. **When the old routes go.** Answered: one release after the page ships (SETTINGS-293).
+5. **A Never with some builds Allowed.** Answered: turning the main switch on forgets only the
+   Nevers; the Allows stay (SETTINGS-294).
+
 ## The number on the cog (#546, the home page's last piece)
 
 The list's header card, "Needs you", its dots, the grouped rows and their values are

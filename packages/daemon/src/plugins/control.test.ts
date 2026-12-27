@@ -6,6 +6,7 @@ import {
     GRANTS_UNWRITABLE,
     PLUGIN_CHANGED,
     REVIEW_FIRST,
+    reviewAgain,
 } from './file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,7 +43,7 @@ import {
     offeredInputs,
     readableInputs,
 } from '../game-folders/input-folders.js';
-import { PluginSettings, SWITCHES_UNUSABLE } from './settings.js';
+import { SWITCHES_UNUSABLE } from './settings.js';
 import { ASSET_CODE, grantsFor, loaded, PIN_CATEGORIES } from '../testing/plugin-control.js';
 import { routeServer } from '../testing/route-server.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
@@ -105,7 +106,6 @@ function control(
             };
         },
         downloads: noDownloads,
-        settings: new PluginSettings(configDir),
         blocks: new ReadingBlocks(configDir, () => {}),
         reading: opts.reading ?? (() => ({ records: [], activeGame: null })),
         coreVersion: '2.0.0',
@@ -320,6 +320,16 @@ describe('PluginControl', () => {
         expect(fs.readFileSync(path.join(home, '.config', 'plugins.json'), 'utf8')).toBe('{nope');
     });
 
+    it('SETTINGS-177, 266: once the store exists a damaged plugins.json is moot: no banner, and the store decides', () => {
+        expect(control().setFeature('demo', 'live', false)).toBeNull();
+        fs.writeFileSync(path.join(home, '.config', 'plugins.json'), '{nope');
+        const c = control();
+        expect(c.listing().switchesProblem).toBeNull();
+        expect(c.list()[0]?.features.live.on).toBe(false);
+        expect(c.setFeature('demo', 'live', true)).toBeNull();
+        expect(c.list()[0]?.features.live.on).toBe(true);
+    });
+
     it("SETTINGS-73: blocking a game drops its memory source for every reader, and only that game's", () => {
         const seen: PinnedSource[][] = [];
         const c = control({ onLiveSources: s => seen.push(s) });
@@ -334,6 +344,36 @@ describe('PluginControl', () => {
         expect(c.setGameBlocked('g', false)).toBeNull();
         expect(seen.at(-1)?.map(s => s.gameId)).toEqual(['g']);
         expect(control().list()[0]?.games[0]?.blocked).toBe(false);
+    });
+
+    it("SETTINGS-267: a game's live switch takes only its source out, and the old plugin switch writes each game's", () => {
+        const seen: PinnedSource[][] = [];
+        const c = control({ onLiveSources: s => seen.push(s) });
+        expect(c.permissions.setLive('g', false)).toBeNull();
+        expect(seen.at(-1)).toEqual([]);
+        /* the plugin's old switch reads off while every game of it is, and a restart keeps it */
+        expect(control().list()[0]?.features.live.on).toBe(false);
+        expect(control().liveSources()).toEqual([]);
+        expect(c.setFeature('demo', 'live', true)).toBeNull();
+        expect(seen.at(-1)?.map(s => s.gameId)).toEqual(['g']);
+        expect(control().list()[0]?.features.live.on).toBe(true);
+    });
+
+    it('SETTINGS-270: a plugin switched off in the old file reads nothing from the start, as each game', () => {
+        fs.mkdirSync(path.join(home, '.config'), { recursive: true });
+        fs.writeFileSync(
+            path.join(home, '.config', 'plugins.json'),
+            JSON.stringify({ off: { demo: ['live'] } }),
+        );
+        const c = control();
+        expect(c.liveSources()).toEqual([]);
+        expect(c.list()[0]?.features.live.on).toBe(false);
+        const store = JSON.parse(
+            fs.readFileSync(path.join(home, '.config', 'permissions.json'), 'utf8'),
+        );
+        expect(store.games.g).toEqual({ read: true, live: false, filesAgain: false });
+        /* the hold stays, so a game a later version adds is off too (SETTINGS-298) */
+        expect(store.held).toEqual({ demo: ['live'] });
     });
 
     it('SETTINGS-77: blocking a game no plugin offers is refused', () => {
@@ -401,10 +441,15 @@ describe('PluginControl', () => {
         const c = control();
         c.setGameBlocked('g', true);
         c.setFolderBlocked('~/Games/g', true);
-        const config = path.join(home, '.config', 'reading-blocks.json');
+        /* a hand edit: a game blocked that no plugin offers, and a folder (games are per game now) */
+        const off = { read: false, live: true, filesAgain: false };
         fs.writeFileSync(
-            config,
-            JSON.stringify({ games: ['g', 'gone'], folders: ['~/Games/g', '~/Games/gone'] }),
+            path.join(home, '.config', 'permissions.json'),
+            JSON.stringify({ version: 1, games: { g: off, gone: off }, held: {} }),
+        );
+        fs.writeFileSync(
+            path.join(home, '.config', 'reading-blocks.json'),
+            JSON.stringify({ games: [], folders: ['~/Games/g', '~/Games/gone'] }),
         );
         const view = routeBlocks(c);
         expect(view).toEqual({ problem: null, games: ['gone'], folders: ['~/Games/gone'] });
@@ -495,7 +540,8 @@ describe('PluginControl', () => {
         expect(c.startJob('g', '~/roms/missing')).toMatch(/not offered/);
         expect(c.startJob('other', '~/Games/g')).toMatch(/nothing extracts/);
         c.setFeature('demo', 'assets', false);
-        expect(c.startJob('g', '~/Games/g')).toMatch(/switched off/);
+        /* the old switch off also stands as a hold, so the refusal is the hold's (SETTINGS-286, 287) */
+        expect(c.startJob('g', '~/Games/g')).toMatch(/map building is switched off/);
     });
 
     it('SETTINGS-43: re-checks the folder as a job starts: one now linked to ~/.ssh is refused', () => {
@@ -637,6 +683,18 @@ describe('PluginControl: the files a plugin reads', () => {
         fs.writeFileSync(path.join(home, 'local-assets', 'g', 'manifest.json'), '{}');
         const second = await finishedJob(control());
         expect(second?.earlierMaps).toBe(true);
+    });
+
+    it('SETTINGS-276: after Remove permissions the next build asks for the files again, until they are agreed', () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const c = control();
+        expect(c.permissions.remove('g')).toBeNull();
+        /* the question is worded for the game, and answered for that game only (SETTINGS-292) */
+        expect(c.startJob('g', '~/Games/g')).toBe(reviewAgain('Game'));
+        expect(c.acceptFiles('demo', GRANTS)).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBe(reviewAgain('Game'));
+        expect(c.acceptFiles('demo', GRANTS, 'g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
     });
 
     it('FILES-09: a grant left out of the yes still holds the build', () => {
@@ -1048,7 +1106,6 @@ describe('PluginControl jobs', () => {
             loaded: loaded(),
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1084,7 +1141,6 @@ describe('PluginControl jobs', () => {
             loaded: loaded(),
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1135,7 +1191,6 @@ describe('PluginControl jobs', () => {
             loaded: loaded(),
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1286,7 +1341,9 @@ describe('PluginControl pin categories', () => {
         };
         const c = control({ result, log: line => lines.push(line) });
         expect(await finishedJob(c)).toMatchObject({ state: 'done' });
-        expect(lines).toEqual(['pin category: g: 1 pin in category "x"']);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([
+            'pin category: g: 1 pin in category "x"',
+        ]);
     });
 });
 
@@ -1309,7 +1366,6 @@ describe('PluginControl jobs with downloads', () => {
                     return fileFor(d);
                 },
             },
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',

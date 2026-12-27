@@ -52,19 +52,25 @@ function UseNeeds({ use, needName }: { use: PadUse; needName: BoxProps['needName
     );
 }
 
+const shownButtons = (pad: PadId, buttons: readonly string[], byButton: BoxProps['byButton']) =>
+    PADS[pad].buttons.filter(b => buttons.includes(b.id) && (byButton.get(b.id)?.length ?? 0) > 0);
+
+/** What the box is called, and what a screen reader is told when it opens (PADREF-94). */
+export const boxLabel = (pad: PadId, buttons: readonly string[], byButton: BoxProps['byButton']) =>
+    `${shownButtons(pad, buttons, byButton)
+        .map(b => b.name)
+        .join(', ')}: what it does`;
+
 export const PadUseBox = forwardRef<HTMLElement, BoxProps>(function PadUseBox(
     { pad, buttons, byButton, needName },
     ref,
 ) {
-    const shown = PADS[pad].buttons.filter(
-        b => buttons.includes(b.id) && (byButton.get(b.id)?.length ?? 0) > 0,
-    );
+    const shown = shownButtons(pad, buttons, byButton);
     return (
         <section
             ref={ref}
             className="pad-box"
-            aria-label={`${shown.map(b => b.name).join(', ')}: what it does`}
-            aria-live="polite"
+            aria-label={boxLabel(pad, buttons, byButton)}
             tabIndex={-1}
         >
             {shown.map(b => {

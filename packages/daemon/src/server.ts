@@ -154,7 +154,10 @@ export class GameSlateDaemon {
     private readonly blocks: Pick<ReadingBlocks, 'gameRefused'>;
     /** the first-time read prompt: nothing a wrapper sends is taken until it says so (SETTINGS-107) */
     readonly consent: ConsentDesk;
-    private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
+    /* the plugin control's question once it is wired in: main switch, live switch, held switch and
+     * every damaged file (SETTINGS-296); before it, the block file alone */
+    private gameBlocked = (gameId: string) =>
+        this.pluginControl?.liveRefused(gameId) ?? this.blocks.gameRefused(gameId);
 
     setPluginControl(control: PluginControl): void {
         this.pluginControl = answeringAt(this.consent, control);

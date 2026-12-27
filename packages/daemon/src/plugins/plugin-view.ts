@@ -10,13 +10,11 @@ import type { PluginInstaller } from '../install/installer.js';
 import { hasNotices } from './notices.js';
 import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
-import type { PluginSettings } from './settings.js';
 import { folderIsBlocked, type BlocksNow } from '../attach/reading-blocks.js';
 
 /** What `pluginViewOf` reads from the control. */
 export interface PluginViewContext {
     loaded: LoadedPlugins;
-    settings: PluginSettings;
     blocks: BlocksNow;
     coreVersion: string;
     install?: { installer: PluginInstaller };
@@ -49,12 +47,27 @@ export function pluginViewOf(
     pc: PcGameFolders,
     paired: boolean,
 ): PluginView {
-    const { loaded, settings, blocks } = ctx;
+    const { loaded, blocks } = ctx;
     const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
     const folderBlocked = (f: string) =>
         blocks.kind === 'problem' ||
         folderIsBlocked(blocks.folders, f, name => resolvedFolder(name, pc));
     const ids = new Set(manifest.games.map(g => g.id));
+    /* the old plugin-wide switches, as the per-game ones make them: live is on while every game is
+     * followed live, maps while some folder is on (or none is offered) (SETTINGS-267, 268) */
+    const offeredFolders = manifest.games.flatMap(g =>
+        loaded.assets.has(g.id)
+            ? gameFolderChoices(g, pc, { pluginId: manifest.id, paired }).sources.map(s => s.folder)
+            : [],
+    );
+    const liveOn =
+        blocks.kind === 'ok' &&
+        !blocks.heldLive.has(manifest.id) &&
+        manifest.games.every(g => !blocks.liveOff.has(g.id));
+    const mapsOn =
+        blocks.kind === 'ok' &&
+        !blocks.heldAssets.has(manifest.id) &&
+        (offeredFolders.length === 0 || offeredFolders.some(f => !folderBlocked(f)));
     return {
         id: manifest.id,
         name: manifest.name,
@@ -69,11 +82,11 @@ export function pluginViewOf(
         features: {
             live: {
                 available: loaded.sources.some(s => ids.has(s.gameId)),
-                on: settings.isOn(manifest.id, 'live'),
+                on: liveOn,
             },
             assets: {
                 available: manifest.games.some(g => loaded.assets.has(g.id)),
-                on: settings.isOn(manifest.id, 'assets'),
+                on: mapsOn,
             },
         },
         files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, paired),
