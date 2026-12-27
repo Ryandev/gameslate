@@ -842,6 +842,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   without ever reporting it). The card stays open. It follows the enemies the Map draws (MAP-151):
   one the level holds back has no bar there. A name held back as "?" has its bar and no numbers or
   amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
+- **MAP-306** Live enemies are drawn in three tiers, later over earlier: those whose bar is full or
+  that have none, then those that are hurt (health left under the full amount), then bosses, by the
+  order they are drawn in and never by a class (MAP-302). A hurt enemy is never hidden by an
+  unhurt one beside it. _(#491)_
 - **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
   (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
 - **MAP-344** With "Health bars" on, in a game whose live enemies carry health (some enemy of
