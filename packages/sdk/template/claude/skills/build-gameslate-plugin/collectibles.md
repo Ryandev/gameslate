@@ -499,3 +499,10 @@ person who moves by the clock gets one entry a window, and the entry's words say
 state a trade can be in, not the list: which pin shows, and that it is on the map you build
 (`rowPinProblems(catalogueRowPins(catalogue), places)`). Until core #745 lands a route prints its
 pin's real name, so give no pin whose name the default level still holds back.
+Where a person is listed isn't where they stand at that hour: follow the walk their schedule takes to
+its end (Majora's Mask's Anju meets in the kitchen, fifteen walks on from the desk she is listed at),
+and check the half days the actor is listed for in the same test. Somebody only a later day or age has
+is in no main setup, so mark them yourself, hidden until the game puts them there. Run every state's
+pin through the levels as a device that has been nowhere: a place the row names needs `reachedWhen`,
+and a common word that is also an item's name ("Cucco") holds back whoever has it in theirs
+(gameslate-shipofharkinian, 2026-12-27).
