@@ -498,7 +498,8 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 **A quest's row has a small picture before its name** (`shows` on a mission, one or two of an `actor`, an
 `item` or an `icon`; MISSIONS-59). Give the person it is about, or what it wins, and only what the row's own
 words name: the core holds back an unseen item they don't name, but knows no actor's or icon's. With none
-the row draws the map around its `pins`. Keep the pictures in one table by mission id, with why a row has
+the row draws the map around its `pins`, but below "Everything" never where the Map would hide something
+(a floor with `exploredWhen`, a place not visited), so give those quests `shows`. Keep the pictures in one table by mission id, with why a row has
 none, test that every id is in it, and look at the page: a tall model is small in it.
 
 **A quest's row points at its next part** (`pins` on a mission, a timeline entry and a Ref or item

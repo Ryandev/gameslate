@@ -1,8 +1,16 @@
-import type { CatalogueMission, RowPin, SpoilerLevel, TimelineView } from '@gameslate/sdk';
+import type {
+    CatalogueMission,
+    LocationMapConfig,
+    MapLandmark,
+    MapLayer,
+    RowPin,
+    SpoilerLevel,
+    TimelineView,
+} from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import type { GuideContext } from '../prompt/guide-context.js';
-import { packData, state } from '../testing/fixtures.js';
+import { guideContext, type GuideContext } from '../prompt/guide-context.js';
+import { oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -27,7 +35,7 @@ function pictures(built = true) {
         url: `/map/${pin.locationId}-${pin.pinId}.png`,
         at: { fu: 0.5, fv: 0.5 },
     }));
-    const labels: Record<string, string> = { lamp: 'Silver Lamp' };
+    const labels: Record<string, string> = { lamp: 'Silver Lamp', coin: 'Copper Coin' };
     const guide = stubGuide({ showPictures, pinPlace, itemLabel: id => labels[id] ?? id });
     return { showPictures, pinPlace, guide };
 }
@@ -47,10 +55,13 @@ interface Setting {
     reveals?: string[];
 }
 function list(missions: CatalogueMission[], p: Setting = {}) {
-    const s = state({ flags: p.flags ?? {}, inventory: [], locationId: 'gate' });
+    const s = state({ flags: p.flags ?? {}, inventory: ['coin'], locationId: 'gate' });
     const { catalogue } = packData({
         missions,
-        items: [{ id: 'lamp', label: 'Silver Lamp', category: 'gear' }],
+        items: [
+            { id: 'lamp', label: 'Silver Lamp', category: 'gear' },
+            { id: 'coin', label: 'Copper Coin', category: 'gear' },
+        ],
     });
     return render(
         underSpoilers(
@@ -166,6 +177,7 @@ describe('MISSIONS-61: a picture shows no more than its row at that level', () =
             const all = [
                 quest('silent', { shows, revealWhen }),
                 quest('worded', { shows, revealWhen, reward: 'The Silver Lamp' }),
+                quest('plural', { shows, revealWhen, reward: 'Two Silver Lamps' }),
                 quest('stepped', {
                     shows,
                     revealWhen,
@@ -179,31 +191,149 @@ describe('MISSIONS-61: a picture shows no more than its row at that level', () =
                     met: true,
                     silent_done: false,
                     worded_done: false,
+                    plural_done: false,
                     stepped_done: false,
                     won_done: true,
                 },
             });
             const lamp = '/pic/lamp.png';
-            expect(rowsOf(c)).toEqual([level === 'all' ? lamp : 'space', lamp, lamp, lamp]);
+            expect(rowsOf(c)).toEqual([level === 'all' ? lamp : 'space', lamp, lamp, lamp, lamp]);
         },
     );
 
     it.each([
-        ['found', [], 'none'],
-        ['found', ['inn'], '/map/inn-cook.png'],
-        ['left', [], '/map/inn-cook.png'],
-        ['all', [], '/map/inn-cook.png'],
+        { of: 'an unseen one', level: 'found', items: ['lamp'], done: false, want: 'none' },
+        { of: 'an unseen one', level: 'left', items: ['lamp'], done: false, want: 'none' },
+        { of: 'an unseen one', level: 'all', items: ['lamp'], done: false, want: '/pic/glow.png' },
+        {
+            of: 'an unseen one, the quest done',
+            level: 'left',
+            items: ['lamp'],
+            done: true,
+            want: '/pic/glow.png',
+        },
+        {
+            of: 'one of two that share it is seen',
+            level: 'left',
+            items: ['lamp', 'coin'],
+            done: false,
+            want: '/pic/glow.png',
+        },
+        { of: 'no item', level: 'found', items: [], done: false, want: '/pic/glow.png' },
     ] as const)(
-        'MISSIONS-61: at "%s", having visited %j, the map piece is %s',
-        (level, visited, want) => {
-            const c = list([quest('a', { pins: [PIN], revealWhen: { flag: 'met' } })], {
-                level,
-                visited: [...visited],
-                flags: { a_done: false, met: true },
-            });
+        'MISSIONS-61: an icon that is the item’s own is held back as the item is: $of, at "$level"',
+        ({ level, items, done, want }) => {
+            const guide = { ...pictures().guide, itemsWithIcon: () => [...items] };
+            const missions = [
+                quest('a', { shows: [{ icon: 'glow' }], revealWhen: { flag: 'met' } }),
+            ];
+            const c = list(missions, { level, guide, flags: { met: true, a_done: done } });
             expect(rowsOf(c)).toEqual([want]);
         },
     );
+});
+
+/* the real guide over a built map, so the Map's own rules are what is asked */
+describe('MISSIONS-61: no piece of map where the Map would hide something', () => {
+    const LEVELS = ['found', 'left', 'all'] as const;
+    const cook = pin('cook');
+    const layered = (over: Partial<MapLayer>, lm: MapLandmark = cook) => {
+        const map = oneLayerMap([lm]);
+        return { ...map, layers: map.layers.map(l => ({ ...l, ...over })) };
+    };
+    interface Case {
+        map?: LocationMapConfig;
+        visited?: string[];
+        reveals?: string[];
+        flags?: Record<string, boolean>;
+    }
+    const drawn = (level: SpoilerLevel, done: boolean, p: Case) => {
+        const flags = { a_done: done, met: true, ...p.flags };
+        const guide = guideContext({
+            catalogue: packData({}).catalogue,
+            gameId: 'g',
+            localIcons: new Set(),
+            imageExt: 'webp',
+            gameState: state({ flags, locationId: 'gate' }),
+            locMap: undefined,
+            locationNames: { inn: { name: 'Inn', map: p.map ?? oneLayerMap([cook]) } },
+            routeTo: noop,
+            ask: noop,
+            art: { rev: undefined, maps: new Set(['f1']), actors: new Set(), actorNotes: null },
+        });
+        const c = list([quest('a', { pins: [PIN], revealWhen: { flag: 'met' } })], {
+            level,
+            guide,
+            flags,
+            visited: p.visited ?? ['inn'],
+            reveals: p.reveals ?? [],
+        });
+        return rowsOf(c)[0] !== 'none';
+    };
+    const atEachLevel = (done: boolean, p: Case) => LEVELS.map(l => drawn(l, done, p));
+
+    /* what is drawn at found, left and all: still to do, then done */
+    it.each<[string, Case, boolean[], boolean[]]>([
+        ['a plain floor of a visited place', {}, [true, true, true], [true, true, true]],
+        [
+            'a floor whose rooms are fogged until entered',
+            { map: layered({ exploredWhen: { r1: { flag: 'been' } } }), flags: { been: false } },
+            [false, false, true],
+            [false, false, true],
+        ],
+        [
+            'a floor with a secret room',
+            { map: layered({ secretWhen: { r1: { flag: 'been' } } }), flags: { been: false } },
+            [false, false, true],
+            [false, false, true],
+        ],
+        [
+            'a floor its reveal withholds',
+            { map: layered({ revealWhen: { flag: 'been' } }), flags: { been: false } },
+            [false, false, true],
+            [false, false, true],
+        ],
+        [
+            'a floor its reveal has opened',
+            { map: layered({ revealWhen: { flag: 'been' } }), flags: { been: true } },
+            [true, true, true],
+            [true, true, true],
+        ],
+        [
+            'a pin in an area not visited',
+            { map: layered({}, pin('cook', { area: 'isle' })) },
+            [false, false, true],
+            [false, false, true],
+        ],
+        [
+            'a pin in an area visited',
+            { map: layered({}, pin('cook', { area: 'isle' })), visited: ['inn', 'isle'] },
+            [true, true, true],
+            [true, true, true],
+        ],
+        ['a place never visited', { visited: [] }, [false, false, true], [true, true, true]],
+        [
+            'MISSIONS-59: a pin its pack hides now',
+            { map: layered({}, pin('cook', { hiddenWhen: { flag: 'met' } })) },
+            [false, false, false],
+            [false, false, false],
+        ],
+        [
+            'MISSIONS-59: a pin the built map lacks',
+            { map: oneLayerMap([]) },
+            [false, false, false],
+            [false, false, false],
+        ],
+    ])('MISSIONS-61: %s', (_, p, toDo, done) => {
+        expect(atEachLevel(false, p)).toEqual(toDo);
+        expect(atEachLevel(true, p)).toEqual(done);
+    });
+
+    it('MISSIONS-61, SPOILERS-13: a revealed row has it as "Everything" does, at each level', () => {
+        const map = layered({ exploredWhen: { r1: { flag: 'been' } } });
+        const p = { map, flags: { been: false }, visited: [], reveals: ['mission:a'] };
+        expect(atEachLevel(false, p)).toEqual([true, true, true]);
+    });
 });
 
 describe('MISSIONS-62: a timeline entry has the map piece of its pins', () => {
@@ -217,13 +347,13 @@ describe('MISSIONS-62: a timeline entry has the map piece of its pins', () => {
         status: 'later',
         ...over,
     });
-    const draw = (entries: TimelineView['entries']) =>
+    const draw = (entries: TimelineView['entries'], guide = pictures().guide) =>
         rowsOf(
             render(
                 <TimelineList
                     timeline={{ id: 't', title: 'Notebook', entries }}
                     onAsk={noop}
-                    guide={pictures().guide}
+                    guide={guide}
                     state={state({ flags: { egg: false } })}
                     ctx={{}}
                 />,
@@ -242,5 +372,17 @@ describe('MISSIONS-62: a timeline entry has the map piece of its pins', () => {
             ]),
         ).toEqual(['/pic/egg.png', '/map/inn-cook.png', '/map/inn-king.png', 'space', 'space']);
         expect(draw([entry('plain', {})])).toEqual(['none']);
+    });
+
+    it('MISSIONS-62: asks for it as a mission does: at the player’s level, and whether it is done', () => {
+        const { guide, pinPlace } = pictures();
+        draw(
+            [entry('open', { pins: [PIN] }), entry('done', { pins: [PIN], status: 'done' })],
+            guide,
+        );
+        expect(pinPlace.mock.calls.map(([, row]) => [row.scope.level, row.done])).toEqual([
+            ['all', false],
+            ['all', true],
+        ]);
     });
 });

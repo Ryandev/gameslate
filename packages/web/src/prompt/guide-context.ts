@@ -1,3 +1,4 @@
+import { createEvaluationContext } from '@gameslate/sdk';
 import type {
     Catalogue,
     GameState,
@@ -9,6 +10,8 @@ import type {
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { isLandmarkHidden } from '../ai/llm.js';
+import { mapPieceKeptBack } from '../spoilers/mapPiece.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
 import type { PlacePicture, StepArt } from '../widgets/step-art.js';
@@ -39,8 +42,11 @@ export interface GuideContext {
     hasStepArt?: (step: WalkthroughStep, chapterLocationId: string | undefined) => boolean;
     /** MISSIONS-51: the built pictures of a `shows` list (a timeline entry's), in order */
     showPictures?: (shows: Shows) => string[];
-    /** MISSIONS-59, 62: the piece of map around a row's pin; null with no built map of its place */
-    pinPlace?: (pin: RowPin) => PlacePicture | null;
+    /** MISSIONS-59, 62: the piece of map around a row's pin; null when the pin isn't on a built map
+     * now, or the level keeps it back there (MISSIONS-61) */
+    pinPlace?: (pin: RowPin, row: { scope: SpoilerScope; done: boolean }) => PlacePicture | null;
+    /** MISSIONS-61: the items an icon is the picture of */
+    itemsWithIcon?: (icon: string) => string[];
     /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
     keyNames: readonly string[];
 }
@@ -114,7 +120,27 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         stepArt,
         hasStepArt: (step, chapterLocationId) => stepArt(step, chapterLocationId) !== null,
         showPictures: shows => subjectsOf(artDeps(deps.gameState?.locationId), shows),
-        pinPlace: pin => pinPlaceOf(artDeps(deps.gameState?.locationId), pin),
+        pinPlace: (pin, { scope, done }) =>
+            pinPlaceOf(
+                artDeps(deps.gameState?.locationId),
+                pin,
+                (lm, layer) =>
+                    isHidden(lm) ||
+                    mapPieceKeptBack(
+                        { lm, layer, locationId: pin.locationId },
+                        {
+                            scope,
+                            done,
+                            state: deps.gameState,
+                            pinRules: deps.catalogue?.pinRules ?? [],
+                            ctx:
+                                deps.catalogue && deps.gameState
+                                    ? createEvaluationContext(deps.catalogue, deps.gameState)
+                                    : {},
+                        },
+                    ),
+            ),
+        itemsWithIcon: icon => [...items.values()].filter(i => i.icon === icon).map(i => i.id),
         keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
 }

@@ -93,11 +93,15 @@ describe("MISSIONS-51: the pictures of a timeline entry's shows", () => {
 describe("MISSIONS-59: the piece of map around a row's pin", () => {
     it("MISSIONS-59: the pin's spot in its floor's built picture, none with no built map", () => {
         const row = { pinId: 'boss_pin', locationId: 'here' };
-        expect(pinPlaceOf(deps(), row)).toEqual({
+        const drawn = () => false;
+        expect(pinPlaceOf(deps(), row, drawn)).toEqual({
             url: '/local-assets/oot/maps/f1.webp?r=r7',
             at: { fu: 0.25, fv: 0.25 },
         });
-        expect(pinPlaceOf(deps({ localMaps: new Set() }), row)).toBeNull();
-        expect(pinPlaceOf(deps({ mapOf: () => undefined }), row)).toBeNull();
+        expect(pinPlaceOf(deps({ localMaps: new Set() }), row, drawn)).toBeNull();
+        expect(pinPlaceOf(deps({ mapOf: () => undefined }), row, drawn)).toBeNull();
+        /* MISSIONS-61: no whole floor for a pin the map lacks, and none where it is kept back */
+        expect(pinPlaceOf(deps(), { ...row, pinId: 'gone' }, drawn)).toBeNull();
+        expect(pinPlaceOf(deps(), row, () => true)).toBeNull();
     });
 });

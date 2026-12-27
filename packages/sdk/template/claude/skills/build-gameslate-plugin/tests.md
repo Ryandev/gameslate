@@ -268,3 +268,6 @@ Read before you write the plugin's tests.
   done, so a step resting on an item that can be skipped, eaten or traded needs what comes after it too.
   Story tests that do every step in order never hold a save with one missing: all six medallions were won
   and the Ice Cavern still open, for want of a tunic (2026-12-27).
+- **When a row gains a part, the older layout checks for that row need it in their page too.** A new
+  picture moved a side quest's title away from its button; the check that lined them up drew rows without
+  one, and passed (2026-12-27).

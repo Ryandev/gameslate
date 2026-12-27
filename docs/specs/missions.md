@@ -332,13 +332,15 @@
   a pack's own test checks the pins themselves: `rowPinProblems` names each whose place or pin the
   maps it is given lack, and `catalogueRowPins` lists a catalogue's. _(as MISSIONS-55)_
 - **MISSIONS-58** The button stands on a line of its own under everything the row says, at the
-  title's left edge, the size of the guide's, with a touch area of 44 px, on a phone and an iPad;
+  row's left edge as its detail is, under the picture where the row has one (MISSIONS-59), the size
+  of the guide's, with a touch area of 44 px, on a phone and an iPad;
   the keys reach it and press it, and nothing leaves the row. _(as MISSIONS-55)_
 - **MISSIONS-59** A mission may carry `shows`, one or two of an actor, an item or an icon, as a
   walkthrough step does (MISSIONS-43), in the sdk version that draws it. Its row has them as one
   small rounded rectangle before its title, done or not. With none given, or none built, the row has the piece
   of map around its pin instead: the pin its Show on map would open (MISSIONS-55), or once done the
-  first of its `pins`, the furthest part. With neither, or a mission failed or not read and no
+  first of its `pins`, the furthest part. A pin that isn't on the built map, or that its pack hides now
+  (MAP-05), has none. With neither, or a mission failed or not read and no
   `shows`, no picture: never an empty frame. The pack check refuses an `item` the catalogue doesn't
   list. _(the maintainer, 2026-12-27, on Side Quests: "can we have lead pictures? (just lead
   pictures is fine)")_
@@ -348,10 +350,15 @@
   _(as MISSIONS-59)_
 - **MISSIONS-61** A side quest's picture is a spoiler of its own (as SPOILERS-53) and shows no more
   than its row's words do at that level. A row drawn as a "?" or left out has no picture, and none
-  is asked for. Below "Everything", an item the player hasn't seen is shown only when the row's own
-  words name it or the quest is done. At "Only what I've found" the piece of map is only of an area visited
-  (SPOILERS-12), or of a quest done. Who an actor or an icon is, only the pack knows: it shows none
-  its words don't tell of. _(as MISSIONS-59)_
+  is asked for; one the player revealed is drawn as "Everything" draws it (SPOILERS-13). Below
+  "Everything", an item the player hasn't seen, or its own icon, is shown only when the row's own
+  words name it (one or several) or the quest is done; and there is no piece of map where the Map itself would keep
+  something back, since the piece is cut from the whole picture: on a floor whose rooms the level can hide
+  (`exploredWhen`, `secretWhen`), one its `revealWhen` withholds (SPOILERS-36), around a pin whose
+  `area` isn't visited (SPOILERS-12), and, but for a quest done, in a place never visited. Who an
+  actor or an icon is, only the pack knows: it shows none its words don't tell of, and what a
+  timeline entry `shows` is its pack's to hold back (MISSIONS-51), an item too. _(as MISSIONS-59; the lead's review, 2026-12-27:
+  Castlevania's unexplored rooms stood round an optional boss)_
 - **MISSIONS-62** A timeline entry with a time and no picture of its `shows` (MISSIONS-51) has the
-  piece of map of its `pins`, as a mission has; one missed has none, there being no place to go.
+  piece of map of its `pins`, as a mission has and held back as one is (MISSIONS-61); one missed has none, there being no place to go.
   _(as MISSIONS-59: the Bombers' Notebook sits over the Side Quests)_
