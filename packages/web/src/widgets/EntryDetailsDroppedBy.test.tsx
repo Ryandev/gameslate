@@ -57,7 +57,13 @@ describe('ITEMS-93: the Dropped by line of an item card', () => {
     });
 
     it('ITEMS-93: at Everything every named enemy is named; the unmet below it are neither named nor counted', () => {
-        expect(dropped(card('all', {}, env()))).toBe('Zombie, Bat');
+        const r = card('all', {}, env());
+        expect(
+            [...r.container.querySelectorAll('.fact.is-droppedBy > .guide-need')].map(
+                e => e.textContent,
+            ),
+        ).toEqual(['Zombie', 'Bat']);
+        expect(dropped(r)).not.toContain(',');
         expect(dropped(card('found', { zombie: true }, env()))).toBe('Zombie');
     });
 
