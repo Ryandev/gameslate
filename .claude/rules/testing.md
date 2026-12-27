@@ -188,6 +188,14 @@ see if the code were wrong.
 - **"Nothing is X unless Y" is a claim about order,** so its test watches the calls as they come, not what is
   left at the end. An installer unpacked a download before checking its signature, and every test passed
   because the folder was cleaned up after (#736, 2026-12-26).
+- **A check that never met its subject fails, and says so.** #843's zoom check ran in both browsers with no
+  picture to zoom in any demo game and passed; the first time it met one it crashed in WebKit, which refuses
+  `new Touch`, and stopped the night's deploy (#841, 2026-12-27). A PR that adds or touches a `ui-check-*`
+  gives its exit code from a run that reached it, in both engines.
+- **A failure simulated through a switch isn't the failure.** Also break the real `catch` and see a test fail
+  (#849, 2026-12-27).
+- **A layout test uses the real positions and the drawn sizes.** Four gates at made-up places all got names;
+  at the real ones one had none, and its label measured 14 px short (#839, 2026-12-27).
 - **A page that shows what the daemon holds is tested with it changing under an open page:** two tabs and one
   real daemon. A card with a fixed state in its tests said the network was off while it was on (#738).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
