@@ -309,21 +309,27 @@ describe("MAP-108: an objective's pin is called by the objective's numbered labe
     it.each([
         ['second on one difficulty', '2. Locate secret hangar'],
         ['third on another', '3. Locate secret hangar'],
-    ])('draws the pin as %s: its tag and its title', (_name, label) => {
-        const r = render(
-            <MapPanel
-                {...props({
-                    mapConfig: oneLayerMap([hangar]),
-                    activeObjectiveIds: new Set(['hangar_obj']),
-                    activeObjectives: [{ id: 'hangar_obj', label }],
-                })}
-            />,
-        );
-        expect(tags(r)).toContain(label);
-        expect(r.container.querySelector<HTMLElement>('.map-landmark')?.title).toBe(
-            `Tap for options: ${label}`,
-        );
-    });
+    ])(
+        'MAP-108, MAP-510: draws the pin as %s: its square, its tag and its title',
+        (_name, label) => {
+            const r = render(
+                <MapPanel
+                    {...props({
+                        mapConfig: oneLayerMap([hangar]),
+                        activeObjectiveIds: new Set(['hangar_obj']),
+                        activeObjectives: [{ id: 'hangar_obj', label }],
+                    })}
+                />,
+            );
+            expect(tags(r)).toEqual(['Locate secret hangar']);
+            expect(r.container.querySelector('.map-landmark .number-square')?.textContent).toBe(
+                label.charAt(0),
+            );
+            expect(r.container.querySelector<HTMLElement>('.map-landmark')?.title).toBe(
+                `Tap for options: ${label}`,
+            );
+        },
+    );
 
     it('keeps the pin its own label when its objective is not active', () => {
         const r = render(
@@ -335,5 +341,38 @@ describe("MAP-108: an objective's pin is called by the objective's numbered labe
             />,
         );
         expect(tags(r)).toContain('Locate secret hangar');
+    });
+
+    /* two pins 1 unit apart on a 100-unit map: well inside a square's width at the overview */
+    const near = [
+        pin('s1', { requiresObjective: 'o1', world: [50, 0, 50] }),
+        pin('s2', { requiresObjective: 'o2', world: [51, 0, 50] }),
+    ];
+    const secrets = [
+        { id: 'o1', label: 'Secret 1 of 2' },
+        { id: 'o2', label: 'Secret 2 of 2' },
+    ];
+    const lefts = (labels: typeof secrets, groupPinsBelowZoom: number) => {
+        const base = props({
+            mapConfig: oneLayerMap(near),
+            activeObjectiveIds: new Set(['o1', 'o2']),
+            activeObjectives: labels,
+        });
+        const r = render(
+            <MapPanel {...base} mapOptions={{ ...base.mapOptions, groupPinsBelowZoom }} />,
+        );
+        return [...r.container.querySelectorAll<HTMLElement>('.map-landmark')].map(el =>
+            parseFloat(el.style.left),
+        );
+    };
+    const gap = ([a, b]: number[]) => Math.abs((b ?? NaN) - (a ?? NaN));
+
+    it('MAP-512: two numbered pins on each other part while the Map groups pins', () => {
+        const unnumbered = secrets.map(o => ({ ...o, label: 'A secret' }));
+        const own = gap(lefts(unnumbered, 2));
+        expect(own).toBeGreaterThan(0);
+        expect(gap(lefts(secrets, 2))).toBeGreaterThan(own);
+        /* 1x: grouping off, each on its own spot */
+        expect(gap(lefts(secrets, 1))).toBeCloseTo(own);
     });
 });

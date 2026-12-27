@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearOfPins, clusterPins, type PinPoint } from './map-clusters.js';
+import { clearOfPins, clusterPins, spreadApart, type PinPoint } from './map-clusters.js';
 
 const pin = (id: string, u: number, v: number, keep = false): PinPoint => ({ id, u, v, keep });
 
@@ -81,5 +81,32 @@ describe('clearOfPins', () => {
         expect(placed?.drawn.v).toBeCloseTo(drawn.v, 9);
         /* the centroid stays, so a tap still zooms to the members */
         expect(placed).toMatchObject(bubble(at.u, at.v));
+    });
+});
+
+describe('spreadApart', () => {
+    const at = (id: string, u: number, v: number) => ({ id, u, v });
+
+    it('MAP-512: parts two along their own line, half the lack each, and leaves the rest', () => {
+        const moved = spreadApart([at('a', 10, 10), at('b', 10, 14), at('far', 50, 50)], 10);
+        expect([...moved]).toEqual([
+            ['a', { u: 10, v: 7 }],
+            ['b', { u: 10, v: 17 }],
+        ]);
+    });
+
+    it('MAP-512: parts two on one spot, and a knot of three', () => {
+        const pair = spreadApart([at('a', 5, 5), at('b', 5, 5)], 10);
+        expect(pair.get('a')).toEqual({ u: 0, v: 5 });
+        expect(pair.get('b')).toEqual({ u: 10, v: 5 });
+        const knot = [...spreadApart([at('a', 0, 0), at('b', 4, 0), at('c', 2, 3)], 10).values()];
+        expect(knot).toHaveLength(3);
+        for (const [i, a] of knot.entries())
+            for (const b of knot.slice(i + 1))
+                expect(Math.hypot(a.u - b.u, a.v - b.v)).toBeGreaterThan(9.5);
+    });
+
+    it('MAP-512: moves nothing that is far enough apart', () => {
+        expect(spreadApart([at('a', 0, 0), at('b', 10, 0)], 10).size).toBe(0);
     });
 });

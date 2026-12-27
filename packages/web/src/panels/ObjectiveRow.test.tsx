@@ -54,6 +54,28 @@ describe('ObjectiveRow', () => {
         expect(r.text()).not.toContain('On Map');
     });
 
+    it.each([
+        ['Secret 3 of 4', true, '3', 'Secret 3 of 4'],
+        ['2. Locate the hangar', true, '2', 'Locate the hangar'],
+        ['2. Locate the hangar', false, undefined, '2. Locate the hangar'],
+        ['Collect 2 of 5 hearts', true, undefined, 'Collect 2 of 5 hearts'],
+    ])('MAP-510, MAP-513: "%s", with a pin here: %s', (label, canPinBase, number, words) => {
+        const r = render(
+            <ObjectiveRow
+                obj={{ ...lamp, label }}
+                gameState={state({ inventory: [] })}
+                locationTitle="Cave"
+                canPinBase={canPinBase}
+                isPinned={false}
+                shuffled={false}
+                sendSpotlight={() => undefined}
+                askCompanion={() => Promise.resolve()}
+            />,
+        );
+        expect(r.container.querySelector('.number-square')?.textContent).toBe(number);
+        expect(r.container.querySelector('.goal-item-main')?.textContent).toBe(words);
+    });
+
     it("MISSIONS-28: shows an objective's detail under its label, and nothing without one", () => {
         const row = (detail?: string) =>
             render(

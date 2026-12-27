@@ -12,6 +12,8 @@ import type {
     SpotlightTarget,
 } from '@gameslate/sdk';
 import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
+import { findObjectiveNumber } from '../map/objective-number.js';
+import { NumberSquare } from '../widgets/NumberSquare.js';
 import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';
 import { missionsOptionRows } from './missions-options.js';
 import { humanizeId } from '../settings/appConfig.js';
@@ -131,10 +133,13 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
     const { obj } = props;
     const view = objectiveRowView(props);
     const { prog } = view;
+    /* the square its pin has (MAP-510), so none on a row without a pin here */
+    const numbered = props.canPinBase ? findObjectiveNumber(obj.label) : undefined;
     return (
         <div className={`goal-item ${view.status === 'complete' ? 'is-done' : ''}`}>
+            {numbered && <NumberSquare number={numbered.number} />}
             <div className="goal-item-main">
-                <span>{obj.label}</span>
+                <span>{numbered?.row ?? obj.label}</span>
                 {prog && view.status !== 'complete' && (
                     <span className="goal-prog-pill">
                         {prog.current}/{prog.target} · {view.remaining} left

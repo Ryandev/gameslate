@@ -97,6 +97,8 @@ export interface PlacedCluster extends PinCluster {
 const RING_STEPS = [0.5, 1, 1.5, 2];
 const RING_POINTS = 16;
 const DISTANCE_ROUNDING = 1e6;
+/* enough for the few that ever lie together to settle */
+const SPREAD_PASSES = 4;
 
 type Point = { u: number; v: number };
 
@@ -141,4 +143,30 @@ export function clearOfPins(
         const spot = candidateSpots(cluster, covered, clearance).find(clears);
         return { ...cluster, drawn: spot ?? { u: cluster.u, v: cluster.v } };
     });
+}
+
+/**
+ * Where to draw each point so its mark covers no other's: two nearer than `apart` move away from
+ * each other along their line, half the lack each, a few passes for a knot of them. Returns only
+ * the points that move; two on one spot part sideways.
+ */
+export function spreadApart(
+    points: ReadonlyArray<Point & { id: string }>,
+    apart: number,
+): ReadonlyMap<string, Point> {
+    const drawn = points.map(p => ({ id: p.id, u: p.u, v: p.v, moved: false }));
+    for (let pass = 0; pass < SPREAD_PASSES; pass++) {
+        for (const [i, a] of drawn.entries()) {
+            for (const b of drawn.slice(i + 1)) {
+                const d = distance(a, b);
+                if (d >= apart) continue;
+                const push = (apart - d) / 2;
+                const du = d > 0 ? ((b.u - a.u) / d) * push : push;
+                const dv = d > 0 ? ((b.v - a.v) / d) * push : 0;
+                Object.assign(a, { u: a.u - du, v: a.v - dv, moved: true });
+                Object.assign(b, { u: b.u + du, v: b.v + dv, moved: true });
+            }
+        }
+    }
+    return new Map(drawn.filter(p => p.moved).map(p => [p.id, { u: p.u, v: p.v }]));
 }
