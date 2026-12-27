@@ -1,3 +1,4 @@
+import { withSharedFloors } from '../session/sharedLayers.js';
 import { useEffect, useMemo } from 'react';
 import type {
     GameManifest,
@@ -163,6 +164,18 @@ export function showAreaPin(
     d.setActivePanel('map');
 }
 
+/** "Open map" on a pin that opens a place (MAP-499): shows that place as a visited place, on the
+ * floor the Map opens it on, with no pin lit and no route. */
+export function openPlaceMap(
+    d: Pick<ViewedAreaDeps, 'gameId' | 'setViewedArea' | 'showSpotlight'> & {
+        followNow: { current: boolean };
+    },
+    locationId: string,
+): void {
+    d.setViewedArea({ gameId: d.gameId, locationId, wasFollowing: d.followNow.current });
+    d.showSpotlight(null);
+}
+
 /** The app model's pieces `useViewedArea` reads. */
 export function useViewedAreaOf(
     m: Pick<AppModel, 'gameId' | 'gameState' | 'manifest' | 'loc' | 'shell' | 'live' | 'locMap'>,
@@ -177,7 +190,8 @@ export function useViewedAreaOf(
         showSpotlight: m.live.showSpotlight,
         resumeFollow: m.shell.followMemo.resume,
         resumeLayer: m.shell.followMemo.layer,
-        homeMap: m.locMap,
+        /* the Whole map's tab is there from a visited place too (MAP-310) */
+        homeMap: m.locMap && withSharedFloors(m.manifest, m.gameState?.locationId ?? '', m.locMap),
     });
 }
 

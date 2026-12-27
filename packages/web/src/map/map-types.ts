@@ -123,6 +123,9 @@ export interface MapPanelProps {
     nextStepTitle?: string | null;
     /** the place of that step: a pin is Next's only in its place (SPOILERS-75) */
     nextPlaceId?: string | null;
+    /** the place's own canvas where the shown floor has one of its own: `mapConfig.viewBox` is then
+     * the floor's (MAP-500) */
+    placeViewBox?: [number, number];
     manualDoneForGame: Set<string>;
     /** the game pack's pin rules (status + presence); empty for games without a pack */
     pinRules: readonly PinRule[];
@@ -164,6 +167,8 @@ export interface MapPanelProps {
     onClearOverlay: () => void;
     onRequestNudge: () => void;
     onPlotRouteToLandmark: (lm: MapLandmark) => void;
+    /** the pin cards' "Open map" (MAP-499): which places have a map, and how to open one; none: no button */
+    openPlace?: { hasMap: (placeId: string) => boolean; open: (placeId: string) => void };
     /** one route through several pins, in visiting order */
     onPlotRouteThrough: (pins: MapLandmark[], label: string) => void;
     onTriggerWayfind: (action: Extract<ReplyAction, { kind: 'waypoint' }>) => void;

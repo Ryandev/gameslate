@@ -2226,6 +2226,18 @@ select {
     box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
 }
 
+/* The pin of the place the player is in on a world picture (MAP-504): a solid ring in the ink,
+ * inside the Next ring's room and apart from the open pin's white one. */
+.map-landmark.is-here-pin :is(.landmark-token, .landmark-dot, .glyph-token) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* "Open map" on a pin's card (MAP-499): a touch target of 44 px */
+.spot-action-btn.open-map-btn {
+    min-height: 44px;
+}
+
 /* The pin NEXT names (MAP-388): a second ring outside the pin's own, the accent's, with a thin dark
  * edge and a small glow (a few pixels, so it doesn't spread over the marks beside it). It lies
  * outside the open pin's white ring (MAP-372, 7 px out) and a boss's red one (the token's own),

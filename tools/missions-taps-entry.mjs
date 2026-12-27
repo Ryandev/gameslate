@@ -59,6 +59,7 @@ window.mountRoute = (label, readout) => {
     flushSync(() => root().render(
         <div className="fm-map-panel" style={{ height: 600 }}><div className="map-stage">
             <MapBottomBar bannerLabel={label} wayfinding onCenter={noop} navProblem={null} mapsBuild={null}
+                activeLayer={{}} onShowOwn={noop}
                 p={{ onClearOverlay: noop, onChangeMapOptions: noop, mapOptions: {} }}
                 el={{ wayfindArrow: { current: null }, wayfindDist: distance }}
                 v={{

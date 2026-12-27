@@ -1370,20 +1370,52 @@ The sdk half:
   a registry one of the same id, with its `svg` under the local-assets folder as a local place's
   floors have.
 
-The web half, to be built next. These are not criteria yet (the spec trace holds a criterion with
-a test, and there is none), so they are not bold: MAP-499 to MAP-502 are kept for them, and each
-becomes a criterion in the change that builds it.
+The web half.
 
-- (MAP-499) A pin's card with `placeToOpen` not `null` has one button, "Open map", that shows
+- **MAP-499** A pin's card with `placeToOpen` not `null` has one button, "Open map", that shows
   that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
-  and a held-back pin stays "?" with no button.
-- (MAP-500) A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
+  and a held-back pin stays "?" with no button. Below "Everything" a place not yet
+  reached has none either: it is offered at "Everything", or where the place is visited, reached
+  in the save, or the player's own; Next's mark (MAP-502) is not held to this. On the player's own
+  place, from the world map too, it shows their own floor with Follow on, and visits no place. A
+  place visited is shown whole, with Follow off.
+- **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
   floors keep theirs; a floor without one is drawn as before.
-- (MAP-501) A shared floor is offered, as a floor button, in each place `placeLayers` says, and
-  the places' own floors keep their order.
-- (MAP-502) On a floor of pins that open places, Next's mark stands on the pin for the place
-  holding Next's step where `placePinMarked` says so, with the same ring and words as a goal pin's
-  (MAP-442); no mark where the place is not reached and the level holds it back.
+- **MAP-501** A shared floor is offered, as a floor button, in each place `placeLayers` says, and
+  the places' own floors keep their order. The app adds them (`withSharedFloors`) only for what
+  draws the Map, its floor buttons and the reply filter that hides names; every other reader of a
+  place's floors (the prompt, the nav, the cells, the chips, the step pictures) reads the place's
+  own, so a pin of a shared floor is in no route, waypoint or nudge. A game that declares none is
+  returned as it was.
+- **MAP-502** On a floor of pins that open places, Next's mark stands on the pin of the place
+  holding Next's step, or of a place the pin stands for (MAP-503), with the ring and words of a goal
+  pin's (MAP-442), where that place is reached (the player's own, or visited or reached by the save,
+  SPOILERS-46) or the level draws Next's step ("Where to go next", "Everything"); at "Only what I've
+  found" only a reached place. No mark where Next shows nothing (MAP-425). The pin that opens or
+  stands for the player's own place reads "<name>, you are here" and has the class `is-here-pin`
+  (MAP-504). A game with no such pins draws as before. In a real browser, with the built stylesheet, Next's ring
+  and "you are here" are on those pins, a wide floor's pins lie inside the Map, also in the real Map panel at the default level, from an
+  own floor to a wide one and back, and "Open map" is a 44 px target. _(`tools/ui-check-whole-map.mjs`)_
+- **MAP-509** A shared floor (`sharedLayers`) is no floor of a place's own: it does not count as
+  one for the heights that tell the place's floors apart (live enemies and NPCs far above or below
+  a one-floor place still show), takes no live enemy, NPC, partner or player arrow (the player is
+  the pin that stands for their place, MAP-504), and is never the floor the Map opens on or moves
+  to by itself, only one the player picks. Follow on it takes the Map back to the place's own
+  floor, a card of its pins has no route, and a note started there is put at the middle of the
+  view. Picked while Follow is on, it is shown whole with Follow off, and Follow comes back with the
+  player's own floor. From a visited place (MAP-310) it is a tab like the player's own floors.
+- **MAP-510** A pin that opens a place is never folded into a count bubble at overview zoom: it is
+  drawn, and labels give way.
+- **MAP-511** A pin that opens a place (`opensPlace`) is held back by the level as if its `area`
+  were that place, with nothing set by the plugin, until the place is visited, reached in the save
+  (SPOILERS-46) or the player's own: left out at "Only what I've found", "?" at "Where to go next",
+  drawn at "Everything". While Next marks the pin (its own goal, or through `pinStandsOn`) it is
+  named at "Where to go next" (MAP-502), though its label is the name of a place not yet reached,
+  and stays left out at "Only what I've found"; when Next moves on it goes back to "?" unless
+  reached. A "?" pin keeps the places it opens and stands for (MAP-510, MAP-504). An `area` set to
+  that same place behaves the same, Next included; an `area` naming another place keeps its rule. A
+  pin of kind `exit` keeps the naming rule it has, and `standsFor` alone reveals nothing and hides
+  nothing. The Open map button has its own gate (MAP-499).
 
 ### Tapping between floors crossfades them in place (#597)
 

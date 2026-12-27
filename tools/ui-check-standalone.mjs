@@ -17,6 +17,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-dropped-by.mjs',
     'ui-check-floor-tags.mjs',
     'ui-check-goal-pins.mjs',
+    'ui-check-whole-map.mjs',
     'ui-check-manual.mjs',
     'ui-check-map-bars.mjs',
     'ui-check-map-crossfade.mjs',

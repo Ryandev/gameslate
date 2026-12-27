@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { MapLayer } from '@gameslate/sdk';
+import { ownFloors } from '../session/sharedLayers.js';
 import type { ParsedVectorFloorplan } from '../map/floorplan.js';
 import { cellsBounds, type Bounds } from '../map/MapCellMarks.js';
 import type { CellFocus, MapPanelProps } from '../map/map-types.js';
@@ -125,7 +126,7 @@ export function useMapCellFocus(
         focus: p.cellFocus,
         onApplied: p.onCellFocusApplied,
         activeLayer: layer.activeLayer,
-        layers: p.mapConfig.layers,
+        layers: ownFloors(p.mapConfig.layers),
         plan: v.vectorFloorplan,
         settled: v.floorplanSettled,
         setManualLayerId: layer.setManualLayerId,

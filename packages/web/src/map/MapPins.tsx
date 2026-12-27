@@ -20,6 +20,7 @@ import {
     NEXT_COLON_CLASS,
     NEXT_FIRST_CLASS,
     NEXT_NAME_CLASS,
+    nextLabel,
     NEXT_PIN_CLASS,
     NEXT_SECOND_CLASS,
     NEXT_WORD_CLASS,
@@ -99,6 +100,19 @@ function numberedName(props: {
     return `${props.next ? 'Next: ' : ''}${exit}${props.label}, ${state}`;
 }
 
+/** A pin's name for a screen reader, where it is more than its text: a numbered pin's (MAP-515),
+ * and the pin of the place the player is in, which says so (MAP-504), in both cases together. */
+function pinAriaLabel(
+    props: Parameters<typeof numberedName>[0] & { here?: boolean },
+    numbered: boolean,
+): string | undefined {
+    const here = props.here ? ', you are here' : '';
+    if (numbered) return `${numberedName(props)}${here}`;
+    return props.here
+        ? `${props.next ? nextLabel(props.label, props.next) : props.label}${here}`
+        : undefined;
+}
+
 /* What marks the pin's place: its objective's number, else its picture, its glyph or a dot. A way
  * out keeps its door, with the number on its corner: where its tag has no room, a number alone
  * wouldn't say it is the way out (MAP-516). */
@@ -162,12 +176,13 @@ function pinButtonClasses(
         isSpotlighted: boolean;
         isOpen?: boolean;
         next?: NextPin;
+        here?: boolean;
         glyph?: { role: PinRole } | null;
     },
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}`;
 }
 
 /* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
@@ -210,6 +225,8 @@ export function MapPinButton(props: {
     isOpen?: boolean;
     /** the pin NEXT names (MAP-388): ringed, and labelled "Next: <name>" */
     next?: NextPin;
+    /** the pin stands for the place the player is in (MAP-504): "you are here" */
+    here?: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
@@ -232,12 +249,12 @@ export function MapPinButton(props: {
             data-fought-by={fought.by}
             className={pinButtonClasses(props, !!objective || !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
-            aria-label={objective && numberedName(props)}
             title={
                 done.done
                     ? `${props.label} (${doneStatusWord(done, props.doneWord)})`
                     : `Tap for options: ${props.label}`
             }
+            aria-label={pinAriaLabel(props, objective !== undefined)}
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
             <PinToken

@@ -1,6 +1,8 @@
 import { viewportClass, withMapMode } from './map-mode.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
+import { isSharedFloor } from '../session/sharedLayers.js';
+import { followOwn } from './followOwn.js';
 import { baseMapProps, useBaseMap } from './useBaseMap.js';
 import { guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
 import { IconClose } from '../icons.js';
@@ -29,6 +31,7 @@ import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
 import { GROUP_RADIUS_PX } from './numbered-pins.js';
 import { SpotPopover } from './SpotPopover.js';
+import { spotCardExtras } from './OpenMapButton.js';
 import { openPins, type MapPopovers } from '../hooks/useMapPopovers.js';
 import type { MapElements } from '../hooks/useMapRouting.js';
 import type { useMapView } from '../hooks/useMapView.js';
@@ -155,20 +158,6 @@ function linkedPin(layer: MapLayer, pins: VisiblePins, id: string) {
     return lm && pins.named(lm);
 }
 
-/* SPOILERS-72: the pin Next names and its step's title, as the card's waypoint button says them */
-export const nextOf = (p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'nextPlaceId'>) =>
-    p.nextPinId && p.nextStepTitle
-        ? { pinId: p.nextPinId, title: p.nextStepTitle, placeId: p.nextPlaceId ?? undefined }
-        : null;
-
-/** What a pin card needs to word a route to a held pin: Next's pin, and the card's place. */
-const spotRoute = (
-    p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'nextPlaceId' | 'locationId'>,
-) => ({
-    next: nextOf(p),
-    placeId: p.locationId,
-});
-
 /* SPOILERS-24: a pin drawn by name whose context is held back offers that context's own Reveal;
  * once pressed, the card opens again on the pin as it now is, context and all */
 function heldContextFor(
@@ -239,7 +228,7 @@ export function MapPopoverLayer({
             {spotCard && !noteDraft && (
                 <SpotPopover
                     spotCard={spotCard}
-                    {...spotRoute(p)}
+                    {...spotCardExtras(p, spotCard, pins, isSharedFloor(activeLayer))}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
                     actors={actorsOfCard(spotCard.payload.landmark, p, pins.unseen.ids)}
                     setSpotCard={pop.setSpotCard}
@@ -339,6 +328,7 @@ export function MapViewport({
                 unseen={pins.unseen.ids}
                 nextActorId={pins.nextActorId}
                 nextGoal={pins.nextGoal}
+                placeMarks={pins.placeMarks}
                 nextPinId={
                     p.mapOptions.showNextMark === false ? undefined : (p.nextPinId ?? undefined)
                 }
@@ -364,7 +354,11 @@ export function MapBottomBar({
     onCenter,
     navProblem,
     mapsBuild,
-}: Pick<MapPartProps, 'p' | 'v' | 'el'> & {
+    activeLayer,
+    onShowOwn,
+}: Pick<MapPartProps, 'p' | 'v' | 'el' | 'activeLayer'> & {
+    /** back to the player's own floor (Follow on a shared floor, MAP-509) */
+    onShowOwn: () => void;
     bannerLabel: string | null;
     wayfinding: boolean;
     onCenter: () => void;
@@ -416,7 +410,11 @@ export function MapBottomBar({
                 mode={base.mode}
                 onChangeMode={mapMode => p.onChangeMapOptions(withMapMode(p.mapOptions, mapMode))}
                 follow={hudState.follow}
-                onToggleFollow={p.viewing ? p.viewing.onFollow : camera.toggleFollow}
+                onToggleFollow={
+                    p.viewing
+                        ? p.viewing.onFollow
+                        : followOwn(camera, hudState.follow, isSharedFloor(activeLayer), onShowOwn)
+                }
                 zoomPct={hudState.zoomPct}
                 onResetView={camera.resetView}
             />

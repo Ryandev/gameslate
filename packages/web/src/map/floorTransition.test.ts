@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapLayer } from '@gameslate/sdk';
 import {
     floorTransition,
+    floorTransitionIn,
     heldView,
     outgoingTransform,
     recentreIfOffFloor,
@@ -123,5 +124,22 @@ describe('recentreIfOffFloor', () => {
         expect(moved).not.toBeNull();
         expect(moved?.u).toBeCloseTo(200);
         expect(moved?.v).toBeCloseTo(250);
+    });
+});
+
+describe('MAP-500: floors of another canvas than the other are apart', () => {
+    const f = [1, 0, 0, 0, 1, 0] as MapLayer['affine'];
+    const [a, b] = [floor('a', f, [[1, 1]]), floor('b', f, [[1, 1]])];
+    const place = { viewBox: [1000, 800] as [number, number] };
+    it('floors of one canvas are as floorTransition says', () => {
+        expect(floorTransitionIn(place, a, b).kind).toBe('same');
+    });
+    it('a floor with a canvas of its own is apart from one without, and from one of another', () => {
+        const wide = { ...b, viewBox: [1600, 900] as [number, number] };
+        expect(floorTransitionIn(place, a, wide).kind).toBe('apart');
+        expect(floorTransitionIn(place, wide, a).kind).toBe('apart');
+        const other = { ...a, viewBox: [1000, 500] as [number, number] };
+        expect(floorTransitionIn(place, other, wide).kind).toBe('apart');
+        expect(floorTransitionIn(place, { ...a, viewBox: [1600, 900] }, wide).kind).toBe('same');
     });
 });
