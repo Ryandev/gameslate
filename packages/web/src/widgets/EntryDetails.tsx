@@ -25,13 +25,22 @@ const NOTES: Record<string, Note> = {
     'down-back': 'down-back',
 };
 
-export function Sequence({ steps, label = 'sequence' }: { steps: string[]; label?: string }) {
+/** `song`: an ocarina song's notes, whose arrows are named as the C buttons (PADREF-96). */
+export function Sequence({
+    steps,
+    label = 'sequence',
+    song = false,
+}: {
+    steps: string[];
+    label?: string;
+    song?: boolean;
+}) {
     return (
         <span className="mm-song-notes" aria-label={label}>
             {steps.map((s, i) => {
                 const note = NOTES[s.toLowerCase()];
                 return note ? (
-                    <IconNoteBadge key={i} note={note} size={19} />
+                    <IconNoteBadge key={i} note={note} size={19} song={song} />
                 ) : (
                     <span key={i}>{s}</span>
                 );

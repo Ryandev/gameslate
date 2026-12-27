@@ -141,7 +141,7 @@ function EntrySlotDetail(props: {
                 </button>
             </div>
             <div className="slot-detail-guide">
-                {entry.sequence && <Sequence steps={entry.sequence} />}
+                {entry.sequence && <Sequence steps={entry.sequence} song />}
                 {entry.summary && !entry.uses && (
                     <p className="slot-detail-text">{entry.summary}</p>
                 )}

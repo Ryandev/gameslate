@@ -238,7 +238,7 @@ views), so a manual's Controls page embeds it as it is.
   _(the lead, #540, Wing Smash)_
 - **PADREF-69** The "+" stays with the press before it, so a wrapped line never starts with it.
 - **PADREF-70** A use whose second line only repeats its picture ("Jump" over "Cross") leaves the line out.
-- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six.
+- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six, and a direction is named as a direction ("Up") wherever it is shown, except in a song's notes (PADREF-96).
 - **PADREF-72** Tapping a button does not switch the other labels off: they keep their ink, their
   bold use and the pill on "+N more"; the tapped one is told apart by its frame.
 - **PADREF-73** The tapped label's frame is round its words, not round the whole box its words sit
@@ -314,3 +314,4 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-93** A box whose uses go away (the level withholds them) is closed for good: when its rows come back it stays shut until the player taps again. _(ticket #753)_
 - **PADREF-94** The polite live region that tells a screen reader a box opened is on the page before the box is, and stays: it is never the box itself, which arrives with its content and so is not announced. Each label and phone row says whether its box is open (`aria-expanded`) as well as pressed. _(ticket #753)_
 - **PADREF-95** A row with a motion made while a button is held, and another button held with the press, draws the press and what is held with it first (together, as one group), then the arrows, as it says it: "Cross plus L1, hold, then down, up" (this completes PADREF-68). _(ticket #753)_
+- **PADREF-96** In a song's notes (the Reference's entries, not a move's or a pad row's arrows) the four arrows are named "C-Up", "C-Down", "C-Left" and "C-Right" for a screen reader and on hover, since the game draws those notes as its yellow C buttons and "Up" alone reads as the D-pad; the A note stays "A", the picture is the same arrow, and a direction stays "Up" everywhere else (this amends PADREF-71). _(PR #817, the lead's decision)_
