@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { PluginManifest } from '@gameslate/sdk';
-import { gameFolderChoices } from '../game-folders/agreed-folders.js';
+import { gameFolderChoices, inputLocationFor } from '../game-folders/agreed-folders.js';
 import { readableInputs } from '../game-folders/input-folders.js';
 import { resolvedFolder } from '../game-folders/game-folders.js';
 import { lastRunOf } from '../assets/build-record.js';
@@ -115,7 +115,8 @@ function buildFolder(control: PluginControl, game: Game, pluginId: string): stri
     const { opts } = control;
     const pc = opts.gameFolders();
     return gameFolderChoices(game, pc, { pluginId, paired: false }).sources.find(s => {
-        const location = game.inputs.find(i => i.folders.includes(s.folder));
+        /* a folder the player agreed to is named by an id the manifest doesn't have (GAMEDIR-08) */
+        const location = inputLocationFor(game, s.folder, pc);
         /* a source that builds only some of the maps (an N64 ROM "for icons") builds none of
          * the rest, and would record the game as built (MAP-88) */
         if (!location || location.partial === true) return false;

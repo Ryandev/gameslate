@@ -42,7 +42,7 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
    you're working around still live, and does this change make an existing check's premise
    stale?
 3. Game-specific behaviour goes in a plugin repo (`../gameslate-n64`, `-idtech1`, `-perfectdark`,
-   `-timesplitters2`, `-shipofharkinian`, `-ps1`, `-ps3`, `-xbox360`) and nowhere else, registry data included
+   `-timesplitters2`, `-shipofharkinian`, `-ps1`, `-ps3`, `-xbox360`, `-blasphemous`) and nowhere else, registry data included
    (`plugin/registry/games/<id>/`). Shared code reads behaviour from the pack. ESLint flags
    game-id literals in the core.
 

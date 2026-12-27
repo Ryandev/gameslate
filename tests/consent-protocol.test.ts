@@ -47,6 +47,7 @@ const sample = {
         },
     ],
     blockedAllowed: [{ game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin' } }],
+    waiting: [{ game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin' } }],
 };
 
 describe('the first-time prompt protocol, daemon and web', () => {
@@ -54,11 +55,18 @@ describe('the first-time prompt protocol, daemon and web', () => {
         const fromDaemon = DaemonState.parse(sample);
         expect(WebState.parse(fromDaemon)).toEqual(fromDaemon);
         expect(WebState.shape).toHaveProperty('blockedAllowed');
+        expect(WebState.shape).toHaveProperty('waiting');
         expect(Object.keys(WebState.shape).sort()).toEqual(Object.keys(DaemonState.shape).sort());
         expect(WebAnswer.parse({ promptId: 'p1', answer: 'not-now' })).toEqual(
             DaemonAnswer.parse({ promptId: 'p1', answer: 'not-now' }),
         );
         expect(() => WebAnswer.parse({ promptId: 'p1', answer: 'maybe' })).toThrow();
+    });
+
+    it('SETTINGS-175: a page left open over a rollback reads a state with no waiting list as none waiting', () => {
+        const { waiting, ...older } = DaemonState.parse(sample);
+        expect(waiting).toHaveLength(1);
+        expect(WebState.parse(older).waiting).toEqual([]);
     });
 
     it('SETTINGS-119: the list of answers and the forget request read the same in both', () => {

@@ -64,9 +64,8 @@
     padding: 0 10px 10px;
 }
 .guide-step.is-done .guide-entry-title {
+    /* MISSIONS-47: the tick says it is done, a name is not struck through */
     color: var(--muted);
-    text-decoration: line-through;
-    text-decoration-color: var(--border-strong);
 }
 
 /* in-game art at its own pixel size: crisp, never smoothed into mush */

@@ -129,6 +129,7 @@ describe('WINGAME-20: the developer entry takes a list and one plugin folder', (
                     sha256: 'c'.repeat(64),
                     liveCodeSha256: 'd'.repeat(64),
                     antiCheat: 'present',
+                    loadsSteamClient: false,
                     checked: { source: 'x', date: '2026-12-26' },
                 },
             ]),

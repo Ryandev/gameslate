@@ -1,8 +1,17 @@
-import type { Catalogue, GameState, MapLandmark, ReferenceEntry } from '@gameslate/sdk';
+import type {
+    Catalogue,
+    GameState,
+    MapLandmark,
+    ReferenceEntry,
+    WalkthroughStep,
+} from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { isLandmarkHidden } from '../ai/llm.js';
+import type { ActorNotes } from '../notes/actorNotes.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
+import type { StepArt } from '../widgets/step-art.js';
+import { stepArtFor, subjectsOf, type Shows, type StepArtDeps } from './step-art.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
 export interface GuideContext {
@@ -21,6 +30,14 @@ export interface GuideContext {
      * area, when its map has the pin; null (grey text only) otherwise */
     otherArea?: (pinId: string, locationId: string) => (() => void) | null;
     ask: (prompt: string) => void;
+    /** MISSIONS-42 to 44: the picture of a step, the place it is in (the chapter's, when the step
+     * names none) and who or what it is about; null when there is none to draw */
+    stepArt?: (step: WalkthroughStep, chapterLocationId: string | undefined) => StepArt | null;
+    /** SPOILERS-59: whether a step has a picture, said without handing the picture over, for a step
+     * whose picture waits for Hint */
+    hasStepArt?: (step: WalkthroughStep, chapterLocationId: string | undefined) => boolean;
+    /** MISSIONS-51: the built pictures of a `shows` list (a timeline entry's), in order */
+    showPictures?: (shows: Shows) => string[];
     /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
     keyNames: readonly string[];
 }
@@ -38,11 +55,36 @@ export interface GuideContextDeps {
     showInArea?: (locationId: string, lm: MapLandmark, layerId: string) => void;
     routeTo: (lm: MapLandmark) => void;
     ask: (prompt: string) => void;
+    /** what the player's build has made, for a step's picture (MISSIONS-44) */
+    art?: {
+        rev: string | undefined;
+        maps: ReadonlySet<string>;
+        actors: Set<string>;
+        actorNotes: ActorNotes | null;
+    };
 }
 
 export function guideContext(deps: GuideContextDeps): GuideContext {
     const items = new Map((deps.catalogue?.items ?? []).map(i => [i.id, i]));
     const iconSrc = makeIconUrl(deps.gameId, deps.localIcons, deps.imageExt);
+    const artDeps = (here: string | undefined): StepArtDeps => ({
+        gameId: deps.gameId,
+        imageExt: deps.imageExt,
+        rev: deps.art?.rev,
+        localMaps: deps.art?.maps,
+        localActors: deps.art?.actors,
+        actorNotes: deps.art?.actorNotes,
+        iconFor: id => iconSrc(items.get(id)?.icon),
+        iconSrc,
+        mapOf: id => (id === here ? deps.locMap : deps.locationNames?.[id ?? '']?.map),
+    });
+    const stepArt = (step: WalkthroughStep, chapterLocationId: string | undefined) => {
+        const here = deps.gameState?.locationId;
+        return stepArtFor(artDeps(here), step, step.locationId ?? chapterLocationId ?? here);
+    };
+    /* MAP-381, ITEMS-75: a pin the pack hides now is not there, as on the Map, here or elsewhere */
+    const isHidden = (lm: MapLandmark) =>
+        isLandmarkHidden(lm, deps.gameState, deps.catalogue?.pinRules ?? []);
     return {
         iconFor: itemId => iconSrc(items.get(itemId)?.icon),
         iconSrc,
@@ -51,11 +93,7 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
             const here = deps.gameState?.locationId;
             if (!deps.locMap || (locationId !== undefined && locationId !== here)) return null;
             const lm = findPinOnMap(deps.locMap, m => m.id === pinId)?.lm;
-            /* MAP-381: a pin the pack hides now is not there, as on the Map */
-            if (!lm || isLandmarkHidden(lm, deps.gameState, deps.catalogue?.pinRules ?? [])) {
-                return null;
-            }
-            return lm;
+            return !lm || isHidden(lm) ? null : lm;
         },
         otherArea: (pinId, locationId) => {
             const area = deps.locationNames?.[locationId];
@@ -63,12 +101,16 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
             if (!showInArea || !area?.map || !area.name) return null;
             if (deps.gameState?.locationId === locationId) return null;
             const found = findPinOnMap(area.map, m => m.id === pinId);
-            return found ? () => showInArea(locationId, found.lm, found.layerId) : null;
+            if (!found || isHidden(found.lm)) return null;
+            return () => showInArea(locationId, found.lm, found.layerId);
         },
         routeTo: deps.routeTo,
         locationName: id => deps.locationNames?.[id]?.name,
         isHere: id => deps.gameState?.locationId === id,
         ask: deps.ask,
+        stepArt,
+        hasStepArt: (step, chapterLocationId) => stepArt(step, chapterLocationId) !== null,
+        showPictures: shows => subjectsOf(artDeps(deps.gameState?.locationId), shows),
         keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
 }
