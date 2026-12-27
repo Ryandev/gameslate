@@ -13,6 +13,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LAYOUTS = {
     phone: { width: 390, height: 844 },
     ipad: { width: 1180, height: 820 },
+    /* shorter than the big card */
+    'phone on its side': { width: 844, height: 390 },
 };
 /* the default gold pages; pale ones as a game's theme may set (a light ink on dark plates); and a
  * gold whose bottom is as deep as a game's gets, where the page's ink alone reads at 4.4:1 */

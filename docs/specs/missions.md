@@ -46,6 +46,7 @@
   that isn't known to be) nor a bare full count, which only ever appears as the tick. The next
   step is to do whether the game records it or not, so a step not tracked that is Next is counted
   in the total: "9/10", never "9/9" with a lone unknown mark under it. A chapter
+  the game records no step of has no count, Next in it or not: "0/1" would read as progress. A chapter
   with a step not tracked is not shown as done while the next step is in it or before it
   (MISSIONS-38): no tick, not hidden by "Hide finished chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
   the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep "2/2", the
@@ -301,9 +302,10 @@
   leave out, as its names are (MISSIONS-32). _(#731; the lead, 2026-12-26)_
 - **MISSIONS-53** Tapping the next step in its chapter (its card, its stop on the trail, its row
   in a list) opens nothing: the big Next card already has its directions and its Show on map, so
-  that card comes into view, outlined in the theme's colour as the step's own card is, and the
+  that card comes into view (by its top when it is taller than the page), outlined in the theme's colour as the step's own card is, and the
   focus moves to it, by a tap or by the keys. So a step before Hint can't be read past Hint
-  either. _(#733, a first-time player's look, 2026-12-26)_
+  either. A step whose text was open as it became Next closes, and stays closed once it is done.
+  _(#733, a first-time player's look, 2026-12-26)_
 - **MISSIONS-54** What a trail stop opens (the directions, "Needs", "On the map in ...") is
   written in the page's ink where the trail is on pale paper, a shade stronger than a title's so it
   is at 4.5:1 or better on every part of it (THEME-02), and starts under the step's name, clear of the trail's line. _(#733, a first-time player's

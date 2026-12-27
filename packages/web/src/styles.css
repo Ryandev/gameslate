@@ -793,10 +793,7 @@ select {
     color: var(--ink);
     box-shadow: var(--elev-shadow);
 }
-/* MAP-488: the bar is never wider than the Map, and its close button always shows */
-.map-bar-bottom > .trail-tag {
-    max-width: 100%;
-}
+/* MAP-488: a long label wraps rather than squeeze the close button */
 .trail-tag > .plain-icon-btn {
     flex-shrink: 0;
 }

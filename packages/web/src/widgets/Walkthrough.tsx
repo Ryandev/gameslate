@@ -95,12 +95,15 @@ function ChapterCard(
     const [open, setOpen] = useState(current);
     const status = chapterShownStatus(chapter, state, ctx, past);
     /* counted as Missions counts a section: an unread step aside, neither done nor to do, but for
-     * the next step, which is to do whether the game records it or not (MISSIONS-14) */
+     * the next step of a chapter with a recorded one, which is to do whether the game records it
+     * or not (MISSIONS-14) */
+    const statuses = chapter.steps.map(step => getStepStatus(step, state, ctx));
+    const recorded = statuses.some(s => s !== 'untracked');
     const { count, untracked } = sectionCount(
-        chapter.steps.map(step => {
-            const s = getStepStatus(step, state, ctx);
+        statuses.map((s, i) => {
             if (s === 'done') return 'done';
-            return s === 'untracked' && step.id !== nextId ? 'unknown' : 'active';
+            const counted = s === 'not_done' || (recorded && chapter.steps[i]?.id === nextId);
+            return counted ? 'active' : 'unknown';
         }),
     );
     const closedArt = !open && status === 'done' ? closedChapterArt(props, scope.level) : null;
@@ -252,6 +255,8 @@ export function Walkthrough(
      * after the next step as not reached, so today there is none) */
     const kept = keptBack(ahead);
     const nextId = next?.step.id;
+    /* cleared, not only passed by: an earlier save can make the same step Next again */
+    if (hintedId !== null && hintedId !== nextId) setHintedId(null);
     const hinted = nextId !== undefined && hintedId === nextId;
     const listedAhead = ahead.filter(a => a.view !== 'withheld');
     const chapterCard = (chapter: WalkthroughChapter) => (

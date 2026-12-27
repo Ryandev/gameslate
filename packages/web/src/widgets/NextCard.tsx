@@ -2,6 +2,7 @@ import type { Walkthrough as WalkthroughData } from '@gameslate/sdk';
 import { findNextStep, type WalkthroughReach } from '@gameslate/sdk';
 import { useRef, useState } from 'react';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
+import { scroller } from './keepInPlace.js';
 import { splitOnNames } from './key-names.js';
 import { useSpoilers } from './Spoilers.js';
 import { artAllowance, hasArt, type StepArt } from './step-art.js';
@@ -28,6 +29,13 @@ function nextArt(
     return art?.place ? { place: { ...art.place, at: null }, subjects: [] } : null;
 }
 
+/* the nearest edge, but the top of a card taller than its page: its nearest edge is the bottom, past
+ * the step's name */
+function blockFor(card: HTMLElement): ScrollLogicalPosition {
+    const pageHeight = scroller(card)?.clientHeight ?? window.innerHeight;
+    return card.getBoundingClientRect().height > pageHeight ? 'start' : 'nearest';
+}
+
 /**
  * MISSIONS-53: how the next step's own card, stop or row brings the big card into view. The focus
  * goes with it, so the keys carry on from there (its Hint, its Show on map), and the card is
@@ -38,10 +46,12 @@ export function useGoToNext() {
     const ref = useRef<HTMLDivElement>(null);
     const [called, setCalled] = useState(false);
     const goToNext = () => {
+        const card = ref.current;
+        if (!card) return; /* every step done: no next step is left to be tapped */
         setCalled(true);
-        ref.current?.focus({ preventScroll: true });
-        ref.current?.scrollIntoView({
-            block: 'nearest',
+        card.focus({ preventScroll: true });
+        card.scrollIntoView({
+            block: blockFor(card),
             behavior: prefersReducedMotion() ? 'auto' : 'smooth',
         });
     };

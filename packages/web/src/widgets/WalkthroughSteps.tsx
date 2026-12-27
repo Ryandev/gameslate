@@ -58,9 +58,10 @@ function StepRow(
         goToNext: () => void;
     },
 ) {
-    const [opened, setOpen] = useState(false);
-    /* MISSIONS-53: the big card already says the next step's directions, so it is gone to instead */
-    const open = opened && !props.next;
+    const [open, setOpen] = useState(false);
+    /* MISSIONS-53: the big card says the next step's directions, so a step open as it becomes the
+     * next one closes, for good: not to open again by itself once it is done */
+    if (open && props.next) setOpen(false);
     const status = getStepStatus(props.step, props.state, props.ctx);
     return (
         <li
@@ -112,6 +113,8 @@ function StepCards({
     ...props
 }: ChapterStepsProps & { arts: (StepArt | null)[]; withheld: boolean[] }) {
     const [openKey, setOpenKey] = useState<string | null>(null);
+    /* closed for good as it becomes the next one, as a stop on the trail is (MISSIONS-53) */
+    if (openKey !== null && openKey === props.nextId) setOpenKey(null);
     const tiles: (PictureTile & { row: StepRowView })[] = rows.map((row, i) => {
         const { step, view } = row;
         const status = getStepStatus(step, props.state, props.ctx);
@@ -142,8 +145,7 @@ function StepCards({
     return (
         <PictureGrid
             tiles={tiles}
-            /* a step whose details were open when it became the next one closes (MISSIONS-53) */
-            openKey={openKey === props.nextId ? null : openKey}
+            openKey={openKey}
             onOpen={setOpenKey}
             showMark={false}
             className="step-grid"
@@ -212,7 +214,13 @@ export function ChapterSteps(props: ChapterStepsProps) {
         if (view === 'masked' || withheld[i] || !props.guide.stepArt) return null;
         return props.guide.stepArt(step, props.chapter.locationId);
     });
-    const pictured = arts.some(hasArt);
+    /* a "?" standing for a picture that waits makes the chapter a pictured one already, so Hint
+     * changes that one picture and not the whole layout (SPOILERS-59) */
+    const waiting = props.rows.some(
+        ({ step }, i) =>
+            withheld[i] && props.guide.hasStepArt?.(step, props.chapter.locationId) === true,
+    );
+    const pictured = waiting || arts.some(hasArt);
     if (pictured && wide) return <StepCards {...props} arts={arts} withheld={withheld} />;
     return (
         <ol className={`guide-steps ${pictured ? 'step-trail' : ''}`}>

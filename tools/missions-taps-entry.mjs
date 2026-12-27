@@ -13,14 +13,18 @@ export const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Walkthrough } from './packages/web/src/widgets/Walkthrough.tsx';
-import { RouteBanner } from './packages/web/src/map/MapChrome.tsx';
+import { MapBottomBar } from './packages/web/src/map/MapPanelParts.tsx';
 import { stubGuide } from './packages/web/src/testing/guide.ts';
 import { state } from './packages/web/src/testing/fixtures.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
 
 const svg = (fill) => 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="' + fill + '"/></svg>');
-const ART = { place: { url: svg('#3b5a3b'), at: { fu: 0.4, fv: 0.6 } }, subjects: [svg('#a33')] };
+/* each step's own colours, so another step's picture is seen to be the wrong one */
+const artOf = (step) => {
+    const n = Number(step.id.slice(1));
+    return { place: { url: svg('hsl(' + n * 40 + ' 20% 30%)'), at: { fu: 0.4, fv: 0.6 } }, subjects: [svg('hsl(' + n * 40 + ' 60% 40%)')] };
+};
 /* longer than any pack's step, so the words fill the big card */
 const LONG = 'Melt the hall’s green door, light the three torches and pound the switch behind them: the pillar rises. '.repeat(5);
 const step = (id, title) => ({ id, title, text: LONG, done: { flag: id }, pinId: id, needs: ['key', 'lamp', 'rope'] });
@@ -32,13 +36,14 @@ const walkthrough = { chapters: [
     ] },
 ] };
 const s = state({ flags: { k1: true, k2: false, k3: false, k4: false, k5: false, k6: false, k7: false, k8: false } });
+const noop = () => undefined;
 const root = () => {
     document.body.innerHTML = '<div id="host"></div>';
     return createRoot(document.getElementById('host'));
 };
 
 window.mountWalkthrough = (level) => {
-    const guide = stubGuide({ stepArt: () => ART, locationName: () => 'the Keep of the Broken Bridge' });
+    const guide = stubGuide({ stepArt: artOf, hasStepArt: () => true, locationName: () => 'the Keep of the Broken Bridge' });
     flushSync(() => root().render(
         <div id="scroller" style={{ height: '100vh', overflowY: 'auto' }}>
             <div style={{ maxWidth: 746, margin: '0 auto', padding: 16 }}>
@@ -52,10 +57,17 @@ window.mountWalkthrough = (level) => {
 window.mountRoute = (label, readout) => {
     const distance = { current: null };
     flushSync(() => root().render(
-        <div className="fm-map-panel" style={{ height: 600 }}><div className="map-stage"><div className="map-bar-bottom">
-            <RouteBanner label={label} wayfinding arrowRef={{ current: null }} distanceRef={distance}
-                onCenter={() => undefined} onClear={() => undefined} />
-        </div></div></div>,
+        <div className="fm-map-panel" style={{ height: 600 }}><div className="map-stage">
+            <MapBottomBar bannerLabel={label} wayfinding onCenter={noop} navProblem={null} mapsBuild={null}
+                p={{ onClearOverlay: noop, onChangeMapOptions: noop, mapOptions: {} }}
+                el={{ wayfindArrow: { current: null }, wayfindDist: distance }}
+                v={{
+                    camera: { toggleFollow: noop, resetView: noop },
+                    hudState: { follow: false, zoomPct: 190 },
+                    base: { hasMeshLayer: true, modes: ['render', 'outline'], mode: 'render' },
+                    isTiltedOrRotated: false, angles3d: { yawDeg: 0, pitchDeg: 90 }, setAngles3d: noop,
+                }} />
+        </div></div>,
     ));
     /* the Map's animation loop fills it on every frame */
     distance.current.textContent = readout;

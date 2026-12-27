@@ -1,4 +1,8 @@
-import type { SpoilerLevel, Walkthrough as WalkthroughData } from '@gameslate/sdk';
+import {
+    guardNotNull,
+    type SpoilerLevel,
+    type Walkthrough as WalkthroughData,
+} from '@gameslate/sdk';
 import { act, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { state } from '../testing/fixtures.js';
@@ -35,14 +39,20 @@ const artOf = (id: string): StepArt => ({
 const page = (
     s: ReturnType<typeof at>,
     level: SpoilerLevel,
-    { walkthrough = wt, art = artOf }: { walkthrough?: WalkthroughData; art?: typeof artOf } = {},
+    {
+        walkthrough = wt,
+        art = artOf,
+    }: { walkthrough?: WalkthroughData; art?: (id: string) => StepArt | null } = {},
 ) =>
     underSpoilers(
         <Walkthrough
             walkthrough={walkthrough}
             state={s}
             ctx={{}}
-            guide={stubGuide({ stepArt: step => art(step.id) })}
+            guide={stubGuide({
+                stepArt: step => art(step.id),
+                hasStepArt: step => art(step.id) !== null,
+            })}
             shuffling="plain"
         />,
         scopeAt(level, { state: s, here: 'elsewhere' }),
@@ -82,6 +92,39 @@ describe('SPOILERS-59: Hint draws the picture on the step’s own card too', () 
         expect(r.container.querySelectorAll('.guide-chapter .step-pic.is-unseen').length).toBe(2);
     });
 
+    it('SPOILERS-59: an earlier save, the same step Next again, waits for Hint again', () => {
+        screen(true);
+        const r = render(page(at(false), 'found'));
+        r.click(r.button('Hint'));
+        expect(r.text()).toContain('Pull it.');
+        r.rerender(page(at(true), 'found'));
+        r.rerender(page(at(false), 'found'));
+        expect(r.button('Hint')).toBeDefined();
+        expect(r.text()).not.toContain('Pull it.');
+        expect(nextPictures(r.container)).toEqual([]);
+    });
+
+    const first: WalkthroughData = {
+        chapters: [{ id: 'c', title: 'The Yard', steps: wt.chapters[0]?.steps.slice(1) ?? [] }],
+    };
+    it.each(LAYOUTS)(
+        'SPOILERS-59: on %s a chapter whose first step waits is laid out as after Hint',
+        (_what, wide) => {
+            screen(wide);
+            const layout = (box: HTMLElement) =>
+                box.querySelector('.step-grid, .step-trail')?.classList.value;
+            const r = render(page(at(false), 'found', { walkthrough: first }));
+            const before = layout(r.container);
+            expect(before).toContain(wide ? 'step-grid' : 'step-trail');
+            expect(nextButton(r.container)?.querySelector('.is-unseen')).not.toBeNull();
+            r.click(r.button('Hint'));
+            expect(layout(r.container)).toBe(before);
+            /* no picture to wait for: the plain list, as ever (MISSIONS-50) */
+            const none = render(page(at(false), 'found', { walkthrough: first, art: () => null }));
+            expect(layout(none.container)).toBeUndefined();
+        },
+    );
+
     it('SPOILERS-59: the step after it starts at its own Hint', () => {
         screen(true);
         const r = render(page(at(false), 'found'));
@@ -110,6 +153,22 @@ describe('MISSIONS-53: the next step’s own card brings the big card into view'
         scrolled.mockRestore();
     });
 
+    it.each([
+        ['taller than its page, by its top', 900, 'start'],
+        ['no taller, by the nearest edge', 400, 'nearest'],
+    ])('MISSIONS-53: a card %s', (_what, height, block) => {
+        screen(true);
+        vi.stubGlobal('innerHeight', 800);
+        const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+        const r = inDocument(page(at(false), 'found'));
+        const big = r.container.querySelector('.guide-next');
+        guardNotNull(big, 'no Next card');
+        vi.spyOn(big, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, height));
+        r.click(nextButton(r.container));
+        expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ block }));
+        scrolled.mockRestore();
+    });
+
     it('MISSIONS-53: the outline goes when the focus moves on', () => {
         screen(true);
         const r = inDocument(page(at(false), 'found'));
@@ -131,6 +190,9 @@ describe('MISSIONS-53: the next step’s own card brings the big card into view'
             );
             r.rerender(page(at(true), 'all'));
             expect(r.container.querySelector('.guide-chapter .guide-step-text')).toBeNull();
+            /* and once it is done it doesn't open again by itself */
+            r.rerender(page(at(true, true), 'all'));
+            expect(r.container.querySelector('.guide-chapter .guide-step-text')).toBeNull();
         },
     );
 });
@@ -150,6 +212,22 @@ describe('MISSIONS-14: the next step is counted, recorded or not', () => {
         expect(r.container.querySelector('.guide-next-title')?.textContent).toBe('Beat the king');
         expect(badge(r.container)?.textContent).toBe('3/4');
         expect(badge(r.container)?.querySelector('.unknown-mark')).toBeNull();
+    });
+
+    it('MISSIONS-14: a chapter with no recorded step keeps no count, though Next is in it', () => {
+        const unread: WalkthroughData = {
+            chapters: [
+                { id: 'keep', title: 'The Keep', steps: wt.chapters[0]?.steps.slice(0, 1) ?? [] },
+                {
+                    id: 'end',
+                    title: 'The End',
+                    steps: ['a', 'b'].map(id => ({ id, title: id, text: id })),
+                },
+            ],
+        };
+        const r = render(page(at(true), 'all', { walkthrough: unread }));
+        expect(r.container.querySelector('.guide-next-title')?.textContent).toBe('a');
+        expect(badge(r.container)).toBeNull();
     });
 
     it('MISSIONS-14: while another step is Next it is counted aside', () => {
