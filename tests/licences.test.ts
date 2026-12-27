@@ -40,11 +40,25 @@ describe("GameSlate's licence", () => {
         }
     });
 
+    it('LICENCE-01: no rule, lens or skill still calls the app or every plugin MIT', () => {
+        const where = ['CLAUDE.md', 'AGENTS.md', '.claude', 'packages/sdk/template'];
+        const files = execFileSync(
+            'git',
+            ['ls-files', '--cached', '--others', '--exclude-standard', '--', ...where],
+            { cwd: ROOT, encoding: 'utf8' },
+        );
+        const guidance = files.split('\n').filter(f => f.endsWith('.md'));
+        expect(guidance).toContain('packages/sdk/template/AGENTS.plugin.md');
+        const callsItMit =
+            /\b(GameSlate|app|core|engine|plugins?|it) (is|are) MIT\b|\b(this|own) MIT code|\| Engine \|[^|]*\| MIT \|/i;
+        expect(guidance.filter(f => callsItMit.test(read(f).replace(/\s+/g, ' ')))).toEqual([]);
+    });
+
     it('LICENCE-06: the audit still fails on GPL code, which the exception could not cover', () => {
         for (const id of [APP_LICENCE, 'GPL-3.0-only', 'GPL-2.0-or-later', 'AGPL-3.0-or-later'])
             expect(isPermissive(id), id).toBe(false);
         expect(read('PLUGIN-EXCEPTION.md').replace(/\s+/g, ' ')).toContain(
-            "GameSlate takes in no one else's GPL code",
+            "the app takes in no one else's GPL code",
         );
     });
 });

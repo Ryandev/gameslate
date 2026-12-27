@@ -39,4 +39,6 @@ The exception's wording follows the GStreamer exception of 2008
 FSF's own example (<https://www.gnu.org/licenses/gpl-faq.html#LinkingOverControlledInterface>).
 
 Only GameSlate's own copyright holders can give this permission, and only for their own code, so
-GameSlate takes in no one else's GPL code.
+the app takes in no one else's GPL code. The demo page's game engine (Chocolate Doom) and
+`tools/demo-engine/gameslate.patch`, our changes to it, are GPL-2.0-or-later, without this exception:
+they run on the website only and are no part of the app.

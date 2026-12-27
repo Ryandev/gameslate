@@ -21,14 +21,15 @@ blob that runs with our code".
 ## Criteria
 
 - **LICENCE-01** `LICENSE` is the FSF's text of the GPL, version 3, byte for byte, and the root's and
-  every workspace's `license` field says `GPL-3.0-or-later`, but for the sdk's.
+  every workspace's `license` field says `GPL-3.0-or-later`, but for the sdk's. No rule, lens or skill calls the app, or every plugin, MIT.
 - **LICENCE-02** The sdk and its template carry the MIT licence, in their `LICENSE` and `license`
   fields.
 - **LICENCE-03** No file the sdk publishes, its template included, imports a file outside
   `packages/sdk` or one of the app's packages, so a plugin's bundle never carries GPL code of ours.
 - **LICENCE-04** The Linux archive and the Windows zip (and so its installer) carry `LICENSE` and
   `PLUGIN-EXCEPTION.md`, and the web app's build carries both as text, for Settings → About, the demo
-  site and an update on Windows, which replaces only `app\`.
+  site and an update on Windows, which replaces only `app\`. The daemon sends them as plain text, and has a device ask again each time:
+  only the build's hashed `/assets/` are cached for good.
 - **LICENCE-05** A built plugin carries its repository's `LICENSE`.
 - **LICENCE-06** The dependency audit fails on a package under the GPL, version 3 included, and
   `PLUGIN-EXCEPTION.md` says why the app can take none.

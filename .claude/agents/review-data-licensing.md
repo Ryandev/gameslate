@@ -20,7 +20,8 @@ Look for:
   them (Star Fox 64's first manual: the booklet's prologue and the Japanese Wikipedia's planet
   entries, 2026-12-22).
 - Code ported from a decomp or port: open the source's LICENSE. GPL or unlicensed code ported
-  into this MIT code is high severity (only facts such as addresses and layouts may be taken). For
+  into the app, the sdk or a plugin is high severity, though the app itself is GPL
+  (`docs/specs/licence.md`; only facts such as addresses and layouts may be taken). For
   MIT/BSD/CC0 code, check for the `THIRD_PARTY_NOTICES.md` entry and a `/*! */` header on each
   derived file.
 
