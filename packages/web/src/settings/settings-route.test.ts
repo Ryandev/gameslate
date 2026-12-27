@@ -26,7 +26,8 @@ describe('Settings addresses', () => {
         '#',
         '#settings/',
         '#settings/nope',
-        '#settings/plugins/extra',
+        /* a plugin's page is an address now (SETTINGS-313): a deeper path is still none */
+        '#settings/plugins/extra/more/deep',
         '#settings/../etc',
         '#settings/<img src=x onerror=1>',
         '#settings/__proto__',

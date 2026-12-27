@@ -1,0 +1,91 @@
+/* Settings → Plugins (SETTINGS-310 to 321): the rows of the two lists and a plugin's page. The look
+ * is the shell's (settings-shell.css); this holds only what the Plugins pages add. */
+
+.plugins-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.plugin-row-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.plugin-row-line {
+    color: var(--muted);
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+/* amber means "waiting on you" and nothing else (the mark and the word stay) */
+.settings-state.is-waiting,
+.plugin-page-state.is-waiting {
+    color: var(--waiting);
+}
+.plugin-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.plugin-page-title {
+    margin: 0;
+    font-size: 19px;
+    color: var(--ink-strong);
+}
+.plugin-page-state {
+    margin: 0;
+    color: var(--muted);
+    font-size: 15px;
+}
+.plugin-facts {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.plugin-fact {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 16px;
+    align-items: center;
+}
+.plugin-fact + .plugin-fact {
+    border-top: 1px solid var(--border);
+}
+.plugin-fact dt {
+    font-weight: 600;
+}
+.plugin-fact dd {
+    margin: 0;
+    color: var(--muted);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.plugin-games {
+    margin: 0;
+    padding: 0 0 0 20px;
+}
+.opt-word {
+    flex: none;
+    color: var(--muted);
+    font-size: 15px;
+}
+/* a link written on the gold in a plugin's page (Block reading) is in the page's ink, not its trim,
+ * which was 2.5:1 on the gold; the Plugins list's plates keep the trim on dark */
+[data-frame='page'] .settings-group > .plugin-job-note .text-link-btn {
+    color: var(--page-ink);
+    text-decoration: underline;
+}
+/* anything tapped on these pages is 44 px at least (SETTINGS-166, 320) */
+.plugins-page button,
+.plugins-page summary,
+.plugins-page .text-link-btn,
+.plugins-page .opt-row-btn {
+    min-width: 44px;
+    min-height: 44px;
+}

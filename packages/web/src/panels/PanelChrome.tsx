@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { PanelId } from '../settings/appConfig.js';
 import { IconCheck, IconClose, IconSliders } from '../icons.js';
 
@@ -82,6 +82,10 @@ export function InlineOptions(props: { title: string; onClose: () => void; child
     );
 }
 
+/** Under Settings' pages a switch says "On" or "Off" in words, with a mark, and draws no icon
+ * (SETTINGS-163, 165, 320); everywhere else it is the check box it was. */
+export const SwitchInWords = createContext(false);
+
 /** A labelled on/off row with a check box. */
 export function OptionToggle(props: {
     label: string;
@@ -90,6 +94,7 @@ export function OptionToggle(props: {
     /** shown as it is, but can't be changed here (PAIRING-17) */
     disabled?: boolean;
 }) {
+    const inWords = useContext(SwitchInWords);
     return (
         <button
             type="button"
@@ -98,9 +103,13 @@ export function OptionToggle(props: {
             disabled={props.disabled}
         >
             <span>{props.label}</span>
-            <span className={`chk ${props.checked ? 'on' : ''}`}>
-                {props.checked ? <IconCheck /> : null}
-            </span>
+            {inWords ? (
+                <span className="opt-word">{props.checked ? '● On' : '○ Off'}</span>
+            ) : (
+                <span className={`chk ${props.checked ? 'on' : ''}`}>
+                    {props.checked ? <IconCheck /> : null}
+                </span>
+            )}
         </button>
     );
 }

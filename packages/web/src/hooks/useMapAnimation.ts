@@ -4,7 +4,11 @@ import type { FloorChange, NavMap, Route } from '../nav/navMap.js';
 import { nextTurn, routeStops, routeThrough, startingAt } from '../nav/routeThrough.js';
 import { MARKER_EASE } from '../map/height-shade.js';
 import { waypointLayer } from '../map/map-focus.js';
-import { projectWorldToMap3D, type Camera3DAngles, type MapView3D } from '../map/map-projection.js';
+import {
+    findProjectWorldToMap3D,
+    type Camera3DAngles,
+    type MapView3D,
+} from '../map/map-projection.js';
 import type { Camera } from './useMapGestures.js';
 import { useLatest } from './useLatest.js';
 import { isSharedFloor } from '../session/sharedLayers.js';
@@ -59,7 +63,7 @@ export interface AnimationEnv {
     onFloorChanges: (changes: FloorChange[]) => void;
 }
 
-interface LoopState {
+export interface LoopState {
     smoothU: number | null;
     smoothV: number | null;
     lastTrailKey: string;
@@ -135,7 +139,7 @@ function followPlayer(env: AnimationEnv, pctX: number, pctY: number): void {
     env.applyCameraDom();
 }
 
-function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D | null): void {
+export function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D | null): void {
     const pinEl = env.pinElRef.current;
     if (!pinEl) return;
     /* the player on a shared floor is the "you are here" of a pin, not a point of its own
@@ -144,7 +148,12 @@ function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D | null):
         pinEl.style.opacity = '0';
         return;
     }
-    const proj = projectWorldToMap3D(viewOf(env), pos);
+    const proj = findProjectWorldToMap3D(viewOf(env), pos);
+    /* behind a camera floor's camera the player isn't on its picture: no marker, no easing (MAP-549) */
+    if (!proj) {
+        pinEl.style.opacity = '0';
+        return;
+    }
     st.smoothU = st.smoothU === null ? proj.u : st.smoothU + (proj.u - st.smoothU) * MARKER_EASE;
     st.smoothV = st.smoothV === null ? proj.v : st.smoothV + (proj.v - st.smoothV) * MARKER_EASE;
     const pctX = Math.max(0, Math.min(100, (st.smoothU / env.vbW) * 100));
@@ -158,7 +167,7 @@ function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D | null):
 
 /* Redrawn only when the trail or the camera changed. Length alone freezes once the trail hits
  * its 250-point cap (oldest points shift out), so the key is the newest point, angles and pivot. */
-function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
+export function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
     const line = env.walkedLineRef.current;
     if (!line) return;
     if (!env.showWalkedTrail || isSharedFloor(env.layer)) {
@@ -175,12 +184,23 @@ function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
     const view = viewOf(env);
     const points = trail
         .filter(p => p.roomId === undefined || env.layer.rooms.includes(p.roomId))
-        .map(p => {
-            const uv = projectWorldToMap3D(view, p);
-            return `${uv.u.toFixed(1)},${uv.v.toFixed(1)}`;
+        .flatMap(p => {
+            const uv = findProjectWorldToMap3D(view, p);
+            return uv ? [`${uv.u.toFixed(1)},${uv.v.toFixed(1)}`] : [];
         })
         .join(' ');
     line.setAttribute('points', points);
+}
+
+/* "M u,v L u,v …" for the points on the floor's picture; one behind a camera floor's camera is
+ * left out (MAP-549). */
+function visibleLine(view: MapView3D, points: readonly ReturnType<typeof worldPoint>[]): string[] {
+    return points
+        .flatMap(p => {
+            const uv = findProjectWorldToMap3D(view, p);
+            return uv ? [uv] : [];
+        })
+        .map((uv, i) => `${i === 0 ? 'M' : 'L'} ${uv.u.toFixed(1)},${uv.v.toFixed(1)}`);
 }
 
 /* the route's line and its casing (MAP-49) take the same path */
@@ -192,7 +212,7 @@ function setRouteD(env: AnimationEnv, d: string): void {
 /* From the player (when known) through each waypoint; the trail's own "Start" is replaced by them.
  * With walk graphs the line follows walkable ground, each floor's stretch drawn on that floor
  * only; otherwise it goes straight. */
-function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null): void {
+export function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null): void {
     if (!env.aiRoutePathRef.current) return;
     const route = activeRoute(env.trail);
     if (!route) {
@@ -203,33 +223,14 @@ function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null
     if (walk) {
         const d = walk.legs
             .filter(leg => leg.layer === env.layer.id)
-            .flatMap(leg =>
-                leg.points.map((p, i) => {
-                    const uv = projectWorldToMap3D(view, worldPoint(p));
-                    return `${i === 0 ? 'M' : 'L'} ${uv.u.toFixed(1)},${uv.v.toFixed(1)}`;
-                }),
-            )
+            .flatMap(leg => visibleLine(view, leg.points.map(worldPoint)))
             .join(' ');
         setRouteD(env, d);
         return;
     }
-    const pts: Array<[number, number]> = [];
-    if (pos) {
-        const p = projectWorldToMap3D(view, pos);
-        pts.push([p.u, p.v]);
-    }
-    for (const wp of route.waypoints) {
-        if (wp.label === 'Start' && pos) continue;
-        const uv = projectWorldToMap3D(view, worldPoint(wp.world));
-        pts.push([uv.u, uv.v]);
-    }
-    const d =
-        pts.length >= 2
-            ? pts
-                  .map(([u, v], i) => `${i === 0 ? 'M' : 'L'} ${u.toFixed(1)},${v.toFixed(1)}`)
-                  .join(' ')
-            : '';
-    setRouteD(env, d);
+    const stops = route.waypoints.filter(wp => !(wp.label === 'Start' && pos)).map(wp => wp.world);
+    const line = visibleLine(view, [...(pos ? [pos] : []), ...stops.map(worldPoint)]);
+    setRouteD(env, line.length >= 2 ? line.join(' ') : '');
 }
 
 /** "12m · ↑ Higher · Upper Floor": distance, height hint and the destination's floor if different. */
@@ -259,18 +260,21 @@ export function wayfindReadout(
     return `${dist}${elevation}${floor}${needs}`;
 }
 
-function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: Route | null): void {
+export function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: Route | null): void {
     const dest = activeRoute(env.trail)?.waypoints.at(-1);
     if (!dest || !pos) return;
     const view = viewOf(env);
-    const p = projectWorldToMap3D(view, pos);
+    const p = findProjectWorldToMap3D(view, pos);
     /* the arrow points at the route's next turn, not through the walls at the destination */
     const next = walk ? nextTurn(walk) : undefined;
-    const d = projectWorldToMap3D(view, worldPoint(next ?? dest.world));
+    const d = findProjectWorldToMap3D(view, worldPoint(next ?? dest.world));
     const arrow = env.wayfindArrowRef.current;
-    if (arrow) {
-        const bearingDeg =
-            (Math.atan2((d.u - p.u) / env.vbW, -(d.v - p.v) / env.vbH) * 180) / Math.PI;
+    /* with either end behind a camera floor's camera there is no bearing on its picture; the
+     * distance below is in the game's units and stays (MAP-549, MAP-550) */
+    if (arrow && p && d) {
+        /* one viewBox unit is as long across as down (the viewport has the floor's own aspect),
+         * so the bearing is of the raw difference: 0 up, clockwise (MAP-552) */
+        const bearingDeg = (Math.atan2(d.u - p.u, -(d.v - p.v)) * 180) / Math.PI;
         arrow.style.transform = `rotate(${bearingDeg.toFixed(1)}deg)`;
     }
     const label = env.wayfindDistRef.current;

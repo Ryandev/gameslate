@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
-import { openSettingsPage } from './ui-check-nav.mjs';
+import { openPluginPage, openSettingsPage } from './ui-check-nav.mjs';
 
 const TOUCH_PX = 44;
 /* a host at CREDIT_HOST_MAX (packages/sdk/src/plugin-package/credits.ts) */
@@ -253,31 +253,31 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
          * answered, not at the click, which raced it (2026-12-15) */
         const name = await waitForName(pluginName);
         if (!name) return expect(game, false, 'credits: the demo lists no plugin');
-        const card = page.locator('.plugin-block', {
-            has: page.locator('.plugin-name', { hasText: name }),
-        });
-        /* the playing game's plugin opens by itself once the state arrives: wait for that */
-        await card.waitFor();
+        /* the plugin's own page, from its row in the list (SETTINGS-310, 313) */
+        const card = await openPluginPage(page, name);
         await page.waitForTimeout(500);
-        if ((await card.getAttribute('open')) === null) await card.locator('> summary').click();
-        const dropdown = card.locator('.plugin-body > details.plugin-credits');
+        /* the credits are a row of the plugin's page that opens a page of their own (SETTINGS-315) */
+        const dropdown = card.locator('a.plugin-row', {
+            has: page.locator('.settings-row-title', { hasText: /^Credits$/ }),
+        });
         /* SETTINGS-53 */
         expect(
             game,
             (await dropdown.count()) === 1,
-            "credits: the plugin's card has no Credits dropdown",
+            "credits: the plugin's page has no Credits row",
         );
         if ((await dropdown.count()) !== 1) return;
-        const summary = dropdown.locator('> summary');
-        const tall = (await summary.boundingBox())?.height ?? 0;
+        const tall = (await dropdown.boundingBox())?.height ?? 0;
         /* THEME-05 */
-        expect(game, tall >= TOUCH_PX, `credits: the dropdown is ${tall}px tall`);
+        expect(game, tall >= TOUCH_PX, `credits: the Credits row is ${tall}px tall`);
         expect(
             game,
-            (await dropdown.getAttribute('open')) === null,
-            'credits: the dropdown starts open',
+            (await page.locator('.plugin-credits-list').count()) === 0,
+            "credits: the list is already on the plugin's page, not a page of its own",
         );
-        await summary.click();
+        await dropdown.click();
+        const list = page.locator('.plugin-page .plugin-credits-list');
+        await list.waitFor({ timeout: 5000 });
         const id = await page.evaluate(
             n =>
                 fetch('/api/plugins')
@@ -287,11 +287,13 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         );
         const notices = `/api/plugin-notices/${encodeURIComponent(id)}`;
         const where = { game, expect, notices };
-        checkList(await dropdown.locator('.plugin-credits-list').evaluate(measureCredits), {
+        checkList(await list.evaluate(measureCredits), {
             ...where,
             where: 'Settings → Plugins',
         });
-        await card.screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
+        await page
+            .locator('.plugin-page')
+            .screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
 
         await openSettingsPage(page, 'about');
         const about = page.locator('.about-plugin', {

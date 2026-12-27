@@ -14,7 +14,7 @@ import { RenderedCells } from './MapRenderedCells.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
 import { splitAtGround, type GroundShading } from './height-shade.js';
-import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
  * The map viewport's layers, bottom to top: the base map (3D mesh, rendered image, vector
@@ -43,7 +43,8 @@ export function nudgeHighlightFor(
 ): NudgeHighlight | null {
     const dest = trail?.nudgeOnly ? trail.waypoints.at(-1) : undefined;
     if (!dest) return null;
-    const uv = projectWorldToMap3D(view, worldPoint(dest.world));
+    const uv = findProjectWorldToMap3D(view, worldPoint(dest.world));
+    if (!uv) return null;
     const poly =
         !tilted && rooms.length > 1 ? findContainingOrNearestPolygon(uv.u, uv.v, [...rooms]) : null;
     if (poly) {
@@ -68,9 +69,11 @@ export interface RouteWaypoint {
 export function routeWaypointsFor(trail: MapTrail | null, view: MapView3D): RouteWaypoint[] {
     if (!trail || trail.nudgeOnly) return [];
     const stops = trail.waypoints.filter(w => w.label !== 'Start');
-    return stops.map((wp, idx) => {
-        const uv = projectWorldToMap3D(view, worldPoint(wp.world));
-        return { index: idx + 1, isDestination: idx === stops.length - 1, u: uv.u, v: uv.v };
+    return stops.flatMap((wp, idx) => {
+        const uv = findProjectWorldToMap3D(view, worldPoint(wp.world));
+        /* numbered by the route's own order, so a stop behind the camera leaves its number unused */
+        if (!uv) return [];
+        return [{ index: idx + 1, isDestination: idx === stops.length - 1, u: uv.u, v: uv.v }];
     });
 }
 
@@ -252,7 +255,7 @@ function BaseMapPicture(props: BaseMapProps) {
 }
 
 /* While tilted, a dashed stem drops from each raised pin to its spot on the floor. */
-function ElevationStems({
+export function ElevationStems({
     landmarks,
     view,
 }: {
@@ -263,8 +266,8 @@ function ElevationStems({
     return (
         <>
             {landmarks.map(lm => {
-                const p = projectWorldToMap3D(view, worldPoint(lm.world));
-                if (Math.abs(p.v - p.floorV) < 3) return null;
+                const p = findProjectWorldToMap3D(view, worldPoint(lm.world));
+                if (!p || Math.abs(p.v - p.floorV) < 3) return null;
                 return (
                     <g key={`stem-${lm.id}`}>
                         <line

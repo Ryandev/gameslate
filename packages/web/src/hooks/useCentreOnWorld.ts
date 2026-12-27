@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import { layerViewBox, type MapLayer } from '@gameslate/sdk';
 import type { FocusPoint } from '../map/map-focus.js';
-import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
+import { findProjectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
 import type { useMapCamera } from './useMapCamera.js';
 
 /**
@@ -39,9 +39,12 @@ export function useCentreOnWorld(o: {
             pivotY: o.pivotYRef.current,
         };
         const [x, y, z] = world;
-        const uv = projectWorldToMap3D(view, { x, y, z, headingDeg: 0 });
+        const uv = findProjectWorldToMap3D(view, { x, y, z, headingDeg: 0 });
         const switching = layer.id !== activeLayer.id;
         if (switching) o.setManualLayerId(layer.id);
+        /* behind a camera floor's camera there is nowhere on its picture to centre on (MAP-549):
+         * the floor still shows, where it was */
+        if (!uv) return;
         if (switching && (tw !== vbW || th !== vbH)) {
             after.current = { layerId: layer.id, u: uv.u, v: uv.v, minZoom };
             return;

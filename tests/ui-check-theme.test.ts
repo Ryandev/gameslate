@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { goldTextMissed } from '../tools/ui-check-theme.mjs';
 
@@ -17,5 +18,34 @@ describe('text on the gold page (THEME-02)', () => {
 
     it('passes text under 4.5:1 that is visually hidden, which nobody sees', () => {
         expect(goldTextMissed({ ...onGold, color: 'rgb(210, 175, 90)', hidden: true })).toBeNull();
+    });
+});
+
+describe('a link written on the gold in a plugin page (THEME-02, SETTINGS-73)', () => {
+    const css = readFileSync('packages/web/src/panels/settings-plugins.css', 'utf8');
+
+    it('is in the page ink, which holds 4.5:1 on the default gold', () => {
+        expect(css).toMatch(
+            /\[data-frame='page'\] \.settings-group > \.plugin-job-note \.text-link-btn \{[^}]*color: var\(--page-ink\)/,
+        );
+        expect(
+            goldTextMissed({
+                ...onGold,
+                text: 'Block reading',
+                color: 'rgb(26, 23, 18)',
+                hidden: false,
+            }),
+        ).toBeNull();
+    });
+
+    it('the trim it replaced is the 2.5:1 the demo measured', () => {
+        expect(
+            goldTextMissed({
+                ...onGold,
+                text: 'Block reading',
+                color: 'rgb(210, 175, 90)',
+                hidden: false,
+            }),
+        ).toMatch(/under 4\.5:1/);
     });
 });

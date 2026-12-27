@@ -58,15 +58,15 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.3.1",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.1/dreamcast-0.3.1.zip",
-            "sha256": "45c63d6f4234c7b7f748481165ead2d6abd3d985ddb07c0de6c4cb7c3adc6647",
+            "version": "0.3.2",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.2/dreamcast-0.3.2.zip",
+            "sha256": "91f377a1de4c35202f17b85ef2d9a891764383e5fd10294dc0e6c0944c146a5b",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.3.1",
+                "version": "0.3.2",
                 "sdkApi": 5,
-                "minSdk": "0.33.0",
+                "minSdk": "0.36.0",
                 "credits": [
                     {
                         "name": "reshaped/sonic-adventure",
@@ -99,7 +99,25 @@
                         ],
                         "inputs": [
                             {
-                                "label": "Sonic Adventure (US disc, MK-51000 V1.005) as a .gdi with its track files beside it",
+                                "label": "Sonic Adventure (US disc, MK-51000 V1.005): .gdi and tracks, in a folder named Sonic Adventure",
+                                "folders": [
+                                    "~/.local/share/chimera/content/dreamcast/Sonic Adventure",
+                                    "~/Emulation/roms/dreamcast/Sonic Adventure",
+                                    "~/Emulation/roms/dc/Sonic Adventure",
+                                    "~/ROMs/dreamcast/Sonic Adventure",
+                                    "~/ROMs/dc/Sonic Adventure",
+                                    "~/roms/dreamcast/Sonic Adventure",
+                                    "~/roms/dc/Sonic Adventure",
+                                    "~/retrodeck/roms/dreamcast/Sonic Adventure"
+                                ],
+                                "files": [
+                                    "*.gdi",
+                                    "*.bin",
+                                    "*.raw"
+                                ]
+                            },
+                            {
+                                "label": "Sonic Adventure (US disc, MK-51000 V1.005): .gdi and tracks, there or in a folder inside",
                                 "folders": [
                                     "~/.local/share/chimera/content/dreamcast",
                                     "~/Emulation/roms/dreamcast",
@@ -110,10 +128,13 @@
                                     "~/roms/dc",
                                     "~/retrodeck/roms/dreamcast"
                                 ],
-                                "extensions": [
-                                    ".gdi",
-                                    ".bin",
-                                    ".raw"
+                                "files": [
+                                    "*.gdi",
+                                    "*.bin",
+                                    "*.raw",
+                                    "*/*.gdi",
+                                    "*/*.bin",
+                                    "*/*.raw"
                                 ]
                             }
                         ],
@@ -132,11 +153,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "2cfc3ebb296af2d4a5246b9875fef0a5c7528f3f935068bef1bfffee806478f4"
+                    "sha256": "14b936f3719df3efe511c32fc9e0a01bf99f34d7713cc9076a0eae52dc18bbe0"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "9c43942e92bf48e5c66099476a027f92133ac6329f1f813ac7cf894fa04e15cf"
+                    "sha256": "0c8431e3e0e19eed6eeb0229f3f3db58cdb00540029fa5d306c6e8fb382dfafe"
                 }
             }
         },
@@ -1285,15 +1306,16 @@
         {
             "id": "perfect-dark",
             "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.14",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.14/perfect-dark-0.5.14.zip",
-            "sha256": "16b745d2f09570bbb4e1160c29c71a0ea117c396a5e2cbbd03593f55469ae325",
+            "version": "0.5.15",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.15/perfect-dark-0.5.15.zip",
+            "sha256": "434faa2f4804600ed79c23ce3cd8e90ba42082a67dedf94836ab42f180ecb99c",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.14",
+                "version": "0.5.15",
                 "sdkApi": 5,
+                "minSdk": "0.36.0",
                 "games": [
                     {
                         "id": "perfect-dark",
@@ -1357,11 +1379,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "339faebcc3787fac7d1e4e9ae6346d38a3fc6eb657ec8a346c06cb576cbba67c"
+                    "sha256": "cc0193397c04fabc09acc64fabcf98daa5e12786b6c2b83c3a713efcc3494d1f"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "97c0a5425b67458241bac00177fbc75d14caa8672c649edcb92a1053e47bdb8e"
+                    "sha256": "c9c4a4492d51e105a866e7955182105725f56baf3fcac7376362dc907786acc5"
                 }
             }
         },
@@ -2123,15 +2145,16 @@
         {
             "id": "timesplitters-2",
             "repo": "Ryandev/gameslate-timesplitters2",
-            "version": "0.4.12",
-            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.12/timesplitters-2-0.4.12.zip",
-            "sha256": "e9d34147ac30fb63d5b4ee721f00dcaba530c85f43f929aab288a7ca7e386b4e",
+            "version": "0.4.13",
+            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.13/timesplitters-2-0.4.13.zip",
+            "sha256": "4025046abcb108166920a317fab5986d7869bd2d7ad9d800761ca64e0785c3d6",
             "manifest": {
                 "id": "timesplitters-2",
                 "name": "TimeSplitters 2",
                 "author": "Ryandev",
-                "version": "0.4.12",
+                "version": "0.4.13",
                 "sdkApi": 5,
+                "minSdk": "0.36.0",
                 "games": [
                     {
                         "id": "timesplitters-2",
@@ -2168,7 +2191,7 @@
                     },
                     {
                         "name": "CPython",
-                        "for": "math.hypot's algorithm, followed so the map geometry matches the Python builder",
+                        "for": "math.hypot, whose code the map builder follows so its geometry matches the Python builder it was ported from",
                         "url": "https://github.com/python/cpython"
                     },
                     {
@@ -2182,25 +2205,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "3a0b8da4e65b936fe40f9c6f2211bb3a7045c0ab08b0a5dde2dd2291b6715c2f"
+                    "sha256": "a335e0f0fbd85442d7c6e253e85723ca59305d6d8a336b48a115c8d0ce587bf0"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "790440c48ac51b45a936d7e8e493a535b2b7d42e32b822ab7bb18adc287507de"
+                    "sha256": "85359ca0396d1b7ddad7deda3696e7e0f0ab4eafdd3e7193665c4d4ded0811ae"
                 }
             }
         },
         {
             "id": "xbox360",
             "repo": "Ryandev/gameslate-xbox360",
-            "version": "0.2.27",
-            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.27/xbox360-0.2.27.zip",
-            "sha256": "dcef83f2c43f02ac657ce15972bd442c32f06a8eda268a1dec29a57c2982acc9",
+            "version": "0.3.0",
+            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.0/xbox360-0.3.0.zip",
+            "sha256": "05edcaa4e04bb5d3b07faba9bd762d729f9d2d4ee83e13ec096def3bf4465676",
             "manifest": {
                 "id": "xbox360",
                 "name": "Xbox 360",
-                "version": "0.2.27",
+                "version": "0.3.0",
                 "sdkApi": 5,
+                "minSdk": "0.44.0",
                 "credits": [
                     {
                         "name": "hedge-dev/SWA",
@@ -2216,6 +2240,7 @@
                 "games": [
                     {
                         "id": "sonic-unleashed",
+                        "mapsSince": "0.3.0",
                         "title": "Sonic Unleashed",
                         "aliases": [
                             "swa",
@@ -2251,11 +2276,17 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "6f36a77fe6d50dde6c576f4aaefa4512849a17ee95b4d0f989a64bd8781f6832"
+                    "sha256": "e14084626662887ba9509fd902dbeee0955293737769acfba11b5d3d78d24a82"
                 },
+                "wasm": [
+                    {
+                        "file": "painter.wasm",
+                        "sha256": "75fb2021e321f2e9ede7e9e33a72bc950c3844622313763be633ee6a22e63615"
+                    }
+                ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "cc205bf86160e85f207009e0c4f3122535a54b9d16ccc9244bef1bbe4ec8a340"
+                    "sha256": "92b4553f4d847468f6ff0dd24e7791278da0d423412c9fde5178e49996581fb6"
                 }
             }
         }

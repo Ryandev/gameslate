@@ -1,8 +1,10 @@
 /*
  * SETTINGS-82 in the browser: the camera button beside Look up is a fingertip tall and wide, and
- * sits on the same row as the field and Look up at phone width. Runs on the Settings page with
- * its sections open (the demo's page is the PC's own, which may change plugins).
+ * sits on the same row as the field and Look up at phone width. Runs on Settings → Plugins' list, where
+ * Add plugin is, with its sections open (the demo's page is the PC's own, which may change plugins).
  */
+
+import { openPluginsList } from './ui-check-nav.mjs';
 
 const TOUCH_PX = 44;
 
@@ -32,6 +34,8 @@ function measureRow() {
 }
 
 export async function checkQrButton(page, game, expect) {
+    /* Add plugin is at the foot of the Plugins list (SETTINGS-319), not on a plugin's page */
+    await openPluginsList(page);
     const m = await page.evaluate(measureRow);
     expect(game, m.camera !== null, 'Settings: Add plugin has no camera button (SETTINGS-80)');
     if (!m.camera || !m.field || !m.lookUp) return;

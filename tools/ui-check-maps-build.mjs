@@ -36,10 +36,11 @@ export async function checkMapsBuild(page, game, expect, outDir) {
         expect(game, about.length === 0, `the Map says of maps built now: ${about}`);
     }
     await openSettingsPage(page, 'plugins');
+    /* arriving at Plugins opens the playing game's plugin page by itself (SETTINGS-323) */
+    await page.locator('.plugin-page').waitFor({ timeout: 5000 });
     await page.waitForTimeout(300);
-    const problems = await page.$$eval(
-        '.plugin-block[open] .plugin-game .plugin-job-note.is-error',
-        els => els.map(e => e.textContent ?? ''),
+    const problems = await page.$$eval('.plugin-page .plugin-game .plugin-job-note.is-error', els =>
+        els.map(e => e.textContent ?? ''),
     );
     const inCog = problems.filter(t => t.startsWith(COG_NOTICE));
     /* SETTINGS-45 */
