@@ -46,9 +46,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.61",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.61/ps1-0.4.61.zip",
-      "sha256": "e4406c903d3a896593d560ff82a479d0bdb5bc37e86789d180dd2eada5e7274d"
+      "version": "0.4.62",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.62/ps1-0.4.62.zip",
+      "sha256": "1cc11fc16d7cf7fee2396ee1a4ea55ca059d763774efffb678fe185be29032f9"
     },
     {
       "id": "ps3",
@@ -60,9 +60,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.37",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.37/shipofharkinian-0.8.37.zip",
-      "sha256": "8282f9b479e17186ade3f3c08d8a805ef86831e1c1a85050d2333570041be42b"
+      "version": "0.8.38",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.38/shipofharkinian-0.8.38.zip",
+      "sha256": "9bbf76b874811cb24aa425cf00df835b8e892a81505244246649f384e0385bdb"
     },
     {
       "id": "timesplitters-2",

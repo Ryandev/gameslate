@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.61",
+    "version": "0.4.62",
     "sdkApi": 5,
     "minSdk": "0.45.0",
     "games": [
@@ -117,7 +117,7 @@
             "aliases": [
                 "sotn"
             ],
-            "mapsSince": "0.4.61",
+            "mapsSince": "0.4.62",
             "inputs": [
                 {
                     "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -322,10 +322,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "054a84458e531a393d346107aa04cd0b994520d3b22ac1e766f012c6d34b15ba"
+        "sha256": "37aca040f5825262fe4dd201fa4bff532563647ec52f126228a6b983970ddcd9"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "8a2b2b318325616976e0be56fd4827989512a760d7a37247a5d1a2fc57e8bc2f"
+        "sha256": "7a2e41f5c2984e2a8a7e9092793312e113b2dab400831d8bbef7ae20391ba152"
     }
 }
