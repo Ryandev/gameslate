@@ -3,7 +3,7 @@
 
 /* the event bytes every save sends (the plugin's EVENT_BYTES), none set: without them a song not
  * held reads as unknown, and Next goes past it */
-const NO_EVENTS = Array.from({ length: 25 }, () => 0);
+const NO_EVENTS = Array.from({ length: 27 }, () => 0);
 
 /* The Wind Waker in Dragon Roost Cavern on a save past the Tower of the Gods and Fire Mountain,
  * its inventory as the gamecube plugin's decoder lists it (an upgraded bow lists the bow too), so
@@ -46,7 +46,7 @@ export function wwFrame(tick) {
             ],
             objectives: {},
             flags: {},
-            flagSets: { triforce: [0], collect: [0x02], events: NO_EVENTS },
+            flagSets: { triforce: [0], collect: [0x02], events: NO_EVENTS, spoilsGot: [0] },
             counters: {
                 hearts: 5.75,
                 heartsMax: 8,
