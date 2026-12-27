@@ -310,3 +310,4 @@ views), so a manual's Controls page embeds it as it is.
   shows both pictures, and a screen reader is still told the name. _(the maintainer, 2026-12-26:
   "keep the icon, but drop the text")_
 - **PADREF-91** When the only entry with a pad of its own is held back by the level, the moves the section's other entries share are still drawn, on the section's pad, as a set of their own: a withheld entry takes its own set with it and nothing else. _(ticket #753, from #605's first review)_
+- **PADREF-92** A box taller than the screen whose top is off the screen (above it, or past its foot) is scrolled so its heading is at the top; one already showing its top is left where it is (this amends PADREF-74). Tested with a mocked layout, which proves the call and its alignment, not where a real browser lands the box. _(ticket #753)_

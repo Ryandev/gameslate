@@ -1,5 +1,6 @@
 import { ReferenceEntrySchema, ReferenceSectionSchema, type ReferenceEntry } from '@gameslate/sdk';
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { PadPanel } from './PadPanel.js';
 
@@ -16,6 +17,58 @@ const row = (label: string, buttons: string[], extra: object = {}) => ({
 const padOf = (entries: ReferenceEntry[]) =>
     ReferenceSectionSchema.parse({ id: 'play', title: 'How to Play', pad: 'n64', entries }).pad;
 const WIDE = 820;
+
+const tap = (container: HTMLElement, sel: string) => {
+    const el = container.querySelector(sel);
+    expect(el, sel).not.toBeNull();
+    act(() => {
+        el?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+};
+const MOVES = [entry('moves', [row('Jump', ['A']), row('Crouch', ['Z'])])];
+const board = () =>
+    render(
+        <PadPanel
+            pad={padOf(MOVES)}
+            entries={MOVES}
+            view={() => 'shown'}
+            needName={() => null}
+            width={WIDE}
+        />,
+    );
+
+describe('PADREF-92: a box taller than the screen is brought to its heading', () => {
+    /* jsdom has no layout: the box's rectangle is given, so this proves what is asked of the browser
+     * (scroll, aligned to the top), not where it lands the box */
+    const opened = (top: number, height: number) => {
+        const calls: unknown[] = [];
+        Element.prototype.scrollIntoView = (arg?: boolean | ScrollIntoViewOptions) => {
+            calls.push(arg);
+        };
+        const at = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+        try {
+            at.mockReturnValue(new DOMRect(0, top, 300, height));
+            tap(board().container, '[data-label="Z"]');
+        } finally {
+            at.mockRestore();
+        }
+        return calls;
+    };
+    it('aligns a tall box to the top when its top is above the screen', () => {
+        const calls = opened(-300, window.innerHeight + 400);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toMatchObject({ block: 'start' });
+    });
+    it('aligns a tall box to the top when its top is past the screen foot', () => {
+        const calls = opened(window.innerHeight, window.innerHeight + 400);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toMatchObject({ block: 'start' });
+    });
+    it('leaves a tall box whose top is in view, and a short one past the foot nearest', () => {
+        expect(opened(100, window.innerHeight + 400)).toHaveLength(0);
+        expect(opened(window.innerHeight - 50, 400)[0]).toMatchObject({ block: 'nearest' });
+    });
+});
 
 describe('PADREF-91: a withheld set takes only its own moves with it', () => {
     it('draws the shared moves on the section pad when the one set with its own pad is held back', () => {
