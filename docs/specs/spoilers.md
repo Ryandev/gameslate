@@ -480,9 +480,12 @@ device and never sent anywhere but as the filter above.
 - **SPOILERS-81** One function, `stepHowOpen` (`packages/web/src/widgets/step-how.ts`), says
   whether a step's directions are drawn, and every place that draws them asks it: the Next card,
   and the step's Ask (the chat's "Help me with this step", whose prompt carries the directions, so
-  it waits for them too). The Map's Next card and a side quest's steps draw no directions, only a
-  title or a label, and keep to that. A step that is not Next opens its directions with the tap
-  that opens its row. _(#840)_
+  it waits for them too). A side quest's `detail` (a mission's, and a timeline entry's) tells how
+  too, so it asks the same function with a key of its own, `how:detail:<quest id>`: its Where,
+  Needs, Reward and time stay drawn, the detail waits behind Show how ("Only what I've found":
+  Hint, this visit only), and a done quest or entry draws it. The Map's Next card and a side
+  quest's `steps` draw no directions, only a title or a label, and keep to that. A step that is
+  not Next opens its directions with the tap that opens its row. _(#840)_
 - **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
   go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
   _(#840)_
