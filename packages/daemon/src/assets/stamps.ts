@@ -149,6 +149,13 @@ export class AssetStamps {
         );
     }
 
+    /** Whether every stamped part, listed this run or not, carries this run's key: its code (and
+     * wasm), game, pick and every input file. A key made of the inputs alone is no match: the key
+     * is one hash of all of them, so a part kept from another code never equals it. */
+    allMatchKey(): boolean {
+        return Object.values(this.assets).every(stamp => stamp.key === this.key);
+    }
+
     /** The index entries an earlier run recorded for this asset (none if it never built). */
     indexOf(assetId: string): AssetIndex {
         return this.assets[assetId]?.index ?? { entries: [], locations: [], notes: [], labels: [] };

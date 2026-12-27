@@ -1027,6 +1027,83 @@ globalThis.__gsAssets = {
         });
     });
 
+    describe("SETTINGS-190: a retry that keeps this code's parts after a failed one records the code", () => {
+        const OTHER: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'd'.repeat(64) };
+        const codeAfter = (out: string) => {
+            const maps = readMapsBuilt(out, OTHER);
+            return maps.state === 'none' ? null : maps.code;
+        };
+        const stampsFile = (out: string) => path.join(out, '.extract-stamps.json');
+
+        /* A first run in which part "bad" ran out of time: all parts built, then "bad"'s stamp is
+         * failed (an empty key) and the record says a failed run, with no code recorded. */
+        async function afterOnePartFailed(opts: { partial: boolean; recordedCode?: AssetCode }) {
+            const dir = tmp();
+            const first = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, ...opts });
+            const stamps = JSON.parse(fs.readFileSync(stampsFile(first.out), 'utf8'));
+            stamps.assets.bad.key = '';
+            fs.writeFileSync(stampsFile(first.out), JSON.stringify(stamps));
+            const record = path.join(first.out, '.last-build.json');
+            const written = JSON.parse(fs.readFileSync(record, 'utf8'));
+            const { builtWith: _forgotten, ...rest } = written;
+            const kept = opts.recordedCode ? { ...rest, builtWith: opts.recordedCode } : rest;
+            fs.writeFileSync(
+                record,
+                JSON.stringify({ ...kept, lastRun: { outcome: 'failed', sha256: 'd'.repeat(64) } }),
+            );
+            return { dir, out: first.out };
+        }
+
+        it("one part failed, the retry keeps the others and builds it: the maps are this code's", async () => {
+            for (const partial of [false, true]) {
+                const { dir, out } = await afterOnePartFailed({ partial });
+                const retry = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial });
+                expect(retry.result).toMatchObject({ built: 1, upToDate: 2, failed: 0 });
+                expect(codeAfter(out)).toEqual({ state: 'current' });
+            }
+        });
+
+        it('a partial retry over a part no stamp of this code covers leaves the earlier record', async () => {
+            const { dir, out } = await afterOnePartFailed({
+                partial: true,
+                recordedCode: ASSET_CODE,
+            });
+            const stamps = JSON.parse(fs.readFileSync(stampsFile(out), 'utf8'));
+            /* a part this run does not list, stamped by another code (or by these inputs alone) */
+            stamps.assets.elsewhere = {
+                key: 'e'.repeat(64),
+                files: [],
+                index: { entries: [], locations: [], notes: [], labels: [] },
+            };
+            fs.writeFileSync(stampsFile(out), JSON.stringify(stamps));
+            const retry = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial: true });
+            expect(retry.result).toMatchObject({ failed: 0 });
+            expect(codeAfter(out)).toEqual({
+                state: 'older',
+                builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
+            });
+        });
+
+        it('a retry in which a part fails again records nothing new', async () => {
+            const { dir, out } = await afterOnePartFailed({ partial: true });
+            const retry = await run({ dir, code: GUEST, assetCode: OTHER, partial: true });
+            expect(retry.result).toMatchObject({ failed: 1 });
+            expect(codeAfter(out)).toEqual({ state: 'older', builtWith: null });
+        });
+
+        it('a partial retry that keeps nothing (another code, all rebuilt) leaves it to SETTINGS-46', async () => {
+            const { dir, out } = await afterOnePartFailed({ partial: true });
+            const retry = await run({
+                dir,
+                code: WHOLE_GUEST.replace('listAssets', 'listAssets /* another code */'),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(retry.result).toMatchObject({ upToDate: 0, built: 3, failed: 0 });
+            expect(codeAfter(out)).toEqual({ state: 'older', builtWith: null });
+        });
+    });
+
     it('stops between assets when cancelled, still writing the indexes', async () => {
         const { result, out } = await run({ cancelAfter: 1 });
         expect(result).toEqual({

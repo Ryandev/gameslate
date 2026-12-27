@@ -264,6 +264,13 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-190** A build that ends with nothing failed after an earlier one failed a part
+  records its asset code as what built the maps when it kept parts and every part the folder
+  holds is stamped with this run's key (this code, with its inputs), even from a partial source:
+  the retry is not called older for good (SETTINGS-46 left it without a record). A part stamped
+  by another code, or one the run did not list, keeps the earlier record, and so does a run that
+  failed a part again. Why: on 2026-12-27 one part ran out of time, the player pressed Build maps
+  again, it said done, and the maps were still called older (#756).
 - **SETTINGS-151** A game in the manifest may carry `mapsSince`, the first plugin version whose
   maps and pictures for that game come out as the installed ones do. When the hash of the asset
   code differs, maps are told apart by it: built by the same plugin, at a version from

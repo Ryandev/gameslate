@@ -354,11 +354,24 @@ function replacesIndex(run: Run): boolean {
     return !run.result.cancelled && run.stamps.knowIndex && !run.job.partial;
 }
 
+/* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that
+ * kept parts (up to date: stamped with this run's key, so by this code) and whose stamps, saved
+ * after every part, all carry that key, lists only parts this code built or kept (SETTINGS-190).
+ * A run that kept nothing is left as SETTINGS-46 has it. */
+function keptOnlyThisCodesParts(run: Run): boolean {
+    return (
+        !run.result.cancelled &&
+        run.result.upToDate > 0 &&
+        run.stamps.knowIndex &&
+        run.stamps.allMatchKey()
+    );
+}
+
 /* Every map is this run's when it replaced the index, or when there were none before it. */
 function recordJobRun(run: Run, hadMaps: boolean): void {
     const { outDir, assetCode } = run.job;
     const { result } = run;
-    const replacedAll = replacesIndex(run) || !hadMaps;
+    const replacedAll = replacesIndex(run) || !hadMaps || keptOnlyThisCodesParts(run);
     recordRun(
         outDir,
         { outcome: runOutcome(result), built: result.built, replacedAll },
