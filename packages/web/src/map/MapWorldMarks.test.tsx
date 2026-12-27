@@ -122,3 +122,82 @@ describe('MAP-502, MAP-504: Next and the player on the world picture', () => {
         expect(mark?.getAttribute('aria-label')).toBe('Next: Sacred Meadow, you are here');
     });
 });
+
+describe('MAP-510: a pin that opens a place is never folded into a count', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const crowd = (opens: boolean) =>
+        [1, 2, 3].map(i =>
+            pin(`p${i}`, {
+                label: `Place ${i}`,
+                world: [50 + i, 0, 50],
+                ...(opens ? { opensPlace: `place${i}` } : {}),
+            } as never),
+        );
+    const draw = (opens: boolean) =>
+        render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        locationId: 'world',
+                        gameState: world,
+                        mapConfig: oneLayerMap(crowd(opens)),
+                    })}
+                />,
+                scopeAt('all', { state: world }),
+            ),
+        ).container;
+
+    it('folds three close pins, but draws each one that opens a place', () => {
+        expect(draw(false).querySelector('.map-cluster')?.textContent).toBe('3');
+        const container = draw(true);
+        expect(container.querySelector('.map-cluster')).toBeNull();
+        expect(container.querySelectorAll('button.map-landmark')).toHaveLength(3);
+    });
+});
+
+describe('MAP-511: the pin of a place not reached goes by the level, as a pin of its area does', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const doors = [
+        pin('door', {
+            label: 'Death Mountain',
+            world: [70, 0, 70],
+            opensPlace: 'mountain',
+            area: 'mountain',
+        } as never),
+    ];
+    const text = (level: 'all' | 'left' | 'found', visited: string[] = []) =>
+        render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        locationId: 'world',
+                        gameState: world,
+                        mapConfig: oneLayerMap(doors),
+                        mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
+                    })}
+                />,
+                scopeAt(level, { state: world, visited, here: 'forest_temple' }),
+            ),
+        ).container.textContent ?? '';
+
+    it('is not named below Everything until the place is reached', () => {
+        expect(text('found')).not.toContain('Death Mountain');
+        expect(text('left')).not.toContain('Death Mountain');
+        expect(text('all')).toContain('Death Mountain');
+        expect(text('found', ['mountain'])).toContain('Death Mountain');
+    });
+});

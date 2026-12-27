@@ -22,6 +22,7 @@ import {
 } from '../map/pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
 import { partnersOnMap } from '../partners.js';
+import { isSharedFloor, ownFloors } from '../session/sharedLayers.js';
 import {
     pinAsNamed,
     pinAsShown,
@@ -197,15 +198,14 @@ export function useVisiblePins(
     const spotTarget = p.spotlight?.target ?? null;
     const isSpotlighted = (lm: MapLandmark) => isSpotlit(lm, spotTarget, trail);
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
+    /* a shared floor takes no partner, and is not one of the place's own floors (MAP-509) */
+    const ownCount = ownFloors(p.mapConfig.layers).length;
     const partners = useMemo(
         () =>
-            partnersOnMap(
-                gameState?.partners,
-                p.locationId,
-                activeLayer,
-                p.mapConfig.layers.length,
-            ),
-        [gameState?.partners, p.locationId, activeLayer, p.mapConfig.layers.length],
+            isSharedFloor(activeLayer)
+                ? []
+                : partnersOnMap(gameState?.partners, p.locationId, activeLayer, ownCount),
+        [gameState?.partners, p.locationId, activeLayer, ownCount],
     );
     const { categoryShown, cellView } = usePinFilters(p, activeLayer);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */

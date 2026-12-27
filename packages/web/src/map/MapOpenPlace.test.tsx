@@ -40,6 +40,7 @@ describe('MAP-499: the card of a pin that opens a place', () => {
         pinLabel: string,
         level: 'all' | 'left' | 'found' = 'all',
         visited: string[] = ['temple'],
+        nextGoal: { locationId: string; pinId: string } | null = null,
     ) {
         const opened: string[] = [];
         const r = render(
@@ -54,7 +55,7 @@ describe('MAP-499: the card of a pin that opens a place', () => {
                         openPlace: { hasMap: id => id === 'temple', open: id => opened.push(id) },
                     })}
                 />,
-                scopeAt(level, { state: here, visited, here: 'meadow' }),
+                scopeAt(level, { state: here, visited, here: 'meadow', nextGoal }),
             ),
         );
         const button = [...r.container.querySelectorAll<HTMLElement>('button.map-landmark')].find(
@@ -83,6 +84,15 @@ describe('MAP-499: the card of a pin that opens a place', () => {
     it('MAP-499: at "Everything" a place not yet reached has the button, as a visited one does', () => {
         expect(open('Water Temple', 'all', []).openButtons).toHaveLength(1);
         expect(open('Water Temple', 'all', ['temple']).openButtons).toHaveLength(1);
+    });
+
+    it('MAP-499: at "left" a place not yet reached that is also Next\'s is marked Next, with no button', () => {
+        const { r, openButtons } = open('Water Temple', 'left', [], {
+            locationId: 'temple',
+            pinId: 'x',
+        });
+        expect(r.container.querySelector('.map-landmark.is-next-pin')).not.toBeNull();
+        expect(openButtons).toHaveLength(0);
     });
 
     it('has none where the plugin has no map for the place', () => {

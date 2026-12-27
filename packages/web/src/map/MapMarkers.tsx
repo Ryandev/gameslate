@@ -182,7 +182,8 @@ export function layoutLandmarks({
     nextId?: string;
     /** a pin that stands for the goal NEXT names is never in a group either (MAP-442) */
     nextGoal?: NextGoal | null;
-    /** the pins that open places: Next's and the player's (MAP-502, MAP-504) */
+    /** the pins that open places: Next's and the player's (MAP-502, MAP-504); a pin that opens a
+     * place is never in a group itself (MAP-510) */
     placeMarks?: PlaceMarks;
 }): { singles: MapLandmark[]; clusters: PlacedCluster[] } {
     const isPriority = (lm: MapLandmark) => {
@@ -190,6 +191,7 @@ export function layoutLandmarks({
         const glyph = glyphFor(lm, kind, categories)?.glyph;
         return (
             isSpotlit(lm) ||
+            lm.opensPlace !== undefined ||
             isNextPin(lm, { nextPinId: nextId, nextGoal, placeMarks }) ||
             PRIORITY_KINDS.has(kind) ||
             (glyph !== undefined && PRIORITY_GLYPHS.has(glyph))

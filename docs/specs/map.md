@@ -1375,6 +1375,16 @@ The web half.
   (MAP-504). A game with no such pins draws as before. In a real browser, with the built stylesheet, Next's ring
   and "you are here" are on those pins, a wide floor's pins lie inside the Map, and "Open map" is
   a 44 px target. _(`tools/ui-check-whole-map.mjs`)_
+- **MAP-509** A shared floor (`sharedLayers`) is no floor of a place's own: it does not count as
+  one for the heights that tell the place's floors apart (live enemies and NPCs far above or below
+  a one-floor place still show), takes no live enemy, NPC, partner or player arrow (the player is
+  the pin that stands for their place, MAP-504), and is never the floor the Map opens on or moves
+  to by itself, only one the player picks.
+- **MAP-510** A pin that opens a place is never folded into a count bubble at overview zoom: it is
+  drawn, and labels give way.
+- **MAP-511** A pin that opens a place and names it as its `area` is held back by the level until
+  that place is reached, like any pin of an area (SPOILERS-12); without an `area` it is drawn by
+  its own reveal alone, so a plugin sets both.
 
 ### Tapping between floors crossfades them in place (#597)
 
