@@ -46,3 +46,15 @@ export function openPluginPage(
 
 /** Opens Settings → Plugins at its list of plugin rows. */
 export function openPluginsList(page: unknown): Promise<void>;
+
+export type PluginsView =
+    { kind: 'page'; title: string } | { kind: 'list'; names: string[] } | { kind: 'none' };
+
+/** What Settings → Plugins shows in `doc`: a plugin's page, the list's row names, or neither yet. */
+export function readPluginsView(doc: ParentNode): PluginsView;
+
+/** The next step towards plugin `name`'s page (or, with null, the list). */
+export function nextPluginsStep(
+    view: PluginsView,
+    name: string | null,
+): { step: 'done' | 'back' | 'wait' } | { step: 'row'; index: number };

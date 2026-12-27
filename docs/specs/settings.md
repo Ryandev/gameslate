@@ -1262,7 +1262,8 @@ still reachable (the table in the commit that built this).
   on the list); its page says "Playing" too.
 - **SETTINGS-323** Opening Plugins from Settings' list while a game is played opens that plugin's
   page, once, without a history step, so Back from it leaves Plugins; the list is one tap away in
-  the breadcrumbs and doesn't open the page again. An address that names a plugin, or a pause's
+  the breadcrumbs and doesn't open the page again. The list is not drawn first and taken
+  away: nothing a tap could land on appears in between. An address that names a plugin, or a pause's
   link (SETTINGS-115, 324), wins over it.
 - **SETTINGS-324** A pause's link (SETTINGS-115) opens that plugin's own page,
   `#settings/plugins/<id>`, from anywhere: from the Settings list, from another Settings page,
