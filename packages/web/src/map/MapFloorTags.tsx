@@ -29,6 +29,8 @@ export interface FloorTags {
     /** the far end of the way just taken, for a moment (MAP-450): the place of its link and the
      * floor it leads to (the floor just left) */
     lit: LitEnd | null;
+    /** the place is visited from another, so its floors have no buttons to name (MAP-317) */
+    visiting: boolean;
 }
 
 /** Whether a tag stands for the lit link: it leads to the same floor, and is at its place or at
@@ -41,6 +43,15 @@ const isLit = (lit: LitEnd | null, to: string, at: RoutePoint, members?: readonl
 /* A floor's name in a tag is its button's (MAP-15); the tags' floors are the map's own. */
 const nameOf = (layers: readonly MapLayer[], id: string) =>
     layers.find(l => l.id === id)?.name ?? id;
+
+/* A visited place's floors have no buttons, and the player's own place may have a floor of the
+ * same name: its tags say the way, never a name (MAP-317). */
+const WAY_NAME = {
+    up: 'Upper floor',
+    down: 'Lower floor',
+    drop: 'Lower floor',
+    level: 'Other floor',
+};
 
 function TagButton({
     at,
@@ -94,17 +105,22 @@ export function FloorExitTags({
     view,
     onShowFloor,
     lit,
+    visiting = false,
 }: {
     exits: readonly FloorExit[];
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
     lit: LitEnd | null;
+    visiting?: boolean;
 }) {
     return (
         <>
             {exits.map((e, i) => {
-                const { arrow, text, spoken, locked } = floorExitLabel(e, nameOf(layers, e.to));
+                const { arrow, text, spoken, locked } = floorExitLabel(
+                    e,
+                    visiting ? WAY_NAME[e.direction] : nameOf(layers, e.to),
+                );
                 return (
                     <TagButton
                         key={`exit-${i}`}
@@ -150,6 +166,7 @@ export function FloorChangeTags({
     view,
     onShowFloor,
     lit,
+    visiting,
 }: {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
@@ -158,6 +175,7 @@ export function FloorChangeTags({
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
     lit: LitEnd | null;
+    visiting: boolean;
 }) {
     const tags = changes.flatMap((c, i) => {
         if (c.from === layer.id)
@@ -204,6 +222,7 @@ export function FloorChangeTags({
                 view={view}
                 onShowFloor={onShowFloor}
                 lit={lit}
+                visiting={visiting}
             />
         </>
     );
