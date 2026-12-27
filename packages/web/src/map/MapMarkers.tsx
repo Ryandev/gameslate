@@ -287,6 +287,8 @@ export interface PlaceMarks {
     here: (lm: MapLandmark) => boolean;
     /** whether the level lets this place be marked or opened (`placeReached`) */
     reached: (placeId: string) => boolean;
+    /** whether "Open map" is offered for this place (`placeOpenable`) */
+    openable: (placeId: string) => boolean;
 }
 
 /** Whether Next marks this pin: the pin of the step on this place, or one standing for its goal. */

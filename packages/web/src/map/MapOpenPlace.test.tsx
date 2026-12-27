@@ -72,17 +72,18 @@ describe('MAP-499: the card of a pin that opens a place', () => {
         expect(opened).toEqual(['temple']);
     });
 
-    it('MAP-499: at "found" a place not yet reached has none, a reached one has one', () => {
-        expect(open('Water Temple', 'found', []).openButtons).toHaveLength(0);
-        expect(open('Water Temple', 'found', ['temple']).openButtons).toHaveLength(1);
-    });
-
-    it.each(['left', 'all'] as const)(
-        'MAP-499: at "%s", where Next marks a place not yet reached, the button is offered',
+    it.each(['found', 'left'] as const)(
+        'MAP-499: at "%s" a place not yet reached has none, a visited one has one',
         level => {
-            expect(open('Water Temple', level, []).openButtons).toHaveLength(1);
+            expect(open('Water Temple', level, []).openButtons).toHaveLength(0);
+            expect(open('Water Temple', level, ['temple']).openButtons).toHaveLength(1);
         },
     );
+
+    it('MAP-499: at "Everything" a place not yet reached has the button, as a visited one does', () => {
+        expect(open('Water Temple', 'all', []).openButtons).toHaveLength(1);
+        expect(open('Water Temple', 'all', ['temple']).openButtons).toHaveLength(1);
+    });
 
     it('has none where the plugin has no map for the place', () => {
         expect(open('Old Ruins').openButtons).toHaveLength(0);
@@ -120,7 +121,7 @@ describe('MAP-499: "Open map" is offered only for a pin the level names', () => 
     const named = (view: 'shown' | 'masked', spotlit = false) =>
         ({
             viewOf: () => view,
-            placeMarks: { reached: () => true },
+            placeMarks: { openable: () => true },
             named: () => (view === 'shown' || spotlit ? gate : undefined),
         }) as never;
     it('names the place for a named pin, none for a held-back one', () => {

@@ -11,10 +11,18 @@ import type { PlaceMarks } from './MapMarkers.js';
 export const placeReached = (scope: SpoilerScope, placeId: string): boolean =>
     scope.level !== 'found' || scope.visited.has(placeId) || scope.here === placeId;
 
+/**
+ * Whether "Open map" is offered for a place (MAP-499): stricter than the mark, which "Where to go
+ * next" draws on a place not yet reached. Below "Everything" only a place the player has reached.
+ */
+export const placeOpenable = (scope: SpoilerScope, placeId: string): boolean =>
+    scope.level === 'all' || scope.visited.has(placeId) || scope.here === placeId;
+
 /** What the pins that open places mark: Next's step's place and the player's own place. */
 export function placeMarksOf(scope: SpoilerScope): PlaceMarks {
     return {
         reached: id => placeReached(scope, id),
+        openable: id => placeOpenable(scope, id),
         next: (lm: MapLandmark) =>
             placePinMarked(lm, scope.nextGoal, id => placeReached(scope, id)),
         here: (lm: MapLandmark) => scope.here !== undefined && pinStandsOn(lm, scope.here),
