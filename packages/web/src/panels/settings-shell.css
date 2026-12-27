@@ -362,3 +362,14 @@ html.settings-popup-open .settings-page {
     color: var(--muted);
     font-size: 15px;
 }
+
+/* SETTINGS-354: the rows of one choice (ChoiceRows) in Settings' own look: they sit on the
+ * section's dark plate, so no fill of their own until chosen, and the page's stronger edge */
+.settings-own .choice-rows-settings .choice-row {
+    background: transparent;
+    border-color: var(--border-strong);
+}
+.settings-own .choice-rows-settings .choice-row.is-chosen {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+}

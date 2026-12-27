@@ -7,7 +7,7 @@ import { addReplyUsage, emptyUsage, type UsageRecord } from '../ai/llm-usage.js'
 import { render } from '../testing/render.js';
 import { AiSection, currentModels } from './AiSection.js';
 
-/* Settings → Chat AI: the type dropdown, the fields each type needs, Test, models and usage. */
+/* Settings → Chat AI: the type rows, the fields each type needs, Test, models and usage. */
 
 /* the URL a fake fetch was called with */
 const urlOf = (u: unknown): string =>
@@ -86,6 +86,15 @@ function type(el: HTMLInputElement | HTMLSelectElement | null, value: string) {
     });
 }
 
+/* a tap on the row of a type (the label wraps its radio button, so the click reaches it) */
+function pickKind(root: HTMLElement, kind: string) {
+    const input = root.querySelector<HTMLInputElement>(`fieldset input[value="${kind}"]`);
+    if (!input) throw new Error(`no row for ${kind}`);
+    act(() => input.closest('label')?.click());
+}
+const checkedKind = (root: HTMLElement) =>
+    root.querySelector<HTMLInputElement>('fieldset input:checked')?.value;
+
 const flush = () =>
     act(async () => {
         await vi.advanceTimersByTimeAsync(1000);
@@ -94,10 +103,13 @@ const flush = () =>
 afterEach(() => vi.useRealTimers());
 
 describe('the Chat AI section', () => {
-    it('SETTINGS-12: starts with the "Type of AI key" dropdown, listing the seven types', () => {
+    it('SETTINGS-12, SETTINGS-354, SETTINGS-358: starts with "Type of AI key", a row for each of the seven types, no dropdown', () => {
         const r = setup(settingsForKind('anthropic', HOST));
-        expect(r.labels()[0]).toBe('Type of AI key');
-        const options = [...(r.field('Type of AI key')?.querySelectorAll('option') ?? [])].map(
+        const group = r.container.querySelector('fieldset');
+        expect(group?.querySelector('legend')?.textContent).toBe('Type of AI key');
+        expect(r.container.querySelector('select')).toBeNull();
+        expect(group?.querySelector<HTMLInputElement>('input:checked')?.value).toBe('anthropic');
+        const options = [...(group?.querySelectorAll('.choice-row-name') ?? [])].map(
             o => o.textContent,
         );
         expect(options).toEqual([
@@ -112,51 +124,16 @@ describe('the Chat AI section', () => {
     });
 
     it.each([
-        [
-            'anthropic',
-            [
-                'Type of AI key',
-                'API key',
-                'Model',
-                'Daily limit (tokens)',
-                'Monthly limit (tokens)',
-            ],
-        ],
-        [
-            'gemini',
-            [
-                'Type of AI key',
-                'API key',
-                'Model',
-                'Daily limit (tokens)',
-                'Monthly limit (tokens)',
-            ],
-        ],
+        ['anthropic', ['API key', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)']],
+        ['gemini', ['API key', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)']],
         [
             'litellm',
-            [
-                'Type of AI key',
-                'Address',
-                'Virtual key',
-                'Model',
-                'Daily limit (tokens)',
-                'Monthly limit (tokens)',
-            ],
+            ['Address', 'Virtual key', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)'],
         ],
-        [
-            'local',
-            [
-                'Type of AI key',
-                'Address',
-                'Model',
-                'Daily limit (tokens)',
-                'Monthly limit (tokens)',
-            ],
-        ],
+        ['local', ['Address', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)']],
         [
             'openai-compatible',
             [
-                'Type of AI key',
                 'Address',
                 'API key (optional)',
                 'Model',
@@ -170,11 +147,35 @@ describe('the Chat AI section', () => {
 
     it('SETTINGS-13: choosing a self-hosted type fills in its usual address, and drops the old key', () => {
         const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-k' });
-        type(r.field('Type of AI key'), 'litellm');
+        pickKind(r.container, 'litellm');
         expect(r.field('Address')?.value).toBe('http://gamingpc.local:4000/v1');
         expect(r.field('Virtual key')?.value).toBe('');
         expect(r.onChange).toHaveBeenLastCalledWith(
             expect.objectContaining({ kind: 'litellm', apiKey: '' }),
+        );
+    });
+
+    it("SETTINGS-357: arrowing across rows and back keeps each type's typed key, and the limits follow", () => {
+        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-k', ...LIMIT });
+        const arrow = (key: string) => {
+            const on = r.container.querySelector<HTMLInputElement>('fieldset input:checked');
+            act(() => {
+                on?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+            });
+        };
+        arrow('ArrowDown');
+        expect(checkedKind(r.container)).toBe('openai');
+        expect(r.field('API key')?.value).toBe('');
+        type(r.field('API key'), 'sk-openai-k');
+        arrow('ArrowDown');
+        arrow('ArrowUp');
+        expect(checkedKind(r.container)).toBe('openai');
+        expect(r.field('API key')?.value).toBe('sk-openai-k');
+        arrow('ArrowUp');
+        expect(checkedKind(r.container)).toBe('anthropic');
+        expect(r.field('API key')?.value).toBe('sk-ant-k');
+        expect(r.onChange).toHaveBeenLastCalledWith(
+            expect.objectContaining({ kind: 'anthropic', apiKey: 'sk-ant-k', ...LIMIT }),
         );
     });
 
@@ -355,11 +356,11 @@ describe('the Chat AI section', () => {
         expect(r.container.querySelector('.ai-help-sheet')).toBeNull();
     });
 
-    it('CHAT-05: with no AI set up, the free options note sits above the dropdown; set up, it goes', () => {
+    it('CHAT-05, SETTINGS-358: with no AI set up, the free options note sits above the type rows; set up, it goes', () => {
         const r = setup(settingsForKind('anthropic', HOST));
         const note = r.container.querySelector('.no-ai-note');
         expect(note?.textContent).toContain('No AI set up yet. Free ways to try it:');
-        const order = [...r.container.querySelectorAll('.no-ai-note, label.ai-field')];
+        const order = [...r.container.querySelectorAll('.no-ai-note, fieldset.choice-rows')];
         expect(order[0]?.classList.contains('no-ai-note')).toBe(true);
         type(r.field('API key'), 'sk-ant-api03-k');
         expect(r.container.querySelector('.no-ai-note')).toBeNull();

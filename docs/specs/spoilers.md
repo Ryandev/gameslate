@@ -27,8 +27,8 @@ the app would otherwise draw.
 
 ## The setting
 
-- **SPOILERS-01** Settings has a "Spoilers" section for the game being played, with one dropdown
-  of the three levels, in order, labelled "Only what I've found", "Where to go next"
+- **SPOILERS-01** Settings has a "Spoilers" section for the game being played, with one row for
+  each of the three levels, all shown at once and one marked (SETTINGS-354), in order, labelled "Only what I've found", "Where to go next"
   and "Everything". It is saved per game on this device. It replaces the three switches that did
   part of its job, which are gone: Items' "Hide items not found yet" (ITEMS-12), Missions' "Hide
   quests not reached yet" (MISSIONS-21) and Ref's "Unlocked" / "All" tabs (QUEST-03).
@@ -48,8 +48,8 @@ the app would otherwise draw.
 
   The level it starts at is chosen (the default, SPOILERS-02, or SPOILERS-04's). It needs an
   answer: a tap outside it and Escape do nothing. "Continue" saves the choice for that game and
-  the pop-up never comes back for it. Changing the level later is Settings' job, where it stays a
-  dropdown (SPOILERS-01) with the chosen level's line under it. Decided (the maintainer,
+  the pop-up never comes back for it. Changing the level later is Settings' job, where it is the same
+  three rows (SPOILERS-01, SETTINGS-354), each with its line. Decided (the maintainer,
   2026-12-17, after trying it live): _"For the spoilers selection on load. I want it as a popup
   centralized not within the map tab. Secondly I want radio box selection not drop down. The
   button should read as 'Ok' or 'Continue' not 'Done'"_. Escape does nothing rather than keep the
