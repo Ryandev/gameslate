@@ -23,14 +23,19 @@ type Settings = z.infer<typeof SettingsSchema>;
 
 const FILE = 'plugins.json';
 
-/** Why every switch reads off while the file can't be used, in fixed words: the path and the
- * parser's text go to the log. */
-export const SWITCHES_UNREADABLE = "Can't read your plugin switches: can't be read";
-export const SWITCHES_DAMAGED = "Can't read your plugin switches: damaged";
+/** Why every switch reads off while the file can't be used: one sentence for both faults. Which
+ * fault, the path and the parser's text go to the log. */
+export const SWITCHES_UNUSABLE =
+    "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in GameSlate's config folder.";
 export const SWITCHES_UNWRITABLE = "Can't save your plugin switches";
 
 type Read =
     { kind: 'ok'; settings: Settings } | { kind: 'problem'; reason: string; detail: string };
+
+export interface SwitchesSnapshot {
+    problem(): string | null;
+    isOn(pluginId: string, feature: PluginFeature): boolean;
+}
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -42,7 +47,11 @@ function load(file: string): Read {
         /* Recovered: no file is the first run, everything on */
         if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
             return { kind: 'ok', settings: { off: {} } };
-        return { kind: 'problem', reason: SWITCHES_UNREADABLE, detail: errorText(e) };
+        return {
+            kind: 'problem',
+            reason: SWITCHES_UNUSABLE,
+            detail: `can't be read: ${errorText(e)}`,
+        };
     }
     let detail: string;
     try {
@@ -54,7 +63,7 @@ function load(file: string): Read {
         /* Reported: the file is damaged, which switches everything off and says why */
         detail = parserWords(e);
     }
-    return { kind: 'problem', reason: SWITCHES_DAMAGED, detail };
+    return { kind: 'problem', reason: SWITCHES_UNUSABLE, detail: `damaged: ${detail}` };
 }
 
 export class PluginSettings {
@@ -81,16 +90,24 @@ export class PluginSettings {
         return loaded;
     }
 
+    /** One read of the file, answering every question of a pass from it: a pass over the games
+     * can't see two versions of the file (SETTINGS-177). */
+    snapshot(): SwitchesSnapshot {
+        const now = this.read();
+        return {
+            problem: () => (now.kind === 'problem' ? now.reason : null),
+            isOn: (pluginId, feature) =>
+                now.kind === 'ok' && !(now.settings.off[pluginId] ?? []).includes(feature),
+        };
+    }
+
     /** Why every switch reads off (the file can't be used), or null. */
     problem(): string | null {
-        const now = this.read();
-        return now.kind === 'problem' ? now.reason : null;
+        return this.snapshot().problem();
     }
 
     isOn(pluginId: string, feature: PluginFeature): boolean {
-        const now = this.read();
-        if (now.kind === 'problem') return false;
-        return !(now.settings.off[pluginId] ?? []).includes(feature);
+        return this.snapshot().isOn(pluginId, feature);
     }
 
     /** Returns the reason the switch wasn't kept, or null. A damaged file is never replaced. */

@@ -42,7 +42,7 @@ import {
     offeredInputs,
     readableInputs,
 } from '../game-folders/input-folders.js';
-import { PluginSettings, SWITCHES_DAMAGED } from './settings.js';
+import { PluginSettings, SWITCHES_UNUSABLE } from './settings.js';
 import { ASSET_CODE, grantsFor, loaded, PIN_CATEGORIES } from '../testing/plugin-control.js';
 import { routeServer } from '../testing/route-server.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
@@ -313,10 +313,10 @@ describe('PluginControl', () => {
         expect(control().listing().switchesProblem).toBeNull();
         fs.writeFileSync(path.join(home, '.config', 'plugins.json'), '{nope');
         const c = control();
-        expect(c.listing().switchesProblem).toBe(SWITCHES_DAMAGED);
+        expect(c.listing().switchesProblem).toBe(SWITCHES_UNUSABLE);
         expect(c.list()[0]?.features.live.on).toBe(false);
         expect(c.list()[0]?.features.assets.on).toBe(false);
-        expect(c.setFeature('demo', 'live', true)).toBe(SWITCHES_DAMAGED);
+        expect(c.setFeature('demo', 'live', true)).toBe(SWITCHES_UNUSABLE);
         expect(fs.readFileSync(path.join(home, '.config', 'plugins.json'), 'utf8')).toBe('{nope');
     });
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PluginSettings, SWITCHES_DAMAGED, SWITCHES_UNREADABLE } from './settings.js';
+import { PluginSettings, SWITCHES_UNUSABLE } from './settings.js';
 
 let dir = '';
 let lines: string[] = [];
@@ -43,10 +43,17 @@ describe('PluginSettings', () => {
             const s = settings();
             expect(s.isOn('p', 'live')).toBe(false);
             expect(s.isOn('other', 'assets')).toBe(false);
-            expect(s.problem()).toBe(SWITCHES_DAMAGED);
-            expect(s.set('p', 'live', true)).toBe(SWITCHES_DAMAGED);
+            expect(s.problem()).toBe(SWITCHES_UNUSABLE);
+            expect(s.set('p', 'live', true)).toBe(SWITCHES_UNUSABLE);
             expect(fs.readFileSync(file(), 'utf8')).toBe(text);
-            expect(lines.some(l => l.includes(SWITCHES_DAMAGED) && l.includes(file()))).toBe(true);
+            expect(
+                lines.some(
+                    l =>
+                        l.includes(SWITCHES_UNUSABLE) &&
+                        l.includes(file()) &&
+                        l.includes('damaged:'),
+                ),
+            ).toBe(true);
             expect(lines.join('\n')).not.toContain('"p"');
         },
     );
@@ -55,9 +62,10 @@ describe('PluginSettings', () => {
         fs.mkdirSync(file());
         const s = settings();
         expect(s.isOn('p', 'live')).toBe(false);
-        expect(s.problem()).toBe(SWITCHES_UNREADABLE);
-        expect(s.set('p', 'live', false)).toBe(SWITCHES_UNREADABLE);
+        expect(s.problem()).toBe(SWITCHES_UNUSABLE);
+        expect(s.set('p', 'live', false)).toBe(SWITCHES_UNUSABLE);
         expect(fs.statSync(file()).isDirectory()).toBe(true);
+        expect(lines.some(l => l.includes("can't be read:"))).toBe(true);
     });
 
     it('SETTINGS-177: a fix by hand takes effect at once, and the problem is logged once', () => {
