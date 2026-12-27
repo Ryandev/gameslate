@@ -144,7 +144,7 @@ player's yes to reading, the build question is the only one.
   longer than a minute), and only Close, Done, Escape, a press outside or the game stopping ends it.
   The empty page is told of the ask too, so with a device already paired the tray's choice shows the
   whole card there, not the small button. A refusal the PC met when it was asked (the tray has no
-  room to say it) is shown on the page. This also covers a network that is already on. The daemon refuses to turn the network on
+  room to say it) is shown on the page while the network is still off and nothing has been pressed on the card since. This also covers a network that is already on. The daemon refuses to turn the network on
   while there is no main device, inside the queued change and again just before it listens, so a
   Factory reset that lands between the press and the listening leaves it off. The refusal carries
   a code of its own (`no-main-device`); on the PC's own page only, a press refused with that code

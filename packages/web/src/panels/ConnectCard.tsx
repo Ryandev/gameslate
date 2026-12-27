@@ -300,6 +300,11 @@ function Before(props: {
     );
 }
 
+/** What the tray met, while it still holds: the network is off and nothing was pressed since. */
+function stillTold(told: string | null | undefined, on: boolean, pressed: boolean): string[] {
+    return told && !on && !pressed ? [told] : [];
+}
+
 /** What the PC's page offers a player: the button with what it does said first, or, once pressed
  * (or while the network is on already), the code. Once a device has been paired, the empty page
  * offers a small button that opens it (`full` is the tray's ask and the pop-up: always whole). */
@@ -318,6 +323,8 @@ export function ConnectCard(props: {
     const { network, set, refresh } = useNetwork();
     const [done, setDone] = useState(false);
     const [opened, setOpened] = useState(false);
+    /* a press made here has been answered (or is on its way): the tray's refusal is stale then */
+    const [pressed, setPressed] = useState(false);
     const justFocused = useJustFocused();
     const view = network.view;
     const joined = useJoined(view?.lan === true, props.away);
@@ -345,7 +352,8 @@ export function ConnectCard(props: {
                 {CONNECT_LABEL}
             </button>
         );
-    const lines = [...(props.told ? [props.told] : []), ...problemsOf(network)];
+    /* what the tray met stays only while the network is still off and nothing was pressed since */
+    const lines = [...stillTold(props.told, view?.lan === true, pressed), ...problemsOf(network)];
     if (view === undefined)
         return refused === null ? null : (
             <section className="connect-card" aria-label={CONNECT_LABEL}>
@@ -371,7 +379,9 @@ export function ConnectCard(props: {
                 <Before
                     pcOs={view.pcOs}
                     onPress={() => {
-                        if (!justFocused()) set(true);
+                        if (justFocused()) return;
+                        setPressed(true);
+                        set(true);
                     }}
                     onClose={props.onClose}
                 />

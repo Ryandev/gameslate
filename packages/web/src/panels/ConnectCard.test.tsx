@@ -525,6 +525,31 @@ describe('the card’s other looks', () => {
     });
 });
 
+describe('the tray’s refusal goes stale (FIRSTRUN-04)', () => {
+    const TOLD = 'GameSlate couldn’t make its https certificate';
+
+    it('FIRSTRUN-04: what the tray met shows while the network is off, and not once a later press worked', async () => {
+        stubPc({ network: OFF, calls: [] });
+        const r = render(<ConnectCard pairing={PC} away={0} told={TOLD} />);
+        await settle();
+        expect(said(r)).toContain(TOLD);
+        r.click(r.button(CONNECT_LABEL));
+        await settle();
+        expect(said(r)).not.toContain(TOLD);
+        expect(r.container.querySelector('.connect-code')).not.toBeNull();
+    });
+
+    it('FIRSTRUN-04: a later press that is refused shows its own words, not the tray’s', async () => {
+        stubPc({ network: OFF, refuse: 'the port is taken', calls: [] });
+        const r = render(<ConnectCard pairing={PC} away={0} told={TOLD} />);
+        await settle();
+        r.click(r.button(CONNECT_LABEL));
+        await settle();
+        expect(said(r)).toContain('the port is taken');
+        expect(said(r)).not.toContain(TOLD);
+    });
+});
+
 describe('the ask is spent (FIRSTRUN-04)', () => {
     const shellOf2 = (stream: 'streaming' | 'not-streaming') => (
         <ShellWithAsk
