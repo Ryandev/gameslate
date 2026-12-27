@@ -144,6 +144,8 @@ export function applyInitialUrl(): void {
         localStorage.removeItem('gameslate.panels');
         /* the pairing token is gone (2026-12-12): a device that saved one keeps no copy */
         localStorage.removeItem('gameslate.pairingToken');
+        /* Settings' pages replaced its open sections (2026-12-25, #546) */
+        localStorage.removeItem(STORAGE_KEYS.settingsOpen);
     } catch {
         /* Recovered: storage blocked (private mode): there are no legacy keys to clear. */
     }

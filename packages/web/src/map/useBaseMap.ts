@@ -110,6 +110,7 @@ export function baseMapProps(
         renderedUrl: v.base.renderedMapUrl,
         rawSvgUrl: v.base.rawSvgUrl,
         plan: v.vectorFloorplan,
+        planPending: !v.floorplanSettled,
         onCenterYLoaded: v.setMeshCenterY,
     };
 }

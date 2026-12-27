@@ -309,3 +309,8 @@ views), so a manual's Controls page embeds it as it is.
   picture can't say (a plain round button, a stick on a pad with two), a label two buttons share
   shows both pictures, and a screen reader is still told the name. _(the maintainer, 2026-12-26:
   "keep the icon, but drop the text")_
+- **PADREF-91** When the only entry with a pad of its own is held back by the level, the moves the section's other entries share are still drawn, on the section's pad, as a set of their own: a withheld entry takes its own set with it and nothing else. _(ticket #753, from #605's first review)_
+- **PADREF-92** A box taller than the screen whose top is off the screen (above it, or past its foot) is scrolled so its heading is at the top; one already showing its top is left where it is (this amends PADREF-74). Tested with a mocked layout, which proves the call and its alignment, not where a real browser lands the box. _(ticket #753)_
+- **PADREF-93** A box whose uses go away (the level withholds them) is closed for good: when its rows come back it stays shut until the player taps again. _(ticket #753)_
+- **PADREF-94** The polite live region that tells a screen reader a box opened is on the page before the box is, and stays: it is never the box itself, which arrives with its content and so is not announced. Each label and phone row says whether its box is open (`aria-expanded`) as well as pressed. _(ticket #753)_
+- **PADREF-95** A row with a motion made while a button is held, and another button held with the press, draws the press and what is held with it first (together, as one group), then the arrows, as it says it: "Cross plus L1, hold, then down, up" (this completes PADREF-68). _(ticket #753)_

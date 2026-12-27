@@ -399,3 +399,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
   over in all), not a guide's order of trades: the save often holds just that (2026-12-27).
 - **Enemies' tips in a built file reach a player only after Build in the cog:** the release note says so. Every
   `seenWhen` in it is met or unmet at the title too, since the app draws one it can't read as met (2026-12-27).
+- **Write guide text from the game's code or from what the player sees, never down a guide's page.** Reworded line
+  by line it shares no run of words and still copies the source's order of facts, which `overlap` can't see. Then
+  set the finished passage beside each source and compare the order of its facts. Five games had it, two of them
+  after a clean `overlap` run (2026-12-27).
+- **A rewording is a new claim: check its facts again.** Three of 33 suggested rewordings were wrong about the game.
+- **When a tip or a page's name changes, search the other tabs for the old words:** a boss's short tip on its card,
+  "see People" in Side Quests after the page became Characters (2026-12-27).

@@ -10,11 +10,12 @@ import {
 import { planKind, type PlanKind } from '../map/plan-lines.js';
 import { modeShown, modesFor } from '../map/map-mode.js';
 import type { NavMap } from '../nav/navMap.js';
-import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
+import type { Camera3DAngles } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { useLatest } from './useLatest.js';
 import { useMapCamera } from './useMapCamera.js';
+import { useCentreOnWorld } from './useCentreOnWorld.js';
 import { useVectorFloorplan, type VectorFloorplanResult } from './useVectorFloorplan.js';
 
 const TOP_DOWN: Camera3DAngles = { yawDeg: 0, pitchDeg: 90 };
@@ -28,7 +29,13 @@ const NUDGE_ZOOM = 1.65;
 
 export type MapViewOptions = Pick<
     MapPanelProps,
-    'mapConfig' | 'gameId' | 'registryBaseUrl' | 'localMapLayers' | 'localMeshes' | 'mapOptions'
+    | 'mapConfig'
+    | 'gameId'
+    | 'registryBaseUrl'
+    | 'localMapLayers'
+    | 'localMeshes'
+    | 'mapOptions'
+    | 'placeViewBox'
 > & {
     activeLayer: MapLayer;
     setManualLayerId: (id: string | null) => void;
@@ -138,18 +145,22 @@ export function useMapView(o: MapViewOptions) {
         [activeLayer, vbW, vbH, angles3d, pivotY],
     );
 
-    const centerCameraOnWorld = ({ world, layer }: FocusPoint, minZoom: number) => {
-        if (layer.id !== activeLayer.id) o.setManualLayerId(layer.id);
-        const view = { layer, vbW, vbH, angles: angles3dRef.current, pivotY: pivotYRef.current };
-        const [x, y, z] = world;
-        const uv = projectWorldToMap3D(view, { x, y, z, headingDeg: 0 });
-        camera.centerOnMapPoint(uv.u, uv.v, minZoom);
-    };
+    const centerCameraOnWorld = useCentreOnWorld({
+        activeLayer,
+        vb: [vbW, vbH],
+        placeViewBox: o.placeViewBox,
+        setManualLayerId: o.setManualLayerId,
+        camera,
+        angles3dRef,
+        pivotYRef,
+    });
 
-    /** A new place: top-down, no mesh pivot, zoomed out unless following the player. */
-    const resetForNewPlace = () => {
+    /** A new place: top-down, no mesh pivot, zoomed out unless following the player. A place
+     * visited (`visiting`) is never followed: Follow centres on the player, who is not in it. */
+    const resetForNewPlace = (visiting = false) => {
         setMeshCenterY(null);
         setAngles3d(TOP_DOWN);
+        if (visiting) camera.camRef.current.follow = false;
         camera.zoomOutUnlessFollowing();
     };
 

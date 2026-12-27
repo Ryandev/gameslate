@@ -154,6 +154,9 @@ const boxOf = (el: Element): Box => {
 
 const isShown = (el: Element) => el.getClientRects().length > 0;
 
+/* a kept boss name's rank: after every live boss's label (1), before the ordinary pins' (2) */
+const KEPT_RANK = 1.5;
+
 /**
  * Who places a label first: a spotlit pin, then a boss not yet beaten or live on the Map now
  * (MAP-365, MAP-374), then a pin not done, then the done ones (MAP-373). `is-done` is the pin's
@@ -163,25 +166,28 @@ export function labelPriority(pin: HTMLElement): number {
     const done = pin.classList.contains('is-done');
     if (pin.classList.contains(NEXT_PIN_CLASS)) return -1;
     if (pin.classList.contains('is-spotlight')) return 0;
+    /* a boss pin let keep its name: after every live boss's label, before the ordinary (MAP-468) */
+    if (pin.dataset.nameKept !== undefined) return KEPT_RANK;
     if (pin.classList.contains('is-live-boss')) return 1;
     if (pin.classList.contains('role-boss') && !done) return 1;
     return done ? 3 : 2;
 }
 
-/** What every label keeps clear of: pin markers (the Next pin's is its ring, MAP-395) and group bubbles. */
-function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[] {
-    const pinMarks = pins.flatMap(pin => {
+/** Each drawn pin's marker; the Next pin's is its ring (MAP-395). */
+const pinMarkBoxes = (pins: readonly HTMLElement[]): Box[] =>
+    pins.flatMap(pin => {
         const marker = pin.firstElementChild;
         if (!marker || !isShown(marker)) return [];
-        const mark = pin.classList.contains(NEXT_PIN_CLASS)
-            ? nextRingBox(boxOf(pin))
-            : boxOf(marker);
-        /* a way out's number is on its door's corner, past the door's own box (MAP-516) */
-        return [mark, ...[...marker.querySelectorAll('.number-square')].map(boxOf)];
+        return [pin.classList.contains(NEXT_PIN_CLASS) ? nextRingBox(boxOf(pin)) : boxOf(marker)];
     });
+
+/** What every label keeps clear of: pin markers (the Next pin's is its ring, MAP-395) and group bubbles. */
+function markerBoxes(pinMarks: readonly Box[], viewport: HTMLElement): Box[] {
     const others = [
         ...viewport.querySelectorAll('.partner-mark'),
         ...viewport.querySelectorAll('.map-cluster'),
+        /* a way out's number is on its door's corner, past the door's own box (MAP-516) */
+        ...viewport.querySelectorAll('.map-landmark .number-square'),
     ]
         .filter(isShown)
         .map(boxOf);
@@ -298,7 +304,11 @@ function arrangePlaceNames(
 /* Floor tags (MAP-353, MAP-369): each hangs its label off its dot like a pin's name, first among the
  * pin labels so they make room for it, and no tag's tap area lies over another's (`layoutTags`): a
  * tag with no room for its words keeps its dot. Returns the boxes the dots and labels took. */
-function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {
+function arrangeFloorTags(
+    viewport: HTMLElement,
+    obstacles: readonly Box[],
+    pins: readonly Box[],
+): Box[] {
     const anchors = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')];
     /* measure the words, not the dot a tag was left with */
     for (const el of anchors) {
@@ -314,7 +324,8 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
         const shortWidth = to ? width - boxOf(to).width : undefined;
         return [{ anchor: boxOf(el), width, height, ...(shortWidth ? { shortWidth } : {}), el }];
     });
-    const placed = layoutTags(tags, obstacles, boxOf(viewport));
+    const counts = [...viewport.querySelectorAll('.map-cluster')].filter(isShown).map(boxOf);
+    const placed = layoutTags(tags, obstacles, boxOf(viewport), { counts, pins });
     placed.forEach((p, i) => {
         const el = tags[i]?.el;
         guard(el, 'a placed tag without its element');
@@ -331,6 +342,9 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
         ];
         el.style.setProperty('--tag-inset', `-${t}px -${r}px -${b}px -${l}px`);
         el.style.setProperty('--tag-tap', `${p.tap.width}px`);
+        /* a mark's square may stand off its dot's middle (MAP-541) */
+        el.style.setProperty('--tag-tap-x', `${p.tap.left - p.anchor.left}px`);
+        el.style.setProperty('--tag-tap-y', `${p.tap.top - p.anchor.top}px`);
     });
     return [...tags.map(t => t.anchor), ...placed.map(p => p.label)];
 }
@@ -343,7 +357,10 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
  */
 export function arrangeMapLabels(viewport: HTMLElement): void {
     const pins = [...viewport.querySelectorAll<HTMLElement>('.map-landmark')];
-    const markers = markerBoxes(pins, viewport);
+    /* a name kept on the last run is not this run's to rely on: the first pass has none */
+    for (const pin of pins) delete pin.dataset.nameKept;
+    const pinMarks = pinMarkBoxes(pins);
+    const markers = markerBoxes(pinMarks, viewport);
     const player = playerBoxes(viewport);
     const next = arrangeNextLabels(pins, [...markers, ...player], boxOf(viewport));
     const names = arrangePlaceNames(viewport, [...markers, ...next], player);
@@ -356,34 +373,50 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
         return [{ anchor: boxOf(mark), width, height, pin }];
     });
     /* spotlit pins first, then the rest top-most first (priority pins are drawn last) */
-    const ordered = [...pins].reverse().sort((a, b) => labelPriority(a) - labelPriority(b));
-    const labels = ordered.flatMap(pin => {
-        const tag = pin.querySelector('.landmark-tag');
-        if (pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
-        const { width, height } = boxOf(tag);
-        return [{ anchor: boxOf(pin), width, height, pin }];
-    });
-    const tagBoxes = arrangeFloorTags(viewport, [...markers, ...player, ...names, ...next]);
+    const labelsOf = () =>
+        [...pins]
+            .reverse()
+            .sort((a, b) => labelPriority(a) - labelPriority(b))
+            .flatMap(pin => {
+                const tag = pin.querySelector('.landmark-tag');
+                if (pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
+                const { width, height } = boxOf(tag);
+                return [{ anchor: boxOf(pin), width, height, pin }];
+            });
+    const tagBoxes = arrangeFloorTags(
+        viewport,
+        [...markers, ...player, ...names, ...next],
+        pinMarks,
+    );
     const obstacles = [...markers, ...player, ...names, ...next, ...tagBoxes];
     const bounds = boxOf(viewport);
-    const first = placeLabels([...partners, ...labels], obstacles, bounds);
+    const first = placeLabels([...partners, ...labelsOf()], obstacles, bounds);
     for (const { label, side } of first) {
         label.pin.dataset.labelSide = side;
     }
     const taken = first.flatMap(({ label, side }) =>
         side === 'hidden' ? [] : [labelBox(label.anchor, label, side)],
     );
-    keepFoughtNames(pins, [...obstacles, ...taken], bounds);
+    const unplaced = keepFoughtNames(pins, [...obstacles, ...taken], bounds);
+    /* every side taken by the ordinary labels: the pin's name now ranks after the live bosses' and
+     * before the ordinary ones, and the labels are placed again. Everything ranked ahead of it
+     * (spotlit, Next, live bosses, partners) is placed as before, so only the kept pin's side and
+     * those of the ordinary labels it took from can change (MAP-468) */
+    if (!unplaced) return;
+    for (const { label, side } of placeLabels([...partners, ...labelsOf()], obstacles, bounds)) {
+        label.pin.dataset.labelSide = side;
+    }
 }
 
 /* A boss pin whose boss is live gives its name up (MAP-366), but only to a live boss that got a
  * label: when none of its fighters (`data-fought-by`, the live pins' `data-actor-id`) did, the pin
- * keeps its name (`data-name-kept`, which the CSS shows), placed after the rest. */
+ * keeps its name (`data-name-kept`, which the CSS shows), placed after the rest, and with the boss
+ * labels again when that left it no side (MAP-468); true when it did. */
 function keepFoughtNames(
     pins: readonly HTMLElement[],
     obstacles: readonly Box[],
     bounds: Box,
-): void {
+): boolean {
     const named = new Set(
         pins.flatMap(pin =>
             pin.classList.contains('is-live-boss') && pin.dataset.labelSide !== 'hidden'
@@ -405,7 +438,9 @@ function keepFoughtNames(
         const { width, height } = boxOf(tag);
         return [{ anchor: boxOf(pin), width, height, pin }];
     });
-    for (const { label, side } of placeLabels(labels, obstacles, bounds)) {
+    const placed = placeLabels(labels, obstacles, bounds);
+    for (const { label, side } of placed) {
         label.pin.dataset.labelSide = side;
     }
+    return placed.some(({ side }) => side === 'hidden');
 }

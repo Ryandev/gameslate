@@ -42,7 +42,7 @@ export const TAB_LABEL: Record<PanelId, string> = {
 
 /** A page's name in its title strip: the theme's words for it, else the app's. */
 export function pageTitle(page: Page, titles: Partial<Record<PanelId, string>>): string {
-    if (page === 'settings') return 'Settings';
+    if (page === 'settings') return 'GameSlate settings';
     return isGuidePage(page) ? 'Guide' : (titles[page] ?? TAB_LABEL[page]);
 }
 
@@ -57,6 +57,8 @@ interface TopBarProps {
     tabsDisabled: boolean;
     onSelect: (page: Page) => void;
     onOpenSettings: () => void;
+    /** how many items Settings' "Needs you" lists now: the number on the cog, none when 0 (SETTINGS-200) */
+    needsCount: number;
     /** the game's logo (its pack's theme, extracted from the player's files) */
     logo: { src: string; alt: string } | null;
     /** the game's own icon for a tab, where its theme names one the player's assets have */
@@ -174,11 +176,20 @@ export function TopBar(props: TopBarProps) {
                     type="button"
                     className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}`}
                     data-panel-tab="settings"
-                    aria-label="Settings"
+                    aria-label={
+                        props.needsCount > 0
+                            ? `Settings, ${props.needsCount} waiting on you`
+                            : 'Settings'
+                    }
                     aria-current={current === 'settings' ? 'page' : undefined}
-                    onClick={props.onOpenSettings}
+                    onClick={() => props.onOpenSettings()}
                 >
                     <IconCog />
+                    {props.needsCount > 0 && (
+                        <span className="fm-cog-badge" aria-hidden="true">
+                            {props.needsCount}
+                        </span>
+                    )}
                 </button>
             </div>
         </header>

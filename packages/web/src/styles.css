@@ -157,14 +157,39 @@ select {
     object-fit: contain;
     object-position: left center;
 }
-.fm-topbar-cog {
+/* named with .tool-btn.icon-only so its 44 px beats `.tool-btn.icon-only` (34 px, later in the file),
+ * which tied it at two classes and drew it small */
+.tool-btn.icon-only.fm-topbar-cog {
     width: 44px;
+    flex-shrink: 0;
     height: 44px;
     padding: 0;
+    position: relative;
 }
-.fm-topbar-cog.active {
-    border-color: var(--trim);
-    color: var(--trim);
+.fm-cog-badge {
+    /* the number of things waiting on the player (SETTINGS-200): amber, which means only that */
+    position: absolute;
+    /* off the gear's top corner, outside its box, so the gear shows whole */
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: var(--waiting);
+    color: #141414;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+.tool-btn.fm-topbar-cog.active {
+    /* the icon's red, not a game's gold (SETTINGS-171; --brand-red: panels/settings-shell.css); it
+     * names .tool-btn so it beats `.tool-btn.active`, the game's accent and backing */
+    border-color: var(--brand-red);
+    color: var(--brand-red);
+    background: var(--panel-bg);
 }
 
 .fm-panel-tabs {
@@ -659,6 +684,16 @@ select {
     pointer-events: auto;
 }
 
+/* MAP-542: the floors' column is as wide as the room beside the tools: only its buttons take a tap,
+ * so what the map shows beside them can be tapped */
+.map-bar-top > .map-floors-and-place {
+    pointer-events: none;
+}
+
+.map-floors > .seg-floors:not(.floor-measure) {
+    pointer-events: auto;
+}
+
 .seg-floors {
     display: inline-flex;
     flex-wrap: wrap;
@@ -875,10 +910,11 @@ select {
     /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
      * it never takes */
     z-index: 4;
-    left: 50%;
-    top: 50%;
+    /* over the dot, off its middle where a neighbour stands close (MAP-541) */
+    left: var(--tag-tap-x, -8px);
+    top: var(--tag-tap-y, -8px);
     margin: 0;
-    transform: translate(-50%, -50%);
+    transform: none;
     width: var(--tag-tap, 24px);
     height: var(--tag-tap, 24px);
     box-sizing: border-box;
@@ -943,6 +979,15 @@ select {
 }
 
 .map-floor-anchor.is-lit .trail-dot {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
+/* MAP-543: and where there was no room for words, the mark, with the same ring round it */
+.map-floor-anchor.is-lit[data-label-side='mark']::before {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 35%, var(--surface));
     box-shadow:
         0 0 0 2px var(--surface),
         0 0 0 5px var(--accent);
@@ -2223,6 +2268,25 @@ select {
     outline: 3px solid #fff;
     outline-offset: 3px;
     box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
+}
+
+/* The pin of the place the player is in on a world picture (MAP-504): a solid ring in the ink,
+ * inside the Next ring's room and apart from the open pin's white one. */
+.map-landmark.is-here-pin :is(.landmark-token, .landmark-dot, .glyph-token) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* the exit back to the place just left is gold for a moment (MAP-519), as a floor sign's far end is */
+.map-landmark.is-lit-exit :is(.landmark-token, .landmark-dot, .glyph-token) {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
+/* "Open map" on a pin's card (MAP-499): a touch target of 44 px */
+.spot-action-btn.open-map-btn {
+    min-height: 44px;
 }
 
 /* The pin NEXT names (MAP-388): a second ring outside the pin's own, the accent's, with a thin dark

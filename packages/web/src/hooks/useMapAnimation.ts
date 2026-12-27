@@ -7,6 +7,7 @@ import { waypointLayer } from '../map/map-focus.js';
 import { projectWorldToMap3D, type Camera3DAngles, type MapView3D } from '../map/map-projection.js';
 import type { Camera } from './useMapGestures.js';
 import { useLatest } from './useLatest.js';
+import { isSharedFloor } from '../session/sharedLayers.js';
 
 /*
  * The map's animation loop (every frame, outside React): the player marker and the camera
@@ -137,7 +138,9 @@ function followPlayer(env: AnimationEnv, pctX: number, pctY: number): void {
 function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D | null): void {
     const pinEl = env.pinElRef.current;
     if (!pinEl) return;
-    if (!pos) {
+    /* the player on a shared floor is the "you are here" of a pin, not a point of its own
+     * coordinates (MAP-509) */
+    if (!pos || isSharedFloor(env.layer)) {
         pinEl.style.opacity = '0';
         return;
     }
@@ -158,7 +161,7 @@ function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D | null):
 function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
     const line = env.walkedLineRef.current;
     if (!line) return;
-    if (!env.showWalkedTrail) {
+    if (!env.showWalkedTrail || isSharedFloor(env.layer)) {
         line.setAttribute('points', '');
         st.lastTrailKey = '';
         return;

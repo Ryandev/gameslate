@@ -47,8 +47,8 @@
   both its staircases were dropped)_
 - **MAP-13** Each stretch of a route is drawn on its own floor. The map keeps showing the
   player's floor; where the route leaves it, a tag in the route banner's style at the stairs or
-  door says where it goes ("Up to Floor 3", "Down to Floor 1", with "· needs a small key" when the
-  way is locked), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
+  door says where it goes ("Up to Floor 3", "Down to Floor 1", only that: what a locked way needs
+  is in the route line, MAP-469), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
   Tapping a tag shows the floor it names, until the player reaches that floor; then the map follows
   their floor again. A stop that names no floor is on the floor whose walk data holds it, for the
   route, the map and the distance readout alike. A route the walk data can't take between floors
@@ -591,8 +591,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   steps back: its token is faint and its name isn't drawn, at every zoom, for the live boss's
   own name is drawn at every zoom (MAP-374), so the name shows once, on the live boss. If none
   of the fight's live bosses got a place for its name (the labels compete, and a live boss's is
-  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own. It all
-  comes back when the boss is gone. _(#600; #568 item 7)_
+  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own, where there is
+  room for it (MAP-468). It all comes back when the boss is gone. _(#600; #568 item 7)_
 - **MAP-374** A live enemy the game marks as a boss, whose name isn't given as "?", is drawn at
   the boss pin's size (MAP-364) and keeps its name at the opening zoom, where an ordinary live
   enemy's name waits for the detail zoom. Nothing else about it changes, and an ordinary enemy is
@@ -1004,7 +1004,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   screen (or within 24 px of its edge): then it is centred on it, at the zoom it had. While
   following the player nothing moves. Otherwise (floors that don't fade, tilted or turned) the
   camera is centred on where the way comes out as near the middle as the map's edges allow (the
-  camera never pans past the map, so that point is always in view, though at an edge not exactly
+  camera never pans past the map but for the top bar's room, MAP-542, so that point is always in view, though at an edge not exactly
   centred), at least as zoomed in as a tap on the route banner. MAP-13's tags do the same, centred
   on where the route arrives, or for "From <floor>" on the way's own place. _(#596; MAP-13 showed the floor but didn't centre)_
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
@@ -1037,8 +1037,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
   2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
   the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
-  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, keeps its
-  "· needs <what>", and the route line says it). So a tag is as short as the floor's name and never
+  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, is the same,
+  MAP-469, and the route line says what is needed). So a tag is as short as the floor's name and never
   runs off a phone. A tap shows the floor (MAP-315), locked or not. _(#596, review)_
 - **MAP-353** A tag has its place in the label layout (the same pass as the pins' names, MAP-31):
   its dot sits at the way, and its label hangs off the dot on the first free side (right, left,
@@ -1058,8 +1058,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   on those sides. Where neither fits, the arrow alone in a small round mark on the way (a way with
   no arrow shows "⇄"), never a bare dot. The labels clear the pins, place names and the player
   (MAP-353), and a label never sits away from its dot. A sign's tap area grows a pixel at a time, in
-  turn, as far as the other signs' dots and tap areas leave room: a mark's is a square of 24 px
-  unless a neighbour's box stops it, and then as large as it leaves, down to its own dot; the
+  turn, as far as the other signs' dots and tap areas leave room (a mark's: MAP-541); the
   sign's accessible name always names the floor. Two ways to the same floor that need the same
   thing stay one (MAP-313). Zoomed in, the words come back as there is room. _(#629, #603's review:
   on Fire Temple's phone map 2 of 10 tags opened the wrong floor; #638's review: 14 of 32 signs
@@ -1069,6 +1068,28 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   a count. Where a mark and the player's arrow overlap, a tap goes to the mark (the arrow takes
   none); where a mark and a count overlap, the count takes the tap, as it does anywhere else.
   _(#651, #638's review: on a phone a mark hid part of Link's arrow and half of a "4")_
+- **MAP-541** A round mark's tap area is a square of 24 px wherever one fits over its dot, clear of
+  the other signs' tap areas and dots and of every pin's middle: in the middle if it can be, else
+  off it, away from the neighbour. So a tap on a pin's middle is the pin's, unless the pin lies
+  right under the mark's own 8 px dot. Of the squares that fit it takes the one least under a
+  group's count (which takes the tap there, MAP-375), then the one over least of a pin. Where none
+  of 24 px fits it is the largest that does, grown in turn with the others, down to its own dot.
+  Where two ways lie at one spot and one has its words, their shared dot doesn't stop the mark.
+  Where two marks' dots overlap (under 8 px apart) each keeps only its dot, MAP-369's one
+  exception: the one drawn last takes the tap where they meet, until zooming in parts them. A
+  worded sign (22 px high) gets 2 px round it before the marks grow, where its neighbours leave
+  them. The squares are found anew on every render, so a mark with nothing near it tries one
+  place. _(#651: 12 of 21 marks on Fire Temple's phone map were under 24 px, two of them 8 px)_
+- **MAP-542** No floor sign is out of reach under the floor buttons. Only the buttons take a tap in
+  the top bar's left column, so a sign the map shows beside them is tapped where it is. Zoomed in to
+  1.2 times or more, the map can be pulled down until its top edge is 12 px clear of the whole top
+  bar, whatever rows that holds. Nearer the opening zoom that room shrinks evenly to nothing, so
+  zooming out never makes the map jump; its other edges stay at the screen's, and at the opening
+  zoom the whole map sits where it did. _(#651: on Forest Temple, one zoom step in on an iPad, 7
+  signs took no tap: the column's empty part lay over them)_
+- **MAP-543** The far end of the way just taken lights (MAP-451) as a round mark too: its edge and a
+  ring round it are the theme's accent and its fill the tint. _(#651: a mark's dot is not drawn, so
+  on a phone most far ends never lit)_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with
@@ -1370,20 +1391,67 @@ The sdk half:
   a registry one of the same id, with its `svg` under the local-assets folder as a local place's
   floors have.
 
-The web half, to be built next. These are not criteria yet (the spec trace holds a criterion with
-a test, and there is none), so they are not bold: MAP-499 to MAP-502 are kept for them, and each
-becomes a criterion in the change that builds it.
+The web half.
 
-- (MAP-499) A pin's card with `placeToOpen` not `null` has one button, "Open map", that shows
+- **MAP-499** A pin's card with `placeToOpen` not `null` has one button, "Open map", that shows
   that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
-  and a held-back pin stays "?" with no button.
-- (MAP-500) A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
+  and a held-back pin stays "?" with no button. Below "Everything" a place not yet
+  reached has none either: it is offered at "Everything", or where the place is visited, reached
+  in the save, or the player's own; Next's mark (MAP-502) is not held to this. On the player's own
+  place, from the world map too, it shows their own floor with Follow on, and visits no place. A
+  place visited is shown whole, with Follow off.
+- **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
   floors keep theirs; a floor without one is drawn as before.
-- (MAP-501) A shared floor is offered, as a floor button, in each place `placeLayers` says, and
-  the places' own floors keep their order.
-- (MAP-502) On a floor of pins that open places, Next's mark stands on the pin for the place
-  holding Next's step where `placePinMarked` says so, with the same ring and words as a goal pin's
-  (MAP-442); no mark where the place is not reached and the level holds it back.
+- **MAP-501** A shared floor is offered, as a floor button, in each place `placeLayers` says, and
+  the places' own floors keep their order. The app adds them (`withSharedFloors`) only for what
+  draws the Map, its floor buttons and the reply filter that hides names; every other reader of a
+  place's floors (the prompt, the nav, the cells, the chips, the step pictures) reads the place's
+  own, so a pin of a shared floor is in no route, waypoint or nudge. A game that declares none is
+  returned as it was.
+- **MAP-502** On a floor of pins that open places, Next's mark stands on the pin of the place
+  holding Next's step, or of a place the pin stands for (MAP-503), with the ring and words of a goal
+  pin's (MAP-442), where that place is reached (the player's own, or visited or reached by the save,
+  SPOILERS-46) or the level draws Next's step ("Where to go next", "Everything"); at "Only what I've
+  found" only a reached place. No mark where Next shows nothing (MAP-425). The pin that opens or
+  stands for the player's own place reads "<name>, you are here" and has the class `is-here-pin`
+  (MAP-504). A game with no such pins draws as before. In a real browser, with the built stylesheet, Next's ring
+  and "you are here" are on those pins, a wide floor's pins lie inside the Map, also in the real Map panel at the default level, from an
+  own floor to a wide one and back, and "Open map" is a 44 px target. _(`tools/ui-check-whole-map.mjs`)_
+- **MAP-509** A shared floor (`sharedLayers`) is no floor of a place's own: it does not count as
+  one for the heights that tell the place's floors apart (live enemies and NPCs far above or below
+  a one-floor place still show), takes no live enemy, NPC, partner or player arrow (the player is
+  the pin that stands for their place, MAP-504), and is never the floor the Map opens on or moves
+  to by itself, only one the player picks. Follow on it takes the Map back to the place's own
+  floor, a card of its pins has no route, and a note started there is put at the middle of the
+  view. Picked while Follow is on, it is shown whole with Follow off, and Follow comes back with the
+  player's own floor. From a visited place (MAP-310) it is a tab like the player's own floors.
+- **MAP-510** A pin that opens a place is never folded into a count bubble at overview zoom: it is
+  drawn, and labels give way.
+- **MAP-511** A pin that opens a place (`opensPlace`) is held back by the level as if its `area`
+  were that place, with nothing set by the plugin, until the place is visited, reached in the save
+  (SPOILERS-46) or the player's own: left out at "Only what I've found", "?" at "Where to go next",
+  drawn at "Everything". While Next marks the pin (its own goal, or through `pinStandsOn`) it is
+  named at "Where to go next" (MAP-502), though its label is the name of a place not yet reached,
+  and stays left out at "Only what I've found"; when Next moves on it goes back to "?" unless
+  reached. A "?" pin keeps the places it opens and stands for (MAP-510, MAP-504). An `area` set to
+  that same place behaves the same, Next included; an `area` naming another place keeps its rule. A
+  pin of kind `exit` keeps the naming rule it has, and `standsFor` alone reveals nothing and hides
+  nothing. The Open map button has its own gate (MAP-499).
+- **MAP-518** Tapping an exit pin goes straight to the map of the place it leads to, with no card,
+  as a floor sign goes to its floor: the exit names its place in `opensPlace`, or with none in its
+  `area`, the level draws it by name, the place may be opened (`placeOpenable`, MAP-499) and has a
+  map. An exit that does not pass keeps its card, as does one that names the place the Map is
+  showing. A long press or a right click on such an exit opens its card, with its route and note,
+  and the tap after a long press does nothing. A pin that is not an exit, a pin placed by hand and
+  a route's tag are unchanged; an exit with `opensPlace` keeps the naming rule it has (MAP-511).
+- **MAP-519** On the place opened by an exit, every exit there that leads back to the place just
+  left lights for 1.5 s, as the far end of a floor's way does (MAP-450): none is nearer than
+  another, for each place of a game has its own origin, so one is right and none is a lie. Only a
+  pin the level draws counts, and it lights once, from when it is first drawn.
+- **MAP-520** The way back to following the player from a place opened by an exit is the one the
+  first place opened from Missions has (MAP-311): opening another place from it keeps that.
+  In a real browser, tapping an exit shows the other place's map and its way back is lit
+  (`tools/ui-check-whole-map.mjs`).
 
 ### Tapping between floors crossfades them in place (#597)
 
@@ -1421,7 +1489,7 @@ Nothing is read from a game or a plugin.
   picture in its layer loaded or failed, and the plan an Outline or Hybrid floor waits for fetched),
   or 1.5 s have gone, whichever is first; only then does it fade (so a floor first visited on a slow
   connection is never faded to a blank). A floor tapped again while the first is awaited holds the
-  one just left.
+  last floor that was drawn (MAP-467).
 - **MAP-438** The new floor is drawn whole, at full strength, under the old one from the first
   frame; only the old one fades. So the ground, on either floor, never dims in the middle of the
   fade, and the new floor's ground beyond the old one's edge shows at once.
@@ -1454,6 +1522,24 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
+- **MAP-466** MAP-437's "drawn" holds for every way the Map draws a floor. A picture drawn as an SVG
+  `<image>` (a floor with rooms hidden at the usual spoiler level, cut to its cells) counts as
+  drawn once it has loaded or failed, as an `<img>` does; and a floor whose plan is still being
+  fetched, which draws nothing until it arrives, is awaited like a plan-drawn floor. A floor that
+  has no plan to wait for is not held. _(#698)_
+- **MAP-467** A floor tapped again while the first is still awaited holds the last floor that was
+  fully drawn, not the one just left, which has nothing drawn yet. A floor that was drawn is held as
+  before. _(#698)_
+- **MAP-468** The name a boss's pin keeps when no live boss of its fight got one (MAP-366) is
+  promised where there is room, and room is made for it: when every side of the pin is taken by
+  the ordinary labels, the name ranks after every live boss's label and before the ordinary
+  and done ones, and the labels are placed again, so an ordinary label gives way, never the name
+  and never a live boss's label (the name shows once, MAP-366). When nothing is taken the pin's side is as it was; when the map has no side at all
+  (the edge, or markers all round) it stays unnamed, as nothing is moved for it. _(#657)_
+- **MAP-469** A route's tag where it leaves a floor says only where it goes, as every other floor
+  tag does ("Up to Floor 3", "Down to Floor 1", "To Floor 2"), its accessible name the same: never
+  "· needs a small key". What the route needs is in the route's own line, which says "· needs <what>"
+  after its distance as it did (MAP-13). _(#629 item 3)_
 - **MAP-457** A live enemy, a live NPC or a landmark may name its own entry in the actor notes
   (`notes`, a key of the file, an sdk field on the enemy, NPC and landmark), for two kinds that
   share a name (two Axe Knights of 32 and 42 HP). Its card draws that entry's facts, and its token

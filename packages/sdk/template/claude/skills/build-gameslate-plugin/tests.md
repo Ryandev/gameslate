@@ -78,6 +78,9 @@ Read before you write the plugin's tests.
   (`--remote`) has no discs or downloaded files: three had failed unrun from 0.8.20 to 0.8.25, and
   a Legend of Mana commit went in with one failing (2026-12-24). A `.githooks/pre-push` can run
   them, as gameslate-idtech1's does.
+- **A fallback in an extractor is listed by the disc test, and the list is empty.** Eleven of The Wind
+  Waker's Next pins stood in the middle of their island because the real spot was looked for under a
+  wrong name, and every hand-made test passed: the made-up disc uses the names the code does (2026-12-27).
 - **A gated test opens its disc or archive inside the test, never while the file loads,** and is run
   once without it before the commit: one that read its archive at the top of the file failed wherever
   there is none, CI included (Zelda 0.8.41, 2026-12-27).
@@ -287,3 +290,9 @@ Read before you write the plugin's tests.
 - **When a row gains a part, the older layout checks for that row need it in their page too.** A new
   picture moved a side quest's title away from its button; the check that lined them up drew rows without
   one, and passed (2026-12-27).
+- **Run `yarn build` before you hand back, not only the tests:** the plugin's build refuses a spread in a call's
+  arguments (`any(...x)`) that every test passes; write `{ any: [...x] }` (twice on 2026-12-27).
+- **Missions needs `'objectives'` in two places:** the source's `capabilities` and the registry's manifest
+  (Demon's Souls, 2026-12-27).
+- **"Reached" marks of your own go in a flag set, not in `flags`:** the tests that nothing is claimed while unread
+  compare `flags` exactly (2026-12-27).

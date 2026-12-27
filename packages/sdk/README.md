@@ -97,8 +97,33 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.48.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.49.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.49.0** (MAP-490 to MAP-506, #794): a Whole map for games of many places. A pin may carry
+  `opensPlace` (a location id: its card offers "Open map" for a place the plugin has a map for, and
+  `placeToOpen` says which). A game manifest may carry `sharedLayers`, floors declared once and
+  offered in every place with a map or in the `places` listed (`placeLayers` gives a place's floors:
+  its own, then the shared ones), and a floor may carry `viewBox`, its own canvas shape
+  (`layerViewBox`). `placePinMarked` says Next marks the pin that opens its place. A place id that
+  is no place of the game, an empty or unknown `places`, and a shared floor clashing with a place's
+  floor fail when the manifest is read (`placeLinkProblems`). All optional; a plugin that uses one
+  sets `minSdk` to the version that has it: an older core drops the field and draws as before.
+  A pin may also carry `standsFor` (more location ids it speaks for: Next or the player in a
+  dungeon or house with no pin of its own marks the pin of the place that holds it; `pinStandsOn`
+  says it, and `placePinMarked` asks `reached` of Next's place and of the pin's own `opensPlace`). Each id must be a
+  place of the game, and a place named by two pins of one floor is refused.
+  Asset code may return `{ kind: 'sharedLayers', id, layers }` to build the shared floors from the
+  player's own files (MAP-507): the core writes them to the game's local `manifest.json`, checks
+  their floorplans are built (MAP-21), keeps them with an up-to-date asset, and merges them over
+  the manifest's `sharedLayers` by id when the app reads them (MAP-508).
+- **0.49.0** (MISSIONS-59 to MISSIONS-62): a mission may carry `shows`, one or two of
+  `{ actor: '<actor id>' }`, `{ item: '<item id>' }` or `{ icon: '<icon id>' }`, as a walkthrough
+  step does: the small picture at the head of its row in Missions. With none, a row whose `pins`
+  name a place has the piece of that map, where the Map itself would hide nothing at the player's level
+  (never on a floor with `exploredWhen` or `secretWhen` below "Everything": give those quests `shows`), and so does a timeline entry with a time. Show nobody and
+  nothing the mission's own words don't tell of: the core holds back an unseen item they don't
+  name, but can't tell who an actor or an icon is. An item must be in the catalogue. A plugin using
+  it requires the sdk that holds it.
 - **0.48.0** (ITEMS-99, #786): a counter's `format` may be `playtime`: whole milliseconds of time played,
   shown without them (42s, 8m 31s, 2h 24m 58s) on the card, the counter row and in chip text.
   `duration` is unchanged and keeps its milliseconds for race times. `formatPlaytime` is exported
