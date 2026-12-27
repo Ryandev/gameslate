@@ -81,10 +81,12 @@
   _(the maintainer, 2026-12-12; a pop-up, not a sub-page, per SETTINGS-02)_
 - **SETTINGS-20** About, the last section, says in one block of text (not a card each, the maintainer
   2026-12-12): what GameSlate is; its version
-  (the core's, from the build, never typed in the UI); that it is free and open source (MIT) and
-  anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
+  (the core's, from the build, never typed in the UI); that it is free and open source, with no
+  warranty, and anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
   that no game's publisher made or endorses it, game names belong to their owners and pictures
-  are built on the PC from the player's own game files; and credits: the fonts' licence, the
+  are built on the PC from the player's own game files; and credits, each a
+  row a tap reaches: GameSlate's licence (the GNU GPL, version 3 or later) and the plugin exception
+  (`licence.md`), the fonts' licence, the
   licences of the packages in the app, and each installed plugin's credits under its name
   (SETTINGS-53). _(the maintainer, 2026-12-12; the plugins' credits replace their notices-only
   lines, the maintainer 2026-12-14, #32)_

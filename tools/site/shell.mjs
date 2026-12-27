@@ -60,7 +60,7 @@ export function pageShell({ up, title, description, nav, main }) {
 ${main}
 </main>
 <footer class="wrap">
-<p>GameSlate is MIT licensed. <a href="${REPO_URL}" rel="noopener noreferrer">Source on GitHub</a> · <a href="${RELEASES_URL}" rel="noopener noreferrer">Latest release</a> · <a href="${PLUGIN_DOCS_URL}" rel="noopener noreferrer">Write a plugin</a></p>
+<p>GameSlate is free software under the GNU GPL, version 3 or later; a plugin may carry any licence. <a href="${REPO_URL}" rel="noopener noreferrer">Source on GitHub</a> · <a href="${RELEASES_URL}" rel="noopener noreferrer">Latest release</a> · <a href="${PLUGIN_DOCS_URL}" rel="noopener noreferrer">Write a plugin</a></p>
 <p>The pictures show the app reading Freedoom (BSD): <a href="${up}${DEMO_PATH}licences/COPYING-freedoom.txt">notice</a>, <a href="${up}${DEMO_PATH}licences/freedoom-CREDITS.txt">credits</a>. This page loads nothing from anywhere else and keeps nothing about you.</p>
 </footer>
 </body>

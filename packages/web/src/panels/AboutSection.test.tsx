@@ -29,7 +29,7 @@ describe('Settings → About', () => {
         expect(lines).toEqual([
             "GameSlate is a second screen for PC games: maps, items, missions and help, live from the game you're playing.",
             `Version ${CORE_VERSION}`,
-            'Free and open source (MIT licence). If you paid for GameSlate, you were charged by someone else: ask them for a refund.',
+            'Free and open source, with no warranty. If you paid for GameSlate, you were charged by someone else: ask them for a refund.',
             'Source, issues and plugins on GitHub',
             "Not made or endorsed by any game's publisher. Game names belong to their owners. Pictures are built on your PC from your own game files.",
         ]);
@@ -61,6 +61,9 @@ describe('Settings → About', () => {
             a.getAttribute('href'),
         ]);
         expect(links).toEqual([
+            /* both are files of the app's own build (tests/licences.test.ts) */
+            ['GameSlate: GNU GPL, version 3 or later', '/LICENSE.txt'],
+            ['Plugins may carry any licence', '/PLUGIN-EXCEPTION.txt'],
             ['Fonts: SIL Open Font License', '/fonts/OFL.txt'],
             ['Packages in the app: their licences', '/THIRD_PARTY_LICENSES.txt'],
             ['zeldaret/oot', 'https://github.com/zeldaret/oot'],

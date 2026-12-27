@@ -2,7 +2,7 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderLicences } from '../tools/third-party-licences.mjs';
+import { renderLicences, webpLicence } from '../tools/third-party-licences.mjs';
 import { readRootKey } from '../tools/update-signing.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,11 +118,7 @@ fs.copyFileSync(
     path.join(root, 'node_modules/@jsquash/webp/codec/enc/webp_enc_simd.wasm'),
     path.join(outDir, 'webp_enc.wasm'),
 );
-/* Apache-2.0 asks that its licence travel with the code */
-fs.copyFileSync(
-    path.join(root, 'node_modules/@jsquash/webp/LICENSE'),
-    path.join(outDir, 'webp_enc.LICENSE'),
-);
+fs.writeFileSync(path.join(outDir, 'webp_enc.LICENSE'), webpLicence(root));
 fs.writeFileSync(
     path.join(outDir, 'THIRD_PARTY_LICENSES.txt'),
     renderLicences(
