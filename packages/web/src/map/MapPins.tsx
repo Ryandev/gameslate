@@ -306,6 +306,10 @@ function liveBossLook(kind: 'npc' | 'enemy', actor: PlacedActor, ring: string) {
     };
 }
 
+/* only an enemy with a heading shows which way it faces */
+const hasFacing = (kind: 'npc' | 'enemy', actor: PlacedActor) =>
+    kind === 'enemy' && actor.headingDeg !== undefined;
+
 /** An NPC or enemy at its live position; enemies with a heading show which way they face. */
 export function LiveActorPin(props: {
     actor: PlacedActor;
@@ -326,9 +330,10 @@ export function LiveActorPin(props: {
         z: actor.z,
         headingDeg: actor.headingDeg ?? 0,
     });
+    if (p.behindCamera) return null;
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
-    const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
+    const showFacing = hasFacing(kind, actor);
     /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
     const fill = kind === 'enemy' ? barFill(actor.health) : null;
     const { isBoss, ring, glyphRole } = liveBossLook(kind, actor, look.ring);
@@ -413,6 +418,7 @@ export function NotePin(props: {
         z: note.world[2],
         headingDeg: 0,
     });
+    if (p.behindCamera) return null;
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
     return (

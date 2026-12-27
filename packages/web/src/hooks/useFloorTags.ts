@@ -4,7 +4,7 @@ import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floo
 import { pairedEnd, type Way } from '../nav/floorPair.js';
 import type { RoutePoint } from '../nav/navMap.js';
 import { floorTransitionIn } from '../map/floorTransition.js';
-import { projectWorldToMap3D } from '../map/map-projection.js';
+import { findProjectWorldToMap3D } from '../map/map-projection.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { useMapLayer } from './useMapLayer.js';
@@ -60,8 +60,9 @@ export function useFloorTags(
     const [vbW, vpW] = [v.view3d.vbW, v.camera.geomRef.current.vpW];
     const pxPerUnit = ((vpW > 0 ? vpW : vbW) * zoom) / vbW;
     const toScreen: ToScreen = ([x, y, z]) => {
-        const uv = projectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
-        return [uv.u * pxPerUnit, uv.v * pxPerUnit];
+        const uv = findProjectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
+        /* behind the camera a way isn't drawn (MAP-549), so it is nowhere near another: far off */
+        return uv ? [uv.u * pxPerUnit, uv.v * pxPerUnit] : [Infinity, Infinity];
     };
     /* the ways off a floor the level lets the player see (the shown floor's, or the one tapped) */
     const exitsOn = (on: MapLayer, held: boolean) =>

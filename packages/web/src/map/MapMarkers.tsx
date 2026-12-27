@@ -126,6 +126,7 @@ function LandmarkPin(props: {
 }) {
     const { lm, view, unseen } = props;
     const p = props.drawnAt ?? pointOf(lm, view);
+    if ('behindCamera' in p && p.behindCamera) return null;
     const kind = effectiveLandmarkKind(lm);
     return (
         <MapPinButton
@@ -219,9 +220,10 @@ export function layoutLandmarks({
             (glyph !== undefined && PRIORITY_GLYPHS.has(glyph))
         );
     };
-    const points = landmarks.map(lm => {
+    /* MAP-549: a place behind its floor's camera is not drawn */
+    const points = landmarks.flatMap(lm => {
         const p = pointOf(lm, view);
-        return { lm, id: lm.id, u: p.u, v: p.v, keep: isPriority(lm) };
+        return p.behindCamera ? [] : [{ lm, id: lm.id, u: p.u, v: p.v, keep: isPriority(lm) }];
     });
     const groups = grouping ? clusterPins(points, grouping.radius) : [];
     const grouped = new Set(groups.flatMap(c => c.ids));

@@ -1610,3 +1610,28 @@ in a square gold background?"
   has: dimmed with the green tick, Next's round ring, the open pin's white line. The tick
   leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.
 - **MAP-521** A way in or out that names an objective follows that objective as the objective's other pins do: it is drawn only while the objective is in this difficulty, or, while the difficulty is not known, unless its own "hidden when" holds (MAP-47). A way in or out that names no objective is always drawn, and the "ways in and out" switch still hides both.
+
+## A floor painted from an angle (#829)
+
+- **MAP-544** A floor may carry `camera`, twelve numbers (a 3x4 matrix, row by row): a world point
+  `(x, y, z)` is at `u = pu / w`, `v = pv / w` of `[pu, pv, w] = camera * [x, y, z, 1]`, in the floor's
+  `viewBox` units, and it is used instead of `affine` to place anything on that floor. A floor
+  without `camera` places everything exactly as before.
+- **MAP-545** The heading on such a floor is the direction on the picture, worked out exactly: the
+  facing in the game's units (`headingSign`, `headingOffsetDeg`, the affine's inverse) carried through
+  the camera's derivative at the player's own point, with no "a little ahead" length.
+- **MAP-546** A tap or a dropped note on such a floor is where the line through that pixel meets the
+  plane `y =` the player's own height (0 with none); where the line doesn't meet it in front of the
+  camera, no note is dropped.
+- **MAP-547** Tilt and rotation are off on such a floor, and the floor change treats it as `apart`.
+- **MAP-548** A step's picture marks its place through the same function as the Map.
+- **MAP-549** A place behind the camera is not drawn; one past the edge is kept just inside the
+  floor's own `viewBox` (MAP-494), not the place's. It is kept at least half a pin in (3.5% of the
+  floor's width, on both axes), so a pin at the side of a phone is not cut by the screen.
+- **MAP-550** Distances, "Here", the nudge and the chat stay in the game's units on such a floor.
+- **MAP-551** The sdk's change note names `camera` and what an older core does with it (draws the
+  floor by `affine`).
+- **MAP-552** The route arrow points along the picture on a floor of any shape: its angle is that of
+  the picture's own across-and-up difference between the player and the next turn, 0 up and
+  clockwise, with no division by the floor's width or height. _(#829, the lead's look at the
+  real maps: 24 degrees off in Arni Village; an old fault on every non-square floor)_

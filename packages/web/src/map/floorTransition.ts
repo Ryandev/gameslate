@@ -109,6 +109,8 @@ function stacked(a: MapLayer, b: MapLayer): boolean {
  * stacked floors of a building (MAP-334), never two separate rooms that happen to overlap.
  */
 export function floorTransition(from: MapLayer, to: MapLayer, vb: ViewBox): FloorTransition {
+    /* a floor painted from an angle shares no frame with any other (MAP-547) */
+    if (from.camera || to.camera) return { kind: 'apart' };
     if (!invertible(from.affine) || !invertible(to.affine)) return { kind: 'apart' };
     if (sameFrame(from.affine, to.affine)) return { kind: 'same' };
     if (
