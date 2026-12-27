@@ -215,14 +215,18 @@
   read by touch; a "?" tile's card names nobody (QUEST-89).
 - **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
   draws its enemies; a phone stays about four across. The details follow the columns drawn.
-- **QUEST-93** The tick or ring sits with the name, never over the picture's corner; the open tile
-  is outlined strongly, over its whole height.
+- **QUEST-93** The tick or ring, and the unknown mark, sit on the picture's top right corner at
+  every width, never beside the name: full size and about 8px in from the tile's top right corner
+  on a wide tile, small on a phone (QUEST-95). The name is centred on its own line; the open tile
+  is outlined strongly, over its whole height. _(Changed 2026-12-26, the maintainer: "on the
+  enemies under ipad, I want that tick in the top right of the card, like on the phone variant";
+  it was "sits with the name, never over the picture's corner".)_
 - **QUEST-94** Where "?" tiles show what is kept back, "Not met yet: N" is not said again; "Not
   tracked: N" stays, as the tiles do not tell the two apart. The one-column list keeps both.
   With a chip held the "?" tiles stay out (QUEST-63), so an unmet enemy is not marked as in "Bosses".
-- **QUEST-95** On a phone (under 700 px) the tick or ring is small and on the picture's corner, out
-  of the name's line, so an ordinary name stays whole ("Merman" with its tick on one line); on a
-  wider screen it stays beside the name (QUEST-93).
+- **QUEST-95** On a phone (under 700 px) the tick or ring is small (70%) and 6px in on the picture's
+  corner, out of the name's line, so an ordinary name stays whole ("Merman" with its tick on one
+  line); on a wider screen it is full size and 8px in (QUEST-93).
 
 ## A choice that stands for several places (#523)
 
