@@ -1282,7 +1282,9 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   touches first (the answers, the agreed folders, the store), and a step that fails puts them all
   back. A step that fails (the answers file, the record of agreed folders, the store's write, a read-back that
   differs) leaves every file as it was and refreshes and pushes nothing (SETTINGS-261). Tested
-  for each failing step. An exception in the middle of a change rolls back the same way before it
+  for each failing step. What the desk shows of the answers forgotten (the "you chose Never" line,
+  a Not now) is withdrawn only once the change has held, never before: a Remove that failed leaves
+  the question where it was. An exception in the middle of a change rolls back the same way before it
   goes on, and the rollback tries every file, writes only those whose bytes differ, and names (by
   file name, no path) any it could not put back.
 - **SETTINGS-285** Every way of changing a permission (main switch, live, one folder, a folder by name,

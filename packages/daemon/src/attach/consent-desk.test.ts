@@ -270,12 +270,34 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(rig([A()]).desk.attached(attach())).toEqual({ kind: 'ask' });
     });
 
+    it('SETTINGS-261, 284: forgetting the files changes no notice and no session; only `forgotten`, after the change held, does', () => {
+        const never = rig([A()]);
+        never.desk.attached(attach());
+        never.desk.answer(idOf(never), 'never');
+        expect(never.desk.forgetGame('g', 'all')).toBe('forgot');
+        /* the file changed, but the "you chose Never" line is still up until the change has held */
+        expect(never.cleared).toEqual([]);
+        never.desk.forgotten('g', 'all');
+        expect(never.cleared).toEqual(['Not read: you chose Never for Game with Plugin A.']);
+
+        const later = rig([A()]);
+        later.desk.attached(attach());
+        later.desk.answer(idOf(later), 'not-now');
+        later.desk.forgetGame('g', 'all');
+        later.desk.refresh();
+        expect(later.desk.stateFor({ canChange: true }).waiting).toHaveLength(1);
+        later.desk.forgotten('g', 'all');
+        later.desk.refresh();
+        expect(later.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+    });
+
     it('SETTINGS-272: forgetting a game wholly takes its Not now with it, so it asks again at once', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
         r.desk.answer(idOf(r), 'not-now');
         expect(r.desk.stateFor({ canChange: true }).waiting).toHaveLength(1);
         expect(r.desk.forgetGame('g', 'all')).toBe('had-none');
+        r.desk.forgotten('g', 'all');
         r.desk.refresh();
         expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
         expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);

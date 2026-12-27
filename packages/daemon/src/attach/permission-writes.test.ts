@@ -90,6 +90,7 @@ function rig(
                 calls.push(`desk.forgetGame ${id} ${which}`);
                 return consents.forgetGame(id, which);
             },
+            forgotten: (id, which) => calls.push(`desk.forgotten ${id} ${which}`),
             answers: () => ({
                 problem: consents.now().kind === 'problem' ? 'damaged answers' : null,
                 answers: [],
@@ -415,6 +416,26 @@ describe('Remove permissions (SETTINGS-272 to 276)', () => {
         expect(stored()).toEqual(before);
         expect(calls.filter(c => c === 'desk.forgetGame g all')).toHaveLength(1);
         expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-261, 284: a Remove that did not hold tells the desk nothing: the Never notice and the Not now stay, and only a change that held says forgotten', () => {
+        setUp();
+        const failing = rig({ forgetFoldersThrows: true });
+        expect(failing.writer.remove('g')).toBe('the folders record broke');
+        expect(calls.filter(c => c.startsWith('desk.forgotten'))).toEqual([]);
+        calls = [];
+        const { writer } = rig();
+        expect(writer.remove('g')).toBeNull();
+        expect(calls.filter(c => c.startsWith('desk.forgotten'))).toEqual(['desk.forgotten g all']);
+        /* and it is said before the readers are told, so the screens never see the old state */
+        expect(calls.indexOf('desk.forgotten g all')).toBeLessThan(calls.indexOf('changed'));
+        /* turning the main switch on forgets Nevers, once that held */
+        calls = [];
+        expect(writer.setRead('g', false)).toBeNull();
+        expect(writer.setRead('g', true)).toBeNull();
+        expect(calls.filter(c => c.startsWith('desk.forgotten'))).toEqual([
+            'desk.forgotten g nevers',
+        ]);
     });
 
     it('SETTINGS-284: a store the disk refused, or that reads back wrong, puts everything back', () => {

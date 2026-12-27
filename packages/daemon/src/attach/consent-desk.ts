@@ -242,20 +242,26 @@ export class ConsentDesk {
     /**
      * Forgets what was answered for a game, whichever plugin it was given to: all of it, or only
      * the Nevers (SETTINGS-259, 272). A "Not now" this session goes with it, so the game asks again.
-     * Throws while the answers file can't be read or written, changing nothing (SETTINGS-275). The
-     * caller refreshes once its whole change has held.
+     * Throws while the answers file can't be read or written, changing nothing (SETTINGS-275). It
+     * changes the file and nothing the screens or a session show: the caller says `forgotten` and
+     * refreshes once its whole change has held, so a change that didn't hold changes nothing
+     * (SETTINGS-261, 284).
      */
     forgetGame(gameId: string, which: 'all' | 'nevers'): 'forgot' | 'had-none' {
         this.frame = null;
-        const notice = this.neverNotice(gameId);
-        const result = this.deps.consents.forgetGame(gameId, which);
-        this.deps.say(null, notice);
+        return this.deps.consents.forgetGame(gameId, which);
+    }
+
+    /** The forgetting of `forgetGame` held: the "you chose Never" line goes, and the game's Not now
+     * with it, so it asks again (SETTINGS-272). */
+    forgotten(gameId: string, which: 'all' | 'nevers'): void {
+        this.frame = null;
+        this.deps.say(null, this.neverNotice(gameId));
         const session = this.sessions.get(gameId);
         if (session && which === 'all') {
             session.notNowFirst = false;
             session.answeredNoBuild = false;
         }
-        return result;
     }
 
     /** Plugins, blocks or answers changed: asks again what every program may do. */

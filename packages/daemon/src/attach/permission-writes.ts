@@ -33,7 +33,7 @@ export const MIXED_LIVE =
 export interface PermissionHost {
     blocks: ReadingBlocks;
     /** the first-time prompt's desk: its answers and its session; absent, nothing asks */
-    desk: Pick<ConsentDesk, 'forgetGame' | 'answers'> | undefined;
+    desk: Pick<ConsentDesk, 'forgetGame' | 'forgotten' | 'answers'> | undefined;
     /** the loaded plugin that offers the game, or null */
     offered(gameId: string): { pluginId: string; hasMaps: boolean } | null;
     /** the folders the cog offers this game's maps to be built from (none for a game with no maps) */
@@ -68,6 +68,8 @@ export class PermissionWriter {
         what: string,
         step: () => string | null,
         held: (now: Extract<BlocksNow, { kind: 'ok' }>) => boolean,
+        /** what only a change that held may do: the desk and the screens learn of it (SETTINGS-261) */
+        after: () => void = () => {},
     ): string | null {
         /* the one pre-check every entry point shares: no file a switch depends on may be damaged */
         const unusable = this.unusable();
@@ -99,6 +101,7 @@ export class PermissionWriter {
             return problem;
         }
         this.host.log(`[permissions] ${what}`);
+        after();
         this.host.changed();
         return null;
     }
@@ -139,6 +142,7 @@ export class PermissionWriter {
                 );
             },
             now => now.games.has(gameId) === !on,
+            () => (on ? this.host.desk?.forgotten(gameId, 'nevers') : undefined),
         );
     }
 
@@ -365,6 +369,7 @@ export class PermissionWriter {
                 }));
             },
             now => !now.games.has(gameId) && !now.liveOff.has(gameId),
+            () => this.host.desk?.forgotten(gameId, 'all'),
         );
     }
 
