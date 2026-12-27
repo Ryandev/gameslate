@@ -3,7 +3,7 @@ import { cellViewFor, guardNotNull, layerHidesCells, type MapLayer } from '@game
 import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
 import { pairedEnd, type Way } from '../nav/floorPair.js';
 import type { RoutePoint } from '../nav/navMap.js';
-import { floorTransition } from '../map/floorTransition.js';
+import { floorTransitionIn } from '../map/floorTransition.js';
 import { projectWorldToMap3D } from '../map/map-projection.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
@@ -38,7 +38,7 @@ function useLitEnd(shown: string) {
  * comes out (MAP-315).
  */
 export function useFloorTags(
-    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions'>,
+    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions' | 'placeViewBox'>,
     {
         layer,
         routing,
@@ -105,7 +105,11 @@ export function useFloorTags(
         const transition =
             floor === activeLayer.id || v.isTiltedOrRotated
                 ? 'apart'
-                : floorTransition(activeLayer, target, p.mapConfig.viewBox).kind;
+                : floorTransitionIn(
+                      { viewBox: p.placeViewBox ?? p.mapConfig.viewBox },
+                      activeLayer,
+                      target,
+                  ).kind;
         if (transition === 'apart') {
             v.centerCameraOnWorld({ world: focus, layer: target }, FLOOR_TAG_FOCUS_ZOOM);
             return;

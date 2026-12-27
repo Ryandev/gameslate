@@ -12,6 +12,7 @@ import {
     NEXT_COLON_CLASS,
     NEXT_FIRST_CLASS,
     NEXT_NAME_CLASS,
+    nextLabel,
     NEXT_PIN_CLASS,
     NEXT_SECOND_CLASS,
     NEXT_WORD_CLASS,
@@ -153,7 +154,11 @@ export function MapPinButton(props: {
                     ? `${props.label} (${doneStatusWord(done, props.doneWord)})`
                     : `Tap for options: ${props.label}`
             }
-            aria-label={props.here ? `${props.label}, you are here` : undefined}
+            aria-label={
+                props.here
+                    ? `${props.next ? nextLabel(props.label, props.next) : props.label}, you are here`
+                    : undefined
+            }
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
             {tokenUrl ? (

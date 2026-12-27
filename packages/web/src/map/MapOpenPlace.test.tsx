@@ -101,9 +101,51 @@ describe('MAP-499: "Open map" is offered only for a pin the level names', () => 
         locationId: 'hyrule',
         openPlace: { hasMap: () => true, open: () => undefined },
     };
-    const named = (shown: boolean) => ({ named: () => (shown ? gate : undefined) }) as never;
+    const named = (view: 'shown' | 'masked', spotlit = false) =>
+        ({
+            viewOf: () => view,
+            named: () => (view === 'shown' || spotlit ? gate : undefined),
+        }) as never;
     it('names the place for a named pin, none for a held-back one', () => {
-        expect(spotCardExtras(p, card, named(true)).opensPlace).toBe('temple');
-        expect(spotCardExtras(p, card, named(false)).opensPlace).toBeNull();
+        expect(spotCardExtras(p, card, named('shown')).opensPlace).toBe('temple');
+        expect(spotCardExtras(p, card, named('masked')).opensPlace).toBeNull();
+    });
+    it('none for a held-back pin a route or nudge spotlit, whose name `named` still gives', () => {
+        expect(spotCardExtras(p, card, named('masked', true)).opensPlace).toBeNull();
+    });
+});
+
+describe('MAP-499: a held-back pin is not opened through a spotlight or Next', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const nextGoal = { locationId: 'temple', pinId: 'x' };
+    it.each([
+        ['spotlit by a route', { spotlight: { target: { landmarkId: 'held_pin' }, seq: 1 } }],
+        ["the pin of Next's place", {}],
+    ])('%s: the card has no "Open map" and names nothing', (_n, extra) => {
+        const r = render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        gameState: here,
+                        mapConfig: oneLayerMap([held]),
+                        mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
+                        getSpotHint: lm =>
+                            lm ? { title: lm.label, tier1: '', landmark: lm } : null,
+                        openPlace: { hasMap: () => true, open: () => undefined },
+                        ...extra,
+                    })}
+                />,
+                scopeAt('left', { state: here, nextGoal }),
+            ),
+        );
+        r.click(r.container.querySelector<HTMLElement>('button.map-landmark') ?? undefined);
+        expect(r.container.textContent).not.toContain('Open map');
+        expect(r.container.textContent).not.toContain('Secret Grotto');
     });
 });

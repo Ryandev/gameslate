@@ -130,7 +130,7 @@ function useShapedProps(p: MapPanelProps, floor: { viewBox?: readonly [number, n
         const viewBox: [number, number] = [w, h];
         return own ? { ...p.mapConfig, viewBox } : p.mapConfig;
     }, [p.mapConfig, own, w, h]);
-    return own ? { ...p, mapConfig } : p;
+    return own ? { ...p, mapConfig, placeViewBox: p.mapConfig.viewBox } : p;
 }
 
 export function MapPanel(props: MapPanelProps) {

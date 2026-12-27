@@ -86,11 +86,39 @@ describe('MAP-502, MAP-504: Next and the player on the world picture', () => {
             1,
         );
     });
+    it('MAP-505: at "found" a reached pin does not mark Next in a place not yet reached', () => {
+        const at = { level: 'found', here: 'meadow' } as const;
+        expect(draw(NEXT('forest_temple'), { ...at, visited: ['meadow'] }).next).toEqual([]);
+        const both = { ...at, visited: ['meadow', 'forest_temple'] };
+        expect(draw(NEXT('forest_temple'), both).next).toHaveLength(1);
+    });
     it('puts "you are here" on the pin that stands for the player\'s place', () => {
         const mark = draw(null).hereMark;
         expect(mark).toHaveLength(1);
         expect(mark.join()).toContain('Sacred Meadow');
         expect(draw(null, { here: 'mountain' }).hereMark.join()).toContain('Death Mountain');
         expect(draw(null, { here: 'nowhere' }).hereMark).toEqual([]);
+    });
+
+    it('a pin that is Next and here keeps both in its name: "Next: X, you are here"', () => {
+        const r = render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        locationId: 'world',
+                        gameState: world,
+                        mapConfig: oneLayerMap(pins),
+                        mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
+                    })}
+                />,
+                scopeAt('all', {
+                    state: world,
+                    nextGoal: NEXT('forest_temple'),
+                    here: 'forest_temple',
+                }),
+            ),
+        );
+        const mark = r.container.querySelector('.map-landmark.is-here-pin.is-next-pin');
+        expect(mark?.getAttribute('aria-label')).toBe('Next: Sacred Meadow, you are here');
     });
 });

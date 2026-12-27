@@ -35,8 +35,8 @@ export function OpenMapButton({
 type CardProps = Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'locationId' | 'openPlace'>;
 
 /** What a pin card is given beyond the pin: the words of a route to a held pin (Next's pin, the
- * card's place, SPOILERS-72) and "Open map" for the place the pin opens, where the level names the
- * pin and the plugin has a map for the place (MAP-499, MAP-492). */
+ * card's place, SPOILERS-72) and "Open map" for the place the pin opens, where the level draws the
+ * pin by name (`viewOf` is 'shown': a pin a route or nudge spotlit is still held back) and the plugin has a map for the place (MAP-499, MAP-492). */
 export function spotCardExtras(
     p: CardProps,
     spotCard: NonNullable<MapPopovers['spotCard']>,
@@ -49,7 +49,7 @@ export function spotCardExtras(
         placeId: p.locationId,
         ...(lm && open
             ? {
-                  opensPlace: placeToOpen(lm, open.hasMap, pins.named(lm) !== undefined),
+                  opensPlace: placeToOpen(lm, open.hasMap, pins.viewOf(lm) === 'shown'),
                   onOpenPlace: open.open,
               }
             : {}),
