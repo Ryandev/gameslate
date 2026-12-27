@@ -294,6 +294,10 @@ with no code, spec or README to explain them:
 
 - What is each thing, at a glance? A boss that looks like a chest fails, though its pin exists.
 - What does each thing do when tapped? One that opens nothing, beside one that does, fails.
+- Can I do what Next says with only what it lists and what I hold? Where would I get the rest?
+- On the phone, is every way out of this place there by name, with enemies about? A pin in the data that
+  nobody can see is a missing pin (Termina Field's four gates to town, 2026-12-27).
+- Does "on" still hold after a reload, and after the phone was locked and opened again?
 - What would I ask next, and does the screen answer it ("how do I get to that floor")? Is the place
   Missions sends me to on the Map, by name, on the phone too?
 - Is any number wrong on something untouched (an enemy never hit, a count never started)?
