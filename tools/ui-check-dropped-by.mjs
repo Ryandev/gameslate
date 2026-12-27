@@ -6,9 +6,10 @@
  * Needs chip, and
  *  - the line has no comma;
  *  - each name is a button as high as the Needs chip, with an invisible touch area of at least
- *    44 x 44 px around it (THEME-05), the chips never overlap one another, and a tap on a chip's middle is that chip (a neighbour's
+ *    44 x 44 px around it (THEME-05), the chips never overlap one another, and a tap on a chip's middle or its drawn edges is that chip (a neighbour's
  *    invisible touch area, which may reach past its own chip, never hides it);
  *  - "+3 more" is plain text of its own, after the names;
+ *  - with a place's divider after it, at least 10 px of room below the line (ITEMS-98);
  *  - nothing overflows sideways.
  * Pictures go to --out (default: the system temp folder). No baseline is read or written. Run
  * `yarn build:web` first; --append-css FILE adds rules after the built ones (to prove the check
@@ -32,6 +33,8 @@ const oldAt = process.argv.indexOf('--append-css');
 const APPENDED = oldAt > 0 ? fs.readFileSync(process.argv[oldAt + 1], 'utf8') : '';
 const WIDTHS = [320, 390, 820];
 const TAP_PX = 44;
+/* ITEMS-98: the room below the line before a place's divider (the card's 5 px gap and 6 px more) */
+const MIN_GAP_BELOW = 10;
 
 const ENTRY = `
 import { flushSync } from 'react-dom';
@@ -49,12 +52,31 @@ const names = ['Stalfos', 'Poe Sisters', 'Wallmaster', 'Dead Hand', 'Big Octorok
 const icon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"/>');
 const guide = stubGuide({ iconFor: () => icon });
 const line = { kind: 'names', names, more: 3 };
+const dropped = <DroppedByText line={line} show={() => undefined} />;
 const host = document.createElement('div');
-host.style.cssText = 'padding:12px';
+host.style.cssText = 'padding:12px;display:flex;flex-direction:column;gap:24px';
 document.body.append(host);
+/* a: Where, Dropped by, Needs. b: Dropped by last, a place's divider after it (a Ref card) */
 flushSync(() =>
     createRoot(host).render(
-        <FactLines where="The vault." needItems={<NeedItems guide={guide} needs={['key']} state={null} ctx={{}} />} droppedBy={<DroppedByText line={line} show={() => undefined} />} />,
+        <>
+            <div id="a" className="mm-song-card">
+                <FactLines
+                    where="The vault."
+                    needItems={<NeedItems guide={guide} needs={['key']} state={null} ctx={{}} />}
+                    droppedBy={dropped}
+                />
+            </div>
+            <div id="b" className="mm-song-card">
+                <FactLines droppedBy={dropped} />
+                <div className="quickref-rows">
+                    <div className="quickref-row-item">
+                        <span className="quickref-row-lbl">Place</span>
+                        <p className="quickref-row-detail">The vault.</p>
+                    </div>
+                </div>
+            </div>
+        </>,
     ),
 );
 `;
@@ -80,7 +102,7 @@ async function script() {
 
 /** In the page: the line's chips, the Needs chip beside it, and the page's own width. */
 const measure = () => {
-    const dd = document.querySelector('.fact.is-droppedBy');
+    const dd = document.querySelector('#a .fact.is-droppedBy');
     const box = el => {
         const r = el.getBoundingClientRect();
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height };
@@ -89,16 +111,32 @@ const measure = () => {
         const c = window.getComputedStyle(el, '::after');
         return { w: parseFloat(c.width), h: parseFloat(c.height), content: c.content };
     };
-    const needs = document.querySelector('.fact:not(.is-droppedBy) .guide-need');
+    const needs = document.querySelector('#a .fact:not(.is-droppedBy) .guide-need');
     return {
         text: dd.textContent,
         needsH: needs ? needs.getBoundingClientRect().height : 0,
         chips: [...dd.querySelectorAll('button')].map(b => ({ ...box(b), area: area(b) })),
         hits: [...dd.querySelectorAll('button')].map(b => {
             const r = b.getBoundingClientRect();
-            const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-            return hit === b || b.contains(hit);
+            const mx = (r.left + r.right) / 2;
+            const my = (r.top + r.bottom) / 2;
+            /* the middle and the four drawn edges, 1.5 px inside */
+            return [
+                [mx, my],
+                [r.left + 1.5, my],
+                [r.right - 1.5, my],
+                [mx, r.top + 1.5],
+                [mx, r.bottom - 1.5],
+            ].every(([x, y]) => {
+                const hit = document.elementFromPoint(x, y);
+                return hit === b || b.contains(hit);
+            });
         }),
+        gapBelow: (() => {
+            const own = document.querySelector('#b .fact.is-droppedBy');
+            const next = document.querySelector('#b .quickref-row-item');
+            return next.getBoundingClientRect().top - own.getBoundingClientRect().bottom;
+        })(),
         moreTags: [...dd.children].filter(el => el.matches('.drop-more')).map(el => el.tagName),
         moreInteractive: dd.querySelectorAll(
             '.drop-more button, .drop-more a, button.drop-more, a.drop-more',
@@ -146,6 +184,10 @@ function judge(width, m, ok) {
     ok(
         m.moreTags.join() === 'SPAN' && m.moreInteractive === 0,
         `${width}: ITEMS-96 "+3 more" is not plain text (${m.moreTags.join()})`,
+    );
+    ok(
+        m.gapBelow >= MIN_GAP_BELOW,
+        `${width}: ITEMS-98 ${m.gapBelow.toFixed(1)} px between the line and the divider after it, under ${MIN_GAP_BELOW}`,
     );
     ok(m.overflow <= 0 && m.ddOverflow <= 0, `${width}: ITEMS-96 the line overflows sideways`);
 }
