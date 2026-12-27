@@ -355,3 +355,13 @@ Anything with a place to move through, a track or a board still gets one.
   which turns it into a stacked floor opened at 6 times; and give each place `reachedWhen`, or a pin whose
   label holds an unvisited place's name ("Snowhead Temple", "Snowhead") reads "?".
 - **Pin a boss where the fight is,** not at the nearest save room, so "Show on map" and Next lead there.
+
+- **A Whole map for a game of many places** (sdk NEXT, #794; set `minSdk` for it). A pin that
+  stands for a place carries `opensPlace: '<location id>'` (checked against the game's `locations`
+  when the manifest is read: a wrong id fails the build): its card has "Open map" if the plugin
+  has a map for that place, none while the level holds the pin back. Declare the world floor once
+  in the manifest's `sharedLayers` (with `places: [...]` to offer it in some places only; left out,
+  every place with a map) instead of copying it into each place, and give it its own `viewBox` when
+  it is not the shape of the places'. Next marks the pin that opens its step's place once that place
+  is reached or the level allows it. Castlevania's per-place Whole map floor with `goal` pins is
+  unchanged by all of this.

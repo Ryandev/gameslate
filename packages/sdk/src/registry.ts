@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
 import { levelProblems } from './map/levels.js';
+import { placeLinkProblems } from './map/place-links.js';
 import { boundedId } from './state/state-limits.js';
 import { GameCapabilitySchema } from './types.js';
 
@@ -81,6 +82,9 @@ export const LandmarkSchema = z.object({
             always: z.boolean().optional(),
         })
         .optional(),
+    /** the place (a location id of the game) the pin's card opens as a visited place, with no route:
+     * checked against the game's places when the manifest is read (MAP-490, MAP-491, #794) */
+    opensPlace: z.string().min(1).optional(),
     /** Which of the pack's pin categories it is in (the player filters by these). */
     category: z.string().optional(),
     /** How this pin connects to others on the map, e.g. a switch "Opens" a door, a door is
@@ -140,6 +144,9 @@ export const MapLayerSchema = z.object({
     headingOffsetDeg: z.number(),
     headingSign: z.union([z.literal(1), z.literal(-1)]),
     landmarks: z.array(LandmarkSchema).min(3),
+    /** the shape of this floor's own canvas, width and height: a Whole map is wide, the places are
+     * not; none, the place's `viewBox` (MAP-494, #794) */
+    viewBox: z.tuple([z.number().positive(), z.number().positive()]).optional(),
     /** when each cell of its drawing (a shape's `data-cell`, `FloorplanLayer.cells`) is explored:
      * below spoiler level 3 a cell not explored is a fog (level 2) or not drawn (level 1); a
      * cell it doesn't name, or whose condition isn't read, is drawn (MAP-19, sdk 0.7.0) */
@@ -165,6 +172,13 @@ export const LocationMapConfigSchema = z.object({
     layers: z.array(MapLayerSchema).min(1),
 });
 export type LocationMapConfig = z.infer<typeof LocationMapConfigSchema>;
+
+/** A floor the game declares once for its places (MAP-495, #794): `places` lists the places
+ * it is offered in; left out, every place that has a map. */
+export const SharedLayerSchema = MapLayerSchema.extend({
+    places: z.array(z.string().min(1)).optional(),
+});
+export type SharedLayer = z.infer<typeof SharedLayerSchema>;
 
 export const ObjectiveMetaSchema = z.object({
     id: z.string(),
@@ -235,6 +249,9 @@ const GameManifestObjectSchema = z.object({
         .record(z.string(), z.object({ label: z.string(), rank: z.number().int() }))
         .optional(),
     locations: z.record(z.string(), LocationMetaSchema),
+    /** floors declared once for the game and offered in its places, not copied into each (MAP-495,
+     * sdk 0.49.0) */
+    sharedLayers: z.array(SharedLayerSchema).optional(),
     items: z.record(z.string(), z.object({ name: z.string(), category: z.string() })),
     chips: z
         .array(
@@ -250,6 +267,8 @@ export const GameManifestSchema = GameManifestObjectSchema.superRefine((m, ctx) 
     for (const message of objectiveConflicts(m.locations))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
     for (const message of levelProblems(m.locations))
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
+    for (const message of placeLinkProblems(m))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
 });
 export type GameManifest = z.infer<typeof GameManifestSchema>;

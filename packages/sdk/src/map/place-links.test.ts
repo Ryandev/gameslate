@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import {
+    GameManifestSchema,
+    LandmarkSchema,
+    MapLayerSchema,
+    type GameManifest,
+    type MapLayer,
+} from '../registry.js';
+import * as sdk from '../index.js';
+import {
+    layerViewBox,
+    placeLayers,
+    placeLinkProblems,
+    placePinMarked,
+    placeToOpen,
+} from './place-links.js';
+
+/* MAP-490 to MAP-498 (#794): a pin that opens a place, floors shared by the game, a floor's own
+ * canvas shape, and Next on the pin of its place. */
+
+const pin = { id: 'p1', label: 'Water Temple', world: [0, 0, 0] };
+const pinAt = (id: string, over: object = {}) => ({
+    id,
+    label: id,
+    world: [1, 0, 1] as [number, number, number],
+    ...over,
+});
+const layerOf = (id: string, over: Partial<MapLayer> = {}): MapLayer => ({
+    id,
+    name: id,
+    priority: 0,
+    rooms: [],
+    svg: `${id}.svg`,
+    affine: [1, 0, 0, 0, -1, 0],
+    headingOffsetDeg: 0,
+    headingSign: 1,
+    landmarks: [pinAt('a'), pinAt('b'), pinAt('c')],
+    ...over,
+});
+const placeOf = (layers: MapLayer[] | null) => ({
+    name: 'A place',
+    ...(layers
+        ? { map: { viewBox: [100, 100] as [number, number], hysteresisMs: 500, layers } }
+        : {}),
+});
+const manifestOf = (over: object = {}, places = ['hyrule', 'temple']) => ({
+    schemaVersion: 1 as const,
+    gameId: 'zelda',
+    requiresStateSchema: 1,
+    title: 'Zelda',
+    capabilities: [],
+    locations: Object.fromEntries(places.map(id => [id, placeOf([layerOf(`${id}_f1`)])])),
+    items: {},
+    ...over,
+});
+
+describe('MAP-490: a pin may name the place it opens', () => {
+    it('keeps an optional opensPlace, and a pin without one reads as before', () => {
+        expect(LandmarkSchema.parse({ ...pin, opensPlace: 'temple' }).opensPlace).toBe('temple');
+        expect(LandmarkSchema.parse(pin)).not.toHaveProperty('opensPlace');
+    });
+    it('refuses an empty place id', () => {
+        expect(LandmarkSchema.safeParse({ ...pin, opensPlace: '' }).success).toBe(false);
+    });
+});
+
+describe('MAP-491: a place a pin opens must be a place of the game', () => {
+    const withPin = (opens: string, where: 'own' | 'shared') => {
+        const bad = layerOf('x', {
+            landmarks: [pinAt('a', { opensPlace: opens }), pinAt('b'), pinAt('c')],
+        });
+        return where === 'own'
+            ? manifestOf({ locations: { hyrule: placeOf([bad]), temple: placeOf([layerOf('t')]) } })
+            : manifestOf({ sharedLayers: [bad] });
+    };
+    it.each(['own', 'shared'] as const)('%s floor: a known place passes', where => {
+        expect(GameManifestSchema.safeParse(withPin('temple', where)).success).toBe(true);
+    });
+    it.each(['own', 'shared'] as const)('%s floor: an unknown place fails, in words', where => {
+        const r = GameManifestSchema.safeParse(withPin('tmple', where));
+        expect(r.success).toBe(false);
+        expect(r.error?.issues.map(i => i.message).join('|')).toContain(
+            'pin "a" opens "tmple", which is no place',
+        );
+    });
+    it('placeLinkProblems lists them', () => {
+        const m = GameManifestSchema.parse(manifestOf());
+        expect(placeLinkProblems(m)).toEqual([]);
+    });
+});
+
+describe('MAP-492: the place a pin offers "Open map" for', () => {
+    const opens = { opensPlace: 'temple' };
+    const has = (id: string) => id === 'temple';
+    it('is the place when it has a map and the level names the pin', () => {
+        expect(placeToOpen(opens, has, true)).toBe('temple');
+    });
+    it.each([
+        ['a place with no map', { opensPlace: 'ruins' }, true],
+        ['a pin the level holds back', opens, false],
+        ['a pin that opens nothing', {}, true],
+    ])('is null for %s', (_n, p, named) => {
+        expect(placeToOpen(p, has, named)).toBeNull();
+    });
+});
+
+describe('MAP-493: Next marks the pin of its place', () => {
+    const opens = { opensPlace: 'temple' };
+    const reached = (id: string) => id === 'temple';
+    it('marks where the place is reached or the level allows it', () => {
+        expect(placePinMarked(opens, { locationId: 'temple', pinId: 'x' }, reached)).toBe(true);
+        expect(placePinMarked(opens, { locationId: 'temple' }, () => false)).toBe(false);
+    });
+    it('marks nothing for another place, no place, no Next, or a pin that opens none', () => {
+        expect(placePinMarked(opens, { locationId: 'hyrule' }, () => true)).toBe(false);
+        expect(placePinMarked(opens, { pinId: 'x' }, () => true)).toBe(false);
+        expect(placePinMarked(opens, null, () => true)).toBe(false);
+        expect(placePinMarked(opens, undefined, () => true)).toBe(false);
+        expect(placePinMarked({}, { locationId: 'temple' }, () => true)).toBe(false);
+    });
+});
+
+describe('MAP-494: a floor may have its own canvas shape', () => {
+    it('accepts two positive numbers, refuses the rest', () => {
+        const ok = MapLayerSchema.safeParse({ ...layerOf('w'), viewBox: [1600, 900] });
+        expect(ok.success).toBe(true);
+        for (const bad of [[0, 900], [-1, 9], [100]]) {
+            expect(MapLayerSchema.safeParse({ ...layerOf('w'), viewBox: bad }).success).toBe(false);
+        }
+    });
+    it("is the floor's, else the place's", () => {
+        const map = { viewBox: [100, 100] as [number, number] };
+        expect(layerViewBox(map, { viewBox: [1600, 900] })).toEqual([1600, 900]);
+        expect(layerViewBox(map, {})).toEqual([100, 100]);
+    });
+});
+
+describe('MAP-495, MAP-496: floors shared by the game', () => {
+    const whole = layerOf('whole', { name: 'Whole map' });
+    it("are offered after a place's own floors, in every place with a map", () => {
+        const m = GameManifestSchema.parse(
+            manifestOf({
+                sharedLayers: [whole],
+                locations: { ...manifestOf().locations, bare: placeOf(null) },
+            }),
+        );
+        expect(placeLayers(m, 'hyrule').map(l => l.id)).toEqual(['hyrule_f1', 'whole']);
+        expect(placeLayers(m, 'temple').map(l => l.id)).toEqual(['temple_f1', 'whole']);
+        expect(placeLayers(m, 'bare')).toEqual([]);
+        expect(placeLayers(m, 'nowhere')).toEqual([]);
+    });
+    it('with places, only in those', () => {
+        const m = GameManifestSchema.parse(
+            manifestOf({ sharedLayers: [{ ...whole, places: ['temple'] }] }),
+        );
+        expect(placeLayers(m, 'hyrule').map(l => l.id)).toEqual(['hyrule_f1']);
+        expect(placeLayers(m, 'temple').map(l => l.id)).toEqual(['temple_f1', 'whole']);
+    });
+    it.each([
+        ['an empty places', { ...whole, places: [] }],
+        ['an unknown place', { ...whole, places: ['ruins'] }],
+    ])('refuses %s', (_n, shared) => {
+        expect(GameManifestSchema.safeParse(manifestOf({ sharedLayers: [shared] })).success).toBe(
+            false,
+        );
+    });
+    it('refuses two shared floors of one id, and one that is a floor of a place it is in', () => {
+        const twice = manifestOf({ sharedLayers: [whole, whole] });
+        expect(GameManifestSchema.safeParse(twice).success).toBe(false);
+        const clash = manifestOf({ sharedLayers: [layerOf('hyrule_f1')] });
+        const r = GameManifestSchema.safeParse(clash);
+        expect(r.success).toBe(false);
+        expect(JSON.stringify(r.error?.issues)).toContain('hyrule_f1');
+        const apart = manifestOf({
+            sharedLayers: [{ ...layerOf('hyrule_f1'), places: ['temple'] }],
+        });
+        expect(GameManifestSchema.safeParse(apart).success).toBe(true);
+    });
+});
+
+describe('MAP-497: a game that uses none of it is read as before', () => {
+    it('adds no key, and gives each place its own floors exactly', () => {
+        const raw = manifestOf();
+        const m: GameManifest = GameManifestSchema.parse(raw);
+        expect(m).not.toHaveProperty('sharedLayers');
+        expect(JSON.stringify(m)).not.toContain('opensPlace');
+        expect(m.locations.hyrule?.map?.layers[0]).not.toHaveProperty('viewBox');
+        expect(placeLayers(m, 'hyrule')).toEqual(m.locations.hyrule?.map?.layers);
+        expect(
+            JSON.parse(JSON.stringify(GameManifestSchema.parse(JSON.parse(JSON.stringify(m))))),
+        ).toEqual(JSON.parse(JSON.stringify(m)));
+    });
+    it('a Castlevania-shaped game (a Whole map floor in each place, goal pins) is unchanged', () => {
+        const whole = (id: string) =>
+            layerOf(`${id}_whole`, {
+                name: 'Whole map',
+                landmarks: [
+                    pinAt('a', { goal: { locationId: id, pinId: 'x' } }),
+                    pinAt('b'),
+                    pinAt('c'),
+                ],
+            });
+        const raw = manifestOf({
+            locations: {
+                hyrule: placeOf([layerOf('l1'), whole('hyrule')]),
+                temple: placeOf([whole('temple')]),
+            },
+        });
+        const m = GameManifestSchema.parse(raw);
+        expect(placeLayers(m, 'hyrule').map(l => l.id)).toEqual(['l1', 'hyrule_whole']);
+        expect(JSON.parse(JSON.stringify(m)).locations).toEqual(
+            JSON.parse(JSON.stringify(raw)).locations,
+        );
+    });
+});
+
+describe("MAP-498: exported from the sdk's entry", () => {
+    it('has the five', () => {
+        expect(sdk.placeToOpen).toBe(placeToOpen);
+        expect(sdk.placePinMarked).toBe(placePinMarked);
+        expect(sdk.placeLayers).toBe(placeLayers);
+        expect(sdk.layerViewBox).toBe(layerViewBox);
+        expect(sdk.placeLinkProblems).toBe(placeLinkProblems);
+    });
+});

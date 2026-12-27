@@ -1,0 +1,106 @@
+import type { GameManifest, LocationMapConfig, MapLayer, SharedLayer } from '../registry.js';
+import type { NextGoal } from './goal-pins.js';
+
+/*
+ * A game of many places can have one Whole map of its world (MAP-490 to MAP-498, #794): a pin that
+ * opens a place's own map, floors the game declares once for its places, a floor's own canvas
+ * shape, and Next marked on the pin of its place. Each is optional; a game that uses none is read
+ * and drawn as before.
+ */
+
+/** The place a pin's card offers "Open map" for, or `null`: the pin names a place, the plugin has
+ * a map for it (`hasMap`), and the level names the pin (`named`; a held-back "?" has no button). */
+export function placeToOpen(
+    pin: { opensPlace?: string | undefined },
+    hasMap: (placeId: string) => boolean,
+    named: boolean,
+): string | null {
+    const place = pin.opensPlace;
+    return named && place !== undefined && hasMap(place) ? place : null;
+}
+
+/**
+ * Whether Next marks `pin`: it opens the place Next's step is in, and that place is reached or the
+ * level allows it (`reached`). The caller passes `null` whenever Next shows nothing (MAP-425), so a
+ * held-back goal's place is never marked.
+ */
+export function placePinMarked(
+    pin: { opensPlace?: string | undefined },
+    next: NextGoal | null | undefined,
+    reached: (placeId: string) => boolean,
+): boolean {
+    const place = pin.opensPlace;
+    if (place === undefined || next === null || next === undefined) return false;
+    return next.locationId === place && reached(place);
+}
+
+/** A floor's canvas shape: its own `viewBox`, else its place's. */
+export function layerViewBox(
+    map: Pick<LocationMapConfig, 'viewBox'>,
+    layer: { viewBox?: readonly [number, number] | undefined },
+): readonly [number, number] {
+    return layer.viewBox ?? map.viewBox;
+}
+
+type Placed = Pick<GameManifest, 'locations' | 'sharedLayers'>;
+
+const offeredIn = (shared: { places?: readonly string[] | undefined }, placeId: string) =>
+    shared.places === undefined || shared.places.includes(placeId);
+
+/** A place's floors as the Map offers them: its own, then the shared ones offered in it, in the
+ * order declared. A place with no map has none. */
+export function placeLayers(manifest: Placed, placeId: string): MapLayer[] {
+    const own = manifest.locations[placeId]?.map?.layers;
+    if (own === undefined) return [];
+    const shared = (manifest.sharedLayers ?? []).filter(l => offeredIn(l, placeId));
+    return [...own, ...shared.map(({ places: _places, ...layer }) => layer)];
+}
+
+const opensProblems = (layer: MapLayer, where: string, known: (id: string) => boolean) =>
+    layer.landmarks.flatMap(lm =>
+        lm.opensPlace !== undefined && !known(lm.opensPlace)
+            ? [`${where}, pin "${lm.id}" opens "${lm.opensPlace}", which is no place of the game`]
+            : [],
+    );
+
+/* what is wrong with one shared floor, given the ones before it */
+function sharedProblems(manifest: Placed, layer: SharedLayer, before: readonly SharedLayer[]) {
+    const problems: string[] = [];
+    if (before.some(l => l.id === layer.id))
+        problems.push(`shared floor ${layer.id} is declared twice`);
+    if (layer.places?.length === 0)
+        problems.push(
+            `shared floor ${layer.id} lists no places: leave places out to offer it in every place`,
+        );
+    for (const place of layer.places ?? []) {
+        if (!Object.hasOwn(manifest.locations, place))
+            problems.push(
+                `shared floor ${layer.id} is offered in "${place}", which is no place of the game`,
+            );
+    }
+    for (const [placeId, loc] of Object.entries(manifest.locations)) {
+        const clash = loc.map?.layers.some(l => l.id === layer.id) && offeredIn(layer, placeId);
+        if (clash)
+            problems.push(
+                `shared floor ${layer.id} has the id of a floor of place ${placeId}, where it is offered`,
+            );
+    }
+    return problems;
+}
+
+/** One plain-words problem per way the game's place links and shared floors cannot work. */
+export function placeLinkProblems(manifest: Placed): string[] {
+    const known = (id: string) => Object.hasOwn(manifest.locations, id);
+    const shared = manifest.sharedLayers ?? [];
+    return [
+        ...Object.entries(manifest.locations).flatMap(([placeId, loc]) =>
+            (loc.map?.layers ?? []).flatMap(l =>
+                opensProblems(l, `place ${placeId}, floor ${l.id}`, known),
+            ),
+        ),
+        ...shared.flatMap((l, i) => [
+            ...opensProblems(l, `shared floor ${l.id}`, known),
+            ...sharedProblems(manifest, l, shared.slice(0, i)),
+        ]),
+    ];
+}
