@@ -1,9 +1,15 @@
-import { ReferenceEntrySchema, ReferenceSectionSchema, type ReferenceEntry } from '@gameslate/sdk';
+import {
+    ReferenceEntrySchema,
+    ReferenceSectionSchema,
+    type PadUse,
+    type ReferenceEntry,
+} from '@gameslate/sdk';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { PadPanel } from './PadPanel.js';
-import { conditionOf } from './padPhrase.js';
+import { PadUseWhen } from './PadUseWhen.js';
+import { spokenOf } from './padPhrase.js';
 
 const entry = (id: string, rows: object[], extra: object = {}): ReferenceEntry =>
     ReferenceEntrySchema.parse({ id, title: `Title ${id}`, rows, ...extra });
@@ -471,23 +477,27 @@ describe('PADREF-28: buttons pressed together read "L1 + R1", not "L1 while hold
         also: [],
         ...extra,
     });
-    it('says "L1 + R1" for with, and "holding R1" only when the row says held', () => {
-        expect(conditionOf('ps', use({}))).toBe('L1 + R1');
-        expect(conditionOf('ps', use({ when: ['in battle'] }))).toBe('L1 + R1, in battle');
-        expect(conditionOf('ps', use({ when: ['held'] }))).toBe('Holding R1');
-        expect(conditionOf('ps', use({ with: [], buttons: ['L1', 'R1'] }))).toBe('L1 or R1');
-        expect(conditionOf('ps', use({ with: [] }))).toBe('By itself');
+    const drawn = (u: PadUse) => {
+        const r = render(<PadUseWhen pad="ps" use={u} />);
+        const q = (s: string) => r.container.querySelectorAll(s).length;
+        return { plus: q('.pad-plus'), or: q('.pad-or'), said: spokenOf('ps', u) };
+    };
+    it('PADREF-80: a held button is drawn after a "+", and said as "plus"; no held button has none', () => {
+        expect(drawn(use({}))).toMatchObject({ plus: 1, or: 0, said: 'L1 plus R1' });
+        expect(drawn(use({ when: ['in battle'] })).said).toBe('L1 plus R1, in battle');
+        expect(drawn(use({ with: [] }))).toMatchObject({ plus: 0, or: 0, said: 'L1, single tap' });
     });
 
     it('PADREF-51: either of two buttons with a held one is "(A or B) + held", not all three', () => {
-        const sub = use({ buttons: ['L1', 'R1'], with: ['L2'] });
-        expect(conditionOf('ps', sub)).toBe('(L1 or R1) + L2');
-        expect(conditionOf('ps', { ...sub, when: ['in battle'] })).toBe(
-            '(L1 or R1) + L2, in battle',
-        );
-        expect(conditionOf('ps', use({ buttons: ['L1'], with: ['L2', 'R2'] }))).toBe(
-            'L1 + L2 + R2',
-        );
+        expect(drawn(use({ buttons: ['L1', 'R1'], with: ['L2'] }))).toMatchObject({
+            plus: 1,
+            or: 1,
+        });
+        expect(drawn(use({ buttons: ['L1'], with: ['L2', 'R2'] }))).toMatchObject({
+            plus: 2,
+            or: 0,
+        });
+        expect(drawn(use({ with: [], buttons: ['L1', 'R1'] }))).toMatchObject({ plus: 0, or: 1 });
     });
 });
 
