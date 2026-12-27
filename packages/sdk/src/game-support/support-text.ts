@@ -51,6 +51,7 @@ export const SPEC_PREFIXES = [
     'IGNORED',
     'INSTALLER',
     'ITEMS',
+    'LICENCE',
     'LINUXINSTALL',
     'MAP',
     'MISSIONS',

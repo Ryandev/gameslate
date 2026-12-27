@@ -52,9 +52,10 @@ export const TAG_COPIES = {
     LICENSE: 'LICENSE',
     'THIRD_PARTY_NOTICES.md': 'THIRD_PARTY_NOTICES.md',
 };
-/** Files the installer never reads or runs: the other console wrappers and the README. (The two
- * licence files are copied, so they are tag copies.) */
-const INERT = [/^README\.md$/, /^bin\/[a-z0-9]+-gameslate$/];
+/** Files the installer never reads or runs: the other console wrappers, the README and the plugin
+ * exception, which it doesn't copy (web/ holds one: packages/web/vite.config.ts). (The two licence
+ * files are copied, so they are tag copies.) */
+const INERT = [/^README\.md$/, /^PLUGIN-EXCEPTION\.md$/, /^bin\/[a-z0-9]+-gameslate$/];
 
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const refuse = message => {

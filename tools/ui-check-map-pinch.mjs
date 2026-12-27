@@ -22,6 +22,10 @@ export const SIZES = [
 export const FLAT_SHARE = 0.98;
 const PINCH_STEPS = 12;
 const SETTLE_MS = 3000;
+/* how long the Map has to draw its picture and end its own opening zoom before a pinch, and how
+ * long what it draws must stay the same to count as settled */
+const PICTURE_WAIT_MS = 5000;
+const SETTLED_MS = 700;
 
 /** The engines in which a game's Map had a picture of the ground and the pinch zoomed it. */
 const reachedEngines = new Set();
@@ -149,6 +153,7 @@ function readGround() {
         zoom: vp.getBoundingClientRect().width / Math.max(1, rect.width),
         /* seen: on while the zoom is under way, by opacity */
         standIn:
+            Boolean(stand) &&
             vp.classList.contains('is-zooming') &&
             Number(window.getComputedStyle(stand).opacity) > 0.5,
         /* painted all the time (MAP-564): laid out, not display none or hidden, at one size */
@@ -175,6 +180,18 @@ function readGround() {
     };
 }
 
+/* in the page: the same ground (or none) for a while, its picture drawn and no zoom under way, so
+ * what follows is the pinch's doing. A Map drawn from a plan shows a picture until the plan comes */
+function mapSettled(settledMs) {
+    const vp = document.querySelector('.map-viewport');
+    const ground = vp?.querySelector('.map-ground > :not(.map-standin)') ?? null;
+    const now = window.performance.now();
+    if (window.pinchGround?.ground !== ground) window.pinchGround = { ground, since: now };
+    const drawn = !(ground instanceof window.HTMLImageElement) || ground.naturalWidth > 0;
+    const zooming = ground !== null && vp.classList.contains('is-zooming');
+    return drawn && !zooming && now - window.pinchGround.since > settledMs;
+}
+
 async function sample(page) {
     const ground = await page.evaluate(readGround);
     if (!ground) return null;
@@ -189,17 +206,16 @@ const pinchStep = (page, type, d) =>
             const el = document.querySelector('.map-stage');
             const r = el.getBoundingClientRect();
             const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
-            const touch = (id, x) =>
-                new Touch({ identifier: id, target: el, clientX: x, clientY: cy });
+            const touch = (id, x) => ({ identifier: id, target: el, clientX: x, clientY: cy });
             const touches = type === 'touchend' ? [] : [touch(1, cx - d), touch(2, cx + d)];
-            el.dispatchEvent(
-                new TouchEvent(type, {
-                    touches,
-                    changedTouches: touches,
-                    bubbles: true,
-                    cancelable: true,
-                }),
-            );
+            /* a plain event carrying the fingers: Playwright's WebKit refuses `new Touch` ("Illegal
+             * constructor"), and the Map reads only `touches` */
+            const event = new window.Event(type, { bubbles: true, cancelable: true });
+            Object.defineProperties(event, {
+                touches: { value: touches },
+                changedTouches: { value: touches },
+            });
+            el.dispatchEvent(event);
             return new Promise(resolve => window.requestAnimationFrame(() => resolve(null)));
         },
         { type, d },
@@ -214,12 +230,26 @@ export async function checkMapPinch({ browser, engine, game, url, ready, expect 
             await page.goto(url);
             await ready(page);
             await openPanel(page, 'Map').catch(() => undefined);
+            await page
+                .waitForLoadState('networkidle', { timeout: PICTURE_WAIT_MS })
+                .catch(() => undefined);
+            const settle = () =>
+                page
+                    .waitForFunction(mapSettled, SETTLED_MS, { timeout: PICTURE_WAIT_MS })
+                    .catch(() => undefined);
+            await settle();
             let rest = await sample(page);
+            /* MAP-570: a floor with no picture says nothing of the pinch: look at the last one */
             if (rest && !rest.picture) {
                 await showLastFloor(page);
+                await settle();
                 rest = await sample(page);
             }
-            if (!rest?.picture) continue;
+            const drawn = rest?.picture && rest.sharpDrawn;
+            console.log(
+                `[${game}] the Map's pinch, ${engine}, ${size}: ${drawn ? 'measured' : 'no picture to measure'}`,
+            );
+            if (!drawn) continue;
             await pinchStep(page, 'touchstart', 20);
             const frames = [];
             for (let i = 1; i <= PINCH_STEPS; i++) {

@@ -1452,6 +1452,18 @@ The web half.
   first place opened from Missions has (MAP-311): opening another place from it keeps that.
   In a real browser, tapping an exit shows the other place's map and its way back is lit
   (`tools/ui-check-whole-map.mjs`).
+- **MAP-553** (#832) A place shared by several doors (a shop, a fairy fountain, a grotto) has an exit
+  the game itself only knows by where the player came in. A plugin marks it `backTo: 'came-from'`
+  and names no place. On a place opened by tapping an exit (MAP-518), a tap on such an exit opens
+  the place just left, with no card, under the rules of MAP-518 (drawn by name, openable, has a
+  map). Each entry has its own: entered from A, it leads to A; later entered from C, to C.
+- **MAP-554** On arrival such an exit lights for 1.5 s as an exit that names the place does (MAP-519).
+- **MAP-555** On a place reached any other way (following the player, the Whole map, the place
+  list), such an exit opens its card as before: the Map does not guess where the player came from.
+- **MAP-556** An exit that names no place for another reason (a hole to a grotto, "turns you back")
+  is untouched, and the core never reads an exit's label: only the `backTo` field says it.
+- **MAP-557** Each of MAP-553 to MAP-556 has a test that fails without the change
+  (`packages/web/src/map/MapExitBack.test.tsx`, `exitTap.test.ts`).
 
 ### Tapping between floors crossfades them in place (#597)
 
@@ -1610,6 +1622,46 @@ in a square gold background?"
   has: dimmed with the green tick, Next's round ring, the open pin's white line. The tick
   leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.
 - **MAP-521** A way in or out that names an objective follows that objective as the objective's other pins do: it is drawn only while the objective is in this difficulty, or, while the difficulty is not known, unless its own "hidden when" holds (MAP-47). A way in or out that names no objective is always drawn, and the "ways in and out" switch still hides both.
+
+### An exit that opens a map is named first, and isn't buried (#839)
+
+Played in Termina Field (2026-12-27): its four gates into Clock Town, each of which opens that
+place's map, had no name, while three holes that open nothing had theirs, and enemies and their
+health bars lay over several gates. The rule is read from the pin's data (an exit whose tap opens a
+map, MAP-518), never from a game's name.
+
+- **MAP-558** Where there isn't room for every pin's name, the name of an exit whose tap opens a map
+  is placed before the names of the exits that open nothing and of chests and every other mark, and
+  after the Next pin's, a spotlit pin's, the bosses' (live, not beaten, or kept, MAP-468) and a
+  co-op partner's. A done exit keeps the rank of a done pin (MAP-373).
+- **MAP-559** Such an exit is drawn above ordinary enemies and above their health bars, and below
+  bosses and the player; where it overlaps an ordinary enemy a tap on the exit opens its map, and
+  a bar that lies over such an exit goes under it (`data-under-exit`, set by the label pass), while
+  every other bar, a bar that lies over such an exit's name goes under it too, and one that lies over the player too, stays over the player's arrow (MAP-302),
+  the marking made after the labels are placed; a boss is raised over it only where its marker lies
+  over the exit (`data-over-exit`), no boss anywhere else (MAP-375); a Next pin that is such an exit
+  keeps the Next pin's place in the stack; a tap takes the exit instead of the nearer ordinary enemy
+  only on the exit's own drawn marker, not the pin's padded box or the whole 44 px area; its name is placed clear of ordinary enemies' markers and health bars when any side is, and over them only when none is; its name may lie over an ordinary enemy's marker (it is drawn above it), though never over
+  another pin that is not an ordinary enemy.
+- **MAP-560** It reads as different at a glance from an exit or a mark that opens nothing by more
+  than colour: its marker is larger and carries a small arrow badge.
+- **MAP-561** Where its name has no room on any side, the shorter name is tried before it is
+  hidden: the place without "Exit to " (`data-label-form="short"`, as a floor tag drops its "To ").
+  A name with no "Exit to " has no shorter form.
+- **MAP-562** On a map shaped like Termina Field (a ring of four gates that open maps, eight holes
+  that open nothing and thirty enemies), at 390 x 844 and 820 x 1180, every gate is named (the
+  long name or the shorter one), no gate lies under an enemy or its bar, and each gate's tap
+  opens its place. `tools/ui-check-exit-names.mjs` measures it in a browser; its judge
+  (`tools/ui-check-exit-names-judge.mjs`) fails on measurements where a gate is unnamed, buried or
+  not opening, and is tested offline on made-up measurements.
+- **MAP-563** Where neither the whole name nor the shorter one has a side clear, the name is tried
+  on two lines (the place broken between its words, "West" over "Clock Town", `data-label-form="lines"`,
+  as Next's label has); where no side is clear in any form it may lie over ordinary enemies' markers
+  and health bars (never over another gate), and last of all over marks that open nothing, never over
+  a chest or any other pin. The order of `labelPriority` and the placement are tested on a map of
+  that shape: with room for only four names, the four gates take them, and the placement is run in
+  node on the geometry of `tools/ui-check-exit-names-fixture.mjs` (390 x 844 and 820 x 1180) and on
+  gates 44 to 88 px apart, so all four are named without a browser (MAP-562).
 
 - **MAP-570** The WebKit and Chromium pinch check (`tools/ui-check-map-pinch.mjs`, MAP-564 to
   MAP-569) fails in a full demo run when, in either engine, no game's Map had a picture of the

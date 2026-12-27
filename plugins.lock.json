@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.33",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.33/gamecube-0.8.33.zip",
-      "sha256": "003173171e03a3b8b89ea155cd4b487609255d03cfe9fca3c8e6e06ad264f542"
+      "version": "0.8.34",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.34/gamecube-0.8.34.zip",
+      "sha256": "937193e45e53dec53b9b1704882af05f5fedb9e956292edbc71dcbbadaf0d6d7"
     },
     {
       "id": "idtech1",
@@ -46,23 +46,23 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.67",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.67/ps1-0.4.67.zip",
-      "sha256": "db3799fd49554e4cf48a0aec3477b4651c916b346e1ee9813ac059b294f4da35"
+      "version": "0.4.68",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.68/ps1-0.4.68.zip",
+      "sha256": "4ee761ca4758bb347ed950470d6a11ffd07e94691492094f476cb8da212d6dd2"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.3.1",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.1/ps3-0.3.1.zip",
-      "sha256": "d931a362876c1f6eab38848025a0afc9a6ccc980eb8c2ba359bd126a08755939"
+      "version": "0.3.2",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.2/ps3-0.3.2.zip",
+      "sha256": "31eadbfb585104ccff2f033c177d19d70ed4cb5a5cc941046740330db8fe6461"
     },
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.42",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.42/shipofharkinian-0.8.42.zip",
-      "sha256": "6f4af3f7fce674aca6b671cc664ccc621afaf42caa147dc0924a1bd36ef8bc67"
+      "version": "0.8.43",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.43/shipofharkinian-0.8.43.zip",
+      "sha256": "a81d86d87c7e5c230003e0f9c5d2257731a0d87fa64e6e5658c3d1bd29b18541"
     },
     {
       "id": "timesplitters-2",

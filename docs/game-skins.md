@@ -175,6 +175,10 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
 12. **Nothing pinned under the bar.** Everything a page shows, its options and status included,
     renders in its scrolling column; only a warning for every page may sit under the bar
     (SHELL-14). The one-time `.local` offer sits over the bar until dismissed: decided (SHELL-21).
+13. **One choice out of a short, fixed list shows every choice at once** (SETTINGS-354): a row per
+    choice, one marked, each with its line of explanation where it has one; a tap on a row picks
+    it. No dropdown (the maintainer, 2026-12-27, #833). The Map's floors and places stay tabs, a
+    dropdown only where they don't fit (2026-12-25).
 
 ## Design rules (every game)
 
@@ -241,9 +245,12 @@ SETTINGS-63.
     for everywhere that fits on the same call: design rule 7), MISSIONS-23 (a mission).
 11. **The app shows only what the player has seen.** Anything ahead is a count, a "?" or a tap to
     reveal, never a name, picture or place, unless the game's spoiler level allows it. One
-    setting per game decides it for every page, the map and the chat: a dropdown in Settings →
-    Spoilers of three levels, "Only what I've found", "Where to go next" (the default)
-    and "Everything", asked once the first time a game is opened. Every "?" has a Reveal under
+    setting per game decides it for every page, the map and the chat: three rows in Settings →
+    Spoilers (not a dropdown, 2026-12-27), "Only what I've found", "Where to go next" (the default)
+    and "Everything", asked once the first time a game is opened. "Where to go next" shows the next
+    step's title, place and what it needs; how to do it is one tap away, on **Show how**
+    (SPOILERS-77, #840: the first version gave the directions at once, and the maintainer
+    asked "is that not a spoiler"). Every "?" has a Reveal under
     it, which shows that one thing, accepting the spoiler, remembered per game and thing, undone
     by "Hide revealed again" in Settings; the chat may then name it. A pack says when a thing is
     safe to show with `revealWhen`, and its always-shown text names places, not bosses or

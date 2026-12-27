@@ -2,7 +2,7 @@
 
 This repository is a GameSlate plugin: it teaches GameSlate (a second-screen companion for PC
 and emulated games) to read one or more games' live state, and builds their maps and icons from
-the player's own files. It is MIT and public, and players install its releases by URL, so every
+the player's own files. It is public, under the licence in its `LICENSE`, and players install its releases by URL, so every
 commit is published and every release runs on someone's gaming PC.
 
 - **How-to**: `.claude/skills/build-gameslate-plugin/SKILL.md` (read "Before every release" at
