@@ -63,7 +63,11 @@ describe("Settings' own look", () => {
         const badge = block('.fm-cog-badge');
         expect(badge).toContain('background: var(--waiting)');
         expect(badge).toMatch(/color:\s*#1[0-9a-f]1[0-9a-f]1[0-9a-f]/i);
-        expect(block('.tool-btn.fm-topbar-cog')).toMatch(/width:\s*44px[^}]*height:\s*44px/);
+        /* three classes: `.tool-btn.icon-only` (34 px, later in the file) ties two and wins */
+        const cog = block('.tool-btn.icon-only.fm-topbar-cog');
+        expect(cog).toMatch(/width:\s*44px[^}]*height:\s*44px/);
+        /* and the bar never squeezes it under its touch area */
+        expect(cog).toContain('flex-shrink: 0');
     });
 
     it("SETTINGS-201: the number hangs off the gear's top corner, so the gear shows whole", () => {
