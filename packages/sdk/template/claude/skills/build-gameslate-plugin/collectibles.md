@@ -512,3 +512,11 @@ is in no main setup, so mark them yourself, hidden until the game puts them ther
 pin through the levels as a device that has been nowhere: a place the row names needs `reachedWhen`,
 and a common word that is also an item's name ("Cucco") holds back whoever has it in theirs
 (gameslate-shipofharkinian, 2026-12-27).
+- **A chain is played through once per way it can go wrong.** Read each person's day from start to finish
+  and list every step that can be missed: a thing not handed over, a letter not posted, a fight lost, another
+  quest that sends the person away. Each is a row of the test table with its moment, and says where the button
+  goes or that the entry is missed. A table of runs that go right passed 176 tests while Anju's keepsake,
+  Kafei's letter, the Gorman race and the milk run each led nowhere (2026-12-27).
+- **Check who a pin is, not only that it exists:** beside each state write the name the quest wants, and
+  compare it with the built map's label. A wrong pin copied into pack and table passes every other check.
+  Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.
