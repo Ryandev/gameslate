@@ -307,6 +307,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **A live actor's `notes` key is its picture's key too.** The Map draws `actors/<notes key>`, never the
   entry's `picture`: with no image under its own key a token turns into a plain dot. File one there, and
   photograph the Map with no card open (30 kinds of enemy lost theirs, 2026-12-27).
+- **A list entry can name a row the game never spawns.** Look for "unused" in the decomp's row names before
+  taking facts from it: the Enemy List's Corpseweed had 18 HP, the living one 20 (2026-12-27).
 - **Its room, where the map hides rooms (sdk 0.34.0):** a live enemy or person takes `cell`, the same id
   as the layer's `exploredWhen` and its pins' `cell`, so nobody shows in a room not yet entered.
 - **A character's id and its name's text id can be out of step:** follow the text id in its own record.

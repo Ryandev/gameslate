@@ -517,6 +517,8 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
   quest that sends the person away. Each is a row of the test table with its moment, and says where the button
   goes or that the entry is missed. A table of runs that go right passed 176 tests while Anju's keepsake,
   Kafei's letter, the Gorman race and the milk run each led nowhere (2026-12-27).
+- **A deadline ends one reward, not always the whole row:** ask of each what can still be had after it, and
+  until when.
 - **Check who a pin is, not only that it exists:** beside each state write the name the quest wants, and
   compare it with the built map's label. A wrong pin copied into pack and table passes every other check.
   Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.

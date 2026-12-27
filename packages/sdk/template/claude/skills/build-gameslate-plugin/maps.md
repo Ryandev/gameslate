@@ -350,4 +350,8 @@ Anything with a place to move through, a track or a board still gets one.
   shut way, and compare the map with a finished save: what is still grey or pinned there is a square
   nobody enters, or a rule of yours that is wrong. Check boss arenas and a second character's road
   before leaving a room out (gameslate-ps1 SOTN-77, 2026-12-25).
+- **A whole-map layer's three traps** (2026-12-27): its id must be in `assets-manifest.json`'s `maps`, or only
+  the outline is drawn; keep live actors off it with a room number no place has, not a made-up height range,
+  which turns it into a stacked floor opened at 6 times; and give each place `reachedWhen`, or a pin whose
+  label holds an unvisited place's name ("Snowhead Temple", "Snowhead") reads "?".
 - **Pin a boss where the fight is,** not at the nearest save room, so "Show on map" and Next lead there.
