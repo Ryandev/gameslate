@@ -57,7 +57,7 @@ const ctx = { catalogue, state, flags: {}, counters: {}, objectives: {}, invento
 function Scene({ id }) {
     return (
         <div id={id} className="fm-main" style={{ width: '100%', padding: 8 }}>
-            <MissionList missions={catalogue.missions} group="main" state={state} ctx={ctx} hideDone={false} onAsk={noop} />
+            <MissionList missions={catalogue.missions} group="main" state={state} ctx={ctx} hideDone={false} onAsk={noop} guide={guide} />
             <InventoryLayouts catalogue={catalogue} state={state} iconUrl={() => null} onAsk={noop}
                 onOpenCounter={noop} guide={guide} checklistSets={new Set()} hideFound={false} />
             <div className="guide-entry-body"><div className="guide-acts"><AskAction guide={guide} prompt="What?" /></div></div>

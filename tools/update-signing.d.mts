@@ -1,8 +1,17 @@
 import type { KeyObject } from 'node:crypto';
 import type { NodePin } from './package-windows-tester.mjs';
 
-export const SIGNED_KINDS: { statement: string; manifest: string };
-export type SignedKind = 'statement' | 'manifest';
+export const SIGNED_KINDS: { statement: string; manifest: string; linuxManifest: string };
+export type SignedKind = 'statement' | 'manifest' | 'linuxManifest';
+export const LINUX_PRODUCT: string;
+export const RELEASE_DOWNLOADS: string;
+export function linuxManifestText(input: {
+    version: string;
+    tarName: string;
+    tar: Buffer;
+    serial: number;
+    notes: string;
+}): string;
 export const PRODUCT: string;
 export const MAX_NOTES_CHARS: number;
 export const MAX_STATEMENT_DAYS: number;

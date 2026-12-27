@@ -20,7 +20,7 @@ export interface ProgramView {
 }
 
 /** Where a candidate came from (GAMEDIR-01). */
-export type CandidateSource = 'program' | 'appimage' | 'data-env';
+export type CandidateSource = 'program' | 'appimage' | 'data-env' | 'run';
 
 export interface Candidate {
     source: CandidateSource;
@@ -128,9 +128,23 @@ export function candidateFolders(view: ProgramView, dataFolderEnv: string | unde
     return { candidates, notes };
 }
 
+/** The folder of a PC game's file whose path the daemon itself checked (GAMEDIR-40): the one
+ * candidate, when it is a plain absolute path. Nothing is asked of the process. */
+export function runCandidate(exePath: string): Candidates {
+    const plain = plainPath(exePath);
+    return {
+        candidates: plain === null ? [] : [{ source: 'run', folder: dirOf(plain) }],
+        notes: plain === null ? ["the checked program's path is not a plain absolute path"] : [],
+    };
+}
+
 /** What judging a candidate found: the real folder, or why it is no game folder, in the
  * player's words (no full path in it). */
-export type RunningVerdict = { kind: 'ok'; dir: string } | { kind: 'refused'; reason: string };
+export type RunningVerdict =
+    | { kind: 'ok'; dir: string }
+    /** `place`: the rule refused the place itself (Downloads, a hidden folder), the one refusal
+     * that moving the game's folder cures */
+    | { kind: 'refused'; reason: string; place?: true };
 
 const refused = (reason: string): RunningVerdict => ({ kind: 'refused', reason });
 
@@ -171,7 +185,7 @@ export function judgeRunningFolder(folder: string, pc: PcGameFolders): RunningVe
         return refused(`${named} ${unreadableText(e, homePath)}`);
     }
     const why = [folder, real].map(p => problemOf(host.ruleForm(p), pc)).find(p => p !== null);
-    if (why) return refused(`${shown(real, homePath)}: ${why}`);
+    if (why) return { kind: 'refused', reason: `${shown(real, homePath)}: ${why}`, place: true };
     const mine = ownFolderProblem(real, pc);
     if (mine) return refused(`${shown(real, homePath)}: ${mine}`);
     try {

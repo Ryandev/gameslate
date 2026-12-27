@@ -220,9 +220,44 @@ Read before you write the plugin's tests.
   (2026-12-26).
 - **A promise about "every" gets a sweep over every one.** Four chosen scenes kept their names under the
   Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
+- **After moving to a new sdk, run `yarn support --write` before the full check:** the sdk words the
+  features, so a new one can put every README's support table out of date. It stopped a release at its
+  last step (0.45.0, 2026-12-26).
+- **A made-up spawn or flag in a test is packed as the game's file packs it.** Tests that gave a hole its
+  plain number passed while no hole of the real game was named: its archive keeps the turn above seven
+  other bits. Run new marks on the real archive before calling them done (2026-12-26).
 - **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
   been removed (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
 - **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
   `_lair`, and with them a throne room whose label still named its king (2026-12-26).
+- **Hold the pack's JSON under a named size in a test.** An entry per pickup took one pack from 314 to
+  1,313 KB, which a phone reads at every wake, and no check saw it (2026-12-26).
+- **A sweep over cards tests the reveals, not the words:** assert each number, each text and each "any of
+  these" with two places apart; swapping them had left every test green (2026-12-26).
+- **Check an order of steps against how each place is reached,** not only against what a source lists: three
+  masks "in any order" would have left a player stuck, for each opens the way to the next (2026-12-26).
+- **Look at every step's picture on one sheet, open one trail step per layout, and try the longest text:**
+  unreadable words, a faceless giant and a button off a phone's edge passed every test (2026-12-26).
+- **A release step is tried in a fresh clone with a plain `yarn install`.** GitHub has no `node_modules`
+  there, so a script that imports a package runs as `yarn node`, not `node` (2026-12-26).
+- **Contrast is measured on the game's own theme, a width in Safari's engine too:** text that passed on
+  the plain theme was unreadable on Castlevania's (2026-12-26).
+- **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
+  one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).
+- **A count in `support.json` or a README is stale the day the work lands.** Say what is so without a number, and
+  hold the row's `state` in the test that counts. "46 of 59 steps marked" was counted before the commit that
+  marked ten more, and work was briefed on gaps that weren't there (2026-12-27).
+- **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
+  file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
+- **A new link from one page to another is tapped on a real save, from several places.** A list that starts on
+  the player's own area hid the enemy a chip pointed to, and every unit test had passed (2026-12-27).
+- **A step's mark is where its text sends the player first.** Read each step's first place against its mark:
+  Castlevania's second Clock Room was marked on the save room named three sentences later (2026-12-27).
+- **No mark a row's "Show on map" opens is one the same state ticks as done,** and the row's words say what is
+  there. A fountain's button opened a finished Owl Statue the row never mentioned (2026-12-27).
+- **A row's words name what its button shows, or describe it.** Test it: a word of the pin's name stands in the
+  row's text, with a short table for people the row only describes (2026-12-27).
+- **A step with no `done` is never ticked, and Next walks past it.** Each such step says why it has none: "Sink to
+  the temple" stayed open for the rest of the game (2026-12-27).

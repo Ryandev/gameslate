@@ -68,6 +68,13 @@ export function heldChoices(
     return {};
 }
 
+/**
+ * "All" held on purpose, for a list that doesn't know its filters yet (an ask landing before the
+ * enemies load, ITEMS-97): not empty, so `heldChoices` doesn't read it as never tapped, and it names
+ * no filter, so no chip is held. The next tap replaces it (`pickChoice`).
+ */
+export const ALL_PICKED: FilterPicks = { '': null };
+
 /** The picks after a tap: that choice alone, or none at all for "All" (QUEST-23, QUEST-65). */
 export function pickChoice(
     filters: readonly ActorFilter[],

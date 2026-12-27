@@ -157,6 +157,20 @@ function linkedPin(layer: MapLayer, pins: VisiblePins, id: string) {
     return lm && pins.named(lm);
 }
 
+/* SPOILERS-72: the pin Next names and its step's title, as the card's waypoint button says them */
+export const nextOf = (p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'nextPlaceId'>) =>
+    p.nextPinId && p.nextStepTitle
+        ? { pinId: p.nextPinId, title: p.nextStepTitle, placeId: p.nextPlaceId ?? undefined }
+        : null;
+
+/** What a pin card needs to word a route to a held pin: Next's pin, and the card's place. */
+const spotRoute = (
+    p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'nextPlaceId' | 'locationId'>,
+) => ({
+    next: nextOf(p),
+    placeId: p.locationId,
+});
+
 /* SPOILERS-24: a pin drawn by name whose context is held back offers that context's own Reveal;
  * once pressed, the card opens again on the pin as it now is, context and all */
 function heldContextFor(
@@ -195,7 +209,6 @@ export function MapPopoverLayer({
     const { gameState, manualDoneForGame, pinRules } = p;
     const { spotCard, noteDraft } = pop;
     /* learned by the app from every state that arrives, a card open or not (MAP-344, MAP-376) */
-    const { givesHealth } = p;
     const routable = pinsToRoute(pins.landmarks, pins.unseen.ids);
     return (
         <>
@@ -228,13 +241,14 @@ export function MapPopoverLayer({
             {spotCard && !noteDraft && (
                 <SpotPopover
                     spotCard={spotCard}
+                    {...spotRoute(p)}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
                     actors={actorsOfCard(spotCard.payload.landmark, p, pins.unseen.ids)}
                     setSpotCard={pop.setSpotCard}
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
                     gameState={gameState}
-                    enemyBars={enemyBarsFor(p, givesHealth)}
+                    enemyBars={enemyBarsFor(p, p.givesHealth)}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
                     pinCategories={p.pinCategories}

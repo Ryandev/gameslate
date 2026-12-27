@@ -1,16 +1,19 @@
 import { useContext, useState } from 'react';
 import type { Place } from '../app-props.js';
-import { REGISTRY_URL } from '../settings/appConfig.js';
+import type { MapLandmark } from '@gameslate/sdk';
+import { REGISTRY_URL, type WaypointAction } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
 import { useLeaveViewedAreaOf, useViewedAreaOf } from '../hooks/useViewedArea.js';
 import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
-import { nextPinOfModel } from './nextMark.js';
+import { nextNamingOfModel } from './nextMark.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
 import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
+import { MapQuestionNote } from '../panels/MapQuestionNote.js';
+import { MapsOwnButton } from '../panels/MapsOwnButton.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
     return {
@@ -31,6 +34,29 @@ export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown:
      * the states that arrive before it opens (MAP-376) */
     const givesHealth = useGameGaveHealth(m.gameId, m.gameState);
     return shown ? <MapSlot m={m} place={place} givesHealth={givesHealth} /> : null;
+}
+
+/** The pin Next marks on the place shown and its step's title (SPOILERS-66). */
+export function nextProps(m: AppModel, viewed: Parameters<typeof nextNamingOfModel>[1]) {
+    const next = nextNamingOfModel(m, viewed);
+    return {
+        nextPinId: next?.pinId ?? null,
+        nextStepTitle: next?.title ?? null,
+        nextPlaceId: next?.placeId ?? null,
+    };
+}
+
+/** The Map's routes to a pin and from a card, made in the place the Map shows (SPOILERS-75): a
+ * pin's id means that place's pin, the player's own where no other place is viewed. */
+export function routesIn(
+    way: Pick<AppModel['way'], 'plotRouteToLandmark' | 'setWaypointFromAction'>,
+    viewed: { locationId?: string } | null | undefined,
+) {
+    const placeId = viewed?.locationId;
+    return {
+        onPlotRouteToLandmark: (lm: MapLandmark) => way.plotRouteToLandmark(lm, placeId),
+        onTriggerWayfind: (act: WaypointAction) => way.setWaypointFromAction(act, true, placeId),
+    };
 }
 
 type SlotProps = { m: AppModel; place: Place; givesHealth?: boolean };
@@ -76,7 +102,7 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             gameState={gameState}
             givesHealth={givesHealth}
             catalogue={pack?.catalogue}
-            nextPinId={nextPinOfModel(m, viewed)}
+            {...nextProps(m, viewed)}
             manualDoneForGame={pins.manualDoneForGame}
             customPinsForLocation={pins.customPinsForLocation}
             onUpsertCustomPin={pins.upsertPin}
@@ -101,9 +127,8 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             onUpgradeNudge={() => void nudge.runMapNudge(2)}
             onClearOverlay={() => live.broadcastTrail(null)}
             onRequestNudge={() => void nudge.runMapNudge(1)}
-            onPlotRouteToLandmark={way.plotRouteToLandmark}
+            {...routesIn(way, viewed)}
             onPlotRouteThrough={way.plotRouteThrough}
-            onTriggerWayfind={act => way.setWaypointFromAction(act, true)}
             onContinueNudgeInChat={nudge.continueNudgeInChat}
             {...cells}
             getSpotHint={spot.getSpotHint}
@@ -131,6 +156,7 @@ export function NoMap({
         | 'registryStatus'
         | 'mapsOlderBy'
         | 'shell'
+        | 'live'
     >;
 }) {
     const { gameState, pack, localAssets, loc, nudge } = m;
@@ -140,7 +166,13 @@ export function NoMap({
         job: mapsJob,
         ask,
         refused,
-    } = useMapsBuild(m.gameId, pack?.buildsAssets === true, mayChange);
+        own,
+        said,
+        api,
+    } = useMapsBuild(m.gameId, pack?.buildsAssets === true, mayChange, {
+        reading: gameState !== null,
+        consent: m.live.consent,
+    });
     const [declined, setDeclined] = useState(false);
     return (
         <>
@@ -163,6 +195,10 @@ export function NoMap({
                     {refused}
                 </p>
             )}
+            {/* FIRSTRUN-12: after a Not now the empty Map keeps its own Build maps button */}
+            {own?.kind === 'ask' && !ask && <MapsOwnButton facts={own} api={api} />}
+            {/* FIRSTRUN-13, 15: said in the page, never in a pop-up */}
+            {said && <MapQuestionNote said={said} onOpenPlugin={m.shell.openPlugin} />}
             {/* MAP-82: the player hasn't agreed to the files yet, so the PC builds nothing: ask here */}
             {ask && !declined && (
                 <div className="empty-panels-card">

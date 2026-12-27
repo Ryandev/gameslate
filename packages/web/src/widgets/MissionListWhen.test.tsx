@@ -1,6 +1,7 @@
 import { createEvaluationContext, type CatalogueMission } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
+import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { MissionList } from './MissionList.js';
@@ -34,6 +35,7 @@ function show(missions: CatalogueMission[], flags: Record<string, boolean>) {
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={() => undefined}
+                guide={stubGuide()}
             />,
             scopeAt('found', { catalogue, state: s }),
         ),

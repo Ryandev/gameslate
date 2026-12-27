@@ -1,8 +1,14 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
+import type { PairingView } from '@gameslate/sdk';
+import { BuildQuestionSlot } from '../panels/BuildQuestionSlot.js';
+import { ReadQuestionSlot } from '../panels/ReadQuestionSlot.js';
+import { readPopUpFor } from '../panels/readQuestionRules.js';
+import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
+import { consentHoldsGame } from './ConsentBanners.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { PairingRefusedBanner } from './PairingRefusedBanner.js';
@@ -13,19 +19,34 @@ import { unsupportedSentence, versionToSay } from './UnsupportedVersionScreen.js
 
 const NONE: ConsentState['paused'] = [];
 
-/** The banners under the bar, on every page: what the page, the PC or the game needs said. */
+/** The banners under the bar (`readAway`: the read question put away after a failing answer, so the
+ * banner's line is the way on, FIRSTRUN-16), on every page: what the page, the PC or the game needs said. */
 export function ShellBanners({
     m,
     stream,
     lastPlayed,
     mayChange,
+    pairing,
+    recheck,
+    hold,
+    readAway,
+    onReadAway,
 }: {
     m: AppModel;
     stream: StreamStatus;
     lastPlayed: string | null;
     /** whether this page may change plugins (PAIRING-17) */
     mayChange: boolean;
+    /** who this page is to the PC: the Connect card is offered by it (FIRSTRUN-01) */
+    pairing: PairingView | undefined;
+    /** reads who this page is again (a press the PC refused for want of a main device) */
+    recheck?: () => void;
+    /** another page or pop-up has the player's attention: the build question waits */
+    hold: boolean;
+    readAway: string | null;
+    onReadAway: (key: string) => void;
 }) {
+    const readUp = readPopUpFor({ consent: m.live.consent, mayChange, hold, away: readAway });
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
      * line under the bar says the sentence where Settings is in front instead */
@@ -40,12 +61,31 @@ export function ShellBanners({
             />
             <StalePageBanner stale={m.live.pageIsStale} />
             <FirstBootBanner />
+            <ConnectBanner
+                pairing={pairing}
+                away={m.live.screensAway}
+                popUpUp={readUp !== null}
+                stream={stream}
+                {...(recheck ? { recheck } : {})}
+            />
             <PairingRefusedBanner
                 reason={m.pairingLink.refused}
                 onDismiss={m.pairingLink.dismiss}
             />
             {/* SETTINGS-115: where the "Not read" notice sits, and in place of its launch line for the game it is about */}
-            <ConsentBanners consent={m.live.consent} onOpenPlugin={m.shell.openPlugin} />
+            <ConsentBanners
+                consent={m.live.consent}
+                onOpenPlugin={m.shell.openPlugin}
+                inPopUp={readUp?.promptId ?? null}
+            />
+            <ReadQuestionSlot prompt={readUp} onAway={onReadAway} />
+            {/* FIRSTRUN-10, 11: after the read question's Allow, never over it */}
+            <BuildQuestionSlot
+                m={m}
+                mayChange={mayChange}
+                streaming={stream === 'streaming'}
+                hold={hold || readUp !== null}
+            />
             <UnreadGameBanner
                 detail={pausedHere || bodySaysIt ? null : line}
                 gameRunning={m.live.isGameRunning}
@@ -57,6 +97,7 @@ export function ShellBanners({
                 gameUnread={m.live.unsupportedGame !== null}
                 pageStale={m.live.pageIsStale}
                 lastPlayed={lastPlayed}
+                asked={consentHoldsGame(m.live.consent)}
             />
             {/* the last game's problems are not this screen's message (SHELL-23) */}
             {stream === 'streaming' && (

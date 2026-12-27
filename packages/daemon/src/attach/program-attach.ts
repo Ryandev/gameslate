@@ -56,6 +56,8 @@ interface Known {
     blocked: string | null;
     /** times the plugin didn't start on it: a game just launched may not be ready (tried again) */
     declined: number;
+    /** times Windows answered `failed` to the open for reading (tried again, up to TRIES) */
+    failedOpens: number;
 }
 
 interface Streaming {
@@ -126,6 +128,9 @@ export class ProgramAttach {
      * and the handle close now, not at the next sample (WINGAME-08). */
     unread(gameId: string): void {
         if (this.streamingNow?.run.gameId === gameId) this.stop('unread');
+        /* a "did not start" notice is about a yes: it goes with the yes */
+        const pid = this.asked.get(gameId);
+        if (pid !== undefined && this.noticePid === pid) this.say(null);
     }
 
     /** One step: a sample while a game streams, else a look for one. */
@@ -196,7 +201,7 @@ export class ProgramAttach {
             this.runs.set(pid, null);
             return null;
         }
-        const known = { found: result.identified, blocked: null, declined: 0 };
+        const known = { found: result.identified, blocked: null, declined: 0, failedOpens: 0 };
         this.runs.set(pid, known);
         return known;
     }
@@ -253,11 +258,13 @@ export class ProgramAttach {
     private start(known: Known, plugin: PinnedSource, run: RunIdentity): boolean {
         const { found } = known;
         const { exeName } = found.entry;
-        const reader = this.host.access.open(found);
+        const reader = this.openedOrFailed(found);
         if ('refused' in reader) {
             this.refused(known, reader);
             return false;
         }
+        /* "three in a row" counts opens that fail one after another, not three in the whole run */
+        known.failedOpens = 0;
         let session: PluginSession | null;
         try {
             session = openGameSession(plugin, reader);
@@ -284,22 +291,42 @@ export class ProgramAttach {
     /* a game just launched may not be ready: the plugin is tried again at the next looks, and said
      * only after DECLINES of them */
     private declined(known: Known, why: string): false {
-        if (++known.declined < DECLINES) return false;
-        known.blocked = `${known.found.entry.gameId}: ${why}`;
-        this.say(known.blocked, undefined, known.found.program.pid);
+        /* said after DECLINES, and still tried at every look: the plugin may be ready later */
+        if (++known.declined >= DECLINES)
+            this.say(`${known.found.entry.gameId}: ${why}`, undefined, known.found.program.pid);
         return false;
+    }
+
+    /* an open that throws (a region query failing) is a `failed` answer, said on screen and not
+     * logged again at every look */
+    private openedOrFailed(found: Identified): MemoryReader | GameRefused {
+        try {
+            return this.host.access.open(found);
+        } catch (e) {
+            /* Recovered: counted as a failed open, with the cause logged once */
+            this.logOnce(`${found.entry.exeName}: opening it for reading failed: ${messageOf(e)}`);
+            return { refused: 'failed' };
+        }
     }
 
     private refused(known: Known, refusal: GameRefused): void {
         const { found } = known;
         const pid = found.program.pid;
         if (refusal.refused === 'gone' || refusal.refused === 'changed') {
-            /* not this run any more: let it go, and the next look identifies what is there */
+            /* not this run any more: its question goes with it (WINGAME-12), it is let go, and the
+             * next look identifies what is there */
+            this.desk.runEnded(runOf(found));
             found.program.close();
             this.runs.delete(pid);
+            /* and its slot as the game's one question, so a second copy is asked about */
+            if (this.asked.get(found.entry.gameId) === pid) this.asked.delete(found.entry.gameId);
             return;
         }
         const { exeName, gameId } = found.entry;
+        /* one `failed` answer is looked at again, as identifying is; TRIES of them are said */
+        if (refusal.refused === 'failed' && ++known.failedOpens < TRIES) return;
+        /* a copy that can't be read gives up the game's one slot, so a second copy is asked about */
+        if (this.asked.get(gameId) === pid) this.asked.delete(gameId);
         const text =
             refusal.refused === 'no-image' || refusal.refused === 'two-images'
                 ? OWN_REFUSALS[refusal.refused]

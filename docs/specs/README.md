@@ -60,6 +60,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling GameSlate from its own page in Settings |
 | [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
+| [first-run.md](first-run.md) | `FIRSTRUN-`: the first run: one button to connect a phone, two questions to play (#727; spec only, not built) |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
 | [readme-players.md](readme-players.md) | `README-`: the README for players, where its games are listed, AI statement and credits (#313) |
 | [site.md](site.md) | `SITE-`: the Pages site's front page, which sells GameSlate (#86) |

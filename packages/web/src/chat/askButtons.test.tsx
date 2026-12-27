@@ -80,7 +80,6 @@ const missionsPanel = () => (
         gameState={state()}
         manifest={null}
         locationTitle="Here"
-        contextLabel=""
         options={{
             hideCompletedSideQuests: false,
             showPersonalNotes: false,
@@ -123,6 +122,7 @@ const missionList = () => {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={false}
             onAsk={noop}
+            guide={stubGuide()}
         />
     );
 };

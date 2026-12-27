@@ -60,25 +60,31 @@ function guide(over: Partial<GuideContext> = {}, routed: MapLandmark[] = [], ask
     return g;
 }
 
-function renderWalkthrough(s: GameState, g: GuideContext) {
+/* the Hint tap exists at "Only what I've found" only (SPOILERS-54): the tests of it draw there */
+function renderWalkthrough(s: GameState, g: GuideContext, level: SpoilerLevel = 'found') {
     return render(
-        <Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={g} shuffling="plain" />,
+        underSpoilers(
+            <Walkthrough
+                walkthrough={walkthrough}
+                state={s}
+                ctx={{}}
+                guide={g}
+                shuffling="plain"
+            />,
+            scopeAt(level, { state: s }),
+        ),
     );
 }
 
 const midway = state({ inventory: ['sword'], flags: { gohma: false } });
 
 describe('Walkthrough', () => {
-    it('SPOILERS-10: level 1 leaves out the current chapter\'s steps not reached; level 2 draws them, a "?" where the pack holds one back', () => {
-        const at = (
-            level: SpoilerLevel,
-            wt: WalkthroughData = walkthrough,
-            reveals: string[] = [],
-        ) =>
+    it('SPOILERS-10, SPOILERS-54: at the first two levels a step after the next one is a "?" until revealed, at Everything it is named', () => {
+        const at = (level: SpoilerLevel, reveals: string[] = []) =>
             render(
                 underSpoilers(
                     <Walkthrough
-                        walkthrough={wt}
+                        walkthrough={walkthrough}
                         state={midway}
                         ctx={{}}
                         guide={guide()}
@@ -88,9 +94,17 @@ describe('Walkthrough', () => {
                 ),
             );
         /* the slingshot is next (reached); Gohma comes after it */
-        expect(at('found').text()).not.toContain('Beat Gohma');
-        expect(at('found').text()).toContain('Find the Slingshot');
-        expect(at('left').text()).toContain('Beat Gohma');
+        for (const level of ['found', 'left'] as const) {
+            const r = at(level);
+            expect(r.text()).toContain('Find the Slingshot');
+            expect(r.text()).not.toContain('Beat Gohma');
+            expect(r.container.querySelector('[data-unseen="step:gohma"]')).not.toBeNull();
+        }
+        expect(at('all').text()).toContain('Beat Gohma');
+        expect(at('left', ['step:gohma']).text()).toContain('Beat Gohma');
+    });
+
+    it('SPOILERS-54: a step the pack reveals is named at the middle level before it is reached', () => {
         const veiled: WalkthroughData = {
             chapters: walkthrough.chapters.map(c => ({
                 ...c,
@@ -99,13 +113,26 @@ describe('Walkthrough', () => {
                 ),
             })),
         };
-        const masked = at('left', veiled);
-        expect(masked.text()).not.toContain('Gohma');
-        expect(masked.container.querySelector('[data-unseen="step:gohma"]')).not.toBeNull();
-        expect(at('left', veiled, ['step:gohma']).text()).toContain('Beat Gohma');
+        const named = (met: boolean) => {
+            const s = state({ inventory: ['sword'], flags: { gohma: false, met_gohma: met } });
+            return render(
+                underSpoilers(
+                    <Walkthrough
+                        walkthrough={veiled}
+                        state={s}
+                        ctx={{}}
+                        guide={guide()}
+                        shuffling="plain"
+                    />,
+                    scopeAt('left', { state: s }),
+                ),
+            ).text();
+        };
+        expect(named(false)).not.toContain('Beat Gohma');
+        expect(named(true)).toContain('Beat Gohma');
     });
 
-    it('MISSIONS-03: names the first step not done, and keeps its directions behind the Hint tap', () => {
+    it('MISSIONS-03, SPOILERS-54: names the first step not done; its directions are behind the Hint tap at the first level only', () => {
         const r = renderWalkthrough(midway, guide());
         expect(r.container.querySelector('.guide-next-kicker')?.textContent).toBe('Next');
         expect(r.container.querySelector('.guide-next-title')?.textContent).toBe(
@@ -145,13 +172,16 @@ describe('Walkthrough', () => {
             ],
         };
         const r = render(
-            <Walkthrough
-                walkthrough={finale}
-                state={end}
-                ctx={{}}
-                guide={guide()}
-                shuffling="plain"
-            />,
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={finale}
+                    state={end}
+                    ctx={{}}
+                    guide={guide()}
+                    shuffling="plain"
+                />,
+                scopeAt('found', { state: end }),
+            ),
         );
         r.click(r.button('Hint'));
         expect(r.text()).toContain('Beat Ganon');
@@ -159,7 +189,7 @@ describe('Walkthrough', () => {
     });
 
     it('MISSIONS-04: opens the chapter the player is in, first, and counts its tracked steps', () => {
-        const r = renderWalkthrough(midway, guide());
+        const r = renderWalkthrough(midway, guide(), 'all');
         /* its place says it: first and open, so no "you are here" badge */
         expect(r.text()).not.toContain('You are here');
         const first = r.container.querySelector('.guide-chapter');
@@ -183,7 +213,7 @@ describe('Walkthrough', () => {
     it('MISSIONS-05: marks each step with a tick once done and an empty ring until then, not words', () => {
         const marks = (s: GameState) =>
             [
-                ...renderWalkthrough(s, guide()).container.querySelectorAll(
+                ...renderWalkthrough(s, guide(), 'all').container.querySelectorAll(
                     '.guide-step .guide-mark',
                 ),
             ].map(m => m.getAttribute('aria-label'));
@@ -248,14 +278,18 @@ describe('Walkthrough', () => {
         const r = renderWalkthrough(midway, guide());
         r.click(r.button('Hint'));
         expect(r.text()).toContain('It is in a chest upstairs.');
+        const next = state({ inventory: ['sword', 'slingshot'], flags: { gohma: false } });
         r.rerender(
-            <Walkthrough
-                walkthrough={walkthrough}
-                state={state({ inventory: ['sword', 'slingshot'], flags: { gohma: false } })}
-                ctx={{}}
-                guide={guide()}
-                shuffling="plain"
-            />,
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={walkthrough}
+                    state={next}
+                    ctx={{}}
+                    guide={guide()}
+                    shuffling="plain"
+                />,
+                scopeAt('found', { state: next }),
+            ),
         );
         expect(r.container.querySelector('.guide-next-kicker')?.textContent).toBe('Next');
         expect(r.button('Hint')).toBeDefined();
@@ -500,10 +534,10 @@ describe('Walkthrough chapters', () => {
             const text = r.text();
             expect(text.includes('Water Temple')).toBe(level === 'all');
             const unseen = r.container.querySelector('[data-unseen="chapter:not_yet"]');
-            expect(unseen !== null).toBe(level === 'left');
-            /* only the unfinished one is left ahead, and counted at level 1 */
+            /* SPOILERS-54: never a "?" row that opens, the one left ahead is counted at both */
+            expect(unseen).toBeNull();
             expect(r.container.querySelector('.guide-ahead')?.textContent).toBe(
-                level === 'found' ? 'Still ahead: 1 more chapter' : 'Still ahead',
+                level === 'all' ? 'Still ahead' : 'Still ahead: 1 more chapter',
             );
         },
     );
@@ -553,10 +587,16 @@ describe('Walkthrough chapters', () => {
         );
         expect(r.text()).not.toContain('Dodongo');
         expect(titles(show(midway))).toContain("Dodongo's Cavern");
-        expect(titles(show(midway, { level: 'left' }))).toContain("Dodongo's Cavern");
+        /* SPOILERS-54: the middle level counts them too, one line that opens nothing */
+        const middle = show(midway, { level: 'left' });
+        expect(titles(middle)).not.toContain("Dodongo's Cavern");
+        expect(middle.container.querySelector('.guide-ahead')?.textContent).toBe(
+            'Still ahead: 1 more chapter',
+        );
+        expect(middle.container.querySelector('.guide-ahead button')).toBeNull();
     });
 
-    it('SPOILERS-10, SPOILERS-13: a chapter ahead whose pack reveal doesn\'t hold is a "?" at level 2, until revealed', () => {
+    it("SPOILERS-54, SPOILERS-13: a chapter ahead whose pack reveal doesn't hold is counted at level 2, drawn once revealed", () => {
         const veiled: WalkthroughData = {
             chapters: story.chapters.map(c =>
                 c.title === "Dodongo's Cavern" ? { ...c, revealWhen: { flag: 'cavern_seen' } } : c,
@@ -565,12 +605,120 @@ describe('Walkthrough chapters', () => {
         const cavern = veiled.chapters.find(c => c.title === "Dodongo's Cavern");
         const r = show(midway, { level: 'left', walkthrough: veiled });
         expect(r.text()).not.toContain('Dodongo');
-        expect(r.container.querySelector(`[data-unseen="chapter:${cavern?.id}"]`)).not.toBeNull();
+        expect(r.container.querySelector(`[data-unseen="chapter:${cavern?.id}"]`)).toBeNull();
         const revealed = show(midway, {
             level: 'left',
             walkthrough: veiled,
             reveals: [`chapter:${cavern?.id}`],
         });
         expect(titles(revealed)).toContain("Dodongo's Cavern");
+    });
+});
+
+describe('MISSIONS-14: one count over all of a chapter’s cards (#765)', () => {
+    const step = (
+        id: string,
+        done?: WalkthroughData['chapters'][number]['steps'][number]['done'],
+    ) => ({
+        id,
+        title: `Step ${id}`,
+        text: 't',
+        ...(done ? { done } : {}),
+    });
+    /* two of the four cards are not recorded by the game, as in the Deku Tree */
+    const deku = {
+        id: 'deku',
+        title: 'Deku',
+        steps: [
+            step('enter'),
+            step('sling', { has: 'slingshot' }),
+            step('map'),
+            step('gohma', { flag: 'gohma' }),
+        ],
+    };
+    const after = { id: 'after', title: 'After', steps: [step('later', { flag: 'later' })] };
+    const draw = (chapters: WalkthroughData['chapters'], s: GameState) =>
+        render(
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={{ chapters }}
+                    state={s}
+                    ctx={{}}
+                    guide={guide()}
+                    shuffling="plain"
+                />,
+                scopeAt('all', { state: s }),
+            ),
+        );
+    const badgeOf = (r: ReturnType<typeof draw>, title: string) =>
+        [...r.container.querySelectorAll('.guide-chapter')]
+            .find(c => c.querySelector('.ref-acc-title')?.textContent === title)
+            ?.querySelector('.ref-acc-badge');
+
+    it('none done: 0 of all four, and no unknown mark', () => {
+        const r = draw([deku, after], state({ flags: { gohma: false, later: false } }));
+        expect(badgeOf(r, 'Deku')?.textContent).toBe('0/4');
+        expect(badgeOf(r, 'Deku')?.querySelector('.unknown-mark')).toBeNull();
+    });
+
+    it('a step the game does not record counts as done once a later step is done', () => {
+        const r = draw(
+            [deku, after],
+            state({ inventory: ['slingshot'], flags: { gohma: false, later: false } }),
+        );
+        /* "enter" is passed (the slingshot is later); "map" still has Gohma after it, undone */
+        expect(badgeOf(r, 'Deku')?.textContent).toBe('2/4');
+    });
+
+    it('the last card done, with unrecorded ones before it: the chapter still shows its tick, and no count', () => {
+        const r = draw(
+            [deku, after],
+            state({ inventory: ['slingshot'], flags: { gohma: true, later: false } }),
+        );
+        const head = [...r.container.querySelectorAll('.guide-chapter')].find(
+            c => c.querySelector('.ref-acc-title')?.textContent === 'Deku',
+        );
+        expect(head?.querySelector('.guide-mark.is-done')).not.toBeNull();
+        expect(head?.querySelector('.ref-acc-badge')).toBeNull();
+    });
+
+    it('an unrecorded last step is to do until something after it is done: it keeps the chapter short of full', () => {
+        const chapter = { id: 'c', title: 'C', steps: [step('a', { flag: 'a' }), step('z')] };
+        const r = draw([chapter], state({ flags: { a: true } }));
+        expect(badgeOf(r, 'C')?.textContent).toBe('1/2');
+    });
+
+    it('a chapter whose only recorded steps are unread flags has no count: nothing in it is known', () => {
+        const chapter = {
+            id: 'c',
+            title: 'C',
+            steps: [step('u'), step('f', { flag: 'not-streamed' }), step('z')],
+        };
+        const r = draw([chapter, after], state({ flags: { later: false } }));
+        const badge = badgeOf(r, 'C');
+        expect(badge).toBeNull();
+    });
+
+    it('an unrecorded step after the last one done, with a later step still undone, is to do: 1 of 3', () => {
+        const chapter = {
+            id: 'c',
+            title: 'C',
+            steps: [step('a', { flag: 'a' }), step('z'), step('b', { flag: 'b' })],
+        };
+        const r = draw([chapter], state({ flags: { a: true, b: false } }));
+        expect(badgeOf(r, 'C')?.textContent).toBe('1/3');
+        expect(badgeOf(r, 'C')?.querySelector('.unknown-mark')).toBeNull();
+    });
+
+    it('a flag that is not read stays aside with the unknown mark: no count on a guess', () => {
+        const chapter = {
+            id: 'c',
+            title: 'C',
+            steps: [step('u'), step('f', { flag: 'not-streamed' }), step('g', { has: 'sword' })],
+        };
+        const r = draw([chapter, after], state({ inventory: ['sword'], flags: { later: false } }));
+        const badge = badgeOf(r, 'C');
+        expect(badge?.querySelector('.count-figure')?.textContent).toBe('2/2');
+        expect(badge?.querySelector('.unknown-mark')).not.toBeNull();
     });
 });

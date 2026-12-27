@@ -14,6 +14,7 @@ import { LIMIT_NEEDED_MESSAGE } from '../ai/ai-settings.js';
 import { NoAiNote } from './AiHelp.js';
 import type { SettingsPageId } from '../settings/settings-route.js';
 import { useChatOff } from '../chat/chatOff.js';
+import { activeWaypointWords } from '../map/route-words.js';
 
 type ContextualPrompt = ContextualPromptChip;
 
@@ -147,9 +148,7 @@ function ReplyActions(props: ChatPanelProps & { turn: DisplayTurn }) {
                                 )}
                                 <span>
                                     {isWpActive
-                                        ? mapEnabled
-                                            ? `View waypoint: ${act.targetName}`
-                                            : `Waypoint set: ${act.targetName}`
+                                        ? activeWaypointWords(act.targetName, mapEnabled)
                                         : act.label}
                                 </span>
                             </button>

@@ -28,6 +28,8 @@ const plugins: PluginsApi = {
     setAutoUpdate: vi.fn(async () => {}),
     acceptFiles: vi.fn(async () => {}),
     answerFolder: vi.fn(async () => {}),
+    enableMaps: vi.fn(async () => {}),
+    buildAnswer: vi.fn(async () => {}),
 };
 
 /* the PC's own page with nothing paired */

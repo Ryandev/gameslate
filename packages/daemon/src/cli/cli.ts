@@ -21,6 +21,7 @@ import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
+import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
@@ -207,6 +208,7 @@ function pluginControl(
     );
     return new PluginControl({
         loaded: plugins,
+        buildQuestion: new BuildQuestion(paths.configDir, line => console.error(line)),
         settings: new PluginSettings(paths.configDir),
         blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
         fileGrants: new FileGrants(paths.configDir, line => console.error(line)),

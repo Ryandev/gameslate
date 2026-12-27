@@ -71,6 +71,9 @@ spent its run finding the bug was CLI-only and in the core.
 - **Before a ticket says what a player sees, follow the code from the screen to the fault.** A function
   run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
   Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
+- **Before saying a game isn't supported, search every plugin repo** (README and `support.json`), not one
+  repo's folder names: the N64 Zeldas live in gameslate-shipofharkinian, and the maintainer was quoted days
+  of work for games already done (2026-12-26).
 - **Look at a picture before a brief says what a screen shows.** One said the Zelda enemies' cards had
   pictures; none did (2026-12-26). When a spec gives a real place as its example, try the rule there.
 - **Never tell the maintainer a feature works while its README row says untested in play:** say it is
@@ -151,6 +154,14 @@ them at once and end the turn so they see it. Work on other things only after th
 The maintainer allows the emulator on the dev machine (2026-12-06): TAS replays here are the way to
 reach deep moments (verify skill, §2). Close its windows when the run is done. Why: on 2026-12-01
 BizHawk error dialogs left open from a test run were taken for a broken game.
+
+**Every game or emulator a test starts is silent**, on the laptop and the PC: set its own volume to 0
+in its settings before it starts, and say so in the brief of any agent that starts one. At night mute
+the machine's output too, and tell the maintainer, who has to unmute it. Why: on 2026-12-26 at 22:25 a
+Windows test's 2 Ship played its music beside the sleeping maintainer, who had to ask three times for
+silence (#737 makes headless runs silent by themselves).
+A settings file isn't proof: that game ignored `0` where it wanted `0.0`. Read the machine's own sound
+meter in the first seconds, and close a game that shows a level.
 
 **Decided (the maintainer, 2026-12-07): attract demos and shared saves, never live play.** Besides
 TAS replays, a run here may be a game's attract demos (`gameslate drive attract`, no input) or a

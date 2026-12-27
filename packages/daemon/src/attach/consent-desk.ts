@@ -8,9 +8,10 @@ import {
     type ConsentState,
 } from './consent-messages.js';
 import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
-import { factsOf, shownText, type Facts } from './consent-facts.js';
+import { factsOf, neverLine, shownText, type Facts } from './consent-facts.js';
 import {
     firstPrompt,
+    issueId,
     sameRun,
     slotsOf,
     updatePrompt,
@@ -20,6 +21,7 @@ import {
     type Session,
 } from './consent-view.js';
 import { UpdatePauses } from './consent-pauses.js';
+import { readChanged, type FolderDeps } from './consent-folders.js';
 import type {
     ConsentAnswer,
     ConsentEntry,
@@ -48,7 +50,7 @@ export interface ConsentScreen {
     send(text: string): void;
 }
 
-export interface ConsentDeskDeps {
+export interface ConsentDeskDeps extends FolderDeps {
     consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows'>;
     blocks: Pick<ReadingBlocks, 'now'>;
     /** the loaded plugins, or null before they are (nothing is read then) */
@@ -64,11 +66,13 @@ export interface ConsentDeskDeps {
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
-    /** a program was matched to a game: its folder may be offered for map builds (GAMEDIR-01) */
-    programSeen?: (gameId: string, pid: number) => void;
-    /** a game stopped: the folder its run found is no longer offered (GAMEDIR-02) */
-    programGone?: (gameId: string) => void;
 }
+
+/* the game and plugin of a state line: ids and names, no version */
+const namedOf = (slots: ReturnType<typeof slotsOf>) => ({
+    game: slots.game,
+    plugin: { id: slots.plugin.id, name: slots.plugin.name },
+});
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -105,6 +109,8 @@ export class ConsentDesk {
             old.attach = attach;
             return this.settle(old);
         }
+        /* another run of the game: the first run's folder goes with it (GAMEDIR-43) */
+        if (old?.attach.run !== undefined) this.deps.programGone?.(attach.gameId);
         const session: Session = {
             attach,
             facts: this.factsOf(attach),
@@ -123,7 +129,8 @@ export class ConsentDesk {
     /* what the daemon saw of the program: taken again when the plugins load after it (SETTINGS-111) */
     private factsOf(attach: Attach): Facts | null {
         /* asked at each attach and at each refresh, so a plugin loaded mid-game is asked too (GAMEDIR-17) */
-        /* a PC game's folder is never offered for map builds here: that is its own design */
+        /* a PC game's folder is not looked up through its process: it is offered at the Allow, from the
+         * checked path (GAMEDIR-40) */
         if (attach.pid !== null && attach.run === undefined)
             this.deps.programSeen?.(attach.gameId, attach.pid);
         const found = this.find(attach.gameId);
@@ -175,7 +182,8 @@ export class ConsentDesk {
         const session = this.sessions.get(run.gameId);
         if (!session || session.attach.pid !== run.pid || !sameRun(session.attach.run, run)) return;
         this.sessions.delete(run.gameId);
-        if (session.last === 'read') this.deps.unreadable(run.gameId);
+        if (session.last === 'refused') this.deps.say(null, this.neverNotice(run.gameId));
+        if (session.last === 'read') readChanged(this.deps, session.attach, false);
         this.frame = null;
         this.broadcast();
     }
@@ -318,13 +326,14 @@ export class ConsentDesk {
         const { gameId } = session.attach;
         const wasReadable = session.last === 'read';
         if (decision.kind === 'ask') {
-            session.promptId ??= `p${this.nextId++}`;
+            issueId(session, this.find(gameId));
             if (!session.journaled && this.screens.size === 0) {
                 session.journaled = true;
                 this.journalNoScreen(gameId);
             }
         } else {
             session.promptId = null;
+            session.asked = null;
         }
         if (
             decision.kind === 'refused' &&
@@ -332,8 +341,8 @@ export class ConsentDesk {
             session.last !== 'refused'
         )
             this.deps.say(this.neverNotice(gameId));
-        if (decision.kind === 'read' && !wasReadable) this.deps.readable(session.attach);
-        if (decision.kind !== 'read' && wasReadable) this.deps.unreadable(gameId);
+        if ((decision.kind === 'read') !== wasReadable)
+            readChanged(this.deps, session.attach, !wasReadable);
         const changed = session.last !== decision.kind;
         session.last = decision.kind;
         if (changed) this.broadcast();
@@ -350,10 +359,7 @@ export class ConsentDesk {
         );
     }
 
-    private neverNotice(gameId: string): string {
-        const found = this.find(gameId);
-        return `Not read: you chose Never for ${shownText(found?.game.title ?? gameId)} with ${shownText(found?.owner.name ?? '')}.`;
-    }
+    private neverNotice = (gameId: string): string => neverLine(this.find(gameId), gameId);
 
     /* ---- answers ---- */
 
@@ -436,7 +442,11 @@ export class ConsentDesk {
         const state = this.stateOf(screen);
         const says =
             state.problem !== null ||
-            state.prompts.length + state.paused.length + state.blockedAllowed.length > 0;
+            state.prompts.length +
+                state.paused.length +
+                state.blockedAllowed.length +
+                state.waiting.length >
+                0;
         if (!says && this.screens.get(screen) !== true) return;
         this.screens.set(screen, says);
         screen.send(JSON.stringify(state));
@@ -462,34 +472,25 @@ export class ConsentDesk {
         const consents = this.files().consents;
         const prompts: ConsentPrompt[] = [];
         const blockedAllowed: ConsentState['blockedAllowed'] = [];
+        const waiting: ConsentState['waiting'] = [];
         for (const session of this.sessions.values()) {
             const found = this.find(session.attach.gameId);
             if (!found) continue;
             const slots = slotsOf(found);
             const decision = this.decisionOf(session);
+            const named = namedOf(slots);
             if (decision.kind === 'refused' && decision.reason === 'blocked-though-allowed')
-                blockedAllowed.push({
-                    game: slots.game,
-                    plugin: { id: slots.plugin.id, name: slots.plugin.name },
-                });
+                blockedAllowed.push(named);
+            if (decision.kind === 'refused' && decision.reason === 'not-now') waiting.push(named);
             if (decision.kind === 'ask' && session.promptId)
                 prompts.push(firstPrompt(session, found, session.promptId, screen));
         }
-        const paused = this.pauses.list().map(p => {
-            const found = this.find(p.gameId);
-            const pause = this.pauses.get(p.owner.id, p.gameId);
-            return { found, p, notNow: pause?.notNow ?? false };
-        });
         const pausedOut: ConsentState['paused'] = [];
-        for (const { found, p, notNow } of paused) {
+        for (const p of this.pauses.list()) {
+            const found = this.find(p.gameId);
             if (!found) continue;
-            const slots = slotsOf(found);
-            pausedOut.push({
-                pauseId: p.pauseId,
-                notNow,
-                game: slots.game,
-                plugin: { id: slots.plugin.id, name: slots.plugin.name },
-            });
+            const notNow = this.pauses.get(p.owner.id, p.gameId)?.notNow ?? false;
+            pausedOut.push({ pauseId: p.pauseId, notNow, ...namedOf(slotsOf(found)) });
             /* after Not now the question waits in Settings; the banner still says it is paused */
             if (!notNow) prompts.push(updatePrompt(found, p, screen));
         }
@@ -497,6 +498,7 @@ export class ConsentDesk {
             type: CONSENT_MESSAGE_TYPE,
             problem: consents.kind === 'problem' ? consents.reason : null,
             prompts,
+            waiting,
             paused: pausedOut,
             blockedAllowed,
         };

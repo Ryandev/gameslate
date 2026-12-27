@@ -41,6 +41,8 @@ function rig() {
     const read: Attach[] = [];
     const stopped: string[] = [];
     const exeLooked: number[] = [];
+    const folders: string[] = [];
+    const said: Array<[string | null, string | undefined]> = [];
     const plugins = [{ manifest: manifest() }];
     const consents = new ReadingConsents(dir, () => {});
     const desk = new ConsentDesk({
@@ -53,12 +55,14 @@ function rig() {
             return null;
         },
         log: () => {},
-        say: () => {},
+        say: (notice, only) => void said.push([notice, only]),
         readable: a => read.push(a),
         unreadable: g => stopped.push(g),
         programSeen: (gameId, pid) => seen.push([gameId, pid]),
+        runFolder: (gameId, exe) => folders.push(`seen ${gameId} ${exe}`),
+        programGone: gameId => folders.push(`gone ${gameId}`),
     });
-    return { desk, consents, seen, read, stopped, exeLooked };
+    return { desk, consents, seen, read, stopped, exeLooked, folders, said };
 }
 const RUN = { startTime: '133000000000000000', path: '/home/user/Games/soh/soh.exe' };
 const program = (over: Partial<Parameters<ConsentDesk['fromProgram']>[0]> = {}) => ({
@@ -230,10 +234,27 @@ describe('WINGAME-12: a question belongs to its run', () => {
         expect(r.desk.mayReadRun(run)).toBe(false);
     });
 
+    it('WINGAME-26: "You chose Never" goes when the program quits, as the other notices do', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'never');
+        const never = r.said.find(([n]) => n !== null)?.[0];
+        expect(never).toMatch(/you chose Never/);
+        r.desk.runEnded(run);
+        expect(r.said.at(-1)).toEqual([null, never]);
+    });
+
     it('WINGAME-12: another run keeps its own question when an earlier run ends', () => {
         const r = rig();
         r.desk.fromProgram(program({ pid: 701, run: { ...RUN, startTime: '133000000000000009' } }));
         r.desk.runEnded(run);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('WINGAME-12: the same process id with another start time (a new run) keeps the question of the run in hand', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.runEnded({ ...run, startTime: '133000000000000009' });
         expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
 
@@ -246,8 +267,56 @@ describe('WINGAME-12: a question belongs to its run', () => {
     });
 });
 
-describe('WINGAME-11, change 9: a PC game’s folder is not offered for map builds', () => {
-    it('GAMEDIR: a run found on Windows is never handed to the folder search, and exePath is not asked', () => {
+describe('GAMEDIR-40, 43: the folder of a PC game is offered after the Allow, and lasts the run', () => {
+    it('GAMEDIR-40: not at the question, not at Not now, and never through the process', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        expect(r.folders).toEqual([]);
+        r.desk.answer(firstPrompt(r.desk).promptId, 'not-now');
+        expect(r.folders).toEqual([]);
+        expect(r.seen).toEqual([]);
+    });
+
+    it('GAMEDIR-40: the Allow hands on the checked path, once', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.refresh();
+        expect(r.folders).toEqual([`seen g ${RUN.path}`]);
+    });
+
+    it('GAMEDIR-40: Never hands on nothing', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'never');
+        expect(r.folders).toEqual([]);
+    });
+
+    it('GAMEDIR-43: a game opened through a wrapper (Linux) keeps its folder when its Allow is taken away', () => {
+        const r = rig();
+        r.desk.fromWrapper({ gameId: 'g', program: 'emu', pid: 5, buildId: 'n64rom' });
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.forget('a', 'g');
+        expect(r.folders).toEqual([]);
+        expect(r.seen.length).toBeGreaterThan(0);
+    });
+
+    it('GAMEDIR-43: the run ending, and the Allow taken away, forget the folder', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        r.desk.forget('a', 'g');
+        expect(r.folders).toEqual([`seen g ${RUN.path}`, 'gone g']);
+        const ended = rig();
+        ended.desk.fromProgram(program());
+        ended.desk.answer(firstPrompt(ended.desk).promptId, 'allow');
+        ended.desk.runEnded({ ...RUN, gameId: 'g', pid: 700, buildId: 'pcbuild' });
+        expect(ended.folders.at(-1)).toBe('gone g');
+    });
+});
+
+describe('WINGAME-11, GAMEDIR-12: a PC game’s folder is not looked up through its process', () => {
+    it('GAMEDIR-12: a run found on Windows is never handed to the process look-up, and exePath is not asked', () => {
         const r = rig();
         r.desk.fromProgram(program());
         r.desk.refresh();
