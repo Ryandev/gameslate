@@ -14,6 +14,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openSettingsPage } from './ui-check-nav.mjs';
 /* the stubs are made through the page's own schemas, so a schema change fails here, by name,
  * rather than as a card that never draws (Node strips the file's types) */
 import {
@@ -109,12 +110,17 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         const { posts, release } = await stubUninstall(page);
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        await page.locator('[data-panel-tab="settings"]').first().click();
-        const card = page.locator('.settings-card', {
-            has: page.locator('.ref-acc-title', { hasText: /^Uninstall GameSlate$/ }),
+        const card = await openSettingsPage(page, 'uninstall');
+        /* the page shows the card alone, so it may not overflow: make it scroll, and scroll it a
+         * little, so the cover is measured on a scrolled page (where a cover placed in the page's
+         * flow would show) */
+        await page.evaluate(() => {
+            const scroller = document.querySelector('.settings-page');
+            const room = document.createElement('div');
+            room.style.cssText = 'flex: none; height: 3000px';
+            scroller.append(room);
+            scroller.scrollTop = 40;
         });
-        const head = card.locator('> .ref-acc-head');
-        await head.click();
         await card.getByRole('button', { name: 'Uninstall GameSlate…' }).click();
         await card
             .getByRole('alertdialog', { name: 'Uninstall GameSlate' })
@@ -128,8 +134,8 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
             });
         await shot('starting');
         await checkSpans(page, screen, { label, expect });
-        await checkTakesClicks(page, head, { label, expect });
-        await checkTakesKeys(page, head, { label, expect });
+        await checkTakesClicks(page, card, { label, expect });
+        await checkTakesKeys(page, card, { label, expect });
         expect(
             label,
             posts.length === 1 && posts[0] === JSON.stringify({ keepData: true }),
@@ -228,8 +234,8 @@ async function markUnder(page, selectors) {
 
 /* clicks where the card and the bar's tabs sit reach none of them: the card stays open, the
  * page stays Settings */
-async function checkTakesClicks(page, head, { label, expect }) {
-    await head.evaluate(el => el.parentElement.setAttribute('data-check-under', 'card'));
+async function checkTakesClicks(page, card, { label, expect }) {
+    await card.evaluate(el => el.setAttribute('data-check-under', 'card'));
     const under = await markUnder(page, [
         '[data-check-under="card"]',
         '[data-panel-tab="settings"]',
@@ -253,11 +259,11 @@ async function checkTakesClicks(page, head, { label, expect }) {
         `clicks on the cover reached the page under it: ${JSON.stringify(clicks.under)}`,
     );
     expect(label, clicks.cover === sent, `the cover took ${clicks.cover} of ${sent} clicks`);
-    await expectCardOpen(head, { label, expect });
+    await expectCardOpen(card, { label, expect });
 }
 
 /* Tab can't leave the cover for the page, and Enter on whatever has the focus changes nothing */
-async function checkTakesKeys(page, head, { label, expect }) {
+async function checkTakesKeys(page, card, { label, expect }) {
     const outside = [];
     for (let i = 0; i < TAB_PRESSES; i++) {
         const where = await page.evaluate(() => {
@@ -274,14 +280,14 @@ async function checkTakesKeys(page, head, { label, expect }) {
     expect(label, outside.length === 0, `Tab reached the page under the cover: ${outside[0]}`);
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
-    await expectCardOpen(head, { label, expect });
+    await expectCardOpen(card, { label, expect });
 }
 
-/* a click that reached a tab leaves Settings, and the card's header with it */
-async function expectCardOpen(head, { label, expect }) {
-    const expanded = (await head.count()) === 0 ? 'gone' : await head.getAttribute('aria-expanded');
+/* a click that reached a tab leaves Settings, and the card with it */
+async function expectCardOpen(card, { label, expect }) {
+    const shown = (await card.count()) === 0 ? 'gone' : 'shown';
     /* UNINSTALL-04 */
-    expect(label, expanded === 'true', `the card under the cover is ${expanded}`);
+    expect(label, shown === 'shown', `the card under the cover is ${shown}`);
 }
 
 /* the last screen's first and last lines can each be scrolled into the window, by the mouse

@@ -29,6 +29,8 @@ export const STANDALONE_CHECKS = [
     'ui-check-place-plate.mjs',
     'ui-check-row-pins.mjs',
     'ui-check-ask-hidden.mjs',
+    'ui-check-settings-list.mjs',
+    'ui-check-settings-shell.mjs',
     'ui-check-missions-pictures.mjs',
     'ui-check-missions-taps.mjs',
     'ui-check-tile-tick.mjs',
