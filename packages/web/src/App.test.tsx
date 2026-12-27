@@ -1,4 +1,4 @@
-import { act, type ReactElement } from 'react';
+import { act, useLayoutEffect, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_GRACE_MS, useStreamStatus } from './banners/NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
@@ -10,6 +10,7 @@ import { settingsForKind, type LlmSettings } from './ai/ai-settings.js';
 import { questionData, questionGame, questionPlugin } from './testing/buildQuestion.js';
 import type { ConsentState } from './session/consent-messages.js';
 import { consentState, prompt } from './testing/consent.js';
+import { SPOILER_WAIT_MS } from './hooks/useGivenUp.js';
 
 /*
  * SHELL-23 to SHELL-27 through the whole shell: the App over a stand-in app model and stand-in
@@ -18,7 +19,9 @@ import { consentState, prompt } from './testing/consent.js';
 
 const model = vi.hoisted(() => ({ current: undefined as AppModel | undefined }));
 /* whether the game's first-open spoiler question is due (SPOILERS-03) */
-const spoiler = vi.hoisted(() => ({ due: false }));
+const spoiler = vi.hoisted(() => ({ due: false, mounts: 0 }));
+/* a guide tab in front, or the add-a-guide pop-up up */
+const guideNow = vi.hoisted(() => ({ open: null as string | null, adding: false }));
 /* the held stream status is the live session's, computed there once: the stand-in holds it too */
 vi.mock('./hooks/useAppModel.js', () => ({
     useAppModel: () => {
@@ -33,9 +36,9 @@ vi.mock('./guides/useGuideTabs.js', () => ({
         guides: [
             { id: 'g1', name: 'IGN', url: 'https://ign.com/g', frame: 'allowed', icon: false },
         ],
-        open: null,
+        open: guideNow.open,
         openGuide: () => undefined,
-        adding: false,
+        adding: guideNow.adding,
         setAdding: () => undefined,
     }),
 }));
@@ -51,9 +54,18 @@ vi.mock('./map/MapSlot.js', () => ({
         shown ? <div data-testid="map-page">the map</div> : null,
 }));
 vi.mock('./spoilers/SpoilerSlots.js', () => ({
-    SpoilerQuestionSlot: () => <div data-testid="spoiler-question" />,
+    SpoilerQuestionSlot: () => {
+        /* in the commit it is first drawn in: a frame the player could see */
+        useLayoutEffect(() => {
+            spoiler.mounts++;
+        }, []);
+        return <div data-testid="spoiler-question" />;
+    },
     spoilerQuestionFor: () => (spoiler.due ? 'zelda-ish' : null),
     spoilerSettingsOf: () => ({}),
+}));
+vi.mock('./panels/ChatPanel.js', () => ({
+    ChatPanel: () => <div data-testid="chat-page">the chat</div>,
 }));
 vi.mock('./panels/SettingsPage.js', () => ({
     SettingsPage: (p: { titleStrip: ReactElement }) => (
@@ -618,9 +630,12 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
     beforeEach(() => {
         document.head.innerHTML = '<meta name="theme-color" content="#stock">';
         spoiler.due = true;
+        spoiler.mounts = 0;
     });
     afterEach(() => {
         spoiler.due = false;
+        guideNow.open = null;
+        guideNow.adding = false;
         vi.unstubAllGlobals();
     });
     /* the claim, the pairing read and the plugins each take a turn */
@@ -628,13 +643,26 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         for (let i = 0; i < 4; i++) await act(async () => new Promise(r => setTimeout(r, 0)));
     };
     /** the PC; its plugins list is held until `release()` when `held` */
-    function stubPc(over: { games?: boolean; held?: boolean } = {}) {
+    function stubPc(
+        over: {
+            games?: boolean;
+            held?: boolean;
+            pairingHeld?: boolean;
+            refuse?: boolean;
+            fails?: boolean;
+        } = {},
+    ) {
         let release = () => {};
         const gate = new Promise<void>(resolve => (release = resolve));
         vi.stubGlobal(
             'fetch',
-            vi.fn(async (url: string) => {
+            vi.fn(async (url: string, init?: RequestInit) => {
+                if (init?.method === 'POST' && over.refuse)
+                    return new Response(JSON.stringify({ error: 'no' }), { status: 500 });
+                if (url === '/api/plugins' && over.fails)
+                    return new Response('{}', { status: 500 });
                 if (url === '/api/plugins' && over.held) await gate;
+                if (url.startsWith('/api/pairing') && over.pairingHeld) await gate;
                 const body = url.startsWith('/api/pairing')
                     ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
                     : url === '/api/plugins'
@@ -752,6 +780,182 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         s.show(STREAMING, consentState());
         await settle();
         expect(dialogs()).toEqual([]);
+    });
+
+    it('FIRSTRUN-22: after Allow, until the game’s first data, the page says it waits for the game, not that none streams', async () => {
+        stubPc();
+        const reading = consentState({
+            reading: [
+                { game: { id: 'zelda-ish', name: 'The Game' }, plugin: { id: 'soh', name: 'SoH' } },
+            ],
+        });
+        const s = shell(NO_GAME, reading);
+        await settle();
+        expect(s.r.text()).toContain('Waiting for The Game…');
+        expect(s.r.text()).not.toContain('No game streaming');
+        expect(s.r.text()).not.toContain('Nothing to show yet');
+        s.show(NO_GAME, consentState());
+        await settle();
+        expect(s.r.text()).toContain('No game streaming');
+        expect(s.r.text()).not.toContain('Waiting for');
+        s.show(STREAMING, reading);
+        await settle();
+        expect(s.r.text()).not.toContain('Waiting for');
+    });
+
+    it('FIRSTRUN-20: the spoiler question waits on Settings, Chat and a guide too, and comes after the build question when the Map returns', async () => {
+        stubPc();
+        const settings = shell({ ...STREAMING, settingsOpen: true }, consentState());
+        await settle();
+        expect(spoilerUp(settings.r)).toBe(false);
+        expect(dialogs()).toEqual([]);
+        settings.show(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+        expect(spoilerUp(settings.r)).toBe(false);
+        settings.r.unmount();
+        const chat = shell({ ...STREAMING, panel: 'chat' }, consentState());
+        await settle();
+        expect(spoilerUp(chat.r)).toBe(false);
+        /* a page with something on it, as Settings has: never a tab bar over nothing */
+        expect(chat.r.container.querySelector('[data-testid=chat-page]')).not.toBeNull();
+        expect(spoiler.mounts).toBe(0);
+    });
+
+    it('FIRSTRUN-21: the spoiler question is never drawn, not for a frame, before the build question; with no build question it follows at once', async () => {
+        stubPc();
+        shell(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+        expect(spoiler.mounts).toBe(0);
+    });
+
+    it('FIRSTRUN-21: once the PC has said who this page is, the spoiler question is drawn at once, long before its time is up', async () => {
+        const release = stubPc({ games: false, pairingHeld: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        expect(spoilerUp(s.r)).toBe(false);
+        release();
+        await settle();
+        expect(spoilerUp(s.r)).toBe(true);
+    });
+
+    it('FIRSTRUN-21: while the PC has not said who this page is, the spoiler question waits, and gives up waiting only after a stated time', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const release = stubPc({ games: false, pairingHeld: true });
+        const s = shell(STREAMING, consentState());
+        await act(async () => {});
+        expect(spoilerUp(s.r)).toBe(false);
+        expect(spoiler.mounts).toBe(0);
+        act(() => {
+            vi.advanceTimersByTime(SPOILER_WAIT_MS - 1);
+        });
+        expect(spoilerUp(s.r)).toBe(false);
+        act(() => {
+            vi.advanceTimersByTime(2);
+        });
+        /* a PC that never says: the question is asked all the same, never a blank page */
+        expect(spoilerUp(s.r)).toBe(true);
+        release();
+        vi.useRealTimers();
+    });
+
+    it('FIRSTRUN-21: the time the spoiler question waits runs only while the Map is in front, so a player back from Settings is not asked before the PC has been waited for', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const release = stubPc({ games: false, pairingHeld: true });
+        const s = shell({ ...STREAMING, panel: 'chat' }, consentState());
+        await act(async () => {});
+        act(() => {
+            vi.advanceTimersByTime(SPOILER_WAIT_MS * 3);
+        });
+        expect(spoilerUp(s.r)).toBe(false);
+        s.show(STREAMING, consentState());
+        /* the same render it is back: still waiting, the time starts now */
+        expect(spoilerUp(s.r)).toBe(false);
+        act(() => {
+            vi.advanceTimersByTime(SPOILER_WAIT_MS - 1);
+        });
+        expect(spoilerUp(s.r)).toBe(false);
+        act(() => {
+            vi.advanceTimersByTime(2);
+        });
+        expect(spoilerUp(s.r)).toBe(true);
+        release();
+        vi.useRealTimers();
+    });
+
+    it('FIRSTRUN-12, 21: a Not now the PC refused, then Close: the spoiler question is asked, never a blank page', async () => {
+        stubPc({ refuse: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+        await settle();
+        const notNow = [...document.querySelectorAll('button')].find(
+            b => b.textContent === 'Not now',
+        );
+        await act(async () => new Promise(r => setTimeout(r, 700)));
+        act(() => notNow?.click());
+        await settle();
+        const close = [...document.querySelectorAll('button')].find(b => b.textContent === 'Close');
+        expect(close).toBeDefined();
+        act(() => close?.click());
+        expect(dialogs()).toEqual([]);
+        expect(spoilerUp(s.r)).toBe(true);
+    });
+
+    it('FIRSTRUN-12: a build question put away with Close comes back when the player has been to Settings and returns', async () => {
+        stubPc({ refuse: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        const notNow = [...document.querySelectorAll('button')].find(
+            b => b.textContent === 'Not now',
+        );
+        await act(async () => new Promise(r => setTimeout(r, 700)));
+        act(() => notNow?.click());
+        await settle();
+        const close = [...document.querySelectorAll('button')].find(b => b.textContent === 'Close');
+        act(() => close?.click());
+        expect(dialogs()).toEqual([]);
+        s.show({ ...STREAMING, settingsOpen: true }, consentState());
+        await settle();
+        s.show(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+    });
+
+    it('FIRSTRUN-21: a request for the plugins that fails is not the PC having said: the spoiler question waits out its time, and is then asked all the same', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        stubPc({ fails: true });
+        const s = shell(STREAMING, consentState());
+        /* the request fails and its error is stored before anything is read */
+        for (let i = 0; i < 6; i++) await act(async () => {});
+        expect(spoilerUp(s.r)).toBe(false);
+        expect(spoiler.mounts).toBe(0);
+        act(() => {
+            vi.advanceTimersByTime(SPOILER_WAIT_MS + 1);
+        });
+        expect(spoilerUp(s.r)).toBe(true);
+        vi.useRealTimers();
+    });
+
+    it('FIRSTRUN-17, 20: with a guide in front, or the add-a-guide pop-up up, none of the three is drawn; the read question returns when it is gone', async () => {
+        stubPc();
+        guideNow.open = 'g1';
+        const inGuide = shell(STREAMING);
+        await settle();
+        expect(dialogs()).toEqual([]);
+        expect(spoilerUp(inGuide.r)).toBe(false);
+        inGuide.r.unmount();
+        guideNow.open = null;
+        guideNow.adding = true;
+        const adding = shell(STREAMING);
+        await settle();
+        expect(dialogs()).toEqual([]);
+        expect(spoilerUp(adding.r)).toBe(false);
+        guideNow.adding = false;
+        adding.show(STREAMING);
+        await settle();
+        expect(dialogs()).toEqual(['Read The Game?']);
     });
 
     it('FIRSTRUN-16: the read pop-up is up over the Map, not over Settings or Chat, where the banner’s line is the way on', async () => {

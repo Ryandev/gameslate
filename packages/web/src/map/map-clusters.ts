@@ -97,6 +97,8 @@ export interface PlacedCluster extends PinCluster {
 const RING_STEPS = [0.5, 1, 1.5, 2];
 const RING_POINTS = 16;
 const DISTANCE_ROUNDING = 1e6;
+/* enough for the few that ever lie together to settle */
+const SPREAD_PASSES = 4;
 
 type Point = { u: number; v: number };
 
@@ -141,4 +143,39 @@ export function clearOfPins(
         const spot = candidateSpots(cluster, covered, clearance).find(clears);
         return { ...cluster, drawn: spot ?? { u: cluster.u, v: cluster.v } };
     });
+}
+
+/* How far apart two squares are: by the side that is further, so a diagonal pair's corners part too. */
+const squareDistance = (a: Point, b: Point) => Math.max(Math.abs(a.u - b.u), Math.abs(a.v - b.v));
+
+/**
+ * Where to draw each square so it covers no other: two nearer than `apart` move away from each
+ * other along their line, half the lack each, a few passes for a knot of them; beside a
+ * `fixed` point the other moves the whole of it. Returns only the points that move; two on one
+ * spot part sideways, and two fixed ones stay.
+ */
+export function spreadApart(
+    points: ReadonlyArray<Point & { id: string; fixed?: boolean }>,
+    apart: number,
+): ReadonlyMap<string, Point> {
+    const drawn = points.map(p => ({ id: p.id, u: p.u, v: p.v, fixed: p.fixed, moved: false }));
+    for (let pass = 0; pass < SPREAD_PASSES; pass++) {
+        for (const [i, a] of drawn.entries()) {
+            for (const b of drawn.slice(i + 1)) {
+                const d = squareDistance(a, b);
+                if (d >= apart || (a.fixed && b.fixed)) continue;
+                const lack = apart - d;
+                const shareOfA = a.fixed ? 0 : b.fixed ? 1 : 0.5;
+                const du = d > 0 ? (b.u - a.u) / d : 1;
+                const dv = d > 0 ? (b.v - a.v) / d : 0;
+                const move = (p: typeof a, by: number) => {
+                    if (by !== 0)
+                        Object.assign(p, { u: p.u + du * by, v: p.v + dv * by, moved: true });
+                };
+                move(a, -lack * shareOfA);
+                move(b, lack * (1 - shareOfA));
+            }
+        }
+    }
+    return new Map(drawn.filter(p => p.moved).map(p => [p.id, { u: p.u, v: p.v }]));
 }

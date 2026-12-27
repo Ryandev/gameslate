@@ -88,6 +88,7 @@ describe('the demo snapshot tool', () => {
                 known: [],
                 refused: [],
                 installError: null,
+                switchesProblem: null,
                 reading: [],
                 blocks: { problem: null, games: [], folders: [] },
                 ...extra,

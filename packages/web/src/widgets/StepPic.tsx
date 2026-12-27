@@ -56,10 +56,3 @@ export function StepPic({ art, variant }: { art: StepArt | null; variant: StepPi
         </span>
     );
 }
-
-/** MISSIONS-51: the small picture beside a time on Clear times; nothing without one. */
-export function TimePic({ pictures }: { pictures: readonly string[] }) {
-    return pictures.length > 0 ? (
-        <StepPic art={{ place: null, subjects: pictures }} variant="time" />
-    ) : null;
-}

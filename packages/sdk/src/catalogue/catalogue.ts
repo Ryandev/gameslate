@@ -3,7 +3,12 @@ import type { Condition } from '../condition.js';
 import { collectReferences, PackConditionSchema } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
-import { checkMissions, MissionSchema, MissionSectionSchema } from './missions.js';
+import {
+    checkMissions,
+    missionItemReferences,
+    MissionSchema,
+    MissionSectionSchema,
+} from './missions.js';
 import { PinCategorySchema, PinRuleSchema } from './pin-categories.js';
 import { conditionSites } from './sites.js';
 import { resolveNamedConditionsOf } from './resolve-named-conditions.js';
@@ -493,7 +498,10 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
         ...counterReferences(cat)
             .filter(([, id]) => !known.counters.has(id))
             .map(([where, id]) => `${where}: unknown counter "${id}"`),
-        ...guideItemReferences(guideSections(cat.reference, cat.itemGuide), cat.walkthrough)
+        ...[
+            ...guideItemReferences(guideSections(cat.reference, cat.itemGuide), cat.walkthrough),
+            ...missionItemReferences(cat.missions),
+        ]
             .filter(([, id]) => !known.items.has(id))
             .map(([where, id]) => `${where}: unknown item "${id}"`),
     ];

@@ -430,3 +430,6 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
 - **Text for one version of the game takes `when`, not a gate** (`minSdk` 0.34.0): a Ref section, entry
   or item guide with a `when` is drawn only while it holds, at every spoiler setting ("Pistol" in Doom,
   "Handgun" in Freedoom). It says which game the text belongs to; `revealWhen` says how safe it is.
+- **Text used again on a new page is gated for that page.** The Wind Waker's Items page took the slots' own words,
+  and four of them named someone not yet met: `spoilerProblems` reads no item guide. Run the test that nothing
+  shown names anyone unmet over every text a page draws, at every save of the playthrough (2026-12-27).

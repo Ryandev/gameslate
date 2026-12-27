@@ -127,6 +127,7 @@ describe('the toast for the game on screen', () => {
         known: [],
         refused: [],
         installError: null,
+        switchesProblem: null,
         foldersError: null,
         blocks: { problem: null, games: [], folders: [] },
         reading: [],

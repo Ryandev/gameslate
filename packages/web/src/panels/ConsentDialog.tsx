@@ -141,11 +141,21 @@ export function ConsentDialog({
     onClose?: () => void;
 }) {
     const [problem, setProblem] = useState<string | null>(null);
-    const answer = (a: ConsentAnswer) =>
-        onAnswer(prompt.promptId, a).then(
-            () => setProblem(null),
-            (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)),
+    /* one press is one answer: the buttons are off while it is on its way */
+    const [sending, setSending] = useState(false);
+    const answer = (a: ConsentAnswer) => {
+        setSending(true);
+        return onAnswer(prompt.promptId, a).then(
+            () => {
+                setSending(false);
+                setProblem(null);
+            },
+            (e: unknown) => {
+                setSending(false);
+                setProblem(e instanceof Error ? e.message : String(e));
+            },
         );
+    };
     const again = prompt.kind === 'update';
     const title = again ? WORDS.titleAgain(prompt.game.name) : WORDS.title(prompt.game.name);
     return (
@@ -172,7 +182,7 @@ export function ConsentDialog({
                 </>
             )}
             {prompt.canAnswer ? (
-                <Answers popup={popup} quiet={quiet} answer={a => void answer(a)} />
+                <Answers popup={popup} quiet={quiet || sending} answer={a => void answer(a)} />
             ) : (
                 <p className="plugin-job-note">{WORDS.readOnly}</p>
             )}

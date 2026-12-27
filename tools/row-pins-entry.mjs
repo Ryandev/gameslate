@@ -17,6 +17,8 @@ import { stubGuide } from './packages/web/src/testing/guide.ts';
 import { pin, state } from './packages/web/src/testing/fixtures.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
 
+/* every row has its picture (MISSIONS-59): what stands beside it is measured with it there */
+const PLACE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>');
 const LONG = 'Bring the letter from the old mill to the ferryman before the evening bell rings. '.repeat(2);
 const pins = [{ pinId: 'ferryman', locationId: 'harbour' }];
 const steps = [{ id: 'a', label: 'Take the letter', done: { flag: 'a' } }, { id: 'b', label: 'Give it to the ferryman', done: { flag: 'b' } }];
@@ -32,7 +34,7 @@ window.mountRows = () => {
     window.opened = [];
     document.body.innerHTML = '<div id="host"></div>';
     const s = state({ flags: { x: false, a: true, b: false } });
-    const guide = stubGuide({ pinHere: id => (id === 'miller' ? null : pin(id)), locationName: () => 'The Old Mill by the Long Lake', routeTo: lm => window.opened.push(lm.id) });
+    const guide = stubGuide({ pinPlace: () => ({ url: PLACE, at: { fu: 0.5, fv: 0.5 } }), pinHere: id => (id === 'miller' ? null : pin(id)), locationName: () => 'The Old Mill by the Long Lake', routeTo: lm => window.opened.push(lm.id) });
     flushSync(() => createRoot(document.getElementById('host')).render(
         <section className="standalone-panel inv-panel missions-panel"><div className="p-body">
             {underSpoilers(<>

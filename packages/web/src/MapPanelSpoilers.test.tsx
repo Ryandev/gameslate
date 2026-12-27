@@ -277,4 +277,19 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
             }
         },
     );
+
+    it('MAP-517: a numbered pin kept back as a "?" has no square and no number', () => {
+        const secret = { ...boss, requiresObjective: 'o' };
+        const panel = {
+            mapConfig: oneLayerMap([secret, lever]),
+            activeObjectiveIds: new Set(['o']),
+            activeObjectives: [{ id: 'o', label: 'Secret 3 of 4' }],
+        };
+        const kept = mapAt('left', { panel });
+        expect(kept.pinNamed('?')).toBeDefined();
+        expect(kept.container.querySelector('.number-square')).toBeNull();
+        expect(kept.container.innerHTML).not.toContain('Secret 3');
+        const shown = mapAt('all', { panel });
+        expect(shown.container.querySelector('.number-square')?.textContent).toBe('3');
+    });
 });
