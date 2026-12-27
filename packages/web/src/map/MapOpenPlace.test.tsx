@@ -58,12 +58,19 @@ describe('MAP-499: the card of a pin that opens a place', () => {
                 scopeAt(level, { state: here, visited, here: 'meadow', nextGoal }),
             ),
         );
-        const button = [...r.container.querySelectorAll<HTMLElement>('button.map-landmark')].find(
-            b => b.textContent?.includes(pinLabel),
-        );
-        r.click(button);
-        const buttons = [...r.container.querySelectorAll<HTMLElement>('button')];
-        return { r, opened, openButtons: buttons.filter(b => b.textContent === 'Open map') };
+        const pins = [...r.container.querySelectorAll<HTMLElement>('button.map-landmark')];
+        /* a pin held back is "?", so none is found by name: every pin is tapped in turn */
+        const named = pins.find(b => b.textContent?.includes(pinLabel));
+        const openButtons: HTMLElement[] = [];
+        for (const pin of named ? [named] : pins) {
+            r.click(pin);
+            openButtons.push(
+                ...[...r.container.querySelectorAll<HTMLElement>('button')].filter(
+                    b => b.textContent === 'Open map',
+                ),
+            );
+        }
+        return { r, opened, openButtons };
     }
 
     it('has one "Open map" button that opens the place and no route', () => {

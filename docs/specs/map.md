@@ -1382,9 +1382,15 @@ The web half.
   to by itself, only one the player picks.
 - **MAP-510** A pin that opens a place is never folded into a count bubble at overview zoom: it is
   drawn, and labels give way.
-- **MAP-511** A pin that opens a place and names it as its `area` is held back by the level until
-  that place is reached, like any pin of an area (SPOILERS-12); without an `area` it is drawn by
-  its own reveal alone, so a plugin sets both.
+- **MAP-511** A pin that opens a place (`opensPlace`) is held back by the level as if its `area`
+  were that place, with nothing set by the plugin: "?" at "Only what I've found" and "Where to go
+  next" until the place is visited, reached in the save (SPOILERS-46) or the player's own, and drawn
+  at "Everything". While Next marks the pin (its own goal, or through `pinStandsOn`) it is named at
+  "Where to go next" (MAP-502), and stays "?" at "Only what I've found"; when Next moves on it goes
+  back to "?" unless reached. An `area` set to that same place behaves the same, Next included; an
+  `area` naming another place keeps its rule. A pin of kind `exit` keeps the naming rule it has, and
+  `standsFor` alone reveals nothing and hides nothing. The Open map button has its own gate
+  (MAP-499).
 
 ### Tapping between floors crossfades them in place (#597)
 

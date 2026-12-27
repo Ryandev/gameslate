@@ -162,7 +162,7 @@ describe('MAP-510: a pin that opens a place is never folded into a count', () =>
     });
 });
 
-describe('MAP-511: the pin of a place not reached goes by the level, as a pin of its area does', () => {
+describe('MAP-511: the pin of a place not reached goes by the level, with no area set', () => {
     beforeEach(() => {
         vi.stubGlobal(
             'fetch',
@@ -176,10 +176,13 @@ describe('MAP-511: the pin of a place not reached goes by the level, as a pin of
             label: 'Death Mountain',
             world: [70, 0, 70],
             opensPlace: 'mountain',
-            area: 'mountain',
         } as never),
     ];
-    const text = (level: 'all' | 'left' | 'found', visited: string[] = []) =>
+    const text = (
+        level: 'all' | 'left' | 'found',
+        visited: string[] = [],
+        nextGoal: NextGoal | null = null,
+    ) =>
         render(
             underSpoilers(
                 <MapPanel
@@ -190,7 +193,7 @@ describe('MAP-511: the pin of a place not reached goes by the level, as a pin of
                         mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
                     })}
                 />,
-                scopeAt(level, { state: world, visited, here: 'forest_temple' }),
+                scopeAt(level, { state: world, visited, here: 'forest_temple', nextGoal }),
             ),
         ).container.textContent ?? '';
 
@@ -199,5 +202,10 @@ describe('MAP-511: the pin of a place not reached goes by the level, as a pin of
         expect(text('left')).not.toContain('Death Mountain');
         expect(text('all')).toContain('Death Mountain');
         expect(text('found', ['mountain'])).toContain('Death Mountain');
+    });
+
+    it('is named at "Where to go next" while Next marks it, and not at "Only what I\'ve found"', () => {
+        expect(text('left', [], NEXT('mountain'))).toContain('Death Mountain');
+        expect(text('found', [], NEXT('mountain'))).not.toContain('Death Mountain');
     });
 });
