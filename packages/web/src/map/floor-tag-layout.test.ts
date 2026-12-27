@@ -111,6 +111,14 @@ describe('layoutTags', () => {
         expect(overlaps(words!.tap, mark!.tap)).toBe(false);
     });
 
+    it('MAP-491: a square keeps off the dot of a worded sign whose words hang away from it', () => {
+        const [mark, worded] = layoutTags([tag(100, 100, 900, 900), tag(114, 100)], [], bounds);
+        expect([mark?.form, worded?.form]).toEqual(['mark', 'full']);
+        /* the words start past the mark's reach; only the dot is within it */
+        expect(worded?.label.left).toBe(123);
+        expect(mark?.tap).toEqual({ left: 86, top: 88, width: MARK_TAP, height: MARK_TAP });
+    });
+
     it('MAP-491: with room on either side, the square lies away from a count over the mark', () => {
         const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
         const count = { left: 104, top: 88, width: 24, height: 24 };

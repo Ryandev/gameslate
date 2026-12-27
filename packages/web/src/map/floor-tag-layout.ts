@@ -167,12 +167,14 @@ function growMarks(places: readonly TagPlace[], around: MarkSurroundings): void 
                 signs: places.filter(
                     o =>
                         o !== place &&
-                        overlaps(
-                            reach,
-                            o.form === 'mark'
-                                ? grow(o.anchor, MARK_TAP - o.anchor.width)
-                                : grow(o.label, LABEL_FIRST_PAD),
-                        ),
+                        /* a worded sign's dot may be near while its words hang away */
+                        (overlaps(reach, o.anchor) ||
+                            overlaps(
+                                reach,
+                                o.form === 'mark'
+                                    ? grow(o.anchor, MARK_TAP - o.anchor.width)
+                                    : grow(o.label, LABEL_FIRST_PAD),
+                            )),
                 ),
                 counts: around.counts.filter(c => overlaps(reach, c)),
                 pins,
