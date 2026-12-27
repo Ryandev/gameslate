@@ -44,6 +44,36 @@ describe('runKey', () => {
     });
 });
 
+describe('AssetStamps: what the stamps cover (SETTINGS-190)', () => {
+    const index = (locations: string[]) => ({ entries: [], locations, notes: [], labels: [] });
+    const made = (key: string) => {
+        const stamps = new AssetStamps(tmp(), key);
+        stamps.built('a', { files: [], index: index(['m1']) });
+        stamps.built('b', { files: [], index: index(['m2']) });
+        return stamps;
+    };
+
+    it('no stamps at all match nothing', () => {
+        expect(new AssetStamps(tmp(), 'k').allMatchKey()).toBe(false);
+    });
+
+    it('every stamp carrying the key matches, and one of another key, or one that failed, does not', () => {
+        expect(made('k').allMatchKey()).toBe(true);
+        const failed = made('k');
+        failed.failed('b');
+        expect(failed.allMatchKey()).toBe(false);
+    });
+
+    it('covers a location only when a stamp carrying the key lists it', () => {
+        const stamps = made('k');
+        expect(stamps.coversLocations(['m1', 'm2'])).toBe(true);
+        expect(stamps.coversLocations(['m1', 'older'])).toBe(false);
+        stamps.failed('b');
+        expect(stamps.coversLocations(['m2'])).toBe(false);
+        expect(stamps.coversLocations([])).toBe(true);
+    });
+});
+
 describe('AssetStamps', () => {
     const written = { files: [], index: { entries: [], locations: [], notes: [], labels: [] } };
 

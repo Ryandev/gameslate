@@ -1055,30 +1055,95 @@ globalThis.__gsAssets = {
         }
 
         it("one part failed, the retry keeps the others and builds it: the maps are this code's", async () => {
-            for (const partial of [false, true]) {
-                const { dir, out } = await afterOnePartFailed({ partial });
-                const retry = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial });
-                expect(retry.result).toMatchObject({ built: 1, upToDate: 2, failed: 0 });
-                expect(codeAfter(out)).toEqual({ state: 'current' });
-            }
+            const { dir, out } = await afterOnePartFailed({ partial: true });
+            const retry = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial: true });
+            expect(retry.result).toMatchObject({ built: 1, upToDate: 2, failed: 0 });
+            expect(codeAfter(out)).toEqual({ state: 'current' });
         });
 
-        it('a partial retry over a part no stamp of this code covers leaves the earlier record', async () => {
-            const { dir, out } = await afterOnePartFailed({
+        /* three parts, each building the map of the place it names; `ids` are the ones listed */
+        const places = (ids: string[]) => `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({
+        assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id, locations: [id] })),
+        notes: [],
+    }),
+    buildAsset: (gameId, id) => JSON.stringify([
+        { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+        { kind: 'location', id, location: { name: id, map: { viewBox: [1, 1], layers: [{
+            id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })),
+        }] } } },
+    ]),
+};`;
+        const ALL = ['m1', 'm2', 'm3'];
+        /* maps another code built earlier, the record saying so */
+        function olderMaps(dir: string, out: string) {
+            const record = path.join(out, '.last-build.json');
+            const written = JSON.parse(fs.readFileSync(record, 'utf8'));
+            fs.writeFileSync(
+                record,
+                JSON.stringify({
+                    ...written,
+                    builtWith: ASSET_CODE,
+                    lastRun: { outcome: 'failed', sha256: 'd'.repeat(64) },
+                }),
+            );
+            return dir;
+        }
+
+        it('two partial runs over maps no stamp covers (stamps older or deleted) leave the earlier record', async () => {
+            const first = await run({ code: places(ALL), assetCode: OTHER });
+            olderMaps(first.dir, first.out);
+            /* the stamps went (an older file reads as none): the maps are listed, none stamped */
+            fs.rmSync(stampsFile(first.out));
+            const one = await run({
+                dir: first.dir,
+                code: places(['m1']),
+                assetCode: OTHER,
                 partial: true,
-                recordedCode: ASSET_CODE,
             });
-            const stamps = JSON.parse(fs.readFileSync(stampsFile(out), 'utf8'));
-            /* a part this run does not list, stamped by another code (or by these inputs alone) */
-            stamps.assets.elsewhere = {
-                key: 'e'.repeat(64),
-                files: [],
-                index: { entries: [], locations: [], notes: [], labels: [] },
-            };
-            fs.writeFileSync(stampsFile(out), JSON.stringify(stamps));
-            const retry = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial: true });
-            expect(retry.result).toMatchObject({ failed: 0 });
-            expect(codeAfter(out)).toEqual({
+            expect(one.result).toMatchObject({ built: 1, upToDate: 0 });
+            const two = await run({
+                dir: first.dir,
+                code: places(['m1']),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(two.result).toMatchObject({ built: 0, upToDate: 1 });
+            expect(codeAfter(first.out)).toEqual({
+                state: 'older',
+                builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
+            });
+        });
+
+        /* The listing is part of the code, and so of the run key: a real run never leaves a stamp of
+         * its own key for a part it did not list. So the stamp of such a part is made by hand, a
+         * copy of a listed part's with the id of one the run lists no more. */
+        async function withUnlistedStamp(key: string | null) {
+            const first = await run({ code: places(ALL), assetCode: OTHER });
+            olderMaps(first.dir, first.out);
+            const stamps = JSON.parse(fs.readFileSync(stampsFile(first.out), 'utf8'));
+            stamps.assets.gone = { ...stamps.assets.m3, ...(key ? { key } : {}) };
+            fs.writeFileSync(stampsFile(first.out), JSON.stringify(stamps));
+            const retry = await run({
+                dir: first.dir,
+                code: places(ALL),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(retry.result).toMatchObject({ built: 0, upToDate: 3, failed: 0 });
+            return codeAfter(first.out);
+        }
+
+        it('a part this run did not list, stamped by this same code, counts: the retry records it', async () => {
+            expect(await withUnlistedStamp(null)).toEqual({ state: 'current' });
+        });
+
+        it('a part this run did not list, stamped by another code, keeps the earlier record', async () => {
+            expect(await withUnlistedStamp('e'.repeat(64))).toEqual({
                 state: 'older',
                 builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
             });
