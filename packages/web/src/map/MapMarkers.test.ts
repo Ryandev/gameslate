@@ -252,11 +252,11 @@ describe('layoutLandmarks (#12)', () => {
 
         /* a way out moved by a spotlit square, and a group near its door or near its number */
         it.each([
-            ['door', 180, 240, 204, { u: 214, v: 200 }],
-            ['number', 200, 150, 182, { u: 176, v: 190 }],
-        ])(
+            ['door', 180, [240, 204], { u: 214, v: 200 }],
+            ['number', 200, [150, 182], { u: 176, v: 190 }],
+        ] as const)(
             "draws a group's bubble clear of where the %s is drawn",
-            (_what, squareX, groupX, groupZ, drawn) => {
+            (_what, squareX, [groupX, groupZ], drawn) => {
                 const ammo = [0, 1, 2].map(i =>
                     spot(`a${i}`, groupX, groupZ, { category: 'ammo' }),
                 );

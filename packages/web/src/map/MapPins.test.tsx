@@ -159,22 +159,17 @@ describe('a pin whose objective has a number', () => {
     });
 
     it.each([
-        ['not found', { done: false, auto: false, manual: false }, 'Found', {}, 'not found'],
-        ['found', { done: true, auto: true, manual: false }, 'Found', {}, 'found'],
-        ['ticked by hand', { done: true, auto: false, manual: true }, 'Found', {}, 'done'],
-        ['no word', { done: false, auto: false, manual: false }, 'Opened', {}, 'not done'],
-        ['no word, done', { done: true, auto: true, manual: false }, 'Opened', {}, 'done'],
-    ] as const)(
-        'MAP-515: %s: its tag is short, its name whole',
-        (_n, done, doneWord, over, says) => {
-            const { button } = numbered({ done, doneWord, ...over });
-            expect(button.getAttribute('aria-label')).toBe(`Secret 3 of 4, ${says}`);
-            expect(button.querySelector('.landmark-tag')?.textContent).toBe('Secret 3');
-            expect(button.querySelector('.number-square')?.getAttribute('aria-hidden')).toBe(
-                'true',
-            );
-        },
-    );
+        ['not found', { done: false, auto: false, manual: false }, 'Found', 'not found'],
+        ['found', { done: true, auto: true, manual: false }, 'Found', 'found'],
+        ['ticked by hand', { done: true, auto: false, manual: true }, 'Found', 'done'],
+        ['no word', { done: false, auto: false, manual: false }, 'Opened', 'not done'],
+        ['no word, done', { done: true, auto: true, manual: false }, 'Opened', 'done'],
+    ] as const)('MAP-515: %s: its tag is short, its name whole', (_n, done, doneWord, says) => {
+        const { button } = numbered({ done, doneWord });
+        expect(button.getAttribute('aria-label')).toBe(`Secret 3 of 4, ${says}`);
+        expect(button.querySelector('.landmark-tag')?.textContent).toBe('Secret 3');
+        expect(button.querySelector('.number-square')?.getAttribute('aria-hidden')).toBe('true');
+    });
 
     it('MAP-517: found has the tick every pin has, and Next its words and ring', () => {
         const found = numbered({ done: { done: true, auto: true, manual: false } }).button;
