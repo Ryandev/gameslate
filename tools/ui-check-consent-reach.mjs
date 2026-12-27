@@ -6,6 +6,7 @@
  * the question is about) with eight plugins listed, the question being about the last one, and
  *  - the Allow button is inside the window with no scrolling, at least 44 px high and wide;
  *  - the question is above every plugin card;
+ *  - with Plugins scrolled away, pressing the link again brings Allow back into view;
  *  - the question starts inside the window too (the card the link opens does not scroll it away).
  * Pictures go to --out (default: the system temp folder). No baseline is read or written. Run
  * `yarn build:web` first.
@@ -53,13 +54,16 @@ const prompt = {
     build: { id: 'b1', name: '9.3.3', matchedBy: 'build-id' }, started: 'found-running',
     warnings: [{ kind: 'found-running' }], builds: [], canAnswer: true,
 };
+let root;
+let props;
+let seq = 1;
 window.mountAsked = () => {
     window.location.hash = '#settings/plugins';
     document.body.replaceChildren();
     const host = document.createElement('div');
     host.style.cssText = 'height:100vh;display:flex;flex-direction:column';
     document.body.append(host);
-    const props = {
+    props = {
         titleStrip: null, connStatus: 'live', isGameRunning: false, gameId: null, gameTitle: undefined,
         connectedClients: 1, stayAwakeOn: false, onToggleStayAwake: noop,
         llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
@@ -74,7 +78,14 @@ window.mountAsked = () => {
         onAnswerConsent: noop,
         pluginFocus: { pluginId: 'p8', seq: 1 },
     };
-    flushSync(() => createRoot(host).render(<SettingsPage {...props} />));
+    root = createRoot(host);
+    flushSync(() => root.render(<SettingsPage {...props} />));
+};
+/* the banner's link pressed again: the same plugin, the next number */
+window.pressLink = () => {
+    seq += 1;
+    props = { ...props, pluginFocus: { pluginId: 'p8', seq } };
+    flushSync(() => root.render(<SettingsPage {...props} />));
 };
 `;
 
@@ -102,6 +113,12 @@ async function script() {
     return out.outputFiles[0].text;
 }
 
+/** In the page: scrolls whatever scrolls the question away, to its end. */
+const scrollAway = () => {
+    for (let el = document.querySelector('.consent-dialog'); el; el = el.parentElement)
+        if (el.scrollHeight > el.clientHeight + 1) el.scrollTop = el.scrollHeight;
+};
+
 /** In the page: where the question and its Allow are. */
 const measure = () => {
     const box = el => {
@@ -128,6 +145,16 @@ const measure = () => {
         height: window.innerHeight,
     };
 };
+
+/** Plugins open and scrolled away, then the banner's link pressed again (SETTINGS-174). */
+async function scrollAndPress(page) {
+    await page.evaluate(scrollAway);
+    await page.waitForTimeout(100);
+    const away = await page.evaluate(measure);
+    await page.evaluate(() => window.pressLink());
+    await page.waitForTimeout(900);
+    return { away, back: await page.evaluate(measure) };
+}
 
 async function main() {
     const sheet = builtStylesheet(ASSETS, SRC_CSS);
@@ -161,6 +188,7 @@ async function main() {
             await page.waitForTimeout(300);
             const m = await page.evaluate(measure);
             await page.screenshot({ path: path.join(OUT, `consent-reach-${win.name}.png`) });
+            const { away, back } = await scrollAndPress(page);
             const at = `${win.name}:`;
             ok(m.allow !== null, `${at} SETTINGS-174 no Allow button on the page`);
             if (m.allow) {
@@ -180,6 +208,14 @@ async function main() {
             ok(
                 m.dialogTop !== null && m.dialogTop >= 0,
                 `${at} SETTINGS-174 the question starts above the window (${m.dialogTop})`,
+            );
+            ok(
+                away.allow !== null && (away.allow.top < 0 || away.allow.bottom > win.height),
+                `${win.name}: the check scrolled nothing away, so it proves nothing`,
+            );
+            ok(
+                back.allow !== null && back.allow.top >= 0 && back.allow.bottom <= win.height,
+                `${win.name}: SETTINGS-174 the link pressed again left Allow at ${back.allow?.top}-${back.allow?.bottom} in a ${win.height} px window`,
             );
             await page.close();
         }

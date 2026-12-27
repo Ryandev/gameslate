@@ -93,6 +93,7 @@ export function NoGameBanner({
     gameUnread,
     pageStale,
     lastPlayed,
+    asked = false,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
@@ -102,12 +103,14 @@ export function NoGameBanner({
     pageStale: boolean;
     /** the title of the last game played, or null when there is none */
     lastPlayed: string | null;
+    /** a game is running and waits for an answer: its own line says so (SHELL-60) */
+    asked?: boolean;
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
-    const found = startsByItself(usePcOs());
+    const found = startsByItself(usePcOs(connStatus === 'live'));
     if (stream !== 'not-streaming') return null;
-    const noGame = noGameNow || (held && !pageStale);
+    const noGame = (noGameNow || (held && !pageStale)) && !asked;
     const unreachable = connStatus !== 'live' && !pageStale && !noGame;
     /* SHELL-31: the live region is there, empty, before its first line */
     return (
@@ -116,7 +119,7 @@ export function NoGameBanner({
                 <p>
                     No game streaming.{' '}
                     {found
-                        ? 'Start your game, and GameSlate asks to read it.'
+                        ? 'Start a game GameSlate supports. The first time, it asks to read it.'
                         : 'Launch a game through GameSlate to start.'}{' '}
                     <a href={SETUP_URL} target="_blank" rel="noreferrer">
                         How to set up GameSlate

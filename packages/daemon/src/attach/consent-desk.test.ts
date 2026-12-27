@@ -281,6 +281,38 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
     });
 
+    it.each([
+        ['never', (r: Rig) => r.desk.answer(idOf(r), 'never')],
+        ['blocked', () => void new ReadingBlocks(dir, () => {}).setGame('g', true, true)],
+        [
+            'blocked-though-allowed',
+            (r: Rig) => {
+                r.desk.answer(idOf(r), 'allow');
+                new ReadingBlocks(dir, () => {}).setGame('g', true, true);
+            },
+        ],
+    ])(
+        'SETTINGS-175: a game refused as %s is not "waiting" for an answer it can no longer be asked',
+        (reason, refuse) => {
+            const r = rig([A()]);
+            r.desk.attached(attach());
+            refuse(r);
+            r.desk.refresh();
+            expect(r.desk.attached(attach())).toMatchObject({ kind: 'refused', reason });
+            expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+        },
+    );
+
+    it('SETTINGS-175: a program no listed build matches is refused as not listed, and not waiting', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach({ buildId: 'zzzz' }));
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.attached(attach({ buildId: 'zzzz' }))).toMatchObject({
+            reason: 'not-listed',
+        });
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+    });
+
     it('SETTINGS-175: an open screen is sent the waiting line after Not now, and told when it goes', () => {
         const r = rig([A()]);
         const s = screen(true);

@@ -5,16 +5,27 @@ import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
  * (SHELL-25), so the Map is never an empty page under one line. The last game's title is the
  * pack's own text and is drawn as text.
  */
-export function NoGameSteps({ lastPlayed }: { lastPlayed: string | null }) {
-    const found = startsByItself(usePcOs());
+export function NoGameSteps({
+    lastPlayed,
+    live = true,
+    asked = false,
+}: {
+    lastPlayed: string | null;
+    /** the link to the PC is live: when it goes live the PC is asked what it is (SHELL-58) */
+    live?: boolean;
+    /** a game is running and waits for an answer: its own line says so, not these steps (SHELL-60) */
+    asked?: boolean;
+}) {
+    const found = startsByItself(usePcOs(live));
     const such = lastPlayed ? `, such as ${lastPlayed}` : '';
+    if (asked) return <main className="fm-main no-game-steps" />;
     return (
         <main className="fm-main no-game-steps">
             <h2 className="no-game-steps-title">Nothing to show yet</h2>
             <ol className="no-game-steps-list">
                 <li>
                     {found
-                        ? `On your PC, start your game${such}, and GameSlate asks to read it.`
+                        ? `On your PC, start a game GameSlate supports${such}. The first time, it asks to read it.`
                         : `On your PC, start a game through GameSlate${such}.`}
                 </li>
                 <li>Keep this page open: it switches to the game by itself.</li>

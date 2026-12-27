@@ -26,6 +26,9 @@ export type PluginPermission = z.infer<typeof PluginPermissionSchema>;
  * build's id has a console's form, so it is read by its header only (SETTINGS-50). */
 export interface PermissionContext {
     readByHeader: (buildId: string) => boolean;
+    /** whether this PC is Windows, where a game is found running and an emulator's is never
+     * launched through GameSlate (SETTINGS-173); absent, it is not */
+    windows?: () => boolean;
 }
 
 export function pluginPermissions(
@@ -62,17 +65,20 @@ function memoryPermissions(
         const pin = buildPin(b);
         return {
             key: `memory:${game.id}:${b.id}#${b.name}${pinKey(pin)}`,
-            label: `${memoryLabel(game.title, b, pin, context)}, ${when(b, pin)}`,
+            label: `${memoryLabel(game.title, b, pin, context)}, ${when(b, pin, context)}`,
         };
     });
 }
 
-/* a Windows program (a build named *.exe, never an image) is found running, never launched through
- * GameSlate (SETTINGS-173); every other build is read through the launch wrapper or an emulator */
-function when(b: GameBuild, pin: BuildPin): string {
-    return pin.kind !== 'image' && /\.exe$/i.test(b.name)
-        ? 'when you start it, and GameSlate asks'
-        : 'when you launch it through GameSlate';
+/* How a build gets read, said by this PC's own system (SETTINGS-173): on Windows a program named
+ * *.exe is found running, and an emulator's game is never launched through GameSlate; anywhere else
+ * (a .exe under Proton included) everything is launched through GameSlate. */
+function when(b: GameBuild, pin: BuildPin, context: PermissionContext): string {
+    const launched = 'when you launch it through GameSlate';
+    if (context.windows?.() !== true) return launched;
+    if (pin.kind === 'image' || (pin.kind === 'unsaid' && context.readByHeader(b.id)))
+        return 'when it runs in an emulator';
+    return /\.exe$/i.test(b.name) ? 'when you start it, and GameSlate asks' : launched;
 }
 
 function pinKey(pin: BuildPin): string {

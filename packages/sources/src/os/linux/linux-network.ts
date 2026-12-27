@@ -33,6 +33,7 @@ export function linuxIsLanAddress(adapter: string): boolean {
 export const linuxNetwork: OsNetwork = {
     isLanAddress: linuxIsLanAddress,
     pcOs: 'other',
+    findsRunningGames: false,
     udpPortExposure: port =>
         new Promise(resolve => resolve(linuxPortExposure(linuxProcesses.udpSocketTables(), port))),
 };

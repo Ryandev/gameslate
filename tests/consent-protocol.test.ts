@@ -63,6 +63,12 @@ describe('the first-time prompt protocol, daemon and web', () => {
         expect(() => WebAnswer.parse({ promptId: 'p1', answer: 'maybe' })).toThrow();
     });
 
+    it('SETTINGS-175: a page left open over a rollback reads a state with no waiting list as none waiting', () => {
+        const { waiting, ...older } = DaemonState.parse(sample);
+        expect(waiting).toHaveLength(1);
+        expect(WebState.parse(older).waiting).toEqual([]);
+    });
+
     it('SETTINGS-119: the list of answers and the forget request read the same in both', () => {
         const list = {
             problem: 'x',

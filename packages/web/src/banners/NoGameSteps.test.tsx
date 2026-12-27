@@ -32,52 +32,68 @@ describe('NoGameSteps', () => {
         expect(r.container.querySelector('a, button')).toBeNull();
     });
 
-    describe('SHELL-58: on a Windows PC the first step says to start the game, and that GameSlate asks', () => {
+    describe('SHELL-58: on a Windows PC that lists Windows games the first step says what is true there', () => {
         afterEach(() => vi.unstubAllGlobals());
-        const withOs = async (pcOs: string | null, lastPlayed: string | null = null) => {
-            vi.stubGlobal(
-                'fetch',
-                vi.fn(() =>
-                    Promise.resolve(
-                        pcOs === null
-                            ? new Response('{}', { status: 500 })
-                            : new Response(
-                                  JSON.stringify({
-                                      lan: false,
-                                      fixed: false,
-                                      link: null,
-                                      addressLink: null,
-                                      secureLink: null,
-                                      authority: null,
-                                      checkProblem: null,
-                                      pcOs,
-                                      here: true,
-                                      problem: null,
-                                  }),
-                              ),
-                    ),
-                ),
+        const answer = (pcOs: string, windowsGames: boolean) =>
+            new Response(
+                JSON.stringify({
+                    lan: false,
+                    fixed: false,
+                    link: null,
+                    pcOs,
+                    windowsGames,
+                    here: true,
+                    problem: null,
+                }),
             );
-            const r = render(<NoGameSteps lastPlayed={lastPlayed} />);
+        const withOs = async (
+            reply: Response | null,
+            lastPlayed: string | null = null,
+            props: { live?: boolean; asked?: boolean } = {},
+        ) => {
+            const fetchMock = vi.fn(() =>
+                Promise.resolve(reply ?? new Response('{}', { status: 500 })),
+            );
+            vi.stubGlobal('fetch', fetchMock);
+            const r = render(<NoGameSteps lastPlayed={lastPlayed} {...props} />);
             await act(async () => {
                 await new Promise(resolve => setTimeout(resolve, 0));
             });
-            return r.container.querySelector('ol li')?.textContent;
+            return { first: r.container.querySelector('ol li')?.textContent, r, fetchMock };
         };
+        const linux = 'On your PC, start a game through GameSlate.';
 
-        it('SHELL-58: windows says start your game and GameSlate asks, never "through GameSlate"', async () => {
-            expect(await withOs('windows', 'Test Game')).toBe(
-                'On your PC, start your game, such as Test Game, and GameSlate asks to read it.',
+        it('SHELL-58: says "start a game GameSlate supports" and that it asks the first time, never "through GameSlate"', async () => {
+            expect((await withOs(answer('windows', true), 'Test Game')).first).toBe(
+                'On your PC, start a game GameSlate supports, such as Test Game. The first time, it asks to read it.',
             );
-            expect(await withOs('windows')).toBe(
-                'On your PC, start your game, and GameSlate asks to read it.',
+            expect((await withOs(answer('windows', true))).first).toBe(
+                'On your PC, start a game GameSlate supports. The first time, it asks to read it.',
             );
         });
 
-        it('SHELL-58: another OS, an unknown one and a PC that does not answer keep the Linux words', async () => {
-            const linux = 'On your PC, start a game through GameSlate.';
-            expect(await withOs('other')).toBe(linux);
-            expect(await withOs(null)).toBe(linux);
+        it('SHELL-58: a Windows PC whose list holds no game, another system and a PC that does not answer keep the Linux words', async () => {
+            expect((await withOs(answer('windows', false))).first).toBe(linux);
+            expect((await withOs(answer('other', true))).first).toBe(linux);
+            expect((await withOs(null)).first).toBe(linux);
+        });
+
+        it('SHELL-59: the PC is asked again when the link goes live, not only once', async () => {
+            const { r, fetchMock } = await withOs(null, null, { live: false });
+            expect(fetchMock).not.toHaveBeenCalled();
+            fetchMock.mockImplementation(() => Promise.resolve(answer('windows', true)));
+            r.rerender(<NoGameSteps lastPlayed={null} live />);
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(r.container.querySelector('ol li')?.textContent).toContain('GameSlate supports');
+        });
+
+        it('SHELL-60: with a game running that waits for an answer the steps are not drawn', async () => {
+            const { r } = await withOs(null, null, { asked: true });
+            expect(r.container.querySelector('ol')).toBeNull();
+            expect(r.container.textContent).toBe('');
         });
     });
 });

@@ -81,7 +81,7 @@ describe('the pause in the notification area and under the bar', () => {
         /* nothing to open: the question is answered again when the game next starts */
         expect(b.container.querySelector('button')).toBeNull();
         expect(b.container.querySelector('.consent-banner')?.textContent).toContain(
-            "Majora's Mask is running. Allow GameSlate to read it?",
+            "Majora's Mask is running, but not read. Start it again to be asked.",
         );
         const odd = render(
             <ConsentBanners
@@ -94,7 +94,7 @@ describe('the pause in the notification area and under the bar', () => {
             />,
         );
         expect(odd.container.querySelector('b')).toBeNull();
-        expect(odd.text()).toContain('<b>Odd</b> is running.');
+        expect(odd.text()).toContain('<b>Odd</b> is running, but not read.');
     });
 
     it('SETTINGS-117: a blocked game whose plugin is allowed says both', () => {

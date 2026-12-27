@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import { NotFoundNote } from './NotFoundNote.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -260,7 +260,7 @@ function PluginBlock(props: {
     const { plugin, job, api, installError } = props;
     const mayChange = useContext(MayChange);
     const { live, assets } = plugin.features;
-    const ref = useScrolledIntoView<HTMLDetailsElement>(props.open && !props.asked);
+    const ref = useScrolledIntoView<HTMLDetailsElement>(props.open, false, props.asked);
     const games = assets.on ? shownGames(plugin, job) : [];
     return (
         <details
@@ -389,9 +389,18 @@ export function PluginsSection(props: {
     });
     const plugins = playingFirst(data?.plugins ?? [], props.gameId);
     const mayChange = props.mayChange === true;
+    const section = useRef<HTMLDivElement>(null);
+    /* SETTINGS-174: each press of a banner's link brings that plugin's question into view, also
+     * with this page already open and scrolled; nothing else scrolls it by itself */
+    useEffect(() => {
+        if (props.focusPluginId == null) return;
+        [...(section.current?.querySelectorAll('[data-consent-plugin]') ?? [])]
+            .find(el => el.getAttribute('data-consent-plugin') === props.focusPluginId)
+            ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, [props.focusPluginId, props.focusSeq]);
     return (
         <MayChange.Provider value={mayChange}>
-            <div className="settings-section">
+            <div className="settings-section" ref={section}>
                 {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
                 {/* SETTINGS-174: the questions are the first thing, not inside a card to find */}
                 <ConsentDialogs

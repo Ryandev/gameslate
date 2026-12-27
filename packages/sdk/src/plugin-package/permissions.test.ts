@@ -108,21 +108,47 @@ describe('memory permissions', () => {
         ]);
     });
 
-    it('SETTINGS-173: a Windows program (a build named *.exe) is found running, so it says to start it and that GameSlate asks; Linux builds and images keep the launch words', () => {
-        const labels = withBuilds([
-            { id: 'a'.repeat(32), name: 'soh.exe' },
-            { id: 'b'.repeat(32), name: 'SOH.EXE' },
-            { id: 'c'.repeat(32), name: 'soh.exe.sh' },
-            pal,
-            { id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' },
-        ]).map(p => p.label.slice(p.label.indexOf('), ') + 3));
-        expect(labels).toEqual([
+    /* the line's tail, for a PC that is Windows or not (the daemon says which: SETTINGS-173) */
+    const tails = (
+        windows: boolean,
+        builds: Array<{ id: string; name: string; kind?: string; sha1?: string }>,
+        sdkApi = 4,
+    ) =>
+        pluginPermissions(manifest({ sdkApi, games: [{ id: 'a', title: 'Game A', builds }] }), {
+            readByHeader: id => id.startsWith('CZ'),
+            windows: () => windows,
+        })
+            .filter(p => p.key.startsWith('memory:'))
+            .map(p => p.label.slice(p.label.indexOf('), ') + 3));
+    const exe = { id: 'a'.repeat(32), name: 'soh.exe' };
+    const image = { id: 'b'.repeat(32), name: 'game.exe', kind: 'image', sha1: 'c'.repeat(40) };
+
+    it('SETTINGS-173: on a Windows PC a program named *.exe is found running: start it, and GameSlate asks', () => {
+        expect(tails(true, [exe, { ...exe, id: 'd'.repeat(32), name: 'SOH.EXE' }])).toEqual([
             'when you start it, and GameSlate asks',
             'when you start it, and GameSlate asks',
-            'when you launch it through GameSlate',
-            'when you launch it through GameSlate',
+        ]);
+    });
+
+    it('SETTINGS-173: on any other PC the same program is launched through GameSlate (Proton runs a .exe there)', () => {
+        expect(tails(false, [exe])).toEqual(['when you launch it through GameSlate']);
+        expect(
+            pluginPermissions(manifest({ games: [{ id: 'a', title: 'A', builds: [exe] }] })).map(
+                p => p.label.slice(p.label.indexOf('), ') + 3),
+            ),
+        ).toEqual(['when you launch it through GameSlate']);
+    });
+
+    it('SETTINGS-173: an emulator image, even one named *.exe, is never launched through GameSlate on Windows, and keeps the launch words elsewhere', () => {
+        const header = { id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' };
+        const sh = { id: 'e'.repeat(32), name: 'soh.exe.sh', kind: 'program' };
+        expect(tails(true, [image, sh], 5)).toEqual([
+            'when it runs in an emulator',
             'when you launch it through GameSlate',
         ]);
+        expect(tails(true, [header])).toEqual(['when it runs in an emulator']);
+        expect(tails(false, [image], 5)).toEqual(['when you launch it through GameSlate']);
+        expect(tails(false, [header])).toEqual(['when you launch it through GameSlate']);
     });
 
     it('SETTINGS-47: asks to read no memory of a game that lists no builds, which no code may read', () => {
