@@ -6,7 +6,7 @@ import {
     type ReactNode,
     type RefObject,
 } from 'react';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel, UpdatesResponse } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
@@ -141,6 +141,17 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
+/* What waits on the player, as the home, the page and the cog's number all list it. Where the page
+ * may not change things "waiting on you" is untrue: nothing is listed (SETTINGS-204). */
+function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | null) {
+    const acts = mayChangeOf(props.pairing.view) === true;
+    return useNeedsYou({
+        plugins: acts ? props.plugins.data : null,
+        consent: acts ? props.consent : null,
+        updates: acts ? updates : null,
+    });
+}
+
 /** Settings, behind the bar's cog: a list of pages (connection, plugins, sharing, this screen,
  * spoilers, the AI, how to read the marks, About ...) and the page opened from it, each with
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
@@ -150,11 +161,7 @@ export function SettingsPage(props: SettingsPageProps) {
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const share = useShare();
     const updates = useUpdates();
-    const needs = useNeedsYou({
-        plugins: props.plugins.data,
-        consent: props.consent,
-        updates: updates.data,
-    });
+    const needs = useSettingsNeeds(props, updates.data);
     const { rows, settled } = useSettingsRows(props, share, updates, {
         needs: <NeedsYouPage rows={needs.rows} onGo={go} onDismiss={needs.dismiss} />,
     });
