@@ -1,6 +1,6 @@
 import type { ConsentAnswers } from './consent-messages.js';
 import { shownText } from './consent-facts.js';
-import type { ReadingBlocks } from './reading-blocks.js';
+import { folderIsBlocked, type FolderResolver, type ReadingBlocks } from './reading-blocks.js';
 import {
     permissionStatus,
     type AnswerKind,
@@ -30,6 +30,8 @@ export interface PermissionViewDeps {
     /** an update's pause waits for the player (SETTINGS-113) */
     paused: (gameId: string) => boolean;
     games: () => readonly OfferedGame[];
+    /** a folder's real path: one folder under two names is one switch, as a build sees it */
+    resolveFolder: FolderResolver;
 }
 
 export interface GamePermissionView extends PermissionView {
@@ -67,7 +69,7 @@ export function permissionsListing(deps: PermissionViewDeps): PermissionsListing
                 folder,
                 on:
                     blocks.kind === 'ok' &&
-                    !blocks.folders.has(folder) &&
+                    !folderIsBlocked(blocks.folders, folder, deps.resolveFolder) &&
                     !blocks.heldAssets.has(g.pluginId),
                 sharedWith: offered
                     .filter(o => o.gameId !== g.gameId && o.folders.includes(folder))

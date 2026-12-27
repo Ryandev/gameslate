@@ -61,6 +61,8 @@ function rig(
         otherOffersNothing?: boolean;
         /* the folders each game offers, where they differ from `offeredFolders` */
         foldersByGame?: Map<string, string[]>;
+        /* a name that is a link to another folder (its real path) */
+        links?: Record<string, string>;
     } = {},
 ) {
     const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
@@ -96,6 +98,7 @@ function rig(
             { pluginId: 'demo', gameIds: ['g', 'h'] },
             { pluginId: 'other', gameIds: ['k'] },
         ],
+        resolveFolder: f => opts.links?.[f] ?? f,
         foldersKnown: () => opts.foldersKnown ?? true,
         forgetFolders: id => {
             if (opts.forgetFoldersThrows) throw new Error('the folders record broke');
@@ -538,6 +541,20 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(now.kind === 'ok' && now.heldAssets.size).toBe(0);
     });
 
+    it('SETTINGS-297: a folder is one switch under every name it is blocked by, as a build sees it', () => {
+        const links = { '~/Games/link': '~/Games/g', '~/Games/link2': '~/Games/g' };
+        put('reading-blocks.json', { games: [], folders: ['~/Games/link', '~/Games/link2'] });
+        const { writer, blocks } = rig({ links });
+        expect(writer.setFolder('g', '~/Games/g', true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && now.folders.size).toBe(0);
+        /* off by one name, the read-back asks the build's question and holds */
+        expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
+        expect(writer.setFolderNamed('~/Games/link', false, true)).toBeNull();
+        const again = blocks.now();
+        expect(again.kind === 'ok' && again.folders.size).toBe(0);
+    });
+
     it('SETTINGS-286, SETTINGS-281: the old folder route allowing a folder ends the holds too', () => {
         put('plugins.json', { off: { demo: ['assets'] } });
         const { writer, blocks } = rig();
@@ -751,6 +768,7 @@ function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
         desk: undefined,
         offered: () => ({ pluginId: 'demo', hasMaps: false }),
         foldersOf: () => [],
+        resolveFolder: f => f,
         loadedGames: () => [],
         foldersKnown: () => true,
         forgetFolders: undefined,

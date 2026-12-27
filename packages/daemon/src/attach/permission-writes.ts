@@ -2,7 +2,12 @@ import type { ConsentDesk } from './consent-desk.js';
 import { recordOf } from './game-permissions.js';
 import type { LegacyMirror } from './legacy-mirror.js';
 import { applyHeldLive, dropHeld, isHeld, type LoadedGames } from './permission-migration.js';
-import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
+import {
+    folderIsBlocked,
+    type BlocksNow,
+    type FolderResolver,
+    type ReadingBlocks,
+} from './reading-blocks.js';
 
 /*
  * The one way a permission changes (docs/specs/settings.md, SETTINGS-260 to 263, 258, 259, 272 to
@@ -27,6 +32,8 @@ export interface PermissionHost {
     offered(gameId: string): { pluginId: string; hasMaps: boolean } | null;
     /** the folders the cog offers this game's maps to be built from (none for a game with no maps) */
     foldersOf(gameId: string): readonly string[];
+    /** a folder's real path: one folder under two names is one switch, as a build sees it */
+    resolveFolder: FolderResolver;
     /** the plugins that are loaded, with their games */
     loadedGames(): readonly LoadedGames[];
     /** whether the PC has answered where its game folders are (a hold on maps waits for it) */
@@ -160,7 +167,27 @@ export class PermissionWriter {
             const problem = this.releaseMapsHold(pluginId, folder);
             if (problem !== null) return problem;
         }
-        return this.host.blocks.setFolder(folder, false, true);
+        return this.clearNames(folder);
+    }
+
+    /* Switches a folder on under every name it is blocked by: a link beside the folder it leads to is
+     * the same folder to a build, so leaving one name blocked would leave it off (#546 finding 7). */
+    private clearNames(folder: string): string | null {
+        const now = this.host.blocks.now();
+        if (now.kind === 'problem') return now.reason;
+        const real = this.host.resolveFolder(folder);
+        const names = [...now.folders].filter(
+            b => b === folder || this.host.resolveFolder(b) === real,
+        );
+        for (const name of names.length > 0 ? names : [folder]) {
+            const problem = this.host.blocks.setFolder(name, false, true);
+            if (problem !== null) return problem;
+        }
+        return null;
+    }
+
+    private isOff(now: Extract<BlocksNow, { kind: 'ok' }>, folder: string): boolean {
+        return folderIsBlocked(now.folders, folder, this.host.resolveFolder);
     }
 
     /* The player chose a folder for a plugin whose old maps switch is still held: the choice ends the
@@ -200,7 +227,7 @@ export class PermissionWriter {
                     ? this.host.blocks.setFolder(folder, true, offered)
                     : this.allowFolder(folder),
             now =>
-                now.folders.has(folder) === blocked && holders.every(id => !now.heldAssets.has(id)),
+                this.isOff(now, folder) === blocked && holders.every(id => !now.heldAssets.has(id)),
         );
     }
 
@@ -248,7 +275,9 @@ export class PermissionWriter {
             `${pluginId}: maps ${on ? 'on' : 'off'} for ${folders.length} folders`,
             () => {
                 for (const folder of folders) {
-                    const problem = this.host.blocks.setFolder(folder, !on, true);
+                    const problem = on
+                        ? this.clearNames(folder)
+                        : this.host.blocks.setFolder(folder, true, true);
                     if (problem !== null) return problem;
                 }
                 /* "off" also stands as a hold, so a folder offered later is blocked too and nothing
@@ -260,7 +289,7 @@ export class PermissionWriter {
                 );
             },
             now =>
-                folders.every(f => now.folders.has(f) === !on) &&
+                folders.every(f => this.isOff(now, f) === !on) &&
                 now.heldAssets.has(pluginId) === !on,
         );
     }
@@ -361,7 +390,7 @@ export class PermissionWriter {
         const maps =
             heldMaps.length > 0 && this.host.foldersKnown()
                 ? heldMaps
-                      .map(p => this.foldersOfPlugin(p.pluginId).filter(f => !now.folders.has(f)))
+                      .map(p => this.foldersOfPlugin(p.pluginId).filter(f => !this.isOff(now, f)))
                       .flat()
                 : [];
         if (live.length === 0 && maps.length === 0) {

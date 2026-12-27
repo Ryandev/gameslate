@@ -98,8 +98,13 @@ function statusOf(control: PluginControl, offered: OfferedGame[]) {
         answers: () => answersOf(control),
         paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
         games: () => offered,
+        resolveFolder: resolverOf(control),
     }).games[0];
 }
+
+/* a folder's real path as the builds see it: a link beside the folder it leads to is one folder */
+const resolverOf = (control: PluginControl) => (folder: string) =>
+    resolvedFolder(folder, control.opts.gameFolders());
 
 /** The files question for one game whose permissions were removed, worded for that game. */
 export const filesAgainQuestion = (manifest: PluginManifest, gameId: string): string =>
@@ -132,6 +137,7 @@ export function permissionListing(control: PluginControl): PermissionsListing {
         answers: () => answersOf(control),
         paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
         games: () => offeredGames(control),
+        resolveFolder: resolverOf(control),
     });
 }
 
@@ -218,6 +224,7 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
                 : null;
         },
         foldersOf: gameId => foldersOf(control, gameId),
+        resolveFolder: resolverOf(control),
         loadedGames: () =>
             control.manifests().map(p => ({
                 pluginId: p.manifest.id,

@@ -20,13 +20,34 @@ const offer = (gameId: string, title: string, folders: string[], pluginId = 'p')
     folders,
 });
 
-const listing = (games: OfferedGame[]) =>
+const listing = (
+    games: OfferedGame[],
+    blocks: BlocksNow = okBlocks,
+    resolve: (folder: string) => string = f => f,
+) =>
     permissionsListing({
-        blocks: { now: () => okBlocks },
+        blocks: { now: () => blocks },
         answers: () => ({ problem: null, answers: [] }),
         paused: () => false,
         games: () => games,
+        resolveFolder: resolve,
     });
+
+describe('a folder is the same folder under any name (#546 finding 7)', () => {
+    it('SETTINGS-297: a folder blocked by the name of a link to it is off on the page, as the build refuses it', () => {
+        const links: Record<string, string> = { '~/Games/link': '~/Games/real' };
+        const resolve = (f: string) => links[f] ?? f;
+        const blocks: BlocksNow = { ...okBlocks, folders: new Set(['~/Games/link']) };
+        const body = listing([offer('a', 'Game A', ['~/Games/real'])], blocks, resolve);
+        expect(body.games[0]?.switches.folders[0]).toMatchObject({
+            folder: '~/Games/real',
+            on: false,
+        });
+        /* a name that is no link to it is still its own folder */
+        const other = listing([offer('a', 'Game A', ['~/Games/other'])], blocks, resolve);
+        expect(other.games[0]?.switches.folders[0]).toMatchObject({ on: true });
+    });
+});
 
 describe('a folder switch belongs to every game that offers the folder (SETTINGS-291)', () => {
     it('SETTINGS-291: each switch names the other games that share its folder, by id and title', () => {

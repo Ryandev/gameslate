@@ -1348,6 +1348,11 @@ place, and every reader and builder is given that one answer.
   player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
   itself, so a damaged one stops it too (SETTINGS-290).
 
+- **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
+  folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back
+  compare real paths, as a build does, so the page never says on where the build is refused;
+  switching a folder on clears every name it is blocked by.
+
 ### Going back to an older version (SETTINGS-295)
 
 The updater keeps the build before (`update\previous`) and puts a build that didn't start back
