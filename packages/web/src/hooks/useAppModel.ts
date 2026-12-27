@@ -22,7 +22,7 @@ import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
-import { withNextGoal } from '../map/nextMark.js';
+import { nextNamingAnywhereOfModel, withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -31,6 +31,11 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
+import {
+    pinNameOnMapWhenLoaded,
+    pinNameWhenLoaded,
+    type PinNameBase,
+} from '../spoilers/pinSpoilers.js';
 import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
@@ -232,6 +237,7 @@ function useChatAndNudge({
 
 /** Wayfinding and the pin card. */
 function useMapAssistants({
+    spoilers,
     prefs,
     flashToast,
     live,
@@ -248,11 +254,22 @@ function useMapAssistants({
     complete,
     nudge,
 }: ReturnType<typeof useCore> & ReturnType<typeof useChatAndNudge>) {
+    const nameBase: PinNameBase = {
+        scope: spoilers.scope,
+        pinRules,
+        manualDoneForGame: pins.manualDoneForGame,
+        pinCategories: pack?.catalogue.pinCategories,
+    };
     const way = wayfinding({
         gameState,
         positionRef: live.positionRef,
         locMap,
         customPinsForLocation: pins.customPinsForLocation,
+        /* not loaded: nothing is named (SPOILERS-64, 70) */
+        pinName: pinId => pinNameOnMapWhenLoaded(pinId, locMap, gameState, nameBase),
+        landmarkName: lm => pinNameWhenLoaded(lm, gameState, nameBase),
+        /* Next's step may be in another place than the player's: its title is still its words */
+        next: nextNamingAnywhereOfModel({ pack, gameState, spoilers }),
         send: live.send,
         showSpotlight: live.showSpotlight,
         broadcastTrail: live.broadcastTrail,

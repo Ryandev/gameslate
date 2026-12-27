@@ -13,7 +13,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const STANDALONE_CHECKS = [
     'ui-check-consent-reach.mjs',
+    'ui-check-floor-tags.mjs',
     'ui-check-goal-pins.mjs',
+    'ui-check-manual.mjs',
     'ui-check-map-bars.mjs',
     'ui-check-map-crossfade.mjs',
     'ui-check-map-lit-end.mjs',
@@ -29,10 +31,12 @@ export const STANDALONE_CHECKS = [
 
 /**
  * A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)`,
- * `.then(`, `.finally(` at its top level, a trailing `// note` allowed), not a library.
+ * `.then(`, `.finally(` at its top level, a trailing `// note` allowed) or ends in a top-level
+ * `process.exit(...)`, not a library.
  */
 export const runsItself = source =>
-    /^(?:await |void )?main\(\)(?:\.(?:catch|then|finally)\(|;?\s*(?:\/\/.*)?$)/m.test(source);
+    /^(?:await |void )?main\(\)(?:\.(?:catch|then|finally)\(|;?\s*(?:\/\/.*)?$)/m.test(source) ||
+    /^process\.exit\(/m.test(source);
 
 /**
  * What the full demo adds from the standalone checks (DEMO-63): nothing with a game subset
