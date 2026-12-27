@@ -8,7 +8,7 @@ import {
     type PermissionsListing,
 } from '../settings/permissions-state.js';
 import { permissionCrumbs } from '../settings/permission-crumbs.js';
-import { PermissionsPage } from './PermissionsPage.js';
+import { PermissionsPage, type FilesAgain } from './PermissionsPage.js';
 
 /* Settings → Permissions (docs/specs/settings.md, SETTINGS-390 to 398): driven by the PC's list. */
 
@@ -23,6 +23,7 @@ function game(over: Partial<GamePermissions> = {}): GamePermissions {
         plugin: { id: 'soh', name: 'Ship of Harkinian' },
         status: 'allowed',
         problem: null,
+        filesAgain: false,
         switches: {
             read: sw(true),
             live: sw(true),
@@ -39,15 +40,27 @@ const listing = (games: GamePermissions[], problem: string | null = null): Permi
 
 function setup(
     data: PermissionsListing | null,
-    over: { gameId?: string | null; mayChange?: boolean; error?: string | null } = {},
+    over: {
+        gameId?: string | null;
+        mayChange?: boolean;
+        error?: string | null;
+        stale?: boolean;
+        filesOf?: (pluginId: string) => FilesAgain | null;
+    } = {},
 ) {
     const changes: PermissionChange[] = [];
     const onGo = vi.fn();
     const r = render(
         <PermissionsPage
-            api={{ data, error: over.error ?? null, change: c => changes.push(c) }}
+            api={{
+                data,
+                error: over.error ?? null,
+                stale: over.stale ?? false,
+                change: c => changes.push(c),
+            }}
             gameId={over.gameId ?? null}
             mayChange={over.mayChange ?? true}
+            {...(over.filesOf ? { filesOf: over.filesOf } : {})}
             onGo={onGo}
         />,
     );
@@ -240,35 +253,203 @@ describe('SETTINGS-396: a file the PC can’t use', () => {
     });
 });
 
-describe('SETTINGS-397: a screen that may only look', () => {
-    it('shows the switches as they are, unusable, and no Remove', () => {
+describe('SETTINGS-397: a screen that is not paired', () => {
+    it('is told how to add the device, shows no switch or Remove, and the hook asks the PC for nothing', () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
         const { r } = setup(listing([game()]), { gameId: 'oot', mayChange: false });
-        const switches = r.container.querySelectorAll<HTMLButtonElement>('button[role="switch"]');
-        expect(switches.length).toBe(3);
-        for (const s of switches) expect(s.disabled).toBe(true);
-        expect(switchOf(r, 'Let GameSlate read this game')?.textContent).toContain('● On');
+        expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(r.container.querySelectorAll('button[role="switch"]')).toHaveLength(0);
         expect(r.button('Remove permissions')).toBeUndefined();
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });
 
-describe('SETTINGS-398: the page reads the PC’s list', () => {
-    it('reads when opened and again when the plugins changed elsewhere', async () => {
-        const body = PermissionsListingSchema.parse(listing([game()]));
-        const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body))));
-        vi.stubGlobal('fetch', fetchMock);
-        function Harness() {
-            usePermissions(true);
-            return null;
-        }
-        render(<Harness />);
-        await act(async () => {
+describe('SETTINGS-398: the page keeps up with the PC', () => {
+    afterEach(() => vi.useRealTimers());
+    const flush = () =>
+        act(async () => {
+            await Promise.resolve();
             await Promise.resolve();
         });
+    /* a PC whose list the test changes under the open page */
+    function pc(first: PermissionsListing) {
+        const state = {
+            list: PermissionsListingSchema.parse(first),
+            reads: 0,
+            gate: null as null | (() => void),
+        };
+        const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+            if (init?.method === 'POST') {
+                return Promise.resolve(
+                    new Response(JSON.stringify({ error: 'the PC says no' }), { status: 409 }),
+                );
+            }
+            state.reads += 1;
+            const body = JSON.stringify(state.list);
+            return Promise.resolve(new Response(body));
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        return { state, fetchMock };
+    }
+    function Probe(props: {
+        open?: boolean;
+        into: (a: ReturnType<typeof usePermissions>) => void;
+    }) {
+        const api = usePermissions(props.open ?? true);
+        props.into(api);
+        return <p>{api.data?.games[0]?.status ?? 'nothing yet'}</p>;
+    }
+
+    it('reads when opened, every few seconds while open, and again when the plugins changed elsewhere', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        const { fetchMock } = pc(listing([game()]));
+        const r = render(<Probe into={() => undefined} />);
+        await flush();
         expect(fetchMock).toHaveBeenCalledTimes(1);
         await act(async () => {
             window.dispatchEvent(new Event('gameslate:plugins-changed'));
             await Promise.resolve();
         });
         expect(fetchMock).toHaveBeenCalledTimes(2);
+        await act(async () => {
+            vi.advanceTimersByTime(10 * 60_000);
+            await Promise.resolve();
+        });
+        expect(fetchMock.mock.calls.length).toBeGreaterThan(100);
+        r.unmount();
+        const calls = fetchMock.mock.calls.length;
+        vi.advanceTimersByTime(60_000);
+        expect(fetchMock).toHaveBeenCalledTimes(calls);
+    });
+
+    it('shows a game another device blocked, without a press on this one', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        const { state } = pc(listing([game()]));
+        const r = render(<Probe into={() => undefined} />);
+        await flush();
+        expect(r.text()).toBe('allowed');
+        state.list = PermissionsListingSchema.parse(listing([game({ status: 'blocked' })]));
+        await act(async () => {
+            vi.advanceTimersByTime(5000);
+            await Promise.resolve();
+            await Promise.resolve();
+        });
+        expect(r.text()).toBe('blocked');
+        state.list = PermissionsListingSchema.parse(listing([game({ status: 'allowed' })]));
+        await act(async () => {
+            vi.advanceTimersByTime(5000);
+            await Promise.resolve();
+            await Promise.resolve();
+        });
+        expect(r.text()).toBe('allowed');
+    });
+
+    it('a good poll does not wipe the reason a refusal gave, and the next change does', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        pc(listing([game()]));
+        let api: ReturnType<typeof usePermissions> | undefined;
+        render(<Probe into={a => (api = a)} />);
+        await flush();
+        await act(async () => {
+            api?.change({ route: 'read', gameId: 'oot', on: false });
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+        });
+        expect(api?.error).toBe('the PC says no');
+        await act(async () => {
+            vi.advanceTimersByTime(15_000);
+            await Promise.resolve();
+            await Promise.resolve();
+        });
+        expect(api?.error).toBe('the PC says no');
+    });
+
+    it('drops a read that began before a change: the older list never lands over the PC’s answer', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        const before = PermissionsListingSchema.parse(listing([game()]));
+        const after = PermissionsListingSchema.parse(listing([game({ status: 'blocked' })]));
+        let releaseOld: () => void = () => undefined;
+        let reads = 0;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((_url: string, init?: RequestInit) => {
+                if (init?.method === 'POST')
+                    return Promise.resolve(new Response(JSON.stringify(after)));
+                reads += 1;
+                if (reads === 1) return Promise.resolve(new Response(JSON.stringify(before)));
+                /* the second read leaves before the change and answers after it */
+                if (reads > 2) return Promise.resolve(new Response(JSON.stringify(after)));
+                return new Promise<Response>(resolve => {
+                    releaseOld = () => resolve(new Response(JSON.stringify(before)));
+                });
+            }),
+        );
+        let api: ReturnType<typeof usePermissions> | undefined;
+        const r = render(<Probe into={a => (api = a)} />);
+        await flush();
+        await act(async () => {
+            vi.advanceTimersByTime(5000);
+            await Promise.resolve();
+        });
+        await act(async () => {
+            api?.change({ route: 'read', gameId: 'oot', on: false });
+            for (let i = 0; i < 10; i += 1) await Promise.resolve();
+        });
+        expect(r.text()).toBe('blocked');
+        await act(async () => {
+            releaseOld();
+            await Promise.resolve();
+            await Promise.resolve();
+        });
+        expect(r.text()).toBe('blocked');
+    });
+
+    it('after a failed read the switches shown are not pressable', () => {
+        const { r } = setup(listing([game()]), { gameId: 'oot', stale: true, error: 'HTTP 500' });
+        expect(switchOf(r, 'Let GameSlate read this game')?.disabled).toBe(true);
+        expect(r.button('Remove permissions')).toBeUndefined();
+        expect(r.text()).toContain('HTTP 500');
+    });
+
+    it('says it is reading before the first answer, not a blank page', () => {
+        const { r } = setup(null);
+        expect(r.text()).toContain('Reading');
+    });
+});
+
+describe('SETTINGS-415: a game Remove marked agrees to its plugin’s files again, on its page', () => {
+    const files = (agree: FilesAgain['agree']): FilesAgain => ({
+        lines: [{ folder: '~/Games/Ship', files: 'the .o2r file' }],
+        grants: [{ folder: '~/Games/Ship', pattern: '*.o2r' }],
+        problem: null,
+        agree,
+    });
+
+    it('asks the question for that game and sends its id with the files shown', () => {
+        const agree = vi.fn(async () => {});
+        const { r } = setup(listing([game({ filesAgain: true })]), {
+            gameId: 'oot',
+            filesOf: () => files(agree),
+        });
+        expect(r.text()).toContain(
+            'Agree to the files Ship of Harkinian reads for Ocarina of Time',
+        );
+        expect(r.text()).toContain('the .o2r file');
+        act(() => r.click(r.button('Agree to these files')));
+        expect(agree).toHaveBeenCalledWith([{ folder: '~/Games/Ship', pattern: '*.o2r' }], 'oot');
+    });
+
+    it('asks nothing of a game the PC did not mark, nor on a page that may only look', () => {
+        const agree = vi.fn(async () => {});
+        const plain = setup(listing([game()]), { gameId: 'oot', filesOf: () => files(agree) });
+        expect(plain.r.button('Agree to these files')).toBeUndefined();
+        const marked = setup(listing([game({ filesAgain: true })]), {
+            gameId: 'oot',
+            mayChange: false,
+            filesOf: () => files(agree),
+        });
+        expect(marked.r.button('Agree to these files')).toBeUndefined();
     });
 });

@@ -5,6 +5,9 @@ import {
     STATUS_WORD,
     type GamePermissions,
 } from '../settings/permissions-state.js';
+import { FilesAsk } from './PluginFiles.js';
+import { UNPAIRED_NOTE } from './PairingSection.js';
+import type { FileGrant, FileLine } from '@gameslate/sdk';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -105,7 +108,11 @@ function GameSwitches(props: { game: GamePermissions; usable: boolean; api: Perm
                 <ul className="settings-list">
                     <SwitchRow
                         label="Follow the game live"
-                        line="Where you are, your items and progress"
+                        line={
+                            game.status === 'blocked'
+                                ? 'Nothing is followed while this game is blocked'
+                                : 'Where you are, your items and progress'
+                        }
                         on={live.on}
                         usable={usable(live)}
                         onPress={() => api.change({ route: 'live', gameId, on: !live.on })}
@@ -169,11 +176,51 @@ function RemoveButton(props: { game: GamePermissions; api: PermissionsApi }) {
     );
 }
 
-function GamePage(props: { game: GamePermissions; api: PermissionsApi; mayChange: boolean }) {
+/** What the question about a plugin's files shows, and how its yes is sent (SETTINGS-415). */
+export interface FilesAgain {
+    lines: readonly FileLine[];
+    grants: readonly FileGrant[];
+    problem: string | null;
+    /** sends the yes for the game, then the PC's list is read again; throws the PC's reason */
+    agree: (grants: readonly FileGrant[], gameId: string) => Promise<void>;
+}
+
+/* Remove left this game to agree to its plugin's files again: no map is built until it does, and
+ * this is where the player is asked (SETTINGS-276, 415) */
+function FilesAgainAsk(props: { game: GamePermissions; files: FilesAgain }) {
+    const [away, setAway] = useState(false);
+    const { game, files } = props;
+    if (away) return null;
+    return (
+        <section className="settings-group">
+            <h3 className="settings-group-title">Files, to build maps</h3>
+            <p className="plugin-row-line">
+                Agree to the files {game.plugin.name} reads for {game.title} again, to build its
+                maps.
+            </p>
+            <FilesAsk
+                lines={files.lines}
+                grants={files.grants}
+                problem={files.problem}
+                allowLabel="Agree to these files"
+                onAllow={grants => files.agree(grants, game.gameId)}
+                onCancel={() => setAway(true)}
+            />
+        </section>
+    );
+}
+
+function GamePage(props: {
+    game: GamePermissions;
+    api: PermissionsApi;
+    mayChange: boolean;
+    files: FilesAgain | null;
+}) {
     const { game, api, mayChange } = props;
     const problem = api.data?.problem ?? null;
-    /* looking only, or a file the PC can't use: shown as they are, not changeable */
-    const usable = mayChange && problem === null;
+    /* looking only, a file the PC can't use, or a list that could not be read again: shown as
+     * they are, not changeable */
+    const usable = mayChange && problem === null && !api.stale;
     return (
         <div className="plugin-page">
             <h3 className="plugin-page-title">{game.title}</h3>
@@ -181,6 +228,9 @@ function GamePage(props: { game: GamePermissions; api: PermissionsApi; mayChange
                 {game.plugin.name} · <StateWord status={game.status} />
             </p>
             <GameSwitches game={game} usable={usable} api={api} />
+            {usable && game.filesAgain && props.files && (
+                <FilesAgainAsk game={game} files={props.files} />
+            )}
             {usable && <RemoveButton game={game} api={api} />}
         </div>
     );
@@ -191,11 +241,18 @@ export function PermissionsPage(props: {
     api: PermissionsApi;
     gameId: string | null;
     mayChange: boolean | undefined;
+    /** the plugin's files, for a game that must agree to them again: none until the PC says */
+    filesOf?: (pluginId: string) => FilesAgain | null;
     onGo: (gameId: string | null) => void;
 }) {
     const { api, gameId } = props;
     const games = api.data?.games;
     const game = games?.find(g => g.gameId === gameId);
+    /* a screen that may not change anything is not sent the list (it is paired-only): it is told
+     * how to add the device instead (SETTINGS-397) */
+    if (props.mayChange === false) return <p className="plugin-row-line">{UNPAIRED_NOTE}</p>;
+    if (api.data === null && api.error === null)
+        return <p className="plugin-row-line">Reading what GameSlate may do…</p>;
     return (
         <div className="plugins-page">
             {api.data !== null && api.data.problem !== null && (
@@ -203,7 +260,12 @@ export function PermissionsPage(props: {
             )}
             {api.error !== null && <p role="alert">{api.error}</p>}
             {game ? (
-                <GamePage game={game} api={api} mayChange={props.mayChange === true} />
+                <GamePage
+                    game={game}
+                    api={api}
+                    mayChange={props.mayChange === true}
+                    files={props.filesOf?.(game.plugin.id) ?? null}
+                />
             ) : (
                 <section className="settings-group">
                     <ul className="settings-list">

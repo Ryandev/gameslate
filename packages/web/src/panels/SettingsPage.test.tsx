@@ -956,3 +956,115 @@ describe('SettingsPage', () => {
         },
     );
 });
+
+describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 397)', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        window.location.hash = '';
+    });
+    const game = (status: 'allowed' | 'blocked', readOn: boolean) => ({
+        gameId: 'oot',
+        title: 'Ocarina of Time',
+        plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        status,
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: { on: readOn, usable: true },
+            live: { on: true, usable: true },
+            folders: [],
+        },
+    });
+    /* the PC: the first list until a change is posted, then the list it answers with */
+    const stub = (answer: () => object) => {
+        const pc = { changed: false };
+        const first = () => ({ problem: null, games: [game('allowed', true)] });
+        const fetched = vi.fn((url: string, init?: RequestInit) => {
+            if (!url.startsWith('/api/permissions'))
+                return Promise.resolve(new Response('{}', { status: 404 }));
+            if (init?.method === 'POST') pc.changed = true;
+            return Promise.resolve(new Response(JSON.stringify(pc.changed ? answer() : first())));
+        });
+        vi.stubGlobal('fetch', fetched);
+        return fetched;
+    };
+    const settle = () =>
+        act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+
+    it('opens from the home, goes into a game with its crumb, and a press shows the PC’s answer, not the first list', async () => {
+        const fetched = stub(() => ({ problem: null, games: [game('blocked', false)] }));
+        window.location.hash = '';
+        const r = settings();
+        r.click(row(r, 'Permissions'));
+        await settle();
+        const list = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')];
+        const go = list.find(a => a.textContent?.includes('Ocarina of Time'));
+        expect(go?.textContent).toContain('● Allowed');
+        r.click(go);
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/oot');
+        const crumbs = [...r.container.querySelectorAll('.settings-crumbs li')].map(
+            c => c.textContent,
+        );
+        expect(crumbs).toEqual(['Settings', 'Permissions', 'Ocarina of Time']);
+        const read = [
+            ...r.container.querySelectorAll<HTMLButtonElement>('button[role="switch"]'),
+        ].find(b => b.textContent?.includes('Let GameSlate read this game'));
+        expect(read?.textContent).toContain('● On');
+        r.click(read);
+        await settle();
+        const post = fetched.mock.calls.find(([, init]) => init?.method === 'POST');
+        expect(post?.[0]).toBe('/api/permissions/read');
+        expect(post?.[1]?.body).toBe(JSON.stringify({ gameId: 'oot', on: false }));
+        expect(r.text()).toContain('● Blocked');
+        expect(read?.textContent).toContain('○ Off');
+    });
+
+    it('SETTINGS-397: a screen that is not paired is told how to add the device and the PC is never asked', async () => {
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const unpaired = pairingApi({
+            view: { asker: 'unpaired', hasMain: true },
+        });
+        window.location.hash = '#settings/permissions';
+        const r = settings({ pairing: unpaired });
+        await settle();
+        expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
+            false,
+        );
+    });
+
+    it('SETTINGS-415: a game the PC says must agree to the files again is asked on its page, and the yes goes to the PC with the game’s id', async () => {
+        window.location.hash = '#settings/permissions/oot';
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            problem: null,
+                            games: [{ ...game('allowed', true), filesAgain: true }],
+                        }),
+                    ),
+                ),
+            ),
+        );
+        const acceptFiles = vi.fn(async () => {});
+        const grants = [{ folder: '~/Games/Ship', pattern: '*.o2r' }];
+        const soh = pluginView({
+            id: 'soh',
+            files: {
+                lines: [{ folder: '~/Games/Ship', files: 'the .o2r file' }],
+                grants,
+                accepted: true,
+                problem: null,
+            },
+        });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }, { acceptFiles }) });
+        await settle();
+        act(() => r.click(r.button('Agree to these files')));
+        expect(acceptFiles).toHaveBeenCalledWith('soh', grants, 'oot');
+    });
+});

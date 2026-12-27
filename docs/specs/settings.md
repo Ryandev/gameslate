@@ -1728,9 +1728,25 @@ the Games page's link from "A game" to its permissions waits for that page to la
   `remove` for that game. Cancel posts nothing.
 - **SETTINGS-396** While the PC says a file can't be used (`problem`), the page says so in the PC's
   words at the top, and no switch or Remove is usable (the games show the Blocked the PC sends).
-- **SETTINGS-397** A screen that may only look (PAIRING-17) shows the switches as they are, unusable,
-  and no Remove button.
-- **SETTINGS-398** The page reads the PC's list when it opens, after each change, and when another part
-  of Settings has changed the PC's plugins, so a status shown here and elsewhere agree.
+- **SETTINGS-397** A screen that is not paired (PAIRING-17) is not sent the list: `GET /api/permissions`
+  is paired-only, so the page does not ask for it, and says in place of the switches how to add
+  the device (the words of PAIRING-17's note: Settings → Share with another device → Add a
+  device). It shows no switch and no Remove.
+- **SETTINGS-398** The page reads the PC's list when it opens, every 5 seconds while it is open (so a
+  game another device blocked or allowed shows here without a press), after each change and when
+  another part of Settings has changed the PC's plugins, so a status shown here and elsewhere
+  agree. A read that began before a change is dropped, so an older list never lands over the PC's
+  answer to it; a refusal's reason stays until the next change, whatever a poll reads; while the
+  last read failed the switches shown are unusable (they may not be the PC's now), and before the
+  first answer the page says it is reading. On a Blocked game the live switch's line says nothing
+  is followed while it is blocked.
+- **SETTINGS-415** After Remove, a game with maps must agree to its plugin's files again before a map
+  is built (SETTINGS-276, 292). Each game in the paired `GET /api/permissions` carries `filesAgain`
+  (the PC's own mark, exact: true only while it holds that game's mark, false after its own files
+  answer, never another game's; `GET /api/plugins` gains nothing, SETTINGS-257). A paired screen's
+  game page shows, while it is true, the plugin's files with "Agree to these files", and the
+  answer is sent with the game's id (`POST /api/plugins/files` with `gameId`), which clears that
+  game's mark only. _(The Map's and the cog's own build buttons still refuse with the PC's
+  "Review the files…" words and do not ask; the question is here, on the game's page.)_
 - SETTINGS-399 On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
   and nothing has a `title`: the Thinkpad's pictures (`tools/ui-check-nav.mjs` lists the page).

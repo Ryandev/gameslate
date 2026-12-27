@@ -148,6 +148,19 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
+/* the plugin's files and how a yes for one game is sent, for the question Remove leaves (SETTINGS-415) */
+function filesAgainOf(plugins: SettingsPageProps['plugins'], pluginId: string) {
+    const files = plugins.data?.plugins.find(p => p.id === pluginId)?.files;
+    if (!files) return null;
+    return {
+        lines: files.lines,
+        grants: files.grants,
+        problem: files.problem,
+        agree: (grants: Parameters<typeof plugins.acceptFiles>[1], gameId: string) =>
+            plugins.acceptFiles(pluginId, grants, gameId),
+    };
+}
+
 /* a plugin's own page adds its steps after "Plugins" (SETTINGS-313), a game's after "Permissions"
  * (SETTINGS-392) */
 function laterCrumbs(
@@ -194,13 +207,17 @@ export function SettingsPage(props: SettingsPageProps) {
     const updates = useUpdates();
     const needs = useSettingsNeeds(props, updates.data);
     const permissionPlace = usePermissionPlace();
-    const permissions = usePermissions(place === 'permissions');
+    /* the list is paired-only: a screen that may not change anything is not sent to ask for it */
+    const permissions = usePermissions(
+        place === 'permissions' && mayChangeOf(props.pairing.view) === true,
+    );
     const { rows, settled } = useSettingsRows(props, share, updates, {
         needs: <NeedsYouPage rows={needs.rows} onGo={go} onDismiss={needs.dismiss} />,
         permissions: (
             <PermissionsPage
                 api={permissions}
                 gameId={permissionPlace.gameId}
+                filesOf={pluginId => filesAgainOf(props.plugins, pluginId)}
                 mayChange={mayChangeOf(props.pairing.view)}
                 onGo={permissionPlace.go}
             />

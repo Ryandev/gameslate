@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { guard } from '@gameslate/sdk';
 import {
     PermissionsListingSchema,
@@ -8,7 +8,8 @@ import { CHANGED } from './usePlugins.js';
 
 /*
  * The PC's permissions as the Permissions page shows them (SETTINGS-394, 398): read when the page
- * opens, after each change and when another part of Settings changed the PC's plugins. A change
+ * opens, every few seconds while it is open (another device may change the PC), after each change
+ * and when another part of Settings changed the PC's plugins. A change
  * is posted and the page shows the list the PC answers with, never what was asked.
  */
 
@@ -20,11 +21,15 @@ export type PermissionChange =
 
 export interface PermissionsApi {
     data: PermissionsListing | null;
-    /** the PC's reason for the last read or change that failed, or null */
+    /** the PC's reason for the last change that failed, else for the last read that failed, or null */
     error: string | null;
+    /** the last read failed: what shows may no longer be what the PC holds, so it is not pressable */
+    stale: boolean;
     /** posts a change; its refusal lands in `error`, so nothing is thrown to the press */
     change: (change: PermissionChange) => void;
 }
+
+const POLL_MS = 5000;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -34,41 +39,64 @@ async function readReason(resp: Response): Promise<string> {
     return typeof reason === 'string' && reason !== '' ? reason : `HTTP ${resp.status}`;
 }
 
-/** `open`: the page is shown. The list is paired-only, so nothing is asked of the PC before. */
+/** `open`: the page is shown and this screen may ask. The list is paired-only, so nothing is asked
+ * of the PC before. */
 export function usePermissions(open: boolean): PermissionsApi {
     const [data, setData] = useState<PermissionsListing | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    /* a failed read clears with the next good one; a refusal stays until the next change (a good
+     * poll must not wipe the reason the player was just given) */
+    const [readError, setReadError] = useState<string | null>(null);
+    const [changeError, setChangeError] = useState<string | null>(null);
+    /* counts the changes begun and ended: a read that began before one may hold the list from
+     * before it, and is dropped */
+    const changes = useRef(0);
 
-    const read = useCallback(async (url: string, init?: RequestInit) => {
+    const fetchList = useCallback(async (url: string, init?: RequestInit) => {
         const resp = await fetch(url, { cache: 'no-store', ...init });
         const reason = resp.ok ? '' : await readReason(resp);
         guard(resp.ok, () => reason);
-        setData(PermissionsListingSchema.parse(await resp.json()));
+        return PermissionsListingSchema.parse(await resp.json());
     }, []);
 
-    const refresh = useCallback(() => {
-        read('/api/permissions').then(
-            () => setError(null),
-            (e: unknown) => setError(errorText(e)),
-        );
-    }, [read]);
+    const read = useCallback(async () => {
+        const began = changes.current;
+        const list = await fetchList('/api/permissions');
+        if (began === changes.current) setData(list);
+    }, [fetchList]);
 
     useEffect(() => {
         if (!open) return undefined;
-        refresh();
-        window.addEventListener(CHANGED, refresh);
-        return () => window.removeEventListener(CHANGED, refresh);
-    }, [open, refresh]);
+        let stopped = false;
+        const tick = () =>
+            read().then(
+                () => !stopped && setReadError(null),
+                (e: unknown) => !stopped && setReadError(errorText(e)),
+            );
+        /* tick() answers its own failure (readError), so its result is not kept */
+        void tick();
+        const timer = window.setInterval(() => void tick(), POLL_MS);
+        /* as the first read: tick() answers its own failure */
+        const onChanged = () => void tick();
+        window.addEventListener(CHANGED, onChanged);
+        return () => {
+            stopped = true;
+            window.clearInterval(timer);
+            window.removeEventListener(CHANGED, onChanged);
+        };
+    }, [open, read]);
 
     const change = useCallback(
         ({ route, ...body }: PermissionChange) => {
-            read(`/api/permissions/${route}`, {
+            changes.current += 1;
+            fetchList(`/api/permissions/${route}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
             }).then(
-                () => {
-                    setError(null);
+                list => {
+                    changes.current += 1;
+                    setData(list);
+                    setChangeError(null);
                     /* the plugins' own list carries the game's `blocked`: tell its readers */
                     guard(
                         window.dispatchEvent(new Event(CHANGED)),
@@ -76,17 +104,19 @@ export function usePermissions(open: boolean): PermissionsApi {
                     );
                 },
                 (e: unknown) => {
+                    changes.current += 1;
                     /* the PC's reason is written on the page; the list is read again so what
-                     * shows is what the PC holds, and a good read leaves the reason standing */
-                    setError(errorText(e));
-                    read('/api/permissions').then(undefined, (f: unknown) =>
-                        setError(errorText(f)),
+                     * shows is what the PC holds */
+                    setChangeError(errorText(e));
+                    read().then(
+                        () => setReadError(null),
+                        (f: unknown) => setReadError(errorText(f)),
                     );
                 },
             );
         },
-        [read],
+        [fetchList, read],
     );
 
-    return { data, error, change };
+    return { data, error: changeError ?? readError, stale: readError !== null, change };
 }
