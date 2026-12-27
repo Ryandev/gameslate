@@ -309,11 +309,11 @@
   focus moves to it, by a tap or by the keys. So a step before Hint can't be read past Hint
   either. A step whose text was open as it became Next closes, and stays closed once it is done.
   _(#733, a first-time player's look, 2026-12-26)_
-- **MISSIONS-55** With no next step while a step with a condition after the furthest step known
+- **MISSIONS-63** With no next step while a step with a condition after the furthest step known
   done can't be read (its flag isn't in the state: a menu, a save that can't be read yet), the Next card says so in one short line, "Can't
   read your progress yet.", and never says the walkthrough is finished. That holds when only the
   last step is unread. _(#746: a new player was told they had finished)_
-- **MISSIONS-56** "Every step the game tracks is done." is said only when no step with a condition
+- **MISSIONS-64** "Every step the game tracks is done." is said only when no step with a condition
   after the furthest step known done is unread (a step before progress the plugin never streams
   can't hold the card for ever): every step the game can tick has been read, and none is left to do. Steps with no
   condition at all are not counted (the game never saves them).

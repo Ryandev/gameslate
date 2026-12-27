@@ -75,7 +75,7 @@ export function NextCard(
     const { scope } = useSpoilers();
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
     if (!next) {
-        /* MISSIONS-55, 56: no next step is "finished" only when no step with a condition after the
+        /* MISSIONS-63, 56: no next step is "finished" only when no step with a condition after the
          * furthest step known done is unread (one before progress can't hold the card for ever) */
         const steps = props.walkthrough.chapters.flatMap(c => c.steps);
         const furthest = steps

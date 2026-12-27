@@ -321,15 +321,15 @@ describe('Walkthrough', () => {
     });
 
     /* fail-loud: an unread flag isn't "not done", so it can't be named as the next step, and it
-     * isn't "finished" either (MISSIONS-55, 56) */
-    it("MISSIONS-55: doesn't offer a step whose state isn't read as the next one, and doesn't say the guide is finished", () => {
+     * isn't "finished" either (MISSIONS-63, 56) */
+    it("MISSIONS-63: doesn't offer a step whose state isn't read as the next one, and doesn't say the guide is finished", () => {
         const r = renderWalkthrough(state({ inventory: ['sword', 'slingshot'] }), guide());
         expect(r.text()).toContain("Can't read your progress yet.");
         expect(r.text()).not.toContain('Every step the game tracks is done.');
         expect(r.text()).not.toContain('Beat Gohma');
     });
 
-    describe('MISSIONS-55, 56: only a step after the furthest one known done counts as unread', () => {
+    describe('MISSIONS-63, 56: only a step after the furthest one known done counts as unread', () => {
         const withSteps = (
             steps: WalkthroughData['chapters'][number]['steps'],
         ): WalkthroughData => ({
@@ -369,7 +369,7 @@ describe('Walkthrough', () => {
         });
     });
 
-    it('MISSIONS-56: every step read and done says it is finished', () => {
+    it('MISSIONS-64: every step read and done says it is finished', () => {
         const r = renderWalkthrough(
             state({ inventory: ['sword', 'slingshot'], flags: { gohma: true } }),
             guide(),
@@ -378,7 +378,7 @@ describe('Walkthrough', () => {
         expect(r.text()).not.toContain("Can't read your progress yet.");
     });
 
-    it('MISSIONS-56: steps with no condition at all are not counted as unread', () => {
+    it('MISSIONS-64: steps with no condition at all are not counted as unread', () => {
         const plain: WalkthroughData = {
             chapters: [
                 {
