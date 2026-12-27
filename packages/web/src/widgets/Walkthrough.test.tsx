@@ -614,3 +614,89 @@ describe('Walkthrough chapters', () => {
         expect(titles(revealed)).toContain("Dodongo's Cavern");
     });
 });
+
+describe('MISSIONS-14: one count over all of a chapter’s cards (#765)', () => {
+    const step = (
+        id: string,
+        done?: WalkthroughData['chapters'][number]['steps'][number]['done'],
+    ) => ({
+        id,
+        title: `Step ${id}`,
+        text: 't',
+        ...(done ? { done } : {}),
+    });
+    /* two of the four cards are not recorded by the game, as in the Deku Tree */
+    const deku = {
+        id: 'deku',
+        title: 'Deku',
+        steps: [
+            step('enter'),
+            step('sling', { has: 'slingshot' }),
+            step('map'),
+            step('gohma', { flag: 'gohma' }),
+        ],
+    };
+    const after = { id: 'after', title: 'After', steps: [step('later', { flag: 'later' })] };
+    const draw = (chapters: WalkthroughData['chapters'], s: GameState) =>
+        render(
+            underSpoilers(
+                <Walkthrough
+                    walkthrough={{ chapters }}
+                    state={s}
+                    ctx={{}}
+                    guide={guide()}
+                    shuffling="plain"
+                />,
+                scopeAt('all', { state: s }),
+            ),
+        );
+    const badgeOf = (r: ReturnType<typeof draw>, title: string) =>
+        [...r.container.querySelectorAll('.guide-chapter')]
+            .find(c => c.querySelector('.ref-acc-title')?.textContent === title)
+            ?.querySelector('.ref-acc-badge');
+
+    it('none done: 0 of all four, and no unknown mark', () => {
+        const r = draw([deku, after], state({ flags: { gohma: false, later: false } }));
+        expect(badgeOf(r, 'Deku')?.textContent).toBe('0/4');
+        expect(badgeOf(r, 'Deku')?.querySelector('.unknown-mark')).toBeNull();
+    });
+
+    it('a step the game does not record counts as done once a later step is done', () => {
+        const r = draw(
+            [deku, after],
+            state({ inventory: ['slingshot'], flags: { gohma: false, later: false } }),
+        );
+        /* "enter" is passed (the slingshot is later); "map" still has Gohma after it, undone */
+        expect(badgeOf(r, 'Deku')?.textContent).toBe('2/4');
+    });
+
+    it('the last card done, with unrecorded ones before it: all four, so the chapter shows its tick', () => {
+        const r = draw(
+            [deku, after],
+            state({ inventory: ['slingshot'], flags: { gohma: true, later: false } }),
+        );
+        const head = [...r.container.querySelectorAll('.guide-chapter')].find(
+            c => c.querySelector('.ref-acc-title')?.textContent === 'Deku',
+        );
+        expect(head?.querySelector('.guide-mark.is-done')).not.toBeNull();
+        expect(head?.querySelector('.ref-acc-badge')).toBeNull();
+    });
+
+    it('an unrecorded last step is to do until something after it is done: it keeps the chapter short of full', () => {
+        const chapter = { id: 'c', title: 'C', steps: [step('a', { flag: 'a' }), step('z')] };
+        const r = draw([chapter], state({ flags: { a: true } }));
+        expect(badgeOf(r, 'C')?.textContent).toBe('1/2');
+    });
+
+    it('a flag that is not read stays aside with the unknown mark: no count on a guess', () => {
+        const chapter = {
+            id: 'c',
+            title: 'C',
+            steps: [step('u'), step('f', { flag: 'not-streamed' }), step('g', { has: 'sword' })],
+        };
+        const r = draw([chapter, after], state({ inventory: ['sword'], flags: { later: false } }));
+        const badge = badgeOf(r, 'C');
+        expect(badge?.querySelector('.count-figure')?.textContent).toBe('2/2');
+        expect(badge?.querySelector('.unknown-mark')).not.toBeNull();
+    });
+});

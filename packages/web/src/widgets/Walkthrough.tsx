@@ -90,20 +90,21 @@ function ChapterCard(
         goToNext: () => void;
     },
 ) {
-    const { chapter, state, ctx, current, past, reach, nextId } = props;
+    const { chapter, state, ctx, current, past, reach } = props;
     const { scope } = useSpoilers();
     const [open, setOpen] = useState(current);
     const status = chapterShownStatus(chapter, state, ctx, past);
-    /* counted as Missions counts a section: an unread step aside, neither done nor to do, but for
-     * the next step of a chapter with a recorded one, which is to do whether the game records it
-     * or not (MISSIONS-14) */
+    /* MISSIONS-14: one count over all the cards. A step the game doesn't record is done once a
+     * later step is, and to do before that; a flag that can't be read now stays aside, neither
+     * done nor to do */
     const statuses = chapter.steps.map(step => getStepStatus(step, state, ctx));
     const recorded = statuses.some(s => s !== 'untracked');
     const { count, untracked } = sectionCount(
         statuses.map((s, i) => {
             if (s === 'done') return 'done';
-            const counted = s === 'not_done' || (recorded && chapter.steps[i]?.id === nextId);
-            return counted ? 'active' : 'unknown';
+            if (s === 'not_done') return 'active';
+            if (chapter.steps[i]?.done !== undefined || !recorded) return 'unknown';
+            return statuses.slice(i + 1).includes('done') ? 'done' : 'active';
         }),
     );
     const closedArt = !open && status === 'done' ? closedChapterArt(props, scope.level) : null;

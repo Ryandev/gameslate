@@ -41,17 +41,20 @@
   unknown place showed the game's name three times)_
 - **MISSIONS-14** A walkthrough chapter whose every step is done shows a green tick in place of its
   count, and its name as written, never struck through: struck through read as dropped, not
-  achieved. A step the game doesn't record is counted aside, as a section's missions are
-  (MISSIONS-17): the count is "2/2" with "1" and the unknown mark (ITEMS-30) under it, never "2/3" (one to do
-  that isn't known to be) nor a bare full count, which only ever appears as the tick. The next
-  step is to do whether the game records it or not, so a step not tracked that is Next is counted
-  in the total: "9/10", never "9/9" with a lone unknown mark under it. A chapter
-  the game records no step of has no count, Next in it or not: "0/1" would read as progress. A chapter
-  with a step not tracked is not shown as done while the next step is in it or before it
-  (MISSIONS-38): no tick, not hidden by "Hide finished chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
-  the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep "2/2", the
-  "not tracked" under the count, not beside it, and "4/4 · 2 not tracked" must not read as
-  finished)_
+  achieved. The count is one number over all of the chapter's cards, "0/4" at the start and "4/4"
+  once the last is done: a step the game doesn't record (no `done`) counts as done once a later
+  step of its chapter is done, as Next takes it to be passed (MISSIONS-37), and is to do before
+  that, the last step of a chapter with nothing after it included. A step whose flag exists but
+  can't be read just now stays as it is, counted aside under the count with the unknown mark
+  (ITEMS-30, MISSIONS-17): no count is drawn on a guess, and a bare full count only ever appears as
+  the tick. No mark is drawn for a step the game doesn't record. A chapter the game records no step
+  of has no count, Next in it or not: "0/1" would read as progress. A chapter with a step unread is
+  not shown as done while the next step is in it or before it (MISSIONS-38): no tick, not hidden by
+  "Hide finished chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full
+  count beside the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep
+  "2/2", the "not tracked" under the count, not beside it, and "4/4 · 2 not tracked" must not read
+  as finished; #765, 2026-12-27: the count didn't match the cards, and "(?)" meant "not tracked"
+  where "?" on a card means "not seen yet")_
 - **MISSIONS-15** Missions' options offer "Hide finished chapters" (off at first): finished
   chapters leave the list, a chapter ahead finished out of order too, the current chapter stays
   with its finished steps. A game without a
@@ -213,8 +216,7 @@
   card says nothing. _(#568 item 2)_
 - **MISSIONS-38** A walkthrough chapter shows finished (the tick, MISSIONS-14) when every step the
   game records in it is done and the next step is in a later chapter, or there is none; its steps
-  the game doesn't record stay listed as they are, with their unknown mark. So "Dodongo's Cavern
-  2/2, 1 ?" gets its tick once the player is past it. While the next step is in that chapter, or
+  the game doesn't record stay listed as they are, with their unknown mark. So Dodongo's Cavern gets its tick once the player is past it. While the next step is in that chapter, or
   in an earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
   _(#568 item 4; the lead, 2026-12-25)_
 - **MISSIONS-39** A walkthrough chapter the player has finished (MISSIONS-38's rule, so its tick
