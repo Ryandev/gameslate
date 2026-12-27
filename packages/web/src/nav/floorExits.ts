@@ -19,9 +19,8 @@ const overlap = (toScreen: ToScreen, a: RoutePoint, b: RoutePoint): boolean => {
     return Math.abs(pa[0] - pb[0]) < TAG_BOX.width && Math.abs(pa[1] - pb[1]) < TAG_BOX.height;
 };
 
-/** A floor change as the Map marks it: a drop is its own kind of way down. */
-export interface FloorExit extends Omit<FloorChange, 'direction'> {
-    direction: FloorChange['direction'] | 'drop';
+/** A way off a floor as the Map marks it without a route. */
+export interface FloorExit extends FloorChange {
     /** where each way merged into this tag is (absent: the tag's own place) */
     members?: readonly RoutePoint[];
     /** the map cell its link names (MAP-340); absent: it names none */

@@ -6,7 +6,7 @@ import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /** What a floor change's tag says where the route leaves: "Up to Floor 3 · needs a small key". */
 export function floorChangeLabel(change: FloorChange, toName: string): string {
-    const verb = { up: 'Up to', down: 'Down to', level: 'To' }[change.direction];
+    const verb = { up: 'Up to', down: 'Down to', drop: 'Down to', level: 'To' }[change.direction];
     return `${verb} ${toName}${change.needs ? ` · needs ${change.needs}` : ''}`;
 }
 
@@ -44,7 +44,7 @@ const nameOf = (layers: readonly MapLayer[], id: string) =>
 
 /* What the round mark shows where the words do not fit (MAP-369, MAP-490): steps going up or down,
  * for an arrow alone reads as north or south on a map seen from above. */
-function MarkIcon({ direction }: { direction: FloorExit['direction'] }) {
+function MarkIcon({ direction }: { direction: FloorChange['direction'] }) {
     switch (direction) {
         case 'up':
         case 'down':
@@ -55,6 +55,9 @@ function MarkIcon({ direction }: { direction: FloorExit['direction'] }) {
             return <IconFloorLevel />;
     }
 }
+
+/* The way back, where a route arrives: a fall has none, so its landing shows the drop. */
+const BACK = { up: 'down', down: 'up', level: 'level', drop: 'drop' } as const;
 
 function TagButton({
     at,
@@ -71,7 +74,7 @@ function TagButton({
     className: string;
     label?: string;
     /** which way it goes, for the round mark */
-    direction: FloorExit['direction'];
+    direction: FloorChange['direction'];
     lit: boolean;
     onTap: () => void;
     children: React.ReactNode;
@@ -191,7 +194,7 @@ export function FloorChangeTags({
             return [
                 {
                     key: `in-${i}`,
-                    direction: 'level' as const,
+                    direction: BACK[c.direction],
                     at: c.arrive,
                     to: { floor: c.from, focus: c.at },
                     label: `From ${nameOf(layers, c.from)}`,

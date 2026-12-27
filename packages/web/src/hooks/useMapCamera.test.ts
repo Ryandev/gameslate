@@ -17,6 +17,19 @@ describe('clampPanTo', () => {
         expect(clampPanTo(tall, 1.5, -999, -10)).toEqual({ panX: 50, panY: -10 });
     });
 
+    it('MAP-492: a map pulled down does not jump as it is zoomed out to where it is whole', () => {
+        const wide = { stW: 1280, stH: 480, vpW: 480, vpH: 480, barH: 76 };
+        const tops = Array.from({ length: 41 }, (_, i) => 1.4 - i * 0.01).map(
+            zoom => clampPanTo(wide, zoom, 0, 500).panY,
+        );
+        const steps = tops.slice(1).map((top, i) => Math.abs(top - (tops[i] ?? NaN)));
+        expect(tops[0]).toBe(88);
+        expect(tops.at(-1)).toBeCloseTo(0);
+        expect(Math.max(...steps)).toBeLessThan(6);
+        expect(clampPanTo(wide, 1.021, 0, 500).panY).toBeLessThan(1);
+        expect(clampPanTo(wide, 1.019, 0, 500).panY).toBe(0);
+    });
+
     /* a top bar 80 px deep: the map's top edge comes down to 12 px under it */
     const flat = { ...geom, vpH: 100 };
     it.each([
@@ -41,8 +54,9 @@ describe('clampPanTo', () => {
             panY: 500,
             want: 100,
         },
+        { what: 'the room comes with the zoom', g: geom, zoom: 1.11, panY: 500, want: 46 },
     ])('MAP-492: $what', ({ g, zoom = 2, panY, want }) => {
-        expect(clampPanTo({ ...g, barH: 80 }, zoom, 0, panY).panY).toBe(want);
+        expect(clampPanTo({ ...g, barH: 80 }, zoom, 0, panY).panY).toBeCloseTo(want);
     });
 });
 

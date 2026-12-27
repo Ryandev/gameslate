@@ -12,6 +12,7 @@
  *   node tools/ui-check-floor-tags.mjs --shots <dir>    also saves a picture of each size
  *   node tools/ui-check-floor-tags.mjs --break          appends breakage to the built CSS: must fail
  */
+import { checkMarks, hit, readPinMiddles, readSigns } from './floor-tags-harness/signs.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -227,11 +228,12 @@ const measureLayers = () => {
                         what: o.className.split(' ')[0],
                         markZ: z(a.querySelector('.map-floor-mark')),
                         otherZ: z(o),
-                        /* the arrow takes no tap; a count takes its own; a sign's label may too */
+                        /* the arrow takes no tap; a count, this one or another over both, takes its
+                         * own; a sign's label may too */
                         takesTap:
                             top === null ||
                             Boolean(top.closest('.map-floor-label')) ||
-                            (!o.matches('.player-pin') && o.contains(top)),
+                            Boolean(top.closest('.map-cluster')),
                         top: top ? String(top.className) : 'nothing',
                     },
                 ];
@@ -256,30 +258,6 @@ function reportLayers(layers, ok, where) {
         );
     }
     console.log(`${where}: ${layers.length} marks overlap the player or a count`);
-}
-
-/* boxes read from the browser are off by a fraction of a pixel */
-const SUBPIXEL = 0.5;
-const hit = (a, b, slack = 0) =>
-    a.l + slack < b.r && b.l + slack < a.r && a.t + slack < b.b && b.t + slack < a.b;
-
-/** What stops sign `i`'s tap square: the others' tap areas and dots (a worded sign's dot under this
- * one's takes no tap and is covered already). */
-const others = (signs, i) =>
-    signs.flatMap((o, j) => {
-        if (j === i) return [];
-        return o.form !== 'mark' && hit(o.dot, signs[i].dot) ? [o.tap] : [o.tap, o.dot];
-    });
-
-/** Whether some 24 px square over the mark's dot is clear of `taken`. */
-function hasRoom(mark, taken) {
-    const shifts = Array.from({ length: 17 }, (_, k) => k);
-    return shifts.some(dx =>
-        shifts.some(dy => {
-            const [l, t] = [mark.dot.l - dx, mark.dot.t - dy];
-            return !taken.some(o => hit({ l, t, r: l + 24, b: t + 24 }, o));
-        }),
-    );
 }
 
 /** MAP-492: on 1F, two ways near the map's top edge, one beside the floor buttons and one under them.
@@ -353,31 +331,7 @@ async function checkCrowd(ctx, name, size) {
     const names = await page.locator('.map-floor-anchor').evaluateAll(floorNamesOf);
     /* ten ways, of which those to one floor needing the same thing join (MAP-313) */
     ok(names.length >= 7, `MAP-312: ${names.length} tags, expected at least seven`);
-    /* each sign's tap area (the label and what its ::after reaches past it; a mark's label is the
-     * square), its dot's box, and its form */
-    const signs = await page.locator('.map-floor-anchor').evaluateAll(els =>
-        els.map(el => {
-            const r = el.querySelector('.map-floor-label').getBoundingClientRect();
-            const a = el.getBoundingClientRect();
-            const [t, rt, bt, l] = (
-                el.style.getPropertyValue('--tag-inset') || '-8px -8px -8px -8px'
-            )
-                .split(' ')
-                .map(v => -parseFloat(v));
-            const mark = el.dataset.labelForm === 'mark';
-            const tap = mark
-                ? { l: r.left, t: r.top, r: r.right, b: r.bottom }
-                : { l: r.left - l, t: r.top - t, r: r.right + rt, b: r.bottom + bt };
-            const cx = a.left + a.width / 2;
-            const cy = a.top + a.height / 2;
-            return {
-                form: el.dataset.labelForm,
-                tap,
-                dot: { l: cx - 4, t: cy - 4, r: cx + 4, b: cy + 4 },
-                icon: el.querySelector('.map-floor-mark svg')?.getClientRects().length > 0,
-            };
-        }),
-    );
+    const signs = await readSigns(page);
     signs.forEach((a, i) =>
         signs.forEach((b, j) => {
             ok(
@@ -386,19 +340,7 @@ async function checkCrowd(ctx, name, size) {
             );
         }),
     );
-    /* MAP-491: a mark's tap square is 24 px unless the other signs' tap areas and dots leave none free
-     * over its dot, in the middle or off it */
-    let smallest = Infinity;
-    signs.forEach((a, i) => {
-        if (a.form !== 'mark') return;
-        const side = Math.min(a.tap.r - a.tap.l, a.tap.b - a.tap.t);
-        smallest = Math.min(smallest, side);
-        ok(
-            side >= 24 - SUBPIXEL || !hasRoom(a, others(signs, i)),
-            `MAP-491: sign ${i} is a mark with a ${Math.round(side)} px tap square where 24 px are free`,
-        );
-        ok(a.icon, `MAP-490: sign ${i} is a mark with no picture in it`);
-    });
+    const smallest = checkMarks(signs, await readPinMiddles(page), ok);
     const count = f => signs.filter(a => a.form === f).length;
     console.log(
         `${name} ${size.width}px, 4F: ${signs.length} signs: ${count('full')} as words, ${count('short')} in the short form, ${count('mark')} as arrows; smallest mark tap square ${smallest === Infinity ? 'none' : Math.round(smallest) + ' px'}`,

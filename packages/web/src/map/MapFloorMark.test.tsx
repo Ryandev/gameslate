@@ -33,17 +33,40 @@ describe('the round mark of a floor sign', () => {
         expect(new Set(pictures).size).toBe(4);
     });
 
-    it("MAP-490: a route's sign shows the same steps as the floor's own", () => {
-        const change: FloorChange = {
-            ...way,
-            at: [10, 0, 10],
-            arrive: [10, 0, 10],
-            direction: 'up',
-        };
-        const r = render(<FloorChangeTags {...tags} changes={[change]} exits={[]} layer={f1} />);
-        const mark = r.container.querySelector('.map-floor-tag .map-floor-mark');
-        expect(mark?.querySelector('svg')?.innerHTML).toBe(exitMark('up'));
-        expect(mark?.textContent).toBe('');
-        expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    /* the shaft of each arrow, from its tail to its tip: up the screen, and down it */
+    it.each([
+        ['up', 'M6 11V3'],
+        ['down', 'M18 2.5v8'],
+    ] as const)('MAP-490: the steps going %s have the arrow going the same way', (way, shaft) => {
+        expect(exitMark(way)).toContain(shaft);
     });
+
+    it.each([
+        ['up', 'up', 'down'],
+        ['down', 'down', 'up'],
+        ['level', 'level', 'level'],
+        ['drop', 'drop', 'drop'],
+    ] as const)(
+        'MAP-490: a route going %s leaves by the mark for %s and lands at the one for %s',
+        (direction, leaves, lands) => {
+            const change: FloorChange = {
+                ...way,
+                at: [10, 0, 10],
+                arrive: [10, 0, 10],
+                direction,
+            };
+            const markOn = (layer: typeof f1) => {
+                const r = render(
+                    <FloorChangeTags {...tags} changes={[change]} exits={[]} layer={layer} />,
+                );
+                return r.container.querySelector('.map-floor-tag .map-floor-mark');
+            };
+            const leaving = markOn(f1);
+            expect(leaving?.querySelector('svg')?.innerHTML).toBe(exitMark(leaves));
+            expect(leaving?.textContent).toBe('');
+            expect(leaving?.getAttribute('aria-hidden')).toBe('true');
+            const landing = markOn({ ...f1, id: 'f2', name: '2F' });
+            expect(landing?.querySelector('svg')?.innerHTML).toBe(exitMark(lands));
+        },
+    );
 });

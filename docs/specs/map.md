@@ -1045,22 +1045,29 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-490** A floor sign's round mark (MAP-369) shows steps: climbing to the right with an arrow up
   for a way up, going down to the right with an arrow down for a way down. A drop shows an arrow
   down to a line, a level way arrows both ways. It has no words or numbers; the signs with room for
-  words keep their arrow (MAP-352). _(#651: on a phone most signs are marks, and an arrow alone on a
-  map seen from above reads as "go north" or "go south")_
+  words keep their arrow (MAP-352). A route's own signs (MAP-13) have the same marks: where it
+  leaves the floor, the way it goes (a hole is a drop, its words still "Down to"); where it arrives,
+  the way back, and for a drop, which has none, the drop. _(#651: on a phone most signs are marks,
+  and an arrow alone on a map seen from above reads as "go north" or "go south")_
 - **MAP-491** A round mark's tap area is a square of 24 px wherever one fits over its dot, clear of
-  the other signs' tap areas and dots: in the middle if it can be, else off it, away from the
-  neighbour. Of the squares that fit it takes the one least under a group's count (which takes the
-  tap there, MAP-375). Where none of 24 px fits it is the largest that does, grown in turn with the
-  others, down to its own dot. Where two ways lie at one spot and one has its words, their shared
-  dot doesn't stop the mark. A worded sign (22 px high) gets 2 px round it before the marks grow,
-  where its neighbours leave them. _(#651: 12 of 21 marks
-  on Fire Temple's phone map were under 24 px, two of them 8 px)_
+  the other signs' tap areas and dots and of every pin's middle: in the middle if it can be, else
+  off it, away from the neighbour. So a tap on a pin's middle is the pin's, unless the pin lies
+  right under the mark's own 8 px dot. Of the squares that fit it takes the one least under a
+  group's count (which takes the tap there, MAP-375), then the one over least of a pin. Where none
+  of 24 px fits it is the largest that does, grown in turn with the others, down to its own dot.
+  Where two ways lie at one spot and one has its words, their shared dot doesn't stop the mark.
+  Where two marks' dots overlap (under 8 px apart) each keeps only its dot, MAP-369's one
+  exception: the one drawn last takes the tap where they meet, until zooming in parts them. A
+  worded sign (22 px high) gets 2 px round it before the marks grow, where its neighbours leave
+  them. The squares are found anew on every render, so a mark with nothing near it tries one
+  place. _(#651: 12 of 21 marks on Fire Temple's phone map were under 24 px, two of them 8 px)_
 - **MAP-492** No floor sign is out of reach under the floor buttons. Only the buttons take a tap in
-  the top bar's left column, so a sign the map shows beside them is tapped where it is. Zoomed in,
-  the map can be pulled down until its top edge is 12 px clear of the whole top bar, whatever rows
-  that holds; its other edges stay at the screen's, and at the opening zoom the whole map sits where
-  it did. _(#651: on Forest Temple, one zoom step in on an iPad, 7 signs took no tap: the column's
-  empty part lay over them)_
+  the top bar's left column, so a sign the map shows beside them is tapped where it is. Zoomed in to
+  1.2 times or more, the map can be pulled down until its top edge is 12 px clear of the whole top
+  bar, whatever rows that holds. Nearer the opening zoom that room shrinks evenly to nothing, so
+  zooming out never makes the map jump; its other edges stay at the screen's, and at the opening
+  zoom the whole map sits where it did. _(#651: on Forest Temple, one zoom step in on an iPad, 7
+  signs took no tap: the column's empty part lay over them)_
 - **MAP-493** The far end of the way just taken lights (MAP-451) as a round mark too: its edge and a
   ring round it are the theme's accent and its fill the tint. _(#651: a mark's dot is not drawn, so
   on a phone most far ends never lit)_

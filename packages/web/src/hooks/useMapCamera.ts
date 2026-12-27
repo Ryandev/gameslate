@@ -32,10 +32,18 @@ const RESIZE_SETTLE_MS = 120;
 /* Room under the top bar for half a floor sign's tap square, for one at the map's very edge. */
 const BAR_CLEAR_PX = 12;
 
-/* How far down a zoomed map's top edge may be pulled: clear of the top bar. A map shorter than the
- * stage whose edge is clear of it already stays in the middle. */
-const lowestTop = (geom: StageGeometry, zoom: number, middle: number): number =>
-    zoom > PAN_MIN_ZOOM && geom.barH > 0 ? Math.max(middle, geom.barH + BAR_CLEAR_PX) : middle;
+/* The zoom from which the map can be pulled all the way clear of the bar. */
+const BAR_CLEAR_ZOOM = 1.2;
+
+/* How far down a zoomed map's top edge may be pulled: clear of the top bar. The room comes evenly
+ * from the zoom a drag starts at, so a map pulled down doesn't jump back as it is zoomed out. A map
+ * shorter than the stage whose edge is clear of the bar already stays in the middle. */
+function lowestTop(geom: StageGeometry, zoom: number, middle: number): number {
+    if (geom.barH <= 0) return middle;
+    const room = Math.max(0, geom.barH + BAR_CLEAR_PX - middle);
+    const share = (zoom - PAN_MIN_ZOOM) / (BAR_CLEAR_ZOOM - PAN_MIN_ZOOM);
+    return middle + room * Math.max(0, Math.min(1, share));
+}
 
 /** Keeps the zoomed map covering the stage, but for the top bar's room, which its top edge may be
  * pulled clear of (MAP-492); a map smaller than the stage is centred instead. */
