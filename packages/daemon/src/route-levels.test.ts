@@ -235,6 +235,36 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
     });
 });
 
+/* The Origin check is what keeps another site's page in the player's own browser, the PC's
+ * included, from changing anything: every POST route the daemon serves, with every module
+ * present, refuses a foreign Origin, so a route added without it fails here (FIRSTRUN-12). */
+describe('every change route refuses a page from another site', () => {
+    it('a POST with a foreign Origin, from the PC itself, is refused by each route', async () => {
+        const ctx = fullContext();
+        const posts = routesFor(ctx).filter(r => r.method === 'POST');
+        expect(posts.map(r => r.path)).toContain('/api/build-question');
+        const server = http.createServer((req, res) => handleHttp(ctx, req, res));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const address = server.address();
+        const port = typeof address === 'object' && address ? address.port : 0;
+        try {
+            const answered: Record<string, number> = {};
+            for (const route of posts) {
+                const resp = await fetch(
+                    `http://127.0.0.1:${port}${route.path}${route.prefix ? 'x' : ''}`,
+                    { method: 'POST', headers: { origin: 'http://evil.example' }, body: '{}' },
+                );
+                answered[route.path] = resp.status;
+            }
+            expect(
+                Object.fromEntries(Object.entries(answered).filter(([, s]) => s !== 403)),
+            ).toEqual({});
+        } finally {
+            server.close();
+        }
+    });
+});
+
 describe('the gate is the matched route, not its path', () => {
     let server: http.Server;
     let port = 0;

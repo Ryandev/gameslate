@@ -4,6 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { PluginIdSchema } from '@gameslate/sdk';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { Route } from '../http/routes.js';
 
 /*
@@ -115,6 +116,8 @@ export class BuildQuestion {
                 path: '/api/build-question',
                 who: 'paired',
                 handle: (req, res) => {
+                    /* another site's page in the PC's own browser may not write or clear an answer */
+                    if (!fromOwnPage(req)) return send(res, 403, { error: CROSS_ORIGIN });
                     readRequestBody(req, MAX_BODY_CHARS).then(body => {
                         if (body.kind === 'too-large')
                             return send(res, 413, { error: 'too large' });
