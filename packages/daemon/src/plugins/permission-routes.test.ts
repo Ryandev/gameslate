@@ -312,7 +312,7 @@ describe('the Permissions routes', () => {
         });
     });
 
-    it('SETTINGS-281: the old routes write through the same function, so the page sees their change', async () => {
+    it('SETTINGS-281, SETTINGS-293: the old routes write through the same function, so the page sees their change', async () => {
         const { control } = rig();
         const old = (route: string, body: object) => {
             const server = routeServer(control.routes());

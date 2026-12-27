@@ -267,7 +267,7 @@ describe('every way of changing a permission asks the same question first (SETTI
 });
 
 describe('a switch never records an Allow (SETTINGS-258, 259)', () => {
-    it('SETTINGS-259: turning the main switch on forgets a Never and nothing else', () => {
+    it('SETTINGS-259, SETTINGS-294: turning the main switch on forgets a Never and nothing else', () => {
         answered([
             consentEntry('g', 'never'),
             consentEntry('g', 'allow'),

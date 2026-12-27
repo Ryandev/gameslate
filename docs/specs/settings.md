@@ -1307,9 +1307,11 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   sibling marked by its own Remove asks at its own next build. The question is worded for the
   game it is asked for ("Review the files this plugin reads for <title> again"), the title as
   text.
-- SETTINGS-293 The old routes (`feature`, `block-game`, `block-folder`) go one release after the
-  Permissions page ships, and go through the one write function until then.
-- SETTINGS-294 Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by
+- **SETTINGS-293** The old routes (`feature`, `block-game`, `block-folder`) go one release after the
+  Permissions page ships, and go through the one write function until then. (Held for the second
+  half: the old routes' test. The first half is the lead's decision, to be done by a ticket when
+  the page ships.)
+- **SETTINGS-294** Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by
   a test over a game with both.
 - SETTINGS-295 A player who goes back to an older GameSlate (the updater keeps one) is not given a
   permission back that a newer one took away: nothing blocked, removed or switched off since the
