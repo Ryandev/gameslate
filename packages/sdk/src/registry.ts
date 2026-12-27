@@ -317,6 +317,8 @@ export type HintGraph = z.infer<typeof HintGraphSchema>;
 export const LocalManifestSchema = z.object({
     schemaVersion: z.literal(1),
     locations: z.record(z.string(), LocationMetaSchema),
+    /** floors the player's own files give every place (an asset's `sharedLayers` output, MAP-507) */
+    sharedLayers: z.array(SharedLayerSchema).optional(),
 });
 export type LocalManifest = z.infer<typeof LocalManifestSchema>;
 
@@ -386,6 +388,19 @@ export interface LocalMerge {
     conflicts: string[];
 }
 
+/* The registry's shared floors, with the local ones over any of the same id (their `svg` under
+ * the local-assets dir, as a local location's layers are). */
+function mergedSharedLayers(
+    registry: SharedLayer[] | undefined,
+    local: SharedLayer[] | undefined,
+    base: string,
+): SharedLayer[] | undefined {
+    if (!local?.length) return registry;
+    const own = local.map(l => ({ ...l, svg: `${base}/${l.svg.replace(/^\/+/, '')}` }));
+    const ids = new Set(own.map(l => l.id));
+    return [...(registry ?? []).filter(l => !ids.has(l.id)), ...own];
+}
+
 /**
  * Overlays local locations on the registry manifest. For an objective id the registry declares,
  * the registry's rule (`completedByItems` / `completedByFlags`) replaces the local one wherever it
@@ -431,9 +446,14 @@ export function mergeLocalAssets(
         };
     }
     const conflicts = objectiveConflicts(locations);
+    const shared = mergedSharedLayers(manifest.sharedLayers, local.sharedLayers, base);
     return conflicts.length > 0
         ? { manifest, staleObjectives: [], conflicts }
-        : { manifest: { ...manifest, locations }, staleObjectives: [...stale], conflicts };
+        : {
+              manifest: { ...manifest, locations, ...(shared ? { sharedLayers: shared } : {}) },
+              staleObjectives: [...stale],
+              conflicts,
+          };
 }
 
 /** `mergeLocalAssets`'s manifest, for a caller with no one to tell of stale or conflicting maps. */
