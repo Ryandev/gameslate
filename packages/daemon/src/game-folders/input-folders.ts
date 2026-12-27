@@ -123,10 +123,11 @@ function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefi
     try {
         entries = fs.readdirSync(dir, { withFileTypes: true });
     } catch (e) {
-        throw new UnreadablePath(
-            dir,
-            e instanceof Error && 'code' in e ? String(e.code) : String(e),
-        );
+        const code = e instanceof Error && 'code' in e ? String(e.code) : String(e);
+        /* Recovered: a folder that isn't there (or isn't a folder) holds no subfolders; any other
+         * error is a folder that can't be read, said as such (FIRSTRUN-30) */
+        if (code === 'ENOENT' || code === 'ENOTDIR') return [];
+        throw new UnreadablePath(dir, code);
     }
     const subs = entries.filter(e => e.isDirectory() && isReachableFolderName(e.name));
     if (subs.length > MAX_ANY_SUBFOLDERS)

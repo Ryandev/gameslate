@@ -156,6 +156,10 @@ describe('PluginControl', () => {
         });
     });
 
+    it('FIRSTRUN-32: a plugin with no emulated game and no listed Windows program says it reads nothing on Windows', () => {
+        expect(control().list()[0]?.readsOnWindows).toBe(false);
+    });
+
     it('SETTINGS-150: the card is marked not tested only when a newer core is listed that the player can update to', () => {
         const markedFor = (testedWith: string[]) =>
             control({ manifest: { testedWith } }).list()[0]?.untested;

@@ -1,6 +1,7 @@
 import { useContext, useState, type ReactNode } from 'react';
 import type { JobStatus, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { usePcOs } from '../hooks/usePcOs.js';
 import type { PluginPlace } from '../settings/settings-route.js';
 import { authorLine, stateOf } from '../settings/plugin-state.js';
 import { GameMaps, installedOf, shownGames } from './PluginGameMaps.js';
@@ -119,9 +120,14 @@ function Removal(props: {
 function Switches({ plugin, api }: { plugin: PluginView; api: PluginsApi }) {
     const mayChange = useContext(MayChange);
     const { live, assets } = plugin.features;
+    /* FIRSTRUN-32: the PC says the system and, per plugin, whether it reads anything there */
+    const notOnWindows = usePcOs(true)?.pcOs === 'windows' && plugin.readsOnWindows === false;
     return (
         <section className="settings-group">
-            {live.available && (
+            {live.available && notOnWindows && (
+                <p className="plugin-job-note">Not read on Windows yet.</p>
+            )}
+            {live.available && !notOnWindows && (
                 <OptionToggle
                     label="Read the live game (position, items, progress)"
                     checked={live.on}
@@ -131,7 +137,7 @@ function Switches({ plugin, api }: { plugin: PluginView; api: PluginsApi }) {
                 />
             )}
             {assets.available && <AssetsSwitch plugin={plugin} api={api} />}
-            {live.available && !live.on && (
+            {live.available && !notOnWindows && !live.on && (
                 <p className="plugin-job-note">Takes effect the next time the game starts.</p>
             )}
             <GameReading plugin={plugin} api={api} />

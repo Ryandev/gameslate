@@ -75,9 +75,16 @@ describe('NoGameSteps', () => {
         });
 
         it('SHELL-58: a Windows PC whose list holds no game, another system and a PC that does not answer keep the Linux words', async () => {
-            expect((await withOs(answer('windows', false))).first).toBe(linux);
             expect((await withOs(answer('other', true))).first).toBe(linux);
             expect((await withOs(null)).first).toBe(linux);
+        });
+
+        it('FIRSTRUN-31: a Windows PC with no Windows program listed says what works there, not "through GameSlate"', async () => {
+            const { first } = await withOs(answer('windows', false), 'Test Game');
+            expect(first).toBe(
+                'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.',
+            );
+            expect((await withOs(answer('windows', true))).first).toContain('GameSlate supports');
         });
 
         it('SHELL-59: the PC is asked again when the link goes live, not only once', async () => {
