@@ -5,6 +5,8 @@ import type { CatalogueMission } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
 import { render, spokenText } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { stubGuide } from '../testing/guide.js';
 import { MissionList, TimelineList, sectionCount } from './MissionList.js';
 
 const noop = () => undefined;
@@ -736,5 +738,49 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
             />,
         );
         expect(container.querySelector('.sec-kicker')?.textContent).toContain('0/2');
+    });
+});
+
+describe('MISSIONS-51: Clear times has a small picture beside each time', () => {
+    const entries = [
+        {
+            id: 'a',
+            title: 'Dracula',
+            when: '1:02',
+            status: 'done' as const,
+            shows: [{ actor: 'drac' }],
+        },
+        {
+            id: 'b',
+            title: 'Slogra',
+            when: '',
+            status: 'later' as const,
+            shows: [{ actor: 'slog' }],
+        },
+        { id: 'c', title: 'Gaibon', when: '2:10', status: 'done' as const },
+    ];
+    const draw = (guide: Partial<GuideContext> | undefined) =>
+        render(
+            <TimelineList
+                timeline={{ id: 't', title: 'Clear times', entries }}
+                onAsk={noop}
+                guide={guide && stubGuide(guide)}
+            />,
+        ).container;
+    const pictures = (c: HTMLElement) =>
+        [...c.querySelectorAll('.goal-item')].map(
+            e => e.querySelector('.step-pic.is-time img')?.getAttribute('src') ?? null,
+        );
+
+    it('MISSIONS-51: an entry with a time and a `shows` has its picture, one without either has none', () => {
+        const c = draw({
+            showPictures: shows => shows.map(s => `/pic/${Object.values(s)[0]}.png`),
+        });
+        expect(pictures(c)).toEqual(['/pic/drac.png', null, null]);
+    });
+
+    it('MISSIONS-51: with no picture built, or a guide that draws none, the row is as before', () => {
+        expect(pictures(draw({ showPictures: () => [] }))).toEqual([null, null, null]);
+        expect(pictures(draw(undefined))).toEqual([null, null, null]);
     });
 });

@@ -97,8 +97,27 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.44.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.45.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.45.0** (WINGAME-13, #719): the reading-now list (`how`) may say "program's memory", for a PC game
+  GameSlate reads on Windows through the program's own memory, besides "launch wrapper", "emulator's
+  memory" and "through RetroArch's network commands".
+- **0.45.0** (SUPPORT-28, #729): the support list's `map.render` is labelled "Picture of the rooms"
+  (it was "Map drawn", which read as "not yet" for a game with an outline map); READMEs say it after
+  the next `support --write`.
+- **0.45.0** (SUPPORT-26, #729): `gameslate-plugin move-support` no longer refuses a game whose README
+  says `items: partial`: it writes the partial with an empty note and lists it as to be filled in
+  (`MoveSupportResult.toFill`); the `support` check still refuses the record until the note is written.
+- **0.45.0** (SUPPORT-27, #729): the `support` check refuses a file name, a spec id or a working word
+  (`headless`, `fixture`, `vitest`, `harness`) in a feature's `note`, its `seen` or a
+  `notInGameReasons` entry, since players read them on the website, and says which it found.
+- **0.45.0** (SUPPORT-29, #729): the support list's `missions.timeline` is labelled "Timeline or best
+  results", so it fits a game's timeline and a list of best results per level alike.
+- **0.45.0** (MISSIONS-43, MISSIONS-51, #731): a walkthrough step and a timeline entry may carry
+  `shows`, one or two of `{ actor: '<actor id>' }`, `{ item: '<item id>' }` or
+  `{ icon: '<icon id>' }`, the pictures drawn in front of the step's place on Missions' Next card,
+  picture cards and trail, and beside a timeline entry's time (an entry with a time only); a step's
+  item must be in the catalogue. A plugin using it requires the sdk that holds it.
 - **0.44.0** (SUPPORT-01 to SUPPORT-25, #427): a game's support record can be a file,
   `plugin/<game>/support.json`, in place of the YAML at the top of its README. Its
   `features` holds the sdk's 66 ids (`FEATURE_LIST`), each required and each `yes`, `partial`, `no`

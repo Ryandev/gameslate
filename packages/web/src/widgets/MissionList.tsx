@@ -1,4 +1,6 @@
 import { FactLines } from './FactLines.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { TimePic } from './StepPic.js';
 import { AskGuideButton } from './AskGuideButton.js';
 import { MissionSteps, missionProgress } from './MissionSteps.js';
 import { DoneMark, UnknownMark } from './GuideBits.js';
@@ -263,16 +265,15 @@ const TIMELINE_PILL_TEXT: Partial<Record<TimelineEntry['status'], string>> = {
     partial: 'More to get',
 };
 
-/*
- * MISSIONS-22: an entry with facts gives them, then its detail, across the row's whole width under
- * the title and status (MISSIONS-18): beside them the lines wrapped a word at a time on a phone.
- * An entry without facts (an older plugin's) keeps its detail under its time, as before.
- */
-function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
+/* MISSIONS-22: facts, then detail, across the row's width (MISSIONS-18); an entry without facts
+ * keeps its detail under its time. MISSIONS-51: only an entry with a time has a picture. */
+function TimelineEntryRow(props: { e: TimelineEntry; onAsk: AskGuide; guide?: GuideContext }) {
+    const { e, onAsk } = props;
     const hasFacts = Boolean(e.where ?? e.needsText ?? e.reward);
     const detail = e.detail && <span className="sq-fairy-reward">{e.detail}</span>;
     return (
         <div className={`goal-item ${e.status === 'done' ? 'is-done' : ''}`}>
+            {e.when && e.shows && <TimePic pictures={props.guide?.showPictures?.(e.shows) ?? []} />}
             <div className="goal-item-main">
                 <span>{e.title}</span>
                 <span className="sq-fairy-reward">{e.when}</span>
@@ -304,10 +305,12 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
 export function TimelineList({
     timeline,
     onAsk,
+    guide,
     hideDone = false,
 }: {
     timeline: TimelineView;
     onAsk: AskGuide;
+    guide?: GuideContext;
     hideDone?: boolean;
 }) {
     const entries = hideDone ? timeline.entries.filter(e => e.status !== 'done') : timeline.entries;
@@ -320,7 +323,7 @@ export function TimelineList({
             </div>
             <div className="goal-list timeline-list">
                 {entries.map(e => (
-                    <TimelineEntryRow key={e.id} e={e} onAsk={onAsk} />
+                    <TimelineEntryRow key={e.id} e={e} onAsk={onAsk} guide={guide} />
                 ))}
             </div>
         </div>
@@ -330,20 +333,28 @@ export function TimelineList({
 /* a timeline names its tab; without one it is a side quest's (MISSIONS-33) */
 export const isSideTimeline = (t: TimelineView) => (t.group ?? 'side') === 'side';
 
-/** The timelines drawn in one tab, their done entries hidden by that tab's option (MISSIONS-33,
- * MISSIONS-34). */
+/** The timelines of one tab, done entries hidden by its option (MISSIONS-33, MISSIONS-34). */
 export function TabTimelines(props: {
     timelines: readonly TimelineView[];
     tab: 'main' | 'side';
     options: MissionsOptions;
     onAsk: AskGuide;
+    guide?: GuideContext;
 }) {
     const { tab, options } = props;
     const hideDone =
         tab === 'side' ? options.hideCompletedSideQuests : options.hideFinishedChapters;
     return props.timelines
         .filter(t => isSideTimeline(t) === (tab === 'side'))
-        .map(t => <TimelineList key={t.id} timeline={t} onAsk={props.onAsk} hideDone={hideDone} />);
+        .map(t => (
+            <TimelineList
+                key={t.id}
+                timeline={t}
+                onAsk={props.onAsk}
+                guide={props.guide}
+                hideDone={hideDone}
+            />
+        ));
 }
 
 /**

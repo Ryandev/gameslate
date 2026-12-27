@@ -8,73 +8,36 @@
  * tested. No screenshot is taken, so no baseline is touched. Run `yarn build:web` first, then
  * `node tools/ui-check-place-plate.mjs`.
  */
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { builtStylesheet } from './ui-check-built-css.mjs';
-import { drawn } from './ui-check-map-bars-entry.mjs';
+import { WEBKIT_PATH_ENV, launchWebkit } from './demo-webkit.mjs';
+import { plateFailures } from './place-plate.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/* three lines in any font: the page has no web font, and "Dragon Roost Cavern Gohma Boss Room" alone
- * fits two in some machines' own (a laptop's demo failed on it, CI's didn't) */
-const NAME = 'Dragon Roost Cavern Gohma Boss Room, the Upper Gallery beyond the Second Bridge';
-/* sub-pixel rounding is not a sliver of a third line */
-const SLACK = 0.75;
-
-/* runs in the page */
-function measure() {
-    const el = document.querySelector('.map-place-caption');
-    if (!el) return null;
-    return {
-        clip: el.clientHeight,
-        line: parseFloat(window.getComputedStyle(el).lineHeight),
-        textHeight: el.scrollHeight,
-    };
-}
+/* In a remote demo the laptop's WebKit takes one client, the demo's own browsers (REMOTE-12), and
+ * the PC has none: there ui-check-screens.mjs measures WebKit with the demo's. */
+const engines = [
+    ['chromium', () => chromium.launch()],
+    ...(process.env[WEBKIT_PATH_ENV] ? [] : [['webkit', () => launchWebkit(webkit)]]),
+];
 
 async function main() {
-    const sheet = builtStylesheet(
-        path.join(ROOT, 'packages/web/dist/assets'),
-        path.join(ROOT, 'packages/web/src/styles.css'),
-    );
-    const { bars } = await drawn();
-    const markup = bars({ floors: false, bosses: 0, level: false, title: NAME });
     const failures = [];
-    let measured = 0;
-    for (const [engine, type] of [
-        ['chromium', chromium],
-        ['webkit', webkit],
-    ]) {
-        const browser = await type.launch();
+    for (const [engine, launch] of engines) {
+        const browser = await launch();
         try {
-            const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-            await page.setContent(
-                `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style></head><body>${markup}</body></html>`,
-            );
-            const m = await page.evaluate(measure);
-            if (m === null) {
-                failures.push(`${engine}: no place plate was drawn`);
-                continue;
-            }
-            measured++;
-            if (m.clip > 2 * m.line + SLACK)
-                failures.push(
-                    `${engine}: the plate clips at ${m.clip}px, over two lines (${2 * m.line}px)`,
-                );
-            if (m.textHeight <= 2 * m.line + SLACK)
-                failures.push(`${engine}: the long name fits two lines, so nothing was tested`);
+            failures.push(...(await plateFailures(browser, engine)));
         } finally {
             await browser.close();
         }
     }
-    if (measured === 0) failures.push('nothing was measured');
     if (failures.length > 0) {
         console.error(
             `ui-check-place-plate: ${failures.length} failures\n  ${failures.join('\n  ')}`,
         );
         process.exit(1);
     }
-    console.log(`ui-check-place-plate: ${measured} engines, no line cut through (MAP-210)`);
+    console.log(
+        `ui-check-place-plate: ${engines.map(([engine]) => engine).join(' and ')}, no line cut through (MAP-210)`,
+    );
 }
 
 await main();

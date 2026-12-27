@@ -1,6 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { currentOs, osFor, startOs } from './current.js';
-import { OsUnsupportedError, processesOf, type OsProcesses } from './os.js';
+import {
+    OsUnsupportedError,
+    processesOf,
+    type Os,
+    type OsProcesses,
+    type PcGameAccess,
+} from './os.js';
+import type { GameOpener } from './windows/windows-game.js';
+import type { ProgramOpener } from './windows/windows-program.js';
 import { createWindowsOs } from './windows/windows-os.js';
 import type { Kernel32 } from './windows/windows-memory.js';
 
@@ -208,4 +216,20 @@ describe('what an OS cannot do', () => {
             }
         },
     );
+});
+
+describe('the Os contract for reading a PC game (WINGAME-05, 07)', () => {
+    it('WINGAME-05: the contract is the two openers on Windows, and none on Linux', () => {
+        /* the types: the two narrow openers, Windows only */
+        expectTypeOf<PcGameAccess>().toEqualTypeOf<{
+            programs: ProgramOpener;
+            games: GameOpener;
+        }>();
+        expectTypeOf<Os['games']>().toEqualTypeOf<PcGameAccess | undefined>();
+        const windows = createWindowsOs(() => fakeK32([]), 9999);
+        expect(Object.keys(windows.games ?? {}).sort()).toEqual(['games', 'programs']);
+        expect(typeof windows.games?.programs).toBe('function');
+        expect(typeof windows.games?.games).toBe('function');
+        expect(osFor('linux').games).toBeUndefined();
+    });
 });

@@ -20,7 +20,7 @@ Read before you name anything the player may not have met: missions, checklist r
   removes it), give it a `when` instead: unmet leaves it out, and it is no sign of reach
   (MISSIONS-41, #642).
 - **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
-  (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
+  (design rule 11): "Only what I've found", "Where to go next" (the default) or
   "Everything", and every page, the map and the chat draw by it. Found and reached things are
   always drawn. What the pack adds:
   - `revealWhen` on anything whose name alone gives the game away before the player meets it:

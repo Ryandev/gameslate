@@ -29,6 +29,12 @@ export interface PictureTile {
      * gets an opaque one by place instead, never the name (QUEST-89).
      */
     dom: string;
+    /** drawn in place of the picture and its frame (a step's own picture, MISSIONS-45) */
+    art?: ReactNode;
+    /** drawn on the tile's top right corner (a step's tick, MISSIONS-45) */
+    badge?: ReactNode;
+    /** more classes on the tile (the next step's outline) */
+    className?: string;
 }
 
 function Tile({
@@ -47,7 +53,7 @@ function Tile({
     return (
         <div
             data-tile={t.dom}
-            className={`guide-entry actor-entry actor-tile is-${t.mark} ${isOpen ? 'is-open' : ''}`}
+            className={`guide-entry actor-entry actor-tile is-${t.mark} ${isOpen ? 'is-open' : ''} ${t.className ?? ''}`}
         >
             <button
                 type="button"
@@ -57,7 +63,9 @@ function Tile({
                 onClick={e => onTap(t, e.currentTarget)}
             >
                 {t.number !== undefined && <span className="tile-number">{t.number}</span>}
-                {t.unseen ? (
+                {t.art !== undefined ? (
+                    t.art
+                ) : t.unseen ? (
                     <span className="actor-tile-blank is-unseen">
                         <UnseenMark />
                     </span>
@@ -72,6 +80,7 @@ function Tile({
                 ) : (
                     <span className="actor-tile-blank" aria-hidden="true" />
                 )}
+                {t.badge && <span className="actor-tile-badge">{t.badge}</span>}
                 {!t.unseen && (
                     <span className="actor-tile-label">
                         <span className="actor-tile-name" title={t.name}>
@@ -92,6 +101,7 @@ export function PictureGrid<T extends PictureTile>({
     showMark,
     markKind = 'actor',
     details,
+    className = '',
 }: {
     tiles: readonly T[];
     openKey: string | null;
@@ -101,6 +111,8 @@ export function PictureGrid<T extends PictureTile>({
     markKind?: 'actor' | 'item';
     /** what opens under the tapped picture's row, `tip` percent across to point at it */
     details: (tile: T, tip: number) => ReactNode;
+    /** more classes on the grid (the walkthrough's four across) */
+    className?: string;
 }) {
     const grid = useRef<HTMLDivElement>(null);
     const columns = useGridColumns(grid);
@@ -133,7 +145,7 @@ export function PictureGrid<T extends PictureTile>({
     };
 
     return (
-        <div ref={grid} className="actor-grid" onKeyDown={onKeyDown}>
+        <div ref={grid} className={`actor-grid ${className}`} onKeyDown={onKeyDown}>
             {tiles.map((t, i) => (
                 <Fragment key={t.dom}>
                     <Tile

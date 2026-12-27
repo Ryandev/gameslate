@@ -12,6 +12,7 @@ import {
     ReferenceSectionSchema,
     referenceNow,
     WalkthroughChapterSchema,
+    WalkthroughStepSchema,
 } from './guide.js';
 import type { GameState } from './types.js';
 
@@ -616,5 +617,50 @@ describe('checkCatalogue: the guide', () => {
         ],
     ])('refuses %s', (_, extra, problem) => {
         expect(checkCatalogue({ ...base, ...extra })).toEqual([problem]);
+    });
+});
+
+describe('a walkthrough step shows (MISSIONS-43)', () => {
+    const parse = (shows: unknown) =>
+        WalkthroughStepSchema.safeParse({ id: 's', title: 'S', text: 't', shows }).success;
+    const cat = (shows: unknown): unknown => ({
+        items: [{ id: 'slingshot', label: 'Slingshot' }],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+        walkthrough: {
+            chapters: [{ ...chapter('c', step('s')), steps: [{ ...step('s'), shows }] }],
+        },
+    });
+
+    it('MISSIONS-43: takes one or two entries, each an actor, an item or an icon', () => {
+        expect(parse([{ actor: 'dracula' }])).toBe(true);
+        expect(parse([{ actor: 'dracula' }, { item: 'slingshot' }])).toBe(true);
+        expect(parse([{ icon: 'maria' }])).toBe(true);
+        expect(WalkthroughStepSchema.safeParse({ id: 's', title: 'S', text: 't' }).success).toBe(
+            true,
+        );
+    });
+
+    it.each([
+        ['an empty list', []],
+        ['three entries', [{ actor: 'a' }, { actor: 'b' }, { actor: 'c' }]],
+        ['an entry naming two kinds', [{ actor: 'a', icon: 'b' }]],
+        ['an entry naming neither', [{}]],
+        ['a key it does not know', [{ pin: 'a' }]],
+    ])('MISSIONS-43: refuses %s', (_why, shows) => {
+        expect(parse(shows)).toBe(false);
+    });
+
+    it('MISSIONS-43: refuses an item the catalogue does not list, and accepts one it does', () => {
+        expect(checkCatalogue(cat([{ item: 'slingshot' }]))).toEqual([]);
+        expect(checkCatalogue(cat([{ item: 'ghost' }]))).toEqual([
+            'walkthrough c/s.shows: unknown item "ghost"',
+        ]);
     });
 });

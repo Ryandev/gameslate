@@ -134,8 +134,8 @@ and 0.2 ms for 2 MB, none failed in 400.
 ## Security design (`.claude/rules/security-design.md`)
 
 Decoded state reaches any device on the home network, paired or not (PAIRING-16), and the AI when
-Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC game's, for which
-`windows-games.md` has its own table) bytes go to the plugin's sandbox only. What crosses a boundary:
+Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC game's, whose own rules are in
+`windows-games.md` and whose design and review are in #719) bytes go to the plugin's sandbox only. What crosses a boundary:
 
 | What | Controlled by | Goes to, through |
 |---|---|---|

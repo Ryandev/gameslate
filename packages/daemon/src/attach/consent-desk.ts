@@ -8,7 +8,7 @@ import {
     type ConsentState,
 } from './consent-messages.js';
 import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
-import { factsOf, shownText, type Facts } from './consent-facts.js';
+import { factsOf, neverLine, shownText, type Facts } from './consent-facts.js';
 import {
     firstPrompt,
     sameRun,
@@ -175,6 +175,7 @@ export class ConsentDesk {
         const session = this.sessions.get(run.gameId);
         if (!session || session.attach.pid !== run.pid || !sameRun(session.attach.run, run)) return;
         this.sessions.delete(run.gameId);
+        if (session.last === 'refused') this.deps.say(null, this.neverNotice(run.gameId));
         if (session.last === 'read') this.deps.unreadable(run.gameId);
         this.frame = null;
         this.broadcast();
@@ -350,10 +351,7 @@ export class ConsentDesk {
         );
     }
 
-    private neverNotice(gameId: string): string {
-        const found = this.find(gameId);
-        return `Not read: you chose Never for ${shownText(found?.game.title ?? gameId)} with ${shownText(found?.owner.name ?? '')}.`;
-    }
+    private neverNotice = (gameId: string): string => neverLine(this.find(gameId), gameId);
 
     /* ---- answers ---- */
 

@@ -1,6 +1,60 @@
 {
     "plugins": [
         {
+            "id": "blasphemous",
+            "repo": "Ryandev/gameslate-blasphemous",
+            "version": "0.2.0",
+            "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.2.0/blasphemous-0.2.0.zip",
+            "sha256": "9bd39818b2ab0930d2d57fe78e7701fdd4b6a97a8c2d027b9fac155e65d249e1",
+            "manifest": {
+                "id": "blasphemous",
+                "name": "Blasphemous",
+                "version": "0.2.0",
+                "sdkApi": 5,
+                "minSdk": "0.34.0",
+                "credits": [],
+                "games": [
+                    {
+                        "id": "blasphemous",
+                        "title": "Blasphemous",
+                        "inputs": [
+                            {
+                                "label": "Blasphemous install folder",
+                                "folders": [
+                                    "~/.local/share/Steam/steamapps/common/Blasphemous",
+                                    "~/.steam/steam/steamapps/common/Blasphemous"
+                                ],
+                                "files": [
+                                    "Blasphemous_Data/data.unity3d"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "c25a070b81b5c2cfe297457cf768cd9f8ee1862e",
+                                "name": "Blasphemous.x86_64",
+                                "kind": "program",
+                                "gameCodeSha1": [
+                                    "2c38b4d5dad48e3d0ff69502f8f76914508df017"
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.4.2"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "7fcf15dea95368a6c49922d8281bd0334c45e35e360c064c138ae6ad0146f771"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "eb2037d717de0e04036cb5bce70055416be2e34814eefb81c038a2eb81b9cea6"
+                }
+            }
+        },
+        {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
             "version": "0.3.1",

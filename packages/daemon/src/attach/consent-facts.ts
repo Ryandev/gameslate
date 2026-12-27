@@ -27,6 +27,14 @@ type Game = PluginManifest['games'][number];
 /** A manifest's words as a screen shows them: plain, one line, cut (SETTINGS-30). */
 export const shownText = (text: string): string => plainPluginText(text) ?? '';
 
+/** What a screen says for a game the player chose Never for (SETTINGS-108): the game's and the
+ * plugin's words, or the game id when the plugin is not loaded. */
+export const neverLine = (
+    found: { game: { title: string }; owner: { name: string } } | null,
+    gameId: string,
+): string =>
+    `Not read: you chose Never for ${shownText(found?.game.title ?? gameId)} with ${shownText(found?.owner.name ?? '')}.`;
+
 export function matchedBy(game: Game, buildId: string | null): MatchedBy | null {
     const build = game.builds?.find(b => b.id === buildId);
     if (!build) return null;

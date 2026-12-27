@@ -43,7 +43,6 @@ function panel(over: Partial<PanelProps>, level: SpoilerLevel = 'all') {
         gameState: state(),
         manifest: null,
         locationTitle: 'Here',
-        contextLabel: '',
         options: {
             hideCompletedSideQuests: false,
             showPersonalNotes: false,
@@ -282,5 +281,13 @@ describe('Missions while the pack loads (SHELL-30)', () => {
         const none = panel({ packLoading: false });
         expect(none.container.querySelector('.pack-pending')).toBeNull();
         expect(none.container.textContent).toContain('No objectives here yet');
+    });
+});
+
+describe('MISSIONS-49: the line under the title', () => {
+    it('MISSIONS-49: the place and the day are not drawn under the page title', () => {
+        const r = panel({ pack: mainOnly, locationTitle: 'Dracula’s Castle' });
+        expect(r.container.querySelector('.page-kicker')).toBeNull();
+        expect(r.text()).not.toContain('Dracula’s Castle');
     });
 });

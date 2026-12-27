@@ -5,7 +5,6 @@ import type {
     VariantShuffling,
     Walkthrough as WalkthroughData,
     WalkthroughChapter,
-    WalkthroughStep,
 } from '@gameslate/sdk';
 import {
     findNextStep,
@@ -16,70 +15,15 @@ import {
     type WalkthroughReach,
 } from '@gameslate/sdk';
 import { useState } from 'react';
-import type { GuideContext } from '../prompt/guide-context.js';
-import { AskAction, DoneMark, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
-import { splitOnNames } from './key-names.js';
+import { DoneMark } from './GuideBits.js';
+import { NextCard } from './NextCard.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
-import { keptBack, UnseenRow, useSpoilers } from './Spoilers.js';
+import { keptBack, useSpoilers } from './Spoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
-import { guideView, PassedOver } from './WalkthroughPassedOver.js';
-
-interface Shared {
-    state: GameState;
-    ctx: EvaluationContext;
-    guide: GuideContext;
-}
-
-/* grounded: the chat gets the step as the pack wrote it, not its own memory of the game */
-function stepPrompt(chapter: WalkthroughChapter, step: WalkthroughStep): string {
-    return (
-        `I'm on this step of the walkthrough (${chapter.title}): "${step.title}". ` +
-        `The guide says: ${step.text} Help me with just this step from where I am now, ` +
-        `without spoiling what comes after it.`
-    );
-}
-
-function StepDetails({
-    chapter,
-    step,
-    state,
-    ctx,
-    guide,
-}: Shared & { chapter: WalkthroughChapter; step: WalkthroughStep }) {
-    return (
-        <div className="guide-entry-body">
-            <p className="guide-step-text">{step.text}</p>
-            {step.needs && <NeedsLine guide={guide} needs={step.needs} state={state} ctx={ctx} />}
-            <div className="guide-acts">
-                <PinAction
-                    guide={guide}
-                    pinId={step.pinId}
-                    locationId={step.locationId ?? chapter.locationId}
-                />
-                <AskAction guide={guide} prompt={stepPrompt(chapter, step)} />
-            </div>
-        </div>
-    );
-}
-
-function StepRow(props: Shared & { chapter: WalkthroughChapter; step: WalkthroughStep }) {
-    const [open, setOpen] = useState(false);
-    const status = getStepStatus(props.step, props.state, props.ctx);
-    return (
-        <li className={`guide-step is-${status}`}>
-            <button
-                type="button"
-                className="guide-entry-head"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-            >
-                <span className="guide-entry-title">{props.step.title}</span>
-                <StatusMark status={status} kind="step" />
-            </button>
-            {open && <StepDetails {...props} />}
-        </li>
-    );
-}
+import { mayShowArt } from './step-art.js';
+import { StepPic } from './StepPic.js';
+import { guideView, stepView } from './WalkthroughPassedOver.js';
+import { ChapterSteps, type Shared, type StepRowView } from './WalkthroughSteps.js';
 
 /**
  * Every step done, as the save shows it. Stricter than the sdk's chapter status, which leaves out
@@ -114,6 +58,19 @@ function chapterShownStatus(
     return status === 'done' ? 'untracked' : status;
 }
 
+/* MISSIONS-48: a finished chapter's closed row carries its last step's picture, where the level
+ * lets that picture be drawn (SPOILERS-53) */
+function lastStepArt(
+    { chapter, state, ctx, guide }: Shared & { chapter: WalkthroughChapter },
+    level: Parameters<typeof mayShowArt>[0],
+) {
+    const last = chapter.steps[chapter.steps.length - 1];
+    const done = last !== undefined && getStepStatus(last, state, ctx) === 'done';
+    return last && mayShowArt(level, { done, next: false }, false)
+        ? (guide.stepArt?.(last, chapter.locationId) ?? null)
+        : null;
+}
+
 /* MISSIONS-14: an unread step is said under the count ("2/2", then "1 not tracked"), so a bare
  * full count only ever appears as the tick */
 function ChapterCard(
@@ -123,9 +80,11 @@ function ChapterCard(
         /** MISSIONS-38: the next step is in a later chapter, or there is none */
         past: boolean;
         reach: WalkthroughReach;
+        walkthrough: WalkthroughData;
     },
 ) {
     const { chapter, state, ctx, current, past, reach } = props;
+    const nextId = findNextStep(props.walkthrough, state, ctx)?.step.id;
     const { scope } = useSpoilers();
     const [open, setOpen] = useState(current);
     const status = chapterShownStatus(chapter, state, ctx, past);
@@ -134,6 +93,7 @@ function ChapterCard(
     const { count, untracked } = sectionCount(
         steps.map(s => (s === 'untracked' ? 'unknown' : s === 'done' ? 'done' : 'active')),
     );
+    const closedArt = !open && status === 'done' ? lastStepArt(props, scope.level) : null;
     return (
         <section className={`ref-acc guide-chapter is-${status} ${open ? 'is-open' : ''}`}>
             <button
@@ -142,6 +102,7 @@ function ChapterCard(
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
+                {closedArt && <StepPic art={closedArt} variant="mini" />}
                 <span className="ref-acc-title">{chapter.title}</span>
                 {/* MISSIONS-14: a finished chapter gets the tick in place of its count, and its
                     name stays as written: struck through read as dropped, not achieved */}
@@ -159,9 +120,11 @@ function ChapterCard(
                 <span className="ref-acc-chev" aria-hidden="true" />
             </button>
             {open && (
-                <ol className="guide-steps">
-                    {chapter.steps.map(step => {
-                        const view = guideView(
+                <ChapterSteps
+                    {...props}
+                    nextId={nextId}
+                    rows={chapter.steps.flatMap((step): StepRowView[] => {
+                        const view = stepView(
                             scope,
                             {
                                 key: spoilerKey.step(step.id),
@@ -171,68 +134,11 @@ function ChapterCard(
                             },
                             props,
                         );
-                        if (view === 'withheld') return null;
-                        return view === 'masked' ? (
-                            <li key={step.id} className="guide-step">
-                                <UnseenRow revealKey={spoilerKey.step(step.id)} />
-                            </li>
-                        ) : (
-                            <StepRow key={step.id} {...props} step={step} />
-                        );
+                        return view === 'withheld' ? [] : [{ step, view }];
                     })}
-                </ol>
+                />
             )}
         </section>
-    );
-}
-
-/** What to do next: the step's title, its directions behind a Hint tap so a glance spoils little. */
-function NextCard(props: Shared & { walkthrough: WalkthroughData; reach: WalkthroughReach }) {
-    const [shown, setShown] = useState(false);
-    const next = findNextStep(props.walkthrough, props.state, props.ctx);
-    if (!next) {
-        return (
-            <div className="guide-next is-done">
-                <span className="guide-next-kicker">Walkthrough</span>
-                <p className="guide-next-title">Every step the game tracks is done.</p>
-            </div>
-        );
-    }
-    return (
-        <div className="guide-next">
-            {/* the chapter is the open one just below: the box needn't name it */}
-            <span className="guide-next-kicker">Next</span>
-            <p className="guide-next-title">
-                {splitOnNames(next.step.title, props.guide.keyNames).map((run, i) =>
-                    run.isName ? (
-                        <em key={i} className="key-name">
-                            {run.text}
-                        </em>
-                    ) : (
-                        run.text
-                    ),
-                )}
-            </p>
-            <PassedOver {...props} steps={next.passedOver} />
-            {shown ? (
-                <>
-                    {!next.tracked && (
-                        <p className="guide-next-note">
-                            The game doesn’t record this step, so this card stays on it.
-                        </p>
-                    )}
-                    <StepDetails {...props} chapter={next.chapter} step={next.step} />
-                </>
-            ) : (
-                <button
-                    type="button"
-                    className="guide-act guide-hint"
-                    onClick={() => setShown(true)}
-                >
-                    Hint
-                </button>
-            )}
-        </div>
     );
 }
 
@@ -270,11 +176,19 @@ function chapterView(
     seen: Pick<Shared, 'state' | 'ctx'>,
 ) {
     const found = reach.chapter(c.id);
-    return guideView(
+    const view = guideView(
         scope,
-        { key: spoilerKey.chapter(c.id), found, revealWhen: c.revealWhen, title: c.title },
+        {
+            key: spoilerKey.chapter(c.id),
+            found,
+            revealWhen: c.revealWhen,
+            title: c.title,
+            kind: 'find',
+        },
         seen,
     );
+    /* SPOILERS-54: a chapter ahead is counted, never a "?" row that opens */
+    return view === 'masked' ? 'withheld' : view;
 }
 
 /** The walkthrough: the next step, then the chapters from the current one back, crossed off from the save. */
@@ -347,24 +261,16 @@ export function Walkthrough(
                         : 'Still ahead'}
                 </p>
             )}
-            {listedAhead.map(({ chapter, view }) =>
-                view === 'masked' ? (
-                    <UnseenRow
-                        key={chapter.id}
-                        className="ref-acc guide-chapter"
-                        revealKey={spoilerKey.chapter(chapter.id)}
-                    />
-                ) : (
-                    <ChapterCard
-                        key={chapter.id}
-                        {...props}
-                        reach={reach}
-                        chapter={chapter}
-                        current={false}
-                        past={pastNext(chapter)}
-                    />
-                ),
-            )}
+            {listedAhead.map(({ chapter }) => (
+                <ChapterCard
+                    key={chapter.id}
+                    {...props}
+                    reach={reach}
+                    chapter={chapter}
+                    current={false}
+                    past={pastNext(chapter)}
+                />
+            ))}
         </div>
     );
 }
