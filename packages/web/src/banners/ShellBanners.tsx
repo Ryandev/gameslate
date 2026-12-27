@@ -1,5 +1,7 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
+import type { PairingView } from '@gameslate/sdk';
+import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
@@ -20,12 +22,18 @@ export function ShellBanners({
     stream,
     lastPlayed,
     mayChange,
+    pairing,
+    recheck,
 }: {
     m: AppModel;
     stream: StreamStatus;
     lastPlayed: string | null;
     /** whether this page may change plugins (PAIRING-17) */
     mayChange: boolean;
+    /** who this page is to the PC: the Connect card is offered by it (FIRSTRUN-01) */
+    pairing: PairingView | undefined;
+    /** reads who this page is again (a press the PC refused for want of a main device) */
+    recheck?: () => void;
 }) {
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
@@ -41,6 +49,12 @@ export function ShellBanners({
             />
             <StalePageBanner stale={m.live.pageIsStale} />
             <FirstBootBanner />
+            <ConnectBanner
+                pairing={pairing}
+                away={m.live.screensAway}
+                stream={stream}
+                {...(recheck ? { recheck } : {})}
+            />
             <PairingRefusedBanner
                 reason={m.pairingLink.refused}
                 onDismiss={m.pairingLink.dismiss}

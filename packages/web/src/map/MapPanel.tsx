@@ -12,6 +12,9 @@ import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
 import { MapBottomBar, MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
 import type { MapPanelProps } from './map-types.js';
+import { routeBanner } from './route-words.js';
+import { pinNameOnMap } from '../spoilers/pinSpoilers.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
 
 /* Tapping the route banner zooms to at least this on its destination. */
 const BANNER_FOCUS_ZOOM = 2.05;
@@ -32,12 +35,34 @@ function useMapElements(): MapElements {
     };
 }
 
-/** The route banner's text: the AI route's label, else the spotlit pin's, else none. */
-function bannerLabelFor(p: Pick<MapPanelProps, 'activeTrail' | 'spotlight'>): string | null {
+/** The route banner's text: the route's words with its pins named at this screen's level
+ * (SPOILERS-61), else the spotlit pin's, else none. */
+function bannerLabelFor(
+    p: Pick<MapPanelProps, 'activeTrail' | 'spotlight' | 'nextPinId' | 'nextStepTitle'>,
+    nameOf: (pinId: string) => string | undefined,
+): string | null {
     const trail = p.activeTrail?.trail;
-    if (trail && !trail.nudgeOnly) return trail.label;
+    const next =
+        p.nextPinId && p.nextStepTitle ? { pinId: p.nextPinId, title: p.nextStepTitle } : null;
+    if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf, next);
     const target = p.spotlight?.target;
-    return target ? (target.label ?? 'Pinned Location') : null;
+    if (!target) return null;
+    /* SPOILERS-65: a spotlit pin of the map is named as this level names it, whatever label came */
+    const named = target.landmarkId === undefined ? undefined : nameOf(target.landmarkId);
+    return named ?? target.label ?? 'Pinned Location';
+}
+
+/** What this screen's level calls a pin of the map's floors (SPOILERS-60). */
+function usePinNamer(p: MapPanelProps) {
+    const { scope } = useSpoilers();
+    return (pinId: string) =>
+        pinNameOnMap(pinId, p.mapConfig.layers, p.locationId, {
+            scope,
+            state: p.gameState,
+            pinRules: p.pinRules,
+            manualDoneForGame: p.manualDoneForGame,
+            pinCategories: p.pinCategories,
+        });
 }
 
 /* Pan, pinch, tilt and long-press on the stage. */
@@ -115,6 +140,7 @@ export function MapPanel(p: MapPanelProps) {
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
     useMapCellFocus(p, layer, v);
     const pins = useVisiblePins(p, activeLayer, v);
+    const pinName = usePinNamer(p);
     const pop = useMapPopovers({
         ...p,
         view: v.view3d,
@@ -156,7 +182,7 @@ export function MapPanel(p: MapPanelProps) {
                 <MapViewport {...parts} floorTags={floorTags} />
                 <MapBottomBar
                     {...parts}
-                    bannerLabel={bannerLabelFor(p)}
+                    bannerLabel={bannerLabelFor(p, pinName)}
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}
                     navProblem={routing.navProblem}

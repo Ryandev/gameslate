@@ -503,8 +503,11 @@ characters, or one holding a `{ ref }`, fails every view the pack sends, and an 
 pins without a word: let the pack's code pick the pin and send that one with no `when`. A
 person who moves by the clock gets one entry a window, and the entry's words say when. Test every
 state a trade can be in, not the list: which pin shows, and that it is on the map you build
-(`rowPinProblems(catalogueRowPins(catalogue), places)`). Until core #745 lands a route prints its
-pin's real name, so give no pin whose name the default level still holds back.
+(`rowPinProblems(catalogueRowPins(catalogue), places)`, in the test that already builds every map). Where a
+walkthrough step already goes to the thing a row is about, give the row that same pin and test that the two
+agree in every state. The core draws no button on a row a level keeps as a "?", so an unnamed boss is reached
+from his step, not his row; test that a row is named only where its pin is. A pin's id is unique only within
+its place (`ex_1` is in 79 of Ocarina's): name a pin with its `locationId`, and compare both.
 Where a person is listed isn't where they stand at that hour: follow the walk their schedule takes to
 its end (Majora's Mask's Anju meets in the kitchen, fifteen walks on from the desk she is listed at),
 and check the half days the actor is listed for in the same test. Somebody only a later day or age has
@@ -517,6 +520,8 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
   quest that sends the person away. Each is a row of the test table with its moment, and says where the button
   goes or that the entry is missed. A table of runs that go right passed 176 tests while Anju's keepsake,
   Kafei's letter, the Gorman race and the milk run each led nowhere (2026-12-27).
+- **A deadline ends one reward, not always the whole row:** ask of each what can still be had after it, and
+  until when.
 - **Check who a pin is, not only that it exists:** beside each state write the name the quest wants, and
   compare it with the built map's label. A wrong pin copied into pack and table passes every other check.
   Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.

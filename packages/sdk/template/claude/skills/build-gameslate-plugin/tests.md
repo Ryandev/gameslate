@@ -246,3 +246,8 @@ Read before you write the plugin's tests.
   the plain theme was unreadable on Castlevania's (2026-12-26).
 - **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
   one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).
+- **A count in `support.json` or a README is stale the day the work lands.** Say what is so without a number, and
+  hold the row's `state` in the test that counts. "46 of 59 steps marked" was counted before the commit that
+  marked ten more, and work was briefed on gaps that weren't there (2026-12-27).
+- **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
+  file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).

@@ -1365,14 +1365,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.59",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.59/ps1-0.4.59.zip",
-            "sha256": "3846028219e8b3ed9d4e7d2416f9f928551b6eb6cbd27ede605a4e51c45775b2",
+            "version": "0.4.61",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.61/ps1-0.4.61.zip",
+            "sha256": "e4406c903d3a896593d560ff82a479d0bdb5bc37e86789d180dd2eada5e7274d",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.59",
+                "version": "0.4.61",
                 "sdkApi": 5,
                 "minSdk": "0.45.0",
                 "games": [
@@ -1487,7 +1487,7 @@
                         "aliases": [
                             "sotn"
                         ],
-                        "mapsSince": "0.4.58",
+                        "mapsSince": "0.4.61",
                         "inputs": [
                             {
                                 "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -1692,11 +1692,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "43b26a72d4620a5306d40654a958975c1632c070cef0a70567ee635b3f78a34d"
+                    "sha256": "054a84458e531a393d346107aa04cd0b994520d3b22ac1e766f012c6d34b15ba"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "7d4ae164f5931d1234ec4350eac13435caf8b4aed47c26223cbfa2188e2cd9ef"
+                    "sha256": "8a2b2b318325616976e0be56fd4827989512a760d7a37247a5d1a2fc57e8bc2f"
                 }
             }
         },
@@ -1891,20 +1891,20 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.36",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.36/shipofharkinian-0.8.36.zip",
-            "sha256": "c701aaf062bd629745d20001c17b232a6f6682dd4678d64a0691d8b02d59b899",
+            "version": "0.8.37",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.37/shipofharkinian-0.8.37.zip",
+            "sha256": "8282f9b479e17186ade3f3c08d8a805ef86831e1c1a85050d2333570041be42b",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.36",
+                "version": "0.8.37",
                 "sdkApi": 5,
-                "minSdk": "0.45.0",
+                "minSdk": "0.46.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
-                        "mapsSince": "0.8.36",
+                        "mapsSince": "0.8.37",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -1972,7 +1972,7 @@
                     },
                     {
                         "id": "2ship2harkinian",
-                        "mapsSince": "0.8.36",
+                        "mapsSince": "0.8.37",
                         "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
                         "inputs": [
                             {
@@ -2099,7 +2099,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "5550ca61a6189166b3e95ba3aa6f7299685d180a879a6a61a7cda6ea0063ddde"
+                    "sha256": "2c493f6fb75a7bff7ddbd8211fe6fc45f115fa10d812b449eb898eab2571cfa3"
                 },
                 "wasm": [
                     {
@@ -2109,7 +2109,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "7cf7e2bd3dbb1230f490c4b83c2504694f1ffad12fcb77c9779f1581491a643f"
+                    "sha256": "5daf5c06b8284436c8438559c522262becf5b827499061304a9c13bccdad0fc7"
                 }
             }
         },

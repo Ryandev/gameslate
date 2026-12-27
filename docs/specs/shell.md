@@ -255,4 +255,5 @@
   steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is
   one, drawn as text), "Keep this page open: it switches to the game by itself.", and "The Map
   then shows where you are, with the other pages beside it." No link, button or step beyond
-  these; a live game and Settings have none of it. _(#707)_
+  these, except the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart
+  and allow once; a live game and Settings have none of it. _(#707)_

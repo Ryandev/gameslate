@@ -301,6 +301,14 @@ Read before you read the game's actor list, or put enemies or people on a map or
     Sides and timing can't be tested: give a fresh reader the tips and the source, and the licensing
     reviewer the game's own hint lines, as an echo of five words passes `overlap`;
   - when one game's tip is wrong, check the same enemy in its sister game.
+- **A drop table isn't what falls.** Read the kill code beside it: a boss's start can clear the drop flags,
+  one thing can stand in for another until the game is beaten, and luck moves every rate. Say "rarely" from
+  the base rate, never a number (2026-12-27).
+- **A live actor's `notes` key is its picture's key too.** The Map draws `actors/<notes key>`, never the
+  entry's `picture`: with no image under its own key a token turns into a plain dot. File one there, and
+  photograph the Map with no card open (30 kinds of enemy lost theirs, 2026-12-27).
+- **A list entry can name a row the game never spawns.** Look for "unused" in the decomp's row names before
+  taking facts from it: the Enemy List's Corpseweed had 18 HP, the living one 20 (2026-12-27).
 - **Its room, where the map hides rooms (sdk 0.34.0):** a live enemy or person takes `cell`, the same id
   as the layer's `exploredWhen` and its pins' `cell`, so nobody shows in a room not yet entered.
 - **A character's id and its name's text id can be out of step:** follow the text id in its own record.

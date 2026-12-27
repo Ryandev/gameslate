@@ -101,7 +101,7 @@ the app would otherwise draw.
   visited (its pack's `area`, on the pin or a pin rule) is unseen until the area is visited. Areas
   visited are the ones this device has seen the player in (the live state's place and the
   daemon's "entered" events), kept per game; past 2,000 the oldest are forgotten. A pin the
-  player routed to is theirs, and drawn. A drawn pin's links never name a pin the level keeps
+  player routed to keeps its "?" (SPOILERS-60). A drawn pin's links never name a pin the level keeps
   back, and "Route all" never goes through a "?" pin.
 - **SPOILERS-39** A pin whose category is `stillAPlace` (MAP-62) is not something to find, though
   its game tracks it with a `collectedBy`: at level 1 a shut door is drawn when it names nothing
@@ -380,3 +380,65 @@ device and never sent anywhere but as the filter above.
   the chat draw as the middle level drew them. _(#731)_
 - **SPOILERS-58** No page, test, check, README or skill names the middle level by its old name
   ("What's left, not what it is") or says the next step waits for Hint at every level. _(#731)_
+
+## A route's words (#745)
+
+- **SPOILERS-60** One function (`pinNameAtLevel`, `spoilers/pinSpoilers.ts`) says what a pin is
+  called at the level the page is on: its label where the level draws the pin by name, "?" where
+  it draws it as a "?" or not at all. A pin the player routed to is no exception: the route still
+  goes to it, and the pin stays a "?" on the Map, with "Next" alone as its label, until the level
+  or a Reveal names it. (This replaces SPOILERS-12's "a pin the player routed to is theirs, and
+  drawn".) _(#745)_
+- **SPOILERS-61** Every word a route prints on a screen (the Map's route banner, the "Wayfinding
+  to …" and "Waypoint sent to Map: …" toasts) names its pin with that function, at that screen's
+  own level: from the pin's card, Missions, Items, Ref, the chat's waypoint and a nudge alike.
+  _(#745)_
+- **SPOILERS-62** A route or waypoint sent to the other screens carries pin ids and never a pin's
+  name: the trail's label for one pin is the word "Wayfind" and its stop has no label, so a screen
+  at a lower level names the pin as its own level does (SPOILERS-60). A route whose stop that
+  screen keeps back reads "Route" there, whatever label it came with. _(#745)_
+- **SPOILERS-63** The chat's chip for a one-pin route (`<words> on Map`) is said at the level of the
+  screen the player asked on: "Route to <name>" where that level names the pin, the words of
+  SPOILERS-66 and 67 where it holds the pin back. What goes to the other screens stays the pin's id and the word "Wayfind"
+  (SPOILERS-62). _(#745)_
+- **SPOILERS-64** A route to a pin that a screen's map does not have is named by the sender's
+  level, never by the receiver's: the stop carries the pin's label only when the sender's level
+  names the pin, and a screen that lacks the pin reads that label, or "?" when none came. A screen
+  that has the pin always names it by its own level (SPOILERS-60), label or not. A screen that has
+  not loaded its game names no pin ("?"). A pin hidden only by an unexplored cell, drawn in full
+  before when routed to, is now a visible "?" at its true position: the route shows where it is
+  anyway. _(#745)_
+- **SPOILERS-65** A spotlight of a pin is named on the Map by the pin's own level, whatever label
+  came with it, and is sent to the other screens as the pin's id with no label while the sender's
+  level holds the pin back. "Route all" sends pin ids and no labels. A spotlight of an objective
+  keeps the objective's own words. _(#745)_
+- **SPOILERS-66** A route to the pin Next names, where the screen's level holds that pin back, says
+  the step's own title, which every level shows on Next's card: the Map's banner and the "Wayfind"
+  toasts read "Wayfind: <the step's title>". Each screen reads the title from its own Next state;
+  nothing new goes to the other screens. The pin itself stays a "?" with "Next" at its side
+  (SPOILERS-60). Where the level names the pin, its name is said as before. _(#745)_
+- **SPOILERS-67** Any other pin the level holds back is routed to as "Wayfinding" alone (the banner;
+  the toasts "Wayfinding" and "Waypoint sent to Map"): no colon and no "?", since "Wayfind: ?"
+  reads as a fault. _(#745)_
+- **SPOILERS-68** On a phone the longest step title of the three games' walkthroughs wraps in the
+  route banner, and the banner's close button stays on the screen. _(#745)_
+- **SPOILERS-69** The button under an AI reply for a pin the player tapped and the level holds back
+  (the pin asked about, SPOILERS-25) names it "?" as the Map does: it reads "Set waypoint", its
+  waypoint carries "?" and no label, and it still sets the route. _(#745)_
+- **SPOILERS-70** What a screen calls a pin is built from the app's real state by one function of
+  it (`pinNameWhenLoaded`, `pinNameOnMapWhenLoaded`), tested without a fake: with no game loaded
+  nothing is named ("?"). _(#745)_
+- **SPOILERS-71** The chat chip for a one-pin route to a pin the sender's level holds back follows
+  SPOILERS-66 and 67: "Wayfind: <the step's title>" for the pin Next names (the title read from the
+  sender's own walkthrough state), "Wayfinding" alone for any other held pin, never "Wayfind: ?".
+  Where the sender's level names the pin the chip stays "Route to <name>". _(#745)_
+- **SPOILERS-72** The waypoint button under a pin card's AI reply follows the same words: a held
+  pin the player tapped reads "Wayfind: <the step's title>" if it is Next's pin, else "Wayfinding";
+  a pin the level names reads "Wayfind: <name>" as before. _(#745)_
+- **SPOILERS-73** Once the route to a held pin from a reply's button is on, the button reads "View
+  waypoint" (with a map) or "Waypoint set" (without), with no colon and no "?". _(#745)_
+- **SPOILERS-74** A route to Next's own pin where the level holds the pin back reads "Wayfind: <the
+  step's title>" also when Next's step is in another place than the one the player is in or views
+  (Show on map on Next's card): the toasts say it as for a step in the current place, never
+  "Wayfinding" alone. The title is read from the screen's own walkthrough state; nothing new goes
+  on the wire. _(#745)_

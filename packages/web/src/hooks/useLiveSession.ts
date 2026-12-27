@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import {
     CustomMapPinSchema,
@@ -16,7 +16,7 @@ import {
 } from '@gameslate/sdk';
 import { z } from 'zod';
 import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.js';
-import type { ConnStatus, LiveSink } from '../session/liveMessages.js';
+import type { ConnStatus, LiveSink, PcFacts } from '../session/liveMessages.js';
 import {
     appendEvent,
     mergeRecentEvents,
@@ -24,8 +24,8 @@ import {
     pushTrailPoint,
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
-import type { ConsentState } from '../session/consent-messages.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
+import { useLinkStatus } from './useLinkStatus.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
 
@@ -86,6 +86,7 @@ interface SessionSetters {
     setUnsupportedVersion: (version: UnsupportedVersion | null) => void;
     setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
+    setPcFacts: (facts: PcFacts) => void;
     setGameId: (gameId: string) => void;
     setGameState: Dispatch<SetStateAction<GameState | null>>;
     setPlayed: (played: boolean) => void;
@@ -147,6 +148,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         setUnsupportedVersion: s.setUnsupportedVersion,
         setReadingStopped: s.setReadingStopped,
         setConnectedClients: s.setConnectedClients,
+        setPcFacts: s.setPcFacts,
         adoptSession: (gameId, state, said) => {
             refs.positionRef.current = state.position;
             refs.trailRef.current = state.position ? [state.position] : [];
@@ -323,57 +325,6 @@ function useLastPlayedOnStop(stopped: boolean, session: ReturnType<typeof useGam
         setGameId(localStorage.getItem(STORAGE_KEYS.lastGameId));
         setGameState(null);
     }, [stopped, beforePlay, setGameId, setGameState, positionRef, trailRef]);
-}
-
-/** The link's own status: connected or not, how many screens, whether a game runs. */
-function useLinkStatus() {
-    const [connStatus, setConnStatus] = useState<ConnStatus>('connecting');
-    const [connectedClients, setConnectedClients] = useState(1);
-    const [isGameRunning, setIsGameRunning] = useState(false);
-    const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
-    const [unsupportedVersion, setUnsupportedVersion] = useState<UnsupportedVersion | null>(null);
-    const [readingStopped, setReadingStopped] = useState<ReadingStopped | null>(null);
-    const [registrySyncTick, setRegistrySyncTick] = useState(0);
-    const [guidesTick, setGuidesTick] = useState(0);
-    const [pageIsStale, setPageIsStale] = useState(false);
-    const [consent, setConsent] = useState<ConsentState | null>(null);
-    /* one object for the life of the screen: the socket effect depends on it */
-    const setters = useMemo(
-        () => ({
-            setConnStatus,
-            setConnectedClients,
-            setIsGameRunning,
-            setUnsupportedGame,
-            setUnsupportedVersion,
-            setReadingStopped,
-            setRegistrySyncTick,
-            setGuidesTick,
-            setPageIsStale,
-            setConsent,
-        }),
-        [],
-    );
-    return {
-        status: {
-            /* a page that can't read the PC isn't showing a live link, whatever the socket says */
-            connStatus: pageIsStale ? ('offline' as const) : connStatus,
-            connectedClients,
-            isGameRunning,
-            /* SHELL-32, 33: what the PC said last, which a dropped link leaves untold: neither the
-             * plain words nor the developer's line they stand in for are shown then */
-            unsupportedGame: connStatus === 'live' && !pageIsStale ? unsupportedGame : null,
-            unsupportedVersion: connStatus === 'live' && !pageIsStale ? unsupportedVersion : null,
-            /* REPORTS-25: what the PC said last, which a dropped link leaves untold: none then */
-            readingStopped: connStatus === 'live' && !pageIsStale ? readingStopped : null,
-            registrySyncTick,
-            guidesTick,
-            pageIsStale,
-            /* the PC's first-time read prompt as it stands; a dropped link leaves it untold, as
-             * with the stopped line (SETTINGS-107, 115) */
-            consent: connStatus === 'live' && !pageIsStale ? consent : null,
-        },
-        setters,
-    };
 }
 
 /**

@@ -33,7 +33,9 @@ function shell(
     } as unknown as AppModel;
     return {
         openPlugin,
-        r: render(<ShellBanners m={m} stream={stream} lastPlayed={null} mayChange />),
+        r: render(
+            <ShellBanners m={m} stream={stream} lastPlayed={null} mayChange pairing={undefined} />,
+        ),
     };
 }
 

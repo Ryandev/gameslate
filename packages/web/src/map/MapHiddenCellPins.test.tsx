@@ -63,13 +63,17 @@ describe('MAP-99: the Map draws a pin by its cell', () => {
         expect(titles.some(t => t.includes('loose enemy'))).toBe(true);
     });
 
-    it('still draws a pin the player routed to, in a cell not explored', () => {
+    /* SPOILERS-60: the route still goes there, so the pin is drawn, as a "?" with no name */
+    it('still draws a pin the player routed to, in a cell not explored, as a "?"', () => {
+        const without = drawnPins('found', { a: true, b: false });
         const titles = drawnPins(
             'found',
             { a: true, b: false },
             { spotlight: { target: { landmarkId: 'room_b_enemy', label: 'Foe' }, seq: 1 } },
         );
-        expect(titles.some(t => t.includes('room b enemy'))).toBe(true);
+        expect(titles.some(t => t.includes('room b enemy'))).toBe(false);
+        const unnamed = (all: string[]) => all.filter(t => t.endsWith(': ?') || t.startsWith('?'));
+        expect(unnamed(titles).length).toBe(unnamed(without).length + 1);
     });
 
     it('still draws a pin the player ticked by hand, in a cell not explored', () => {

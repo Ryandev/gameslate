@@ -15,13 +15,14 @@ import { useLocationInfo } from './useLocationInfo.js';
 import { usePackData } from './usePackData.js';
 import { spotCard, useNudge } from './useMapAssist.js';
 import { useMapPins } from './useMapPins.js';
+import { useEnemyFocus } from './useEnemyFocus.js';
 import { usePanelNav } from './usePanelNav.js';
 import { useRegistryData } from './useRegistryData.js';
 import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
-import { withNextGoal } from '../map/nextMark.js';
+import { nextNamingAnywhereOfModel, withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -30,6 +31,11 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
+import {
+    pinNameOnMapWhenLoaded,
+    pinNameWhenLoaded,
+    type PinNameBase,
+} from '../spoilers/pinSpoilers.js';
 import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
@@ -92,6 +98,10 @@ function useCore() {
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
     const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
     const { setActivePanel } = nav;
+    const enemies = useEnemyFocus(
+        setActivePanel,
+        actorLoad.notes !== null && pack?.catalogue.actorNotes?.reference !== undefined,
+    );
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
     const registry = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
@@ -145,6 +155,8 @@ function useCore() {
         localNotesFile,
         checkNotes: notesLoad.notes,
         actorNotes: actorLoad.notes,
+        actorNotesProblem: actorLoad.problem,
+        ...enemies,
         collectibleLoad,
         setCollectSheet,
         spoilers,
@@ -225,6 +237,7 @@ function useChatAndNudge({
 
 /** Wayfinding and the pin card. */
 function useMapAssistants({
+    spoilers,
     prefs,
     flashToast,
     live,
@@ -241,11 +254,22 @@ function useMapAssistants({
     complete,
     nudge,
 }: ReturnType<typeof useCore> & ReturnType<typeof useChatAndNudge>) {
+    const nameBase: PinNameBase = {
+        scope: spoilers.scope,
+        pinRules,
+        manualDoneForGame: pins.manualDoneForGame,
+        pinCategories: pack?.catalogue.pinCategories,
+    };
     const way = wayfinding({
         gameState,
         positionRef: live.positionRef,
         locMap,
         customPinsForLocation: pins.customPinsForLocation,
+        /* not loaded: nothing is named (SPOILERS-64, 70) */
+        pinName: pinId => pinNameOnMapWhenLoaded(pinId, locMap, gameState, nameBase),
+        landmarkName: lm => pinNameWhenLoaded(lm, gameState, nameBase),
+        /* Next's step may be in another place than the player's: its title is still its words */
+        next: nextNamingAnywhereOfModel({ pack, gameState, spoilers }),
         send: live.send,
         showSpotlight: live.showSpotlight,
         broadcastTrail: live.broadcastTrail,
@@ -378,6 +402,10 @@ export function useAppModel() {
         locMap: m.locMap,
         pins: m.pins,
         actorNotes: m.actorNotes,
+        actorNotesProblem: m.actorNotesProblem,
+        enemyFocus: m.enemyFocus,
+        showEnemy: m.showEnemy,
+        enemyApplied: m.enemyApplied,
         collectibleLoad: m.collectibleLoad,
         setCollectSheet: m.setCollectSheet,
         chat: m.chat,

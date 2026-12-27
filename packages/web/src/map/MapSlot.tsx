@@ -7,7 +7,7 @@ import { useLeaveViewedAreaOf, useViewedAreaOf } from '../hooks/useViewedArea.js
 import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
-import { nextPinOfModel } from './nextMark.js';
+import { nextNamingOfModel } from './nextMark.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
 import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
@@ -31,6 +31,12 @@ export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown:
      * the states that arrive before it opens (MAP-376) */
     const givesHealth = useGameGaveHealth(m.gameId, m.gameState);
     return shown ? <MapSlot m={m} place={place} givesHealth={givesHealth} /> : null;
+}
+
+/** The pin Next marks on the place shown and its step's title (SPOILERS-66). */
+function nextProps(m: AppModel, viewed: Parameters<typeof nextNamingOfModel>[1]) {
+    const next = nextNamingOfModel(m, viewed);
+    return { nextPinId: next?.pinId ?? null, nextStepTitle: next?.title ?? null };
 }
 
 type SlotProps = { m: AppModel; place: Place; givesHealth?: boolean };
@@ -76,7 +82,7 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             gameState={gameState}
             givesHealth={givesHealth}
             catalogue={pack?.catalogue}
-            nextPinId={nextPinOfModel(m, viewed)}
+            {...nextProps(m, viewed)}
             manualDoneForGame={pins.manualDoneForGame}
             customPinsForLocation={pins.customPinsForLocation}
             onUpsertCustomPin={pins.upsertPin}

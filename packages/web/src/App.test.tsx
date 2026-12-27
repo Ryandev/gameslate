@@ -181,6 +181,8 @@ function modelFor(link: Link): AppModel {
             unsupportedVersion: link.unsupportedVersion ?? null,
             readingStopped: link.readingStopped ?? null,
             consent: link.consent ?? null,
+            screensAway: 0,
+            networkOn: null,
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
@@ -484,6 +486,60 @@ describe('the first load claims from any page (PAIRING-59)', () => {
     });
 });
 
+/* FIRSTRUN-01 through the shell: what the App hands the empty page decides whether the button is there */
+describe('the PC’s own page offers the Connect button (FIRSTRUN-01)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    function stubPc(asker: 'pc' | 'unpaired') {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) => {
+                const body =
+                    url === '/api/pairing'
+                        ? asker === 'pc'
+                            ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
+                            : { asker: 'unpaired', hasMain: true }
+                        : url === '/api/connect-card'
+                          ? { asked: false, problem: null }
+                          : {
+                                lan: false,
+                                fixed: false,
+                                link: null,
+                                pcOs: 'windows',
+                                here: asker === 'pc',
+                                problem: null,
+                            };
+                return Promise.resolve(new Response(JSON.stringify(body)));
+            }),
+        );
+    }
+
+    it('FIRSTRUN-01: with no game the PC’s page shows the button, once the claim is answered', async () => {
+        stubPc('pc');
+        model.current = modelFor(NO_GAME);
+        const r = render(<App />);
+        await act(async () => {});
+        const button = [...r.container.querySelectorAll('.no-game-steps button')].find(
+            b => b.textContent === 'Connect a phone or tablet',
+        );
+        expect(button).toBeDefined();
+        r.unmount();
+    });
+
+    it('FIRSTRUN-06: another device is shown no button', async () => {
+        stubPc('unpaired');
+        model.current = modelFor(NO_GAME);
+        const r = render(<App />);
+        await act(async () => {});
+        expect(r.container.querySelector('.connect-card')).toBeNull();
+        r.unmount();
+    });
+});
+
 /* MAP-101 (#383): Inventory and Ref read the model's `mapsOlderBy` into their notice slot */
 describe('CHAT-13: the app tells every page whether an AI is set up', () => {
     beforeEach(() => vi.useFakeTimers());
@@ -553,4 +609,45 @@ describe('the rebuild notice on Inventory and Ref (MAP-101)', () => {
             r.unmount();
         },
     );
+});
+
+describe("ITEMS-94: the app hands a name's ask to the Ref page (the real wiring)", () => {
+    const NOTES = {
+        bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' } },
+        ghoul: { name: 'Ghoul', hp: 9, seenWhen: { flag: 'ghoul' } },
+    };
+    function refWith(enemyFocus: { key: string; seq: number } | null) {
+        const base = modelFor({ conn: 'live', running: true, panel: 'reference' });
+        const pack = base.pack as unknown as { catalogue: Record<string, unknown> };
+        model.current = {
+            ...base,
+            pack: {
+                ...pack,
+                catalogue: {
+                    ...pack.catalogue,
+                    actorNotes: { file: 'e.json', reference: { id: 'foes', title: 'Foes' } },
+                },
+            },
+            prefs: { ...base.prefs, refOpen: { 'undefined:foes': true } },
+            gameState: state({ flags: { bat: true, ghoul: true } }),
+            actorNotes: NOTES,
+            actorNotesProblem: null,
+            localAssets: { ...base.localAssets, actors: new Set<string>() },
+            enemyFocus,
+            showEnemy: vi.fn(),
+        } as unknown as AppModel;
+        return render(<App />);
+    }
+    const open = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('.actor-entry.is-open .guide-entry-title')].map(
+            e => e.textContent,
+        );
+
+    it('ITEMS-94: the enemy the model says was asked for is open on the Ref page', () => {
+        expect(open(refWith({ key: 'ghoul', seq: 1 }))).toEqual(['Ghoul']);
+    });
+
+    it('ITEMS-94: with no ask, none is open', () => {
+        expect(open(refWith(null))).toEqual([]);
+    });
 });

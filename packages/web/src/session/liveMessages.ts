@@ -34,6 +34,20 @@ const TRAIL_MAX_POINTS = 250;
 const FLOOR_BAND = 2;
 
 /** What server messages may change. The hook backs it with React state and localStorage. */
+/** What each hello and heartbeat says of the PC's other devices (FIRSTRUN-06, 08). */
+export interface PcFacts {
+    screensAway: number | null;
+    networkOn: boolean | null;
+}
+
+const pcFactsOf = (msg: {
+    screensAway?: number | undefined;
+    networkOn?: boolean | undefined;
+}): PcFacts => ({
+    screensAway: msg.screensAway ?? null,
+    networkOn: msg.networkOn ?? null,
+});
+
 export interface LiveSink {
     setConnStatus: (status: ConnStatus) => void;
     bumpRegistrySync: () => void;
@@ -47,6 +61,9 @@ export interface LiveSink {
     /** The game whose plugin failed a read, until it reads again or stops (REPORTS-25). */
     setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
+    /** What the PC says of its other devices: the screens that are not on the PC itself and whether
+     * other devices may connect (FIRSTRUN-06, 08); null from a daemon that doesn't say. */
+    setPcFacts: (facts: PcFacts) => void;
     /** A game's whole state, and whether it is the player's as the PC says (SHELL-28): always for
      * its kept last session; undefined from a source that doesn't say (the demo's engine). */
     adoptSession: (gameId: string, state: GameState, played: boolean | undefined) => void;
@@ -174,6 +191,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     sink.setReadingStopped(msg.readingStopped ?? null);
     if (msg.connectedClients !== undefined)
         sink.setConnectedClients(Math.max(1, msg.connectedClients));
+    sink.setPcFacts(pcFactsOf(msg));
     /* No game running: show where the player left off */
     if (!msg.activeGameId && msg.lastSession) {
         sink.adoptSession(msg.lastSession.gameId, msg.lastSession.state, true);
@@ -293,6 +311,7 @@ export function handleServerMessage(
             if (msg.connectedClients !== undefined) {
                 sink.setConnectedClients(Math.max(1, msg.connectedClients));
             }
+            sink.setPcFacts(pcFactsOf(msg));
             return;
         case 'state:full':
             cursor.sessionId = msg.sessionId;

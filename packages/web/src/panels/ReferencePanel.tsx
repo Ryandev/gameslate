@@ -6,6 +6,7 @@ import { ReferenceSections } from '../widgets/ReferenceSections.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
+import type { EnemyFocus } from '../hooks/useEnemyFocus.js';
 import { ActorSection } from '../widgets/ActorSection.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { PackPending } from '../widgets/PackPending.js';
@@ -26,6 +27,10 @@ interface ReferencePanelProps extends PanelChromeProps {
     actorNotes: ActorNotes | null;
     /** each actor's picture, once built (QUEST-11) */
     actorPictureSrc: ActorPictureSrc;
+    /** the enemy an item's "Dropped by" name asked to open (ITEMS-94) */
+    enemyFocus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it */
+    onEnemyApplied?: () => void;
 }
 
 /** Quick Reference: the pack's catalogue reference sections, as accordions. */
@@ -64,6 +69,8 @@ export function ReferencePanel(props: ReferencePanelProps) {
                         guide={props.guide}
                         actorNotes={props.actorNotes}
                         actorPictureSrc={props.actorPictureSrc}
+                        enemyFocus={props.enemyFocus ?? null}
+                        onEnemyApplied={props.onEnemyApplied}
                     />
                 </div>
             </section>
@@ -89,6 +96,8 @@ export function ReferencePanel(props: ReferencePanelProps) {
                         open={refOpen[`${pack.id}:${actorRef.id}`] ?? false}
                         onToggle={open => props.onToggleSection(`${pack.id}:${actorRef.id}`, open)}
                         pictureSrc={props.actorPictureSrc}
+                        focus={props.enemyFocus ?? null}
+                        onFocusApplied={props.onEnemyApplied}
                     />
                 )}
             </div>
