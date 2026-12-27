@@ -43,8 +43,12 @@ export function useStayAwake(enabledPanels: readonly PanelId[]) {
             /* a refusal leaves held false and the lock's onChange says so */
             if (!lock.holding()) void lock.enable();
         };
-        window.addEventListener('pointerdown', onTap);
-        return () => window.removeEventListener('pointerdown', onTap);
+        /* a touch counts as a user gesture on its release (pointerup, click), not on pointerdown */
+        const taps = ['pointerdown', 'pointerup', 'click'] as const;
+        for (const type of taps) window.addEventListener(type, onTap);
+        return () => {
+            for (const type of taps) window.removeEventListener(type, onTap);
+        };
     }, [stayAwakeOn]);
 
     useEffect(() => () => lockRef.current?.disable(), []);

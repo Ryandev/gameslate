@@ -150,4 +150,17 @@ describe('SETTINGS-364: off stays off', () => {
         expect(h.result.current.stayAwakeOn).toBe(false);
         h.unmount();
     });
+
+    it('SETTINGS-361: a touch counts on its release (pointerup, click), where a browser takes it as a gesture', async () => {
+        request.mockRejectedValueOnce(new Error('NotAllowedError'));
+        localStorage.setItem('gameslate.stayAwake', 'true');
+        const h = renderHook(() => useStayAwake(TWO));
+        await settle();
+        expect(h.result.current.stayAwakeHeld).toBe(false);
+        act(() => {
+            window.dispatchEvent(new Event('pointerup'));
+        });
+        await settle();
+        expect(h.result.current.stayAwakeHeld).toBe(true);
+    });
 });
