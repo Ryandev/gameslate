@@ -24,6 +24,19 @@ export class SourceGate {
         return now.kind === 'problem' ? now.reason : this.answersProblem();
     }
 
+    /** Whether the game may not be read live right now: its main switch or its live switch is off
+     * (or its plugin's old one is held), or any file it depends on can't be used (SETTINGS-296). */
+    liveRefused(gameId: string): boolean {
+        const now = this.blocks.now();
+        if (now.kind === 'problem' || this.answersProblem() !== null) return true;
+        const owner = this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId));
+        return (
+            now.games.has(gameId) ||
+            now.liveOff.has(gameId) ||
+            (owner !== undefined && now.heldLive.has(owner.manifest.id))
+        );
+    }
+
     live(): PinnedSource[] {
         const now = this.blocks.now();
         const on = this.switchedOnBy(now);
@@ -88,10 +101,10 @@ export class SourceGate {
 
 /** What a launch wrapper asks before it opens a game and at each poll (SETTINGS-74, 75, 78). */
 export const wrapperGate = (control: {
-    gameBlocked(gameId: string): boolean;
+    liveRefused(gameId: string): boolean;
     gate(): SourceGate;
 }): ReadingGate => ({
-    refused: id => control.gameBlocked(id),
+    refused: id => control.liveRefused(id),
     titleOf: id => control.gate().titleOf(id),
     problem: () => control.gate().problem(),
 });

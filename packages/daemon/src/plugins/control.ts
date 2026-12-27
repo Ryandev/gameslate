@@ -39,6 +39,7 @@ import { blocksSummary, readingEntries, type ReadingSource } from '../attach/rea
 import type { Route } from '../http/routes.js';
 import { sendNotices } from './notices.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
+import type { ReadingConsents } from '../attach/reading-consents.js';
 import { consentPosts, consentRoutes } from '../attach/consent-posts.js';
 
 /*
@@ -98,6 +99,9 @@ export interface PluginControlOptions {
     blocks: ReadingBlocks;
     /** the first-time read prompt (SETTINGS-107..113); absent: no answer route, nothing asked */
     consent?: ConsentDesk;
+    /** the answers file, for a control with no desk (the launch wrapper's): it reads it itself, so
+     * a damaged file stops it as it stops the daemon (SETTINGS-290, 296) */
+    consents?: Pick<ReadingConsents, 'now'>;
     /** TESTS ONLY: a control with no desk may start builds by itself. The daemon always has a desk;
      * without this a missing one is a refusal, never a yes (SETTINGS-288). */
     buildsWithoutDesk?: boolean;
@@ -174,15 +178,16 @@ export class PluginControl {
         return this.gate().blocked();
     }
 
-    /** Whether a game's state is refused: blocked, or the block file can't be used. */
-    gameBlocked(gameId: string): boolean {
-        return this.opts.blocks.gameRefused(gameId) || this.gate().problem() !== null;
-    }
+    /** Whether the game's status is Blocked now: the one question every builder asks (SETTINGS-296). */
+    gameBlocked = (gameId: string): boolean => perm.gameIsBlocked(this, gameId);
+
+    /** Whether the game may not be read live now: asked by every live reader, the launch wrapper's
+     * gate and the daemon's ingest included (SETTINGS-296). */
+    liveRefused = (gameId: string): boolean => this.gate().liveRefused(gameId);
 
     /** Which sources may read, and the titles the screens name them by (SETTINGS-73, 74). */
     gate(): SourceGate {
-        const answers = () => this.opts.consent?.problem() ?? null;
-        return new SourceGate(this.loaded, this.opts.blocks, answers);
+        return new SourceGate(this.loaded, this.opts.blocks, () => perm.answersProblemOf(this));
     }
 
     list(pc: PcGameFolders = this.opts.gameFolders(), paired = false): PluginView[] {

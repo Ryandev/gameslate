@@ -1331,6 +1331,20 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   move is read as allowed by the older version. Held by the choice recorded under "Going back to an
   older version" below, and its test.
 
+### Round 1 of the review of the daemon half (the lead, 2026-12-27; ids 296 to 309 and 329 to 340)
+
+What the page says is what the daemon does: a question the page answers is asked once, in one
+place, and every reader and builder is given that one answer.
+
+- **SETTINGS-296** Whether a game is Blocked is asked in one place and given to everyone who reads
+  or builds. A live reader (the daemon's ingest of any source, the launch wrapper's gate at its
+  start and at each poll, `bridge:reading`) is refused while the game's main switch is off, its
+  live switch is off, its plugin's old live switch is held off, or any file it depends on can't be
+  used. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
+  the game's status is Blocked, whoever pressed it; a game that Asks first is still built on the
+  player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
+  itself, so a damaged one stops it too (SETTINGS-290).
+
 ### Going back to an older version (SETTINGS-295)
 
 The updater keeps the build before (`update\previous`) and puts a build that didn't start back

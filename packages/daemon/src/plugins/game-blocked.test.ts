@@ -1,0 +1,169 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConsentDesk } from '../attach/consent-desk.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
+import { ReadingConsents } from '../attach/reading-consents.js';
+import { wrapperGate } from '../attach/source-gate.js';
+import { gameFolderRoots } from '../game-folders/game-folders.js';
+import { grantsFor, loaded } from '../testing/plugin-control.js';
+import { PluginControl } from './control.js';
+import { permissionListing } from './permission-host.js';
+
+/* "Is this game's status Blocked right now?" asked in one place and given to every reader and
+ * builder (docs/specs/settings.md, SETTINGS-296): a real control, desk and stores over files in a
+ * temporary home. */
+
+let home: string;
+beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-blocked-'));
+    vi.stubEnv('HOME', home);
+    fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+});
+afterEach(() => {
+    vi.unstubAllEnvs();
+    fs.rmSync(home, { recursive: true, force: true });
+});
+
+const configDir = () => path.join(home, '.config');
+const put = (name: string, text: string) => fs.writeFileSync(path.join(configDir(), name), text);
+const store = (change: { read?: boolean; live?: boolean }, held: object = {}) =>
+    JSON.stringify({
+        version: 1,
+        games: { g: { read: true, live: true, filesAgain: false, ...change } },
+        held,
+    });
+const answer = (which: 'allow' | 'never') =>
+    JSON.stringify({
+        entries: [{ pluginId: 'demo', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: which }],
+    });
+
+/* 'desk': the daemon's control. 'wrapper': what `gameslate run` builds: no desk, the answers file
+ * read by the control itself. */
+function rig(kind: 'desk' | 'wrapper' = 'desk') {
+    fs.mkdirSync(configDir(), { recursive: true });
+    const l = loaded();
+    const blocks = new ReadingBlocks(configDir(), () => {});
+    const consents = new ReadingConsents(configDir(), () => {});
+    const consent = new ConsentDesk({
+        consents,
+        blocks,
+        plugins: () => l.plugins,
+        pc: () => null,
+        exePathOf: () => null,
+        log: () => {},
+        say: () => {},
+        readable: () => {},
+        unreadable: () => {},
+    });
+    const control = new PluginControl({
+        loaded: l,
+        fileGrants: grantsFor(configDir(), l),
+        startAssetJob: () => ({ done: new Promise(() => {}), cancel: () => {} }),
+        downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
+        blocks,
+        consent: kind === 'desk' ? consent : undefined,
+        consents: kind === 'wrapper' ? consents : undefined,
+        reading: () => ({ records: [], activeGame: null }),
+        coreVersion: '2.0.0',
+        entryFile: '/not-run-by-these-tests',
+        localAssetsDir: path.join(home, 'local-assets'),
+        onLiveSources: () => {},
+        onAssetsUpdated: () => {},
+        log: () => {},
+        gameFolders: () => gameFolderRoots(home, () => {}),
+        refreshFolders: () => Promise.resolve(),
+    });
+    return { control };
+}
+
+const OLD_FOLDERS = JSON.stringify({ folders: [], games: [] });
+
+describe('the live reader asks one question (SETTINGS-296)', () => {
+    const refusals: [string, () => void][] = [
+        ['its main switch is off', () => put('permissions.json', store({ read: false }))],
+        ['its live switch is off', () => put('permissions.json', store({ live: false }))],
+        [
+            'its plugin’s old live switch is held off',
+            () => put('permissions.json', store({}, { demo: ['live'] })),
+        ],
+        ['permissions.json is damaged', () => put('permissions.json', '{ nope')],
+        ['reading-blocks.json is damaged', () => put('reading-blocks.json', '{ nope')],
+        ['reading-consents.json is damaged', () => put('reading-consents.json', '{ nope')],
+    ];
+    for (const kind of ['desk', 'wrapper'] as const) {
+        for (const [why, make] of refusals) {
+            it(`SETTINGS-296: ${kind}: refused while ${why}, and not once it is put right`, () => {
+                const { control } = rig(kind);
+                const gate = wrapperGate(control);
+                put('reading-blocks.json', OLD_FOLDERS);
+                expect(gate.refused('g')).toBe(false);
+                expect(control.liveRefused('g')).toBe(false);
+                make();
+                expect(gate.refused('g')).toBe(true);
+                expect(control.liveRefused('g')).toBe(true);
+                for (const name of ['permissions.json', 'reading-consents.json'])
+                    fs.rmSync(path.join(configDir(), name), { force: true });
+                put('reading-blocks.json', OLD_FOLDERS);
+                expect(gate.refused('g')).toBe(false);
+            });
+        }
+    }
+
+    it('SETTINGS-296: a game allowed, live off and every folder off is Blocked on the page and refused to a running wrapper', () => {
+        const { control } = rig();
+        put('reading-consents.json', answer('allow'));
+        put('permissions.json', store({ live: false }));
+        const folders = permissionListing(control).games[0]?.switches.folders ?? [];
+        put(
+            'reading-blocks.json',
+            JSON.stringify({ folders: folders.map(f => f.folder), games: [] }),
+        );
+        expect(permissionListing(control).games[0]?.status).toBe('blocked');
+        expect(wrapperGate(control).refused('g')).toBe(true);
+        expect(control.gameBlocked('g')).toBe(true);
+    });
+});
+
+describe('a build asks the same question (SETTINGS-296)', () => {
+    const folder = '~/Games/g';
+    const start = (control: PluginControl) => control.startJob('g', folder, 'player');
+
+    it('SETTINGS-296: the status is Blocked from a Never, a damaged answers file or a damaged store: no build, whoever pressed it', () => {
+        const cases: [string, () => void, RegExp][] = [
+            ['a Never', () => put('reading-consents.json', answer('never')), /is blocked/],
+            ['a damaged answers file', () => put('reading-consents.json', '{ nope'), /damaged/],
+            ['a damaged permissions.json', () => put('permissions.json', '{ nope'), /damaged/],
+            [
+                'the main switch off',
+                () => put('permissions.json', store({ read: false })),
+                /is blocked/,
+            ],
+        ];
+        for (const [name, make, said] of cases) {
+            fs.rmSync(configDir(), { recursive: true, force: true });
+            const { control } = rig();
+            make();
+            expect(start(control), name).toMatch(said);
+            expect(control.startJob('g', folder, 'launch'), name).not.toBeNull();
+            expect(control.currentJob(), name).toBeNull();
+        }
+    });
+
+    it('SETTINGS-277, 296: a game that Asks first is still built on the player’s own press', () => {
+        const { control } = rig();
+        expect(permissionListing(control).games[0]?.status).toBe('asks-first');
+        expect(start(control)).toBeNull();
+    });
+
+    it('SETTINGS-296: the same for a control with no desk, reading the answers file itself', () => {
+        const { control } = rig('wrapper');
+        put('reading-consents.json', '{ nope');
+        expect(control.gameBlocked('g')).toBe(true);
+        put('reading-consents.json', answer('never'));
+        expect(control.gameBlocked('g')).toBe(true);
+        fs.rmSync(path.join(configDir(), 'reading-consents.json'));
+        expect(control.gameBlocked('g')).toBe(false);
+    });
+});

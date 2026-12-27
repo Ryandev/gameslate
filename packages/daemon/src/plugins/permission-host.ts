@@ -11,6 +11,8 @@ import type { FileGrant, PluginManifest } from '@gameslate/sdk';
 import type { PluginFeature } from './settings.js';
 import type { Route } from '../http/routes.js';
 import { permissionRoutes } from '../attach/permission-routes.js';
+import { answerRows } from '../attach/consent-answers.js';
+import type { ConsentAnswers } from '../attach/consent-messages.js';
 import {
     permissionsListing,
     type OfferedGame,
@@ -43,16 +45,60 @@ function foldersOf(control: PluginControl, gameId: string): readonly string[] {
     }).sources.map(s => s.folder);
 }
 
-function offeredGames(control: PluginControl): OfferedGame[] {
+function offeredGames(control: PluginControl, only?: string): OfferedGame[] {
     return control.manifests().flatMap(({ manifest: m }) =>
-        m.games.map(g => ({
-            pluginId: m.id,
-            pluginName: m.name,
-            gameId: g.id,
-            title: g.title,
-            folders: foldersOf(control, g.id),
-        })),
+        m.games
+            .filter(g => only === undefined || g.id === only)
+            .map(g => ({
+                pluginId: m.id,
+                pluginName: m.name,
+                gameId: g.id,
+                title: g.title,
+                folders: foldersOf(control, g.id),
+            })),
     );
+}
+
+/** What the player's answers say, from the desk, or (a wrapper has none) from the file itself:
+ * every reader asks the same files (SETTINGS-290, 296). */
+export function answersOf(control: PluginControl): ConsentAnswers {
+    const { consent, consents } = control.opts;
+    if (consent) return consent.answers();
+    if (consents)
+        return answerRows(
+            consents.now(),
+            control.manifests().map(p => p.manifest),
+        );
+    return { problem: null, answers: [] };
+}
+
+/** Why the answers file can't be used, or null. */
+export function answersProblemOf(control: PluginControl): string | null {
+    const { consent, consents } = control.opts;
+    if (consent) return consent.problem();
+    if (!consents) return null;
+    const now = consents.now();
+    return now.kind === 'problem' ? now.reason : null;
+}
+
+/** The one question every reader and builder asks (SETTINGS-296): is this game's status Blocked
+ * right now? A game no loaded plugin offers has no status: only its block or a damaged file
+ * refuses it. */
+export function gameIsBlocked(control: PluginControl, gameId: string): boolean {
+    const offered = offeredGames(control, gameId);
+    if (offered.length === 0)
+        return control.opts.blocks.gameRefused(gameId) || answersProblemOf(control) !== null;
+    return statusOf(control, offered)?.status === 'blocked';
+}
+
+function statusOf(control: PluginControl, offered: OfferedGame[]) {
+    const { consent } = control.opts;
+    return permissionsListing({
+        blocks: control.opts.blocks,
+        answers: () => answersOf(control),
+        paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
+        games: () => offered,
+    }).games[0];
 }
 
 /** The files question for one game whose permissions were removed, worded for that game. */
@@ -83,7 +129,7 @@ export function permissionListing(control: PluginControl): PermissionsListing {
     const { blocks, consent } = control.opts;
     return permissionsListing({
         blocks,
-        answers: () => consent?.answers() ?? { problem: null, answers: [] },
+        answers: () => answersOf(control),
         paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
         games: () => offeredGames(control),
     });
@@ -145,6 +191,10 @@ export function startRefusal(
     /* a build nobody pressed Build for waits until the game's status says it may read (SETTINGS-277) */
     if (how === 'launch' && !mayBuildByItself(control, gameId))
         return 'nothing is built by itself until you decide what its plugin may read';
+    /* whoever pressed it: a game whose status is Blocked is not read for a build (SETTINGS-296) */
+    const damaged = blocks.problem() ?? answersProblemOf(control);
+    if (damaged !== null) return damaged;
+    if (gameIsBlocked(control, gameId)) return 'reading that game is blocked';
     if (control.mapsHeld(owner.id)) return 'map building is switched off';
     const paused = pausedProblem(consent, gameId);
     if (paused) return paused;

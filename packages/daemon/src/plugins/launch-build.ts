@@ -82,7 +82,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     const owner = control.ownerOf(gameId);
     const installed = control.loadedPlugins().assets.get(gameId)?.assetCode;
     if (!owner || !installed) return;
-    if (control.mapsHeld(owner.id) || opts.blocks.gameRefused(gameId)) return;
+    if (control.mapsHeld(owner.id) || control.gameBlocked(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
     const said = (why: string) => {
         if (w.said.get(gameId) === why) return;
@@ -96,7 +96,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (files !== null) return said(files);
     await opts.refreshFolders();
     /* blocked while the folders were looked up (MAP-83) */
-    if (opts.blocks.gameRefused(gameId)) return;
+    if (control.gameBlocked(gameId)) return;
     const game = owner.games.find(g => g.id === gameId);
     if (!game) return;
     const folder = buildFolder(control, game, {
