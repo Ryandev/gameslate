@@ -70,6 +70,36 @@ describe('PADREF-92: a box taller than the screen is brought to its heading', ()
     });
 });
 
+describe('PADREF-94: the live region is there before the box, and labels say if theirs is open', () => {
+    it.each([WIDE, 360])('at %i px', width => {
+        const r = render(
+            <PadPanel
+                pad={padOf(MOVES)}
+                entries={MOVES}
+                view={() => 'shown'}
+                needName={() => null}
+                width={width}
+            />,
+        );
+        const regions = () => r.container.querySelectorAll('[aria-live="polite"]');
+        expect(regions()).toHaveLength(1);
+        const region = regions()[0];
+        expect(region?.textContent).toBe('');
+        const label = () => r.container.querySelector('[data-label="Z"]');
+        expect(label()?.getAttribute('aria-expanded')).toBe('false');
+        tap(r.container, '[data-label="Z"]');
+        /* the same element, now with words: that is what is announced */
+        expect(regions()).toHaveLength(1);
+        expect(regions()[0]).toBe(region);
+        expect(region?.textContent).toBe('Z: what it does');
+        expect(r.container.querySelector('.pad-box')?.hasAttribute('aria-live')).toBe(false);
+        expect(label()?.getAttribute('aria-expanded')).toBe('true');
+        tap(r.container, '[data-label="Z"]');
+        expect(region?.textContent).toBe('');
+        expect(label()?.getAttribute('aria-expanded')).toBe('false');
+    });
+});
+
 describe('PADREF-93: a box closed by its rows going away stays shut when they return', () => {
     it('does not open again without a tap', () => {
         const crouch = entry('crouch', [row('Crouch', ['Z'])]);

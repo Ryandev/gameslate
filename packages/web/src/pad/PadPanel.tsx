@@ -12,7 +12,7 @@ import { useRef, useState } from 'react';
 import { useBoxInView } from './useBoxInView.js';
 import { PadDrawing } from './PadDrawing.js';
 import { PadLabelButton, PadRow } from './PadLabelButtons.js';
-import { PadUseBox } from './PadUseBox.js';
+import { PadUseBox, boxLabel } from './PadUseBox.js';
 import { padLabels } from './padLabels.js';
 import { figureWidth, padLayout } from './padLayout.js';
 import { useMeasuredWidth } from './useMeasuredWidth.js';
@@ -115,6 +115,10 @@ function SetView({
                     ))}
                 </div>
             )}
+            {/* always on the page, so a screen reader hears the box open (PADREF-94) */}
+            <div className="visually-hidden" aria-live="polite">
+                {open ? boxLabel(set.pad, open.buttons, byButton) : ''}
+            </div>
         </div>
     );
 }
