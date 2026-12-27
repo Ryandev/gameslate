@@ -405,6 +405,29 @@ describe('Remove permissions (SETTINGS-272 to 276)', () => {
         expect(after.kind === 'ok' && after.filesAgain.size).toBe(0);
     });
 
+    it('SETTINGS-302: agreeing the files of two games is all or nothing, told once, one line', () => {
+        setUp();
+        const { writer, blocks } = rig();
+        writer.remove('g');
+        writer.remove('k');
+        calls = [];
+        const real = blocks.setRecord.bind(blocks);
+        let n = 0;
+        blocks.setRecord = (...args) => (++n === 2 ? 'the disk broke' : real(...args));
+        expect(writer.filesAgreed(['g', 'k'])).toBe('the disk broke');
+        const failed = blocks.now();
+        expect(failed.kind === 'ok' && [...failed.filesAgain].sort()).toEqual(['g', 'k']);
+        expect(sentCalls()).toEqual([]);
+        blocks.setRecord = real;
+        expect(writer.filesAgreed(['g', 'k'])).toBeNull();
+        const done = blocks.now();
+        expect(done.kind === 'ok' && done.filesAgain.size).toBe(0);
+        expect(sentCalls()).toEqual(['changed']);
+        expect(calls.filter(c => c.startsWith('log '))).toEqual([
+            'log [permissions] g, k: files agreed',
+        ]);
+    });
+
     it('SETTINGS-274: pressing it twice, or on a game with nothing to forget, is not an error', () => {
         setUp();
         const { writer } = rig();

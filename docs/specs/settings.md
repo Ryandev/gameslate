@@ -1364,6 +1364,9 @@ place, and every reader and builder is given that one answer.
   ends when the player switches one of its games on (every other game of the plugin stays off) or the
   old route turns the plugin on; after the first, the old page shows a mixed state and refuses to
   turn the plugin on as a whole (SETTINGS-287). The old plugin-wide off also stands as a hold.
+- **SETTINGS-302** Agreeing a plugin's files again goes through the same commit as every other
+  change: the games it covers are all written or none (a failure puts back what was written), the
+  readers are told once, and the journal holds one line naming the games.
 - **SETTINGS-301** Only the daemon moves the old plugin-wide switches to each game and writes the
   store at start: the launch wrapper's control and a command's (`extract-assets`) read the store
   and write none of it, so two processes never write it at once.

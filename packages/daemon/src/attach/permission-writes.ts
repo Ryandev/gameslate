@@ -416,13 +416,24 @@ export class PermissionWriter {
     filesAgreed(gameIds: readonly string[]): string | null {
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
-        for (const id of gameIds) {
-            if (!now.filesAgain.has(id)) continue;
-            const problem = this.host.blocks.setRecord(id, r => ({ ...r, filesAgain: false }));
-            if (problem !== null) return problem;
-            this.host.log(`[permissions] ${id}: files agreed`);
-        }
-        return null;
+        const due = gameIds.filter(id => now.filesAgain.has(id));
+        if (due.length === 0) return null;
+        /* through the shared commit: all of the games or none, one journal line, the readers told
+         * (SETTINGS-302) */
+        return this.commit(
+            `${due.join(', ')}: files agreed`,
+            () => {
+                for (const id of due) {
+                    const problem = this.host.blocks.setRecord(id, r => ({
+                        ...r,
+                        filesAgain: false,
+                    }));
+                    if (problem !== null) return problem;
+                }
+                return null;
+            },
+            ok => due.every(id => !ok.filesAgain.has(id)),
+        );
     }
 
     /**
