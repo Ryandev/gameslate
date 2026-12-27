@@ -157,7 +157,7 @@ export interface MapPanelProps {
         hereName: string;
         onFollow: () => void;
         layerId?: string;
-        /** the place an exit was tapped in: its exit back lights (MAP-513) */
+        /** the place an exit was tapped in: its exit back lights (MAP-519) */
         cameFrom?: CameFrom;
     };
     /** MAP-311: `now` is kept as whether Follow is on (while the player's own place shows); `resume`, when set on arrival, turns it on once */

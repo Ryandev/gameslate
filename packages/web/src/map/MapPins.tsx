@@ -3,6 +3,7 @@ import type { CustomMapPin, MapLandmark, PinDoneWord, PlacedActor } from '@games
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
+import { useHoldForCard } from './pinHold.js';
 import { barFill } from './enemyHealth.js';
 import { EnemyBar } from './EnemyBar.js';
 import { doneStatusWord } from './pinDone.js';
@@ -129,8 +130,10 @@ export function MapPinButton(props: {
     next?: NextPin;
     /** the pin stands for the place the player is in (MAP-504): "you are here" */
     here?: boolean;
-    /** the exit back to the place just left, lit for a moment (MAP-513) */
+    /** the exit back to the place just left, lit for a moment (MAP-519) */
     lit?: boolean;
+    /** where a tap goes elsewhere (an exit that opens its map): what a long press opens */
+    onCard?: (() => void) | undefined;
     done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
@@ -146,9 +149,11 @@ export function MapPinButton(props: {
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
     const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
+    const hold = useHoldForCard(props.onCard);
     return (
         <button
             type="button"
+            {...hold?.handlers}
             data-fought-by={fought.by}
             className={pinButtonClasses(props, !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
@@ -162,7 +167,9 @@ export function MapPinButton(props: {
                     ? `${props.next ? nextLabel(props.label, props.next) : props.label}, you are here`
                     : undefined
             }
-            onClick={e => openNearestPin(e, () => props.onOpen(lm))}
+            onClick={e => {
+                if (!hold?.tookHold()) openNearestPin(e, () => props.onOpen(lm));
+            }}
         >
             {tokenUrl ? (
                 <span className={`landmark-token ${ring}`}>

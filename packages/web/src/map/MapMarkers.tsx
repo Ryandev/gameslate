@@ -105,6 +105,7 @@ function LandmarkPin(props: {
     next: NextPin | undefined;
     here?: boolean;
     lit?: boolean;
+    onCard?: (() => void) | undefined;
     done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a boss pin whose boss is live (MAP-366) */
@@ -137,6 +138,7 @@ function LandmarkPin(props: {
             next={props.next}
             here={props.here}
             lit={props.lit}
+            onCard={props.onCard}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
             stillAPlace={isStillAPlace(props.categories, lm)}
@@ -289,8 +291,10 @@ function NotePins(props: {
 export interface PlaceMarks {
     next: (lm: MapLandmark) => boolean;
     here: (lm: MapLandmark) => boolean;
-    /** the exit back to the place just left, for a moment (MAP-513) */
+    /** the exit back to the place just left, for a moment (MAP-519) */
     lit?: (lm: MapLandmark) => boolean;
+    /** a pin whose tap goes elsewhere (MAP-518): what a long press or right click opens */
+    card?: (lm: MapLandmark) => (() => void) | undefined;
     /** whether the level lets this place be marked or opened (`placeReached`) */
     reached: (placeId: string) => boolean;
     /** whether "Open map" is offered for this place (`placeOpenable`) */
@@ -340,6 +344,7 @@ function LandmarkPins(
             next={nextOf(lm)}
             here={props.placeMarks?.here(lm)}
             lit={props.placeMarks?.lit?.(lm)}
+            onCard={props.placeMarks?.card?.(lm)}
             done={props.doneState(lm)}
             onOpen={props.onOpen}
             fought={props.fought.get(lm.id)}

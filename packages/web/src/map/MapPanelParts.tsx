@@ -21,7 +21,7 @@ import { MapOverlay, RouteWaypoints } from './MapLayers.js';
 import { MapBaseFloors } from './MapBaseFloors.js';
 import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
-import { localPinArt, MapMarkers, type PinGrouping } from './MapMarkers.js';
+import { localPinArt, MapMarkers, type PinGrouping, type PlaceMarks } from './MapMarkers.js';
 import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangeMapLabels } from './map-labels.js';
@@ -273,7 +273,7 @@ export function MapPopoverLayer({
     );
 }
 
-/** What a tap on a pin does: an exit that passes goes to the map it leads to (MAP-512), a "?" pin
+/** What a tap on a pin does: an exit that passes goes to the map it leads to (MAP-518), a "?" pin
  * opens its own card (MAP-34), any other the spot card. */
 function pinOpener(
     p: MapPanelProps,
@@ -284,13 +284,31 @@ function pinOpener(
         /* a "?" pin keeps its place (MAP-510) but not its name: its tap is its card */
         const to = note || pins.unseen.ids.has(lm.id) ? undefined : exitTapped(p, pins, lm);
         if (to !== undefined) {
-            p.openPlace?.open(to, { placeId: p.locationId, world: lm.world });
+            p.openPlace?.open(to, { placeId: p.locationId });
             return;
         }
         if (!pins.unseen.ids.has(lm.id)) return pop.openSpotCardForLandmark(lm, note);
         /* MAP-34: a "?" pin's card is a popover too */
         if (p.optionsOpen) p.onToggleOptions();
         pins.unseen.setOpen(lm.id);
+    };
+}
+
+/** What the pins that open places mark, with the exits lit and the cards a long press opens. */
+function placeMarksOf(
+    p: MapPanelProps,
+    pins: ReturnType<typeof useVisiblePins>,
+    pop: MapPopovers,
+    litExit: readonly string[],
+): PlaceMarks {
+    return {
+        ...pins.placeMarks,
+        lit: lm => litExit.includes(lm.id),
+        /* an exit whose tap opens its map: its card by a long press or a right click (MAP-518) */
+        card: lm =>
+            pins.unseen.ids.has(lm.id) || exitTapped(p, pins, lm) === undefined
+                ? undefined
+                : () => pop.openSpotCardForLandmark(lm),
     };
 }
 
@@ -358,7 +376,7 @@ export function MapViewport({
                 unseen={pins.unseen.ids}
                 nextActorId={pins.nextActorId}
                 nextGoal={pins.nextGoal}
-                placeMarks={{ ...pins.placeMarks, lit: lm => lm.id === litExit }}
+                placeMarks={placeMarksOf(p, pins, pop, litExit)}
                 nextPinId={
                     p.mapOptions.showNextMark === false ? undefined : (p.nextPinId ?? undefined)
                 }

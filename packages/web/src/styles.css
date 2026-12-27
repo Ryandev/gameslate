@@ -2193,7 +2193,7 @@ select {
     outline-offset: 2px;
 }
 
-/* the exit back to the place just left is gold for a moment (MAP-513), as a floor sign's far end is */
+/* the exit back to the place just left is gold for a moment (MAP-519), as a floor sign's far end is */
 .map-landmark.is-lit-exit :is(.landmark-token, .landmark-dot, .glyph-token) {
     box-shadow:
         0 0 0 2px var(--surface),

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Offline check of a Whole map of many places (docs/specs/map.md, MAP-499 to MAP-502, MAP-504, MAP-513), at
+ * Offline check of a Whole map of many places (docs/specs/map.md, MAP-499 to MAP-502, MAP-504, MAP-519), at
  * a phone (390 px) and iPad landscape (1180 x 820), in the real built CSS. A made-up world picture
  * is wider than the places' own maps (a floor's own `viewBox`); its pins open places, one of them
  * standing for a place with no pin of its own. The page draws the app's own MapMarkers with the
@@ -171,7 +171,7 @@ function judge(label, scene, m, fail) {
         JSON.stringify(here) === JSON.stringify(['Sacred Meadow']),
         `${label}: "you are here" on ${JSON.stringify(here)}, not the pin of the player's place`,
     );
-    /* MAP-513: the exit back is gold (a ring in the accent colour), and no other pin is */
+    /* MAP-519: the exit back is gold (a ring in the accent colour), and no other pin is */
     const lit = m.pins.filter(p => p.lit).map(p => p.name);
     fail(
         JSON.stringify(lit) === JSON.stringify(['Back exit']),

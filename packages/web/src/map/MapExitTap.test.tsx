@@ -11,14 +11,14 @@ import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
-/* MAP-512, MAP-513, MAP-514 (#794, #801): tapping an exit opens the map it leads to, as a floor
+/* MAP-518, MAP-519, MAP-520 (#794, #801): tapping an exit opens the map it leads to, as a floor
  * sign goes to its floor, and the exit there that leads back lights for a moment. */
 
 const here = state({ position: null, locationId: 'meadow', flags: { seen: false } });
 const exit = (id: string, over: Partial<MapLandmark> = {}) =>
     pin(id, { kind: 'exit', label: id, world: [30, 0, 30], ...over } as never);
 
-describe('MAP-512: tapping an exit opens the map it leads to', () => {
+describe('MAP-518: tapping an exit opens the map it leads to', () => {
     beforeEach(() => {
         vi.stubGlobal(
             'fetch',
@@ -78,7 +78,7 @@ describe('MAP-512: tapping an exit opens the map it leads to', () => {
 
     it('goes straight to the place named by opensPlace, from where the exit stood, with no card', () => {
         const r = tap([exit('door', { opensPlace: 'cave' })]);
-        expect(r.opened).toEqual([['cave', { placeId: 'meadow', world: [30, 0, 30] }]]);
+        expect(r.opened).toEqual([['cave', { placeId: 'meadow' }]]);
         expect(r.card).toBe(false);
     });
 
@@ -134,6 +134,82 @@ describe('MAP-512: tapping an exit opens the map it leads to', () => {
         expect(r.opened).toEqual([]);
     });
 
+    const touch = (type: string) =>
+        Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+            touches: [],
+            changedTouches: [],
+        });
+
+    /* an exit that opens the cave, drawn: the pin's button, and what the Map opened */
+    function mounted() {
+        const opened: string[] = [];
+        const r = render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        locationId: 'meadow',
+                        gameState: here,
+                        mapConfig: oneLayerMap([exit('door', { opensPlace: 'cave' })]),
+                        getSpotHint: lm =>
+                            lm ? { title: lm.label, tier1: '', landmark: lm } : null,
+                        openPlace: { hasMap: () => true, open: id => opened.push(id) },
+                    })}
+                />,
+                scopeAt('all', { state: here, here: 'meadow' }),
+            ),
+        );
+        const pin = () => r.container.querySelector<HTMLElement>('button.map-landmark');
+        return { r, opened, pin };
+    }
+
+    it('opens the card of an exit that opens a place on a right click, and not its map', () => {
+        const { r, opened, pin } = mounted();
+        act(() => {
+            pin()?.dispatchEvent(
+                new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+            );
+        });
+        expect(opened).toEqual([]);
+        expect(r.text()).toContain('Open map');
+    });
+
+    it('opens the card of such an exit on a long press, and the tap after it does nothing', () => {
+        vi.useFakeTimers();
+        try {
+            const { r, opened, pin } = mounted();
+            act(() => {
+                pin()?.dispatchEvent(touch('touchstart'));
+            });
+            act(() => {
+                vi.advanceTimersByTime(500);
+            });
+            expect(r.text()).toContain('Open map');
+            act(() => pin()?.click());
+            expect(opened).toEqual([]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('a short touch is a tap: the map opens, no card', () => {
+        vi.useFakeTimers();
+        try {
+            const { r, opened, pin } = mounted();
+            act(() => {
+                pin()?.dispatchEvent(touch('touchstart'));
+                pin()?.dispatchEvent(touch('touchend'));
+            });
+            act(() => {
+                vi.advanceTimersByTime(500);
+            });
+            act(() => pin()?.click());
+            expect(opened).toEqual(['cave']);
+            expect(r.text()).not.toContain('Open map');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('leaves a pin that is not an exit to its card, with the Open map button', () => {
         const r = tap([pin('door', { opensPlace: 'cave', kind: 'entry' } as never)]);
         expect(r.opened).toEqual([]);
@@ -141,7 +217,7 @@ describe('MAP-512: tapping an exit opens the map it leads to', () => {
     });
 });
 
-describe('MAP-513: the exit back lights for a moment', () => {
+describe('MAP-519: the exit back lights for a moment', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.stubGlobal(
@@ -154,7 +230,7 @@ describe('MAP-513: the exit back lights for a moment', () => {
         vi.unstubAllGlobals();
     });
 
-    const CAME_FROM = { placeId: 'meadow', world: [10, 0, 10] } as const;
+    const CAME_FROM = { placeId: 'meadow' };
     const ui = (pins: MapLandmark[], cameFrom = CAME_FROM) =>
         underSpoilers(
             <MapPanel
@@ -182,26 +258,25 @@ describe('MAP-513: the exit back lights for a moment', () => {
         return { marked, r, again: (next: MapLandmark[]) => r.rerender(ui(next)) };
     };
 
-    it('is the nearest of several that lead to the place just left, and only that one', () => {
+    it('is every exit that leads to the place just left, wherever it stands: origins differ', () => {
         const { marked } = lit([
             exit('far_back', { opensPlace: 'meadow', world: [90, 0, 90] }),
             exit('near_back', { area: 'meadow', world: [12, 0, 12] }),
             exit('elsewhere', { opensPlace: 'sea', world: [10, 0, 10] }),
         ]);
-        expect(marked().join()).toContain('near_back');
-        expect(marked()).toHaveLength(1);
+        expect(marked().sort()).toEqual(['far_back', 'near_back']);
     });
 
-    it('lights the nearest one that is drawn, not a nearer one the level holds back', () => {
+    it('lights the ones that are drawn, not one the level holds back', () => {
         const { marked } = lit([
-            exit('hidden_near', {
+            exit('hidden_back', {
                 opensPlace: 'meadow',
                 world: [11, 0, 11],
                 revealWhen: { flag: 'seen' },
             }),
-            exit('drawn_far', { opensPlace: 'meadow', world: [90, 0, 90] }),
+            exit('drawn_back', { opensPlace: 'meadow', world: [90, 0, 90] }),
         ]);
-        expect(marked().join()).toContain('drawn_far');
+        expect(marked()).toEqual(['drawn_back']);
     });
 
     it('lights a back exit that is first drawn after the tap, once', () => {
@@ -228,7 +303,7 @@ describe('MAP-513: the exit back lights for a moment', () => {
     });
 });
 
-describe('MAP-514: the way back to following is the one a place opened from Missions has', () => {
+describe('MAP-520: the way back to following is the one a place opened from Missions has', () => {
     it('keeps the follow the first place was opened with when an exit opens another', () => {
         const seen: unknown[] = [];
         const deps = {
@@ -237,7 +312,7 @@ describe('MAP-514: the way back to following is the one a place opened from Miss
             showSpotlight: () => undefined,
             followNow: { current: false },
         };
-        openPlaceMap({ ...deps, wasFollowing: true }, 'cave', { placeId: 'a', world: [0, 0, 0] });
+        openPlaceMap({ ...deps, wasFollowing: true }, 'cave', { placeId: 'a' });
         expect(seen[0]).toMatchObject({ locationId: 'cave', wasFollowing: true });
         openPlaceMap(deps, 'cave');
         expect(seen[1]).toMatchObject({ wasFollowing: false });
@@ -254,7 +329,7 @@ describe('MAP-514: the way back to following is the one a place opened from Miss
         } as never;
         return { open: openPlaceOf(m).open, setViewedArea };
     }
-    const from = { placeId: 'meadow', world: [1, 0, 1] } as const;
+    const from = { placeId: 'meadow' };
 
     it('openPlaceOf: the place shown already keeps the follow it was opened with, and the exit it came by', () => {
         const w = wired({ gameId: 'g', locationId: 'other', wasFollowing: true });

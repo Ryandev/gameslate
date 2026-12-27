@@ -1,14 +1,13 @@
 import { effectiveLandmarkKind, type MapLandmark } from '@gameslate/sdk';
 
 /*
- * Tapping an exit opens the map it leads to (MAP-512), and the exit there that leads back lights
- * for a moment (MAP-513). An exit names its place in `opensPlace`, or with none in its `area`.
+ * Tapping an exit opens the map it leads to (MAP-518), and the exit there that leads back lights
+ * for a moment (MAP-519). An exit names its place in `opensPlace`, or with none in its `area`.
  */
 
-/** Where the player came from: the place just left, and where the tapped exit stood in it. */
+/** Where the player came from: the place just left. */
 export interface CameFrom {
     placeId: string;
-    world: readonly [number, number, number];
 }
 
 /** The place an exit leads to, or undefined for a pin that is not an exit or names none. */
@@ -55,16 +54,7 @@ export function exitTapped(
     });
 }
 
-const distance = (a: readonly number[], b: readonly number[]) =>
-    Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0), (a[2] ?? 0) - (b[2] ?? 0));
-
-/** The exit among these pins (the ones drawn) that leads back to the place just left: the nearest to where the
- * tapped exit stood when several, none when none. */
-export function backExitOf(pins: readonly MapLandmark[], from: CameFrom): MapLandmark | undefined {
-    let best: MapLandmark | undefined;
-    for (const lm of pins) {
-        if (exitPlaceOf(lm) !== from.placeId) continue;
-        if (!best || distance(lm.world, from.world) < distance(best.world, from.world)) best = lm;
-    }
-    return best;
-}
+/** The exits among these pins (the ones drawn) that lead back to the place just left: every one,
+ * for the places of a game have each their own origin, so which is nearest means nothing. */
+export const backExitsOf = (pins: readonly MapLandmark[], from: CameFrom): MapLandmark[] =>
+    pins.filter(lm => exitPlaceOf(lm) === from.placeId);

@@ -25,7 +25,7 @@ export interface ViewedArea {
     wasFollowing: boolean;
     /** the floor that holds the pin, which the map opens on */
     layerId?: string;
-    /** opened by tapping an exit: the place left, whose exit back lights (MAP-513) */
+    /** opened by tapping an exit: the place left, whose exit back lights (MAP-519) */
     cameFrom?: CameFrom;
 }
 
