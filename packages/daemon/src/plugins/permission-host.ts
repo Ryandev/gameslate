@@ -106,6 +106,7 @@ function viewDepsOf(control: PluginControl, offered: OfferedGame[]): PermissionV
         games: () => offered,
         coversAllBuilds: (pluginId, gameId) => allowCoversAll(control, pluginId, gameId),
         resolveFolder: resolverOf(control),
+        foldersProblem: () => control.opts.gameFolders().running?.problem() ?? null,
     };
 }
 

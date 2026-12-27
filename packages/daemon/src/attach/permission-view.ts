@@ -34,6 +34,9 @@ export interface PermissionViewDeps {
     coversAllBuilds: (pluginId: string, gameId: string) => boolean;
     /** a folder's real path: one folder under two names is one switch, as a build sees it */
     resolveFolder: FolderResolver;
+    /** why the record of agreed folders can't be used, or null: every write is refused then, so no
+     * switch may be shown as usable (SETTINGS-300) */
+    foldersProblem: () => string | null;
 }
 
 export interface GamePermissionView extends PermissionView {
@@ -57,7 +60,8 @@ function answerKindOf(answers: ConsentAnswers, pluginId: string, gameId: string)
 export function permissionsListing(deps: PermissionViewDeps): PermissionsListing {
     const blocks = deps.blocks.now();
     const answers = deps.answers();
-    const damaged = blocks.kind === 'problem' ? blocks.reason : answers.problem;
+    const damaged =
+        (blocks.kind === 'problem' ? blocks.reason : answers.problem) ?? deps.foldersProblem();
     const offered = deps.games();
     const games = offered.map((g): GamePermissionView => {
         const input: PermissionInputs = {

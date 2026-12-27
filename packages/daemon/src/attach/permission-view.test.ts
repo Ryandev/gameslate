@@ -24,6 +24,7 @@ const listing = (
     games: OfferedGame[],
     blocks: BlocksNow = okBlocks,
     resolve: (folder: string) => string = f => f,
+    foldersProblem: string | null = null,
 ) =>
     permissionsListing({
         blocks: { now: () => blocks },
@@ -32,7 +33,25 @@ const listing = (
         coversAllBuilds: () => true,
         games: () => games,
         resolveFolder: resolve,
+        foldersProblem: () => foldersProblem,
     });
+
+describe('a damaged folders record makes every switch unusable (#546 finding 19)', () => {
+    it('SETTINGS-300: the page says why, shows Blocked, and offers no usable switch, as every write is refused', () => {
+        const body = listing(
+            [offer('a', 'Game A', ['~/Games/a'])],
+            okBlocks,
+            f => f,
+            'folders damaged',
+        );
+        expect(body.problem).toBe('folders damaged');
+        expect(body.games[0]).toMatchObject({ status: 'blocked', problem: 'folders damaged' });
+        expect(body.games[0]?.switches.read.usable).toBe(false);
+        expect(body.games[0]?.switches.live.usable).toBe(false);
+        expect(body.games[0]?.switches.folders[0]?.usable).toBe(false);
+        expect(listing([offer('a', 'Game A', ['~/Games/a'])]).problem).toBeNull();
+    });
+});
 
 describe('a folder is the same folder under any name (#546 finding 7)', () => {
     it('SETTINGS-297: a folder blocked by the name of a link to it is off on the page, as the build refuses it', () => {

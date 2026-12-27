@@ -1364,6 +1364,9 @@ place, and every reader and builder is given that one answer.
   ends when the player switches one of its games on (every other game of the plugin stays off) or the
   old route turns the plugin on; after the first, the old page shows a mixed state and refuses to
   turn the plugin on as a whole (SETTINGS-287). The old plugin-wide off also stands as a hold.
+- **SETTINGS-300** A damaged record of agreed folders (`game-folders.json`) is a damaged file like
+  the others (SETTINGS-263): the page names it, every game reads Blocked, and no switch is shown
+  as usable, since every change is refused while it lasts.
 - **SETTINGS-299** The journal holds one line per change that held (SETTINGS-280), whichever route
   made it: Remove writes one line, not one for the answers and one for the rest; a change that was
   rolled back writes none; and a change through an old route names the game ids it moved (the
