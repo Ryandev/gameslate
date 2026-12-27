@@ -1,4 +1,4 @@
-/* What the floor-tags check reads off the page about each sign, and MAP-524 and MAP-521 held on it. */
+/* What the floor-tags check reads off the page about each sign, and MAP-369 and MAP-521 held on it. */
 
 /* boxes read from the browser are off by a fraction of a pixel */
 const SUBPIXEL = 0.5;
@@ -47,7 +47,7 @@ export async function readSigns(page) {
                 form: el.dataset.labelForm,
                 tap,
                 dot: { l: cx - 4, t: cy - 4, r: cx + 4, b: cy + 4 },
-                icon: el.querySelector('.map-floor-mark svg')?.getClientRects().length > 0,
+                arrow: window.getComputedStyle(el, '::before').content,
             };
         }),
     );
@@ -66,7 +66,7 @@ export async function readPinMiddles(page) {
     );
 }
 
-/** MAP-524, MAP-521: each mark has its picture, and the tap square there is room for. Returns the
+/** MAP-369, MAP-521: each mark has its arrow, and the tap square there is room for. Returns the
  * smallest square's side. */
 export function checkMarks(signs, pinMiddles, ok) {
     /* a pin right under the mark's own dot is covered whatever the square */
@@ -86,7 +86,10 @@ export function checkMarks(signs, pinMiddles, ok) {
             !awayFrom(a).some(m => hit(a.tap, m)),
             `MAP-521: sign ${i}'s tap square covers a pin's middle`,
         );
-        ok(a.icon, `MAP-524: sign ${i} is a mark with no picture in it`);
+        ok(
+            ['↑', '↓', '⤓', '⇄'].some(arrow => a.arrow.includes(arrow)),
+            `MAP-369: sign ${i} is a mark that shows ${a.arrow}, not its arrow`,
+        );
     });
     return smallest;
 }

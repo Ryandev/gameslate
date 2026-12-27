@@ -880,7 +880,7 @@ select {
     display: none;
 }
 
-/* MAP-369, MAP-524: no room for either: the steps alone in a small round mark on the way. The label is the
+/* MAP-369: no room for either: the arrow alone in a small round mark on the way. The label is the
  * tap square, as large as the neighbours leave (up to 24 px), and drawn as nothing */
 .map-floor-anchor[data-label-side='mark'] .map-floor-label {
     /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
@@ -905,18 +905,15 @@ select {
     display: none;
 }
 
-.map-floor-mark {
-    display: none;
-}
-
-.map-floor-anchor[data-label-side='mark'] .map-floor-mark {
+.map-floor-anchor[data-label-side='mark']::before {
+    content: attr(data-arrow);
     position: absolute;
     left: 50%;
     top: 50%;
     z-index: 4;
-    width: 22px;
-    height: 22px;
-    margin: -11px 0 0 -11px;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -926,6 +923,9 @@ select {
     border: 1px solid var(--border-strong);
     box-shadow: var(--elev-shadow);
     color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
     pointer-events: none;
 }
 
@@ -961,7 +961,7 @@ select {
 }
 
 /* MAP-523: and where there was no room for words, the mark, with the same ring round it */
-.map-floor-anchor.is-lit .map-floor-mark {
+.map-floor-anchor.is-lit[data-label-side='mark']::before {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 35%, var(--surface));
     box-shadow:

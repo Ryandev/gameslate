@@ -60,7 +60,7 @@ async function script() {
 
 /* runs in the page: each tag's edge and its dot's ring, and the theme's gold */
 function read() {
-    const style = el => window.getComputedStyle(el);
+    const style = (el, pseudo) => window.getComputedStyle(el, pseudo);
     const gold = style(document.getElementById('gold')).backgroundColor;
     return {
         gold,
@@ -72,9 +72,9 @@ function read() {
             fill: style(a.querySelector('.map-floor-label')).backgroundColor,
             ring: style(a.querySelector('.trail-dot')).boxShadow,
             /* drawn in place of the words where they do not fit (MAP-523) */
-            markFill: style(a.querySelector('.map-floor-mark')).backgroundColor,
-            markEdge: style(a.querySelector('.map-floor-mark')).borderTopColor,
-            markRing: style(a.querySelector('.map-floor-mark')).boxShadow,
+            markFill: style(a, '::before').backgroundColor,
+            markEdge: style(a, '::before').borderTopColor,
+            markRing: style(a, '::before').boxShadow,
         })),
     };
 }

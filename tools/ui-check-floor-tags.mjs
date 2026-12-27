@@ -203,7 +203,7 @@ const measureLayers = () => {
         const r = el.getBoundingClientRect();
         return { l: r.left, t: r.top, r: r.right, b: r.bottom };
     };
-    const z = el => Number(window.getComputedStyle(el).zIndex);
+    const z = (el, pseudo) => Number(window.getComputedStyle(el, pseudo).zIndex);
     const over = [...document.querySelectorAll('.player-pin, .map-cluster')].filter(
         e => e.getClientRects().length > 0,
     );
@@ -211,7 +211,7 @@ const measureLayers = () => {
         a => {
             const at = a.getBoundingClientRect();
             const [cx, cy] = [at.left + at.width / 2, at.top + at.height / 2];
-            const circle = { l: cx - 11, t: cy - 11, r: cx + 11, b: cy + 11 };
+            const circle = { l: cx - 9, t: cy - 9, r: cx + 9, b: cy + 9 };
             return over.flatMap(o => {
                 const ob = box(o);
                 const hit =
@@ -226,7 +226,7 @@ const measureLayers = () => {
                 return [
                     {
                         what: o.className.split(' ')[0],
-                        markZ: z(a.querySelector('.map-floor-mark')),
+                        markZ: z(a, '::before'),
                         otherZ: z(o),
                         /* the arrow takes no tap; a count, this one or another over both, takes its
                          * own; a sign's label may too */
@@ -349,9 +349,11 @@ async function checkCrowd(ctx, name, size) {
     const layers = await page.evaluate(measureLayers);
     reportLayers(layers, ok, `${name} ${size.width}px, 4F`);
     for (let i = 0; i < names.length; i++) {
-        /* a mark's middle is its picture's; its tap square may stand off it (MAP-521) */
-        const drawn = signs[i].form === 'mark' ? '.map-floor-mark' : '.map-floor-label';
-        const at = await page.locator('.map-floor-anchor').nth(i).locator(drawn).boundingBox();
+        /* a mark's middle is its dot's; its tap square may stand off it (MAP-521) */
+        const sign = page.locator('.map-floor-anchor').nth(i);
+        const at = await (
+            signs[i].form === 'mark' ? sign : sign.locator('.map-floor-label')
+        ).boundingBox();
         await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
         await page.waitForTimeout(300);
         const now = await page.locator('.fl-btn.active').innerText();

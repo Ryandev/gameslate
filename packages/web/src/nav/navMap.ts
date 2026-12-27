@@ -41,8 +41,7 @@ export interface FloorChange {
     /** the floor it arrives on, and where */
     to: string;
     arrive: RoutePoint;
-    /** a drop is its own kind of way down */
-    direction: 'up' | 'down' | 'level' | 'drop';
+    direction: 'up' | 'down' | 'level';
     /** what the way needs that the player doesn't have (the route is planned through it anyway) */
     needs: string | null;
 }
@@ -282,7 +281,9 @@ export class NavMap {
         return this.links
             .filter(l => this.areas[l.from]?.layer === layer && l.toLayer !== layer)
             .map((l): FloorExit => {
-                const way = this.floorChange(l, layer, canPass);
+                const change = this.floorChange(l, layer, canPass);
+                const way: FloorExit =
+                    l.link.kind === 'drop' ? { ...change, direction: 'drop' } : change;
                 return l.link.cell === undefined ? way : { ...way, cell: l.link.cell };
             });
     }
@@ -291,13 +292,12 @@ export class NavMap {
         const at = mid(l.link);
         const arrive = this.landing(l);
         const [leaving, arriving] = [this.floor(l.from), this.floor(l.to)];
-        const byHeight = arriving > leaving ? 'up' : arriving < leaving ? 'down' : 'level';
         return {
             from: fromLayer,
             at: [at[0], leaving, at[1]],
             to: l.toLayer,
             arrive: [arrive[0], arriving, arrive[1]],
-            direction: l.link.kind === 'drop' ? 'drop' : byHeight,
+            direction: arriving > leaving ? 'up' : arriving < leaving ? 'down' : 'level',
             needs: !canPass(l.link) && l.link.requiresLabel ? l.link.requiresLabel : null,
         };
     }

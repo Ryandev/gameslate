@@ -17,7 +17,6 @@ describe('floorChangeLabel', () => {
         ['up', 'a small key', 'Up to Floor 2'],
         ['down', null, 'Down to Floor 2'],
         ['down', 'a small key', 'Down to Floor 2'],
-        ['drop', null, 'Down to Floor 2'],
         ['level', null, 'To Floor 2'],
         ['level', 'the boss key', 'To Floor 2'],
     ] as const)('MAP-469: %s, needing %s, reads only "%s"', (direction, needs, label) => {

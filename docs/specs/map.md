@@ -1055,8 +1055,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   in order, each taking the first form and spot that is free. First its words (MAP-352, "To 4F"):
   its label to the right of its dot, then left, below, above. Then the same arrow and floor name
   without the "To" ("↑ 4F": the same words shortened, the arrow MAP-351 gives, never other words),
-  on those sides. Where neither fits, a small round mark on the way with a picture of which way it
-  goes (MAP-524), never a bare dot. The labels clear the pins, place names and the player
+  on those sides. Where neither fits, the arrow alone in a small round mark on the way (a way with
+  no arrow shows "⇄"), never a bare dot. The labels clear the pins, place names and the player
   (MAP-353), and a label never sits away from its dot. A sign's tap area grows a pixel at a time, in
   turn, as far as the other signs' dots and tap areas leave room (a mark's: MAP-521); the
   sign's accessible name always names the floor. Two ways to the same floor that need the same
@@ -1068,13 +1068,6 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   a count. Where a mark and the player's arrow overlap, a tap goes to the mark (the arrow takes
   none); where a mark and a count overlap, the count takes the tap, as it does anywhere else.
   _(#651, #638's review: on a phone a mark hid part of Link's arrow and half of a "4")_
-- **MAP-524** A floor sign's round mark (MAP-369) shows steps: climbing to the right with an arrow up
-  for a way up, going down to the right with an arrow down for a way down. A drop shows an arrow
-  down to a line, a level way arrows both ways. It has no words or numbers; the signs with room for
-  words keep their arrow (MAP-352). A route's own signs (MAP-13) have the same marks: where it
-  leaves the floor, the way it goes (a hole is a drop, its words still "Down to"); where it arrives,
-  the way back, and for a drop, which has none, the drop. _(#651: on a phone most signs are marks,
-  and an arrow alone on a map seen from above reads as "go north" or "go south")_
 - **MAP-521** A round mark's tap area is a square of 24 px wherever one fits over its dot, clear of
   the other signs' tap areas and dots and of every pin's middle: in the middle if it can be, else
   off it, away from the neighbour. So a tap on a pin's middle is the pin's, unless the pin lies
