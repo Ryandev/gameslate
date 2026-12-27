@@ -45,6 +45,10 @@ export function useTellAsked(which: 'read' | 'build', shown: boolean): void {
     }, [which, shown, set]);
 }
 
+/* the PC has not yet said whether it asks: nothing read, and no problem to say why */
+const unsaid = (wanted: boolean, api: { data: unknown; error: string | null }) =>
+    wanted && api.data === null && api.error === null;
+
 /** The question where the shell shows it: a pop-up for a page that may answer, while a game is
  * read, never over Settings, Chat or a guide (`hold`), nor beside another pop-up. */
 export function BuildQuestionSlot(props: {
@@ -67,6 +71,8 @@ export function BuildQuestionSlot(props: {
               })
             : null;
     const ask = facts?.kind === 'ask' ? facts : null;
-    useTellAsked('build', ask !== null);
+    /* the PC has not yet said whether it asks: the spoiler question, which comes after, waits for it
+     * (FIRSTRUN-17) */
+    useTellAsked('build', ask !== null || (props.mayChange && !props.hold && unsaid(wanted, api)));
     return ask === null ? null : <BuildQuestion facts={ask} api={api} />;
 }

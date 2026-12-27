@@ -7,6 +7,8 @@ import { render } from './testing/render.js';
 import { state } from './testing/fixtures.js';
 import { scopeAt } from './testing/spoilers.js';
 import { settingsForKind, type LlmSettings } from './ai/ai-settings.js';
+import { questionData, questionGame, questionPlugin } from './testing/buildQuestion.js';
+import { consentState, prompt } from './testing/consent.js';
 
 /*
  * SHELL-23 to SHELL-27 through the whole shell: the App over a stand-in app model and stand-in
@@ -14,6 +16,8 @@ import { settingsForKind, type LlmSettings } from './ai/ai-settings.js';
  */
 
 const model = vi.hoisted(() => ({ current: undefined as AppModel | undefined }));
+/* whether the game's first-open spoiler question is due (SPOILERS-03) */
+const spoiler = vi.hoisted(() => ({ due: false }));
 /* the held stream status is the live session's, computed there once: the stand-in holds it too */
 vi.mock('./hooks/useAppModel.js', () => ({
     useAppModel: () => {
@@ -47,7 +51,7 @@ vi.mock('./map/MapSlot.js', () => ({
 }));
 vi.mock('./spoilers/SpoilerSlots.js', () => ({
     SpoilerQuestionSlot: () => <div data-testid="spoiler-question" />,
-    spoilerQuestionFor: () => null,
+    spoilerQuestionFor: () => (spoiler.due ? 'zelda-ish' : null),
     spoilerSettingsOf: () => ({}),
 }));
 vi.mock('./panels/SettingsPage.js', () => ({
@@ -105,7 +109,7 @@ interface Link {
     /** a checklist sheet is open on the game's one collectible set */
     sheetOpen?: boolean;
     /** the page shown, when not the Map (it is enabled too) */
-    panel?: 'inventory' | 'reference' | 'missions';
+    panel?: 'inventory' | 'reference' | 'missions' | 'chat';
     /** the device's AI settings (none set up unless a test gives them) */
     llm?: LlmSettings;
     /** the plugin whose newer asset code the game's maps lack (MAP-101) */
@@ -259,7 +263,7 @@ describe('the shell with no game live', () => {
         expect(bar()).toBe('#123456');
         expect(s.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
         expect(s.r.container.querySelector('.fm-logo')).not.toBeNull();
-        expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).not.toBeNull();
+        expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
         expect(s.tabs().map(t => t.getAttribute('aria-label'))).toEqual(['Map', 'Items', 'IGN']);
 
         s.show(NO_GAME);
@@ -597,4 +601,129 @@ describe('the rebuild notice on Inventory and Ref (MAP-101)', () => {
             r.unmount();
         },
     );
+});
+
+describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, and where they wait', () => {
+    beforeEach(() => {
+        document.head.innerHTML = '<meta name="theme-color" content="#stock">';
+        spoiler.due = true;
+    });
+    afterEach(() => {
+        spoiler.due = false;
+        vi.unstubAllGlobals();
+    });
+    /* the claim, the pairing read and the plugins each take a turn */
+    const settle = async () => {
+        for (let i = 0; i < 4; i++) await act(async () => new Promise(r => setTimeout(r, 0)));
+    };
+    /** the PC; its plugins list is held until `release()` when `held` */
+    function stubPc(over: { games?: boolean; held?: boolean } = {}) {
+        let release = () => {};
+        const gate = new Promise<void>(resolve => (release = resolve));
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                if (url === '/api/plugins' && over.held) await gate;
+                const body = url.startsWith('/api/pairing')
+                    ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
+                    : url === '/api/plugins'
+                      ? questionData(
+                            questionPlugin({
+                                games:
+                                    over.games === false ? [] : [questionGame({ id: 'zelda-ish' })],
+                            }),
+                        )
+                      : url === '/api/connect-card'
+                        ? { asked: false, problem: null }
+                        : {
+                              lan: false,
+                              fixed: false,
+                              link: null,
+                              pcOs: 'windows',
+                              here: true,
+                              problem: null,
+                          };
+                return new Response(JSON.stringify(body));
+            }),
+        );
+        return release;
+    }
+    const asking = consentState({
+        prompts: [prompt({ game: { id: 'zelda-ish', name: 'The Game' } })],
+    });
+    function shell(link: Link, consent = asking) {
+        const withConsent = (l: Link) => {
+            const m = modelFor(l);
+            return {
+                ...m,
+                pack: { ...m.pack, buildsAssets: true },
+                live: { ...m.live, consent },
+            } as AppModel;
+        };
+        model.current = withConsent(link);
+        const r = render(<App />);
+        return {
+            r,
+            show: (l: Link, c = consent) => {
+                const m = modelFor(l);
+                model.current = {
+                    ...m,
+                    pack: { ...m.pack, buildsAssets: true },
+                    live: { ...m.live, consent: c },
+                } as AppModel;
+                r.rerender(<App />);
+            },
+        };
+    }
+    const dialogs = () =>
+        [...document.body.querySelectorAll('[role="dialog"]')].map(
+            d => d.getAttribute('aria-label') ?? d.querySelector('h2')?.textContent,
+        );
+    const spoilerUp = (r: { container: HTMLElement }) =>
+        r.container.querySelector('[data-testid="spoiler-question"]') !== null;
+
+    it('FIRSTRUN-17: read first, then build, then spoilers: one pop-up at a time, none of them between the other two', async () => {
+        stubPc();
+        const s = shell(STREAMING);
+        await settle();
+        expect(dialogs()).toEqual(['Read The Game?']);
+        expect(spoilerUp(s.r)).toBe(false);
+        s.show(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+        expect(spoilerUp(s.r)).toBe(false);
+    });
+
+    it('FIRSTRUN-17: the spoiler question waits until the PC has said there is no build question, and nothing waits for it', async () => {
+        const release = stubPc({ games: false, held: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        /* the PC has not yet said whether it asks to build */
+        expect(dialogs()).toEqual([]);
+        expect(spoilerUp(s.r)).toBe(false);
+        release();
+        await settle();
+        expect(spoilerUp(s.r)).toBe(true);
+        s.show(STREAMING, asking);
+        await settle();
+        expect(dialogs()).toEqual(['Read The Game?']);
+        expect(spoilerUp(s.r)).toBe(false);
+    });
+
+    it('FIRSTRUN-16: the read pop-up is up over the Map, not over Settings or Chat, where the banner’s line is the way on', async () => {
+        stubPc();
+        const over = shell(STREAMING);
+        await settle();
+        expect(dialogs()).toEqual(['Read The Game?']);
+        over.r.unmount();
+        const settings = shell({ ...STREAMING, settingsOpen: true });
+        await settle();
+        expect(dialogs()).toEqual([]);
+        expect(settings.r.text()).toContain('waits for your answer');
+        settings.r.unmount();
+        const chat = shell({ ...STREAMING, panel: 'chat' });
+        await settle();
+        expect(dialogs()).toEqual([]);
+        chat.r.unmount();
+    });
 });

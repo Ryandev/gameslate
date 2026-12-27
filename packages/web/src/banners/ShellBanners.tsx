@@ -19,7 +19,8 @@ import { unsupportedSentence, versionToSay } from './UnsupportedVersionScreen.js
 
 const NONE: ConsentState['paused'] = [];
 
-/** The banners under the bar, on every page: what the page, the PC or the game needs said. */
+/** The banners under the bar (`readAway`: the read question put away after a failing answer, so the
+ * banner's line is the way on, FIRSTRUN-16), on every page: what the page, the PC or the game needs said. */
 export function ShellBanners({
     m,
     stream,
@@ -42,7 +43,6 @@ export function ShellBanners({
     recheck?: () => void;
     /** another page or pop-up has the player's attention: the build question waits */
     hold: boolean;
-    /** the read question put away after a failing answer: the banner's line is then the way on */
     readAway: string | null;
     onReadAway: (key: string) => void;
 }) {

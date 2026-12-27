@@ -317,16 +317,21 @@ function usePopUps(
 ) {
     const { live, adding, page, mayChange } = at;
     const buildAsked = useBuildAsked();
-    const spoilerAsked = live && spoilerQuestionFor(m) !== null;
+    const spoilerDue = live && spoilerQuestionFor(m) !== null;
     const away = page === 'settings' || page === 'chat' || (page !== null && isGuidePage(page));
     const [readAway, onReadAway] = useState<string | null>(null);
-    const hold = spoilerAsked || adding || away;
+    /* the read and build pop-ups wait for another page or pop-up of the player's, not for the
+     * spoiler question: that one comes after both (FIRSTRUN-17), though the game's own pages wait
+     * for its answer (SPOILERS-03) */
+    const hold = adding || away;
     /* the read question's pop-up, from the same facts the banners draw it by (FIRSTRUN-17) */
     const readAsked =
         readPopUpFor({ consent: m.live.consent, mayChange, hold, away: readAway }) !== null;
+    const spoilerAsked = spoilerDue && !readAsked && !buildAsked;
     return {
         popUpOpen: spoilerAsked || (live && adding) || buildAsked || readAsked,
         hold,
+        spoilerAsked,
         readAway,
         onReadAway,
     };
@@ -376,12 +381,8 @@ function Shell({ m }: { m: AppModel }) {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
-    const { popUpOpen, hold, readAway, onReadAway } = usePopUps(m, {
-        live,
-        adding: guides.adding,
-        page,
-        mayChange: mayChangeOf(pairing.view) === true,
-    });
+    const mayChange = mayChangeOf(pairing.view) === true;
+    const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange });
     const lastPlayed = lastPlayedOf(m, stream);
     const place: Place = { title: loc.placeTitle };
 
@@ -400,17 +401,17 @@ function Shell({ m }: { m: AppModel }) {
                 onAddGuide={() => guides.setAdding(true)}
             />
 
-            <HostToast popUpOpen={popUpOpen} />
+            <HostToast popUpOpen={pops.popUpOpen} />
             <ShellBanners
                 m={m}
                 stream={stream}
                 lastPlayed={lastPlayed}
-                mayChange={mayChangeOf(pairing.view) === true}
+                mayChange={mayChange}
                 pairing={pairing.view}
                 recheck={pairing.recheck}
-                hold={hold}
-                readAway={readAway}
-                onReadAway={onReadAway}
+                hold={pops.hold}
+                readAway={pops.readAway}
+                onReadAway={pops.onReadAway}
             />
 
             <PageBody
@@ -430,7 +431,7 @@ function Shell({ m }: { m: AppModel }) {
                 />
             )}
             {toast}
-            {live && <SpoilerQuestionSlot m={m} />}
+            {live && pops.spoilerAsked && <SpoilerQuestionSlot m={m} />}
         </div>
     );
 }

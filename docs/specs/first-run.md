@@ -192,7 +192,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   last run of this asset code ended; the page only draws it. Nothing is asked where map building is
   turned off (that is the player's choice), where the plugin's files are already allowed (the PC
   builds by itself as the game starts, MAP-80), after a cancelled or failed build (MAP-81, over a
-  restart too), while another pop-up is up (the spoiler question, adding a guide), nor over Settings,
+  restart too), while another pop-up is up (the read question, adding a guide), nor over Settings,
   Chat or a guide. No answer is taken in the first 600 ms after it appears or changes, and its
   buttons are new ones for another plugin, game or set of files. One
   press does three things in this order and stops at the first refusal, saying it: it
@@ -246,21 +246,30 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-16** The read question (SETTINGS-107) of a game's first run is a pop-up, in place
   of the banner's link into Settings: on whatever page is open, for a screen that may change
   settings, over the whole app with the rest held inert and the focus in it (the build question's
-  dialog, FIRSTRUN-10). It says the question's own words (SETTINGS-116: "Read <game>?"
-  with the program, file and build lines of SETTINGS-110) and has **Allow**, **Not now** and
+  dialog, FIRSTRUN-10). It says the question's own words (SETTINGS-116) under the pop-up's
+  heading, "Read <game>?", set as the build question's heading is, then the program, file and build lines of SETTINGS-110) and has **Allow**, **Not now** and
   **Never**, each a finger's size (44 px) and reached by scrolling on a short screen; Allow is the
   main button. An answer is the same call as in Settings (SETTINGS-107's first answer wins, and
   the pop-up closes on every other screen). No answer is taken in the first 600 ms after it
-  appears or after anything it shows changes (the daemon keeps one id while a line, a warning or the
-  build changes, SETTINGS-176). A refused answer says why in the pop-up and the question stays,
+  appears or after anything it shows changes (SETTINGS-176). What an answer names is what was
+  shown: the PC gives each question a random id, and a new one when what it asks changes (the
+  plugin, its version, the program, the file, the build, a warning), so an id from before a restart
+  or from another game names nothing ("that question was already answered"). A screen whose link
+  dropped forgets the question: the PC does not say that one was answered meanwhile, so a question
+  answered on the PC is not drawn again when the link returns. A refused answer says why in the pop-up and the question stays,
   with a **Close** that puts it away until what it shows changes: the banner's line and link are
   then the way on (FIRSTRUN-18).
-- **FIRSTRUN-17** Never two at once, and the order is fixed: with a first-time read question and
-  the build question both due, only the read question is up; the build question follows its Allow
-  (FIRSTRUN-11), a moment after, alone. The read pop-up also waits while another pop-up has the
-  screen (the spoiler question, adding a guide) and while Settings, Chat or a guide is the page:
-  Settings has the question first on Plugins, in view (SETTINGS-174). The tray's Connect card and
-  the offer to move to the .local name wait while either pop-up is up (SHELL-22).
+- **FIRSTRUN-17** Never two at once, and the order is fixed: read, then build, then the spoiler
+  question (SPOILERS-03), none between the other two. With a first-time read question and the build
+  question both due, only the read question is up; the build question follows its Allow
+  (FIRSTRUN-11), alone; the spoiler question comes after both, once the PC has said there is no
+  build question or it is answered. The game's own pages still wait for the spoiler answer
+  (SPOILERS-03), so nothing of the game is drawn behind any of the three. The two pop-ups wait for
+  adding a guide and for Settings, Chat or a guide as the page (Settings has the question first on
+  Plugins, in view, SETTINGS-174), never for the spoiler question. The build question names only
+  the game's title, the plugin's file lines and fixed words: nothing the spoiler level would keep
+  back. The tray's Connect card and the offer to move to the .local name wait while any of them is
+  up (SHELL-22).
 - **FIRSTRUN-18** The banner's line and link ("Not read: <game> waits for your answer ...",
   SETTINGS-115) are for where the pop-up is not drawn: a screen that may not change settings, which
   sees the same question as that line and its link to the question without buttons (SETTINGS-107),
