@@ -916,6 +916,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   listing every name in full: never a wrapped row. There is no Back button. It draws no player
   marker, no walked trail and no route or waypoint. Showing another place replaces the tab,
   never two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
+- **MAP-489** The tabs of MAP-310 are measured as they are drawn, each at least 44 px wide, so a
+  set a few pixels too wide for the room is the dropdown, never a last tab cut ("Zora Ca") against
+  the buttons beside it: at 390 px, with the tabs "1F", "1F", "B1" and the place, whatever the
+  place's name, the row is either one line whose tab text is whole and stops short of the buttons,
+  or the dropdown. _(#781)_
 - **MAP-311** Picking a tab of the player's own place ends the visit: the tab goes, the Map is the
   player's own place on the floor picked, and Follow as it was before "Show on map" (on if it was
   on, off if it was off). Tapping Follow (the control) ends it too, and turns Follow on, as a tap
