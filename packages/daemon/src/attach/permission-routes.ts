@@ -67,8 +67,8 @@ function post(
                     /* Reported: a body that isn't JSON or fails its schema answers 400; a fault after
                      * that is logged without the body and answers 500 */
                     const fault = parsed && !(e instanceof z.ZodError);
-                    if (fault)
-                        deps.log(`[permissions] ${e instanceof Error ? e.message : String(e)}`);
+                    /* a fixed line: the error's own text can hold a path */
+                    if (fault) deps.log('[permissions] a change failed unexpectedly');
                     reply(res, fault ? 500 : 400, { error: fault ? 'not kept' : 'bad request' });
                 }
             }, abortedBody(res));

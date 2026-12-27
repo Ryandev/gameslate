@@ -104,6 +104,11 @@ function rig(
     };
     return { writer: new PermissionWriter(host), blocks, running };
 }
+const storeWith = (gameId: string, change: { read?: boolean; live?: boolean }) => ({
+    version: 1,
+    games: { [gameId]: { read: true, live: true, filesAgain: false, ...change } },
+    held: {},
+});
 const sentCalls = () => calls.filter(c => !c.startsWith('log ') && !c.startsWith('desk'));
 const recordOf = (gameId: string) =>
     (
@@ -148,6 +153,36 @@ describe('every change goes through one write function (SETTINGS-260)', () => {
         expect(writer.setRead('g', false)).toBe(NOT_KEPT);
         expect(writer.setFolder('g', '~/Games/g', false)).toBe(NOT_KEPT);
         expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-289: every write path that reads back as not asked is not kept, and tells nobody', () => {
+        /* each store claims success and writes nothing */
+        const lying = () => {
+            const blocks = new ReadingBlocks(dir, () => {});
+            Object.assign(blocks, {
+                setGame: () => null,
+                setRecord: () => null,
+                setFolder: () => null,
+            });
+            Object.assign(blocks.permissions, { write: () => null });
+            return rig({ blocks });
+        };
+        const paths: [string, (w: PermissionWriter) => string | null][] = [
+            ['setRead off', w => w.setRead('g', false)],
+            ['setLive off', w => w.setLive('g', false)],
+            ['setFolder off', w => w.setFolder('g', '~/Games/g', false)],
+            ['setFolderNamed off', w => w.setFolderNamed('~/Games/g', true, true)],
+            ['setPluginLive off', w => w.setPluginLive('demo', ['g', 'h'], false)],
+            ['setPluginMaps off', w => w.setPluginMaps('demo', ['g', 'h'], false)],
+            ['remove', w => w.remove('g')],
+        ];
+        for (const [name, go] of paths) {
+            calls = [];
+            const { writer } = lying();
+            if (name === 'remove') put('permissions.json', storeWith('g', { read: false }));
+            expect(go(writer), name).toBe(NOT_KEPT);
+            expect(sentCalls(), name).toEqual([]);
+        }
     });
 
     it('SETTINGS-262: a folder change is written, read back and told, like a game change', () => {

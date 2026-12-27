@@ -1289,7 +1289,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
 - **SETTINGS-288** A daemon that has no consent desk is not allowed to build anything by itself: a
   missing desk is a refusal, not a yes (fail closed). A bare test control opts out through an
   explicit test-only option, never by leaving the desk out.
-- SETTINGS-289 Every write path is tested for a store that reads back as not what was asked
+- **SETTINGS-289** Every write path is tested for a store that reads back as not what was asked
   (`setRead`, `setLive`, `setFolder`, `setFolderNamed`, `setPluginLive`, `setPluginMaps`, `remove`):
   each returns "not kept" and tells nobody. The route's 500 logs a fixed line, never the error's
   own text (it can hold a path).
