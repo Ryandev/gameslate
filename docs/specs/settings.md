@@ -1217,7 +1217,8 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   switch and no Remove can be used, and the status says why in fixed words for the banner (the
   path and the parser's text go to the log only). An absent file is the first run, not damage.
 - **SETTINGS-266** The migration only keeps or reduces what is read; it is idempotent (a second run
-  changes nothing), never deletes, edits or renames an old file, and runs from the old files until
+  changes nothing), never deletes, edits or renames an old file (only the write function adds reductions
+  to them, SETTINGS-295), and runs from the old files until
   `permissions.json` has been written; the old files stay readable.
 - **SETTINGS-267** Migration of a plugin's "Read the live game" off: each game of that plugin has its
   live switch off; on or absent: each has it on.
@@ -1262,18 +1263,81 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
 - **SETTINGS-283** The status payload carries ids, the game's and plugin's own titles as text, statuses
   and switch states; no path, program name, process id, build id or answer's builds.
 
-### Open questions (the lead's)
+### Review round: what the first review found, and the lead's answers (2026-12-27)
 
-1. **A damaged answers file.** The consent desk lets an answer given meanwhile hold in memory for
-   the session, so a game can be read while this page says Blocked. The page's wording is the safer
-   one. Should the desk itself stop reading while the answers file is damaged? (Chosen here: the
-   page says Blocked and the switches are unusable; the desk is not changed.)
-2. **Folder switches are shared.** A folder block is by folder, so one folder switch serves every
-   game offering the folder; the status says which other games share it and the page must say so.
-   (Chosen: kept, as answers 5 and 6 say a folder can serve several games.)
-3. **Files question after Remove.** The grant is the plugin's, so answering it for one game answers
-   it for every game of that plugin marked `filesAgain` (the files route has no game). Chosen: the
-   answer clears the mark for the plugin's games.
-4. **When the old routes go.** Not decided: proposed, one release after the page ships.
-5. **A Never with some builds Allowed.** Turning the main switch on forgets only the Nevers; the
-   Allows stay. Chosen as the narrowest reading of SETTINGS-259.
+- SETTINGS-284 Remove permissions does all of its steps or none: it works out everything first,
+  writes the store once, and only then forgets the answers and the agreed folders. A step that
+  fails (the answers file, the record of agreed folders, the store's write, a read-back that
+  differs) leaves every file as it was and refreshes and pushes nothing (SETTINGS-261). Tested
+  for each failing step.
+- SETTINGS-285 Every way of changing a permission (main switch, live, one folder, a folder by name,
+  the old plugin-wide live and maps switches, Remove) first asks the same question: can every file
+  a switch depends on be used (`permissions.json`, `reading-blocks.json`, `reading-consents.json`,
+  the record of agreed folders)? If not it returns the reason and writes nothing (SETTINGS-265).
+  Tested for each entry point with a damaged answers file and with a damaged `permissions.json`.
+- SETTINGS-286 The move of a plugin's old maps switch off only keeps or reduces what is built. Its
+  hold on the plugin's maps stays until every folder the plugin's games offer has been seen, and a
+  folder offered later is blocked the moment it is offered, so no map is built that the old
+  switch refused. Folders shared with other plugins' games are blocked too (a reduction).
+- SETTINGS-287 An old plugin-wide route touches only what the same old switch could have changed:
+  maps on unblocks only folders no other plugin's game offers; live on turns on only the games
+  whose live switch is off because of an earlier plugin-wide off (a game the player turned off by
+  itself stays off).
+- SETTINGS-288 A daemon that has no consent desk is not allowed to build anything by itself: a
+  missing desk is a refusal, not a yes (fail closed). A bare test control opts out through an
+  explicit test-only option, never by leaving the desk out.
+- SETTINGS-289 Every write path is tested for a store that reads back as not what was asked
+  (`setRead`, `setLive`, `setFolder`, `setFolderNamed`, `setPluginLive`, `setPluginMaps`, `remove`):
+  each returns "not kept" and tells nobody. The route's 500 logs a fixed line, never the error's
+  own text (it can hold a path).
+- SETTINGS-290 With `reading-consents.json` damaged or unreadable, no game is read at all: the
+  desk's decision is Blocked for every game, answers given only in memory included, and a launch
+  wrapper already running is refused at its next message and its next poll, within a second. When
+  the file can be used again what it says holds; an answer that was given only in memory is gone
+  and the game asks again.
+- SETTINGS-291 A folder switch belongs to every game that offers the folder. The payload says which
+  (`sharedWith`: the ids and titles of the other games), so the page names them on the switch
+  before it is pressed.
+- SETTINGS-292 Answering the files question for a game after Remove clears the "agree again" mark
+  of that game only. A sibling marked by its own Remove asks at its own next build. The question
+  is worded for the game it is asked for.
+- SETTINGS-293 The old routes (`feature`, `block-game`, `block-folder`) go one release after the
+  Permissions page ships, and go through the one write function until then.
+- SETTINGS-294 Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by
+  a test over a game with both.
+- SETTINGS-295 A player who goes back to an older GameSlate (the updater keeps one) is not given a
+  permission back that a newer one took away: nothing blocked, removed or switched off since the
+  move is read as allowed by the older version. Held by the choice recorded under "Going back to an
+  older version" below, and its test.
+
+### Going back to an older version (SETTINGS-295)
+
+The updater keeps the build before (`update\previous`) and puts a build that didn't start back
+(`docs/specs/updates.md`, UPDATES-16, 21), so an older GameSlate can start on this config folder.
+It reads the old files, never `permissions.json`. Chosen, the smaller sound option: the write
+function mirrors the reductions the old files can say into them, and only adds, never widens:
+
+- a game's main switch turned off adds the game to `reading-blocks.json` `games`;
+- a game's live switch turned off, or the old plugin-wide live switch turned off, adds `live` to
+  its plugin's `off` in `plugins.json` (the older version has no per-game live switch, so it
+  follows no game of that plugin live: more reduced there, never less); the old plugin-wide maps
+  switch turned off adds `assets`;
+- folder blocks already live in the old file, and Remove only forgets answers in the shared
+  answers file, so an older version sees both as they are.
+
+Turning something back on never removes a mirrored entry: an older version stays at least as
+reduced as it was. The mirror is written after the store has held and read back; if it can't be
+written the store is put back as it was and the change is refused (SETTINGS-261). The migration
+itself still never edits an old file (SETTINGS-266): only the write function adds to them, and
+only after `permissions.json` exists, so the migration never reads its own mirror.
+
+### Open questions (the lead's), now answered
+
+1. **A damaged answers file.** Answered (2026-12-27): the page says Blocked, so nothing is read,
+   an answer in memory included (SETTINGS-290).
+2. **Folder switches are shared.** Answered: a switch belongs to every game that offers the folder,
+   and the page names the others before it is pressed (SETTINGS-291).
+3. **Files question after Remove.** Answered: it clears the mark of that game only (SETTINGS-292).
+4. **When the old routes go.** Answered: one release after the page ships (SETTINGS-293).
+5. **A Never with some builds Allowed.** Answered: turning the main switch on forgets only the
+   Nevers; the Allows stay (SETTINGS-294).
