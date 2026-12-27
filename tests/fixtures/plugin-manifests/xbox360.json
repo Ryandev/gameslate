@@ -1,8 +1,9 @@
 {
     "id": "xbox360",
     "name": "Xbox 360",
-    "version": "0.2.27",
+    "version": "0.3.0",
     "sdkApi": 5,
+    "minSdk": "0.44.0",
     "credits": [
         {
             "name": "hedge-dev/SWA",
@@ -18,6 +19,7 @@
     "games": [
         {
             "id": "sonic-unleashed",
+            "mapsSince": "0.3.0",
             "title": "Sonic Unleashed",
             "aliases": [
                 "swa",
@@ -53,10 +55,16 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "6f36a77fe6d50dde6c576f4aaefa4512849a17ee95b4d0f989a64bd8781f6832"
+        "sha256": "e14084626662887ba9509fd902dbeee0955293737769acfba11b5d3d78d24a82"
     },
+    "wasm": [
+        {
+            "file": "painter.wasm",
+            "sha256": "75fb2021e321f2e9ede7e9e33a72bc950c3844622313763be633ee6a22e63615"
+        }
+    ],
     "assets": {
         "file": "assets.js",
-        "sha256": "cc205bf86160e85f207009e0c4f3122535a54b9d16ccc9244bef1bbe4ec8a340"
+        "sha256": "92b4553f4d847468f6ff0dd24e7791278da0d423412c9fde5178e49996581fb6"
     }
 }
