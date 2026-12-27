@@ -256,6 +256,7 @@ function BaseMapPicture(props: BaseMapProps) {
                         plan={props.plan}
                         view={view}
                         cellView={props.cellView}
+                        pictureOnly
                     />
                 }
             >

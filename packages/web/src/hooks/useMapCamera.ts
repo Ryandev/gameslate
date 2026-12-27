@@ -96,6 +96,7 @@ export class MapCamera {
     readonly standIn = new GroundStandIn({
         sharp: () => groundDrawn(this.viewportElRef.current),
         size: () => this.geomRef.current,
+        pixelRatio: () => window.devicePixelRatio || 1,
         later: (run, ms) => window.setTimeout(run, ms),
         cancel: handle => window.clearTimeout(Number(handle)),
     });
@@ -255,6 +256,12 @@ export function useMapCamera(opts: {
     camera.vbW = vbW;
     camera.vbH = vbH;
     camera.onResetAngles = opts.onResetAngles;
+
+    /* the stand-in's pending wait goes with the panel (MAP-564) */
+    useEffect(() => {
+        camera.standIn.start();
+        return () => camera.standIn.dispose();
+    }, [camera]);
 
     /* Re-measure on resize/rotation (again once the layout settles) and when the stage resizes. */
     useEffect(() => {

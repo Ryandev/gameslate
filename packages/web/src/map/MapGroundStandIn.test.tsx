@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { BaseMap } from './MapLayers.js';
@@ -16,6 +18,24 @@ const base = {
     cellView: () => 'shown' as const,
     onCenterYLoaded: () => undefined,
 };
+
+const plan = {
+    shapes: [
+        {
+            kind: 'rect',
+            cell: 'hall',
+            attrs: { x: '0', y: '0', width: '5', height: '5' },
+            paint: { fill: 'red' },
+        },
+        {
+            kind: 'rect',
+            cell: 'tower',
+            attrs: { x: '5', y: '5', width: '5', height: '5' },
+            paint: { fill: 'red' },
+        },
+        { kind: 'line', attrs: { x1: '0', y1: '0', x2: '9', y2: '9' }, paint: { stroke: 'red' } },
+    ],
+} as never;
 
 describe('the ground has a stand-in beneath it (MAP-564 to MAP-569)', () => {
     it('MAP-564, MAP-569: a Render picture has the same picture beneath, one address, so one fetch and one decoded bitmap', () => {
@@ -36,6 +56,30 @@ describe('the ground has a stand-in beneath it (MAP-564 to MAP-569)', () => {
         expect(
             container.querySelector('.map-standin :is(svg, .landmark-token, .player-pin, text)'),
         ).toBeNull();
+    });
+
+    it('MAP-568: with cells hidden the stand-in is the cut picture alone: no fog, shapes or lines drawn twice', () => {
+        const cellView = (c?: string) =>
+            c === 'hall' ? 'shown' : c === 'tower' ? 'masked' : 'shown';
+        const { container } = render(
+            <BaseMap {...base} kind="rendered-cells" plan={plan} cellView={cellView} />,
+        );
+        const stand = container.querySelector('.map-standin');
+        expect(stand?.querySelectorAll('image')).toHaveLength(1);
+        expect(stand?.querySelector('clipPath [data-cell="hall"]')).not.toBeNull();
+        expect(stand?.querySelector('clipPath [data-cell="tower"]')).toBeNull();
+        expect(stand?.querySelector('.map-unexplored, line, text, [data-cell="tower"]')).toBeNull();
+        /* the real one still draws the fog and the shape naming no cell */
+        const real = container.querySelector('.map-ground')?.firstElementChild;
+        expect(real?.querySelector('.map-unexplored')).not.toBeNull();
+        expect(real?.querySelector('line')).not.toBeNull();
+    });
+
+    it('MAP-568: the wrapper is its own stacking context and the stand-in is not over the picture', () => {
+        const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+        expect(css).toMatch(/\.map-ground \{[^}]*isolation: isolate/);
+        expect(css).toMatch(/\.map-standin \{[^}]*z-index: 0/);
+        expect(css).toMatch(/\.map-ground > :not\(\.map-standin\) \{[^}]*z-index: 1/);
     });
 
     it('MAP-564: a tilted Render picture has its stand-in turned the same way', () => {

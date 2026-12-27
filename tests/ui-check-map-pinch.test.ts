@@ -6,6 +6,8 @@ const at = (over: Partial<GroundSample> = {}): GroundSample => ({
     zoom: 1,
     standIn: false,
     sharpDrawn: true,
+    isolated: true,
+    linesBeforePicture: false,
     flat: 0.3,
     ...over,
 });
@@ -55,6 +57,20 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
         ).toMatch(/not drawn/);
         expect(said({ rest: at(), frames: frames(3), after: at({ flat: 1 }) }).join()).toMatch(
             /blank after/,
+        );
+    });
+
+    it('MAP-565: fails a pinch that never zoomed: nothing was measured', () => {
+        expect(said({ rest: at(), frames: frames(3, { zoom: 1 }), after: at() }).join()).toMatch(
+            /did not zoom/,
+        );
+    });
+
+    it('MAP-568: fails a ground wrapper that is no stacking context, or lines placed before the picture', () => {
+        const ok = { frames: frames(3), after: at() };
+        expect(said({ ...ok, rest: at({ isolated: false }) }).join()).toMatch(/stacking context/);
+        expect(said({ ...ok, rest: at({ linesBeforePicture: true }) }).join()).toMatch(
+            /lines come before/,
         );
     });
 

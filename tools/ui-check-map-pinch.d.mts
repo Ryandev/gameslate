@@ -3,6 +3,8 @@ export interface GroundSample {
     zoom: number;
     standIn: boolean;
     sharpDrawn: boolean;
+    isolated: boolean;
+    linesBeforePicture: boolean;
     flat: number;
 }
 export const SIZES: Array<[string, { width: number; height: number }]>;

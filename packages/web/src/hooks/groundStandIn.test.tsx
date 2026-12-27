@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     GroundStandIn,
+    STAND_IN_MAX_LAYER_PIXELS,
     STAND_IN_QUIET_MS,
+    groundDrawn,
+    standInLayoutZoom,
     initialStandIn,
     standInScale,
     standInShown,
@@ -95,6 +98,91 @@ describe('GroundStandIn', () => {
         stand.note(vp, 2);
         timers[0]?.();
         stand.note(vp, 3);
+        sharp[0]?.();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(vp.classes.has('is-zooming')).toBe(true);
+    });
+});
+
+describe('what the stand-in costs (MAP-569)', () => {
+    const map = { vpW: 1180, vpH: 820 };
+
+    it('MAP-569: the stand-in is laid out at the zoom drawn while its layer fits the budget', () => {
+        expect(standInLayoutZoom(2, map, 1)).toBe(2);
+        expect(STAND_IN_MAX_LAYER_PIXELS).toBe(25_000_000);
+    });
+
+    it('MAP-569: past the budget it is laid out at the zoom that fits, so the layer never passes it', () => {
+        /* an iPad at 2x pixels: 1180 x 820 x 4 is 3.9 million per zoom squared, so 2.5 fits */
+        const z = standInLayoutZoom(6, map, 2);
+        expect(z).toBeCloseTo(Math.sqrt(25_000_000 / (1180 * 820 * 4)), 5);
+        expect(1180 * z * 820 * z * 4).toBeLessThanOrEqual(25_000_000 + 1);
+    });
+
+    it('MAP-569: no stand-in at all when even the whole map at zoom 1 passes the budget', () => {
+        expect(standInLayoutZoom(3, map, 6)).toBe(0);
+    });
+
+    it('MAP-569: the controller uses it: a 6x layer on an iPad is stretched from a smaller one', () => {
+        const vp = target();
+        const stand = new GroundStandIn({
+            sharp: () => Promise.resolve(),
+            size: () => map,
+            pixelRatio: () => 2,
+            later: () => 0,
+            cancel: () => undefined,
+        });
+        stand.note(vp, 1);
+        stand.state = { settled: 6, live: 6 };
+        stand.note(vp, 6.6);
+        const z = standInLayoutZoom(6, map, 2);
+        expect(vp.vars.get('--standin-w')).toBe(`${(1180 * z).toFixed(1)}px`);
+        expect(Number(vp.vars.get('--standin-k'))).toBeCloseTo(6.6 / z, 3);
+    });
+});
+
+describe('waiting for the real picture (MAP-566)', () => {
+    it('MAP-566: waits for the real <img> and an SVG <image> but never the stand-in', async () => {
+        vi.useFakeTimers();
+        const vp = document.createElement('div');
+        vp.innerHTML =
+            '<div class="map-ground"><img src="a.png" class="map-img"><div class="map-standin"><img src="b.png" class="map-img"></div></div>' +
+            '<div class="map-ground"><svg><image href="c.png"/></svg><div class="map-standin"><svg><image href="d.png"/></svg></div></div>';
+        const asked: string[] = [];
+        const decode = function (this: HTMLImageElement) {
+            asked.push(this.getAttribute('src') ?? '');
+            return Promise.resolve();
+        };
+        vi.stubGlobal('Image', class extends window.Image {});
+        HTMLImageElement.prototype.decode = decode;
+        const done = groundDrawn(vp);
+        await vi.advanceTimersByTimeAsync(100);
+        await done;
+        expect(asked.sort()).toEqual(['a.png', 'c.png']);
+        vi.unstubAllGlobals();
+    });
+});
+
+describe('a panel that goes (MAP-564)', () => {
+    it('MAP-564: the quiet moment is cancelled, and a picture drawn after changes nothing', async () => {
+        const timers: Array<() => void> = [];
+        let cancelled = 0;
+        const sharp: Array<() => void> = [];
+        const stand = new GroundStandIn({
+            sharp: () => new Promise<void>(r => sharp.push(r)),
+            size: () => ({ vpW: 400, vpH: 300 }),
+            later: run => timers.push(run) - 1,
+            cancel: () => void (cancelled += 1),
+        });
+        const vp = target();
+        stand.note(vp, 2);
+        stand.dispose();
+        expect(cancelled).toBe(1);
+        stand.start();
+        stand.note(vp, 3);
+        timers[1]?.();
+        stand.dispose();
         sharp[0]?.();
         await Promise.resolve();
         await Promise.resolve();

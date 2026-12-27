@@ -24,6 +24,20 @@ const SETTLE_MS = 3000;
  * `frames` after each step, `after` the sample a while after the fingers left. */
 export function judgePinch(at, { rest, frames, after }, expect) {
     if (!rest.picture) return;
+    /* a pinch that did not zoom measured nothing: that is a failure, not a pass */
+    expect(
+        frames.some(f => f.zoom > rest.zoom * 1.05),
+        `${at}: the pinch did not zoom the Map, so nothing was measured (MAP-565)`,
+    );
+    /* MAP-568: the picture is under the lines, the heights and the trail, never over them */
+    expect(
+        rest.isolated,
+        `${at}: the ground's wrapper is not its own stacking context, so the picture may paint over the lines (MAP-568)`,
+    );
+    expect(
+        !rest.linesBeforePicture,
+        `${at}: lines come before the picture in the page, so are under it (MAP-568)`,
+    );
     const restFlat = rest.flat >= FLAT_SHARE;
     /* MAP-564 */
     frames.forEach((f, i) =>
@@ -76,6 +90,12 @@ export async function flatShare(page, png) {
 
 /* in the page: the viewport's zoom, the stand-in, and whether the real picture is drawn */
 function readGround() {
+    /* an `<img>` complete, or an SVG's `<image>` complete as a copy of the same address */
+    const pictureDrawn = el => {
+        const img = el instanceof window.HTMLImageElement ? el : new window.Image();
+        if (img !== el) img.src = el.querySelector('image')?.getAttribute('href') ?? '';
+        return img.complete && img.naturalWidth > 0;
+    };
     const vp = document.querySelector('.map-viewport');
     const stage = document.querySelector('.map-stage');
     if (!vp || !stage) return null;
@@ -88,11 +108,14 @@ function readGround() {
         standIn:
             vp.classList.contains('is-zooming') &&
             window.getComputedStyle(stand).display !== 'none',
-        sharpDrawn:
-            !real ||
-            (real instanceof window.HTMLImageElement
-                ? real.complete && real.naturalWidth > 0
-                : true),
+        sharpDrawn: !real || pictureDrawn(real),
+        isolated:
+            Boolean(real) && window.getComputedStyle(real.parentElement).isolation === 'isolate',
+        linesBeforePicture:
+            Boolean(real) &&
+            [...vp.querySelectorAll('.map-hybrid-lines, .map-heights-canvas')].some(
+                lines => (real.parentElement.compareDocumentPosition(lines) & 2) !== 0,
+            ),
         clip: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
     };
 }

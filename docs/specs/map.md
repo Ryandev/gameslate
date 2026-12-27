@@ -1655,9 +1655,12 @@ in a square gold background?"
   drawn in it as in the picture. It never shows what the picture does not.
 - **MAP-568** Lines, pins, names and the player stay sharp and on their places throughout: they are
   not in the stand-in, they are laid out at the real size each frame as before. The stand-in holds
-  the ground and nothing else, and takes no taps.
+  the ground and nothing else, and takes no taps: for a floor hiding rooms it is the cut picture
+  alone, with no fog or shapes drawn a second time. The ground with its stand-in is one stacking
+  context, so the picture stays under the Hybrid lines, the heights and the trail drawn after it.
 - **MAP-569** The stand-in costs memory only for one more layer of the ground at the size it was
   last drawn: it is the same address, so the browser fetches and decodes the picture once and both
   show that one bitmap, and it is on only while a zoom is under way (`will-change: transform` keeps
-  it from being drawn again at every size). It is bounded by the viewport at the zoom last drawn
-  (up to 6x), the same layer the real picture already is. _(#841)_
+  it from being drawn again at every size). Its layer has a budget of 25 million device pixels (about 100 MB drawn, `STAND_IN_MAX_LAYER_PIXELS`):
+  past it the stand-in is laid out at the largest zoom that fits and stretched further (softer, never
+  larger), and where even the whole map at zoom 1 passes it there is none. _(#841)_

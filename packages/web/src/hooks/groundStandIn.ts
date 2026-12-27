@@ -36,11 +36,33 @@ export interface StandInTarget {
     classList: { toggle(name: string, on: boolean): void };
 }
 
+/** The most device pixels the stand-in's layer may hold (each 4 bytes drawn): 25 million, some
+ * 100 MB. Past it the stand-in is laid out at the zoom that fits, and stretched further (MAP-569). */
+export const STAND_IN_MAX_LAYER_PIXELS = 25_000_000;
+
+/**
+ * The zoom the stand-in is laid out at: the one the sharp picture was drawn at, or, if its layer
+ * (map size times zoom, squared, times the screen's pixel ratio squared) would pass the budget, the
+ * largest zoom that fits. 0 when not even the whole map at zoom 1 fits: then there is no stand-in.
+ */
+export function standInLayoutZoom(
+    settled: number,
+    map: { vpW: number; vpH: number },
+    pixelRatio: number,
+    budget = STAND_IN_MAX_LAYER_PIXELS,
+): number {
+    const perZoom = Math.max(1, map.vpW * map.vpH) * pixelRatio * pixelRatio;
+    const fits = Math.sqrt(budget / perZoom);
+    return fits < 1 ? 0 : Math.min(settled, fits);
+}
+
 export interface StandInEnv {
     /** resolves when the ground is drawn sharp at what is laid out now */
     sharp: () => Promise<void>;
     /** the map's size at zoom 1 */
     size: () => { vpW: number; vpH: number };
+    /** the screen's device pixels to a CSS pixel */
+    pixelRatio?: () => number;
     /** a quiet moment: no new zoom for this long */
     later: (run: () => void, ms: number) => unknown;
     cancel: (handle: unknown) => void;
@@ -54,6 +76,7 @@ export class GroundStandIn {
     state: StandInState;
     private timer: unknown = null;
     private lastShown = false;
+    private disposed = false;
 
     constructor(
         private readonly env: StandInEnv,
@@ -75,35 +98,60 @@ export class GroundStandIn {
         this.paint(vp);
     }
 
+    /** The map is shown (again, as React may run an effect twice). */
+    start(): void {
+        this.disposed = false;
+    }
+
+    /** The map is gone: no timer runs, and a picture drawn after changes nothing. */
+    dispose(): void {
+        this.disposed = true;
+        if (this.timer !== null) this.env.cancel(this.timer);
+        this.timer = null;
+    }
+
     private async settle(vp: StandInTarget, zoom: number): Promise<void> {
         this.timer = null;
         await this.env.sharp();
+        if (this.disposed) return;
         this.state = standInStep(this.state, { kind: 'sharp', zoom });
         this.paint(vp);
     }
 
     private paint(vp: StandInTarget): void {
         const s = this.state;
-        const shown = standInShown(s);
+        const map = this.env.size();
+        const laidOut = standInLayoutZoom(s.settled, map, this.env.pixelRatio?.() ?? 1);
+        const shown = standInShown(s) && laidOut > 0;
         if (shown) {
-            const { vpW, vpH } = this.env.size();
-            vp.style.setProperty('--standin-w', `${(vpW * s.settled).toFixed(1)}px`);
-            vp.style.setProperty('--standin-h', `${(vpH * s.settled).toFixed(1)}px`);
-            vp.style.setProperty('--standin-k', standInScale(s).toFixed(4));
+            vp.style.setProperty('--standin-w', `${(map.vpW * laidOut).toFixed(1)}px`);
+            vp.style.setProperty('--standin-h', `${(map.vpH * laidOut).toFixed(1)}px`);
+            vp.style.setProperty('--standin-k', (s.live / laidOut).toFixed(4));
         }
         if (shown !== this.lastShown) vp.classList.toggle('is-zooming', shown);
         this.lastShown = shown;
     }
 }
 
-/** The ground drawn: every picture in the viewport complete and decoded, two frames on. */
+/** The real picture's images: its `<img>`, or the `<image>` inside its SVG, never the stand-in's. */
+function realPictures(vp: Element): Element[] {
+    return [...vp.querySelectorAll('.map-ground > :not(.map-standin)')].flatMap((el): Element[] =>
+        el instanceof HTMLImageElement ? [el] : [...el.querySelectorAll('image')],
+    );
+}
+
+/** One picture decoded: an `<img>` itself, an SVG `<image>` through a copy of the same address. */
+function decoded(el: Element): Promise<void> {
+    const img = el instanceof HTMLImageElement ? el : new Image();
+    if (!(el instanceof HTMLImageElement)) img.src = el.getAttribute('href') ?? '';
+    return typeof img.decode === 'function'
+        ? img.decode().catch(() => undefined)
+        : Promise.resolve();
+}
+
+/** The ground drawn: the real picture's images complete and decoded, two frames on. */
 export async function groundDrawn(vp: Element | null): Promise<void> {
-    const imgs = vp ? [...vp.querySelectorAll('img.map-img')] : [];
-    const decoding: Array<Promise<void>> = [];
-    for (const img of imgs)
-        if (img instanceof HTMLImageElement && typeof img.decode === 'function')
-            decoding.push(img.decode().catch(() => undefined));
-    await Promise.all(decoding);
+    if (vp) await Promise.all(realPictures(vp).map(decoded));
     await new Promise<void>(resolve =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );

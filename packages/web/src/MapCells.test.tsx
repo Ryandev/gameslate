@@ -163,7 +163,10 @@ describe('MAP-27: a rendered picture shows only the cells the level allows', () 
         };
         const ground = container.querySelector('.map-ground');
         const real = part(ground?.firstElementChild);
-        expect(part(ground?.querySelector('.map-standin > svg')), 'MAP-567').toEqual(real);
+        /* the stand-in is the cut picture alone: the same cuts and clip, no fog of its own */
+        const { outlines: _fog, ...cutOnly } = real;
+        const stand = part(ground?.querySelector('.map-standin > svg'));
+        expect(stand, 'MAP-567').toEqual({ ...cutOnly, outlines: [] });
         return real;
     };
 

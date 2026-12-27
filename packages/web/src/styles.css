@@ -1163,6 +1163,9 @@ select {
 .map-ground {
     position: absolute;
     inset: 0;
+    /* its own stacking context: the wrapper as a whole sits where the bare picture sat, under the
+     * lines, the heights and the trail drawn after it (MAP-568) */
+    isolation: isolate;
 }
 
 .map-ground > :not(.map-standin) {
