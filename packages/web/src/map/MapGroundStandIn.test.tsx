@@ -75,6 +75,19 @@ describe('the ground has a stand-in beneath it (MAP-564 to MAP-569)', () => {
         expect(real?.querySelector('line')).not.toBeNull();
     });
 
+    it('MAP-564: the stand-in is painted all the time and shown by opacity, never display or visibility', () => {
+        const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+        const rule = (sel: string) => {
+            const at = css.indexOf(`${sel} {`);
+            return css.slice(at, css.indexOf('}', at));
+        };
+        const standIn = rule('.map-standin');
+        expect(standIn).toMatch(/opacity: 0\.0\d/);
+        expect(standIn).not.toMatch(/display:|visibility:/);
+        expect(rule('.map-viewport.is-zooming .map-standin')).toMatch(/opacity: 1/);
+        expect(rule('.map-viewport.is-zooming .map-standin')).not.toMatch(/display:|visibility:/);
+    });
+
     it('MAP-568: the wrapper is its own stacking context and the stand-in is not over the picture', () => {
         const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
         expect(css).toMatch(/\.map-ground \{[^}]*isolation: isolate/);

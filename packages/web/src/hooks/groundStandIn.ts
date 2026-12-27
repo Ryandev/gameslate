@@ -1,5 +1,6 @@
 /*
- * The ground's stand-in while a zoom is under way (MAP-564 to MAP-569). A pinch sets the map's real
+ * The ground's stand-in, painted all the time at a small fixed size and shown while a zoom is under
+ * way (MAP-564 to MAP-569). A pinch sets the map's real
  * size every frame, so a phone's browser may throw the drawn picture away and tile the big one in
  * with nothing meanwhile. The picture drawn before the zoom is kept underneath, stretched and soft,
  * and goes once the sharp one is drawn at the new size. This is the decision, with no DOM.
@@ -27,9 +28,6 @@ export function standInStep(state: StandInState, event: StandInEvent): StandInSt
 /** Whether the stand-in is shown: the camera is at another zoom than the sharp picture was drawn at. */
 export const standInShown = (s: StandInState): boolean => s.settled !== s.live;
 
-/** How far the stand-in is stretched: the live zoom over the one it was drawn at. */
-export const standInScale = (s: StandInState): number => s.live / s.settled;
-
 /** Where the DOM is told what to show: the viewport element's style and class. */
 export interface StandInTarget {
     style: { setProperty(name: string, value: string): void };
@@ -37,23 +35,27 @@ export interface StandInTarget {
 }
 
 /** The most device pixels the stand-in's layer may hold (each 4 bytes drawn): 25 million, some
- * 100 MB. Past it the stand-in is laid out at the zoom that fits, and stretched further (MAP-569). */
+ * 100 MB (MAP-569). */
 export const STAND_IN_MAX_LAYER_PIXELS = 25_000_000;
 
+/** The zoom the stand-in is laid out at, when the budget allows: twice the whole map, so a pinch
+ * to 2x is as sharp as it was and no softer than that to 6x. */
+export const STAND_IN_LAYOUT_ZOOM = 2;
+
 /**
- * The zoom the stand-in is laid out at: the one the sharp picture was drawn at, or, if its layer
- * (map size times zoom, squared, times the screen's pixel ratio squared) would pass the budget, the
- * largest zoom that fits. 0 when not even the whole map at zoom 1 fits: then there is no stand-in.
+ * The zoom the stand-in is laid out at, once, whatever the camera does: 2, or the whole map (1)
+ * where 2 would pass the budget (map size times zoom, squared, times the screen's pixel ratio
+ * squared). 0 where not even the whole map fits: then there is no stand-in. It changes only with
+ * the map's size or the screen's, never in a pinch, so the layer stays painted (MAP-564).
  */
 export function standInLayoutZoom(
-    settled: number,
     map: { vpW: number; vpH: number },
     pixelRatio: number,
     budget = STAND_IN_MAX_LAYER_PIXELS,
 ): number {
-    const perZoom = Math.max(1, map.vpW * map.vpH) * pixelRatio * pixelRatio;
-    const fits = Math.sqrt(budget / perZoom);
-    return fits < 1 ? 0 : Math.min(settled, fits);
+    const at = (zoom: number) => map.vpW * map.vpH * zoom * zoom * pixelRatio * pixelRatio;
+    if (at(STAND_IN_LAYOUT_ZOOM) <= budget) return STAND_IN_LAYOUT_ZOOM;
+    return at(1) <= budget ? 1 : 0;
 }
 
 export interface StandInEnv {
@@ -118,12 +120,14 @@ export class GroundStandIn {
         this.paint(vp);
     }
 
+    /* The layout size and the stretch are set on every frame; only `is-zooming` (the stand-in's
+     * opacity) comes and goes, so the layer is painted all the time and a pinch moves its transform. */
     private paint(vp: StandInTarget): void {
         const s = this.state;
         const map = this.env.size();
-        const laidOut = standInLayoutZoom(s.settled, map, this.env.pixelRatio?.() ?? 1);
+        const laidOut = standInLayoutZoom(map, this.env.pixelRatio?.() ?? 1);
         const shown = standInShown(s) && laidOut > 0;
-        if (shown) {
+        if (laidOut > 0) {
             vp.style.setProperty('--standin-w', `${(map.vpW * laidOut).toFixed(1)}px`);
             vp.style.setProperty('--standin-h', `${(map.vpH * laidOut).toFixed(1)}px`);
             vp.style.setProperty('--standin-k', (s.live / laidOut).toFixed(4));

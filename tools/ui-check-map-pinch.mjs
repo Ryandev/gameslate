@@ -39,7 +39,13 @@ export function judgePinch(at, { rest, frames, after }, expect) {
         `${at}: lines come before the picture in the page, so are under it (MAP-568)`,
     );
     const restFlat = rest.flat >= FLAT_SHARE;
-    /* MAP-564 */
+    /* MAP-564: painted before the first pinch, and laid out at one size before, during and after */
+    expect(rest.standPainted, `${at}: the stand-in was not painted before the pinch (MAP-564)`);
+    const sizes = [rest, ...frames, after].map(f => (f.standLayout ?? []).join('x'));
+    expect(
+        new Set(sizes).size === 1 && sizes[0] !== '',
+        `${at}: the stand-in's layout size changed in the pinch (${[...new Set(sizes)].join(', ')}) (MAP-564)`,
+    );
     frames.forEach((f, i) =>
         expect(
             restFlat || f.flat < FLAT_SHARE,
@@ -105,9 +111,22 @@ function readGround() {
     return {
         picture: Boolean(real && stand),
         zoom: vp.getBoundingClientRect().width / Math.max(1, rect.width),
+        /* seen: on while the zoom is under way, by opacity */
         standIn:
             vp.classList.contains('is-zooming') &&
-            window.getComputedStyle(stand).display !== 'none',
+            Number(window.getComputedStyle(stand).opacity) > 0.5,
+        /* painted all the time (MAP-564): laid out, not display none or hidden, at one size */
+        standPainted:
+            Boolean(stand) &&
+            (() => {
+                const css = window.getComputedStyle(stand);
+                return (
+                    css.display !== 'none' &&
+                    css.visibility === 'visible' &&
+                    Number(css.opacity) > 0
+                );
+            })(),
+        standLayout: stand ? [stand.offsetWidth, stand.offsetHeight] : null,
         sharpDrawn: !real || pictureDrawn(real),
         isolated:
             Boolean(real) && window.getComputedStyle(real.parentElement).isolation === 'isolate',

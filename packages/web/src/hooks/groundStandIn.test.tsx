@@ -6,7 +6,6 @@ import {
     groundDrawn,
     standInLayoutZoom,
     initialStandIn,
-    standInScale,
     standInShown,
     standInStep,
     type StandInEnv,
@@ -16,14 +15,14 @@ import { MapCamera } from './useMapCamera.js';
 afterEach(() => vi.useRealTimers());
 
 describe('the ground while a zoom is under way: which picture is shown (MAP-564, 565)', () => {
-    it('MAP-564: the picture drawn before the zoom is kept, stretched by the zoom, until the sharp one is drawn at the new one', () => {
+    it('MAP-564: the stand-in is shown from the first zoom until the sharp picture is drawn at the new one', () => {
         let s = initialStandIn(1);
         expect(standInShown(s)).toBe(false);
         s = standInStep(s, { kind: 'zoom', zoom: 2 });
         s = standInStep(s, { kind: 'zoom', zoom: 3 });
         expect(standInShown(s)).toBe(true);
         expect(s.settled).toBe(1);
-        expect(standInScale(s)).toBe(3);
+        expect(s.live).toBe(3);
         s = standInStep(s, { kind: 'sharp', zoom: 3 });
         expect(standInShown(s)).toBe(false);
         expect(s.settled).toBe(3);
@@ -65,18 +64,22 @@ describe('GroundStandIn', () => {
         return { stand: new GroundStandIn(env), vp: target(), timers, sharp };
     }
 
-    it('MAP-564: shows the stand-in at the size last drawn, at the live stretch, from the first frame of a zoom', () => {
+    it('MAP-564: the layout size is set before any zoom and never changes in one: only the stretch moves', () => {
         const { stand, vp } = rig();
         stand.note(vp, 1);
         expect(vp.classes.has('is-zooming')).toBe(false);
-        stand.note(vp, 2.5);
-        expect(vp.classes.has('is-zooming')).toBe(true);
-        expect(vp.vars.get('--standin-w')).toBe('400.0px');
-        expect(vp.vars.get('--standin-h')).toBe('300.0px');
-        expect(vp.vars.get('--standin-k')).toBe('2.5000');
+        const laid = [vp.vars.get('--standin-w'), vp.vars.get('--standin-h')];
+        expect(laid).toEqual(['800.0px', '600.0px']);
+        expect(vp.vars.get('--standin-k')).toBe('0.5000');
+        for (const z of [1.5, 2.5, 4, 6]) {
+            stand.note(vp, z);
+            expect([vp.vars.get('--standin-w'), vp.vars.get('--standin-h')]).toEqual(laid);
+            expect(vp.vars.get('--standin-k')).toBe((z / 2).toFixed(4));
+            expect(vp.classes.has('is-zooming')).toBe(true);
+        }
     });
 
-    it('MAP-565: it stays through the whole pinch and until the sharp one is decoded, then goes once', async () => {
+    it('MAP-565: it stays seen through the whole pinch and until the sharp one is decoded, then goes once', async () => {
         const { stand, vp, timers, sharp } = rig();
         for (const z of [1.2, 1.8, 2.6, 4]) stand.note(vp, z);
         /* each frame cancels the last wait: only the last quiet moment runs */
@@ -89,8 +92,8 @@ describe('GroundStandIn', () => {
         expect(vp.classes.has('is-zooming')).toBe(false);
         /* the next zoom stretches the picture just drawn, not the first one */
         stand.note(vp, 5);
-        expect(vp.vars.get('--standin-w')).toBe('1600.0px');
-        expect(vp.vars.get('--standin-k')).toBe('1.2500');
+        expect(vp.vars.get('--standin-w')).toBe('800.0px');
+        expect(vp.vars.get('--standin-k')).toBe('2.5000');
     });
 
     it('MAP-565: a pinch that goes on while the sharp one is decoding keeps the stand-in', async () => {
@@ -108,37 +111,36 @@ describe('GroundStandIn', () => {
 describe('what the stand-in costs (MAP-569)', () => {
     const map = { vpW: 1180, vpH: 820 };
 
-    it('MAP-569: the stand-in is laid out at the zoom drawn while its layer fits the budget', () => {
-        expect(standInLayoutZoom(2, map, 1)).toBe(2);
+    it('MAP-569: it is laid out at 2x the whole map where the budget allows, whatever the camera', () => {
+        expect(standInLayoutZoom(map, 1)).toBe(2);
         expect(STAND_IN_MAX_LAYER_PIXELS).toBe(25_000_000);
+        /* a 390 px phone at 3x: the whole map is about 1.3 million device pixels (the lead's figure) */
+        expect(standInLayoutZoom({ vpW: 390, vpH: 340 }, 3)).toBe(2);
     });
 
-    it('MAP-569: past the budget it is laid out at the zoom that fits, so the layer never passes it', () => {
-        /* an iPad at 2x pixels: 1180 x 820 x 4 is 3.9 million per zoom squared, so 2.5 fits */
-        const z = standInLayoutZoom(6, map, 2);
-        expect(z).toBeCloseTo(Math.sqrt(25_000_000 / (1180 * 820 * 4)), 5);
-        expect(1180 * z * 820 * z * 4).toBeLessThanOrEqual(25_000_000 + 1);
+    it('MAP-569: where 2x passes the budget it is laid out at the whole map (zoom 1)', () => {
+        /* an iPad at 3x pixels: 2x is 35 million, the whole map 8.7 million */
+        expect(standInLayoutZoom(map, 3)).toBe(1);
+        expect(1180 * 820 * 9).toBeLessThanOrEqual(STAND_IN_MAX_LAYER_PIXELS);
     });
 
-    it('MAP-569: no stand-in at all when even the whole map at zoom 1 passes the budget', () => {
-        expect(standInLayoutZoom(3, map, 6)).toBe(0);
+    it('MAP-569: no stand-in at all when even the whole map passes the budget', () => {
+        expect(standInLayoutZoom(map, 6)).toBe(0);
     });
 
-    it('MAP-569: the controller uses it: a 6x layer on an iPad is stretched from a smaller one', () => {
+    it('MAP-569: the controller sets no size for no stand-in, and never changes it with the zoom', () => {
         const vp = target();
         const stand = new GroundStandIn({
             sharp: () => Promise.resolve(),
             size: () => map,
-            pixelRatio: () => 2,
+            pixelRatio: () => 6,
             later: () => 0,
             cancel: () => undefined,
         });
         stand.note(vp, 1);
-        stand.state = { settled: 6, live: 6 };
-        stand.note(vp, 6.6);
-        const z = standInLayoutZoom(6, map, 2);
-        expect(vp.vars.get('--standin-w')).toBe(`${(1180 * z).toFixed(1)}px`);
-        expect(Number(vp.vars.get('--standin-k'))).toBeCloseTo(6.6 / z, 3);
+        stand.note(vp, 5);
+        expect(vp.vars.size).toBe(0);
+        expect(vp.classes.has('is-zooming')).toBe(false);
     });
 });
 
@@ -209,7 +211,7 @@ describe('the camera keeps the stand-in on the viewport (MAP-564)', () => {
         c.vbH = 300;
         c.zoomAroundPoint(3, 200, 150);
         expect(vp.classList.contains('is-zooming')).toBe(true);
-        expect(vp.style.getPropertyValue('--standin-k')).toBe('3.0000');
+        expect(vp.style.getPropertyValue('--standin-k')).toBe('1.5000');
         expect(vp.style.width).toBe('1200px');
         await vi.advanceTimersByTimeAsync(STAND_IN_QUIET_MS + 100);
         expect(vp.classList.contains('is-zooming')).toBe(false);

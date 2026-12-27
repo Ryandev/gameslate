@@ -5,6 +5,8 @@ const at = (over: Partial<GroundSample> = {}): GroundSample => ({
     picture: true,
     zoom: 1,
     standIn: false,
+    standPainted: true,
+    standLayout: [800, 600],
     sharpDrawn: true,
     isolated: true,
     linesBeforePicture: false,
@@ -58,6 +60,20 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
         expect(said({ rest: at(), frames: frames(3), after: at({ flat: 1 }) }).join()).toMatch(
             /blank after/,
         );
+    });
+
+    it('MAP-564: fails a stand-in not painted before the pinch, or laid out at another size during it', () => {
+        expect(
+            said({ rest: at({ standPainted: false }), frames: frames(3), after: at() }).join(),
+        ).toMatch(/not painted before/);
+        const grown = frames(3);
+        grown[1] = at({ zoom: 2, standIn: true, standLayout: [1600, 1200] });
+        expect(said({ rest: at(), frames: grown, after: at() }).join()).toMatch(
+            /layout size changed/,
+        );
+        expect(
+            said({ rest: at(), frames: frames(3), after: at({ standLayout: [400, 300] }) }).join(),
+        ).toMatch(/layout size changed/);
     });
 
     it('MAP-565: fails a pinch that never zoomed: nothing was measured', () => {

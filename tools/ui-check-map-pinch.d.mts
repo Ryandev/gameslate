@@ -2,6 +2,8 @@ export interface GroundSample {
     picture: boolean;
     zoom: number;
     standIn: boolean;
+    standPainted: boolean;
+    standLayout: number[] | null;
     sharpDrawn: boolean;
     isolated: boolean;
     linesBeforePicture: boolean;

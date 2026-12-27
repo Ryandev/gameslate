@@ -1174,7 +1174,10 @@ select {
 }
 
 .map-standin {
-    display: none;
+    /* painted all the time at one fixed layout size, so a pinch changes only its transform; seen
+     * only while a zoom is under way: opacity near 0 when settled, never display or visibility,
+     * which would make the browser lay it out and paint it on the first frame of a pinch (MAP-564) */
+    opacity: 0.01;
     position: absolute;
     left: 0;
     top: 0;
@@ -1188,7 +1191,7 @@ select {
 }
 
 .map-viewport.is-zooming .map-standin {
-    display: block;
+    opacity: 1;
 }
 
 /* a floor's base map: the shown one and, while it fades out (MAP-335), the one just left; the fade's

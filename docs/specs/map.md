@@ -1637,19 +1637,23 @@ in a square gold background?"
   real maps: 24 degrees off in Arni Village; an old fault on every non-square floor)_
 - **MAP-564** While the Map is zoomed, the ground is never blank. The picture of the ground (Render,
   Hybrid, a floor drawn from a render with cells hidden, the raw picture) has the same picture
-  beneath it, the stand-in, laid out at the size the sharp picture was last drawn and stretched by
-  the zoom since: soft, but there when a phone's browser throws the drawn picture away to draw it
-  again at the new size (#841, the maintainer, 2026-12-27: "why not just zoom in the pixelated data
-  until its loaded in at higher resolution"). A floor drawn from its mesh has none: its canvas keeps
+  beneath it, the stand-in, painted all the time at one fixed layout size (twice the whole map,
+  MAP-569) and stretched by CSS to the live zoom: soft, but there when a phone's browser throws the
+  drawn picture away to draw it again at the new size (#841, the maintainer, 2026-12-27: "why not
+  just zoom in the pixelated data until its loaded in at higher resolution"). It is seen by
+  opacity (near 0 when settled so no soft edge shows round the real picture, 1 while a zoom is
+  under way), never by display or visibility, so a pinch changes only its transform and the browser
+  has laid it out and painted it already, as a new floor or picture is shown. Its layout size is
+  the same before, during and after a pinch. A floor drawn from its mesh has none: its canvas keeps
   its own drawing.
-- **MAP-565** The stand-in is on from the first frame the zoom changes and stays through the whole
+- **MAP-565** The stand-in is seen from the first frame the zoom changes and stays through the whole
   pinch, and for as long after as the sharp picture takes to be drawn: it goes only when the ground
   is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom. A sharp
   picture for a zoom the pinch has left changes nothing. Panning alone changes no size and shows
   none.
 - **MAP-566** The sharp picture takes the stand-in's place with no flash or jump: it is the same
-  place and size, over it, and the stand-in goes from under it. The next zoom stretches the picture
-  just drawn, not the first.
+  place and size, over it, and the stand-in is seen no more from under it. The stand-in follows the
+  camera's zoom, not the last sharp one, so there is nothing to catch up.
 - **MAP-567** The stand-in is the same picture cut the same way as the real one: a room the spoiler
   level hides (a cell not shown, MAP-19, MAP-27) is hidden in it too, at every level, and fog is
   drawn in it as in the picture. It never shows what the picture does not.
@@ -1658,9 +1662,10 @@ in a square gold background?"
   the ground and nothing else, and takes no taps: for a floor hiding rooms it is the cut picture
   alone, with no fog or shapes drawn a second time. The ground with its stand-in is one stacking
   context, so the picture stays under the Hybrid lines, the heights and the trail drawn after it.
-- **MAP-569** The stand-in costs memory only for one more layer of the ground at the size it was
-  last drawn: it is the same address, so the browser fetches and decodes the picture once and both
-  show that one bitmap, and it is on only while a zoom is under way (`will-change: transform` keeps
-  it from being drawn again at every size). Its layer has a budget of 25 million device pixels (about 100 MB drawn, `STAND_IN_MAX_LAYER_PIXELS`):
-  past it the stand-in is laid out at the largest zoom that fits and stretched further (softer, never
-  larger), and where even the whole map at zoom 1 passes it there is none. _(#841)_
+- **MAP-569** The stand-in costs memory only for one more layer of the ground at one fixed size: it
+  is the same address, so the browser fetches and decodes the picture once and both show that one
+  bitmap, and `will-change: transform` keeps it from being drawn again at every size. Its layer is
+  twice the whole map (about 1.3 million device pixels for the whole map on a 390 px phone at 3x,
+  four times that at 2x), or the whole map where twice would pass a budget of 25 million device
+  pixels (about 100 MB drawn, `STAND_IN_MAX_LAYER_PIXELS`), and there is none where even the whole
+  map passes it. It changes with the map's size or the screen's, never in a pinch. _(#841)_
