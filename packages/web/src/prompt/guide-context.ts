@@ -3,6 +3,7 @@ import type {
     GameState,
     MapLandmark,
     ReferenceEntry,
+    RowPin,
     WalkthroughStep,
 } from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
@@ -10,8 +11,8 @@ import { findPinOnMap } from '../chat/nudge.js';
 import { isLandmarkHidden } from '../ai/llm.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
-import type { StepArt } from '../widgets/step-art.js';
-import { stepArtFor, subjectsOf, type Shows, type StepArtDeps } from './step-art.js';
+import type { PlacePicture, StepArt } from '../widgets/step-art.js';
+import { pinPlaceOf, stepArtFor, subjectsOf, type Shows, type StepArtDeps } from './step-art.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
 export interface GuideContext {
@@ -38,6 +39,8 @@ export interface GuideContext {
     hasStepArt?: (step: WalkthroughStep, chapterLocationId: string | undefined) => boolean;
     /** MISSIONS-51: the built pictures of a `shows` list (a timeline entry's), in order */
     showPictures?: (shows: Shows) => string[];
+    /** MISSIONS-59, 62: the piece of map around a row's pin; null with no built map of its place */
+    pinPlace?: (pin: RowPin) => PlacePicture | null;
     /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
     keyNames: readonly string[];
 }
@@ -111,6 +114,7 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         stepArt,
         hasStepArt: (step, chapterLocationId) => stepArt(step, chapterLocationId) !== null,
         showPictures: shows => subjectsOf(artDeps(deps.gameState?.locationId), shows),
+        pinPlace: pin => pinPlaceOf(artDeps(deps.gameState?.locationId), pin),
         keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
 }

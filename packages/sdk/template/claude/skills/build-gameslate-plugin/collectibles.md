@@ -495,6 +495,12 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   condition that the place is reached on each of the entry's `pins`, beside what else that pin waits for.
   With none reached there is no button, so the list needs no last entry (2026-12-26).
 
+**A quest's row has a small picture before its name** (`shows` on a mission, one or two of an `actor`, an
+`item` or an `icon`; MISSIONS-59). Give the person it is about, or what it wins, and only what the row's own
+words name: the core holds back an unseen item they don't name, but knows no actor's or icon's. With none
+the row draws the map around its `pins`. Keep the pictures in one table by mission id, with why a row has
+none, test that every id is in it, and look at the page: a tall model is small in it.
+
 **A quest's row points at its next part** (`pins` on a mission, a timeline entry and a Ref or item
 guide entry; MISSIONS-55, ITEMS-91). List them furthest along first, each with the `when` it is for;
 only a `when` that reads met counts, and a last entry with no `when` shows only when all before it read

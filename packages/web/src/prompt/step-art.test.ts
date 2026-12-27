@@ -1,7 +1,7 @@
 import type { WalkthroughStep } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, pin } from '../testing/fixtures.js';
-import { stepArtFor, subjectsOf, type StepArtDeps } from './step-art.js';
+import { pinPlaceOf, stepArtFor, subjectsOf, type StepArtDeps } from './step-art.js';
 
 const boss = pin('boss_pin', { label: 'Gohma', kind: 'enemy', world: [25, 0, 50] });
 const map = oneLayerMap([boss]);
@@ -87,5 +87,17 @@ describe("MISSIONS-51: the pictures of a timeline entry's shows", () => {
             subjectsOf(deps(), [{ icon: 'maria' }, { actor: 'ghost' }, { actor: 'ganon' }]),
         ).toEqual(['/icons/maria.webp', '/local-assets/oot/actors/ganon_pic.webp?r=r7']);
         expect(subjectsOf(deps(), undefined)).toEqual([]);
+    });
+});
+
+describe("MISSIONS-59: the piece of map around a row's pin", () => {
+    it("MISSIONS-59: the pin's spot in its floor's built picture, none with no built map", () => {
+        const row = { pinId: 'boss_pin', locationId: 'here' };
+        expect(pinPlaceOf(deps(), row)).toEqual({
+            url: '/local-assets/oot/maps/f1.webp?r=r7',
+            at: { fu: 0.25, fv: 0.25 },
+        });
+        expect(pinPlaceOf(deps({ localMaps: new Set() }), row)).toBeNull();
+        expect(pinPlaceOf(deps({ mapOf: () => undefined }), row)).toBeNull();
     });
 });

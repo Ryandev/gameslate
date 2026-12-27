@@ -1,4 +1,4 @@
-import type { WalkthroughStep } from '@gameslate/sdk';
+import type { RowPin, WalkthroughStep } from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
@@ -62,6 +62,12 @@ export function subjectsOf(deps: StepArtDeps, shows: Shows | undefined): string[
             return 'item' in s ? deps.iconFor(s.item) : deps.iconSrc(s.icon);
         })
         .filter((src): src is string => src !== null);
+}
+
+/** MISSIONS-59, 62: the piece of map around a row's pin. */
+export function pinPlaceOf(deps: StepArtDeps, pin: RowPin): PlacePicture | null {
+    const map = deps.mapOf(pin.locationId);
+    return map ? placeOf(deps, map, pin.pinId) : null;
 }
 
 /** The step's art, or null when it has none to draw. */
