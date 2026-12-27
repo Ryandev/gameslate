@@ -777,10 +777,11 @@ change what is read.
 - **SETTINGS-115** While a game is paused, in every page and on every screen, a
   permanent banner (no close button, until the dialog is answered) says: "Not read: <game> is
   paused until you decide what <plugin> may read." with a link "Settings → <plugin>" that opens
-  Settings with that plugin's card in view and the dialog in it. It sits where the "Not read"
+  Settings at Plugins with that plugin's dialog in view (SETTINGS-174). It sits where the "Not read"
   notice sits (SETTINGS-75, the banner under the bar) and replaces "Launch <game> through
-  GameSlate" there. On a read-only screen the link goes to the same card, which shows the
-  question without buttons (SETTINGS-107). _(decision 9b, 2026-12-22)_
+  GameSlate" there. On a read-only screen the link goes to the same place, which shows the
+  question without buttons (SETTINGS-107). A first-time question a screen may answer is drawn as a
+  pop-up instead where it can be (FIRSTRUN-16 to 18). _(decision 9b, 2026-12-22)_
 - **SETTINGS-116** Every word of SETTINGS-107 to 115 comes from the core's own fixed
   text, with the plugin's, game's and program's names in their own slots as text. **What the app
   does today:** the web app has no translation system and no UI language setting: every word of
@@ -1069,3 +1070,38 @@ core: an older core carries older pins, and moving a PC to an older core is the 
    the same way. Why: SETTINGS-02 allows two levels at most, and the add-by-URL form is already
    at the foot of the section.
 4. **Not now** (SETTINGS-101): per game until Settings, as proposed.
+- **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
+  own system (the daemon says it, not the program's name): on a Windows PC a program named `*.exe`
+  ends "when you start it, and GameSlate asks" (a game is found running there), and an emulator's
+  game (an image build, or a header-only one) ends "when it runs in an emulator", since GameSlate
+  can't launch it there; on any other PC everything ends "when you launch it through GameSlate", a
+  `.exe` run under Proton included. The words are not part of the permission's key, so nothing asks
+  again. _(#741 item 1; the lead's review)_
+- **SETTINGS-174** The question of SETTINGS-107 is the first thing on Settings → Plugins, above
+  every plugin's card and not inside one, so the banner's link ("Settings → <plugin>") lands with
+  the question and its Allow in view at once, on a phone (390 x 844) and an iPad (820 x 1180), with
+  no scrolling and each button at least 44 px. On each press of the link the plugin's question is
+  brought into view, also with Plugins already open and scrolled; opening a card, or the last
+  question going (an answer on another device included), never scrolls the page by itself.
+  _(#741 item 2; the lead's review)_
+- **SETTINGS-176** No answer is taken for 600 ms after a question appears, moves (another above it
+  goes) or pushes the cards down: its buttons are off for that moment, so a tap meant for something
+  that was there a moment ago can't answer. _(the lead's review of #741, an Allow under a finger)_
+- **SETTINGS-177** `plugins.json` (each plugin's Live and Maps switches) that is absent means every
+  switch is on (first run). One that can't be read, is empty or truncated, or doesn't parse reads
+  as every switch OFF: the daemon lets no plugin read a game or build a map, and no switch can be
+  changed (the change is refused with the reason, and the file is never overwritten) until the file
+  is fixed or removed. The cog's Plugins section says so in one sentence that names `plugins.json`
+  (the same for both faults); the log carries the difference and the parser's words, never the
+  file's contents. The daemon reads the file once for each pass over the
+  games (and at each other use), so a fix by hand takes effect there at once and a pass never sees
+  two versions of it. A launch wrapper already
+  running reads it once, as it starts: one that started with a damaged file reads nothing for that
+  whole session, one that started with a good file goes on if the file is damaged later, and a file
+  fixed while it runs is picked up the next time the game starts.
+  _(security review, the lead's decision, 2026-12-27; as SETTINGS-78)_
+- **SETTINGS-175** After **Not now** on the first-time question, the game keeps one line on every
+  screen: "<game> is running, but not read. Start it again to be asked.", the game's name as text (the daemon
+  sends it as `waiting`, ids and names only), with no link: the question comes again the next time
+  the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
+  _(#741 item 3)_

@@ -1,7 +1,8 @@
 import { PluginManifestSchema } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
-import { headerOnlyGames, pinnedSources } from './build-pins.js';
+import { pluginPermissions } from '@gameslate/sdk';
+import { headerOnlyGames, permissionContextFor, pinnedSources } from './build-pins.js';
 
 const sha = 'a'.repeat(64);
 const manifest = (sdkApi: number, builds?: unknown[]) =>
@@ -55,5 +56,19 @@ describe('headerOnlyGames', () => {
                 n64Like,
             ),
         ).toEqual([]);
+    });
+});
+
+describe('permissionContextFor', () => {
+    const exe = [{ id: 'a'.repeat(32), name: 'game.exe', kind: 'program' as const }];
+    const label = (windows: boolean) =>
+        pluginPermissions(
+            manifest(5, exe),
+            permissionContextFor(() => windows),
+        )[0]?.label;
+
+    it('SETTINGS-173: the PC the daemon runs on picks the words of a .exe, on both systems', () => {
+        expect(label(true)).toMatch(/when you start it, and GameSlate asks$/);
+        expect(label(false)).toMatch(/when you launch it through GameSlate$/);
     });
 });

@@ -409,3 +409,12 @@ bundles; a package without a licence file fails the build) and copies the repo's
   that reaches it (a note's wording, an enemy's rule) changes it, so gather such fixes into one
   release rather than ask players to rebuild for each. Say what you found with
   `yarn release-plugins --maps <id>/<game>=changed|same`: only `changed` asks them to.
+  Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
+  (2026-12-26).
+- **A number at the top of its field (32767) is the game's own mark, not an amount.** List every value at the
+  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27).
+- **A picture cut to "all that isn't background" is as large as its farthest stray dot.** One pixel drew an enemy
+  2.7 times too small, and 23 of Castlevania's 146 had such a dot, a thrown thing or a glow. Measure each picture's
+  parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
+- **A margin belongs to the frame that draws a picture, not to the picture:** the same file is the Map's small
+  dot, which a margin would shrink (2026-12-27).

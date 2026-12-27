@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ENTRY = `
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Walkthrough } from './packages/web/src/widgets/Walkthrough.tsx';
-import { TimelineList } from './packages/web/src/widgets/MissionList.tsx';
+import { MissionList, TimelineList } from './packages/web/src/widgets/MissionList.tsx';
 import { stubGuide } from './packages/web/src/testing/guide.ts';
 import { state } from './packages/web/src/testing/fixtures.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
@@ -43,6 +43,20 @@ export function clearTimes() {
     return renderToStaticMarkup(
         <TimelineList timeline={timeline} onAsk={() => undefined} guide={stubGuide({ showPictures: () => [svg('#a33')] })} />,
     );
+}
+
+/** MISSIONS-60: a quest with a picture, one without, one with a piece of map and a "?" */
+export function sideQuests() {
+    const quest = (id, over) => ({ id, title: 'The trade of ' + id + ' on the long road round the lake', group: 'side', done: { flag: 'k3' }, detail: 'By the mill.', ...over });
+    const missions = [
+        quest('shown', { shows: [{ icon: 'a' }] }), quest('plain'),
+        quest('placed', { pins: [{ pinId: 'p', locationId: 'l' }] }), quest('kept', { revealWhen: { flag: 'k4' } }),
+    ];
+    const guide = stubGuide({ showPictures: () => [svg('#a33')], pinPlace: () => ART.place });
+    return renderToStaticMarkup(underSpoilers(
+        <MissionList missions={missions} group="side" state={s} ctx={{}} hideDone={false} onAsk={() => undefined} guide={guide} />,
+        scopeAt('left', { state: s }),
+    ));
 }
 
 /** the walkthrough as drawn on a wide or a narrow screen at a spoiler level; withArt false is a pack with no pictures */

@@ -7,6 +7,7 @@ import type {
     ReferenceSection,
 } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
+import type { EnemyFocus } from '../hooks/useEnemyFocus.js';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import type { ActorNotesReference } from '@gameslate/sdk';
 import { BestiaryPage } from './BestiaryPage.js';
@@ -40,6 +41,10 @@ export interface ActorsProps {
     section: ActorNotesReference;
     notes: ActorNotes;
     pictureSrc: ActorPictureSrc;
+    /** the enemy an item's "Dropped by" name asked to open (ITEMS-94) */
+    focus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it */
+    onFocusApplied?: (() => void) | undefined;
 }
 
 /** The kinds that have a page. */

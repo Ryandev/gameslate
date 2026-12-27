@@ -63,6 +63,9 @@ export const WORDS = {
         `Not read: ${game} waits for your answer on what ${plugin} may read.`,
     bannerPaused: (game: string, plugin: string) =>
         `Not read: ${game} is paused until you decide what ${plugin} may read.`,
+    /* SETTINGS-175: after Not now */
+    bannerWaiting: (game: string) =>
+        `${game} is running, but not read. Start it again to be asked.`,
     bannerBlocked: (game: string, plugin: string) =>
         `Not read: ${game} is blocked, although ${plugin} is allowed to read it.`,
 };

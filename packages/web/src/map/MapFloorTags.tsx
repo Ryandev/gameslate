@@ -1,6 +1,7 @@
 import type { MapLayer } from '@gameslate/sdk';
 import { IconLock } from '../icons.js';
 import { arrowOf, floorExitLabel, type FloorExit } from '../nav/floorExits.js';
+import { opposite, sideOf, wayName, wayNames } from '../nav/wayNames.js';
 import type { FloorChange, RoutePoint } from '../nav/navMap.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
@@ -32,6 +33,8 @@ export interface FloorTags {
     /** the far end of the way just taken, for a moment (MAP-450): the place of its link and the
      * floor it leads to (the floor just left) */
     lit: LitEnd | null;
+    /** the place is visited from another, so its floors have no buttons to name (MAP-317) */
+    visiting: boolean;
 }
 
 /** Whether a tag stands for the lit link: it leads to the same floor, and is at its place or at
@@ -97,17 +100,26 @@ export function FloorExitTags({
     view,
     onShowFloor,
     lit,
+    visiting = false,
 }: {
     exits: readonly FloorExit[];
     layers: readonly MapLayer[];
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
     lit: LitEnd | null;
+    visiting?: boolean;
 }) {
+    /* MAP-317: a visited place's floors have no buttons, and the player's own place may have a floor
+     * of the same name: its tags say the way (with a count), never a name */
+    const ways = wayNames(exits, layers, exits[0]?.from ?? '');
     return (
         <>
             {exits.map((e, i) => {
-                const { arrow, text, spoken, locked } = floorExitLabel(e, nameOf(layers, e.to));
+                const { arrow, text, spoken, locked } = floorExitLabel(
+                    e,
+                    visiting ? (ways[i] ?? '') : nameOf(layers, e.to),
+                    visiting,
+                );
                 return (
                     <TagButton
                         key={`exit-${i}`}
@@ -153,6 +165,7 @@ export function FloorChangeTags({
     view,
     onShowFloor,
     lit,
+    visiting,
 }: {
     changes: readonly FloorChange[];
     exits: readonly FloorExit[];
@@ -161,6 +174,7 @@ export function FloorChangeTags({
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
     lit: LitEnd | null;
+    visiting: boolean;
 }) {
     const tags = changes.flatMap((c, i) => {
         if (c.from === layer.id)
@@ -170,7 +184,10 @@ export function FloorChangeTags({
                     arrow: arrowOf(c.direction),
                     at: c.at,
                     to: { floor: c.to, focus: c.arrive },
-                    label: floorChangeLabel(c, nameOf(layers, c.to)),
+                    label: floorChangeLabel(
+                        c,
+                        visiting ? wayName(sideOf(c.direction), 1, false) : nameOf(layers, c.to),
+                    ),
                 },
             ];
         if (c.to === layer.id)
@@ -180,7 +197,7 @@ export function FloorChangeTags({
                     arrow: '',
                     at: c.arrive,
                     to: { floor: c.from, focus: c.at },
-                    label: `From ${nameOf(layers, c.from)}`,
+                    label: `From ${visiting ? wayName(opposite(c.direction), 1, false) : nameOf(layers, c.from)}`,
                 },
             ];
         return [];
@@ -207,6 +224,7 @@ export function FloorChangeTags({
                 view={view}
                 onShowFloor={onShowFloor}
                 lit={lit}
+                visiting={visiting}
             />
         </>
     );

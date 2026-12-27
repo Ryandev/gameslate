@@ -10,6 +10,7 @@ import { PackConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
 import { PadIdSchema } from './pads/index.js';
 import { padProblems, ReferenceRowSchema, rowNeedRefs, rowRevealSites } from './ref-pad.js';
+import { rowPinOrderProblems, rowPinSites, RowPinsSchema } from './row-pins.js';
 import type { GameState } from './types.js';
 
 /*
@@ -40,6 +41,10 @@ export const ReferenceEntrySchema = z
         notes: z.array(z.string()).optional(),
         /** where to get it: the detail's labelled Where line (ITEMS-34, QUEST-07) */
         where: z.string().min(1).optional(),
+        /** the words of the item's "Dropped by" line while no enemy can be named: the enemy notes
+         * aren't built, can't be read, or none of those that drop it is met yet (QUEST-101, ITEMS-93,
+         * sdk 0.47.0) */
+        droppedBy: z.string().min(1).max(200).optional(),
         /** what it takes besides the items in `needs`, a sentence: on the Needs line before them
          * ("Bombs, the Boomerang or the Hookshot for some") (sdk 0.5.16) */
         needsText: z.string().min(1).optional(),
@@ -59,6 +64,9 @@ export const ReferenceEntrySchema = z
         /** the map pin to show (on the map of `locationId`) */
         pinId: z.string().min(1).optional(),
         locationId: z.string().min(1).optional(),
+        /** in place of `pinId`, for a thing had in more than one place: the first whose `when`
+         * holds is shown, and none when none does (ITEMS-91, sdk 0.46.0) */
+        pins: RowPinsSchema.optional(),
         /** a "?" at spoiler level 2 and left out at level 1 until this holds (SPOILERS-06,
          * SPOILERS-11); absent = an entry nobody finds is shown */
         revealWhen: PackConditionSchema.optional(),
@@ -403,7 +411,11 @@ function entrySites(where: string, e: ReferenceEntry): Site[] {
         [where, e.revealWhen],
         [`${where}.done`, e.done],
     ];
-    return [...own.flatMap(([w, c]): Site[] => (c ? [[w, c]] : [])), ...rowRevealSites(where, e)];
+    return [
+        ...own.flatMap(([w, c]): Site[] => (c ? [[w, c]] : [])),
+        ...rowPinSites(where, e.pins),
+        ...rowRevealSites(where, e),
+    ];
 }
 
 export function guideConditionSites(
@@ -456,12 +468,25 @@ export function guideItemReferences(
     return refs;
 }
 
+/* `pins` is the whole list, and none of it is out of reach (ITEMS-91) */
+function entryPinProblems(where: string, e: ReferenceEntry): string[] {
+    return [
+        ...(e.pins && (e.pinId !== undefined || e.locationId !== undefined)
+            ? [`${where}: gives both pins and pinId or locationId (pins is the whole list)`]
+            : []),
+        ...rowPinOrderProblems({ where, pins: e.pins ?? [] }),
+    ];
+}
+
 /** Every guide entry's blank facts and reward tiers out of order (ITEMS-34, ITEMS-35, QUEST-07),
  * and a row's button its pad hasn't (PADREF-17). */
 export function guideFactProblems(reference: ReferenceSection[]): string[] {
     return [
         ...reference.flatMap(sec =>
-            sec.entries.flatMap(e => entryFactProblems(`reference ${sec.id}/${e.id}`, e)),
+            sec.entries.flatMap(e => {
+                const where = `reference ${sec.id}/${e.id}`;
+                return [...entryFactProblems(where, e), ...entryPinProblems(where, e)];
+            }),
         ),
         ...padProblems(reference),
     ];

@@ -9,6 +9,7 @@ import { PluginSettings } from '../plugins/settings.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
+import { BuildQuestion } from '../plugins/build-question.js';
 
 /* A plugin with asset code, for tests of builds (plugin-control.test.ts, pairing.test.ts). */
 
@@ -119,6 +120,7 @@ export function emptyPluginControl(
             sandboxes: new Map(),
         },
         settings: new PluginSettings(dir),
+        buildQuestion: new BuildQuestion(dir, () => {}),
         blocks: new ReadingBlocks(dir, () => {}),
         consent:
             consent ??

@@ -70,6 +70,20 @@ function foundForCell(lm: MapLandmark, c: PinSpoilerContext): boolean {
     return pinFound(lm, c) === 'met' && !isDonePlace(lm, done, c.pinCategories);
 }
 
+/** Whether the player has been in an area (a location id), the one they are in now included. */
+export const areaVisited = (scope: Pick<SpoilerScope, 'here' | 'visited'>, area: string): boolean =>
+    area === scope.here || scope.visited.has(area);
+
+/** SPOILERS-12: whether the pin is in, or leads to, an area its pack names that isn't visited. */
+export function pinAreaUnvisited(
+    lm: MapLandmark,
+    c: Pick<PinSpoilerContext, 'scope' | 'state' | 'pinRules'>,
+): boolean {
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const area = c.state ? findPinArea(ref, c.pinRules, c.state) : lm.area;
+    return area !== undefined && !areaVisited(c.scope, area);
+}
+
 /** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
 export function pinSpoilerView(
     lm: MapLandmark,
@@ -84,15 +98,13 @@ export function pinSpoilerView(
      * (MAP-62) is no find, so it goes with its room until the room is entered. */
     if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c)) return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
-    const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
-    const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
     const found = pinFound(lm, c);
     const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
     const key = spoilerKey.pin(locationId, lm.id);
     const view = scope.view(key, { found, safe: resultOf(reveal, state), kind: 'title' }, [
         lm.label,
     ]);
-    if (view !== 'shown' || !unvisited) return view;
+    if (view !== 'shown' || !pinAreaUnvisited(lm, c)) return view;
     /* SPOILERS-12: in (or leading to) an area not visited, as a name of it would be */
     return spoilerView(scope.level, {
         found,
@@ -189,6 +201,54 @@ export function pinAsNamed(
 ): MapLandmark | undefined {
     if (!spotlit && pinSpoilerView(lm, locationId, c) !== 'shown') return undefined;
     return pinAsShown(lm, locationId, c);
+}
+
+/** What a pin the level keeps back is called (SPOILERS-60): the Map's own "?". */
+export const HELD_PIN_NAME = '?';
+
+/** SPOILERS-60: the one answer to "what is this pin called here": its label where the level
+ * draws it by name, else "?". A route, a toast and a banner all ask here, never the label. */
+export function pinNameAtLevel(lm: MapLandmark, locationId: string, c: PinSpoilerContext): string {
+    return pinSpoilerView(lm, locationId, c) === 'shown' ? lm.label : HELD_PIN_NAME;
+}
+
+/** `pinNameAtLevel` for the pin with this id on any of the map's floors, with its own floor's
+ * cells; undefined when no floor has it (a note of the player's, a pin of another place). */
+export function pinNameOnMap(
+    id: string,
+    layers: readonly MapLayer[],
+    locationId: string,
+    c: PinSpoilerContext,
+): string | undefined {
+    for (const layer of layers) {
+        const lm = layer.landmarks.find(m => m.id === id);
+        if (lm) return pinNameAtLevel(lm, locationId, inLayer(c, layer));
+    }
+    return undefined;
+}
+
+/** What a screen builds its pin names from: the game's state is the one thing that comes later. */
+export type PinNameBase = Omit<PinSpoilerContext, 'state' | 'cellView'>;
+
+/** `pinNameAtLevel` for the app's own state (SPOILERS-70): no game loaded, nothing is named. */
+export function pinNameWhenLoaded(
+    lm: MapLandmark,
+    state: GameState | null,
+    base: PinNameBase,
+): string {
+    return state ? pinNameAtLevel(lm, state.locationId, { ...base, state }) : HELD_PIN_NAME;
+}
+
+/** `pinNameOnMap` for the app's own state and map: undefined until both are loaded. */
+export function pinNameOnMapWhenLoaded(
+    id: string,
+    map: { layers: readonly MapLayer[] } | undefined,
+    state: GameState | null,
+    base: PinNameBase,
+): string | undefined {
+    return map && state
+        ? pinNameOnMap(id, map.layers, state.locationId, { ...base, state })
+        : undefined;
 }
 
 /** The drawn pins a route may go through: never a "?" pin (SPOILERS-12: no route). */

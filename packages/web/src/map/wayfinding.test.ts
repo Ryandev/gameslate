@@ -20,8 +20,8 @@ describe('trailThrough', () => {
         expect(trail.label).toBe('All Secrets');
         expect(trail.waypoints.map(w => [w.label, w.landmarkId, w.layerId])).toEqual([
             ['Start', undefined, undefined],
-            ['Secret', 'a', 'f1'],
-            ['Secret', 'b', 'f2'],
+            [undefined, 'a', 'f1'],
+            [undefined, 'b', 'f2'],
         ]);
     });
 });
@@ -35,6 +35,9 @@ describe('wayfinding on a screen without the map', () => {
             positionRef: { current: null },
             locMap: undefined,
             customPinsForLocation: [],
+            pinName: () => undefined,
+            landmarkName: lm => lm.label,
+            next: null,
             send: () => undefined,
             showSpotlight: () => undefined,
             broadcastTrail: () => undefined,

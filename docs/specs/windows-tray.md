@@ -91,7 +91,7 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   the default browser, at `http://localhost:<port>/` (NETWORK-11).
 - **TRAY-03** A right click (or the menu key) on the icon opens its menu: the status line, which
   can't be clicked (greyed), a separator, then **Open GameSlate** (the default item, drawn
-  bold), **Restart GameSlate**, **Factory reset…** (TRAY-13) and **Quit GameSlate**, in that
+  bold), **Connect a phone or tablet** (FIRSTRUN-03), **Restart GameSlate**, **Factory reset…** (TRAY-13) and **Quit GameSlate**, in that
   order (it was "Reset pairing…" until the maintainer renamed it on 2026-12-22, #194). There is no "Start with
   Windows" item. The menu opens at the icon, on a scaled screen too. A click outside the menu
   closes it, choosing nothing. _(The menu at the icon: the maintainer's report, 2026-12-18, of it

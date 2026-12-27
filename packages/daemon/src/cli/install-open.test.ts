@@ -70,7 +70,7 @@ describe('the install opens GameSlate’s own page', () => {
         });
     });
 
-    it('PAIRING-48: the address is localhost and the port, never a .local name, an IP or https, with no path, query or fragment', () => {
+    it('PAIRING-48, FIRSTRUN-02: the address is localhost and the port, never a .local name, an IP or https, with no path, query or fragment', () => {
         const r = installOpening(facts({ shareLink: LINK }));
         expect(r.kind === 'open' && r.url).toBe(HERE);
         for (const port of [1, 4310, 65535]) {
@@ -342,7 +342,7 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
         }
     });
 
-    it('PAIRING-55: it only asks (GET) and never posts: a claim is a device’s own load', async () => {
+    it('PAIRING-55, FIRSTRUN-02: it only asks (GET) and never posts: a claim is a device’s own load, and the network is never turned on', async () => {
         const c = copy();
         await runInstallOpen(PORT, c.io);
         for (const [, init] of c.fetch.mock.calls as unknown as [

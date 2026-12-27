@@ -40,22 +40,52 @@ export const consentSpeaksOf = (consent: ConsentState | null, notice: string | n
         notice.startsWith(launchLine(p.game.name)),
     );
 
+/** Whether a game is running that the question or the waiting line is about: the no-game words
+ * would contradict it (SHELL-60). */
+export const consentHoldsGame = (consent: ConsentState | null | undefined): boolean =>
+    consent != null &&
+    consent.prompts.filter(q => q.kind === 'first').length + consent.waiting.length > 0;
+
+/** The game the PC has allowed and is reading, whose first data is on its way: the page says it
+ * waits for it (FIRSTRUN-22), not that no game streams. Its name is text in its slot; two games are
+ * "A and B", more "A, B and 2 more". */
+export const consentReadingGame = (consent: ConsentState | null | undefined): string | null => {
+    const names = consent?.reading.map(r => r.game.name) ?? [];
+    if (names.length === 0) return null;
+    if (names.length <= 2) return names.join(' and ');
+    return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+};
+
 /** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
  * close button. `skipGameId` is a game whose own "Launch it through GameSlate" line it replaces. */
 export function ConsentBanners({
     consent,
     onOpenPlugin,
+    inPopUp = null,
 }: {
     consent: ConsentState | null;
     onOpenPlugin: (pluginId: string) => void;
+    /** the question drawn as a pop-up instead (FIRSTRUN-16, 18): no line for it here */
+    inPopUp?: string | null;
 }) {
     if (!consent) return null;
-    const asking = consent.prompts.filter(q => q.kind === 'first');
-    const lines = [
+    const asking = consent.prompts.filter(q => q.kind === 'first' && q.promptId !== inPopUp);
+    const lines: Array<{
+        key: string;
+        entry: Entry;
+        text: string;
+        link?: boolean;
+    }> = [
         ...asking.map(q => ({
             key: `ask:${q.promptId}`,
             entry: q,
             text: WORDS.bannerAsk(q.game.name, q.plugin.name),
+        })),
+        ...consent.waiting.map(p => ({
+            key: `waiting:${p.plugin.id}:${p.game.id}`,
+            entry: p,
+            text: WORDS.bannerWaiting(p.game.name),
+            link: false,
         })),
         ...consent.paused.map(p => ({
             key: `paused:${p.plugin.id}:${p.game.id}`,
@@ -72,7 +102,13 @@ export function ConsentBanners({
         <>
             {lines.map(l => (
                 <div key={l.key} className="unsupported-game consent-banner" role="status">
-                    {l.text} <SettingsLink plugin={l.entry.plugin} onOpen={onOpenPlugin} />
+                    {l.text}
+                    {l.link !== false && (
+                        <>
+                            {' '}
+                            <SettingsLink plugin={l.entry.plugin} onOpen={onOpenPlugin} />
+                        </>
+                    )}
                 </div>
             ))}
         </>

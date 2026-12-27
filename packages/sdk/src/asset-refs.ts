@@ -22,7 +22,11 @@ export function floorplansFromOtherAssets(
         outputs.flatMap(o => (o.kind === 'floorplan' ? [floorplanFile(o.id)] : [])),
     );
     const named = outputs.flatMap(o =>
-        o.kind === 'location' ? (o.location.map?.layers ?? []).map(layer => layer.svg) : [],
+        o.kind === 'location'
+            ? (o.location.map?.layers ?? []).map(layer => layer.svg)
+            : o.kind === 'sharedLayers'
+              ? o.layers.map(layer => layer.svg)
+              : [],
     );
     return [...new Set(named.filter(svg => !own.has(svg)))];
 }

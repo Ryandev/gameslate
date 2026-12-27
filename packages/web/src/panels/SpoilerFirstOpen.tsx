@@ -15,14 +15,28 @@ import { SPOILER_LEVEL_HELP } from './SpoilerSection.js';
  * outside it and Escape do nothing, and everything behind it is inert while it's up.
  */
 
-/** Everything in `<body>` but `keep` is inert until the returned undo runs. */
-function inertAllBut(keep: HTMLElement): () => void {
+/* how many pop-ups hold each element inert: it is freed when the last lets go, not the first */
+const holders = new Map<Element, number>();
+
+/** Everything in `<body>` but `keep` is inert until the returned undo runs. Two pop-ups at once
+ * (a late one over an earlier) each hold it, and it stays inert until both are gone. */
+export function inertAllBut(keep: HTMLElement): () => void {
     const others = [...document.body.children].filter(
-        el => el !== keep && !el.hasAttribute('inert'),
+        el => el !== keep && (holders.has(el) || !el.hasAttribute('inert')),
     );
-    for (const el of others) el.setAttribute('inert', '');
+    for (const el of others) {
+        holders.set(el, (holders.get(el) ?? 0) + 1);
+        el.setAttribute('inert', '');
+    }
     return () => {
-        for (const el of others) el.removeAttribute('inert');
+        for (const el of others) {
+            const left = (holders.get(el) ?? 1) - 1;
+            if (left > 0) holders.set(el, left);
+            else {
+                holders.delete(el);
+                el.removeAttribute('inert');
+            }
+        }
     };
 }
 
@@ -36,7 +50,7 @@ function swallowEscape(e: globalThis.KeyboardEvent) {
 
 /* Tab and Shift+Tab go round the pop-up's own stops (from the pop-up itself, as it opens, Tab
  * goes on to the level chosen) */
-function holdTab(e: KeyboardEvent<HTMLElement>) {
+export function holdTab(e: KeyboardEvent<HTMLElement>) {
     if (e.key !== 'Tab') return;
     const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:checked, button')];
     const first = stops[0];

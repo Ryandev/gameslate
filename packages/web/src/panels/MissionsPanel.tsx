@@ -341,6 +341,7 @@ export function MainQuests(props: TabProps) {
                     ctx={ctx}
                     hideDone={props.options.hideFinishedChapters}
                     onAsk={ask}
+                    guide={props.guide}
                 />
             )}
             <TabTimelines {...props} tab="main" />
@@ -362,6 +363,7 @@ function SideQuests(props: TabProps) {
                     ctx={ctx}
                     hideDone={options.hideCompletedSideQuests}
                     onAsk={ask}
+                    guide={props.guide}
                 />
             )}
             {options.showPersonalNotes && props.customPins.length > 0 && (

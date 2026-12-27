@@ -491,3 +491,46 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   near it, using only what every spoiler level may show (gameslate-ps1, 2026-12-26).
 - **Print a list's words before building the maps that carry them,** at their longest and beside the row's
   buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).
+- **An item's card names its pin's place wherever the player stands** ("On the map in ..."): put the
+  condition that the place is reached on each of the entry's `pins`, beside what else that pin waits for.
+  With none reached there is no button, so the list needs no last entry (2026-12-26).
+
+**A quest's row has a small picture before its name** (`shows` on a mission, one or two of an `actor`, an
+`item` or an `icon`; MISSIONS-59). Give the person it is about, or what it wins, and only what the row's own
+words name: the core holds back an unseen item they don't name, but knows no actor's or icon's. With none
+the row draws the map around its `pins`, but below "Everything" never where the Map would hide something
+(a floor with `exploredWhen`, a place not visited), so give those quests `shows`. Keep the pictures in one table by mission id, with why a row has
+none, test that every id is in it, and look at the page: a tall model is small in it.
+
+**A quest's row points at its next part** (`pins` on a mission, a timeline entry and a Ref or item
+guide entry; MISSIONS-55, ITEMS-91). List them furthest along first, each with the `when` it is for;
+only a `when` that reads met counts, and a last entry with no `when` shows only when all before it read
+unmet, so an unread flag gives no button rather than a wrong place. In a timeline a `when` over 1,000
+characters, or one holding a `{ ref }`, fails every view the pack sends, and an older core drops the
+pins without a word: let the pack's code pick the pin and send that one with no `when`. A
+person who moves by the clock gets one entry a window, and the entry's words say when. Test every
+state a trade can be in, not the list: which pin shows, and that it is on the map you build
+(`rowPinProblems(catalogueRowPins(catalogue), places)`, in the test that already builds every map). Where a
+walkthrough step already goes to the thing a row is about, give the row that same pin and test that the two
+agree in every state. The core draws no button on a row a level keeps as a "?", so an unnamed boss is reached
+from his step, not his row; test that a row is named only where its pin is. A pin's id is unique only within
+its place (`ex_1` is in 79 of Ocarina's): name a pin with its `locationId`, and compare both.
+Where a person is listed isn't where they stand at that hour: follow the walk their schedule takes to
+its end (Majora's Mask's Anju meets in the kitchen, fifteen walks on from the desk she is listed at),
+and check the half days the actor is listed for in the same test. Somebody only a later day or age has
+is in no main setup, so mark them yourself, hidden until the game puts them there. Run every state's
+pin through the levels as a device that has been nowhere: a place the row names needs `reachedWhen`,
+and a common word that is also an item's name ("Cucco") holds back whoever has it in theirs
+(gameslate-shipofharkinian, 2026-12-27).
+- **A chain is played through once per way it can go wrong.** Read each person's day from start to finish
+  and list every step that can be missed: a thing not handed over, a letter not posted, a fight lost, another
+  quest that sends the person away. Each is a row of the test table with its moment, and says where the button
+  goes or that the entry is missed. A table of runs that go right passed 176 tests while Anju's keepsake,
+  Kafei's letter, the Gorman race and the milk run each led nowhere (2026-12-27).
+- **A deadline ends one reward, not always the whole row:** ask of each what can still be had after it, and
+  until when.
+- **Check who a pin is, not only that it exists:** beside each state write the name the quest wants, and
+  compare it with the built map's label. A wrong pin copied into pack and table passes every other check.
+  Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.
+- **A way in that is part of an actor (a temple that rises, a turtle) has no exit to mark.** Read the actor's
+  place as the maps are built and give it a mark of its own (2026-12-27).

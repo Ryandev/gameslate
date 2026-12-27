@@ -5,8 +5,8 @@ import type {
     GameState,
     SpoilerView,
 } from '@gameslate/sdk';
-import { useState } from 'react';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
+import { useActorListState, type EnemyFocus } from '../hooks/useEnemyFocus.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { actorMet, ActorFactsCard } from './ActorFactsCard.js';
 import { actorNameView } from './actorNameView.js';
@@ -17,7 +17,6 @@ import {
     heldChoices,
     passesFilters,
     pickChoice,
-    type FilterPicks,
 } from './actorFilters.js';
 import { ActorGrid, type GridTile } from './ActorGrid.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
@@ -42,6 +41,10 @@ export interface ActorSectionProps {
     pictureSrc: ActorPictureSrc;
     /** the manual's bestiary page (REFMAN-33): the grid and its chips alone, no fold-out head */
     bare?: boolean;
+    /** the enemy an item's "Dropped by" name asked to open; each ask opens it again (ITEMS-94) */
+    focus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it, so Ref drawn again later forces nothing */
+    onFocusApplied?: () => void;
 }
 
 interface ActorRow {
@@ -254,19 +257,10 @@ function ActorRows({
     );
 }
 
-export function ActorSection({
-    section,
-    notes,
-    state,
-    open,
-    onToggle,
-    pictureSrc,
-    bare = false,
-}: ActorSectionProps) {
+export function ActorSection(props: ActorSectionProps) {
+    const { section, notes, state, open, onToggle, pictureSrc, bare } = props;
     const { scope } = useSpoilers();
-    const [openKey, setOpenKey] = useState<string | null>(null);
-    /* kept while the page is open, not after a reload (QUEST-23) */
-    const [picks, setPicks] = useState<FilterPicks>({});
+    const { openKey, setOpenKey, picks, setPicks } = useActorListState(props);
     const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
     const filters = drawnFilters(
@@ -287,7 +281,7 @@ export function ActorSection({
     const { badge, noRecords } = headFacts(rows, scope.level === 'found');
     const body = (
         <>
-            <Intro text={section.intro} bare={bare} />
+            <Intro text={section.intro} bare={bare === true} />
             {hasChips(section) && (
                 <ActorFilterChips
                     filters={filters}

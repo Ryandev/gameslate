@@ -61,10 +61,14 @@ function usePinsAsSeen(
         cellView,
         pinCategories: p.pinCategories,
     };
-    /* a spotlit pin shows whatever the level would hold of it, but a goal pin NEXT does not name stays out (MAP-441) */
+    /* a spotlit pin is drawn, a goal pin NEXT does not name stays out (MAP-441) */
     const spotlit = (lm: MapLandmark) => isSpotlighted(lm) && goalPinVisible(lm, scope.nextGoal);
-    const spotlightView = (lm: MapLandmark) =>
-        spotlit(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc);
+    /* SPOILERS-60: a routed pin is still where the route goes, and still a "?" if the level holds
+     * its name back: the route never names it */
+    const spotlightView = (lm: MapLandmark) => {
+        const view = pinSpoilerView(lm, p.locationId, sc);
+        return view === 'withheld' && spotlit(lm) ? 'masked' : view;
+    };
     const viewed = passed.map(lm => ({ lm, view: spotlightView(lm) }));
     const ids = new Set(viewed.filter(v => v.view === 'masked').map(v => v.lm.id));
     const landmarks = viewed.flatMap(({ lm, view }) =>

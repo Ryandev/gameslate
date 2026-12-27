@@ -793,6 +793,10 @@ select {
     color: var(--ink);
     box-shadow: var(--elev-shadow);
 }
+/* MAP-488: a long label wraps rather than squeeze the close button */
+.trail-tag > .plain-icon-btn {
+    flex-shrink: 0;
+}
 
 /*
  * A floor tag (MAP-13, MAP-312, MAP-353): a dot at the stairs or door and a label hung off it. The
@@ -986,8 +990,12 @@ select {
     padding: 0;
     cursor: pointer;
     display: inline-flex;
+    /* a long reason a door is shut goes under the name, and wraps there (MAP-488) */
+    flex-wrap: wrap;
+    min-width: 0;
+    text-align: left;
     align-items: center;
-    gap: 7px;
+    gap: 3px 7px;
 }
 
 .trail-tag.is-wayfind-hud {
@@ -1027,7 +1035,6 @@ select {
     background: var(--accent-soft);
     padding: 1px 6px;
     border-radius: 4px;
-    white-space: nowrap;
 }
 
 .nudge-suggestions {
@@ -1229,6 +1236,110 @@ select {
     margin: 0;
     padding-left: 22px;
     max-width: 34rem;
+}
+
+/* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
+ * and over a game's page when the tray or `gameslate connect` asked for it. Its words are the
+ * plate's ink, every long word broken so nothing runs off a 360 px screen. */
+.connect-card {
+    max-width: 34rem;
+    margin: 16px 0 0;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.connect-card h2 {
+    margin: 0;
+    font-size: 16px;
+}
+.connect-card p {
+    margin: 0;
+}
+.connect-card .network-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.connect-card .qr-help,
+.connect-card .share-url {
+    color: var(--muted);
+}
+.connect-card .tool-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+}
+.connect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.connect-problem {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+.connect-joined {
+    font-weight: 700;
+}
+.connect-scan {
+    font-weight: 700;
+    font-size: 16px;
+}
+/* the code with its address and buttons beside it where there is room (FIRSTRUN-01) */
+.connect-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+}
+.connect-card .share-qr {
+    width: min(70vw, 220px);
+}
+.connect-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.connect-about > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+}
+.connect-about {
+    width: 100%;
+}
+.connect-about > summary::after {
+    content: '\25BE';
+    margin-left: 8px;
+}
+.connect-about p {
+    margin-top: 6px;
+}
+.connect-small {
+    align-self: flex-start;
+    margin: 12px 0 0;
+    min-height: 44px;
+}
+/* over a running game the card is the share sheet's scrolling pop-up (FIRSTRUN-01) */
+.connect-modal .connect-card {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
 }
 
 /* SHELL-32 to 41: a game found in a version no plugin checked, said in the page's body where the
@@ -2677,6 +2788,12 @@ select {
     font-variant-numeric: tabular-nums;
     color: var(--slot-ink-strong);
 }
+/* over a round slot's edge it lies on the pale page, where light figures can't be read (ITEMS-92) */
+[data-frame='page'] .slot-count {
+    background: var(--slot-bg);
+    border-radius: 999px;
+    padding: 0 4px;
+}
 
 .mm-mask-slot:hover {
     border-color: var(--border-strong);
@@ -3129,6 +3246,14 @@ select {
     flex-direction: column;
     gap: 6px;
     margin-top: 0;
+}
+
+/* a row's Show on map, under all it says, at the row's own edge, as its detail is (MISSIONS-58) */
+.goal-item-acts {
+    flex-basis: 100%;
+}
+.goal-item-acts:empty {
+    display: none;
 }
 
 /* a sequence's steps: a full-width row under the title, not a third column beside it */
@@ -4697,6 +4822,24 @@ select {
 .fact-needs-text {
     flex-basis: 100%;
 }
+/* ITEMS-96: a name in the Dropped by line is a chip like a Needs chip (.guide-need); as a button it
+ * takes the page's type and has its 44 px touch area from the THEME-05 list below. */
+button.guide-need {
+    font: inherit;
+    cursor: pointer;
+}
+.fact.is-droppedBy .drop-more {
+    color: var(--muted);
+}
+/* a tap on a chip's drawn edge must not reach the next row's invisible area (ITEMS-96) */
+.fact.is-droppedBy {
+    row-gap: 10px;
+}
+/* ITEMS-98: the line last of the facts and something after them (a place's divider, uses, notes):
+ * room below it */
+.facts:has(> .fact.is-droppedBy:last-child):not(:last-child) {
+    margin-bottom: 6px;
+}
 /* ITEMS-35: a reward in tiers, one a line, the count first */
 .fact-tiers {
     margin: 0;
@@ -4989,6 +5132,11 @@ select {
 }
 .seg-viewed .fl-btn {
     position: relative;
+}
+/* the tabs' own least width, in the unseen row that is measured too: a short name ("1F") is 44 px
+ * wide as a tab, so measuring its text alone judged the row narrower than it is (MAP-489) */
+.seg-viewed .fl-btn,
+.floor-measure .fl-btn.tab-size {
     min-width: 44px;
 }
 /* the plate is a floor button's height, so the bar does not grow; the touch area is 44 px high
@@ -5663,6 +5811,7 @@ select {
  * its middle, so how it looks doesn't change. tools/ui-check-specs.mjs probes the area. */
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,
@@ -5679,6 +5828,7 @@ select {
 }
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,
@@ -6197,6 +6347,10 @@ select {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+    /* QUEST-102: an even margin inside the tile's frame, in the same share of every tile (the small
+     * pictures elsewhere keep their own 2px: this is the grid's frame, not the picture) */
+    padding: 7%;
+    box-sizing: border-box;
 }
 /* no picture built: the name alone, in a frame of the same size */
 .actor-tile-blank {
@@ -6220,27 +6374,29 @@ select {
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
-/* QUEST-93: the tick sits with the name, never over the picture's corner */
+/* QUEST-93: at every width the tick (or ring, or the unknown mark) is on the picture's top right
+ * corner, full size and 8px in, and the name is centred on its own line */
 .actor-tile-label {
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 3px;
+    display: block;
     max-width: 100%;
 }
 .actor-tile-label .guide-mark,
 .actor-tile-label .unknown-mark {
-    flex: none;
+    position: absolute;
+    top: 8px;
+    right: 8px;
 }
-/* QUEST-95: on a phone the label is about 65px, so a tick beside the name would break ordinary
- * names mid-word: it is small, on the picture's corner, out of the name's line */
+/* a ring with no fill of its own (the not-done ring, the unknown mark) gets the page's, so it
+ * reads over a light picture too */
+.actor-tile-label .guide-mark.is-not_done,
+.actor-tile-label .unknown-mark {
+    background: var(--surface);
+    border-radius: 50%;
+}
+/* QUEST-95: on a phone the tile is about 65px, so the mark is small and 6px in */
 @media (max-width: 699px) {
-    .actor-tile-label {
-        display: block;
-    }
     .actor-tile-label .guide-mark,
     .actor-tile-label .unknown-mark {
-        position: absolute;
         top: 6px;
         right: 6px;
         transform: scale(0.7);

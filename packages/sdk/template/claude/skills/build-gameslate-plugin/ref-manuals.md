@@ -64,6 +64,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
     disc's layouts, which a test now holds the words to. Name a lever by what it starts ("Lever:
     starts the elevator"), and a tip that needs an item says "if you have it" (gameslate-ps1
     SOTN-70, SOTN-75, 2026-12-24).
+    A way through a room is read from every door of it and every moving platform's path points, the next
+    rooms' included, not from the one platform the question names: Woodfall Temple's boss key step named
+    the wrong ledge until a test on the archive held its doors and lift (Majora's Mask, 2026-12-27).
   - **A manual's story can open by the game's own progress flags.** With no walkthrough to
     reach, gate each part of The Story So Far, and the people and enemies first met in it, on the
     flag the game sets when that part opens (Sonic Unleashed: each country's open-on-the-globe
@@ -206,6 +209,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
     own `revealWhen` is met: `next-step.test.ts` (every scaffold) plays the guide as Next. A boss step titled with
     the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
     title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
+  - **A step's first sentence names the place its way starts from,** never "the arena" of the step before:
+    the player reads it alone, from anywhere. Hold it with a test over every step (gameslate-ps1's
+    `guide/guide.test.ts`, SOTN-154, 2026-12-27).
   - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
     story chapter before it done (begun) and its own last tracked step not done, with the
     chapter's own `revealWhen`, built from the walkthrough so the two can't drift (gameslate-ps1
