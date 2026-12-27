@@ -111,7 +111,8 @@ export function nudgeTrail(target: PinOnMap): MapTrail {
         label: 'Nudge',
         objectiveId: lm.requiresObjective,
         nudgeOnly: true,
-        waypoints: [{ landmarkId: lm.id, world: lm.world, label: lm.label, layerId }],
+        /* SPOILERS-62: no name on the wire */
+        waypoints: [{ landmarkId: lm.id, world: lm.world, layerId }],
     };
 }
 

@@ -22,6 +22,7 @@ import {
     WAYPOINT_TAG_GLOBAL_RE,
     type ReplyAction,
 } from './llm.js';
+import { chipFor, sentLabel, sentStops, waypointWords } from '../map/route-words.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { isSpent, namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
@@ -58,6 +59,7 @@ export interface ReplyContext {
 export interface ReplyResult {
     cleanText: string;
     trail: MapTrail | null;
+    trailChip?: string;
     actions: ReplyAction[];
 }
 
@@ -70,6 +72,9 @@ interface Target {
     layerId: string;
     objectiveId?: string;
     done: boolean;
+    /** a pin of the map's floors: each screen names it by its id (SPOILERS-62) */
+    onMap?: true;
+    shown?: boolean;
 }
 type Targets = Map<string, Target>;
 type LocationMap = NonNullable<GameManifest['locations'][string]['map']>;
@@ -104,8 +109,8 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
             if (isLandmarkHidden(lm, state, pinRules)) continue;
             const tapped = lm.id === ctx.focusedLandmark?.id;
             /* SPOILERS-25: a pin the map keeps back is never a button, whatever the model guessed */
-            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && pinShown(lm, layer)))
-                continue;
+            const named = pinShown(lm, layer);
+            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && named)) continue;
             into.set(lm.id, {
                 id: lm.id,
                 label: lm.label,
@@ -114,6 +119,8 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
                 layerId: layer.id,
                 objectiveId: lm.requiresObjective,
                 done: spent(lm),
+                onMap: true,
+                shown: named,
             });
         }
     }
@@ -165,17 +172,9 @@ function routeTo(
         ? [{ world: [state.position.x, state.position.y, state.position.z], label: 'Start' }]
         : [];
     return {
-        label,
+        label: sentLabel(label, stops),
         objectiveId,
-        waypoints: [
-            ...start,
-            ...stops.map(s => ({
-                landmarkId: s.id,
-                world: s.world,
-                label: s.label,
-                layerId: s.layerId,
-            })),
-        ],
+        waypoints: [...start, ...sentStops(stops)],
     };
 }
 
@@ -230,15 +229,10 @@ class WaypointButtons {
         if (this.seen.has(key) || this.seen.has(labelKey)) return;
         this.seen.add(key);
         this.seen.add(labelKey);
-        const label =
-            customLabel && /^set waypoint/i.test(customLabel.trim())
-                ? shortenChipText(customLabel.trim(), 36)
-                : shortenChipText(`Set waypoint to ${t.label}`, 36);
         this.actions.push({
             kind: 'waypoint',
             id: `wp-${t.id}`,
-            label,
-            targetName: t.label,
+            ...waypointWords(t, customLabel),
             landmarkId: t.id,
             world: t.world,
             layerId: t.layerId,
@@ -453,5 +447,6 @@ export function resolveTrailFromReplyOrQuery(ctx: ReplyContext): ReplyResult {
     const trail = map ? resolveTrail(ctx, state, targets) : null;
     const waypoints = waypointActions({ ctx, state, manifest, map, targets, cleanText, trail });
     const followups = followupActions(ctx, state, manifest, cleanText);
-    return { cleanText, trail, actions: [...waypoints, ...followups].slice(0, MAX_ACTIONS) };
+    const actions = [...waypoints, ...followups].slice(0, MAX_ACTIONS);
+    return { cleanText, trail, ...chipFor(trail, targets, ctx), actions };
 }
