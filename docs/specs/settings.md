@@ -1711,13 +1711,18 @@ mock-up on 2026-12-25; the ticket wins where the two differ.
 - **SETTINGS-412** Below it, "Built maps by game" lists every game with built maps, largest
   first, each with its size, the game by its title where an installed plugin lists it. A game
   whose plugin isn't installed (so the PC has no title for it) shows "Its plugin isn't installed"
-  in place of a title, never its folder name. A game with no maps built isn't listed. With none
+  (or whose plugin is hidden) shows "Its plugin isn't installed or is hidden" in place of a
+  title, never its folder name; until the plugin list has arrived (or if it never does) the row
+  says "Title unavailable" and claims nothing about the plugin. A game with no maps built isn't listed. With none
   built, the page says "No maps are built."
 - **SETTINGS-413** The PC's answer comes from `GET /api/storage`, for a paired device or the PC
   and no one else (`who: 'paired'`): a visitor is refused. It holds sizes in bytes and each
   game's id, and no path, no file name and no text a plugin wrote. A folder under the map builds
   whose name isn't a plain game id is counted in the total and left out of the list. Read-only:
-  it changes nothing. _(For the lead's security review: a new route, read-only.)_
+  it changes nothing. A request from another site's page is refused (`fromOwnPage`). The folders
+  are walked asynchronously, once for both numbers, each hard-linked file counted once; a file
+  that vanishes mid-walk counts 0; requests share one walk and its answer for 10 seconds; a walk
+  that fails answers 500 in fixed words with no path. _(For the lead's security review: a new route, read-only.)_
 - **SETTINGS-414** The page reads the PC's answer once, through its schema, and says when it
   couldn't ("The PC's storage couldn't be read."), never a size it made up.
 
