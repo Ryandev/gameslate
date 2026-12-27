@@ -43,19 +43,23 @@ export const consentSpeaksOf = (consent: ConsentState | null, notice: string | n
 /** Whether a game is running that the question or the waiting line is about: the no-game words
  * would contradict it (SHELL-60). */
 export const consentHoldsGame = (consent: ConsentState | null | undefined): boolean =>
-    consent != null && consent.prompts.length + consent.waiting.length > 0;
+    consent != null &&
+    consent.prompts.filter(q => q.kind === 'first').length + consent.waiting.length > 0;
 
 /** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
  * close button. `skipGameId` is a game whose own "Launch it through GameSlate" line it replaces. */
 export function ConsentBanners({
     consent,
     onOpenPlugin,
+    inPopUp = null,
 }: {
     consent: ConsentState | null;
     onOpenPlugin: (pluginId: string) => void;
+    /** the question drawn as a pop-up instead (FIRSTRUN-16, 18): no line for it here */
+    inPopUp?: string | null;
 }) {
     if (!consent) return null;
-    const asking = consent.prompts.filter(q => q.kind === 'first');
+    const asking = consent.prompts.filter(q => q.kind === 'first' && q.promptId !== inPopUp);
     const lines: Array<{
         key: string;
         entry: Entry;

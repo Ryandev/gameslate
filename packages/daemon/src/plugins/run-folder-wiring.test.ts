@@ -200,6 +200,16 @@ describe('GAMEDIR-42: the move sentence, whole, only for a refusal of the place 
         );
     });
 
+    it('is not said while ~/Games already holds the game’s files and only a copy runs from Downloads', () => {
+        const r = rig();
+        r.put('Games', 'g', 'oot.o2r');
+        r.put('Downloads', 'soh', 'oot.o2r');
+        r.see('Downloads/soh');
+        r.allow();
+        expect(r.view().sources.length).toBeGreaterThan(0);
+        expect(JSON.stringify(r.view().unoffered)).not.toContain('Move the game');
+    });
+
     it('is not said for a game already in ~/Games whose mods folder is a link', () => {
         const r = rig();
         r.put('Games', 'soh', 'oot.o2r');

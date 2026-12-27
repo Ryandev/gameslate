@@ -9,7 +9,7 @@ import {
     type NetworkAccessBody,
     type NetworkAccessResponse,
 } from '@gameslate/sdk';
-import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
+import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from './access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import { saveLanAccess } from '../config/daemon-config.js';
@@ -130,6 +130,8 @@ export function daemonNetwork(
         /** whether GameSlate has a main device (PAIRING-59) */
         hasMain?: () => boolean;
     },
+    /** the core's list of Windows games: a test gives its own */
+    windowsPrograms: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
 ): NetworkAccess {
     const https = daemonHttps(opts, daemon);
     const startMdns = opts.startMdns ?? startMdnsResponder;
@@ -149,7 +151,7 @@ export function daemonNetwork(
         secureLink: () => secureLink(https.httpsName, access.port),
         addressLink: () => addressLink(https.address, access.port),
         pcOs: () => currentOs().network.pcOs,
-        windowsGames: () => WINDOWS_PROGRAMS.length > 0,
+        windowsGames: () => windowsPrograms.length > 0,
         log,
     });
     return access;

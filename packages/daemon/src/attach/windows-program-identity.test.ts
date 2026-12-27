@@ -203,3 +203,33 @@ describe('WINGAME-05, WINGAME-06: a listed program is identified without the rig
         expect(asked).toEqual([]);
     });
 });
+
+describe('WINGAME-04: the stored path is the resolved one, whatever way the game was started', () => {
+    const long = `${HOME}\\Games\\SoH\\soh.exe`;
+    const diskCtx: PathContext = {
+        ...ctx,
+        pc: gameFolderRoots(
+            HOME,
+            () => {},
+            windowsHost(
+                {},
+                fakeDisk({
+                    folders: [`${HOME}\\Games\\SoH`, `${HOME}\\Downloads`],
+                    files: [long],
+                    links: { [`${HOME}\\Downloads\\Junction`]: `${HOME}\\Games\\SoH` },
+                    shortNames: { [`${HOME}\\Games\\SOHXXX~1`]: `${HOME}\\Games\\SoH` },
+                }),
+            ),
+        ),
+    };
+    it.each([
+        ['a junction', `${HOME}\\Downloads\\Junction\\soh.exe`],
+        ['a short (8.3) name', `${HOME}\\Games\\SOHXXX~1\\soh.exe`],
+        ['another letter case', 'c:\\users\\bob\\games\\soh\\SOH.EXE'],
+    ])('started through %s, the stored path is the real one', (_n, started) => {
+        const { k32 } = k32Of(started);
+        const r = identifyProgram(programOpener(k32), candidate, diskCtx, serve(real));
+        if (!('identified' in r)) throw new Error(`not identified: ${JSON.stringify(r)}`);
+        expect(r.identified.program.path).toBe(long);
+    });
+});

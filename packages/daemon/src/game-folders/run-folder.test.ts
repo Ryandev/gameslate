@@ -154,6 +154,24 @@ describe('GAMEDIR-40, 42, 43: what a bad or another-source look does', () => {
     });
 });
 
+describe('GAMEDIR-42: a player whose own folder holds the files is never told to move', () => {
+    it('GAMEDIR-42: Downloads beside a ~/Games/g that holds the files: the move is not said', () => {
+        const r = rig();
+        put('Games', 'g', 'oot.o2r');
+        r.running.seenRun(game, put('Downloads', 'soh', 'oot.o2r'));
+        const { sources, unoffered, found } = r.choices();
+        expect(sources.map(s => s.folder)).toEqual(['~/Games/g']);
+        expect(found).toBeNull();
+        expect(unoffered.map(u => u.reason).join('\n')).not.toContain(MOVE);
+    });
+
+    /* why `sayRefused` needs no carve-out: a look at a run gives one folder, so a refused Downloads
+     * is never beside an offered folder from the same look */
+    it('GAMEDIR-42: a run names one folder, so a refused one is never beside an offer', () => {
+        expect(runCandidate(put('Downloads', 'soh', 'oot.o2r')).candidates).toHaveLength(1);
+    });
+});
+
 describe('GAMEDIR-43: the folder of a run lasts that run', () => {
     it('GAMEDIR-43: gone forgets it, and an agreement made stays', () => {
         const r = rig();

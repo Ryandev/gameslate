@@ -55,6 +55,13 @@ describe('fillChipText with durations', () => {
             'Played 7h 29m 03s',
         );
     });
+    it('ITEMS-99: a playtime counter reads as time played in chip text', () => {
+        const played = [{ id: 'played', label: 'Play Time', format: 'playtime' as const }];
+        const now = { ...state, counters: { played: 511_983 } };
+        expect(fillChipText('Played {counter:played}', { location: 'X' }, now, played)).toBe(
+            'Played 8m 31s',
+        );
+    });
     it('fills a duration counter as a time and other counters as numbers', () => {
         expect(
             fillChipText(

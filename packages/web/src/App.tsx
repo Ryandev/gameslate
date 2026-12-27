@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
@@ -33,6 +34,7 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
+import { readPopUpFor } from './panels/readQuestionRules.js';
 import { BuildAskedProvider, useBuildAsked } from './panels/BuildQuestionSlot.js';
 import { CardAskProvider } from './panels/ConnectCard.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
@@ -311,13 +313,29 @@ export function App() {
 
 /** Which pop-up is up (so the .local toast waits, SHELL-22), and where the build question waits:
  * another pop-up is up, or the page in front is not the game's (Settings, Chat, a guide). */
-function usePopUps(m: AppModel, live: boolean, adding: boolean, page: Page | null) {
+function usePopUps(
+    m: AppModel,
+    at: { live: boolean; adding: boolean; page: Page | null; mayChange: boolean },
+) {
+    const { live, adding, page, mayChange } = at;
     const buildAsked = useBuildAsked();
-    const spoilerAsked = live && spoilerQuestionFor(m) !== null;
+    const spoilerDue = live && spoilerQuestionFor(m) !== null;
     const away = page === 'settings' || page === 'chat' || (page !== null && isGuidePage(page));
+    const [readAway, onReadAway] = useState<string | null>(null);
+    /* the read and build pop-ups wait for another page or pop-up of the player's, not for the
+     * spoiler question: that one comes after both (FIRSTRUN-17), though the game's own pages wait
+     * for its answer (SPOILERS-03) */
+    const hold = adding || away;
+    /* the read question's pop-up, from the same facts the banners draw it by (FIRSTRUN-17) */
+    const readAsked =
+        readPopUpFor({ consent: m.live.consent, mayChange, hold, away: readAway }) !== null;
+    const spoilerAsked = spoilerDue && !readAsked && !buildAsked;
     return {
-        popUpOpen: spoilerAsked || (live && adding) || buildAsked,
-        hold: spoilerAsked || adding || away,
+        popUpOpen: spoilerAsked || (live && adding) || buildAsked || readAsked,
+        hold,
+        spoilerAsked,
+        readAway,
+        onReadAway,
     };
 }
 
@@ -365,7 +383,8 @@ function Shell({ m }: { m: AppModel }) {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
-    const { popUpOpen, hold } = usePopUps(m, live, guides.adding, page);
+    const mayChange = mayChangeOf(pairing.view) === true;
+    const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange });
     const lastPlayed = lastPlayedOf(m, stream);
     const place: Place = { title: loc.placeTitle };
 
@@ -384,15 +403,17 @@ function Shell({ m }: { m: AppModel }) {
                 onAddGuide={() => guides.setAdding(true)}
             />
 
-            <HostToast popUpOpen={popUpOpen} />
+            <HostToast popUpOpen={pops.popUpOpen} />
             <ShellBanners
                 m={m}
                 stream={stream}
                 lastPlayed={lastPlayed}
-                mayChange={mayChangeOf(pairing.view) === true}
+                mayChange={mayChange}
                 pairing={pairing.view}
                 recheck={pairing.recheck}
-                hold={hold}
+                hold={pops.hold}
+                readAway={pops.readAway}
+                onReadAway={pops.onReadAway}
             />
 
             <PageBody
@@ -412,7 +433,7 @@ function Shell({ m }: { m: AppModel }) {
                 />
             )}
             {toast}
-            {live && <SpoilerQuestionSlot m={m} />}
+            {live && pops.spoilerAsked && <SpoilerQuestionSlot m={m} />}
         </div>
     );
 }
