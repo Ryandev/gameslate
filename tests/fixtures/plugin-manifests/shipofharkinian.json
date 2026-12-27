@@ -2,13 +2,13 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.37",
+    "version": "0.8.38",
     "sdkApi": 5,
     "minSdk": "0.46.0",
     "games": [
         {
             "id": "ship-of-harkinian",
-            "mapsSince": "0.8.37",
+            "mapsSince": "0.8.38",
             "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
             "inputs": [
                 {
@@ -203,7 +203,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "2c493f6fb75a7bff7ddbd8211fe6fc45f115fa10d812b449eb898eab2571cfa3"
+        "sha256": "d67888cf42ac2a5f3b290b5f6178265a880c9c1bcb388e94bbdfae860cc6f04f"
     },
     "wasm": [
         {
@@ -213,6 +213,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "5daf5c06b8284436c8438559c522262becf5b827499061304a9c13bccdad0fc7"
+        "sha256": "e280c369992f143d11db9e65be3a63d256ce7244c47a2c7627b69eccfa25341b"
     }
 }
