@@ -68,6 +68,19 @@ export function projectWorldToMap3D(
 }
 
 /**
+ * `projectWorldToMap3D`, or `undefined` for a place behind a camera floor's camera (MAP-549): the
+ * one place that is decided. A caller that draws, centres on or measures a place asks this and
+ * skips what it doesn't give, so no NaN reaches a style, a line or a distance.
+ */
+export function findProjectWorldToMap3D(
+    view: MapView3D,
+    world: { x: number; y: number; z: number; headingDeg?: number },
+): CameraProjection | undefined {
+    const p = projectWorldToMap3D(view, world);
+    return p.behindCamera ? undefined : p;
+}
+
+/**
  * Inverse of `projectWorldToMap3D` onto horizontal plane `y = fallbackY` so tapping or
  * long-pressing to drop a note works accurately even while rotated or tilted in 3D.
  */
