@@ -5,7 +5,7 @@
  * The real SettingsPage is opened where a banner's link opens it (the Plugins page, at the plugin
  * the question is about) with eight plugins listed, the question being about the last one, and
  *  - the Allow button is inside the window with no scrolling, at least 44 px high and wide;
- *  - the question is above every plugin card;
+ *  - the question is above the plugin's page;
  *  - with Plugins scrolled away, pressing the link again brings Allow back into view;
  *  - the question starts inside the window too (the card the link opens does not scroll it away).
  * Pictures go to --out (default: the system temp folder). No baseline is read or written. Run
@@ -136,7 +136,8 @@ const measure = () => {
         b => b.textContent.trim() === 'Allow',
     );
     const dialog = document.querySelector('.consent-dialog');
-    const card = document.querySelector('.plugin-block');
+    /* the plugin's page, which the link opens (SETTINGS-319), where its card used to be */
+    const card = document.querySelector('.plugin-page');
     return {
         allow: allow ? box(allow) : null,
         dialogTop: dialog ? box(dialog).top : null,
@@ -203,7 +204,7 @@ async function main() {
             }
             ok(
                 m.cardTop === null || (m.dialogTop !== null && m.dialogTop < m.cardTop),
-                `${at} SETTINGS-174 the question is not above the plugin cards`,
+                `${at} SETTINGS-174 the question is not above the plugin's page`,
             );
             ok(
                 m.dialogTop !== null && m.dialogTop >= 0,

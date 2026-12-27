@@ -37,3 +37,9 @@ export function openSettingsPage(
     page: unknown,
     id: string,
 ): Promise<{ locator(selector: string): unknown; getByRole(role: string, o?: object): unknown }>;
+
+/** Opens the page of the installed plugin called `name` from Settings → Plugins; the plugin's page. */
+export function openPluginPage(
+    page: unknown,
+    name: string,
+): Promise<{ locator(selector: string): unknown; getByRole(role: string, o?: object): unknown }>;

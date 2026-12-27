@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TabState } from '../tools/ui-check-nav.mjs';
-import { openPanel, SETTINGS_PAGE_IDS } from '../tools/ui-check-nav.mjs';
+import { openPanel, openPluginPage, SETTINGS_PAGE_IDS } from '../tools/ui-check-nav.mjs';
 import { SETTINGS_PAGES } from '../packages/web/src/settings/settings-route.js';
 
 /*
@@ -229,5 +229,39 @@ describe('openPanel', () => {
 describe('the Settings pages the checks open', () => {
     it("SETTINGS-158: the checks name the pages by the app's closed list, in its order", () => {
         expect(SETTINGS_PAGE_IDS).toEqual([...SETTINGS_PAGES]);
+    });
+});
+
+describe("a plugin's page the checks open (SETTINGS-310, 313)", () => {
+    /* a page that answers every locator with one that records what was done to it */
+    function recordingPage() {
+        const log: string[] = [];
+        const locator = (selector: string): unknown => {
+            const self = {
+                selector,
+                first: () => self,
+                filter: (o: { has: { selector: string } }) =>
+                    locator(`${selector} has ${o.has.selector}`),
+                count: () => Promise.resolve(0),
+                click: () => Promise.resolve(void log.push(`click ${selector}`)),
+                waitFor: () => Promise.resolve(void log.push(`wait ${selector}`)),
+            };
+            return self;
+        };
+        return { log, page: { locator } };
+    }
+
+    it("goes to Plugins, clicks the named plugin's row and waits for its page", async () => {
+        const { log, page } = recordingPage();
+        const view = await openPluginPage(page, 'Blasphemous');
+        expect(log).toEqual([
+            'click [data-panel-tab="settings"]',
+            'click .settings-row[data-page="plugins"]',
+            'wait .settings-card',
+            'wait a.plugin-row has .settings-row-title',
+            'click a.plugin-row has .settings-row-title',
+            'wait .plugin-page',
+        ]);
+        expect(view).toMatchObject({ selector: '.plugin-page' });
     });
 });

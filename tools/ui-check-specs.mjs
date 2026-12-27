@@ -444,10 +444,15 @@ async function checkSettingsLevels(page, game, expect) {
         'Settings does not open at its list of pages',
     );
     await openSettingsPage(page, 'plugins');
+    /* the playing game's plugin opens by itself (SETTINGS-323): the list is one crumb back */
+    const back = page.locator('.settings-crumbs a', { hasText: 'Plugins' });
+    if ((await page.locator('.plugin-page').count()) > 0 && (await back.count()) > 0)
+        await back.first().click();
+    await page.locator('a.plugin-row').first().waitFor({ timeout: 5000 });
     const s = await page.evaluate(() => ({
         nested: document.querySelectorAll('.settings-card .settings-card').length,
         crumbs: [...document.querySelectorAll('.settings-crumbs li')].map(li => li.textContent),
-        items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
+        items: [...document.querySelectorAll('.settings-card .settings-list')].map(
             el => window.getComputedStyle(el).backgroundColor,
         ),
     }));
@@ -459,8 +464,8 @@ async function checkSettingsLevels(page, game, expect) {
             !bg.startsWith('rgba(0, 0, 0, 0)') && luminance(bg) < 0.1,
             `a Settings item isn't on a dark card (${bg})`,
         );
-    /* tapping a plugin opens it in place: no dialog, no new page */
-    const plugin = page.locator('.plugin-block:not([open]) > summary').first();
+    /* tapping a plugin opens its page in place: no dialog, no new window */
+    const plugin = page.locator('a.plugin-row').first();
     if (await plugin.count()) {
         await plugin.click();
         expect(

@@ -62,6 +62,20 @@ export async function openSettingsPage(page, id) {
     return card;
 }
 
+/** The page of the installed plugin called `name` (`.plugin-page`), opened from its row in
+ * Settings → Plugins, where the old card used to be (SETTINGS-310, 313). */
+export async function openPluginPage(page, name) {
+    await openSettingsPage(page, 'plugins');
+    const row = page
+        .locator('a.plugin-row')
+        .filter({ has: page.locator('.settings-row-title', { hasText: name }) });
+    await row.first().waitFor();
+    await row.first().click();
+    const view = page.locator('.plugin-page');
+    await view.waitFor({ timeout: 5000 });
+    return view;
+}
+
 /* How long the whole opening has: the wait for the tab to be live, the click and the wait for it to
  * take, one deadline for all of it, in monotonic time. Generous, since a loaded machine runs a
  * browser slowly (SHELL-42, DEMO-64): at a fiftieth of its speed (ui-slowed-tabs) the app took longer than 30 s to be
