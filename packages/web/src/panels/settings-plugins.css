@@ -75,6 +75,12 @@
     color: var(--muted);
     font-size: 15px;
 }
+/* a link written on the gold in a plugin's page (Block reading) is in the page's ink, not its trim,
+ * which was 2.5:1 on the gold; the Plugins list's plates keep the trim on dark */
+[data-frame='page'] .settings-group > .plugin-job-note .text-link-btn {
+    color: var(--page-ink);
+    text-decoration: underline;
+}
 /* anything tapped on these pages is 44 px at least (SETTINGS-166, 320) */
 .plugins-page button,
 .plugins-page summary,

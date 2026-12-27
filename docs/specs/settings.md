@@ -1120,7 +1120,7 @@ no sub-pages" (`docs/game-skins.md`).
   popup) is 4.5:1 or better against what it sits on, and everything tapped is at least 44 px
   high and wide.
 - **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
-  "●" and its word.
+  "●" and its word; a plugin that isn't installed shows "○" and its word.
 - **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
   title, or "No game playing"), how many devices are connected, and the page's one lead action,
   "Add a phone or tablet", solid red, which opens Share with another device.

@@ -46,7 +46,10 @@ const plugin = n => ({
     files: { lines: [], grants: [], accepted: true, problem: null },
     games: [game('g' + n)],
 });
-const plugins = [1, 2, 3, 4, 5, 6, 7, 8].map(plugin);
+/* the plugin the link opens has a long page (many games), so that scrolling it away is possible */
+const plugins = [1, 2, 3, 4, 5, 6, 7, 8].map(n =>
+    n === 8 ? { ...plugin(n), games: Array.from({ length: 100 }, (_, i) => game('g8-' + i)) } : plugin(n),
+);
 const prompt = {
     promptId: 'q1', kind: 'first', game: { id: 'g8', name: 'Ship of Harkinian' },
     plugin: { id: 'p8', name: 'Plugin 8', version: '1.0.0' },

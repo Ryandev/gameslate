@@ -143,7 +143,8 @@ const measure = () => {
         ),
     ].map(el => ({
         what: el.textContent.trim().slice(0, 40),
-        ...size(el),
+        /* a credit's link takes taps across its whole row (THEME-05): that row is its area */
+        ...size(el.matches('a.credit-name') ? (el.closest('.credit') ?? el) : el),
         icon: el.tagName === 'BUTTON' && el.querySelector('svg, img') !== null,
         hidden: css(el, 'display') === 'none' || el.getClientRects().length === 0,
     }));
@@ -157,7 +158,8 @@ const measure = () => {
         tapped: tapped.filter(t => !t.hidden),
         states: [...document.querySelectorAll('.settings-state, .plugin-page-state')].map(el => ({
             text: el.textContent.trim(),
-            mark: el.textContent.includes('●'),
+            /* a mark: filled for a state, hollow for not installed (SETTINGS-165) */
+            mark: /[●○]/.test(el.textContent),
         })),
         texts: [
             ...document.querySelectorAll(
