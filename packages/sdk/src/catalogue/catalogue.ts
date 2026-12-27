@@ -73,7 +73,7 @@ export const CounterSchema = z
         role: z.enum(['health', 'magic', 'armor', 'keys']).optional(),
         /** `percent`: a 0..max bar (max defaults to 1), shown as a percentage. `duration`: whole
          * milliseconds, shown as 1'23"456 (also in chips); `playtime`: whole milliseconds of time
-         * played, shown without them, 8m 31s, then 2h 24m 58s (ITEMS-99, sdk NEXT); any other
+         * played, shown without them, 8m 31s, then 2h 24m 58s (ITEMS-99, sdk 0.48.0); any other
          * value reads as unknown, and `display` doesn't apply */
         format: z.enum(['number', 'percent', 'duration', 'playtime']).optional(),
         /** a `percent`'s digits after the point, as the game shows it ("200.6%" is 1); none by

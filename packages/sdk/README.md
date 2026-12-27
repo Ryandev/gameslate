@@ -97,8 +97,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.47.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.48.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.48.0** (ITEMS-99, #786): a counter's `format` may be `playtime`: whole milliseconds of time played,
+  shown without them (42s, 8m 31s, 2h 24m 58s) on the card, the counter row and in chip text.
+  `duration` is unchanged and keeps its milliseconds for race times. `formatPlaytime` is exported
+  beside `formatDuration`. The format list is a strict enum: a plugin using `playtime` needs this sdk,
+  an older core refuses the file and the pack, so a plugin using it declares `minSdk` as this release's
+  number or newer.
 - **0.47.0** (QUEST-100, QUEST-101, ITEMS-93 to ITEMS-95, #766): two optional fields. An actor note's drop may
   name `itemId` (a catalogue item id), and an `itemGuide` entry may carry `droppedBy`, a sentence. An
   item's card then draws a labelled "Dropped by" line naming the enemies whose notes drop it (their

@@ -15,6 +15,8 @@ export function ConnectBanner(props: {
     pairing: PairingView | undefined;
     away: number | null;
     stream: StreamStatus;
+    /** the read question's pop-up is up (FIRSTRUN-17), known in this render */
+    popUpUp?: boolean;
     recheck?: () => void;
 }) {
     const { asked, problem } = useCardAsk();
@@ -24,8 +26,8 @@ export function ConnectBanner(props: {
     const [up, setUp] = useState(false);
     const emptyPage = props.stream === 'not-streaming';
     const showing = props.stream === 'streaming' || (problem !== null && !emptyPage);
-    /* never beside the build question's pop-up: it waits (the minute still runs) */
-    const visible = asked && !spent && !closed && showing && !buildAsked;
+    /* never beside the build or read question's pop-up: it waits (the minute still runs) */
+    const visible = asked && !spent && !closed && showing && !buildAsked && props.popUpUp !== true;
     useEffect(() => {
         if (visible) setUp(true);
     }, [visible]);
