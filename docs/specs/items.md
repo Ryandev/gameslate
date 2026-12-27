@@ -378,3 +378,8 @@
 - **ITEMS-95** A notes file that can't be read, or isn't built yet, is the entry's `droppedBy` sentence
   too, never "nothing drops it". The line and the names in it go nowhere but the screen: the chat
   prompt holds none of it. _(#766)_
+- **ITEMS-96** The Dropped by line reads as a tidy wrapped list at any width from 320 px: each name
+  is a button at least 44 px high with its comma in the same unbreakable group, so no row starts with
+  a comma; "and N more" is an item of its own in the same flow; rows sit no more than 48 px apart
+  (the 44 px target and no more air), the touch areas don't overlap, and nothing overflows sideways.
+  _(#766 tidy; tools/ui-check-dropped-by.mjs)_

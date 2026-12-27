@@ -34,8 +34,7 @@ export function DroppedByText({ line, show }: { line: DroppedBy; show: DroppedBy
     return (
         <>
             {line.names.map((n, i) => (
-                <span key={n.key}>
-                    {i > 0 && ', '}
+                <span key={n.key} className="drop-item">
                     {show ? (
                         <button type="button" className="text-link-btn" onClick={() => show(n.key)}>
                             {n.name}
@@ -43,9 +42,10 @@ export function DroppedByText({ line, show }: { line: DroppedBy; show: DroppedBy
                     ) : (
                         n.name
                     )}
+                    {(i < line.names.length - 1 || line.more > 0) && ', '}
                 </span>
             ))}
-            {line.more > 0 && ` and ${line.more} more`}
+            {line.more > 0 && <span className="drop-item">{`and ${line.more} more`}</span>}
         </>
     );
 }

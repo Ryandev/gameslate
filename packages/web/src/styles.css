@@ -4718,6 +4718,20 @@ select {
 .fact-needs-text {
     flex-basis: 100%;
 }
+/* ITEMS-96: the Dropped by line is a wrapped list: each name keeps its comma in its own group, so
+ * no row starts with one, and rows sit one 44 px target apart. tools/ui-check-dropped-by.mjs */
+.fact.is-droppedBy {
+    column-gap: 4px;
+    row-gap: 0;
+}
+.drop-item {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+.drop-item .text-link-btn {
+    padding: 0 1px;
+}
 /* ITEMS-35: a reward in tiers, one a line, the count first */
 .fact-tiers {
     margin: 0;
