@@ -8,7 +8,9 @@ const debug = createDebug('gameslate:update');
  * serves and reloads itself once if that isn't the one it runs. */
 
 export const APP_BUILD_PATH = '/api/app-build';
-/** sessionStorage: the build this tab last reloaded for, so one build never reloads it twice */
+/** sessionStorage: the move this tab last reloaded for (the build it ran, and the build it went
+ * for), so a page that is still the old build after its reload never reloads again, while a
+ * page that has since moved to another build can be sent back to an earlier one (SHELL-66). */
 export const RELOADED_FOR_KEY = 'gameslate.reloadedForBuild';
 /** How often a reload that is held back looks again. */
 const HELD_RETRY_MS = 1000;
@@ -65,6 +67,8 @@ export interface AppUpdateDeps {
     storage: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
+const moveOf = (running: string, served: string): string => `${running}>${served}`;
+
 /** Asks, and reloads when the PC serves another app than this one, never twice for one build. */
 export function createAppUpdate(deps: AppUpdateDeps): { check: () => Promise<void> } {
     let waitingFor: string | null = null;
@@ -73,14 +77,14 @@ export function createAppUpdate(deps: AppUpdateDeps): { check: () => Promise<voi
             window.setTimeout(() => reloadWhenFree(served), HELD_RETRY_MS);
             return;
         }
-        deps.storage.setItem(RELOADED_FOR_KEY, served);
+        deps.storage.setItem(RELOADED_FOR_KEY, moveOf(deps.ownBuild, served));
         deps.reload();
     };
     const check = async (): Promise<void> => {
         if (deps.ownBuild === '' || waitingFor !== null) return;
         const served = await deps.askServedBuild();
         if (served === null || served === deps.ownBuild) return;
-        if (deps.storage.getItem(RELOADED_FOR_KEY) === served) return;
+        if (deps.storage.getItem(RELOADED_FOR_KEY) === moveOf(deps.ownBuild, served)) return;
         waitingFor = served;
         reloadWhenFree(served);
     };

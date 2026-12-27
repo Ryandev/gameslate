@@ -124,10 +124,11 @@
   open, and on the same place and floor of the Map when the Map was showing a place the player
   isn't in (Show on map). _(#825)_
 - **SHELL-65** The page never takes away something half done: while text is typed and not sent
-  or saved (the chat's box, or a field being edited) or a chat answer is arriving, it waits, and
+  or saved (the chat's box, a field being edited, a map note still open) or a chat answer is arriving, it waits, and
   reloads when that is finished. _(#825)_
-- **SHELL-66** It can't loop: a tab reloads at most once for each web app the PC serves (it
-  remembers the one it reloaded for), and a second, different one reloads again. When the PC
+- **SHELL-66** It can't loop: a tab reloads at most once to get from the web app it runs to the
+  one the PC serves (it remembers that move), so a different one, or the PC going back to an
+  earlier one, reloads again. When the PC
   can't be asked, or its answer isn't one, nothing happens. _(#825)_
 - **SHELL-67** What is compared is the web app itself, not GameSlate's version number, since a
   deploy to the PC changes the app and not the number: the PC answers `GET /api/app-build` with

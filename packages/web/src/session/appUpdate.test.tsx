@@ -63,7 +63,7 @@ describe('the page reloads itself for a new web app', () => {
         const first = setup('/assets/a.js', ['/assets/b.js']);
         await first.update.check();
         expect(first.reload).toHaveBeenCalledTimes(1);
-        expect(first.storage.getItem(RELOADED_FOR_KEY)).toBe('/assets/b.js');
+        expect(first.storage.getItem(RELOADED_FOR_KEY)).toBe('/assets/a.js>/assets/b.js');
 
         /* the page that came back still runs a (cached) and the PC still serves b: no loop */
         const again = createAppUpdate({
@@ -84,6 +84,34 @@ describe('the page reloads itself for a new web app', () => {
             storage: first.storage,
         });
         await next.check();
+        expect(first.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('SHELL-66: a PC rolled back to a build the tab once reloaded for reloads it again, once', async () => {
+        const first = setup('/assets/x.js', ['/assets/a.js']);
+        await first.update.check();
+        expect(first.reload).toHaveBeenCalledTimes(1);
+
+        /* the tab later moved on to b; the PC goes back to a */
+        const back = createAppUpdate({
+            ownBuild: '/assets/b.js',
+            askServedBuild: () => Promise.resolve('/assets/a.js'),
+            reload: first.reload,
+            held: () => false,
+            storage: first.storage,
+        });
+        await back.check();
+        expect(first.reload).toHaveBeenCalledTimes(2);
+
+        /* and the page that comes back still on b is not sent round again */
+        const loop = createAppUpdate({
+            ownBuild: '/assets/b.js',
+            askServedBuild: () => Promise.resolve('/assets/a.js'),
+            reload: first.reload,
+            held: () => false,
+            storage: first.storage,
+        });
+        await loop.check();
         expect(first.reload).toHaveBeenCalledTimes(2);
     });
 
