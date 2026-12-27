@@ -1,0 +1,285 @@
+import type { ConsentDesk } from './consent-desk.js';
+import { recordOf } from './game-permissions.js';
+import { applyHeldLive, dropHeld, isHeld, type LoadedGames } from './permission-migration.js';
+import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
+
+/*
+ * The one way a permission changes (docs/specs/settings.md, SETTINGS-260 to 263, 258, 259, 272 to
+ * 276, 280): every route, new or old, ends here. A change is written, read back, and only when the
+ * read-back is what was asked does it refresh the consent desk and push the sources to the readers.
+ * A change that did not hold returns its reason and tells nobody anything. No switch records an Allow.
+ */
+
+export const NOT_OFFERED = 'nothing offers that game';
+export const NOT_THIS_GAMES_FOLDER = "that isn't a folder this game's maps are built from";
+export const NOT_KEPT = "That change didn't hold: it was not kept";
+const GAME_UNKNOWN = 'GameSlate knows nothing of that game';
+
+/** What the writer asks of the daemon around it. */
+export interface PermissionHost {
+    blocks: ReadingBlocks;
+    /** the first-time prompt's desk: its answers and its session; absent, nothing asks */
+    desk: Pick<ConsentDesk, 'forgetGame' | 'answers'> | undefined;
+    /** the loaded plugin that offers the game, or null */
+    offered(gameId: string): { pluginId: string; hasMaps: boolean } | null;
+    /** the folders the cog offers this game's maps to be built from (none for a game with no maps) */
+    foldersOf(gameId: string): readonly string[];
+    /** the plugins that are loaded, with their games */
+    loadedGames(): readonly LoadedGames[];
+    /** whether the PC has answered where its game folders are (a hold on maps waits for it) */
+    foldersKnown(): boolean;
+    /** forgets the folders agreed for a game; throws on a damaged record */
+    forgetFolders: ((gameId: string) => void) | undefined;
+    /** why the record of agreed folders can't be used, or null */
+    foldersProblem(): string | null;
+    /** after a change that held: the desk asks again, the readers are given what is left */
+    changed(): void;
+    /** the PC's journal */
+    log(line: string): void;
+}
+
+const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export class PermissionWriter {
+    constructor(private readonly host: PermissionHost) {}
+
+    /** Writes, then checks `held` against what is read back, then (only then) tells everyone. */
+    private commit(
+        what: string,
+        step: () => string | null,
+        held: (now: Extract<BlocksNow, { kind: 'ok' }>) => boolean,
+    ): string | null {
+        const problem = step();
+        if (problem !== null) return problem;
+        const now = this.host.blocks.now();
+        if (now.kind === 'problem') return now.reason;
+        if (!held(now)) return NOT_KEPT;
+        this.host.log(`[permissions] ${what}`);
+        this.host.changed();
+        return null;
+    }
+
+    /** "Let GameSlate read this game". Turning it on forgets a Never and nothing else, so the
+     * game asks first; it never records an Allow (SETTINGS-258, 259). */
+    setRead(gameId: string, on: boolean): string | null {
+        const offered = this.host.offered(gameId) !== null;
+        /* only a game a plugin offers can be newly blocked; any name can be allowed again (SETTINGS-77) */
+        if (!on && !offered) return NOT_OFFERED;
+        return this.commit(
+            `${gameId}: read ${on ? 'on' : 'off'}`,
+            () => {
+                const refused = on ? this.forgetAnswers(gameId, 'nevers') : null;
+                return refused ?? this.host.blocks.setGame(gameId, !on, offered);
+            },
+            now => now.games.has(gameId) === !on,
+        );
+    }
+
+    /** "Follow the game live". */
+    setLive(gameId: string, on: boolean): string | null {
+        if (this.host.offered(gameId) === null) return NOT_OFFERED;
+        return this.commit(
+            `${gameId}: live ${on ? 'on' : 'off'}`,
+            () => this.host.blocks.setRecord(gameId, r => ({ ...r, live: on })),
+            now => now.liveOff.has(gameId) === !on,
+        );
+    }
+
+    /** One folder's switch for a game's maps. The folder must be one the cog offers this game. */
+    setFolder(gameId: string, folder: string, on: boolean): string | null {
+        if (this.host.offered(gameId) === null) return NOT_OFFERED;
+        if (!this.host.foldersOf(gameId).includes(folder)) return NOT_THIS_GAMES_FOLDER;
+        return this.setFolderNamed(folder, !on, true, gameId);
+    }
+
+    /** A folder blocked or allowed by name, as the cog offers it (the old route; `offered` says some
+     * game's maps may be built from it). */
+    setFolderNamed(
+        folder: string,
+        blocked: boolean,
+        offered: boolean,
+        game?: string,
+    ): string | null {
+        return this.commit(
+            `${game ?? 'folder'}: folder ${blocked ? 'off' : 'on'}`,
+            () => this.host.blocks.setFolder(folder, blocked, offered),
+            now => now.folders.has(folder) === blocked,
+        );
+    }
+
+    /** The old plugin-wide "Read the live game": each of the plugin's games' live switch, in one
+     * write. */
+    setPluginLive(pluginId: string, gameIds: readonly string[], on: boolean): string | null {
+        return this.commit(
+            `${pluginId}: live ${on ? 'on' : 'off'} for ${gameIds.length} games`,
+            () => {
+                const perms = this.host.blocks.permissions.now();
+                if (perms.kind === 'problem') return perms.reason;
+                const games = new Map(perms.content.games);
+                for (const id of gameIds)
+                    games.set(id, { ...recordOf(perms.content, id), live: on });
+                const held = on
+                    ? dropHeld(perms.content, pluginId, 'live').held
+                    : perms.content.held;
+                return this.host.blocks.permissions.write({ games, held });
+            },
+            now =>
+                gameIds.every(id => now.liveOff.has(id) === !on) &&
+                (!on || !now.heldLive.has(pluginId)),
+        );
+    }
+
+    /** The old plugin-wide maps switch: every folder its games' maps are built from. */
+    setPluginMaps(pluginId: string, gameIds: readonly string[], on: boolean): string | null {
+        const folders = [...new Set(gameIds.flatMap(id => this.host.foldersOf(id)))];
+        return this.commit(
+            `${pluginId}: maps ${on ? 'on' : 'off'} for ${folders.length} folders`,
+            () => {
+                for (const folder of folders) {
+                    const problem = this.host.blocks.setFolder(folder, !on, true);
+                    if (problem !== null) return problem;
+                }
+                /* with no folder offered there is nothing to block: "off" is kept as a hold until
+                 * there is one, so a plugin the player switched off is never on by default */
+                if (!on && folders.length === 0) return this.holdMaps(pluginId);
+                return on ? this.dropHold(pluginId, 'assets') : null;
+            },
+            now =>
+                folders.every(f => now.folders.has(f) === !on) &&
+                now.heldAssets.has(pluginId) === (!on && folders.length === 0),
+        );
+    }
+
+    private holdMaps(pluginId: string): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        const features = new Set(perms.content.held.get(pluginId) ?? []).add('assets');
+        const held = new Map(perms.content.held).set(pluginId, features);
+        return this.host.blocks.permissions.write({ games: perms.content.games, held });
+    }
+
+    private dropHold(pluginId: string, feature: 'live' | 'assets'): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        if (!isHeld(perms.content, pluginId, feature)) return null;
+        return this.host.blocks.permissions.write(dropHeld(perms.content, pluginId, feature));
+    }
+
+    /**
+     * Remove permissions: afterwards the game is Asks first, whatever it was (SETTINGS-272). Its
+     * answers, block, live switch and agreed folders go; folder blocks, maps, notes, pins, progress
+     * and the plugin's file grant stay (273); a game with maps must have its files agreed again
+     * (276). Pressing it twice is not an error (274). A damaged file refuses it before anything
+     * changes (275).
+     */
+    remove(gameId: string): string | null {
+        const offered = this.host.offered(gameId);
+        if (offered === null && !this.isStored(gameId)) return GAME_UNKNOWN;
+        const unusable = this.unusable();
+        if (unusable !== null) return unusable;
+        const problem = this.commit(
+            `${gameId}: permissions removed`,
+            () => {
+                const refused = this.forgetAnswers(gameId, 'all') ?? this.forgetFolders(gameId);
+                if (refused !== null) return refused;
+                return this.host.blocks.setRecord(gameId, () => ({
+                    read: true,
+                    live: true,
+                    filesAgain: offered?.hasMaps ?? false,
+                }));
+            },
+            now => !now.games.has(gameId) && !now.liveOff.has(gameId),
+        );
+        /* what was forgotten before a later step failed is still told to the desk */
+        if (problem !== null) this.host.changed();
+        return problem;
+    }
+
+    /* what was answered for a game, forgotten through the desk; the reason it couldn't be, or null */
+    private forgetAnswers(gameId: string, which: 'all' | 'nevers'): string | null {
+        try {
+            const result = this.host.desk?.forgetGame(gameId, which);
+            if (result === 'forgot') this.host.log(`[permissions] ${gameId}: ${which} forgotten`);
+        } catch (e) {
+            /* Reported: the reason is returned to the player; a file that threw was not changed */
+            return reasonOf(e);
+        }
+        return null;
+    }
+
+    private forgetFolders(gameId: string): string | null {
+        try {
+            this.host.forgetFolders?.(gameId);
+        } catch (e) {
+            /* Reported: the reason is returned to the player; a file that threw was not changed */
+            return reasonOf(e);
+        }
+        return null;
+    }
+
+    /** The files of a plugin were agreed: its games no longer need them again (SETTINGS-276). */
+    filesAgreed(gameIds: readonly string[]): string | null {
+        const now = this.host.blocks.now();
+        if (now.kind === 'problem') return now.reason;
+        for (const id of gameIds) {
+            if (!now.filesAgain.has(id)) continue;
+            const problem = this.host.blocks.setRecord(id, r => ({ ...r, filesAgain: false }));
+            if (problem !== null) return problem;
+            this.host.log(`[permissions] ${id}: files agreed`);
+        }
+        return null;
+    }
+
+    /**
+     * Turns what the old files held for a plugin that has loaded into per-game switches: its live
+     * switch off becomes each game's, its maps switch off becomes each folder blocked (SETTINGS-267,
+     * 268, 270). It only reduces, and does nothing the second time. Returns a reason, or null.
+     */
+    reconcile(announce: boolean): string | null {
+        const now = this.host.blocks.now();
+        if (now.kind === 'problem') return now.reason;
+        const loaded = this.host.loadedGames();
+        const live = loaded.filter(p => now.heldLive.has(p.pluginId));
+        const heldMaps = loaded.filter(p => now.heldAssets.has(p.pluginId));
+        /* a hold waits for the PC's folders, and for a folder to block: with none it stays a hold */
+        const maps =
+            heldMaps.length > 0 && this.host.foldersKnown()
+                ? heldMaps.filter(p => p.gameIds.some(id => this.host.foldersOf(id).length > 0))
+                : [];
+        if (live.length === 0 && maps.length === 0) return null;
+        for (const p of maps) {
+            const problem = this.setPluginMapsHeld(p);
+            if (problem !== null) return problem;
+        }
+        if (live.length > 0) {
+            const perms = this.host.blocks.permissions.now();
+            if (perms.kind === 'problem') return perms.reason;
+            const problem = this.host.blocks.permissions.write(applyHeldLive(perms.content, live));
+            if (problem !== null) return problem;
+        }
+        this.host.log('[permissions] the old plugin-wide switches were moved to each game');
+        if (announce) this.host.changed();
+        return null;
+    }
+
+    private setPluginMapsHeld(p: LoadedGames): string | null {
+        for (const folder of new Set(p.gameIds.flatMap(id => this.host.foldersOf(id)))) {
+            const problem = this.host.blocks.setFolder(folder, true, true);
+            if (problem !== null) return problem;
+        }
+        return this.dropHold(p.pluginId, 'assets');
+    }
+
+    private isStored(gameId: string): boolean {
+        const now = this.host.blocks.permissions.now();
+        return now.kind === 'ok' && now.content.games.has(gameId);
+    }
+
+    /** Why a change can't be made at all: a file it reads is damaged. */
+    private unusable(): string | null {
+        const now = this.host.blocks.now();
+        if (now.kind === 'problem') return now.reason;
+        const answers = this.host.desk?.answers();
+        return answers?.problem ?? this.host.foldersProblem();
+    }
+}

@@ -14,7 +14,6 @@ import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { buildOnLaunch } from './launch-build.js';
 import { FileGrants } from './file-grants.js';
-import { PluginSettings } from './settings.js';
 
 /* A game's maps build by themselves when it launches, once the player has agreed (MAP-80..84). */
 
@@ -120,7 +119,6 @@ function rig(
             };
         },
         downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
-        settings: new PluginSettings(configDir),
         blocks: new ReadingBlocks(configDir, () => {}),
         reading: () => ({ records: [], activeGame: null }),
         coreVersion: '2.0.0',
@@ -180,7 +178,7 @@ describe('building a game by itself when it launches', () => {
         await settle();
         expect(control.currentJob()).toBeNull();
         expect(starts).toEqual([]);
-        expect(lines).toEqual([]);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
     });
 
     it('MAP-82: once the files are allowed the next sight of the game builds', async () => {
@@ -198,7 +196,10 @@ describe('building a game by itself when it launches', () => {
         control.setFeature('demo', 'assets', false);
         await buildOnLaunch(control, 'g');
         expect(control.currentJob()).toBeNull();
-        expect(lines).toEqual([]);
+        /* the maps switch is every folder off: no folder is left to build from */
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([
+            '[maps] not building g on launch: no folder to build from',
+        ]);
     });
 
     it('MAP-83: a blocked game or a blocked folder starts nothing', async () => {
@@ -215,7 +216,7 @@ describe('building a game by itself when it launches', () => {
         expect(holder.rig.control.currentJob()).toBeNull();
         expect(holder.rig.starts).toEqual([]);
         /* stopped by its own check, not refused by the start: nothing is logged */
-        expect(holder.rig.lines).toEqual([]);
+        expect(holder.rig.lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
         expect(holder.rig.control.startJob('g', '~/Games/g')).toMatch(/blocked/);
     });
 
@@ -255,7 +256,7 @@ describe('building a game by itself when it launches', () => {
             const { control, starts, lines } = rig({ agreedFolder: dir, inputs: inputs() });
             await buildOnLaunch(control, 'g');
             await settle();
-            expect(lines).toEqual([]);
+            expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
             expect(starts).toEqual([dir]);
             expect(control.currentJob()?.folder).toBe(folderAlias(dir));
         });
@@ -512,7 +513,7 @@ describe('building a game by itself when it launches', () => {
             await buildOnLaunch(control, 'g');
         }
         expect(refreshes()).toBe(before);
-        expect(lines).toEqual([]);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
         expect(control.currentJob()?.gameId).toBe('g');
         ends[0]?.();
         await settle();

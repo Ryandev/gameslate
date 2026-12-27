@@ -10,6 +10,7 @@ import {
 import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
 import { factsOf, neverLine, noScreenLine, type Facts } from './consent-facts.js';
 import {
+    entryOf,
     firstPrompt,
     issueId,
     sameRun,
@@ -22,12 +23,7 @@ import {
 } from './consent-view.js';
 import { UpdatePauses } from './consent-pauses.js';
 import { readChanged, type FolderDeps } from './consent-folders.js';
-import type {
-    ConsentAnswer,
-    ConsentEntry,
-    ConsentsNow,
-    ReadingConsents,
-} from './reading-consents.js';
+import type { ConsentEntry, ConsentsNow, ReadingConsents } from './reading-consents.js';
 import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
 
 /*
@@ -51,7 +47,7 @@ export interface ConsentScreen {
 }
 
 export interface ConsentDeskDeps extends FolderDeps {
-    consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows'>;
+    consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows' | 'forgetGame'>;
     blocks: Pick<ReadingBlocks, 'now'>;
     /** the loaded plugins, or null before they are (nothing is read then) */
     plugins: () => readonly { manifest: PluginManifest }[] | null;
@@ -243,6 +239,25 @@ export class ConsentDesk {
         if (this.deps.consents.forgetAllows(pluginId) === 'forgot') this.refresh();
     }
 
+    /**
+     * Forgets what was answered for a game, whichever plugin it was given to: all of it, or only
+     * the Nevers (SETTINGS-259, 272). A "Not now" this session goes with it, so the game asks again.
+     * Throws while the answers file can't be read or written, changing nothing (SETTINGS-275). The
+     * caller refreshes once its whole change has held.
+     */
+    forgetGame(gameId: string, which: 'all' | 'nevers'): 'forgot' | 'had-none' {
+        this.frame = null;
+        const notice = this.neverNotice(gameId);
+        const result = this.deps.consents.forgetGame(gameId, which);
+        this.deps.say(null, notice);
+        const session = this.sessions.get(gameId);
+        if (session && which === 'all') {
+            session.notNowFirst = false;
+            session.answeredNoBuild = false;
+        }
+        return result;
+    }
+
     /** Plugins, blocks or answers changed: asks again what every program may do. */
     refresh(): void {
         this.frame = null;
@@ -370,7 +385,7 @@ export class ConsentDesk {
             session.answeredNoBuild = true;
         } else {
             const problem = this.deps.consents.record(
-                this.entry(found, [buildId], answer === 'allow' ? 'allow' : 'never'),
+                entryOf(found, [buildId], answer === 'allow' ? 'allow' : 'never'),
                 false,
             );
             if (problem) return problem;
@@ -394,27 +409,13 @@ export class ConsentDesk {
                       )
                     : listed;
             const problem = this.deps.consents.record(
-                this.entry(found, covered, answer === 'allow' ? 'allow' : 'never'),
+                entryOf(found, covered, answer === 'allow' ? 'allow' : 'never'),
                 true,
             );
             if (problem) return problem;
         }
         this.afterAnswer();
         return null;
-    }
-
-    private entry(
-        found: { owner: PluginManifest; game: PluginManifest['games'][number] },
-        builds: string[],
-        answer: ConsentAnswer,
-    ): ConsentEntry {
-        return {
-            pluginId: found.owner.id,
-            gameId: found.game.id,
-            builds,
-            listed: (found.game.builds ?? []).map(b => b.id),
-            answer,
-        };
     }
 
     private afterAnswer(): void {

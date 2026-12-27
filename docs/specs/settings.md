@@ -1195,51 +1195,51 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
 - SETTINGS-257 What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
   `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
   The status is only on a `paired` route.
-- SETTINGS-258 A switch never records an Allow. Nothing a switch does writes to the answers kept,
+- **SETTINGS-258** A switch never records an Allow. Nothing a switch does writes to the answers kept,
   except the removals SETTINGS-259 and SETTINGS-272 name.
-- SETTINGS-259 Turning the main switch on for a game answered Never forgets that Never and no more:
+- **SETTINGS-259** Turning the main switch on for a game answered Never forgets that Never and no more:
   the game is Asks first and the first-time question comes at its next start. A game with no
   answer is Asks first, the question comes at the next start. A game with an Allow is Allowed again.
-- SETTINGS-260 Every change of a permission goes through one write function: it writes, reads the
+- **SETTINGS-260** Every change of a permission goes through one write function: it writes, reads the
   file back, and only when the read-back is what was asked refreshes the consent desk and pushes
   the sources to the readers (`onLiveSources`).
-- SETTINGS-261 A write that did not hold (the disk refused, the read-back differs) returns its
+- **SETTINGS-261** A write that did not hold (the disk refused, the read-back differs) returns its
   reason, refreshes nothing and pushes nothing, so no screen is told something that isn't so.
-- SETTINGS-262 A folder's block or allow goes through the same function, with the same refresh
+- **SETTINGS-262** A folder's block or allow goes through the same function, with the same refresh
   and push after a write that held.
-- SETTINGS-263 The write function refuses, changing nothing and saying why, when a file it must
+- **SETTINGS-263** The write function refuses, changing nothing and saying why, when a file it must
   read is damaged or unreadable (the form that throws, never one that changes memory only).
-- SETTINGS-264 The per-game store is `permissions.json`, keyed by game id, at most 500 games, each
+- **SETTINGS-264** The per-game store is `permissions.json`, keyed by game id, at most 500 games, each
   `read`, `live` (both default on) and `filesAgain` (default off); a game with no record has the
   defaults. Written whole, by a temporary file and a rename, only by the write function.
-- SETTINGS-265 While `permissions.json`, `reading-blocks.json` or `reading-consents.json` is
+- **SETTINGS-265** While `permissions.json`, `reading-blocks.json` or `reading-consents.json` is
   damaged or can't be read: every game's status is Blocked, every switch reads as unusable, no
   switch and no Remove can be used, and the status says why in fixed words for the banner (the
   path and the parser's text go to the log only). An absent file is the first run, not damage.
 - **SETTINGS-266** The migration only keeps or reduces what is read; it is idempotent (a second run
   changes nothing), never deletes, edits or renames an old file, and runs from the old files until
   `permissions.json` has been written; the old files stay readable.
-- SETTINGS-267 Migration of a plugin's "Read the live game" off: each game of that plugin has its
+- **SETTINGS-267** Migration of a plugin's "Read the live game" off: each game of that plugin has its
   live switch off; on or absent: each has it on.
-- SETTINGS-268 Migration of a plugin's maps switch off: each of its games has every folder the cog
+- **SETTINGS-268** Migration of a plugin's maps switch off: each of its games has every folder the cog
   offers it blocked; on or absent: no folder is blocked by it.
 - **SETTINGS-269** Migration of a game on the old block list: its main switch is off; a game not on it:
   on. A blocked game no plugin offers now stays blocked, so a plugin added later finds it so.
-- SETTINGS-270 A plugin's old switch off whose plugin isn't loaded at the time is kept as held, and
+- **SETTINGS-270** A plugin's old switch off whose plugin isn't loaded at the time is kept as held, and
   applied to each of its games as soon as it loads; until then its games' live reading and map
   builds stay off.
-- SETTINGS-271 An old file that is damaged when the migration would read it is not migrated: the
+- **SETTINGS-271** An old file that is damaged when the migration would read it is not migrated: the
   games are Blocked (SETTINGS-265) until it is fixed; nothing is guessed from it.
-- SETTINGS-272 Remove permissions for a game: afterwards its status is Asks first, from any state.
+- **SETTINGS-272** Remove permissions for a game: afterwards its status is Asks first, from any state.
   It forgets the game's Allow, Never, block, live switch (back to on), the folders agreed for it,
   and a pending Not now or pause.
-- SETTINGS-273 Remove permissions keeps folder blocks, the game's maps, the player's notes, pins and
+- **SETTINGS-273** Remove permissions keeps folder blocks, the game's maps, the player's notes, pins and
   progress, and the plugin's file grant. The pop-up says so (the page's).
-- SETTINGS-274 Pressing Remove permissions again, or on a game with nothing to forget, is not an
+- **SETTINGS-274** Pressing Remove permissions again, or on a game with nothing to forget, is not an
   error.
-- SETTINGS-275 Remove permissions on a damaged file refuses loudly, changes nothing and says why:
+- **SETTINGS-275** Remove permissions on a damaged file refuses loudly, changes nothing and says why:
   it never answers done while the file still holds the Allow.
-- SETTINGS-276 Remove for one game touches none of its sibling games and none of the plugin's
+- **SETTINGS-276** Remove for one game touches none of its sibling games and none of the plugin's
   grant; it marks the game as needing its files agreed again, and the next build for that game
   asks the files question (REVIEW_FIRST) until the player answers it.
 - SETTINGS-277 A game that Asks first has nothing built for it by itself (no launch build, no

@@ -82,7 +82,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     const owner = control.ownerOf(gameId);
     const installed = control.loadedPlugins().assets.get(gameId)?.assetCode;
     if (!owner || !installed) return;
-    if (!opts.settings.isOn(owner.id, 'assets') || opts.blocks.gameRefused(gameId)) return;
+    if (control.mapsHeld(owner.id) || opts.blocks.gameRefused(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
     const said = (why: string) => {
         if (w.said.get(gameId) === why) return;
@@ -90,7 +90,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
         opts.log(`[maps] not building ${gameId} on launch: ${why}`);
     };
     if (declined(control, { gameId, pluginId: owner.id }, installed.sha256, said)) return;
-    const files = control.filesProblem(owner);
+    const files = control.filesProblem(owner, gameId);
     /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
     if (files === REVIEW_FIRST) return;
     if (files !== null) return said(files);

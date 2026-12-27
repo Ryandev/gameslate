@@ -26,7 +26,6 @@ import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
-import { PluginSettings } from '../plugins/settings.js';
 import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { wrapperGate } from '../attach/source-gate.js';
@@ -209,7 +208,6 @@ function pluginControl(
     return new PluginControl({
         loaded: plugins,
         buildQuestion: new BuildQuestion(paths.configDir, line => console.error(line)),
-        settings: new PluginSettings(paths.configDir),
         blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
         fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
         coreVersion: CORE_VERSION,

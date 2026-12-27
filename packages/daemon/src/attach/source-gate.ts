@@ -3,7 +3,6 @@ import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import type { ReadingGate } from './launch-wrapper.js';
-import type { PluginSettings } from '../plugins/settings.js';
 import type { ReadingBlocks } from './reading-blocks.js';
 import { shownProgramName } from './reading-now.js';
 
@@ -12,7 +11,6 @@ import { shownProgramName } from './reading-now.js';
 export class SourceGate {
     constructor(
         private readonly loaded: LoadedPlugins,
-        private readonly settings: Pick<PluginSettings, 'isOn'>,
         private readonly blocks: Pick<ReadingBlocks, 'now'>,
     ) {}
 
@@ -27,12 +25,18 @@ export class SourceGate {
         return this.switchedOn().filter(s => !blocked.includes(s));
     }
 
+    /** The sources whose game is followed live: its own switch is on, and its plugin's old switch is
+     * not held off (SETTINGS-267, 270). While a file can't be used every source with a plugin is
+     * listed, so `blocked()` says why none is read. */
     switchedOn(): PinnedSource[] {
+        const now = this.blocks.now();
         return this.loaded.sources.filter(s => {
             const owner = this.loaded.plugins.find(p =>
                 p.manifest.games.some(g => g.id === s.gameId),
             );
-            return owner ? this.settings.isOn(owner.manifest.id, 'live') : false;
+            if (!owner) return false;
+            if (now.kind === 'problem') return true;
+            return !now.liveOff.has(s.gameId) && !now.heldLive.has(owner.manifest.id);
         });
     }
 

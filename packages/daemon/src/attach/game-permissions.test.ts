@@ -40,7 +40,7 @@ const read = (s: GamePermissions) => {
 };
 
 describe('the per-game permission store', () => {
-    it('keeps what it is given, whole, and reads it back after a restart', () => {
+    it('SETTINGS-264: keeps what it is given, whole, and reads it back after a restart', () => {
         const s = store();
         const next = content(
             [

@@ -270,6 +270,29 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(rig([A()]).desk.attached(attach())).toEqual({ kind: 'ask' });
     });
 
+    it('SETTINGS-272: forgetting a game wholly takes its Not now with it, so it asks again at once', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'not-now');
+        expect(r.desk.stateFor({ canChange: true }).waiting).toHaveLength(1);
+        expect(r.desk.forgetGame('g', 'all')).toBe('had-none');
+        r.desk.refresh();
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('SETTINGS-259: forgetting only the Nevers keeps the Allow and an unanswered Not now', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.forgetGame('g', 'nevers')).toBe('had-none');
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.forgetGame('g', 'all')).toBe('forgot');
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+
     it('SETTINGS-175: after Not now the state says the game is waiting, for any screen, until it is answered another way or the game stops', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
@@ -579,7 +602,8 @@ describe('block always wins (SETTINGS-117)', () => {
             { game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin A' } },
         ]);
         expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(true);
-        expect(fs.existsSync(path.join(dir, 'reading-blocks.json'))).toBe(true);
+        /* a game's block is kept with its per-game switches (SETTINGS-264) */
+        expect(fs.existsSync(path.join(dir, 'permissions.json'))).toBe(true);
         new ReadingBlocks(dir, () => {}).setGame('g', false, true);
         r.desk.refresh();
         expect(r.desk.mayRead('g')).toBe(true);

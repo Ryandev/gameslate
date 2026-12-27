@@ -3,7 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { PluginFeatureSchema, type PluginFeature } from '../plugins/settings.js';
 import type { GameRecord, PermissionContent } from './game-permissions.js';
-import { readBlocksFile } from './reading-blocks.js';
+import { readBlocksFile } from './reading-blocks-file.js';
 import { parserWords } from './reading-consents.js';
 
 /*

@@ -4,6 +4,22 @@ import type { ConsentPrompt } from './consent-messages.js';
 import { shownText, type Facts, type Started } from './consent-facts.js';
 import type { Decision } from './consent-decision.js';
 import { shownProgramName } from './reading-now.js';
+import type { ConsentAnswer, ConsentEntry } from './reading-consents.js';
+
+/** The kept answer for a game and the builds it covers, as the answers file lists it. */
+export function entryOf(
+    found: { owner: PluginManifest; game: PluginManifest['games'][number] },
+    builds: string[],
+    answer: ConsentAnswer,
+): ConsentEntry {
+    return {
+        pluginId: found.owner.id,
+        gameId: found.game.id,
+        builds,
+        listed: (found.game.builds ?? []).map(b => b.id),
+        answer,
+    };
+}
 
 /* The prompts a screen is shown (SETTINGS-107, 110, 112): ids and facts, with the plugin's and the
  * game's words only as text in their own slots, and never a sentence (SETTINGS-116). */

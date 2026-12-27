@@ -137,7 +137,7 @@ describe('moving the old settings into the per-game store', () => {
         expect(isHeld(again.content, 'p', 'live')).toBe(true);
     });
 
-    it('a damaged plugins.json is not migrated: a problem, never guessed from', () => {
+    it('SETTINGS-271: a damaged plugins.json is not migrated: a problem, never guessed from', () => {
         put('plugins.json', '{ not json');
         const now = store().now();
         expect(now).toEqual({ kind: 'problem', reason: LEGACY_PLUGINS_DAMAGED });
@@ -148,7 +148,7 @@ describe('moving the old settings into the per-game store', () => {
         expect(store().now().kind).toBe('problem');
     });
 
-    it('a damaged reading-blocks.json is not migrated either', () => {
+    it('SETTINGS-271: a damaged reading-blocks.json is not migrated either', () => {
         put('reading-blocks.json', '{ not json');
         expect(store().now()).toEqual({ kind: 'problem', reason: BLOCKS_DAMAGED });
     });

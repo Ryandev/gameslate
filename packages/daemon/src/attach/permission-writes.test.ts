@@ -1,0 +1,399 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { RunningFolders } from '../game-folders/running-folders.js';
+import { PERMISSIONS_UNWRITABLE } from './game-permissions.js';
+import {
+    NOT_KEPT,
+    NOT_OFFERED,
+    NOT_THIS_GAMES_FOLDER,
+    PermissionWriter,
+    type PermissionHost,
+} from './permission-writes.js';
+import { ReadingBlocks } from './reading-blocks.js';
+import { CONSENTS_DAMAGED, ReadingConsents, type ConsentEntry } from './reading-consents.js';
+
+let dir: string;
+let calls: string[];
+beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-perm-writes-'));
+    calls = [];
+});
+afterEach(() => {
+    fs.chmodSync(dir, 0o700);
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const file = (name: string) => path.join(dir, name);
+const put = (name: string, value: unknown) => fs.writeFileSync(file(name), JSON.stringify(value));
+const consentEntry = (gameId: string, answer: 'allow' | 'never'): ConsentEntry => ({
+    pluginId: 'demo',
+    gameId,
+    builds: ['b1'],
+    listed: ['b1'],
+    answer,
+});
+const answered = (entries: ConsentEntry[]) => put('reading-consents.json', { entries });
+const answersOf = (): string[] => {
+    const text = fs.existsSync(file('reading-consents.json'))
+        ? fs.readFileSync(file('reading-consents.json'), 'utf8')
+        : '{"entries":[]}';
+    return (JSON.parse(text).entries as ConsentEntry[]).map(e => `${e.gameId}:${e.answer}`);
+};
+
+/* games g and h belong to plugin demo; g has maps from ~/Games/g, h has none; plugin other has k */
+function rig(
+    opts: { blocks?: ReadingBlocks; foldersKnown?: boolean; offeredFolders?: string[] } = {},
+) {
+    const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
+    const consents = new ReadingConsents(dir, () => {});
+    const running = new RunningFolders(
+        dir,
+        () => {},
+        () => ({ exePath: () => '/nowhere/none', environment: () => '' }),
+    );
+    const offeredFolders = opts.offeredFolders ?? ['~/Games/g'];
+    const games: Record<string, { pluginId: string; hasMaps: boolean }> = {
+        g: { pluginId: 'demo', hasMaps: true },
+        h: { pluginId: 'demo', hasMaps: false },
+        k: { pluginId: 'other', hasMaps: true },
+    };
+    const host: PermissionHost = {
+        blocks,
+        desk: {
+            forgetGame: (id, which) => {
+                calls.push(`desk.forgetGame ${id} ${which}`);
+                return consents.forgetGame(id, which);
+            },
+            answers: () => ({
+                problem: consents.now().kind === 'problem' ? 'damaged answers' : null,
+                answers: [],
+            }),
+        },
+        offered: id => games[id] ?? null,
+        foldersOf: id => (id === 'g' || id === 'k' ? offeredFolders : []),
+        loadedGames: () => [
+            { pluginId: 'demo', gameIds: ['g', 'h'] },
+            { pluginId: 'other', gameIds: ['k'] },
+        ],
+        foldersKnown: () => opts.foldersKnown ?? true,
+        forgetFolders: id => running.forgetGame(id),
+        foldersProblem: () => running.problem(),
+        changed: () => calls.push('changed'),
+        log: line => calls.push(`log ${line}`),
+    };
+    return { writer: new PermissionWriter(host), blocks, running };
+}
+const sentCalls = () => calls.filter(c => !c.startsWith('log ') && !c.startsWith('desk'));
+const recordOf = (gameId: string) =>
+    (
+        JSON.parse(fs.readFileSync(file('permissions.json'), 'utf8')).games as Record<
+            string,
+            unknown
+        >
+    )[gameId];
+
+describe('every change goes through one write function (SETTINGS-260)', () => {
+    it('SETTINGS-260: writes, then the readers are told once, and they see the new state', () => {
+        const blocks = new ReadingBlocks(dir, () => {});
+        const seen: boolean[] = [];
+        const told = () => {
+            const now = blocks.now();
+            seen.push(now.kind === 'ok' && now.games.has('g'));
+        };
+        const writer = new PermissionWriter(hostOf(blocks, told));
+        expect(writer.setRead('g', false)).toBeNull();
+        expect(seen).toEqual([true]);
+    });
+
+    it('SETTINGS-261: a write the disk refused returns why and tells nobody', () => {
+        const { writer } = rig();
+        fs.chmodSync(dir, 0o500);
+        expect(writer.setRead('g', false)).toBe(PERMISSIONS_UNWRITABLE);
+        expect(writer.setLive('g', false)).toBe(PERMISSIONS_UNWRITABLE);
+        expect(sentCalls()).toEqual([]);
+        expect(calls.filter(c => c.startsWith('log '))).toEqual([]);
+    });
+
+    it('SETTINGS-261: a write that reads back as not what was asked is not kept, and tells nobody', () => {
+        class Lying extends ReadingBlocks {
+            override setGame(): string | null {
+                return null;
+            }
+            override setFolder(): string | null {
+                return null;
+            }
+        }
+        const { writer } = rig({ blocks: new Lying(dir, () => {}) });
+        expect(writer.setRead('g', false)).toBe(NOT_KEPT);
+        expect(writer.setFolder('g', '~/Games/g', false)).toBe(NOT_KEPT);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-262: a folder change is written, read back and told, like a game change', () => {
+        const { writer, blocks } = rig();
+        expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && now.folders.has('~/Games/g')).toBe(true);
+        expect(sentCalls()).toEqual(['changed']);
+        expect(writer.setFolder('g', '~/Games/g', true)).toBeNull();
+        const after = blocks.now();
+        expect(after.kind === 'ok' && after.folders.has('~/Games/g')).toBe(false);
+        expect(sentCalls()).toEqual(['changed', 'changed']);
+    });
+
+    it('SETTINGS-262: only a folder the cog offers this game, for a game a plugin offers', () => {
+        const { writer } = rig();
+        expect(writer.setFolder('g', '~/Games/other', false)).toBe(NOT_THIS_GAMES_FOLDER);
+        expect(writer.setFolder('h', '~/Games/g', false)).toBe(NOT_THIS_GAMES_FOLDER);
+        expect(writer.setFolder('nobody', '~/Games/g', false)).toBe(NOT_OFFERED);
+        expect(fs.existsSync(file('reading-blocks.json'))).toBe(false);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-263: while a file is damaged no switch changes, and Remove says why and changes nothing', () => {
+        const { writer } = rig();
+        fs.writeFileSync(file('reading-consents.json'), '{ nope');
+        const before = fs.readFileSync(file('reading-consents.json'), 'utf8');
+        expect(writer.remove('g')).toBe('damaged answers');
+        expect(fs.readFileSync(file('reading-consents.json'), 'utf8')).toBe(before);
+        expect(fs.existsSync(file('permissions.json'))).toBe(false);
+        expect(sentCalls()).toEqual([]);
+        fs.rmSync(file('reading-consents.json'));
+        fs.writeFileSync(file('permissions.json'), '{ nope');
+        expect(writer.setRead('g', false)).toMatch(/permissions.json is damaged/);
+        expect(writer.setLive('g', false)).toMatch(/damaged/);
+        expect(writer.remove('g')).toMatch(/damaged/);
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe('{ nope');
+        expect(sentCalls()).toEqual([]);
+    });
+});
+
+describe('a switch never records an Allow (SETTINGS-258, 259)', () => {
+    it('SETTINGS-259: turning the main switch on forgets a Never and nothing else', () => {
+        answered([
+            consentEntry('g', 'never'),
+            consentEntry('g', 'allow'),
+            consentEntry('h', 'never'),
+        ]);
+        const { writer } = rig();
+        writer.setRead('g', false);
+        expect(writer.setRead('g', true)).toBeNull();
+        /* g's Allow stays, its Never goes, h's Never is another game's */
+        expect(answersOf().sort()).toEqual(['g:allow', 'h:never']);
+        expect(calls).toContain('desk.forgetGame g nevers');
+    });
+
+    it('SETTINGS-258: turning it on for a game with no answer, or off, writes no answer', () => {
+        const { writer } = rig();
+        expect(writer.setRead('g', false)).toBeNull();
+        expect(writer.setRead('g', true)).toBeNull();
+        expect(writer.setLive('g', true)).toBeNull();
+        expect(fs.existsSync(file('reading-consents.json'))).toBe(false);
+    });
+
+    it('SETTINGS-259: a Never that cannot be forgotten leaves the switch as it was', () => {
+        const { writer } = rig();
+        writer.setRead('g', false);
+        fs.writeFileSync(file('reading-consents.json'), '{ nope');
+        expect(writer.setRead('g', true)).toBe(CONSENTS_DAMAGED);
+        expect(recordOf('g')).toMatchObject({ read: false });
+    });
+
+    it('turning a game off needs a game a plugin offers; turning on any named game is allowed', () => {
+        const { writer } = rig();
+        expect(writer.setRead('nobody', false)).toBe(NOT_OFFERED);
+        expect(writer.setRead('nobody', true)).toBeNull();
+        expect(fs.existsSync(file('permissions.json'))).toBe(false);
+    });
+});
+
+describe('Remove permissions (SETTINGS-272 to 276)', () => {
+    const setUp = () => {
+        put('permissions.json', {
+            version: 1,
+            games: {
+                g: { read: false, live: false, filesAgain: false },
+                h: { read: false, live: false, filesAgain: false },
+            },
+            held: {},
+        });
+        put('reading-blocks.json', { games: [], folders: ['~/Games/g'] });
+        answered([
+            consentEntry('g', 'allow'),
+            consentEntry('g', 'never'),
+            consentEntry('h', 'allow'),
+        ]);
+        put('game-folders.json', {
+            agreed: { 'demo/g': ['/x/g'], 'demo/h': ['/x/h'], 'other/g': ['/y/g'] },
+            declined: { 'demo/g': ['/x/no'] },
+        });
+    };
+
+    it('SETTINGS-272: it forgets the Allow, the Never, the block, the live switch and the agreed folders', () => {
+        setUp();
+        const { writer, blocks } = rig();
+        expect(writer.remove('g')).toBeNull();
+        expect(answersOf()).toEqual(['h:allow']);
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect(now.games.has('g')).toBe(false);
+        expect(now.liveOff.has('g')).toBe(false);
+        const agreed: { agreed: Record<string, string[]>; declined: object } = JSON.parse(
+            fs.readFileSync(file('game-folders.json'), 'utf8'),
+        );
+        expect(Object.keys(agreed.agreed)).toEqual(['demo/h']);
+        expect(agreed.declined).toEqual({});
+        expect(sentCalls()).toEqual(['changed']);
+    });
+
+    it('SETTINGS-273: folder blocks stay, and a sibling game and its answers are untouched', () => {
+        setUp();
+        const { writer, blocks } = rig();
+        writer.remove('g');
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect([...now.folders]).toEqual(['~/Games/g']);
+        expect([...now.games]).toEqual(['h']);
+        expect([...now.liveOff]).toEqual(['h']);
+        expect(answersOf()).toContain('h:allow');
+    });
+
+    it('SETTINGS-276: a game with maps must have its files agreed again, one without need not', () => {
+        setUp();
+        const { writer, blocks } = rig();
+        writer.remove('g');
+        writer.remove('h');
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect([...now.filesAgain]).toEqual(['g']);
+        /* the plugin's grant is its own file, never touched here */
+        expect(fs.existsSync(file('plugin-files.json'))).toBe(false);
+        expect(writer.filesAgreed(['g', 'h'])).toBeNull();
+        const after = blocks.now();
+        expect(after.kind === 'ok' && after.filesAgain.size).toBe(0);
+    });
+
+    it('SETTINGS-274: pressing it twice, or on a game with nothing to forget, is not an error', () => {
+        setUp();
+        const { writer } = rig();
+        expect(writer.remove('g')).toBeNull();
+        expect(writer.remove('g')).toBeNull();
+        expect(rig().writer.remove('k')).toBeNull();
+        expect(answersOf()).toEqual(['h:allow']);
+    });
+
+    it('SETTINGS-275: a damaged record of agreed folders refuses it before anything changes', () => {
+        setUp();
+        fs.writeFileSync(file('game-folders.json'), '{ nope');
+        const { writer } = rig();
+        expect(writer.remove('g')).toMatch(/agreed to build maps from/);
+        expect(answersOf().sort()).toEqual(['g:allow', 'g:never', 'h:allow']);
+        expect(recordOf('g')).toMatchObject({ read: false, live: false });
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-275: a game nothing knows is refused, and nothing is written', () => {
+        const { writer } = rig();
+        expect(writer.remove('nobody')).toMatch(/knows nothing/);
+        expect(fs.existsSync(file('permissions.json'))).toBe(false);
+    });
+
+    it('a game no plugin offers any more can still be removed, by what the store holds of it', () => {
+        setUp();
+        put('permissions.json', {
+            version: 1,
+            games: { gone: { read: false, live: true, filesAgain: false } },
+            held: {},
+        });
+        const { writer } = rig();
+        expect(writer.remove('gone')).toBeNull();
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).not.toContain('gone');
+    });
+});
+
+describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 268, 270)', () => {
+    const oldOff = (features: string[]) => put('plugins.json', { off: { demo: features } });
+
+    it('SETTINGS-267: live off gives each of the plugin games live off, and only them', () => {
+        oldOff(['live']);
+        const { writer, blocks } = rig();
+        expect(writer.reconcile(true)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect([...now.liveOff].sort()).toEqual(['g', 'h']);
+        expect(now.heldLive.size).toBe(0);
+        expect(sentCalls()).toEqual(['changed']);
+    });
+
+    it('SETTINGS-268: maps off blocks each folder its games build from, and drops the hold', () => {
+        oldOff(['assets']);
+        const { writer, blocks } = rig();
+        expect(writer.reconcile(false)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect([...now.folders]).toEqual(['~/Games/g']);
+        expect(now.heldAssets.size).toBe(0);
+    });
+
+    it('SETTINGS-268: maps off waits for the PC to know its folders, and for a folder to block', () => {
+        oldOff(['assets']);
+        const waiting = rig({ foldersKnown: false });
+        expect(waiting.writer.reconcile(false)).toBeNull();
+        const noFolder = rig({ offeredFolders: [] });
+        expect(noFolder.writer.reconcile(false)).toBeNull();
+        const now = noFolder.blocks.now();
+        expect(now.kind === 'ok' && [...now.heldAssets]).toEqual(['demo']);
+        expect(now.kind === 'ok' && now.folders.size).toBe(0);
+    });
+
+    it('SETTINGS-270: a second pass changes nothing and tells nobody', () => {
+        oldOff(['live', 'assets']);
+        const { writer } = rig();
+        writer.reconcile(true);
+        const text = fs.readFileSync(file('permissions.json'), 'utf8');
+        const folders = fs.readFileSync(file('reading-blocks.json'), 'utf8');
+        calls = [];
+        expect(writer.reconcile(true)).toBeNull();
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe(text);
+        expect(fs.readFileSync(file('reading-blocks.json'), 'utf8')).toBe(folders);
+        expect(calls).toEqual([]);
+    });
+
+    it('SETTINGS-270: turning the plugin live on from the old route drops its hold', () => {
+        oldOff(['live']);
+        const { writer, blocks } = rig();
+        expect(writer.setPluginLive('demo', ['g', 'h'], true)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect(now.heldLive.size).toBe(0);
+        expect(now.liveOff.size).toBe(0);
+    });
+
+    it('the old maps switch with no folder to block is held off, and on drops it', () => {
+        const { writer, blocks } = rig({ offeredFolders: [] });
+        expect(writer.setPluginMaps('demo', ['g', 'h'], false)).toBeNull();
+        const off = blocks.now();
+        expect(off.kind === 'ok' && [...off.heldAssets]).toEqual(['demo']);
+        expect(writer.setPluginMaps('demo', ['g', 'h'], true)).toBeNull();
+        const on = blocks.now();
+        expect(on.kind === 'ok' && on.heldAssets.size).toBe(0);
+    });
+});
+
+/* a host over `blocks` that records the state it finds when it is told */
+function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
+    return {
+        blocks,
+        desk: undefined,
+        offered: () => ({ pluginId: 'demo', hasMaps: false }),
+        foldersOf: () => [],
+        loadedGames: () => [],
+        foldersKnown: () => true,
+        forgetFolders: undefined,
+        foldersProblem: () => null,
+        changed,
+        log: () => {},
+    };
+}
