@@ -215,7 +215,15 @@ function measureOwnLinks(about) {
     });
 }
 
+/** About's own rows and links: each row a fingertip tall, each link where its words are. */
 async function checkOwnLinks(page, { game, expect }) {
+    for (const row of await page.locator('.about-section').evaluate(measureAppCredits))
+        /* SETTINGS-53, THEME-05 */
+        expect(
+            game,
+            row.height >= TOUCH_PX && row.height <= ABOUT_ROW_MAX_PX,
+            `credits in About: "${row.text}" is a ${row.height}px row`,
+        );
     const own = await page.locator('.about-section').evaluate(measureOwnLinks);
     const missed = own.filter(l => !l.tapped).map(l => l.text);
     /* SETTINGS-20, THEME-05: the source, GameSlate's licence, the plugins' permission, the fonts
@@ -296,13 +304,6 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
             ...where,
             where: 'About',
         });
-        for (const row of await page.locator('.about-section').evaluate(measureAppCredits))
-            /* SETTINGS-53, THEME-05 */
-            expect(
-                game,
-                row.height >= TOUCH_PX && row.height <= ABOUT_ROW_MAX_PX,
-                `credits in About: "${row.text}" is a ${row.height}px row`,
-            );
         await checkOwnLinks(page, { game, expect });
         const indent = await about.evaluate(el => {
             const credits = el.closest('.about-credits')?.querySelector(':scope > span');
