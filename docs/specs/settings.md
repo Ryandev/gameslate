@@ -1327,7 +1327,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   game that plugin doesn't offer is refused. An answer with no game clears no game's mark. A
   sibling marked by its own Remove asks at its own next build. The question is worded for the
   game it is asked for ("Review the files this plugin reads for <title> again"), the title as
-  text.
+  text. For the web step (#546 finding 22): the page of today (`usePlugins.ts`) sends no game id
+  with its files answer, so it clears no game's mark and a game that Remove marked asks again at
+  every build. The new page must send the id of the game the question was asked for, and its
+  test must show the mark gone for that game and kept for its sibling.
 - **SETTINGS-293** The old routes (`feature`, `block-game`, `block-folder`) go one release after the
   Permissions page ships, and go through the one write function until then. (Held for the second
   half: the old routes' test. The first half is the lead's decision, to be done by a ticket when
