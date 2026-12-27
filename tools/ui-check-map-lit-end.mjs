@@ -71,7 +71,7 @@ function read() {
             edge: style(a.querySelector('.map-floor-label')).borderTopColor,
             fill: style(a.querySelector('.map-floor-label')).backgroundColor,
             ring: style(a.querySelector('.trail-dot')).boxShadow,
-            /* drawn in place of the words where they do not fit (MAP-523) */
+            /* drawn in place of the words where they do not fit (MAP-543) */
             markFill: style(a, '::before').backgroundColor,
             markEdge: style(a, '::before').borderTopColor,
             markRing: style(a, '::before').boxShadow,
@@ -98,7 +98,7 @@ function judge(at, m, litIndex, failures) {
             [t.markEdge === m.gold, t.markFill === m.tint, t.markRing.includes(m.gold)].every(
                 gold => gold === on,
             ),
-            `MAP-523: tag ${i}'s round mark has the edge ${t.markEdge}, the fill ${t.markFill} and the ring ${t.markRing}`,
+            `MAP-543: tag ${i}'s round mark has the edge ${t.markEdge}, the fill ${t.markFill} and the ring ${t.markRing}`,
         );
     });
 }

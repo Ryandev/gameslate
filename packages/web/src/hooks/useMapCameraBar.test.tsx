@@ -5,7 +5,7 @@ import { useMapCamera } from './useMapCamera.js';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('useMapCamera', () => {
-    it('MAP-522: the room under the top bar follows the bar as it takes more rows', () => {
+    it('MAP-542: the room under the top bar follows the bar as it takes more rows', () => {
         const watched = new Map<Element, () => void>();
         vi.stubGlobal(
             'ResizeObserver',

@@ -88,7 +88,7 @@ describe('layoutTags', () => {
         expect(Math.min(...placed.map(p => p.tap.width))).toBeLessThan(MARK_TAP);
     });
 
-    it('MAP-521: two marks side by side each have 24 px, off the middle, over their own dots', () => {
+    it('MAP-541: two marks side by side each have 24 px, off the middle, over their own dots', () => {
         const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
         const placed = layoutTags([tag(100, 100), tag(112, 100)], wall, bounds);
         expect(placed.map(p => [p.form, p.tap.width, p.tap.height])).toEqual([
@@ -99,7 +99,7 @@ describe('layoutTags', () => {
         expect(placed.filter(p => !hits(p.tap, centre(p.anchor)))).toEqual([]);
     });
 
-    it('MAP-521: two ways at one spot, one with its words: both have 24 px', () => {
+    it('MAP-541: two ways at one spot, one with its words: both have 24 px', () => {
         const [words, mark] = layoutTags(
             [tag(100, 100), tag(100, 100)],
             [{ left: 0, top: 0, width: 97, height: 600 }],
@@ -111,7 +111,7 @@ describe('layoutTags', () => {
         expect(overlaps(words!.tap, mark!.tap)).toBe(false);
     });
 
-    it('MAP-521: a square keeps off the dot of a worded sign whose words hang away from it', () => {
+    it('MAP-541: a square keeps off the dot of a worded sign whose words hang away from it', () => {
         const [mark, worded] = layoutTags([tag(100, 100, 900, 900), tag(114, 100)], [], bounds);
         expect([mark?.form, worded?.form]).toEqual(['mark', 'full']);
         /* the words start past the mark's reach; only the dot is within it */
@@ -119,14 +119,14 @@ describe('layoutTags', () => {
         expect(mark?.tap).toEqual({ left: 86, top: 88, width: MARK_TAP, height: MARK_TAP });
     });
 
-    it('MAP-521: with room on either side, the square lies away from a count over the mark', () => {
+    it('MAP-541: with room on either side, the square lies away from a count over the mark', () => {
         const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
         const count = { left: 104, top: 88, width: 24, height: 24 };
         const [p] = layoutTags([tag(100, 100)], wall, bounds, { counts: [count], pins: [] });
         expect(p?.tap).toEqual({ left: 80, top: 88, width: MARK_TAP, height: MARK_TAP });
     });
 
-    it("MAP-521: a square moved off its neighbour keeps off a pin's middle, and is smaller if it must be", () => {
+    it("MAP-541: a square moved off its neighbour keeps off a pin's middle, and is smaller if it must be", () => {
         const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
         /* the first mark is pushed left by the second, towards the pin 16 px left of it */
         const pin = { left: 70, top: 86, width: 28, height: 28 };
@@ -139,7 +139,7 @@ describe('layoutTags', () => {
         expect(placed.map(p => p.tap.width)).toEqual([20, MARK_TAP]);
     });
 
-    it('MAP-521: of two places as clear of the counts, the square takes the one with less of a pin', () => {
+    it('MAP-541: of two places as clear of the counts, the square takes the one with less of a pin', () => {
         const wall = [{ left: 0, top: 0, width: 390, height: 600 }];
         const pin = { left: 106, top: 86, width: 28, height: 28 };
         const [p] = layoutTags([tag(100, 100)], wall, bounds, { counts: [], pins: [pin] });
@@ -163,7 +163,7 @@ describe('layoutTags', () => {
         expect(pairs(placed, (a, b) => hits(b.tap, own(a)))).toEqual([]);
     });
 
-    it('MAP-369, MAP-521: on that floor a tap square under 24 px has no 24 px free over its dot, and most signs keep words', () => {
+    it('MAP-369, MAP-541: on that floor a tap square under 24 px has no 24 px free over its dot, and most signs keep words', () => {
         const placed = layoutTags(
             FIRE.map(([x, y]) => tag(x, y)),
             [],

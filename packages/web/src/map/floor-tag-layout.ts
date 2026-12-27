@@ -6,7 +6,7 @@ import { labelBox, overlaps, type Box } from './label-box.js';
  * in three forms in turn: its words ("To 4F"), the same arrow and floor name without "To", and
  * where neither fits the arrow alone in a small round mark on the dot. Its tap area is the label's
  * box and a pad round it, or for a mark a square of `MARK_TAP` over its dot, moved off its
- * neighbours where they stand too near for one in the middle (MAP-521).
+ * neighbours where they stand too near for one in the middle (MAP-541).
  */
 
 /** How far a tag's tap area reaches round its label, as `.map-floor-label::after` draws it. */
@@ -155,7 +155,7 @@ function settle(mark: Growing): void {
     if (best) place.tap = best.box;
 }
 
-/** Gives each mark its tap square (MAP-521). */
+/** Gives each mark its tap square (MAP-541). */
 function growMarks(places: readonly TagPlace[], around: MarkSurroundings): void {
     const marks = places.flatMap((place): Growing[] => {
         if (place.form !== 'mark') return [];

@@ -342,7 +342,7 @@ function arrangeFloorTags(
         ];
         el.style.setProperty('--tag-inset', `-${t}px -${r}px -${b}px -${l}px`);
         el.style.setProperty('--tag-tap', `${p.tap.width}px`);
-        /* a mark's square may stand off its dot's middle (MAP-521) */
+        /* a mark's square may stand off its dot's middle (MAP-541) */
         el.style.setProperty('--tag-tap-x', `${p.tap.left - p.anchor.left}px`);
         el.style.setProperty('--tag-tap-y', `${p.tap.top - p.anchor.top}px`);
     });

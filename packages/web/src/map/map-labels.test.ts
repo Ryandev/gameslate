@@ -427,7 +427,7 @@ describe('arrangeMapLabels', () => {
         ['nothing', '', ['-8px', '-8px']],
         ["a pin's middle", 'map-landmark', ['-16px', '-8px']],
         ["a group's count", 'map-cluster', ['-16px', '-8px']],
-    ])("MAP-521: beside %s, a mark's tap square is drawn off it", (_what, className, at) => {
+    ])("MAP-541: beside %s, a mark's tap square is drawn off it", (_what, className, at) => {
         const viewport = document.createElement('div');
         placeAt(viewport, box(0, 0, 100, 40));
         const tag = tagEl(box(46, 16, 8, 8));

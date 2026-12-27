@@ -1,4 +1,4 @@
-/* What the floor-tags check reads off the page about each sign, and MAP-369 and MAP-521 held on it. */
+/* What the floor-tags check reads off the page about each sign, and MAP-369 and MAP-541 held on it. */
 
 /* boxes read from the browser are off by a fraction of a pixel */
 const SUBPIXEL = 0.5;
@@ -66,12 +66,12 @@ export async function readPinMiddles(page) {
     );
 }
 
-/** MAP-369, MAP-521: each mark has its arrow, and the tap square there is room for. Returns the
+/** MAP-369, MAP-541: each mark has its arrow, and the tap square there is room for. Returns the
  * smallest square's side. */
 export function checkMarks(signs, pinMiddles, ok) {
     /* a pin right under the mark's own dot is covered whatever the square */
     const awayFrom = mark => pinMiddles.filter(m => !hit(mark.dot, m));
-    /* MAP-521: a mark's tap square is 24 px unless the other signs' tap areas and dots leave none free
+    /* MAP-541: a mark's tap square is 24 px unless the other signs' tap areas and dots leave none free
      * over its dot, in the middle or off it */
     let smallest = Infinity;
     signs.forEach((a, i) => {
@@ -80,11 +80,11 @@ export function checkMarks(signs, pinMiddles, ok) {
         smallest = Math.min(smallest, side);
         ok(
             side >= 24 - SUBPIXEL || !hasRoom(a, others(signs, i), awayFrom(a)),
-            `MAP-521: sign ${i} is a mark with a ${Math.round(side)} px tap square where 24 px are free`,
+            `MAP-541: sign ${i} is a mark with a ${Math.round(side)} px tap square where 24 px are free`,
         );
         ok(
             !awayFrom(a).some(m => hit(a.tap, m)),
-            `MAP-521: sign ${i}'s tap square covers a pin's middle`,
+            `MAP-541: sign ${i}'s tap square covers a pin's middle`,
         );
         ok(
             ['↑', '↓', '⤓', '⇄'].some(arrow => a.arrow.includes(arrow)),

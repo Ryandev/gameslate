@@ -660,7 +660,7 @@ select {
     pointer-events: auto;
 }
 
-/* MAP-522: the floors' column is as wide as the room beside the tools: only its buttons take a tap,
+/* MAP-542: the floors' column is as wide as the room beside the tools: only its buttons take a tap,
  * so what the map shows beside them can be tapped */
 .map-bar-top > .map-floors-and-place {
     pointer-events: none;
@@ -886,7 +886,7 @@ select {
     /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
      * it never takes */
     z-index: 4;
-    /* over the dot, off its middle where a neighbour stands close (MAP-521) */
+    /* over the dot, off its middle where a neighbour stands close (MAP-541) */
     left: var(--tag-tap-x, -8px);
     top: var(--tag-tap-y, -8px);
     margin: 0;
@@ -960,7 +960,7 @@ select {
         0 0 0 5px var(--accent);
 }
 
-/* MAP-523: and where there was no room for words, the mark, with the same ring round it */
+/* MAP-543: and where there was no room for words, the mark, with the same ring round it */
 .map-floor-anchor.is-lit[data-label-side='mark']::before {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 35%, var(--surface));

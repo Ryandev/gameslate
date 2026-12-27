@@ -15,7 +15,7 @@ export interface StageGeometry {
     stH: number;
     vpW: number;
     vpH: number;
-    /** how far down the stage the Map's top bar reaches: a zoomed map scrolls clear of it (MAP-522) */
+    /** how far down the stage the Map's top bar reaches: a zoomed map scrolls clear of it (MAP-542) */
     barH: number;
 }
 
@@ -46,7 +46,7 @@ function lowestTop(geom: StageGeometry, zoom: number, middle: number): number {
 }
 
 /** Keeps the zoomed map covering the stage, but for the top bar's room, which its top edge may be
- * pulled clear of (MAP-522); a map smaller than the stage is centred instead. */
+ * pulled clear of (MAP-542); a map smaller than the stage is centred instead. */
 export function clampPanTo(
     geom: StageGeometry,
     zoom: number,

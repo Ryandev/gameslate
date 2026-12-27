@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as LabelBox from './label-box.js';
 import { layoutTags, type TagToPlace } from './floor-tag-layout.js';
 
-/* MAP-521: the Map lays its signs out on every render, so what that costs is held here, in boxes
+/* MAP-541: the Map lays its signs out on every render, so what that costs is held here, in boxes
  * compared: a clock would say what the machine was doing. */
 const compared = vi.hoisted(() => ({ count: 0 }));
 vi.mock('./label-box.js', async importOriginal => {
@@ -35,12 +35,12 @@ describe('what laying out the marks costs', () => {
         compared.count = 0;
     });
 
-    it('MAP-521: fourteen marks clear of each other try the middle first and no more', () => {
+    it('MAP-541: fourteen marks clear of each other try the middle first and no more', () => {
         const apart = Array.from({ length: 14 }, (_, i) => mark(40 + (i % 7) * 60, 100 + i * 20));
         expect(costOf(apart)).toBeLessThan(1_000);
     });
 
-    it('MAP-521: fourteen crowded marks, half of them by a count, stay in bounds', () => {
+    it('MAP-541: fourteen crowded marks, half of them by a count, stay in bounds', () => {
         const crowd = Array.from({ length: 14 }, (_, i) => mark(100 + (i % 5) * 14, 100 + i * 7));
         const counts = Array.from({ length: 4 }, (_, i) => ({ x: 105 + i * 14, y: 110 + i * 20 }));
         expect(costOf(crowd, counts)).toBeLessThan(40_000);

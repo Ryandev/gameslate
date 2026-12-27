@@ -2,7 +2,7 @@
 /*
  * The Map's floor tags on a crowded floor, in a real browser (docs/specs/map.md, MAP-313, MAP-352,
  * MAP-353; the lesson of #603's review): readable, not under a pin, and a tap on one is the tag's;
- * and near the map's top edge, beside and under the floor buttons (MAP-522).
+ * and near the map's top edge, beside and under the floor buttons (MAP-542).
  * The demo's packs have no place like it, so this draws the real Map panel from the built
  * stylesheet over a made-up one (tools/floor-tags-harness/): a door down and a locked stair up with
  * a pin on each, and a row of five holes with pins among them. Phone and iPad. Offline; no
@@ -260,14 +260,14 @@ function reportLayers(layers, ok, where) {
     console.log(`${where}: ${layers.length} marks overlap the player or a count`);
 }
 
-/** MAP-522: on 1F, two ways near the map's top edge, one beside the floor buttons and one under them.
+/** MAP-542: on 1F, two ways near the map's top edge, one beside the floor buttons and one under them.
  * On a wide screen, where the map is as tall as the screen: zoomed in one step the first is tapped
  * where it is, and the second once the map is pulled down. */
 async function checkTopEdge(ctx) {
     const page = await ctx.browser.newPage({ viewport: { width: 1180, height: 820 } });
     page.setDefaultTimeout(5000);
     const ok = (cond, why) => {
-        if (!cond) ctx.failures.push(`ipad 1180px, 1F: MAP-522: ${why}`);
+        if (!cond) ctx.failures.push(`ipad 1180px, 1F: MAP-542: ${why}`);
     };
     await page.goto(ctx.base);
     await page.waitForSelector('.map-floor-label');
@@ -349,7 +349,7 @@ async function checkCrowd(ctx, name, size) {
     const layers = await page.evaluate(measureLayers);
     reportLayers(layers, ok, `${name} ${size.width}px, 4F`);
     for (let i = 0; i < names.length; i++) {
-        /* a mark's middle is its dot's; its tap square may stand off it (MAP-521) */
+        /* a mark's middle is its dot's; its tap square may stand off it (MAP-541) */
         const sign = page.locator('.map-floor-anchor').nth(i);
         const at = await (
             signs[i].form === 'mark' ? sign : sign.locator('.map-floor-label')
