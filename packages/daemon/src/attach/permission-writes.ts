@@ -1,7 +1,13 @@
 import type { ConsentDesk } from './consent-desk.js';
 import { recordOf } from './game-permissions.js';
 import type { LegacyMirror } from './legacy-mirror.js';
-import { applyHeldLive, dropHeld, isHeld, type LoadedGames } from './permission-migration.js';
+import {
+    addHeld,
+    applyHeldLive,
+    dropHeld,
+    isHeld,
+    type LoadedGames,
+} from './permission-migration.js';
 import {
     folderIsBlocked,
     type BlocksNow,
@@ -132,15 +138,33 @@ export class PermissionWriter {
     setLive(gameId: string, on: boolean): string | null {
         const offered = this.host.offered(gameId);
         if (offered === null) return NOT_OFFERED;
+        const { pluginId } = offered;
         return this.commit(
             `${gameId}: live ${on ? 'on' : 'off'}`,
             () =>
+                (on ? this.releaseLiveHold(pluginId, gameId) : null) ??
                 this.host.blocks.setRecord(gameId, r => ({ ...r, live: on })) ??
-                (on
-                    ? null
-                    : this.mirrored(() => this.host.legacy.switchOff(offered.pluginId, 'live'))),
-            now => now.liveOff.has(gameId) === !on,
+                (on ? null : this.mirrored(() => this.host.legacy.switchOff(pluginId, 'live'))),
+            now => now.liveOff.has(gameId) === !on && (!on || !now.heldLive.has(pluginId)),
         );
+    }
+
+    /* The player switched a game of a plugin whose old live switch is held off back on: the choice
+     * ends the hold, and every other game the plugin offers stays off, as the hold had them (the
+     * same as the maps hold, SETTINGS-286, 298). Nothing happens for a plugin with no hold. */
+    private releaseLiveHold(pluginId: string, chosen: string): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        if (!isHeld(perms.content, pluginId, 'live')) return null;
+        const others = (
+            this.host.loadedGames().find(p => p.pluginId === pluginId)?.gameIds ?? []
+        ).filter(id => id !== chosen);
+        const games = new Map(perms.content.games);
+        for (const id of others) games.set(id, { ...recordOf(perms.content, id), live: false });
+        return this.host.blocks.permissions.write({
+            games,
+            held: dropHeld(perms.content, pluginId, 'live').held,
+        });
     }
 
     /** One folder's switch for a game's maps. The folder must be one the cog offers this game. */
@@ -241,22 +265,26 @@ export class PermissionWriter {
                 if (perms.kind === 'problem') return perms.reason;
                 /* "on" must not undo what the player set game by game: only the state the old "off"
                  * leaves (every game off) is turned on, a mixed one is refused (SETTINGS-287) */
-                const off = gameIds.filter(id => !recordOf(perms.content, id).live);
+                const held = isHeld(perms.content, pluginId, 'live');
+                const off = held
+                    ? gameIds
+                    : gameIds.filter(id => !recordOf(perms.content, id).live);
                 if (on && off.length > 0 && off.length < gameIds.length) return MIXED_LIVE;
                 const games = new Map(perms.content.games);
                 for (const id of gameIds)
                     games.set(id, { ...recordOf(perms.content, id), live: on });
-                const held = on
-                    ? dropHeld(perms.content, pluginId, 'live').held
-                    : perms.content.held;
+                /* off also stands as a hold, so a game added later is off too (SETTINGS-298) */
+                const next = on
+                    ? dropHeld(perms.content, pluginId, 'live')
+                    : addHeld(perms.content, pluginId, 'live');
                 return (
-                    this.host.blocks.permissions.write({ games, held }) ??
+                    this.host.blocks.permissions.write({ games, held: next.held }) ??
                     (on ? null : this.mirrored(() => this.host.legacy.switchOff(pluginId, 'live')))
                 );
             },
             now =>
                 gameIds.every(id => now.liveOff.has(id) === !on) &&
-                (!on || !now.heldLive.has(pluginId)),
+                now.heldLive.has(pluginId) === !on,
         );
     }
 
@@ -297,9 +325,7 @@ export class PermissionWriter {
     private holdMaps(pluginId: string): string | null {
         const perms = this.host.blocks.permissions.now();
         if (perms.kind === 'problem') return perms.reason;
-        const features = new Set(perms.content.held.get(pluginId) ?? []).add('assets');
-        const held = new Map(perms.content.held).set(pluginId, features);
-        return this.host.blocks.permissions.write({ games: perms.content.games, held });
+        return this.host.blocks.permissions.write(addHeld(perms.content, pluginId, 'assets'));
     }
 
     private dropHold(pluginId: string, feature: 'live' | 'assets'): string | null {
@@ -382,7 +408,10 @@ export class PermissionWriter {
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
         const loaded = this.host.loadedGames();
-        const live = loaded.filter(p => now.heldLive.has(p.pluginId));
+        /* the hold stays; only a plugin with a game not yet written off is moved (SETTINGS-298) */
+        const live = loaded.filter(
+            p => now.heldLive.has(p.pluginId) && p.gameIds.some(id => !now.liveOff.has(id)),
+        );
         const heldMaps = loaded.filter(p => now.heldAssets.has(p.pluginId));
         /* a maps hold waits for the PC's folders, then blocks every folder not yet blocked, now and at
          * each later pass: a folder offered later is blocked as it appears. It stands until the player

@@ -86,24 +86,32 @@ export interface LoadedGames {
     gameIds: readonly string[];
 }
 
-/** Turns each loaded plugin's held live switch into its games' live switches, off, and drops the
- * hold (SETTINGS-267, 270). It never turns anything on. Pure. */
+/** Turns each loaded plugin's held live switch into its games' live switches, off (SETTINGS-267,
+ * 270). The hold stays, as the maps hold does (SETTINGS-286, 298): a game a later version of the
+ * plugin adds is off too, until the player switches a game on. It never turns anything on. Pure. */
 export function applyHeldLive(
     content: PermissionContent,
     plugins: readonly LoadedGames[],
 ): PermissionContent {
     const games = new Map(content.games);
-    const held = new Map(content.held);
     for (const { pluginId, gameIds } of plugins) {
-        const features = held.get(pluginId);
-        if (!features?.has('live')) continue;
+        if (!isHeld(content, pluginId, 'live')) continue;
         for (const id of gameIds) {
             const before = games.get(id) ?? { read: true, live: true, filesAgain: false };
             games.set(id, { ...before, live: false });
         }
-        held.set(pluginId, withoutFeature(features, 'live'));
     }
-    return { games, held };
+    return { games, held: content.held };
+}
+
+/** The plugin's `feature` held off (its old plugin-wide switch standing). Pure. */
+export function addHeld(
+    content: PermissionContent,
+    pluginId: string,
+    feature: PluginFeature,
+): PermissionContent {
+    const features = new Set(content.held.get(pluginId) ?? []).add(feature);
+    return { games: content.games, held: new Map(content.held).set(pluginId, features) };
 }
 
 const withoutFeature = (features: ReadonlySet<PluginFeature>, feature: PluginFeature) =>

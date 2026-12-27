@@ -63,6 +63,8 @@ function rig(
         foldersByGame?: Map<string, string[]>;
         /* a name that is a link to another folder (its real path) */
         links?: Record<string, string>;
+        /* the games plugin demo offers now (it may add one later) */
+        demoGames?: string[];
     } = {},
 ) {
     const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
@@ -95,7 +97,7 @@ function rig(
             opts.foldersByGame?.get(id) ??
             (id === 'g' || (id === 'k' && !opts.otherOffersNothing) ? offeredFolders : []),
         loadedGames: () => [
-            { pluginId: 'demo', gameIds: ['g', 'h'] },
+            { pluginId: 'demo', gameIds: opts.demoGames ?? ['g', 'h'] },
             { pluginId: 'other', gameIds: ['k'] },
         ],
         resolveFolder: f => opts.links?.[f] ?? f,
@@ -465,8 +467,45 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         const now = blocks.now();
         if (now.kind !== 'ok') throw new Error('expected ok');
         expect([...now.liveOff].sort()).toEqual(['g', 'h']);
-        expect(now.heldLive.size).toBe(0);
+        /* the hold stays (SETTINGS-298) */
+        expect([...now.heldLive]).toEqual(['demo']);
         expect(sentCalls()).toEqual(['changed']);
+    });
+
+    it('SETTINGS-298: a game a later version of the plugin adds is off too, and the player switching one game on ends the hold and leaves the rest off', () => {
+        oldOff(['live']);
+        const demoGames = ['g', 'h'];
+        const { writer, blocks } = rig({ demoGames });
+        writer.reconcile(false);
+        demoGames.push('h2');
+        expect(writer.reconcile(true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.liveOff].sort()).toEqual(['g', 'h', 'h2']);
+        /* a pass with nothing new changes nothing and tells nobody */
+        calls = [];
+        expect(writer.reconcile(true)).toBeNull();
+        expect(calls).toEqual([]);
+        /* the old page's plugin-wide switch sees them all off, so it may turn them on... */
+        expect(writer.setLive('g', true)).toBeNull();
+        const after = blocks.now();
+        expect(after.kind === 'ok' && [...after.liveOff].sort()).toEqual(['h', 'h2']);
+        expect(after.kind === 'ok' && after.heldLive.size).toBe(0);
+        /* ...and now it is a mixed state it refuses, as the old page showed */
+        expect(writer.setPluginLive('demo', ['g', 'h', 'h2'], true)).toMatch(/each game/);
+    });
+
+    it('SETTINGS-298: the old plugin-wide live off holds too, and on with a game added since is not "mixed"', () => {
+        const demoGames = ['g', 'h'];
+        const { writer, blocks } = rig({ demoGames });
+        expect(writer.setPluginLive('demo', ['g', 'h'], false)).toBeNull();
+        demoGames.push('h2');
+        writer.reconcile(false);
+        const off = blocks.now();
+        expect(off.kind === 'ok' && [...off.liveOff].sort()).toEqual(['g', 'h', 'h2']);
+        expect(writer.setPluginLive('demo', ['g', 'h', 'h2'], true)).toBeNull();
+        const on = blocks.now();
+        expect(on.kind === 'ok' && on.liveOff.size).toBe(0);
+        expect(on.kind === 'ok' && on.heldLive.size).toBe(0);
     });
 
     it('SETTINGS-268: maps off blocks each folder its games build from, and keeps the hold', () => {

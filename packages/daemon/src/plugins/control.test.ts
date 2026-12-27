@@ -372,7 +372,8 @@ describe('PluginControl', () => {
             fs.readFileSync(path.join(home, '.config', 'permissions.json'), 'utf8'),
         );
         expect(store.games.g).toEqual({ read: true, live: false, filesAgain: false });
-        expect(store.held).toEqual({});
+        /* the hold stays, so a game a later version adds is off too (SETTINGS-298) */
+        expect(store.held).toEqual({ demo: ['live'] });
     });
 
     it('SETTINGS-77: blocking a game no plugin offers is refused', () => {

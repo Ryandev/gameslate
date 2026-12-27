@@ -1353,6 +1353,13 @@ place, and every reader and builder is given that one answer.
   compare real paths, as a build does, so the page never says on where the build is refused;
   switching a folder on clears every name it is blocked by.
 
+- **SETTINGS-298** A plugin's old "Read the live game" switch off stands as a hold, as its maps
+  switch does (SETTINGS-286): each loaded game of the plugin has its live switch written off, and
+  a game a later version adds is off too, so no game is on while the old page says Off. The hold
+  ends when the player switches one of its games on (every other game of the plugin stays off) or the
+  old route turns the plugin on; after the first, the old page shows a mixed state and refuses to
+  turn the plugin on as a whole (SETTINGS-287). The old plugin-wide off also stands as a hold.
+
 ### Going back to an older version (SETTINGS-295)
 
 The updater keeps the build before (`update\previous`) and puts a build that didn't start back

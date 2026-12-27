@@ -63,7 +63,8 @@ describe('moving the old settings into the per-game store', () => {
         expect(recordOf(applied, 'g1').live).toBe(false);
         expect(recordOf(applied, 'g2').live).toBe(false);
         expect(recordOf(applied, 'g3').live).toBe(true);
-        expect(isHeld(applied, 'p', 'live')).toBe(false);
+        /* the hold stays: a game a later version adds is off too (SETTINGS-298) */
+        expect(isHeld(applied, 'p', 'live')).toBe(true);
     });
 
     it('live on (or the plugin absent from the old file) leaves each game live', () => {
@@ -98,7 +99,7 @@ describe('moving the old settings into the per-game store', () => {
         /* later it loads */
         const later = applyHeldLive(applied, [plugin('away', 'ag')]);
         expect(recordOf(later, 'ag').live).toBe(false);
-        expect(isHeld(later, 'away', 'live')).toBe(false);
+        expect(isHeld(later, 'away', 'live')).toBe(true);
     });
 
     it('SETTINGS-266: it is idempotent: the same old files give the same store, and applying twice changes nothing', () => {
