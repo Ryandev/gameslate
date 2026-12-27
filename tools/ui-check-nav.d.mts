@@ -28,3 +28,12 @@ export function openPanel(
         sleep?: (ms: number) => Promise<unknown>;
     },
 ): Promise<void>;
+
+/** Settings' pages as the app's closed list names them. */
+export const SETTINGS_PAGE_IDS: readonly string[];
+
+/** Opens Settings' page `id` from wherever Settings is; returns the page's card. */
+export function openSettingsPage(
+    page: unknown,
+    id: string,
+): Promise<{ locator(selector: string): unknown; getByRole(role: string, o?: object): unknown }>;

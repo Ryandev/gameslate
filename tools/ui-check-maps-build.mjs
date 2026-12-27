@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { DEMO_OLDER_MAPS } from './demo-games.mjs';
-import { openPanel, openSettings } from './ui-check-nav.mjs';
+import { openPanel, openSettingsPage } from './ui-check-nav.mjs';
 
 /*
  * Maps built by other asset code than the installed plugin's (tools/demo-session.mjs writes the
@@ -35,7 +35,7 @@ export async function checkMapsBuild(page, game, expect, outDir) {
         const about = lines.filter(t => ABOUT_BUILD.test(t));
         expect(game, about.length === 0, `the Map says of maps built now: ${about}`);
     }
-    await openSettings(page, 'Plugins');
+    await openSettingsPage(page, 'plugins');
     await page.waitForTimeout(300);
     const problems = await page.$$eval(
         '.plugin-block[open] .plugin-game .plugin-job-note.is-error',
