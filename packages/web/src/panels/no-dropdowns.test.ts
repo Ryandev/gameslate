@@ -15,7 +15,7 @@ export function dropdownsIn(files: ReadonlyMap<string, string>): string[] {
     return [...files].flatMap(([name, text]) =>
         text
             .split('\n')
-            .flatMap((line, i) => (/<select[\s>]/.test(line) ? [`${name}:${i + 1}`] : [])),
+            .flatMap((line, i) => (/<select(?![\w-])/.test(line) ? [`${name}:${i + 1}`] : [])),
     );
 }
 
@@ -28,7 +28,14 @@ describe('no dropdowns in Settings', () => {
     });
 
     it('SETTINGS-359: the check sees a select where one is drawn', () => {
-        const seen = dropdownsIn(new Map([['X.tsx', 'a\n  <select className="x">\n</select>']]));
-        expect(seen).toEqual(['X.tsx:2']);
+        const seen = dropdownsIn(
+            new Map([
+                ['X.tsx', 'a\n  <select className="x">\n</select>'],
+                ['Y.tsx', 'a\n<select\n  value={v}\n>'],
+                ['Z.tsx', 'a\n<selection>'],
+            ]),
+        );
+        /* a tag the formatter breaks across lines is `<select` ending its line */
+        expect(seen).toEqual(['X.tsx:2', 'Y.tsx:2']);
     });
 });

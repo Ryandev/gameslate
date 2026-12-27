@@ -23,10 +23,10 @@ function Group(props: { start?: 'a' | 'b' | 'c' }) {
 }
 
 const checked = (root: HTMLElement) => root.querySelector<HTMLInputElement>('input:checked')?.value;
-const press = (root: HTMLElement, key: string) =>
+const press = (root: HTMLElement, key: string, mods: KeyboardEventInit = {}) =>
     act(() => {
         root.querySelector('input:checked')?.dispatchEvent(
-            new KeyboardEvent('keydown', { key, bubbles: true }),
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods }),
         );
     });
 
@@ -59,6 +59,19 @@ describe('ChoiceRows', () => {
         const r = render(<Group />);
         r.click(r.container.querySelectorAll<HTMLElement>('.choice-row-desc')[1]);
         expect(checked(r.container)).toBe('b');
+    });
+
+    it("SETTINGS-356: an arrow with Alt, Cmd, Ctrl or Shift held (the browser's Back and the like) is left alone", () => {
+        const r = render(<Group />);
+        for (const mods of [
+            { altKey: true },
+            { metaKey: true },
+            { ctrlKey: true },
+            { shiftKey: true },
+        ]) {
+            press(r.container, 'ArrowDown', mods);
+            expect(checked(r.container)).toBe('a');
+        }
     });
 
     it('SETTINGS-356: the arrow keys move the choice, wrapping at the ends, and the focus follows', () => {

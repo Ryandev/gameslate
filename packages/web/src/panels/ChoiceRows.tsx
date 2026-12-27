@@ -39,7 +39,8 @@ export function ChoiceRows<T extends string>(props: {
     /* the arrow keys move the choice, wrapping at the ends, as native radio buttons do */
     const onKeyDown = (e: KeyboardEvent<HTMLFieldSetElement>) => {
         const step = ARROW_STEP[e.key];
-        if (step === undefined) return;
+        /* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
+        if (step === undefined || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
         const at = options.findIndex(o => o.value === props.value);
         const next = options[(at + step + options.length) % options.length];
         if (!next) return;
