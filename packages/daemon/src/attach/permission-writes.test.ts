@@ -26,7 +26,13 @@ afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const STORE_FILES = ['reading-consents.json', 'game-folders.json', 'permissions.json'];
+const STORE_FILES = [
+    'reading-consents.json',
+    'game-folders.json',
+    'permissions.json',
+    'reading-blocks.json',
+    'plugins.json',
+];
 const file = (name: string) => path.join(dir, name);
 const put = (name: string, value: unknown) => fs.writeFileSync(file(name), JSON.stringify(value));
 const consentEntry = (gameId: string, answer: 'allow' | 'never'): ConsentEntry => ({
@@ -348,7 +354,8 @@ describe('Remove permissions (SETTINGS-272 to 276)', () => {
         expect(sentCalls()).toEqual([]);
     });
 
-    const stored = () => STORE_FILES.map(f => fs.readFileSync(file(f), 'utf8'));
+    const stored = () =>
+        STORE_FILES.map(f => (fs.existsSync(file(f)) ? fs.readFileSync(file(f), 'utf8') : null));
 
     it('SETTINGS-284: a step that fails after the answers went puts them back, and tells nobody', () => {
         setUp();
@@ -417,14 +424,46 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(sentCalls()).toEqual(['changed']);
     });
 
-    it('SETTINGS-268: maps off blocks each folder its games build from, and drops the hold', () => {
+    it('SETTINGS-268: maps off blocks each folder its games build from, and keeps the hold', () => {
         oldOff(['assets']);
         const { writer, blocks } = rig();
         expect(writer.reconcile(false)).toBeNull();
         const now = blocks.now();
         if (now.kind !== 'ok') throw new Error('expected ok');
         expect([...now.folders]).toEqual(['~/Games/g']);
+        expect([...now.heldAssets]).toEqual(['demo']);
+    });
+
+    it('SETTINGS-286: a folder offered later is blocked too, while the hold stands', () => {
+        oldOff(['assets']);
+        const offeredFolders = ['~/Games/g'];
+        const { writer, blocks } = rig({ offeredFolders });
+        writer.reconcile(false);
+        offeredFolders.push('~/Games/later');
+        expect(writer.reconcile(true)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect([...now.folders].sort()).toEqual(['~/Games/g', '~/Games/later']);
+        expect([...now.heldAssets]).toEqual(['demo']);
+        /* a pass with nothing new to block changes nothing and tells nobody */
+        calls = [];
+        expect(writer.reconcile(true)).toBeNull();
+        expect(calls).toEqual([]);
+    });
+
+    it('SETTINGS-286: the player switching one folder on ends the hold, and the others stay blocked', () => {
+        oldOff(['assets']);
+        const offeredFolders = ['~/Games/g', '~/Games/later'];
+        const { writer, blocks } = rig({ offeredFolders });
+        writer.reconcile(false);
+        expect(writer.setFolder('g', '~/Games/g', true)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect([...now.folders]).toEqual(['~/Games/later']);
         expect(now.heldAssets.size).toBe(0);
+        expect(writer.reconcile(false)).toBeNull();
+        const after = blocks.now();
+        expect(after.kind === 'ok' && [...after.folders]).toEqual(['~/Games/later']);
     });
 
     it('SETTINGS-268: maps off waits for the PC to know its folders, and for a folder to block', () => {

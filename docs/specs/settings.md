@@ -1275,10 +1275,12 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   a switch depends on be used (`permissions.json`, `reading-blocks.json`, `reading-consents.json`,
   the record of agreed folders)? If not it returns the reason and writes nothing (SETTINGS-265).
   Tested for each entry point with a damaged answers file and with a damaged `permissions.json`.
-- SETTINGS-286 The move of a plugin's old maps switch off only keeps or reduces what is built. Its
-  hold on the plugin's maps stays until every folder the plugin's games offer has been seen, and a
-  folder offered later is blocked the moment it is offered, so no map is built that the old
-  switch refused. Folders shared with other plugins' games are blocked too (a reduction).
+- **SETTINGS-286** The move of a plugin's old maps switch off only keeps or reduces what is built.
+  Its hold on the plugin's maps stands (no map is built for it) and every pass blocks each folder
+  its games offer that isn't blocked yet, so a folder offered later is blocked at the next pass
+  and no map is built that the old switch refused. The hold ends only when the player switches a
+  folder on for one of the plugin's games: that choice ends it, and every other folder its games
+  offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
 - SETTINGS-287 An old plugin-wide route touches only what the same old switch could have changed:
   maps on unblocks only folders no other plugin's game offers; live on turns on only the games
   whose live switch is off because of an earlier plugin-wide off (a game the player turned off by

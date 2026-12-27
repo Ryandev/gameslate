@@ -54,14 +54,28 @@ export class PermissionWriter {
         /* the one pre-check every entry point shares: no file a switch depends on may be damaged */
         const unusable = this.unusable();
         if (unusable !== null) return unusable;
+        /* all or nothing: a step that fails, or a store that reads back wrong, puts every file back
+         * (SETTINGS-284) */
+        const putBack = this.host.snapshot();
+        const problem = this.attempt(step, held);
+        if (problem !== null) {
+            putBack();
+            return problem;
+        }
+        this.host.log(`[permissions] ${what}`);
+        this.host.changed();
+        return null;
+    }
+
+    private attempt(
+        step: () => string | null,
+        held: (now: Extract<BlocksNow, { kind: 'ok' }>) => boolean,
+    ): string | null {
         const problem = step();
         if (problem !== null) return problem;
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
-        if (!held(now)) return NOT_KEPT;
-        this.host.log(`[permissions] ${what}`);
-        this.host.changed();
-        return null;
+        return held(now) ? null : NOT_KEPT;
     }
 
     /** "Let GameSlate read this game". Turning it on forgets a Never and nothing else, so the
@@ -92,9 +106,39 @@ export class PermissionWriter {
 
     /** One folder's switch for a game's maps. The folder must be one the cog offers this game. */
     setFolder(gameId: string, folder: string, on: boolean): string | null {
-        if (this.host.offered(gameId) === null) return NOT_OFFERED;
+        const offered = this.host.offered(gameId);
+        if (offered === null) return NOT_OFFERED;
         if (!this.host.foldersOf(gameId).includes(folder)) return NOT_THIS_GAMES_FOLDER;
-        return this.setFolderNamed(folder, !on, true, gameId);
+        if (!on) return this.setFolderNamed(folder, true, true, gameId);
+        const { pluginId } = offered;
+        return this.commit(
+            `${gameId}: folder on`,
+            () =>
+                this.releaseMapsHold(pluginId, folder) ??
+                this.host.blocks.setFolder(folder, false, true),
+            now => !now.folders.has(folder) && !now.heldAssets.has(pluginId),
+        );
+    }
+
+    /* The player chose a folder for a plugin whose old maps switch is still held: the choice ends the
+     * hold, and every other folder its games offer stays blocked, as the old switch had them
+     * (SETTINGS-286). Nothing happens for a plugin with no hold. */
+    private releaseMapsHold(pluginId: string, chosen: string): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        if (!isHeld(perms.content, pluginId, 'assets')) return null;
+        for (const folder of this.foldersOfPlugin(pluginId)) {
+            if (folder === chosen) continue;
+            const problem = this.host.blocks.setFolder(folder, true, true);
+            if (problem !== null) return problem;
+        }
+        return this.dropHold(pluginId, 'assets');
+    }
+
+    /* every folder the cog offers any game of the plugin */
+    private foldersOfPlugin(pluginId: string): string[] {
+        const games = this.host.loadedGames().find(p => p.pluginId === pluginId)?.gameIds ?? [];
+        return [...new Set(games.flatMap(id => this.host.foldersOf(id)))];
     }
 
     /** A folder blocked or allowed by name, as the cog offers it (the old route; `offered` says some
@@ -180,9 +224,7 @@ export class PermissionWriter {
     remove(gameId: string): string | null {
         const offered = this.host.offered(gameId);
         if (offered === null && !this.isStored(gameId)) return GAME_UNKNOWN;
-        /* all or nothing: a step that fails, or a store that reads back wrong, puts every file back */
-        const putBack = this.host.snapshot();
-        const problem = this.commit(
+        return this.commit(
             `${gameId}: permissions removed`,
             () => {
                 const refused = this.forgetAnswers(gameId, 'all') ?? this.forgetFolders(gameId);
@@ -195,8 +237,6 @@ export class PermissionWriter {
             },
             now => !now.games.has(gameId) && !now.liveOff.has(gameId),
         );
-        if (problem !== null) putBack();
-        return problem;
     }
 
     /* what was answered for a game, forgotten through the desk; the reason it couldn't be, or null */
@@ -245,14 +285,18 @@ export class PermissionWriter {
         const loaded = this.host.loadedGames();
         const live = loaded.filter(p => now.heldLive.has(p.pluginId));
         const heldMaps = loaded.filter(p => now.heldAssets.has(p.pluginId));
-        /* a hold waits for the PC's folders, and for a folder to block: with none it stays a hold */
+        /* a maps hold waits for the PC's folders, then blocks every folder not yet blocked, now and at
+         * each later pass: a folder offered later is blocked as it appears. It stands until the player
+         * switches a folder on (SETTINGS-286). */
         const maps =
             heldMaps.length > 0 && this.host.foldersKnown()
-                ? heldMaps.filter(p => p.gameIds.some(id => this.host.foldersOf(id).length > 0))
+                ? heldMaps
+                      .map(p => this.foldersOfPlugin(p.pluginId).filter(f => !now.folders.has(f)))
+                      .flat()
                 : [];
         if (live.length === 0 && maps.length === 0) return null;
-        for (const p of maps) {
-            const problem = this.setPluginMapsHeld(p);
+        for (const folder of new Set(maps)) {
+            const problem = this.host.blocks.setFolder(folder, true, true);
             if (problem !== null) return problem;
         }
         if (live.length > 0) {
@@ -264,14 +308,6 @@ export class PermissionWriter {
         this.host.log('[permissions] the old plugin-wide switches were moved to each game');
         if (announce) this.host.changed();
         return null;
-    }
-
-    private setPluginMapsHeld(p: LoadedGames): string | null {
-        for (const folder of new Set(p.gameIds.flatMap(id => this.host.foldersOf(id)))) {
-            const problem = this.host.blocks.setFolder(folder, true, true);
-            if (problem !== null) return problem;
-        }
-        return this.dropHold(p.pluginId, 'assets');
     }
 
     private isStored(gameId: string): boolean {

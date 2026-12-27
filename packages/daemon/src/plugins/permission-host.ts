@@ -20,6 +20,15 @@ import {
  * readers once a change has held. Built from the control's own public parts.
  */
 
+/* every file a permission change may write (SETTINGS-284); the old plugins.json is the mirror's (295) */
+export const PERMISSION_FILES = [
+    'reading-consents.json',
+    'game-folders.json',
+    'permissions.json',
+    'reading-blocks.json',
+    'plugins.json',
+];
+
 /* the folders the cog offers this game's maps to be built from, as the page names them */
 function foldersOf(control: PluginControl, gameId: string): readonly string[] {
     const owner = control.ownerOf(gameId);
@@ -142,12 +151,7 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
         foldersKnown: () => opts.gameFolders().buildFoldersProblem === null,
         forgetFolders: gameId => opts.gameFolders().running?.forgetGame(gameId),
         foldersProblem: () => opts.gameFolders().running?.problem() ?? null,
-        snapshot: () =>
-            snapshotFiles(opts.blocks.configDir, [
-                'reading-consents.json',
-                'game-folders.json',
-                'permissions.json',
-            ]),
+        snapshot: () => snapshotFiles(opts.blocks.configDir, PERMISSION_FILES),
         changed: () => {
             opts.consent?.refresh();
             opts.onLiveSources(control.liveSources(), control.blockedSources());
