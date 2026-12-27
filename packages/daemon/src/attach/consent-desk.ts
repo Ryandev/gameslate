@@ -8,9 +8,10 @@ import {
     type ConsentState,
 } from './consent-messages.js';
 import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
-import { factsOf, neverLine, shownText, type Facts } from './consent-facts.js';
+import { factsOf, neverLine, noScreenLine, type Facts } from './consent-facts.js';
 import {
     firstPrompt,
+    issueId,
     sameRun,
     slotsOf,
     updatePrompt,
@@ -323,15 +324,17 @@ export class ConsentDesk {
         this.pauses.sync();
         const decision = this.decisionOf(session);
         const { gameId } = session.attach;
+        let idMoved = false;
         const wasReadable = session.last === 'read';
         if (decision.kind === 'ask') {
-            session.promptId ??= `p${this.nextId++}`;
+            idMoved = issueId(session, this.find(gameId));
             if (!session.journaled && this.screens.size === 0) {
                 session.journaled = true;
-                this.journalNoScreen(gameId);
+                this.deps.log(noScreenLine(this.find(gameId), gameId));
             }
         } else {
             session.promptId = null;
+            session.asked = null;
         }
         if (
             decision.kind === 'refused' &&
@@ -343,18 +346,8 @@ export class ConsentDesk {
             readChanged(this.deps, session.attach, !wasReadable);
         const changed = session.last !== decision.kind;
         session.last = decision.kind;
-        if (changed) this.broadcast();
+        if (changed || idMoved) this.broadcast();
         return decision;
-    }
-
-    /* the PC's journal: both names are manifest text, written as text (SETTINGS-30, 109) */
-    private journalNoScreen(gameId: string): void {
-        const found = this.find(gameId);
-        const game = shownText(found?.game.title ?? gameId);
-        const plugin = shownText(found?.owner.name ?? '');
-        this.deps.log(
-            `[consent] no screen is open: nothing is read of ${game} for ${plugin} until you answer`,
-        );
     }
 
     private neverNotice = (gameId: string): string => neverLine(this.find(gameId), gameId);
@@ -443,7 +436,8 @@ export class ConsentDesk {
             state.prompts.length +
                 state.paused.length +
                 state.blockedAllowed.length +
-                state.waiting.length >
+                state.waiting.length +
+                state.reading.length >
                 0;
         if (!says && this.screens.get(screen) !== true) return;
         this.screens.set(screen, says);
@@ -471,16 +465,17 @@ export class ConsentDesk {
         const prompts: ConsentPrompt[] = [];
         const blockedAllowed: ConsentState['blockedAllowed'] = [];
         const waiting: ConsentState['waiting'] = [];
+        const reading: ConsentState['reading'] = [];
         for (const session of this.sessions.values()) {
             const found = this.find(session.attach.gameId);
             if (!found) continue;
-            const slots = slotsOf(found);
             const decision = this.decisionOf(session);
-            const named = namedOf(slots);
-            if (decision.kind === 'refused' && decision.reason === 'blocked-though-allowed')
-                blockedAllowed.push(named);
-            if (decision.kind === 'refused' && decision.reason === 'not-now') waiting.push(named);
-            if (decision.kind === 'ask' && session.promptId)
+            const named = namedOf(slotsOf(found));
+            const which = decision.kind === 'refused' ? decision.reason : decision.kind;
+            if (which === 'blocked-though-allowed') blockedAllowed.push(named);
+            if (which === 'not-now') waiting.push(named);
+            if (which === 'read') reading.push(named);
+            if (which === 'ask' && session.promptId)
                 prompts.push(firstPrompt(session, found, session.promptId, screen));
         }
         const pausedOut: ConsentState['paused'] = [];
@@ -497,6 +492,7 @@ export class ConsentDesk {
             problem: consents.kind === 'problem' ? consents.reason : null,
             prompts,
             waiting,
+            reading,
             paused: pausedOut,
             blockedAllowed,
         };

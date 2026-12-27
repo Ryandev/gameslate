@@ -301,6 +301,14 @@ Read before you read the game's actor list, or put enemies or people on a map or
     Sides and timing can't be tested: give a fresh reader the tips and the source, and the licensing
     reviewer the game's own hint lines, as an echo of five words passes `overlap`;
   - when one game's tip is wrong, check the same enemy in its sister game.
+- **A drop table isn't what falls.** Read the kill code beside it: a boss's start can clear the drop flags,
+  one thing can stand in for another until the game is beaten, and luck moves every rate. Say "rarely" from
+  the base rate, never a number (2026-12-27).
+- **A live actor's `notes` key is its picture's key too.** The Map draws `actors/<notes key>`, never the
+  entry's `picture`: with no image under its own key a token turns into a plain dot. File one there, and
+  photograph the Map with no card open (30 kinds of enemy lost theirs, 2026-12-27).
+- **A list entry can name a row the game never spawns.** Look for "unused" in the decomp's row names before
+  taking facts from it: the Enemy List's Corpseweed had 18 HP, the living one 20 (2026-12-27).
 - **Its room, where the map hides rooms (sdk 0.34.0):** a live enemy or person takes `cell`, the same id
   as the layer's `exploredWhen` and its pins' `cell`, so nobody shows in a room not yet entered.
 - **A character's id and its name's text id can be out of step:** follow the text id in its own record.
@@ -309,3 +317,11 @@ Read before you read the game's actor list, or put enemies or people on a map or
   choice, not two sections. A choice that would name something unmet takes `revealWhen` (QUEST-63).
 - **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
   built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).
+- **Somebody who moves with the story is in several of a room's actor layers.** Name the layers the game loads
+  at that step, from the code that picks one (The Wind Waker's `getLayerNo`), or the mark lands where they
+  stood earlier (2026-12-27).
+- **Enemies by region: hold each choice back, and keep to the core's limits.** Give every region in the filter a
+  `revealWhen` (28 of them pushed the enemies off an iPad's first screen). A filter's label holds 40 letters and
+  an entry 20 choices, and one over loses the whole notes file: cap both in the builder, and give the made-up world
+  an enemy that is everywhere. Held-back enemies aren't drawn or counted, so no line says "see who waits there"
+  (Blasphemous, 2026-12-27).

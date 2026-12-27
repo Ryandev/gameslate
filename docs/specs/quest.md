@@ -215,6 +215,14 @@
   read by touch; a "?" tile's card names nobody (QUEST-89).
 - **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
   draws its enemies; a phone stays about four across. The details follow the columns drawn.
+- **QUEST-102** In Ref's grid of enemies a picture never touches its tile's frame: the frame keeps
+  a margin of 7% of its width on all four sides, and the picture is fitted within what is left,
+  whatever the game, the picture's shape (wide, tall, square) and the screen. The margin belongs to
+  the grid's frame, so the small picture beside an enemy's row and the picture on the map's card are
+  drawn as before. The frame is as wide as its tile and no wider (it used to stick out by its own
+  padding and border). The picture itself is drawn smaller, about 51 px instead of 58 on a phone,
+  with no minimum: an accepted consequence of the 7%. _(#790: Castlevania's Warg and Dracula looked
+  cropped; tools/ui-check-actor-tiles.mjs)_
 - **QUEST-93** The tick or ring, and the unknown mark, sit on the picture's top right corner at
   every width, never beside the name: full size and about 8px in from the tile's top right corner
   on a wide tile, small on a phone (QUEST-95). The name is centred on its own line; the open tile
@@ -237,3 +245,10 @@
 - **QUEST-99** The list opens on the choice whose `locationId` or any of whose `locationIds` is
   where the player is, and Ref draws the filter among the places as it does a one-place choice.
   _(#523)_
+- **QUEST-100** An actor note's drop may name the catalogue item it is (`itemId`, sdk 0.47.0), so the
+  core can match it: the drop's `item` text stays what the enemy's card draws ("Crissaegrim,
+  rarely") and is never matched by name. Absent, the drop names no item. _(#766)_
+- **QUEST-101** An item entry of the guide (`itemGuide`) may carry `droppedBy`, a sentence (sdk 0.47.0): the
+  words of its "Dropped by" line while no enemy can be named (ITEMS-93). Both fields are strict
+  additions: an older core refuses the file and the pack, so a plugin using either needs the sdk that
+  has them. Neither goes to the chat or off the PC. _(#766)_

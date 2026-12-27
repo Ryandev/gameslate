@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { isSharedFloor } from '../session/sharedLayers.js';
 import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
 import { pointInPolygon } from '../map/floorplan.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
@@ -106,7 +107,10 @@ function useNoteDraft(d: MapPopoverDeps, closeOthers: () => void) {
     };
 
     const openAtPlayerOrCenter = () => {
-        const atPlayer = playerNotePoint(d.view, d.positionRef.current);
+        /* the player's coordinates mean nothing on a shared floor (MAP-509): the view's centre */
+        const atPlayer = isSharedFloor(d.view.layer)
+            ? null
+            : playerNotePoint(d.view, d.positionRef.current);
         if (atPlayer) {
             openNoteDraftAtUv(atPlayer.u, atPlayer.v, atPlayer.world);
             return;

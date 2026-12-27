@@ -68,6 +68,7 @@ function screen(): { sink: LiveSink; current: () => GameState | null } {
         setUnsupportedVersion: ignore,
         setReadingStopped: ignore,
         setConnectedClients: ignore,
+        setPcFacts: ignore,
         adoptSession: (_gameId, state) => {
             current = state;
         },

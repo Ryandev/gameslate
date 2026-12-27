@@ -176,7 +176,7 @@ export function TopBar(props: TopBarProps) {
                     data-panel-tab="settings"
                     aria-label="Settings"
                     aria-current={current === 'settings' ? 'page' : undefined}
-                    onClick={props.onOpenSettings}
+                    onClick={() => props.onOpenSettings()}
                 >
                     <IconCog />
                 </button>

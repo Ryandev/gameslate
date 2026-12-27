@@ -292,6 +292,16 @@ describe('checkCatalogue', () => {
     });
 
     it.each([
+        ['playtime', true],
+        ['duration', true],
+        /* what an older sdk says of a format it doesn't know: the file is refused, as for any other */
+        ['playtimes', false],
+    ])("ITEMS-99: a counter's format %s is accepted: %s", (format, ok) => {
+        const counters = [...valid.counters, { id: 'played', label: 'Play Time', format }];
+        expect(CatalogueSchema.safeParse({ ...valid, counters }).success).toBe(ok);
+    });
+
+    it.each([
         [
             'a collectible set totalled by an unknown counter',
             { collectibles: [{ id: 'x', title: 'X', noun: 'X', counter: 'nope', entries: [] }] },

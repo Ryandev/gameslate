@@ -83,8 +83,10 @@ async function checkSlotTitlesInside(page, game, expect) {
         expect(game, false, `ITEMS-20: the "${title}" title sits outside its card`);
 }
 
-/* the demo games whose walkthrough has a chapter with a step not tracked: the check must find one */
-const UNTRACKED_STEP_GAMES = new Set(['ship-of-harkinian']);
+/* the demo games whose walkthrough has chapters with a count (MISSIONS-14, #765): the check must
+ * find one. A chapter's count is over all its cards; only a flag that can't be read now is said
+ * under it, so the "not tracked" line is measured wherever it is drawn */
+const COUNTED_GAMES = new Set(['ship-of-harkinian']);
 
 /* a count with "N not tracked" on the open tab: is that line beside the count? */
 const measureUntrackedCounts = page =>
@@ -103,22 +105,36 @@ const measureUntrackedCounts = page =>
                 })),
     );
 
+/* the text of every chapter's count that has nothing said under it, on the open tab */
+const measureChapterCounts = page =>
+    page.$$eval('.guide-chapter .ref-acc-badge', badges =>
+        badges
+            .filter(b => b.getClientRects().length > 0 && !b.querySelector('.is-untracked'))
+            .map(b => b.textContent.trim()),
+    );
+
 /** MISSIONS-14, MISSIONS-17: a chapter's or a section's "N not tracked" is under its count. */
 async function checkChapterCounts(page, game, expect) {
     await openPanel(page, 'Missions');
     const tabs = page.locator('.inv-subtab');
     const counts = [];
+    const chapterCounts = [];
     for (let i = 0; i < Math.max(1, await tabs.count()); i++) {
         if (await tabs.count()) await tabs.nth(i).click();
         await page.waitForTimeout(200);
         counts.push(...(await measureUntrackedCounts(page)));
+        chapterCounts.push(...(await measureChapterCounts(page)));
     }
     /* MISSIONS-14 */
     expect(
         game,
-        counts.some(c => !c.section) || !UNTRACKED_STEP_GAMES.has(game),
-        'MISSIONS-14: no chapter with a step not tracked was found to measure',
+        chapterCounts.length > 0 || !COUNTED_GAMES.has(game),
+        'MISSIONS-14: no chapter with a count was found to measure',
     );
+    /* MISSIONS-14: a count with nothing said under it is one plain "N/M" (a step the game doesn't
+     * record is counted in it, with no mark of its own) */
+    for (const text of chapterCounts)
+        expect(game, /^\d+\/\d+$/.test(text), `MISSIONS-14: "${text}" is not one count`);
     /* MISSIONS-14, MISSIONS-17 */
     for (const { text, beside, section } of counts) {
         const id = section ? 'MISSIONS-17' : 'MISSIONS-14';

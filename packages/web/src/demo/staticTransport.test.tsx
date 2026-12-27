@@ -24,6 +24,7 @@ const sink = () => ({
     setUnsupportedVersion: vi.fn(),
     setReadingStopped: vi.fn(),
     setConnectedClients: vi.fn(),
+    setPcFacts: vi.fn(),
     adoptSession: vi.fn(),
     setPackViews: vi.fn(),
     mergeEvents: vi.fn(),

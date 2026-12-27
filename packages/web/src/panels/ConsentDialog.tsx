@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import type { ConsentAnswer, ConsentPrompt, ConsentState } from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
 
@@ -90,35 +91,86 @@ function Everything({ prompt }: { prompt: ConsentPrompt }) {
     );
 }
 
+function Answers(props: { popup: boolean; quiet: boolean; answer: (a: ConsentAnswer) => void }) {
+    const { popup, quiet, answer } = props;
+    return (
+        <p className={popup ? 'connect-actions' : 'consent-buttons'}>
+            <button
+                type="button"
+                className={popup ? 'spot-action-btn primary' : 'text-link-btn'}
+                disabled={quiet}
+                onClick={() => answer('allow')}
+            >
+                {WORDS.allow}
+            </button>{' '}
+            <button
+                type="button"
+                className="text-link-btn"
+                disabled={quiet}
+                onClick={() => answer('not-now')}
+            >
+                {WORDS.notNow}
+            </button>{' '}
+            <button
+                type="button"
+                className="text-link-btn"
+                disabled={quiet}
+                onClick={() => answer('never')}
+            >
+                {WORDS.never}
+            </button>
+        </p>
+    );
+}
+
 /** One prompt. `onAnswer` rejects with the daemon's reason when the answer isn't taken. */
 export function ConsentDialog({
     prompt,
     onAnswer,
     quiet = false,
+    popup = false,
+    onClose,
 }: {
     prompt: ConsentPrompt;
     onAnswer: (promptId: string, answer: ConsentAnswer) => Promise<void>;
     /** the question has just appeared or moved: its buttons take no tap yet (SETTINGS-176) */
     quiet?: boolean;
+    /** drawn in a pop-up (FIRSTRUN-16): Allow is the main button, each a finger's size */
+    popup?: boolean;
+    /** a way out when an answer keeps failing (FIRSTRUN-16): the pop-up is put away for now */
+    onClose?: () => void;
 }) {
     const [problem, setProblem] = useState<string | null>(null);
-    const answer = (a: ConsentAnswer) =>
-        onAnswer(prompt.promptId, a).then(
-            () => setProblem(null),
-            (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)),
+    /* one press is one answer: the buttons are off while it is on its way */
+    const [sending, setSending] = useState(false);
+    const answer = (a: ConsentAnswer) => {
+        setSending(true);
+        return onAnswer(prompt.promptId, a).then(
+            () => {
+                setSending(false);
+                setProblem(null);
+            },
+            (e: unknown) => {
+                setSending(false);
+                setProblem(e instanceof Error ? e.message : String(e));
+            },
         );
+    };
     const again = prompt.kind === 'update';
+    const title = again ? WORDS.titleAgain(prompt.game.name) : WORDS.title(prompt.game.name);
     return (
         <section
-            className="plugin-reading consent-dialog"
+            className={popup ? 'consent-dialog consent-popup' : 'plugin-reading consent-dialog'}
             data-consent-plugin={prompt.plugin.id}
             aria-label={WORDS.title(prompt.game.name)}
         >
-            <div className="sec-kicker">
-                <span>
-                    {again ? WORDS.titleAgain(prompt.game.name) : WORDS.title(prompt.game.name)}
-                </span>
-            </div>
+            {popup ? (
+                <h2>{title}</h2>
+            ) : (
+                <div className="sec-kicker">
+                    <span>{title}</span>
+                </div>
+            )}
             {again ? (
                 <Everything prompt={prompt} />
             ) : (
@@ -130,38 +182,20 @@ export function ConsentDialog({
                 </>
             )}
             {prompt.canAnswer ? (
-                <p className="consent-buttons">
-                    <button
-                        type="button"
-                        className="text-link-btn"
-                        disabled={quiet}
-                        onClick={() => void answer('allow')}
-                    >
-                        {WORDS.allow}
-                    </button>{' '}
-                    <button
-                        type="button"
-                        className="text-link-btn"
-                        disabled={quiet}
-                        onClick={() => void answer('not-now')}
-                    >
-                        {WORDS.notNow}
-                    </button>{' '}
-                    <button
-                        type="button"
-                        className="text-link-btn"
-                        disabled={quiet}
-                        onClick={() => void answer('never')}
-                    >
-                        {WORDS.never}
-                    </button>
-                </p>
+                <Answers popup={popup} quiet={quiet || sending} answer={a => void answer(a)} />
             ) : (
                 <p className="plugin-job-note">{WORDS.readOnly}</p>
             )}
             {problem !== null && (
                 <p className="plugin-job-note is-error" role="alert">
                     {WORDS.answerFailed(problem)}
+                </p>
+            )}
+            {problem !== null && onClose && (
+                <p className="connect-actions">
+                    <button type="button" className="text-link-btn" onClick={onClose}>
+                        Close
+                    </button>
                 </p>
             )}
         </section>
@@ -172,26 +206,6 @@ export function ConsentDialog({
 const NO_ANSWER = () => Promise.reject(new Error('this screen cannot answer'));
 
 export const promptsOf = (consent: ConsentState | null | undefined) => consent?.prompts ?? [];
-
-/** How long after the questions change a tap is not taken as an answer (SETTINGS-176): longer than
- * a finger takes to land on what it saw a moment ago. */
-export const QUIET_MS = 600;
-
-/** True from the first render, and again whenever `key` changes, until `QUIET_MS` have passed. */
-function useQuietAfter(key: string): boolean {
-    const [seen, setSeen] = useState(key);
-    const [quiet, setQuiet] = useState(true);
-    /* in the render the change is seen in, so no tap lands between it and an effect */
-    if (seen !== key) {
-        setSeen(key);
-        setQuiet(true);
-    }
-    useEffect(() => {
-        const timer = window.setTimeout(() => setQuiet(false), QUIET_MS);
-        return () => window.clearTimeout(timer);
-    }, [key]);
-    return quiet;
-}
 
 /** SETTINGS-174: every question, as Settings → Plugins shows them above the cards. */
 export function ConsentDialogs(props: {

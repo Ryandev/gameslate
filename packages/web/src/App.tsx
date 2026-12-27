@@ -33,12 +33,16 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
+import { BuildAskedProvider } from './panels/BuildQuestionSlot.js';
+import { CardAskProvider } from './panels/ConnectCard.js';
+import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
-import { consentHoldsGame } from './banners/ConsentBanners.js';
+import { consentHoldsGame, consentReadingGame } from './banners/ConsentBanners.js';
 import { NoGameSteps } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
+import { usePopUps } from './shellPopUps.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { PageContexts } from './PageContexts.js';
 
@@ -124,6 +128,8 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             onToggleSection={prefs.toggleRefSection}
             guide={guideFor(m)}
             actorNotes={m.actorNotes}
+            enemyFocus={m.enemyFocus}
+            onEnemyApplied={m.enemyApplied}
             actorPictureSrc={makeActorPictureSrc(
                 m.gameId,
                 m.localAssets.actors,
@@ -237,14 +243,24 @@ function PageBody(props: {
                     ) : (
                         <NoGameSteps
                             lastPlayed={lastPlayedOf(m, m.live.stream)}
+                            pairing={pairing.view}
+                            away={m.live.screensAway}
+                            recheck={pairing.recheck}
                             live={m.live.connStatus === 'live'}
                             asked={consentHoldsGame(m.live.consent)}
+                            reading={consentReadingGame(m.live.consent) !== null}
                         />
                     )
                 ) : page === 'settings' ? (
                     <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
                 ) : isGuidePage(page) ? (
                     <GuideInFront guides={guides} />
+                ) : askSpoilersFor && page === 'chat' ? (
+                    /* the spoiler question waits while Chat is in front (FIRSTRUN-20), and Chat is
+                     * drawn as Settings is, never a blank page under the tab bar */
+                    <main className="fm-main">
+                        <ChatSlot m={m} chrome={chrome} />
+                    </main>
                 ) : askSpoilersFor ? (
                     <main className="fm-main" />
                 ) : (
@@ -289,8 +305,33 @@ function TitleStrip({ m, page, live }: { m: AppModel; page: Page | null; live: b
 
 export function App() {
     const m = useAppModel();
-    const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
+    /* one read of the network's switch for the whole page (FIRSTRUN-06) */
+    return (
+        <NetworkProvider told={m.live.networkOn}>
+            <CardAskProvider>
+                <BuildAskedProvider>
+                    <Shell m={m} />
+                </BuildAskedProvider>
+            </CardAskProvider>
+        </NetworkProvider>
+    );
+}
+
+/** The offer to move to the .local name, waiting while a pop-up is up (SHELL-22). */
+function HostToast({ popUpOpen }: { popUpOpen: boolean }) {
     const hostSwitch = useHostSwitch();
+    return (
+        <HostSwitchToast
+            state={hostSwitch.state}
+            popUpOpen={popUpOpen}
+            onCheck={() => void hostSwitch.check()}
+            onDismiss={hostSwitch.dismiss}
+        />
+    );
+}
+
+function Shell({ m }: { m: AppModel }) {
+    const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
     const pairing = usePairing(m.live.connStatus, m.pairingLink.paired, shell.showGlobalSettings);
     const stream = m.live.stream;
@@ -320,6 +361,9 @@ export function App() {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
+    const mayChange = mayChangeOf(pairing.view) === true;
+    const known = pairing.view !== undefined;
+    const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange, known });
     const lastPlayed = lastPlayedOf(m, stream);
     const place: Place = { title: loc.placeTitle };
 
@@ -338,17 +382,17 @@ export function App() {
                 onAddGuide={() => guides.setAdding(true)}
             />
 
-            <HostSwitchToast
-                state={hostSwitch.state}
-                popUpOpen={(live && spoilerQuestionFor(m) !== null) || (live && guides.adding)}
-                onCheck={() => void hostSwitch.check()}
-                onDismiss={hostSwitch.dismiss}
-            />
+            <HostToast popUpOpen={pops.popUpOpen} />
             <ShellBanners
                 m={m}
                 stream={stream}
                 lastPlayed={lastPlayed}
-                mayChange={mayChangeOf(pairing.view) === true}
+                mayChange={mayChange}
+                pairing={pairing.view}
+                recheck={pairing.recheck}
+                hold={pops.hold}
+                readAway={pops.readAway}
+                onReadAway={pops.onReadAway}
             />
 
             <PageBody
@@ -368,7 +412,7 @@ export function App() {
                 />
             )}
             {toast}
-            {live && <SpoilerQuestionSlot m={m} />}
+            {live && pops.spoilerAsked && <SpoilerQuestionSlot m={m} />}
         </div>
     );
 }

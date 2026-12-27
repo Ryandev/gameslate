@@ -1,4 +1,10 @@
-import type { WalkthroughStep } from '@gameslate/sdk';
+import {
+    layerViewBox,
+    type MapLandmark,
+    type MapLayer,
+    type RowPin,
+    type WalkthroughStep,
+} from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
@@ -44,7 +50,7 @@ function placeOf(
     if (!found) return { url, at: null };
     const [a, b, tx, c, d, ty] = layer.affine;
     const [x, , z] = found.lm.world;
-    const [vbW, vbH] = map.viewBox;
+    const [vbW, vbH] = layerViewBox(map, layer);
     return { url, at: { fu: (a * x + b * z + tx) / vbW, fv: (c * x + d * z + ty) / vbH } };
 }
 
@@ -62,6 +68,22 @@ export function subjectsOf(deps: StepArtDeps, shows: Shows | undefined): string[
             return 'item' in s ? deps.iconFor(s.item) : deps.iconSrc(s.icon);
         })
         .filter((src): src is string => src !== null);
+}
+
+/**
+ * MISSIONS-59, 62: the piece of map around a row's pin; none when the built map lacks the pin (its
+ * whole floor would say nothing of where) or `keptBack` says the Map wouldn't show it so.
+ */
+export function pinPlaceOf(
+    deps: StepArtDeps,
+    pin: RowPin,
+    keptBack: (lm: MapLandmark, layer: MapLayer) => boolean,
+): PlacePicture | null {
+    const map = deps.mapOf(pin.locationId);
+    const found = map && findPinOnMap(map, lm => lm.id === pin.pinId);
+    const layer = found && map.layers.find(l => l.id === found.layerId);
+    if (!layer || keptBack(found.lm, layer)) return null;
+    return placeOf(deps, map, pin.pinId);
 }
 
 /** The step's art, or null when it has none to draw. */

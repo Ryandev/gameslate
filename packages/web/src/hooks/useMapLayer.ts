@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ownFloors } from '../session/sharedLayers.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { floorsDrawn, floorWithheld } from '../spoilers/floorSpoilers.js';
 import {
@@ -34,9 +35,15 @@ export function useMapLayer(p: {
     const [manualLayerId, setManualLayerId] = useState<string | null>(null);
     const [, forceLayerTick] = useState(0);
 
+    /* the Map opens on and follows the place's own floors: a shared floor is only ever picked
+     * (MAP-509) */
+    const ownConfig = useMemo(
+        () => ({ ...mapConfig, layers: ownFloors(mapConfig.layers) }),
+        [mapConfig],
+    );
     useEffect(() => {
         const next = selectMapLayer(
-            mapConfig,
+            ownConfig,
             positionRef.current,
             selectionRef.current,
             Date.now(),
@@ -45,17 +52,17 @@ export function useMapLayer(p: {
             selectionRef.current = next;
             forceLayerTick(n => n + 1);
         }
-    }, [mapConfig, roomId, yCoord, positionRef]);
+    }, [ownConfig, roomId, yCoord, positionRef]);
 
     /* the floor the player is on, whichever one is shown */
-    const firstLayer = mapConfig.layers[0];
+    const firstLayer = ownConfig.layers[0];
     guardNotNull(firstLayer, 'the map has no floors');
     const selected: MapLayer =
         mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ?? firstLayer;
     /* with no position the first floor is a guess, not the player's: not one the level withholds
      * (SPOILERS-36) */
     const guessed = positionRef.current === null && withheld(selected);
-    const notWithheld = guessed ? mapConfig.layers.find(l => !withheld(l)) : undefined;
+    const notWithheld = guessed ? ownConfig.layers.find(l => !withheld(l)) : undefined;
     /* every floor withheld: the first opens, unnamed and unlisted (SPOILERS-42) */
     const unnamed = guessed && notWithheld === undefined;
     const playerLayer: MapLayer = unnamed ? { ...selected, name: '' } : (notWithheld ?? selected);

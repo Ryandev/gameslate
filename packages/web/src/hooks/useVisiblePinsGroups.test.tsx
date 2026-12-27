@@ -52,6 +52,7 @@ function groupSizes(level: SpoilerLevel): { sizes: number[]; singles: number } {
         view: view3d,
         categories: [],
         isSpotlit: () => false,
+        art: { activeObjectives: [] },
         grouping: { radius: GROUP_RADIUS },
     });
     return { sizes: clusters.map(c => c.ids.length), singles: singles.length };

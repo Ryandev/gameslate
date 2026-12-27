@@ -23,6 +23,7 @@ const wordsOf = (tag = ''): Record<string, unknown> => ({
     summary: `wSummary${tag}`,
     notes: [`wNote${tag}`],
     where: `wWhere${tag}`,
+    droppedBy: `wDroppedBy${tag}`,
     needsText: `wNeedsText${tag}`,
     reward: `wReward${tag}`,
     uses: [`wUse${tag}`],

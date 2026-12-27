@@ -18,6 +18,11 @@ interface Held<S> {
     place: unknown;
 }
 
+/** What was drawn last, and whether its picture was whole when it was (MAP-467). */
+interface Last<S> extends Held<S> {
+    ready: boolean;
+}
+
 /** The floor just left: what was drawn of it, and where to lay it on the new floor's frame. */
 export interface Outgoing<S> extends Held<S> {
     transform: string | null;
@@ -52,10 +57,12 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
     fading: boolean;
 } {
     const latest = useLatest(o);
-    const last = useRef<Held<S> | null>(null);
+    const last = useRef<Last<S> | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [outgoing, setOutgoing] = useState<Outgoing<S> | null>(null);
     const [fading, setFading] = useState(false);
+    /* what is held now and whether it is fading: a second tap reads them (MAP-467) */
+    const heldNow = useLatest({ outgoing, fading });
     const stopTimer = () => {
         if (timer.current !== null) clearTimeout(timer.current);
         timer.current = null;
@@ -79,21 +86,37 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
         if (!was || was.layer.id === now.layer.id) return;
         stopTimer();
         setFading(false);
+        /* a floor left before its picture was drawn is blank: the one held for it, if it still
+         * is, stays the one held (MAP-467) */
+        const { outgoing: awaited, fading: wasFading } = heldNow.current;
+        const held = !was.ready && awaited && !wasFading ? awaited : null;
+        /* back on the floor that was held: it is the one shown, nothing is held over it */
+        if (held && held.layer.id === now.layer.id) {
+            setOutgoing(null);
+            return;
+        }
+        const from: Held<S> = held ?? was;
+        /* from the floor held: where it lies on the new one is its own to say; the camera move
+         * (onSwitch) is for the floor just left, which is the one the view is on */
         const transition =
-            now.enabled && was.place === now.place
-                ? floorTransition(was.layer, now.layer, now.viewBox)
+            now.enabled && from.place === now.place
+                ? floorTransition(from.layer, now.layer, now.viewBox)
                 : ({ kind: 'apart' } as const);
         if (transition.kind === 'apart') {
             setOutgoing(null);
             return;
         }
-        now.onSwitch(was.layer, now.layer, transition);
+        now.onSwitch(
+            was.layer,
+            now.layer,
+            from === was ? transition : floorTransition(was.layer, now.layer, now.viewBox),
+        );
         if (now.reducedMotion) {
             setOutgoing(null);
             now.onSettled(now.layer);
             return;
         }
-        setOutgoing({ ...was, transform: outgoingTransform(was.layer, now.layer, now.viewBox) });
+        setOutgoing({ ...from, transform: outgoingTransform(from.layer, now.layer, now.viewBox) });
         /* held whole until the new floor's picture is drawn, or the limit, then it fades */
         timer.current = setTimeout(startFade, HOLD_LIMIT_MS);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- startFade only reads refs
@@ -106,7 +129,7 @@ export function useFloorCrossfade<S>(o: CrossfadeOptions<S>): {
 
     /* after the one above, which reads what the last commit drew */
     useLayoutEffect(() => {
-        last.current = { layer: o.layer, snapshot: o.snapshot, place: o.place };
+        last.current = { layer: o.layer, snapshot: o.snapshot, place: o.place, ready: o.ready };
     });
 
     useEffect(() => stopTimer, []);

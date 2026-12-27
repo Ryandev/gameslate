@@ -296,9 +296,10 @@ export const LANDING_CSP = [
     "frame-ancestors 'none'",
 ].join('; ');
 
-/* iPhone and iPad: GameSlate's certificate is required (PAIRING-31) */
+/* iPhone and iPad: GameSlate's certificate is required (PAIRING-31), and how many steps there are
+ * is said before the first (FIRSTRUN-09) */
 const appleSteps = (name: string, download: string, goOn: string) => `<section data-for="apple">
-<p>On iPhone and iPad, install GameSlate's certificate first: Safari won't open the secure app without it.</p>
+<p>On iPhone and iPad, install GameSlate's certificate first: Safari won't open the secure app without it. There are 4 short steps.</p>
 <ol>
 <li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close.</li>
 <li>Open Settings and tap Profile Downloaded, near the top. Check it is "${name}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.</li>

@@ -172,7 +172,8 @@ see if the code were wrong.
 - **A rule that changes what Next shows runs over every released walkthrough first,** step by step.
   Two made-up steps passed one that would have hidden 19 ordinary directions and no twist (#636,
   2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
-  and one floor of 73 changed (2026-12-26).
+  and one floor of 73 changed (2026-12-26). And one that holds a picture back, over the real packs' pages: a
+  row lost its picture of Bombchus, for the item is called "Bombchu" (2026-12-27).
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
 - **"Nothing is X unless Y" is a claim about order,** so its test watches the calls as they come, not what is
@@ -294,7 +295,8 @@ that the Map hides where Next is (#635, 2026-12-25).
 
 One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
 picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save
-put together by hand sets the items as well as the totals, or its screens contradict each other, and the
+put together by hand sets the items, the visited areas and the beaten counts as well as the totals, or its
+screens contradict each other or stand empty, and the
 judge is told which save it is. The pictures come from the branch about to be released.
 
 Its findings are fixed or ticketed first, and what the maintainer is asked to check is only what a
