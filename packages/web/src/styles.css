@@ -6342,6 +6342,10 @@ button.guide-need {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+    /* QUEST-102: an even margin inside the tile's frame, in the same share of every tile (the small
+     * pictures elsewhere keep their own 2px: this is the grid's frame, not the picture) */
+    padding: 7%;
+    box-sizing: border-box;
 }
 /* no picture built: the name alone, in a frame of the same size */
 .actor-tile-blank {

@@ -215,6 +215,11 @@
   read by touch; a "?" tile's card names nobody (QUEST-89).
 - **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
   draws its enemies; a phone stays about four across. The details follow the columns drawn.
+- **QUEST-102** In Ref's grid of enemies a picture never touches its tile's frame: it keeps an even
+  margin inside the frame of 7% of the frame's width, the picture fitted within what is left, whatever the game, the
+  picture's shape (wide, tall, square) and the screen. The margin belongs to the grid's frame, so
+  the small picture beside an enemy's row and the picture on the map's card are drawn as before.
+  _(#790: Castlevania's Warg and Dracula looked cropped; tools/ui-check-actor-tiles.mjs)_
 - **QUEST-93** The tick or ring, and the unknown mark, sit on the picture's top right corner at
   every width, never beside the name: full size and about 8px in from the tile's top right corner
   on a wide tile, small on a phone (QUEST-95). The name is centred on its own line; the open tile
