@@ -64,6 +64,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
     disc's layouts, which a test now holds the words to. Name a lever by what it starts ("Lever:
     starts the elevator"), and a tip that needs an item says "if you have it" (gameslate-ps1
     SOTN-70, SOTN-75, 2026-12-24).
+    A way through a room is read from every door of it and every moving platform's path points, the next
+    rooms' included, not from the one platform the question names: Woodfall Temple's boss key step named
+    the wrong ledge until a test on the archive held its doors and lift (Majora's Mask, 2026-12-27).
   - **A manual's story can open by the game's own progress flags.** With no walkthrough to
     reach, gate each part of The Story So Far, and the people and enemies first met in it, on the
     flag the game sets when that part opens (Sonic Unleashed: each country's open-on-the-globe
