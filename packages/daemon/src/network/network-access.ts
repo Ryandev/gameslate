@@ -115,6 +115,8 @@ export function daemonHttps(
 export function daemonNetwork(
     opts: Pick<DaemonOptions, 'port' | 'configDir' | 'network' | 'startMdns' | 'pcNames'>,
     daemon: { serve: (server: EventEmitter) => void; mdnsFqdn: string },
+    /** the core's list of Windows games: a test gives its own */
+    windowsPrograms: readonly unknown[] = WINDOWS_PROGRAMS,
 ): NetworkAccess {
     const https = daemonHttps(opts, daemon);
     const startMdns = opts.startMdns ?? startMdnsResponder;
@@ -133,7 +135,7 @@ export function daemonNetwork(
         secureLink: () => secureLink(https.httpsName, access.port),
         addressLink: () => addressLink(https.address, access.port),
         pcOs: () => currentOs().network.pcOs,
-        windowsGames: () => WINDOWS_PROGRAMS.length > 0,
+        windowsGames: () => windowsPrograms.length > 0,
         log,
     });
     return access;

@@ -7,6 +7,8 @@ import { render } from './testing/render.js';
 import { state } from './testing/fixtures.js';
 import { scopeAt } from './testing/spoilers.js';
 import { settingsForKind, type LlmSettings } from './ai/ai-settings.js';
+import type { ConsentState } from './session/consent-messages.js';
+import { consentState, prompt } from './testing/consent.js';
 
 /*
  * SHELL-23 to SHELL-27 through the whole shell: the App over a stand-in app model and stand-in
@@ -110,6 +112,8 @@ interface Link {
     llm?: LlmSettings;
     /** the plugin whose newer asset code the game's maps lack (MAP-101) */
     olderBy?: string | null;
+    /** what the PC asks or waits for (SHELL-60, SHELL-61) */
+    consent?: ConsentState;
     /** the game's plugin failed a read (REPORTS-25) */
     readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
     /** a known game in a version no plugin checked (SHELL-32) */
@@ -176,7 +180,7 @@ function modelFor(link: Link): AppModel {
             unsupportedGame: link.unsupportedVersion ? 'soh.elf (buildId abc …)' : null,
             unsupportedVersion: link.unsupportedVersion ?? null,
             readingStopped: link.readingStopped ?? null,
-            consent: null,
+            consent: link.consent ?? null,
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
@@ -283,7 +287,15 @@ describe('the shell with no game live', () => {
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
     });
 
-    it('SHELL-57: with no game live the Map is not an empty page: the body gives the next steps, and a streaming game or Settings has none', () => {
+    it('SHELL-60, SHELL-61: a first-time question holds the steps back; with none, or only a plugin update’s, they are drawn', () => {
+        const steps = (consent?: ConsentState) =>
+            shell({ ...NO_GAME, consent }).r.container.querySelector('main.no-game-steps ol');
+        expect(steps(consentState({ prompts: [prompt()] }))).toBeNull();
+        expect(steps()).not.toBeNull();
+        expect(steps(consentState({ prompts: [prompt({ kind: 'update' })] }))).not.toBeNull();
+    });
+
+    it('SHELL-57: with no game live the Map is not an empty page:the body gives the next steps, and a streaming game or Settings has none', () => {
         const s = shell(NO_GAME);
         const body = s.r.container.querySelector('main.no-game-steps');
         expect(body?.textContent).toContain(

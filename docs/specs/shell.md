@@ -247,6 +247,9 @@
 - **SHELL-60** While a game is running that the first-time question or its waiting line is about
   (SETTINGS-175), the no-game line and the steps are not drawn: they would say there is no game.
   _(the lead's review of #741)_
+- **SHELL-61** Only the first-time question and the waiting line hold the no-game words back
+  (SHELL-60): a plugin update's question can wait with no game running, and the page's body is
+  not left empty until it is answered. _(the lead's review of #748, #764)_
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
   page's body under the banner's message is not empty: "Nothing to show yet" and three short
   steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is
