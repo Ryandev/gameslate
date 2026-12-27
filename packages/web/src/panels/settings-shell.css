@@ -256,6 +256,8 @@ html.settings-popup-open .settings-page {
 .settings-head-dot {
     width: 10px;
     height: 10px;
+    /* a name of two lines must not squash the dot to an oval (SETTINGS-301) */
+    flex: none;
     border-radius: 50%;
     background: #1f8a4c;
 }

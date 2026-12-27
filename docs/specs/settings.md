@@ -1139,9 +1139,10 @@ no sub-pages" (`docs/game-skins.md`).
   devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
-- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold.
-- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up: a number on the
-  cog, Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
+- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold: with a game
+  playing too, whatever the game's skin makes its own active buttons.
+- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
+  on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
 
 - **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
@@ -1179,6 +1180,36 @@ no sub-pages" (`docs/game-skins.md`).
   sends it as `waiting`, ids and names only), with no link: the question comes again the next time
   the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
   _(#741 item 3)_
+
+## The number on the cog (#546, the home page's last piece)
+
+The list's header card, "Needs you", its dots, the grouped rows and their values are
+SETTINGS-167 to 170, built with the shell. The one thing the ticket asks of the home that was
+missing is the number on the cog.
+
+- **SETTINGS-200** The shell's cog carries a number: how many items "Needs you" lists now
+  (SETTINGS-168), on every page of the app and not only in Settings, from what the PC says about
+  its plugins. With nothing waiting there is no number and no badge, not a 0.
+- **SETTINGS-201** The number is a word, never a colour alone: the cog is named "Settings, <n>
+  waiting on you" to a screen reader, the badge is amber (`--waiting`, SETTINGS-168) with dark
+  lettering, and the cog stays 44 px high and wide (SETTINGS-166). The number hangs off the gear's top
+  corner, outside the cog's box, so the gear shows whole and its middle is never covered.
+- **SETTINGS-202** The number and the list are one count: dismissing an item on the list lowers
+  the cog's number at once, on the same screen.
+- **SETTINGS-203** A dismissed item stays out of the number after a reload, and comes back only
+  for something new (another version, another set), as in SETTINGS-168.
+- **SETTINGS-204** The number is shown only where the page may change things (PAIRING-16: the PC,
+  or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
+  visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
+  name, and the plugins are not read for it.
+- **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
+  "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
+  opened from the list (Settings, then the page's title); the home has none.
+- **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
+  game's name does: with a name long enough for two lines it keeps its width equal to its height.
+- **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
+  not change things (a visitor's phone that is not paired, or a page the PC has not answered
+  yet) the list shows no items, no amber dot on a row and no "Needs you" wording.
 
 ## Needs you, the page (#546, part 7b)
 

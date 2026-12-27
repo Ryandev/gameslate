@@ -9,6 +9,8 @@ import { useGameGaveHealth } from '../hooks/useGameGaveHealth.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { nextNamingOfModel } from './nextMark.js';
+import { openPlaceOf } from './openPlace.js';
+import { useMapWithSharedFloors } from './useMapWithSharedFloors.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
 import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
@@ -73,7 +75,6 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
         nav,
         localAssets,
         loc,
-        locMap,
         pins,
         nudge,
         way,
@@ -82,7 +83,7 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
     const cells = useMapCellMarks(m);
     /* ITEMS-76: an area the player isn't in, asked for from a step or row: its map, not theirs */
     const viewed = useViewedAreaOf(m);
-    const mapConfig = viewed?.mapConfig ?? locMap;
+    const mapConfig = useMapWithSharedFloors(m, viewed);
     return mapConfig ? (
         <MapPanel
             registryBaseUrl={REGISTRY_URL}
@@ -128,6 +129,7 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
             onClearOverlay={() => live.broadcastTrail(null)}
             onRequestNudge={() => void nudge.runMapNudge(1)}
             {...routesIn(way, viewed)}
+            openPlace={openPlaceOf(m)}
             onPlotRouteThrough={way.plotRouteThrough}
             onContinueNudgeInChat={nudge.continueNudgeInChat}
             {...cells}

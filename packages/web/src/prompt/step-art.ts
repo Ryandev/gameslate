@@ -1,4 +1,10 @@
-import type { MapLandmark, MapLayer, RowPin, WalkthroughStep } from '@gameslate/sdk';
+import {
+    layerViewBox,
+    type MapLandmark,
+    type MapLayer,
+    type RowPin,
+    type WalkthroughStep,
+} from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
@@ -44,7 +50,7 @@ function placeOf(
     if (!found) return { url, at: null };
     const [a, b, tx, c, d, ty] = layer.affine;
     const [x, , z] = found.lm.world;
-    const [vbW, vbH] = map.viewBox;
+    const [vbW, vbH] = layerViewBox(map, layer);
     return { url, at: { fu: (a * x + b * z + tx) / vbW, fv: (c * x + d * z + ty) / vbH } };
 }
 
