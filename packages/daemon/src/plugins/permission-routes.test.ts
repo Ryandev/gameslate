@@ -29,9 +29,28 @@ afterEach(() => {
 
 const configDir = () => path.join(home, '.config');
 
-function rig(withDesk: 'desk' | 'none' | 'none-for-tests' = 'desk', twoGames = false) {
+function rig(
+    withDesk: 'desk' | 'none' | 'none-for-tests' = 'desk',
+    twoGames = false,
+    twoBuilds = false,
+) {
     fs.mkdirSync(configDir(), { recursive: true });
     const l = loaded();
+    const only = l.plugins[0];
+    if (twoBuilds && only)
+        l.plugins[0] = {
+            ...only,
+            manifest: {
+                ...only.manifest,
+                games: only.manifest.games.map(g => ({
+                    ...g,
+                    builds: [
+                        { id: 'b1', name: 'First' },
+                        { id: 'b2', name: 'Second' },
+                    ],
+                })),
+            },
+        };
     const first = l.plugins[0];
     if (twoGames && first)
         l.plugins[0] = {
@@ -147,6 +166,45 @@ describe('the Permissions routes', () => {
                 ],
             });
             expect(JSON.stringify(body)).not.toContain(home);
+        });
+    });
+
+    it('SETTINGS-255: an Allow that covers one of the game’s two builds is Partly allowed, and Allowed once both are covered', async () => {
+        const { control } = rig('desk', false, true);
+        /* answered for the build that was running, with both builds listed at the time */
+        fs.writeFileSync(
+            path.join(configDir(), 'reading-consents.json'),
+            JSON.stringify({
+                entries: [
+                    {
+                        pluginId: 'demo',
+                        gameId: 'g',
+                        builds: ['b1'],
+                        listed: ['b1', 'b2'],
+                        answer: 'allow',
+                    },
+                ],
+            }),
+        );
+        await served(control, async call => {
+            const one = await listing(await call('GET', ''));
+            expect(one.games[0]?.status).toBe('partly-allowed');
+            fs.writeFileSync(
+                path.join(configDir(), 'reading-consents.json'),
+                JSON.stringify({
+                    entries: [
+                        {
+                            pluginId: 'demo',
+                            gameId: 'g',
+                            builds: ['b1', 'b2'],
+                            listed: ['b1', 'b2'],
+                            answer: 'allow',
+                        },
+                    ],
+                }),
+            );
+            const both = await listing(await call('GET', ''));
+            expect(both.games[0]?.status).toBe('allowed');
         });
     });
 

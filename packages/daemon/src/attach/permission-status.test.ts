@@ -19,6 +19,7 @@ const base: PermissionInputs = {
     live: true,
     folders: [on('~/Games/a')],
     answer: 'allow',
+    coversAllBuilds: true,
     paused: false,
 };
 const statusOf = (change: Partial<PermissionInputs>): PermissionStatus =>
@@ -59,6 +60,13 @@ describe('the status of a game, one function (SETTINGS-252)', () => {
 
     it('SETTINGS-255: Allow for some builds and Never for others is Partly allowed', () => {
         expect(statusOf({ answer: 'mixed' })).toBe('partly-allowed');
+    });
+
+    it('SETTINGS-255: an Allow that covers only some of the builds the game lists is Partly allowed', () => {
+        expect(statusOf({ coversAllBuilds: false })).toBe('partly-allowed');
+        /* without an Allow the builds are moot: it asks first, and a Never is Blocked */
+        expect(statusOf({ answer: 'none', coversAllBuilds: false })).toBe('asks-first');
+        expect(statusOf({ answer: 'never', coversAllBuilds: false })).toBe('blocked');
     });
 
     it('SETTINGS-256: no answer, or an update pause, Asks first; a Never is Blocked', () => {

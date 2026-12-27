@@ -30,6 +30,8 @@ export interface PermissionViewDeps {
     /** an update's pause waits for the player (SETTINGS-113) */
     paused: (gameId: string) => boolean;
     games: () => readonly OfferedGame[];
+    /** whether the Allows kept for the game cover every build its plugin lists now (SETTINGS-255) */
+    coversAllBuilds: (pluginId: string, gameId: string) => boolean;
     /** a folder's real path: one folder under two names is one switch, as a build sees it */
     resolveFolder: FolderResolver;
 }
@@ -76,6 +78,7 @@ export function permissionsListing(deps: PermissionViewDeps): PermissionsListing
                     .map(o => ({ gameId: o.gameId, title: shownText(o.title) })),
             })),
             answer: answerKindOf(answers, g.pluginId, g.gameId),
+            coversAllBuilds: deps.coversAllBuilds(g.pluginId, g.gameId),
             paused: deps.paused(g.gameId),
         };
         return {

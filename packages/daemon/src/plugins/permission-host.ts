@@ -17,6 +17,7 @@ import {
     permissionsListing,
     type OfferedGame,
     type PermissionsListing,
+    type PermissionViewDeps,
 } from '../attach/permission-view.js';
 
 /*
@@ -92,14 +93,36 @@ export function gameIsBlocked(control: PluginControl, gameId: string): boolean {
 }
 
 function statusOf(control: PluginControl, offered: OfferedGame[]) {
+    return permissionsListing(viewDepsOf(control, offered)).games[0];
+}
+
+/* what the page's listing and the one-game status both read: the same stores, asked the same way */
+function viewDepsOf(control: PluginControl, offered: OfferedGame[]): PermissionViewDeps {
     const { consent } = control.opts;
-    return permissionsListing({
+    return {
         blocks: control.opts.blocks,
         answers: () => answersOf(control),
         paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
         games: () => offered,
+        coversAllBuilds: (pluginId, gameId) => allowCoversAll(control, pluginId, gameId),
         resolveFolder: resolverOf(control),
-    }).games[0];
+    };
+}
+
+/* an Allow kept for some builds only is not an Allow for the game (SETTINGS-255) */
+function allowCoversAll(control: PluginControl, pluginId: string, gameId: string): boolean {
+    const { consent, consents } = control.opts;
+    const entries = consent
+        ? consent.entriesOf(pluginId, gameId)
+        : (consents?.now().entries ?? []).filter(
+              e => e.pluginId === pluginId && e.gameId === gameId,
+          );
+    const covered = new Set(entries.filter(e => e.answer === 'allow').flatMap(e => e.builds));
+    const game = control
+        .manifests()
+        .find(p => p.manifest.id === pluginId)
+        ?.manifest.games.find(g => g.id === gameId);
+    return (game?.builds ?? []).every(b => covered.has(b.id));
 }
 
 /* a folder's real path as the builds see it: a link beside the folder it leads to is one folder */
@@ -131,14 +154,7 @@ export function acceptFiles(
 /** What the Permissions page is sent: every game a loaded plugin offers, with its status. With no
  * desk nothing is answered, so a game asks first (never Allowed by default). */
 export function permissionListing(control: PluginControl): PermissionsListing {
-    const { blocks, consent } = control.opts;
-    return permissionsListing({
-        blocks,
-        answers: () => answersOf(control),
-        paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
-        games: () => offeredGames(control),
-        resolveFolder: resolverOf(control),
-    });
+    return permissionsListing(viewDepsOf(control, offeredGames(control)));
 }
 
 /* a missing desk is a refusal (fail closed): only a test control that says so builds without one */

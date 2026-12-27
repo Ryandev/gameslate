@@ -463,6 +463,13 @@ export class ConsentDesk {
         return consents.kind === 'problem' ? consents.reason : null;
     }
 
+    /** What was answered for one plugin and game, with the builds each answer covers: for the daemon's
+     * own status (SETTINGS-255); it is never sent to a screen (SETTINGS-283). */
+    entriesOf(pluginId: string, gameId: string): readonly ConsentEntry[] {
+        this.frame = null;
+        return answersFor(this.files().consents, pluginId, gameId);
+    }
+
     /** The answers kept, for Settings (SETTINGS-119). Who may ask is the route's
      * (route-levels.test.ts): a screen that may change settings. */
     answers(): ConsentAnswers {

@@ -29,6 +29,7 @@ const listing = (
         blocks: { now: () => blocks },
         answers: () => ({ problem: null, answers: [] }),
         paused: () => false,
+        coversAllBuilds: () => true,
         games: () => games,
         resolveFolder: resolve,
     });

@@ -35,6 +35,8 @@ export interface PermissionInputs {
     live: boolean;
     folders: readonly FolderSwitchInput[];
     answer: AnswerKind;
+    /** the Allow kept covers every build the game lists now (SETTINGS-255); moot with no Allow */
+    coversAllBuilds: boolean;
     /** an update's pause waits for the player (SETTINGS-113) */
     paused: boolean;
 }
@@ -78,11 +80,11 @@ export function permissionStatus(input: PermissionInputs): PermissionView {
 }
 
 function statusOf(input: PermissionInputs, readShown: boolean): PermissionStatus {
-    const { damaged, live, folders, answer, paused } = input;
+    const { damaged, live, folders, answer, paused, coversAllBuilds } = input;
     if (damaged !== null || !readShown) return 'blocked';
     const folderOn = folders.some(f => f.on);
     if (!live && !folderOn) return 'blocked';
     if (paused || answer === 'none') return 'asks-first';
-    if (answer === 'allow' && live && folders.every(f => f.on)) return 'allowed';
+    if (answer === 'allow' && coversAllBuilds && live && folders.every(f => f.on)) return 'allowed';
     return 'partly-allowed';
 }
