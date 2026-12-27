@@ -287,3 +287,9 @@ Read before you write the plugin's tests.
 - **When a row gains a part, the older layout checks for that row need it in their page too.** A new
   picture moved a side quest's title away from its button; the check that lined them up drew rows without
   one, and passed (2026-12-27).
+- **Run `yarn build` before you hand back, not only the tests:** the plugin's build refuses a spread in a call's
+  arguments (`any(...x)`) that every test passes; write `{ any: [...x] }` (twice on 2026-12-27).
+- **Missions needs `'objectives'` in two places:** the source's `capabilities` and the registry's manifest
+  (Demon's Souls, 2026-12-27).
+- **"Reached" marks of your own go in a flag set, not in `flags`:** the tests that nothing is claimed while unread
+  compare `flags` exactly (2026-12-27).
