@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { SettingsPageId } from '../settings/settings-route.js';
 
 /* The line icons of Settings' list (SETTINGS-169): one per page, drawn in the text's colour. */
-const PATHS: Record<SettingsPageId | 'phone' | 'chevron' | 'close', ReactNode> = {
+const PATHS: Record<SettingsPageId | 'uninstall' | 'phone' | 'chevron' | 'close', ReactNode> = {
     needs: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />,
     connection: (
         <path d="M2 9a14 14 0 0 1 20 0M5 13a9 9 0 0 1 14 0M8.5 16.5a4 4 0 0 1 7 0M12 20h.01" />

@@ -157,7 +157,7 @@ async function sharing() {
 
 /* the home list's rows: each page's title and the word beside it, if any */
 const heads = (r: ReturnType<typeof render>) =>
-    [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-row')].map(a => [
+    [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].map(a => [
         a.querySelector('.settings-row-title')?.textContent,
         a.querySelector('.settings-state')?.textContent ?? null,
     ]);
@@ -167,7 +167,7 @@ const headOf = (r: ReturnType<typeof render>, title: string) => heads(r).find(h 
 
 /** The home list's row for a page, found by the start of its title. */
 const row = (r: ReturnType<typeof render>, title: string | RegExp) =>
-    [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-row')].find(a =>
+    [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
         title instanceof RegExp
             ? title.test(a.textContent ?? '')
             : (a.textContent ?? '').startsWith(title),
@@ -319,6 +319,72 @@ describe('SettingsPage', () => {
         });
     });
 
+    describe('the Danger zone', () => {
+        const dangerRows = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-group.is-danger .settings-row')].map(
+                b => [b.tagName, b.textContent, b.getAttribute('aria-haspopup')] as const,
+            );
+
+        it('SETTINGS-420: is the last group, its rows are buttons that open a popup and never a page', () => {
+            const r = settings();
+            const groups = [...r.container.querySelectorAll('.settings-group')];
+            expect(groups.at(-1)?.querySelector('.settings-group-title')?.textContent).toBe(
+                'Danger zone',
+            );
+            expect(dangerRows(r)).toEqual([
+                ['BUTTON', 'Factory reset', 'dialog'],
+                ['BUTTON', 'Uninstall GameSlate', 'dialog'],
+            ]);
+            const before = window.location.hash;
+            r.click(r.button('Uninstall GameSlate'));
+            expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
+            expect(window.location.hash).toBe(before);
+            expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
+        });
+
+        it('SETTINGS-420: Uninstall is no page: its old address is the list, and About does not carry it', () => {
+            window.location.hash = '#settings/uninstall';
+            const r = settings();
+            expect(shown(r)).toBeNull();
+            expect(window.location.hash).toBe('#settings');
+            open(r, 'About');
+            expect(r.text()).not.toContain('Uninstall GameSlate');
+        });
+
+        it('SETTINGS-421: there is no Restart GameSlate row or button', () => {
+            const r = settings();
+            expect(r.text()).not.toMatch(/restart/i);
+        });
+
+        it('SETTINGS-422: Factory reset asks once, in the popup, and only its button resets', () => {
+            const reset = vi.fn();
+            const r = settings({ pairing: pairingApi({ reset }) });
+            r.click(r.button('Factory reset'));
+            const text = r.container.querySelector('[role="dialog"]')?.textContent ?? '';
+            expect(text).toContain('Every device is removed, the main one too.');
+            expect(text).toContain('Your maps, notes, plugins and permissions.');
+            r.click(r.button('Cancel'));
+            expect(reset).not.toHaveBeenCalled();
+            r.click(r.button('Factory reset'));
+            const confirm = [...r.container.querySelectorAll('[role="dialog"] button')].find(
+                b => b.textContent === 'Factory reset',
+            );
+            expect(confirm?.className).toContain('settings-btn-danger');
+            r.click(confirm as HTMLElement);
+            expect(reset).toHaveBeenCalledOnce();
+            expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+        });
+
+        it('SETTINGS-422: no Factory reset row where this device may not reset', () => {
+            const r = settings({
+                pairing: pairingApi({
+                    view: { asker: 'paired', name: 'iPad · Safari', hasMain: true },
+                }),
+            });
+            expect(dangerRows(r).map(d => d[1])).toEqual(['Uninstall GameSlate']);
+        });
+    });
+
     it('SETTINGS-158: an address for Updates when the PC has no updater shows the list, and the address says so', async () => {
         window.location.hash = '#settings/updates';
         const r = await withUpdates({ updater: false });
@@ -356,7 +422,6 @@ describe('SettingsPage', () => {
             'How to read GameSlate',
             'Storage',
             'About',
-            'Uninstall GameSlate',
         ]);
         leave(tester);
         /* a PC that doesn't answer: the card says so, rather than vanish as if there were no updater */
@@ -384,7 +449,6 @@ describe('SettingsPage', () => {
             ['How to read GameSlate', null],
             ['Storage', null],
             ['About', CORE_VERSION],
-            ['Uninstall GameSlate', null],
         ]);
         expect(shown(settings())).toBeNull();
     });
@@ -525,7 +589,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(10);
+            expect(heads(r)).toHaveLength(9);
         },
     );
 

@@ -1,5 +1,7 @@
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
 import type { NeedItem } from '../settings/settings-needs.js';
+import type { PairingApi } from '../hooks/usePairing.js';
+import { DangerZone } from './DangerZone.js';
 import { SettingsIcon } from './SettingsIcons.js';
 
 /** A page's row in the home list: a word beside the title, with a mark when it is a state
@@ -11,11 +13,10 @@ export interface HomeRow {
 }
 
 /** The home list's groups, in order (SETTINGS-157): the page ids each holds. */
-export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[]; danger?: true }[] = [
+export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[] }[] = [
     { name: 'This device', ids: ['screen', 'spoilers', 'ai'] },
     { name: 'Your PC', ids: ['connection', 'plugins', 'share', 'updates'] },
     { name: 'Help', ids: ['reading', 'storage', 'about'] },
-    { name: 'Danger zone', ids: ['uninstall'], danger: true },
 ];
 
 function HeaderCard(props: { playing: string | null; devices: number; onAdd: () => void }) {
@@ -147,6 +148,7 @@ export function SettingsHome(props: {
     playing: string | null;
     devices: number;
     needs: { rows: readonly NeedItem[]; dismiss: (key: string) => void };
+    pairing: Pick<PairingApi, 'view' | 'reset'>;
     onGo: (id: SettingsPageId) => void;
 }) {
     const { rows: items, dismiss } = props.needs;
@@ -166,10 +168,7 @@ export function SettingsHome(props: {
                 });
                 if (rows.length === 0) return null;
                 return (
-                    <section
-                        key={g.name}
-                        className={`settings-group${g.danger ? ' is-danger' : ''}`}
-                    >
+                    <section key={g.name} className="settings-group">
                         <h2 className="settings-group-title">{g.name}</h2>
                         <ul className="settings-list">
                             {rows.map(r => (
@@ -185,6 +184,7 @@ export function SettingsHome(props: {
                     </section>
                 );
             })}
+            <DangerZone pairing={props.pairing} />
         </>
     );
 }
