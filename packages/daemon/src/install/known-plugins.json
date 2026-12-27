@@ -225,19 +225,20 @@
         {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.10.20",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.20/idtech1-0.10.20.zip",
-            "sha256": "c66c8c730c750e6675d4d3219696ed859aeafff3ca5999006e1d4c9edf632987",
+            "version": "0.10.21",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.21/idtech1-0.10.21.zip",
+            "sha256": "e705c4fcf79f5f17f76e62a006ac32cbb550ad1ff9378084f3a8a7d9d5f1f043",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.10.20",
+                "version": "0.10.21",
                 "sdkApi": 5,
-                "minSdk": "0.34.0",
+                "minSdk": "0.44.0",
                 "games": [
                     {
                         "id": "doom",
+                        "mapsSince": "0.10.21",
                         "title": "Doom",
                         "inputs": [
                             {
@@ -290,11 +291,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "45d31de30a2fcf335cf23bf95cadefc75c50639e71300badcb413cc473960e01"
+                    "sha256": "f27d300c1065e48ad2a4538b7f07bd7a9004448306ab7db2199177dce4db1488"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "7384e029eeeae7ebe4b96001b612f19fa8477cc456fc73740c681e7aa68222f1"
+                    "sha256": "2c9a3ba463dfab218570803c5c5e1fc57eaa3fc3a1b4670bc85c8b8b2d397baf"
                 }
             }
         },
@@ -1705,15 +1706,15 @@
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.21",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.21/ps3-0.2.21.zip",
-            "sha256": "4dcad42f306db012d7d1e91e1e08505465cdee268c9dcaf948cf61da931cefc4",
+            "version": "0.3.1",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.1/ps3-0.3.1.zip",
+            "sha256": "d931a362876c1f6eab38848025a0afc9a6ccc980eb8c2ba359bd126a08755939",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.21",
+                "version": "0.3.1",
                 "sdkApi": 5,
-                "minSdk": "0.35.0",
+                "minSdk": "0.49.0",
                 "credits": [
                     {
                         "name": "Soulbrandt (JonathanDC64)",
@@ -1754,6 +1755,7 @@
                 "games": [
                     {
                         "id": "demons-souls",
+                        "mapsSince": "0.3.1",
                         "title": "Demon's Souls",
                         "aliases": [
                             "des"
@@ -1785,7 +1787,9 @@
                                 "files": [
                                     "mapstudio/*.msb",
                                     "*/*.nvmbnd",
-                                    "*/*.hkxfilebnd"
+                                    "*/*.hkxfilebnd",
+                                    "*/*.flver",
+                                    "*/*.tpf"
                                 ]
                             },
                             {
@@ -1824,7 +1828,7 @@
                                 ]
                             },
                             {
-                                "label": "Demon's Souls' menu folder (the same disc): pictures of the people, for Ref and the Map",
+                                "label": "Demon's Souls' menu folder (the same disc): pictures of the people and the game's screen, for Ref",
                                 "folders": [
                                     "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
                                     "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
@@ -1850,7 +1854,8 @@
                                     "13.tpf",
                                     "14.tpf",
                                     "15.tpf",
-                                    "16.tpf"
+                                    "16.tpf",
+                                    "menu.tpf"
                                 ]
                             },
                             {
@@ -1882,11 +1887,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "ec30e99c0ff9736d539ed7c46c37e7ae285ee025ef8d6c2a5622f08ae999488b"
+                    "sha256": "14d646e51170f783406cd9af6189ba0c45ebfc9cddff1b347020576c4167bddf"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0bb730d952b33a5467a4ddedfee2a8fb64f5a8b56793c636a503fbbd51e80362"
+                    "sha256": "2fcac64f46b523aa921883c44fc25614a7e6b616306a478ec3bd4ce93ab07566"
                 }
             }
         },

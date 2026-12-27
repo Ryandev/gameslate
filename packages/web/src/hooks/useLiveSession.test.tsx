@@ -45,6 +45,46 @@ describe('useLiveSession stale page', () => {
     });
 });
 
+describe('useLiveSession and a new web app on the PC', () => {
+    it('SHELL-62, SHELL-68: a page back from the background asks the PC for its app, but the demo page, which brings its own line, asks nothing', () => {
+        document.head.innerHTML = '<script type="module" src="/assets/index-1.js"></script>';
+        const ask = vi.fn(() =>
+            Promise.resolve(new Response(JSON.stringify({ build: '/assets/index-1.js' }))),
+        );
+        vi.stubGlobal('fetch', ask);
+        const quiet: LiveTransport = {
+            readyState: 1,
+            send: () => undefined,
+            close: () => undefined,
+            onopen: null,
+            onclose: null,
+            onmessage: null,
+        };
+        function Probe() {
+            useLiveSession();
+            return null;
+        }
+        const demo = createRoot(document.createElement('div'));
+        act(() =>
+            demo.render(
+                <LiveTransportContext.Provider value={() => quiet}>
+                    <Probe />
+                </LiveTransportContext.Provider>,
+            ),
+        );
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(ask).not.toHaveBeenCalled();
+        act(() => demo.unmount());
+
+        const page = renderHook(() => useLiveSession());
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(ask).toHaveBeenCalledWith('/api/app-build', { cache: 'no-store' });
+        page.unmount();
+        document.head.innerHTML = '';
+    });
+});
+
 describe('useLiveSession and the first-time question over a dropped link', () => {
     const HELLO = {
         type: 'hello',
