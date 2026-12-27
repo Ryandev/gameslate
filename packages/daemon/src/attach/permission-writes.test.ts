@@ -643,6 +643,19 @@ describe('going back to an older GameSlate (SETTINGS-295)', () => {
         expect(now.kind === 'ok' && now.heldLive.size).toBe(0);
     });
 
+    it('SETTINGS-295: a damaged plugins.json is left as it is: an older build reads it as everything off, and no change repairs it into less', () => {
+        put('permissions.json', storeWith('h', { read: false }));
+        fs.writeFileSync(file('plugins.json'), '{ nope');
+        const { writer } = rig();
+        expect(writer.setLive('g', false)).toBeNull();
+        expect(writer.setPluginMaps('demo', ['g', 'h'], false)).toBeNull();
+        expect(fs.readFileSync(file('plugins.json'), 'utf8')).toBe('{ nope');
+        /* a file that is only absent is still written, with the one entry */
+        fs.rmSync(file('plugins.json'));
+        expect(writer.setLive('h', false)).toBeNull();
+        expect(olderReads().off).toEqual({ demo: ['live'] });
+    });
+
     it('SETTINGS-295: a mirror that cannot be written refuses the change and puts the store back', () => {
         put('permissions.json', storeWith('h', { read: false }));
         const before = fs.readFileSync(file('permissions.json'), 'utf8');

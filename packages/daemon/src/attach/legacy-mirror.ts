@@ -25,6 +25,8 @@ const PLUGINS_FILE = 'plugins.json';
 const OffSchema = z.object({
     off: z.record(z.string(), z.array(PluginFeatureSchema)).default({}),
 });
+const PLUGINS_DAMAGED =
+    'plugins.json is damaged, so an older GameSlate already reads it as all off';
 export const PLUGINS_UNWRITABLE = "Can't save the old switches an older GameSlate reads";
 
 /** What the write function asks of the old files. Each returns why it couldn't, or null. */
@@ -55,6 +57,10 @@ export class LegacyFiles implements LegacyMirror {
     switchOff(pluginId: string, feature: PluginFeature): string | null {
         const file = path.join(this.configDir, PLUGINS_FILE);
         const off = this.offOf(file);
+        if (off === 'damaged') {
+            this.log(`${PLUGINS_DAMAGED} (${file}); it is left as it is`);
+            return null;
+        }
         const features = off[pluginId] ?? [];
         if (features.includes(feature)) return null;
         return this.write(
@@ -64,17 +70,26 @@ export class LegacyFiles implements LegacyMirror {
         );
     }
 
-    /* what the old file says is off; an absent or damaged file says nothing is, as an older build
-     * reads it (it is rewritten whole, so a damaged one is repaired with only the new entry) */
-    private offOf(file: string): Record<string, PluginFeature[]> {
+    /* what the old file says is off. Only an absent file says nothing is. A damaged one is `damaged`
+     * and is never rewritten: an older build reads it as everything off (SETTINGS-177), and writing
+     * one entry over it would turn every other plugin on there (SETTINGS-295). */
+    private offOf(file: string): Record<string, PluginFeature[]> | 'damaged' {
+        let text: string;
         try {
-            const parsed = OffSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+            text = fs.readFileSync(file, 'utf8');
+        } catch (e) {
+            /* Recovered: no plugins.json is the first run, nothing switched off; any other failure
+             * to read it is as damaged as one that doesn't parse */
+            return e instanceof Error && 'code' in e && e.code === 'ENOENT' ? {} : 'damaged';
+        }
+        try {
+            const parsed = OffSchema.safeParse(JSON.parse(text));
             if (parsed.success) return parsed.data.off;
         } catch (e) {
-            /* Recovered: absent or damaged reads as nothing off, which is how an older build reads it */
+            /* Recovered: a file that doesn't parse is `damaged`, left alone (above) */
             void e;
         }
-        return {};
+        return 'damaged';
     }
 
     private write(file: string, content: object, unwritable: string): string | null {

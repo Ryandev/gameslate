@@ -1360,6 +1360,11 @@ function mirrors the reductions the old files can say into them, and only adds, 
 - folder blocks already live in the old file, and Remove only forgets answers in the shared
   answers file, so an older version sees both as they are.
 
+A `plugins.json` that is damaged is left exactly as it is, and the change still holds: an older
+version reads it as everything off (SETTINGS-177), already as reduced as it can be, and writing one
+entry over it would turn every other plugin on there. Only a file that is absent is written, with the
+one entry.
+
 Turning something back on never removes a mirrored entry: an older version stays at least as
 reduced as it was. The mirror is written once the store file exists and has been written for this
 change, and before the read-back is judged; if it can't be written, or the read-back differs,
