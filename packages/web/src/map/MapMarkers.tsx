@@ -104,6 +104,7 @@ function LandmarkPin(props: {
     /** the pin NEXT names (MAP-388) */
     next: NextPin | undefined;
     here?: boolean;
+    lit?: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a boss pin whose boss is live (MAP-366) */
@@ -135,6 +136,7 @@ function LandmarkPin(props: {
             isOpen={props.isOpen}
             next={props.next}
             here={props.here}
+            lit={props.lit}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
             stillAPlace={isStillAPlace(props.categories, lm)}
@@ -287,6 +289,8 @@ function NotePins(props: {
 export interface PlaceMarks {
     next: (lm: MapLandmark) => boolean;
     here: (lm: MapLandmark) => boolean;
+    /** the exit back to the place just left, for a moment (MAP-513) */
+    lit?: (lm: MapLandmark) => boolean;
     /** whether the level lets this place be marked or opened (`placeReached`) */
     reached: (placeId: string) => boolean;
     /** whether "Open map" is offered for this place (`placeOpenable`) */
@@ -335,6 +339,7 @@ function LandmarkPins(
             isOpen={lm.id === props.openId}
             next={nextOf(lm)}
             here={props.placeMarks?.here(lm)}
+            lit={props.placeMarks?.lit?.(lm)}
             done={props.doneState(lm)}
             onOpen={props.onOpen}
             fought={props.fought.get(lm.id)}

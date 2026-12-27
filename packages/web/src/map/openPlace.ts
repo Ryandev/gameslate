@@ -1,4 +1,5 @@
 import type { AppModel } from '../hooks/useAppModel.js';
+import type { CameFrom } from './exitTap.js';
 import type { MapPanelProps } from './map-types.js';
 import { openPlaceMap } from '../hooks/useViewedArea.js';
 
@@ -12,7 +13,7 @@ export function openPlaceOf(
     const memo = m.shell.followMemo;
     return {
         hasMap: (placeId: string) => m.manifest?.locations[placeId]?.map !== undefined,
-        open: (placeId: string) => {
+        open: (placeId: string, cameFrom?: CameFrom) => {
             if (placeId === here) {
                 memo.resume.current = true;
                 memo.layer.current = null;
@@ -26,8 +27,10 @@ export function openPlaceOf(
                     setViewedArea: m.shell.setViewedArea,
                     showSpotlight: m.live.showSpotlight,
                     followNow: memo.now,
+                    wasFollowing: m.shell.viewedArea?.wasFollowing,
                 },
                 placeId,
+                cameFrom,
             );
         },
     };
@@ -42,7 +45,7 @@ export function withOwnPlaceOpening(p: MapPanelProps, showOwn: () => void): MapP
         ...p,
         openPlace: {
             hasMap: openPlace.hasMap,
-            open: id => (id === p.locationId ? showOwn() : openPlace.open(id)),
+            open: (id, from) => (id === p.locationId ? showOwn() : openPlace.open(id, from)),
         },
     };
 }
