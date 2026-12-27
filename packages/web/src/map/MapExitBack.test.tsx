@@ -4,7 +4,9 @@ import { MapPanel } from './MapPanel.js';
 import type { CameFrom } from './exitTap.js';
 import { LIT_END_MS } from '../hooks/useFloorTags.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
-import { act } from 'react';
+import { act, useState } from 'react';
+import { openPlaceOf } from './openPlace.js';
+import { useViewedArea, type ViewedArea } from '../hooks/useViewedArea.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -118,5 +120,114 @@ describe('MAP-556: an exit that names no place for another reason is untouched',
             placeId: 'meadow',
         });
         expect(s.lit()).toEqual([]);
+    });
+});
+
+/* The real chain in one mounted panel: the tap's hand-off (pinOpener), openPlaceOf, openPlaceMap,
+ * useViewedArea and back into the panel's `viewing.cameFrom`; nothing is passed in by hand. */
+describe('MAP-553, MAP-554, MAP-555: through the real taps, one after another', () => {
+    const player = state({ position: null, locationId: 'meadow' });
+    const door = (id: string) => exit(id, { label: 'Shop door', opensPlace: 'shop' });
+    const areas = {
+        town: oneLayerMap([door('a'), pin('sq', { label: 'Town square' })]),
+        market: oneLayerMap([door('c'), pin('st', { label: 'Market stall' })]),
+        shop: oneLayerMap([back('out'), pin('till', { label: 'Shop till' })]),
+    };
+    const manifest = {
+        locations: Object.fromEntries(
+            Object.entries(areas).map(([id, map]) => [id, { name: id, map }]),
+        ),
+    } as never;
+
+    function Walk({ start }: { start: string }) {
+        const [viewedArea, setViewedArea] = useState<ViewedArea | null>({
+            gameId: 'g',
+            locationId: start,
+            wasFollowing: false,
+        });
+        const memo = {
+            now: { current: false },
+            resume: { current: false },
+            layer: { current: null },
+        };
+        const m = {
+            gameId: 'g',
+            gameState: player,
+            manifest,
+            shell: { setViewedArea, viewedArea, followMemo: memo },
+            live: { showSpotlight: () => undefined },
+        } as never;
+        const viewed = useViewedArea({
+            gameId: 'g',
+            gameState: player,
+            manifest,
+            hereName: 'Meadow',
+            viewedArea,
+            setViewedArea,
+            showSpotlight: () => undefined,
+            resumeFollow: memo.resume,
+            resumeLayer: memo.layer,
+            homeMap: undefined,
+        });
+        return (
+            <MapPanel
+                {...props({
+                    locationId: 'meadow',
+                    gameState: player,
+                    mapConfig: oneLayerMap([]),
+                    mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
+                    getSpotHint: lm => (lm ? { title: lm.label, tier1: '', landmark: lm } : null),
+                    openPlace: openPlaceOf(m),
+                    ...viewed,
+                })}
+            />
+        );
+    }
+
+    function walk(start: string) {
+        const r = render(
+            underSpoilers(
+                <Walk start={start} />,
+                scopeAt('all', { state: player, visited: [], here: 'meadow' }),
+            ),
+        );
+        const pins = () => [...r.container.querySelectorAll<HTMLElement>('button.map-landmark')];
+        const tap = (label: string) => r.click(pins().find(b => b.textContent?.includes(label)));
+        const lit = () =>
+            [...r.container.querySelectorAll<HTMLElement>('.map-landmark.is-lit-exit')].map(
+                b => b.textContent,
+            );
+        const card = () => r.container.querySelector('.spot-body') !== null;
+        const has = (t: string) => pins().some(b => b.textContent?.includes(t));
+        return { tap, lit, card, has };
+    }
+
+    it('A to the shop and back is A; C to the shop and back is C; it lights on each arrival', () => {
+        const w = walk('town');
+        expect(w.has('Town square')).toBe(true);
+        w.tap('Shop door');
+        expect(w.has('Shop till')).toBe(true);
+        expect(w.lit()).toEqual([BACK_LABEL]);
+        w.tap('back the way');
+        expect(w.card()).toBe(false);
+        expect(w.has('Town square')).toBe(true);
+        w.tap('Shop door');
+        w.tap('back the way');
+        expect(w.has('Town square')).toBe(true);
+
+        const c = walk('market');
+        c.tap('Shop door');
+        expect(c.lit()).toEqual([BACK_LABEL]);
+        c.tap('back the way');
+        expect(c.has('Market stall')).toBe(true);
+        expect(c.has('Town square')).toBe(false);
+    });
+
+    it('opens its card when the shop was shown with no tap', () => {
+        const w = walk('shop');
+        expect(w.lit()).toEqual([]);
+        w.tap('back the way');
+        expect(w.card()).toBe(true);
+        expect(w.has('Shop till')).toBe(true);
     });
 });
