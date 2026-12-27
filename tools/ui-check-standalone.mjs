@@ -28,6 +28,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-missions-pictures.mjs',
     'ui-check-missions-taps.mjs',
     'ui-check-tile-tick.mjs',
+    'ui-check-connect.mjs',
 ];
 
 /**

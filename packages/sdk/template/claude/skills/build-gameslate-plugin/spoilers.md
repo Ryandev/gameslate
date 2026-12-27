@@ -144,6 +144,9 @@ Read before you name anything the player may not have met: missions, checklist r
 - **A step that's done only by arriving somewhere comes back:** read its words as somebody who has already
   done it. "Turn the water the other way" undid the route the second time (Majora's Great Bay). Put the
   condition first ("If the whirlpool still runs ..."), from which switches the game keeps.
+- **Tap "Show on map" at every step that keeps a name back.** It opens the pin's own place, whose map and
+  name can tell the scene. Pin such a step to the last place the player can see (a room of the area before
+  it) and give the step its own `revealWhen` (Castlevania's Gold Ring, 2026-12-27).
 - **A walkthrough step with no `revealWhen` is always named at the default level.** To keep one back until
   it is Next or done, set its reveal to its own `done`: the app shows Next whatever the reveal says. Where
   one flag opens many places at once (a second castle), test the default level with the flag just set and

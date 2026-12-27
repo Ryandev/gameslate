@@ -251,6 +251,7 @@ describe('the launcher and the README', () => {
         const logged: string[] = [];
         new TrayCommands({
             openPage: () => {},
+            connect: () => {},
             factoryReset: () => {},
             restart: () => {},
             quit: () => {},
@@ -262,6 +263,7 @@ describe('the launcher and the README', () => {
         logged.length = 0;
         new TrayCommands({
             openPage: () => {},
+            connect: () => {},
             factoryReset: () => {
                 throw new Error('EPERM: rename');
             },
@@ -315,7 +317,7 @@ describe('the README and the tray', () => {
             /It lives in the tray, by the clock/,
             /under the \^ arrow/,
             /Then your browser opens GameSlate\. Starting GameSlate again while it runs opens it in your browser\./,
-            /Open GameSlate, Restart GameSlate \(if your phone stops following the game\), Reset\s+pairing \(removes every phone and tablet you added, after asking\) and Quit GameSlate/,
+            /Open GameSlate, Connect a phone or tablet \(opens GameSlate with a code to scan\), Restart GameSlate \(if your phone stops following the game\), Reset\s+pairing \(removes every phone and tablet you added, after asking\) and Quit GameSlate/,
             /send GameSlate\.log from GameSlate's folder/,
             /GameSlate\.previous\.log/,
         ])

@@ -9,6 +9,7 @@ import { bindPostMessage } from './user32.js';
 import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
 import type { GameSlateDaemon } from '../server.js';
 import type { Pairing } from '../pairing/pairing.js';
+import type { ConnectPhone } from '../pairing/connect-phone.js';
 import { carryOut } from '../cli/install-open.js';
 import { thisComputer, type Host } from '../loopback-commands.js';
 
@@ -37,6 +38,8 @@ export interface TrayHooks {
     /** the game GameSlate reads, by id; and its pairing, which Factory reset resets once the
      * player said Yes in the tray's message box (PAIRING-18, TRAY-13) */
     daemon: Pick<GameSlateDaemon, 'activeGame'> & {
+        /** the PC's ask for the Connect card (FIRSTRUN-03, 04) */
+        connect: Pick<ConnectPhone, 'fromPc'>;
         pairing: Pick<Pairing, 'resetByPc' | 'shareLink'>;
     };
     /** this computer's screen, elevation and opener, which a Factory reset's opening of the
@@ -71,10 +74,29 @@ async function openAfterReset(port: number, hooks: TrayHooks): Promise<void> {
     );
 }
 
+/** The tray's Connect a phone or tablet (FIRSTRUN-03, 04): the player's own choice at the PC, so
+ * the daemon turns the network on when it has a main device (and leaves it off when it has none),
+ * then the PC's browser opens GameSlate's page, which shows the card. */
+async function connectFromTray(port: number, hooks: TrayHooks): Promise<void> {
+    const { opening, daemon, log } = hooks;
+    try {
+        const outcome = await daemon.connect.fromPc();
+        if (outcome.problem !== null) log(`[tray] ${outcome.problem}`);
+        const page = pageFor(port, opening.desktop, opening.env);
+        if (!(await opening.open(page.program, page.url)))
+            log(`[tray] couldn't open the browser: open ${page.url} on this PC`);
+    } catch (e) {
+        /* Recovered: a failed ask or opener is logged, the player's choice changes nothing else */
+        log(`[tray] connect: ${e instanceof Error ? e.message : String(e)}`);
+    }
+}
+
 /** What the tray's commands do in the daemon: Factory reset is the daemon's own (TRAY-13). */
 export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
     return new TrayCommands({
         openPage: () => openPage(pageFor(port, currentOs().desktop, process.env), hooks.log),
+        /* connectFromTray never throws: its failures are in the log */
+        connect: () => void connectFromTray(port, hooks),
         factoryReset: () => {
             hooks.daemon.pairing.resetByPc();
             /* written: from here the reset stands, whatever the opening does */
