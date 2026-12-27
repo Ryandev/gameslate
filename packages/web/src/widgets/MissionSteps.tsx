@@ -23,7 +23,7 @@ function nextStep(steps: readonly ConditionResult[]): number {
 }
 
 /** A mission's steps, the done ones struck out and the next marked "Next" (MISSIONS-40); a failed
- * mission marks none, there being nothing left to do in it (MISSIONS-63). */
+ * mission marks none, there being nothing left to do in it (MISSIONS-65). */
 export function MissionSteps({
     steps,
     done,

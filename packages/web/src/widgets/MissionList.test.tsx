@@ -731,7 +731,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
         expect(all.container.querySelector('[aria-current="step"]')).toBeNull();
     });
 
-    it('MISSIONS-63: a failed mission marks no step Next, keeps its done steps struck, and has no Show on map', () => {
+    it('MISSIONS-65: a failed mission marks no step Next, keeps its done steps struck, and has no Show on map', () => {
         const failing: CatalogueMission = {
             ...trade,
             failed: { flag: 'trade_failed' },
@@ -755,7 +755,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
         expect(container.textContent).not.toContain('Show on map');
     });
 
-    it('MISSIONS-63: the same mission, not failed, still marks its Next step', () => {
+    it('MISSIONS-65: the same mission, not failed, still marks its Next step', () => {
         const live = { ...trade, failed: { flag: 'trade_failed' } };
         const { container } = draw(live, { trade_a: true, trade_b: true, trade_failed: false });
         const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
