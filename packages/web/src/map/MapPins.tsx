@@ -79,8 +79,8 @@ export function pinNumber(
 ): ObjectiveNumber | undefined {
     const objective = activeObjectives.find(o => o.id === lm.requiresObjective);
     const numbered = objective && findObjectiveNumber(objective.label);
-    return numbered && hidesExit(effectiveLandmarkKind(lm), numbered.tag)
-        ? { ...numbered, tag: `Exit: ${numbered.tag}` }
+    return numbered && hidesExit(effectiveLandmarkKind(lm), numbered.words)
+        ? { ...numbered, words: `Exit: ${numbered.words}` }
         : numbered;
 }
 
@@ -245,7 +245,7 @@ export function MapPinButton(props: {
     fought?: readonly string[];
 }) {
     const { lm, kind, tokenUrl, done, glyph, objective } = props;
-    const name = objective?.tag ?? props.label;
+    const name = objective?.words ?? props.label;
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
     const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
