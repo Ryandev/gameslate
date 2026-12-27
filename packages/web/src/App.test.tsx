@@ -295,7 +295,7 @@ describe('the shell with no game live', () => {
         expect(steps(consentState({ prompts: [prompt({ kind: 'update' })] }))).not.toBeNull();
     });
 
-    it('SHELL-57: with no game live the Map is not an empty page:the body gives the next steps, and a streaming game or Settings has none', () => {
+    it('SHELL-57: with no game live the Map is not an empty page: the body gives the next steps, and a streaming game or Settings has none', () => {
         const s = shell(NO_GAME);
         const body = s.r.container.querySelector('main.no-game-steps');
         expect(body?.textContent).toContain(

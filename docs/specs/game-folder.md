@@ -200,8 +200,9 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   Nothing else gets the sentence (a link inside the folder, a folder that couldn't be checked, a
   folder swapped for a link since the check, another source), and it is said whatever else is
   listed, an empty `~/Games/<game>` included, but not while an offered folder (the manifest's or
-  one agreed to) already holds the game's files: that player isn't told to move. The sentence is fixed text, no rule is loosened.
-  A folder swapped for a link after the file was checked is refused, not offered under its target.
+  one agreed to) already holds the game's files: that player isn't told to move. The sentence is
+  fixed text, no rule is loosened. A folder swapped for a link after the file was checked is
+  refused, not offered under its target.
 - **GAMEDIR-43** The folder of a run lasts that run (GAMEDIR-18): it is forgotten when the run
   ends, when the game stops, and when the Allow is taken away (Forget, Never, a block). An
   agreement already made stays, as for any folder.
