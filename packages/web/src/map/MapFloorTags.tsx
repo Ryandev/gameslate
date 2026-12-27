@@ -1,6 +1,7 @@
 import type { MapLayer } from '@gameslate/sdk';
 import { IconLock } from '../icons.js';
 import { arrowOf, floorExitLabel, type FloorExit } from '../nav/floorExits.js';
+import { opposite, sideOf, wayName, wayNames } from '../nav/wayNames.js';
 import type { FloorChange, RoutePoint } from '../nav/navMap.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
@@ -43,15 +44,6 @@ const isLit = (lit: LitEnd | null, to: string, at: RoutePoint, members?: readonl
 /* A floor's name in a tag is its button's (MAP-15); the tags' floors are the map's own. */
 const nameOf = (layers: readonly MapLayer[], id: string) =>
     layers.find(l => l.id === id)?.name ?? id;
-
-/* A visited place's floors have no buttons, and the player's own place may have a floor of the
- * same name: its tags say the way, never a name (MAP-317). */
-const WAY_NAME = {
-    up: 'Upper floor',
-    down: 'Lower floor',
-    drop: 'Lower floor',
-    level: 'Other floor',
-};
 
 function TagButton({
     at,
@@ -114,12 +106,16 @@ export function FloorExitTags({
     lit: LitEnd | null;
     visiting?: boolean;
 }) {
+    /* MAP-317: a visited place's floors have no buttons, and the player's own place may have a floor
+     * of the same name: its tags say the way (with a count), never a name */
+    const ways = wayNames(exits, layers, exits[0]?.from ?? '');
     return (
         <>
             {exits.map((e, i) => {
                 const { arrow, text, spoken, locked } = floorExitLabel(
                     e,
-                    visiting ? WAY_NAME[e.direction] : nameOf(layers, e.to),
+                    visiting ? (ways[i] ?? '') : nameOf(layers, e.to),
+                    visiting,
                 );
                 return (
                     <TagButton
@@ -185,7 +181,10 @@ export function FloorChangeTags({
                     arrow: arrowOf(c.direction),
                     at: c.at,
                     to: { floor: c.to, focus: c.arrive },
-                    label: floorChangeLabel(c, nameOf(layers, c.to)),
+                    label: floorChangeLabel(
+                        c,
+                        visiting ? wayName(sideOf(c.direction), 1, false) : nameOf(layers, c.to),
+                    ),
                 },
             ];
         if (c.to === layer.id)
@@ -195,7 +194,7 @@ export function FloorChangeTags({
                     arrow: '',
                     at: c.arrive,
                     to: { floor: c.from, focus: c.at },
-                    label: `From ${nameOf(layers, c.from)}`,
+                    label: `From ${visiting ? wayName(opposite(c.direction), 1, false) : nameOf(layers, c.from)}`,
                 },
             ];
         return [];

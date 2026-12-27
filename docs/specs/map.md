@@ -943,10 +943,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   withheld). _(#596)_
 - **MAP-317** On a place the player visits from another (MAP-310), whose floors have no buttons, a
   MAP-312 tag does not name a floor: it says "To Upper floor" or "To Lower floor" (up or down by the
-  floors' heights, MAP-351; a drop, lower; a way between level floors, "To Other floor"), also to
-  assistive technology. The player's own place may have a floor of the floor's own name, which would
-  read as a button that is not there. Tapping the tag shows that floor of the same place, as at any
-  other time, and the words say nothing of a floor the level withholds. The player's own place
+  floors' heights, MAP-351; a drop, lower; a way between level floors, "To Other floor"). Where the
+  tags on the shown floor lead to several floors the same way, they are told apart by height, the
+  nearest first: "Upper floor", "2nd upper floor", "3rd upper floor", likewise lower and other;
+  a floor with no height given counts as nearest. Read out, a tag says the way once ("Up to the
+  upper floor", "Drop to the lower floor", "To the other floor"), and each tag to a different floor
+  has its own words. A route's own tags (MAP-13) name no floor there either ("From Upper floor").
+  The player's own place may have a floor of the floor's own name, which would read as a button that
+  is not there. Tapping the tag shows that floor of the same place, as at any other time. The words
+  carry no floor name, so nothing is leaked of a floor the level withholds. The player's own place
   names its floors as MAP-312 says. _(#788)_
 - **MAP-350** A link that names no map cell (older plugins; MAP-340) could hang its tag in the empty
   space of a room not drawn, which gives the room away. So at "Only what I've found", where the shown
