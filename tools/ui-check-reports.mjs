@@ -6,6 +6,28 @@ import { openSettingsPage } from './ui-check-nav.mjs';
 const MIN_TOUCH_PX = 44;
 const MIN_TEXT_PX = 120;
 
+const OPEN_TRIES = 4;
+
+/** Settings → About → Report a problem, open. A tap that lands while the page is still settling
+ * (the list of problems arriving, a pop-up of the game's own) can be taken away with the block it
+ * opened, so the button is pressed again, a few times, until the sheet is there. */
+export async function openReportDialog(page) {
+    const sheet = page.getByRole('dialog', { name: 'Report a problem' });
+    for (let attempt = 1; attempt <= OPEN_TRIES; attempt += 1) {
+        const about = await openSettingsPage(page, 'about');
+        const open = about.getByRole('button', { name: 'Report a problem' });
+        await open.scrollIntoViewIfNeeded();
+        await open.click();
+        const shown = await sheet
+            .waitFor({ timeout: 5000 })
+            .then(() => true)
+            .catch(() => false);
+        if (shown) return sheet;
+    }
+    await sheet.waitFor({ timeout: 5000 });
+    return sheet;
+}
+
 /** REPORTS-01: the sheet shows the whole report, its buttons are touch-sized, and opening it sends nothing. */
 export async function checkReportSheet(page, game, expect) {
     const posts = [];
@@ -14,12 +36,7 @@ export async function checkReportSheet(page, game, expect) {
             posts.push(req.url());
     };
     page.on('request', onRequest);
-    const about = await openSettingsPage(page, 'about');
-    const open = about.getByRole('button', { name: 'Report a problem' });
-    await open.scrollIntoViewIfNeeded();
-    await open.click();
-    const sheet = page.getByRole('dialog', { name: 'Report a problem' });
-    await sheet.waitFor();
+    const sheet = await openReportDialog(page);
     const s = await sheet.evaluate(el => {
         const text = el.querySelector('textarea.problem-text');
         const height = n => n.getBoundingClientRect().height;
@@ -123,9 +140,7 @@ async function checkReportCopy(browser, { engine, game, url, expect, c }) {
             () => window.isSecureContext && window.navigator.clipboard !== undefined,
         );
         expect(game, secure === !c.plainHttp, `${at} the page's secure context is ${secure}`);
-        const about = await openSettingsPage(page, 'about');
-        await about.getByRole('button', { name: 'Report a problem' }).click();
-        const sheet = page.getByRole('dialog', { name: 'Report a problem' });
+        const sheet = await openReportDialog(page);
         await sheet.locator('.problem-note textarea').fill(longNote(c.name));
         const shown = await sheet.locator('textarea.problem-text').inputValue();
         await sheet.getByRole('button', { name: 'Copy' }).click();

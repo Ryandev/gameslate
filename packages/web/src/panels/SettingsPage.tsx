@@ -13,12 +13,15 @@ import { limitNeeded } from '../ai/ai-settings.js';
 import { useSettingsPlace } from '../hooks/useSettingsPlace.js';
 import {
     hashOfPlace,
+    isCanonicalHash,
     isSettingsHash,
     SETTINGS_PAGES,
     type SettingsPageId,
     type SettingsPlace,
 } from '../settings/settings-route.js';
-import { PluginsCard } from './PluginsCard.js';
+import { PluginsPage } from './PluginsPage.js';
+import { usePluginPlace } from '../hooks/usePluginPlace.js';
+import { pluginCrumbs } from '../settings/plugin-crumbs.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -141,6 +144,15 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
+/* a plugin's own page adds its steps after "Plugins" (SETTINGS-313) */
+function laterCrumbs(
+    place: SettingsPlace,
+    plugin: ReturnType<typeof usePluginPlace>,
+    data: Parameters<typeof pluginCrumbs>[1],
+): ReturnType<typeof pluginCrumbs> {
+    return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
+}
+
 /* What waits on the player, as the home, the page and the cog's number all list it. Where the page
  * may not change things "waiting on you" is untrue: nothing is listed (SETTINGS-204). */
 function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | null) {
@@ -157,8 +169,12 @@ function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | n
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
 export function SettingsPage(props: SettingsPageProps) {
     const { place, go, correct } = useSettingsPlace(askedPlace(props));
-    useOnNewSeq(props.pluginFocus?.seq, () => go('plugins'));
+    /* already in Plugins, its page takes the link to a plugin from there (SETTINGS-324) */
+    useOnNewSeq(props.pluginFocus?.seq, () => {
+        if (place !== 'plugins') go('plugins');
+    });
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
+    const plugin = usePluginPlace();
     const share = useShare();
     const updates = useUpdates();
     const needs = useSettingsNeeds(props, updates.data);
@@ -170,7 +186,7 @@ export function SettingsPage(props: SettingsPageProps) {
     useEffect(() => {
         /* an address that names no page of the list at all is corrected at once */
         const hash = window.location.hash;
-        if (isSettingsHash(hash) && hash !== hashOfPlace(place)) correct(place);
+        if (isSettingsHash(hash) && !isCanonicalHash(hash, place)) correct(place);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the start: `place` then is what the address read as
     }, []);
     useEffect(() => {
@@ -195,6 +211,7 @@ export function SettingsPage(props: SettingsPageProps) {
                     steps={[
                         { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
                         { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
+                        ...laterCrumbs(place, plugin, props.plugins.data),
                     ]}
                 />
             )}
@@ -268,7 +285,7 @@ function firstRows(
             title: 'Plugins',
             badge: plugins === undefined ? undefined : String(plugins.length),
             body: (
-                <PluginsCard
+                <PluginsPage
                     api={props.plugins}
                     gameId={props.gameId}
                     mayChange={mayChange}

@@ -402,7 +402,7 @@ call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
   - SETTINGS-22 (the "unsecured" notice) is replaced by PAIRING-21's text.
   - SETTINGS-23 ("No pairing token anywhere") is retired with its tests: `server-access.test.ts`,
     `http-routes.test.ts`, `cli-commands.test.ts` (`pair`, `GAMESLATE_REQUIRE_TOKEN`),
-    `appConfig.test.ts`, `usePlugins.test.tsx`, `PluginsSection.test.tsx` and
+    `appConfig.test.ts`, `usePlugins.test.tsx`, `PluginPage.test.tsx` and
     `SettingsPage.test.tsx`. Its old-link stripping and old-`auth` tolerance stay, under new
     PAIRING ids, so an old link is still read.
   - SETTINGS-04 stays withdrawn, and its id unused.

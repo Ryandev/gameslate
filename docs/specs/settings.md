@@ -1095,7 +1095,7 @@ no sub-pages" (`docs/game-skins.md`).
   `#settings`. Going to a page adds a history step, a reload or a link opens Settings at the page (a pairing link or an older link's hash is no Settings address and is left as it is), and
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
-  path or HTML. A page that is not there (Updates outside the tester's build) opens the list and the
+  path or HTML; the one exception is a plugin's own page under Plugins (SETTINGS-313). A page that is not there (Updates outside the tester's build) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
   that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
   (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
@@ -1120,7 +1120,7 @@ no sub-pages" (`docs/game-skins.md`).
   popup) is 4.5:1 or better against what it sits on, and everything tapped is at least 44 px
   high and wide.
 - **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
-  "●" and its word.
+  "●" and its word; a plugin that isn't installed shows "○" and its word.
 - **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
   title, or "No game playing"), how many devices are connected, and the page's one lead action,
   "Add a phone or tablet", solid red, which opens Share with another device.
@@ -1540,6 +1540,79 @@ missing is the number on the cog.
 - **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
   not change things (a visitor's phone that is not paired, or a page the PC has not answered
   yet) the list shows no items, no amber dot on a row and no "Needs you" wording.
+
+## Settings → Plugins as pages (#546, part 7a)
+
+The Plugins page is a list; each plugin has its own page. The update screens wait for #547: what
+an update shows and does today is shown unchanged. Every function the old Plugins section held is
+still reachable (the table in the commit that built this).
+
+- **SETTINGS-310** Plugins lists the installed plugins, one row each: its name, its author ("Author
+  not given" where its manifest names none, never a blank), its version and its state as a mark and
+  a word. Tapping a row opens that plugin's page. The page says how many are installed.
+- **SETTINGS-311** Under "Not installed" Plugins lists the known plugins with no copy here, one row
+  each (name, version, the games it adds). Tapping one opens its page, where Install is the one
+  solid red button. Nothing is fetched until Install is pressed and the player has seen what it may
+  read (SETTINGS-90).
+- **SETTINGS-312** A plugin's state is one of these words after a mark, the first that holds: "Update
+  wants a new permission" (waiting on you, the only amber), "Update ready", "Needs an update", "Not
+  tested with this version", "Couldn't check for updates", "Built in", "Up to date". A plain zip,
+  which gets no update checks, says "No updates: added from a zip" and never "Up to date".
+- **SETTINGS-313** Each plugin page has its own address, `#settings/plugins/<id>`, and its
+  credits `#settings/plugins/<id>/credits`. The id is matched against the plugins the PC lists and
+  is never used to build a path or HTML: an id the PC doesn't list opens the Plugins list. Breadcrumbs
+  read Settings, Plugins, the plugin's name (then Credits). Back from a plugin returns to the same
+  place in the list.
+- **SETTINGS-314** An installed plugin's page says its version, where it was added from, who made
+  it, its games (one plain row each, naming no link: the permissions page doesn't exist yet), what
+  it may read (the plugin's "May read" lines) and a Credits row. The address it was added from
+  (which may carry a token) is shown only on a screen that may change plugins; any other screen
+  says "Added by link".
+- **SETTINGS-315** The Credits row opens that plugin's credits directly: its author, its credits
+  with their hosts, and its third-party notices.
+- **SETTINGS-316** The page keeps what the old card did, unchanged: the switches (read the live game,
+  build maps), the games' folders, builds and notes, the update and its review ("Allow and update"
+  with what it wants), the core's newer pin, "Update automatically", "Go back to <version>", and
+  Hide for a built-in plugin.
+- **SETTINGS-317** Remove plugin is the red-outline button, and opens a popup saying what goes (the
+  plugin and its switches) and what stays (your games and their maps already built) before it asks;
+  its button does the removing, with no second question. A plugin that can't be removed offers none.
+- **SETTINGS-318** Install of a known plugin asks first, on its page, in the core's words (what the
+  pinned release may read and the files it reads); Install is solid red and Cancel outlined; a
+  refusal is shown at the plugin.
+- **SETTINGS-319** The first thing on the Plugins list is still the first-time question of
+  SETTINGS-107 (SETTINGS-174 holds); under the lists come the games being read now, what the player
+  blocked, the answers with Forget, "Never read", presets hidden, plugins not loaded and Add a
+  plugin from a link, each as before.
+- **SETTINGS-320** On the Plugins pages every button is words only and solid red, outlined or red
+  outlined as SETTINGS-163 says, no element has a `title`, and what is tapped is 44 px high at least.
+- **SETTINGS-321** The Plugins list and a plugin's page, drawn in the real built CSS at 390 and 820
+  px wide, are one column with breadcrumbs, no tooltip and 44 px targets
+  (`tools/ui-check-settings-plugins.mjs`; run on the PC or the Thinkpad).
+- **SETTINGS-322** The plugin of the game being played comes first in the installed list (the rest
+  by name) and its row carries a mark and the word "Playing" beside its state (SETTINGS-05 held
+  on the list); its page says "Playing" too.
+- **SETTINGS-323** Opening Plugins from Settings' list while a game is played opens that plugin's
+  page, once, without a history step, so Back from it leaves Plugins; the list is one tap away in
+  the breadcrumbs and doesn't open the page again. The list is not drawn first and taken
+  away: nothing a tap could land on appears in between. An address that names a plugin, or a pause's
+  link (SETTINGS-115, 324), wins over it.
+- **SETTINGS-324** A pause's link (SETTINGS-115) opens that plugin's own page,
+  `#settings/plugins/<id>`, from anywhere: from the Settings list, from another Settings page,
+  from the Plugins list, from another plugin's page or its credits, with the plugin list still
+  loading, and again on a second tap after the player has gone elsewhere. The question
+  (SETTINGS-174) stays at the top of that page and is scrolled into view.
+- **SETTINGS-325** Plugins goes back to the list when the PC stops listing a plugin whose page is
+  open (removed here or elsewhere, or a built-in one hidden), in place of that page's address; a
+  Remove the PC refuses leaves the page where it is, with the PC's reason shown at the top.
+- **SETTINGS-326** A plugin that isn't installed says so on its page as a mark and the word "Not
+  installed", like an installed plugin's state (SETTINGS-312), never as the word alone.
+- **SETTINGS-327** The camera button beside Look up in "Add a plugin from a link" is the words
+  "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
+  field is its only caller, and it is on the Plugins list.
+- **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
+  the core's newer pin, Update automatically, Go back or Remove is being sent, those buttons and Remove
+  plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.
 
 ## Needs you, the page (#546, part 7b)
 

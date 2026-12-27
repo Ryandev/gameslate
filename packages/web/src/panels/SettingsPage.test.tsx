@@ -5,6 +5,7 @@ import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { pairingApi } from '../testing/pairing.js';
+import { knownPlugin, pluginsApi, pluginView } from '../testing/plugins.js';
 import { render, spokenText } from '../testing/render.js';
 import { hashOfPlace, SETTINGS_PAGES } from '../settings/settings-route.js';
 import { CORE_VERSION } from '../connection/version.js';
@@ -401,6 +402,45 @@ describe('SettingsPage', () => {
         expect(shown(r)).toBeNull();
     });
 
+    describe("SETTINGS-313: a plugin's page, in Settings", () => {
+        const listed = () => pluginsApi({ plugins: [pluginView()], known: [knownPlugin()] });
+        const crumbs = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(li => li.textContent);
+
+        it('keeps the address a link opened, with breadcrumbs Settings, Plugins, the name', () => {
+            window.location.hash = '#settings/plugins/idtech1';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            expect(window.location.hash).toBe('#settings/plugins/idtech1');
+            expect(r.text()).toContain('Version');
+        });
+
+        it('says Credits as a last step, and the Plugins step returns to the list', async () => {
+            window.location.hash = '#settings/plugins/idtech1/credits';
+            const r = settings({
+                plugins: pluginsApi({ plugins: [pluginView({ notices: true })] }),
+            });
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1', 'Credits']);
+            const plugins = [
+                ...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a'),
+            ][1];
+            await act(async () => {
+                plugins?.click();
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+            expect(window.location.hash).toBe('#settings/plugins');
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            expect(r.text()).toContain('1 installed');
+        });
+
+        it('shows the list, with no extra step, for an id the PC does not list', () => {
+            window.location.hash = '#settings/plugins/nope';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            expect(r.text()).toContain('1 installed');
+        });
+    });
+
     it('SETTINGS-300: the home has no breadcrumbs (the page is titled once); a page keeps them', () => {
         const r = settings();
         expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
@@ -675,6 +715,87 @@ describe('SettingsPage', () => {
         expect(shown(r)).toBeNull();
         r.rerender(<SettingsPage {...props()} pluginFocus={{ pluginId: 'soh', seq: 2 }} />);
         expect(shown(r)).toBe('Plugins');
+    });
+
+    describe("SETTINGS-324: a pause's link opens that plugin's page, from anywhere", () => {
+        const gc = pluginView({ id: 'gc', name: 'GameCube', installed: null, author: null });
+        const listed = () => pluginsApi({ plugins: [pluginView(), gc] });
+        const crumbs = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(li => li.textContent);
+        /* the address says where it is a tick later, as a browser does */
+        const settle = () =>
+            act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+        const tap = async (r: ReturnType<typeof render>, seq: number, plugins = listed()) => {
+            r.rerender(
+                <SettingsPage {...props({ plugins })} pluginFocus={{ pluginId: 'idtech1', seq }} />,
+            );
+            await settle();
+        };
+        beforeEach(() =>
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+            ),
+        );
+
+        it('opens it when Settings opens at the link', async () => {
+            const r = settings({
+                plugins: listed(),
+                pluginFocus: { pluginId: 'idtech1', seq: 1 },
+            });
+            await settle();
+            expect(window.location.hash).toBe('#settings/plugins/idtech1');
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
+
+        it('opens it from the Settings list, from another page, and from another plugin', async () => {
+            const home = settings({ plugins: listed() });
+            await tap(home, 1);
+            expect(crumbs(home)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            home.unmount();
+            window.location.hash = '#settings/about';
+            const about = settings({ plugins: listed() });
+            await tap(about, 1);
+            expect(crumbs(about)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            about.unmount();
+            window.location.hash = '#settings/plugins/gc';
+            const other = settings({ plugins: listed() });
+            await settle();
+            expect(crumbs(other)).toEqual(['Settings', 'Plugins', 'GameCube']);
+            await tap(other, 1);
+            expect(window.location.hash).toBe('#settings/plugins/idtech1');
+            expect(crumbs(other)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
+
+        it('opens it from the credits and from the Plugins list', async () => {
+            window.location.hash = '#settings/plugins/gc/credits';
+            const credits = settings({ plugins: listed() });
+            await tap(credits, 1);
+            expect(crumbs(credits)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            credits.unmount();
+            window.location.hash = '#settings/plugins';
+            const list = settings({ plugins: listed() });
+            await tap(list, 1);
+            expect(crumbs(list)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
+
+        it('opens it once the list has loaded, and again on a second tap', async () => {
+            const r = settings({
+                plugins: pluginsApi({}, { data: null }),
+                pluginFocus: { pluginId: 'idtech1', seq: 1 },
+            });
+            await settle();
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            await tap(r, 1);
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            r.click(r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')[1]);
+            await settle();
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            await tap(r, 2);
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
     });
 
     it('SETTINGS-08: has no page switches, and shows the QR code in a pop-up that closes', async () => {

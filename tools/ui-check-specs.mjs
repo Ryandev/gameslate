@@ -14,7 +14,7 @@ import {
     openFolds,
     openPanel,
     openSettingsHome,
-    openSettingsPage,
+    openPluginsList,
     panelTabs,
 } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
@@ -459,11 +459,11 @@ async function checkSettingsLevels(page, game, expect) {
         (await page.locator('.settings-row').count()) >= 9,
         'Settings does not open at its list of pages',
     );
-    await openSettingsPage(page, 'plugins');
+    await openPluginsList(page);
     const s = await page.evaluate(() => ({
         nested: document.querySelectorAll('.settings-card .settings-card').length,
         crumbs: [...document.querySelectorAll('.settings-crumbs li')].map(li => li.textContent),
-        items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
+        items: [...document.querySelectorAll('.settings-card .settings-list')].map(
             el => window.getComputedStyle(el).backgroundColor,
         ),
     }));
@@ -475,8 +475,8 @@ async function checkSettingsLevels(page, game, expect) {
             !bg.startsWith('rgba(0, 0, 0, 0)') && luminance(bg) < 0.1,
             `a Settings item isn't on a dark card (${bg})`,
         );
-    /* tapping a plugin opens it in place: no dialog, no new page */
-    const plugin = page.locator('.plugin-block:not([open]) > summary').first();
+    /* tapping a plugin opens its page in place: no dialog, no new window */
+    const plugin = page.locator('a.plugin-row').first();
     if (await plugin.count()) {
         await plugin.click();
         expect(
