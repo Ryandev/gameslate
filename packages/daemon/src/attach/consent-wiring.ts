@@ -12,29 +12,47 @@ const log = createDebug('gameslate:consent');
 const REFUSED = new Set(['EACCES', 'EPERM']);
 const GONE = new Set(['ENOENT', 'ESRCH']);
 
-/** The program's real path, read by the daemon itself (SETTINGS-368): `refused` where the OS won't
- * say (an installed service's sandbox), `gone` where the process has left. Any other failure is a
- * bug and throws. A refusal is journaled once per process id, with no path and no OS text. */
+/** How many process ids' refusals are remembered, so a long run can't grow the record without end. */
+const MAX_TOLD = 256;
+
+/** The program's real path, read by the daemon itself (SETTINGS-368): `gone` where the process has
+ * left (ENOENT, ESRCH), `refused` for every other failure (an installed service's sandbox, an OS
+ * layer that can't say, an I/O error). The question then says GameSlate can't see the file, the
+ * safe direction, and the consent desk never throws. A refusal is journaled once per process id,
+ * with no path and no OS text (an errno's own code at most). */
 export function exePathReader(exePath: (pid: number) => string): (pid: number) => ExeRead {
     const told = new Set<number>();
+    const tell = (pid: number, say: () => void) => {
+        if (told.has(pid)) return;
+        /* a full record is emptied: a reused id may then be journaled twice, never missed */
+        if (told.size >= MAX_TOLD) told.clear();
+        told.add(pid);
+        say();
+    };
     return pid => {
         try {
-            return { kind: 'path', path: exePath(pid) };
+            const path = exePath(pid);
+            told.delete(pid);
+            return { kind: 'path', path };
         } catch (e) {
             const code = e instanceof Error && 'code' in e ? String(e.code) : '';
             if (GONE.has(code)) {
                 /* Recovered: the process exited before its path was read, so the prompt names no file */
+                told.delete(pid);
                 return { kind: 'gone' };
             }
+            /* Recovered: the daemon can't see which file this is, so the question says that instead of naming one */
             if (REFUSED.has(code)) {
-                /* Recovered: the OS won't say which file this is, so the question says that instead of naming one */
-                if (!told.has(pid)) {
-                    told.add(pid);
-                    log('the program file of process %d is refused to the daemon', pid);
-                }
-                return { kind: 'refused' };
+                tell(pid, () =>
+                    log('the program file of process %d is refused to the daemon', pid),
+                );
+            } else {
+                const shown = /^E[A-Z0-9]{2,12}$/.test(code) ? code : 'no errno';
+                tell(pid, () =>
+                    log('the program file of process %d could not be read (%s)', pid, shown),
+                );
             }
-            throw e;
+            return { kind: 'refused' };
         }
     };
 }
