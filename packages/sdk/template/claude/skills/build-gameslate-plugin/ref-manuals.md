@@ -251,6 +251,15 @@ Read when you write a walkthrough, a Ref manual or hint text.
     over (the boss's reward), and keep steps that can be done early out of a chapter's last
     place. Chapters the game lets the player take in another order (OoT's temples) each stay
     open until their own last step, so the card goes back for one skipped.
+    A last step that can be done with an earlier one still needed (the eighth shard, a cavern entered without
+    its song) drops the earlier one for good: its `done` also asks for what the story still needs.
+  - **What the game takes away or swaps for a fight (items, songs, the whole record) sends Next back: play
+    the walkthrough through the climax with them gone.** Assert that Next stays and no step, quest or name
+    is undone. The Wind Waker empties the bow's slot on its last roof and hands back the first fight's
+    things for each rematch, so ask what was ever got, by the game's own record of it, or for what was done
+    with the thing (gameslate-gamecube's `guide/conditions.ts` `held`, 2026-12-27).
+  - **A step ticked by a scene has a second way to be done:** what can only be had after it. Play the steps
+    with every scene left out: Next is always past the step just done (2026-12-27).
   - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
     one: a dungeon's chest in a chapter named for the town outside needs its own.
   - **In a game with days or cycles, check each person and object on every day,** and write each
@@ -383,3 +392,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
   knows the areas it has been to. Put optional chapters after the story, and test what each story step
   reveals, not only which is Next: every step before Next counts as reached. Take both from flags the save keeps, and check in the decomp what
   *sets* each: Majora's "entered the moon" flag has a name and no code that sets it.
+- **A side quest is named by the time its Show on map has somewhere to go.** Steps on a quest are the core's signs
+  that it was reached, so adding them can turn a named row into a "?" with no button until the first is done. Test the
+  button as the starting spoiler level draws it, not `pins` alone (The Wind Waker's Hero's Charm, 2026-12-27).
+- **What a side quest needs next is what the giver's own code counts** (three goods in the shop, pendants handed
+  over in all), not a guide's order of trades: the save often holds just that (2026-12-27).
+- **Enemies' tips in a built file reach a player only after Build in the cog:** the release note says so. Every
+  `seenWhen` in it is met or unmet at the title too, since the app draws one it can't read as met (2026-12-27).
