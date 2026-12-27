@@ -45,6 +45,23 @@ export function seenProgram(
     }
 }
 
+/** A PC game's run may be read: the folder of the path the daemon checked is looked at for the
+ * game (GAMEDIR-40). Never throws. */
+export function seenRun(
+    control: PluginControl,
+    program: { gameId: string; exePath: string },
+    log: (line: string) => void,
+): void {
+    const found = gameOf(control, program.gameId);
+    if (!found || !control.loadedPlugins().assets.has(found.game.id)) return;
+    try {
+        control.pcFolders().running?.seenRun(found.game, program.exePath);
+    } catch (e) {
+        /* Recovered: no folder is offered; the game's own reading goes on */
+        log(`[folders] ${found.game.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+}
+
 /** The game stopped: the folder its run found is no longer offered (GAMEDIR-02). */
 export function programGone(control: PluginControl, gameId: string): void {
     control.pcFolders().running?.gone(gameId);

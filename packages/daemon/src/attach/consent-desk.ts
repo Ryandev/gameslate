@@ -20,6 +20,7 @@ import {
     type Session,
 } from './consent-view.js';
 import { UpdatePauses } from './consent-pauses.js';
+import { readChanged, type FolderDeps } from './consent-folders.js';
 import type {
     ConsentAnswer,
     ConsentEntry,
@@ -48,7 +49,7 @@ export interface ConsentScreen {
     send(text: string): void;
 }
 
-export interface ConsentDeskDeps {
+export interface ConsentDeskDeps extends FolderDeps {
     consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows'>;
     blocks: Pick<ReadingBlocks, 'now'>;
     /** the loaded plugins, or null before they are (nothing is read then) */
@@ -64,10 +65,6 @@ export interface ConsentDeskDeps {
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
-    /** a program was matched to a game: its folder may be offered for map builds (GAMEDIR-01) */
-    programSeen?: (gameId: string, pid: number) => void;
-    /** a game stopped: the folder its run found is no longer offered (GAMEDIR-02) */
-    programGone?: (gameId: string) => void;
 }
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
@@ -105,6 +102,8 @@ export class ConsentDesk {
             old.attach = attach;
             return this.settle(old);
         }
+        /* another run of the game: the first run's folder goes with it (GAMEDIR-43) */
+        if (old?.attach.run !== undefined) this.deps.programGone?.(attach.gameId);
         const session: Session = {
             attach,
             facts: this.factsOf(attach),
@@ -123,7 +122,8 @@ export class ConsentDesk {
     /* what the daemon saw of the program: taken again when the plugins load after it (SETTINGS-111) */
     private factsOf(attach: Attach): Facts | null {
         /* asked at each attach and at each refresh, so a plugin loaded mid-game is asked too (GAMEDIR-17) */
-        /* a PC game's folder is never offered for map builds here: that is its own design */
+        /* a PC game's folder is not looked up through its process: it is offered at the Allow, from the
+         * checked path (GAMEDIR-40) */
         if (attach.pid !== null && attach.run === undefined)
             this.deps.programSeen?.(attach.gameId, attach.pid);
         const found = this.find(attach.gameId);
@@ -176,7 +176,7 @@ export class ConsentDesk {
         if (!session || session.attach.pid !== run.pid || !sameRun(session.attach.run, run)) return;
         this.sessions.delete(run.gameId);
         if (session.last === 'refused') this.deps.say(null, this.neverNotice(run.gameId));
-        if (session.last === 'read') this.deps.unreadable(run.gameId);
+        if (session.last === 'read') readChanged(this.deps, session.attach, false);
         this.frame = null;
         this.broadcast();
     }
@@ -333,8 +333,8 @@ export class ConsentDesk {
             session.last !== 'refused'
         )
             this.deps.say(this.neverNotice(gameId));
-        if (decision.kind === 'read' && !wasReadable) this.deps.readable(session.attach);
-        if (decision.kind !== 'read' && wasReadable) this.deps.unreadable(gameId);
+        if ((decision.kind === 'read') !== wasReadable)
+            readChanged(this.deps, session.attach, !wasReadable);
         const changed = session.last !== decision.kind;
         session.last = decision.kind;
         if (changed) this.broadcast();
