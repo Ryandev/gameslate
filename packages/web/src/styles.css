@@ -157,7 +157,8 @@ select {
     object-fit: contain;
     object-position: left center;
 }
-.fm-topbar-cog {
+/* named with .tool-btn so its 44 px beats `.tool-btn.icon-only` (34 px), which drew it small */
+.tool-btn.fm-topbar-cog {
     width: 44px;
     height: 44px;
     padding: 0;
@@ -166,8 +167,9 @@ select {
 .fm-cog-badge {
     /* the number of things waiting on the player (SETTINGS-200): amber, which means only that */
     position: absolute;
-    top: 2px;
-    right: 2px;
+    /* off the gear's top corner, outside its box, so the gear shows whole */
+    top: -6px;
+    right: -6px;
     min-width: 18px;
     height: 18px;
     padding: 0 4px;

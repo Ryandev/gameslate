@@ -60,6 +60,15 @@ describe("Settings' own look", () => {
         const badge = block('.fm-cog-badge');
         expect(badge).toContain('background: var(--waiting)');
         expect(badge).toMatch(/color:\s*#1[0-9a-f]1[0-9a-f]1[0-9a-f]/i);
-        expect(block('.fm-topbar-cog')).toMatch(/width:\s*44px[^}]*height:\s*44px/);
+        expect(block('.tool-btn.fm-topbar-cog')).toMatch(/width:\s*44px[^}]*height:\s*44px/);
+    });
+
+    it("SETTINGS-201: the number hangs off the gear's top corner, so the gear shows whole", () => {
+        const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
+        const start = styles.indexOf('.fm-cog-badge {');
+        const badge = styles.slice(start, styles.indexOf('}', start));
+        expect(start).toBeGreaterThan(-1);
+        expect(badge).toMatch(/top:\s*-\d+px/);
+        expect(badge).toMatch(/right:\s*-\d+px/);
     });
 });

@@ -199,8 +199,28 @@ const measureCog = () => {
         badge: b
             ? { text: b.textContent, colour: css(b, 'color'), bg: css(b, 'backgroundColor') }
             : null,
+        /* the number's box and the gear's centre, to see the number leaves the gear's middle bare */
+        badgeBox: b ? b.getBoundingClientRect().toJSON() : null,
+        gearCentre: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
     };
 };
+
+/** The number leaves the middle of the gear bare (SETTINGS-201). */
+function judgeNumberOffGear(at, cog, ok) {
+    const box = cog?.badgeBox;
+    const centre = cog?.gearCentre;
+    ok(
+        box &&
+            centre &&
+            !(
+                centre.x >= box.left &&
+                centre.x <= box.right &&
+                centre.y >= box.top &&
+                centre.y <= box.bottom
+            ),
+        `${at} SETTINGS-201 the cog's number covers the middle of the gear: ${JSON.stringify({ box, centre })}`,
+    );
+}
 
 /** The cog with one update waiting: its number, name, lettering and size. */
 function judgeCog(at, cog, ok) {
@@ -216,6 +236,7 @@ function judgeCog(at, cog, ok) {
         cog !== null && cog.w >= TAP_PX - 0.5 && cog.h >= TAP_PX - 0.5,
         `${at} SETTINGS-201 the cog is ${cog?.w}x${cog?.h}px`,
     );
+    judgeNumberOffGear(at, cog, ok);
 }
 
 /** Nothing waiting: no number. Then one waiting, dismissed on the list: the number goes at once. */

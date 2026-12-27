@@ -1178,7 +1178,8 @@ missing is the number on the cog.
   its plugins. With nothing waiting there is no number and no badge, not a 0.
 - **SETTINGS-201** The number is a word, never a colour alone: the cog is named "Settings, <n>
   waiting on you" to a screen reader, the badge is amber (`--waiting`, SETTINGS-168) with dark
-  lettering, and the cog stays 44 px high and wide (SETTINGS-166).
+  lettering, and the cog stays 44 px high and wide (SETTINGS-166). The number hangs off the gear's top
+  corner, outside the cog's box, so the gear shows whole and its middle is never covered.
 - **SETTINGS-202** The number and the list are one count: dismissing an item on the list lowers
   the cog's number at once, on the same screen.
 - **SETTINGS-203** A dismissed item stays out of the number after a reload, and comes back only
