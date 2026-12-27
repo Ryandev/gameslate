@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { requireLocalEnv } from './local-env.mjs';
 import { openPcTunnel } from './pc-tunnel.mjs';
-import { forEachSubtab, openFolds, openSettings } from './ui-check-nav.mjs';
+import { forEachSubtab, openFolds, openSettingsPage } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -367,7 +367,7 @@ else {
 }
 
 // 5. Open Global Settings Cog -> the Chat AI section: its type, and this device's usage
-await openSettings(page, 'Chat AI');
+await openSettingsPage(page, 'ai');
 await page.waitForTimeout(700);
 const aiUsageText = (
     await page

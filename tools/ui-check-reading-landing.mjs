@@ -27,10 +27,7 @@ export function measureLanding({ id, waitMs }) {
             clientHeight: s ? s.clientHeight : null,
         };
     };
-    const aboutIsOpen = () =>
-        [...document.querySelectorAll('.settings-card .ref-acc-head')].some(
-            h => h.textContent?.trim() === 'About' && h.getAttribute('aria-expanded') === 'true',
-        );
+    const aboutIsOpen = () => document.querySelector('.settings-card')?.id === 'settings-about';
     const read = () => {
         const el = document.getElementById(`problem-${id}`);
         const r = rect(el);
@@ -58,7 +55,7 @@ export function measureLanding({ id, waitMs }) {
     });
 }
 
-/** Whether Details landed: About open, the row marked, focused and on screen. */
+/** Whether Details landed: the About page shown, the row marked, focused and on screen. */
 export function landed(m) {
     return m.aboutOpen && m.marked && m.focused && m.onScreen;
 }

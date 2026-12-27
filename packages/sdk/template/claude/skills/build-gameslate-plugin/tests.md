@@ -78,6 +78,9 @@ Read before you write the plugin's tests.
   (`--remote`) has no discs or downloaded files: three had failed unrun from 0.8.20 to 0.8.25, and
   a Legend of Mana commit went in with one failing (2026-12-24). A `.githooks/pre-push` can run
   them, as gameslate-idtech1's does.
+- **A fallback in an extractor is listed by the disc test, and the list is empty.** Eleven of The Wind
+  Waker's Next pins stood in the middle of their island because the real spot was looked for under a
+  wrong name, and every hand-made test passed: the made-up disc uses the names the code does (2026-12-27).
 - **A gated test opens its disc or archive inside the test, never while the file loads,** and is run
   once without it before the commit: one that read its archive at the top of the file failed wherever
   there is none, CI included (Zelda 0.8.41, 2026-12-27).
@@ -266,6 +269,17 @@ Read before you write the plugin's tests.
   row's text, with a short table for people the row only describes (2026-12-27).
 - **A step with no `done` is never ticked, and Next walks past it.** Each such step says why it has none: "Sink to
   the temple" stayed open for the rest of the game (2026-12-27).
+- **A quest's button never goes to a step's `goal` pin:** the Map draws one only while Next is that step. Give
+  the quest a plain pin at the spot, and test that it is drawn with Next elsewhere, not only which id was
+  chosen (2026-12-27).
+- **Before rewording a README caveat or reordering the walkthrough, search the tests for its words,** the
+  core's `tools/ui-check-*.mjs` too: a caveat can be held by a test, and the core's demo names a plugin's next
+  step, which fails only at the pin (The Wind Waker, 2026-12-27).
+- **Moving a game's record into `support.json` takes the template's newest `pin-provenance.test.ts` too:** an
+  older copy reads the README. Run the tests again after a change to a README (2026-12-27).
+- **Assert a gate is there before reading it.** `evaluate(row.revealWhen ?? { any: [] }, state)` says "not met" with
+  the gate deleted too. The Wind Waker's rules, broken one at a time, got past the tests seven times in 27: five
+  had no test that saw them, and two were code nobody needed, so they went (2026-12-27).
 - **A step's `done` also takes what can only come after its moment.** Go through every setting of the
   port's that skips a scene or opens a way early, and test the whole story played with those flags never
   set: Zelda's Next went back for ever to steps the port had passed by (2026-12-27).
@@ -276,3 +290,9 @@ Read before you write the plugin's tests.
 - **When a row gains a part, the older layout checks for that row need it in their page too.** A new
   picture moved a side quest's title away from its button; the check that lined them up drew rows without
   one, and passed (2026-12-27).
+- **Run `yarn build` before you hand back, not only the tests:** the plugin's build refuses a spread in a call's
+  arguments (`any(...x)`) that every test passes; write `{ any: [...x] }` (twice on 2026-12-27).
+- **Missions needs `'objectives'` in two places:** the source's `capabilities` and the registry's manifest
+  (Demon's Souls, 2026-12-27).
+- **"Reached" marks of your own go in a flag set, not in `flags`:** the tests that nothing is claimed while unread
+  compare `flags` exactly (2026-12-27).

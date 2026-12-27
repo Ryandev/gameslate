@@ -317,3 +317,11 @@ Read before you read the game's actor list, or put enemies or people on a map or
   choice, not two sections. A choice that would name something unmet takes `revealWhen` (QUEST-63).
 - **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
   built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).
+- **Somebody who moves with the story is in several of a room's actor layers.** Name the layers the game loads
+  at that step, from the code that picks one (The Wind Waker's `getLayerNo`), or the mark lands where they
+  stood earlier (2026-12-27).
+- **Enemies by region: hold each choice back, and keep to the core's limits.** Give every region in the filter a
+  `revealWhen` (28 of them pushed the enemies off an iPad's first screen). A filter's label holds 40 letters and
+  an entry 20 choices, and one over loses the whole notes file: cap both in the builder, and give the made-up world
+  an enemy that is everywhere. Held-back enemies aren't drawn or counted, so no line says "see who waits there"
+  (Blasphemous, 2026-12-27).

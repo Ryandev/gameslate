@@ -42,7 +42,7 @@ describe('the "No AI set up yet" note', () => {
         const onOpenSettings = vi.fn();
         const r = render(<NoAiNote onOpenSettings={onOpenSettings} />);
         r.click(r.button('Set one up in Settings → Chat AI'));
-        expect(onOpenSettings).toHaveBeenCalled();
+        expect(onOpenSettings).toHaveBeenCalledExactlyOnceWith('ai'); /* SETTINGS-158 */
         expect(render(<NoAiNote />).button('Set one up in Settings → Chat AI')).toBeUndefined();
     });
 });

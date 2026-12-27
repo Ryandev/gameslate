@@ -5,12 +5,12 @@ import { render } from '../testing/render.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
 
 describe('ITEMS-30: the one unknown mark', () => {
-    it('is a picture with its name for screen readers and a long press, and no words', () => {
+    it('is a picture with its name for screen readers, no tooltip, and no words', () => {
         const r = render(<UnknownMark />);
         const mark = r.container.querySelector('.unknown-mark');
         expect(mark?.getAttribute('role')).toBe('img');
         expect(mark?.getAttribute('aria-label')).toBe('Not tracked');
-        expect(mark?.getAttribute('title')).toBe('Not tracked');
+        expect(mark?.hasAttribute('title')).toBe(false);
         expect(mark?.querySelector('svg')).not.toBeNull();
         expect(r.text()).toBe('');
     });

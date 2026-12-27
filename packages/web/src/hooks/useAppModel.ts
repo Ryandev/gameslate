@@ -370,7 +370,7 @@ function useDerivedViews({
         [gameState, prefs.inventoryOptions.equippedFirst],
     );
 
-    const openSettings = () => shell.setShowGlobalSettings(true);
+    const openSettings = shell.openSettings;
     return {
         inventoryCounters,
         chatCount,
