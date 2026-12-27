@@ -270,6 +270,51 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(rig([A()]).desk.attached(attach())).toEqual({ kind: 'ask' });
     });
 
+    it('SETTINGS-261, 284: forgetting the files changes no notice and no session; only `forgotten`, after the change held, does', () => {
+        const never = rig([A()]);
+        never.desk.attached(attach());
+        never.desk.answer(idOf(never), 'never');
+        expect(never.desk.forgetGame('g', 'all')).toBe('forgot');
+        /* the file changed, but the "you chose Never" line is still up until the change has held */
+        expect(never.cleared).toEqual([]);
+        never.desk.forgotten('g', 'all');
+        expect(never.cleared).toEqual(['Not read: you chose Never for Game with Plugin A.']);
+
+        const later = rig([A()]);
+        later.desk.attached(attach());
+        later.desk.answer(idOf(later), 'not-now');
+        later.desk.forgetGame('g', 'all');
+        later.desk.refresh();
+        expect(later.desk.stateFor({ canChange: true }).waiting).toHaveLength(1);
+        later.desk.forgotten('g', 'all');
+        later.desk.refresh();
+        expect(later.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+    });
+
+    it('SETTINGS-272: forgetting a game wholly takes its Not now with it, so it asks again at once', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'not-now');
+        expect(r.desk.stateFor({ canChange: true }).waiting).toHaveLength(1);
+        expect(r.desk.forgetGame('g', 'all')).toBe('had-none');
+        r.desk.forgotten('g', 'all');
+        r.desk.refresh();
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('SETTINGS-259: forgetting only the Nevers keeps the Allow and an unanswered Not now', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.forgetGame('g', 'nevers')).toBe('had-none');
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.forgetGame('g', 'all')).toBe('forgot');
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+
     it('SETTINGS-175: after Not now the state says the game is waiting, for any screen, until it is answered another way or the game stops', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
@@ -327,19 +372,49 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(s.got.at(-1)?.waiting).toEqual([]);
     });
 
-    it('SETTINGS-118: with the file damaged an earlier Allow is not honoured, and an answer holds for the session', () => {
+    it('SETTINGS-290: with the file damaged nothing is read, the file is not touched, and fixing it asks again', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
         r.desk.answer(idOf(r), 'allow');
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
         const damaged = rig([A()]);
-        expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(damaged.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'blocked' });
+        expect(damaged.desk.mayRead('g')).toBe(false);
         expect(damaged.desk.stateFor({ canChange: true }).problem).toMatch(
             /reading-consents\.json/,
         );
-        damaged.desk.answer(idOf(damaged), 'allow');
-        expect(damaged.desk.mayRead('g')).toBe(true);
+        /* no question is shown, so no answer can be kept in memory either */
+        expect(damaged.desk.stateFor({ canChange: true }).prompts).toEqual([]);
         expect(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8')).toBe('{');
+        fs.rmSync(path.join(dir, 'reading-consents.json'));
+        expect(damaged.desk.mayRead('g')).toBe(false);
+        expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-290: a game already being read stops at the next ask when the file is damaged, and what the file says holds when it is fixed', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.mayRead('g')).toBe(true);
+        const good = fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8');
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.stopped).toEqual(['g']);
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), good);
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-290: an answer given only in memory while the file is damaged is gone when it is fixed', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const id = idOf(r);
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        /* a late answer to the question held in memory only, and reads nothing */
+        expect(r.desk.answer(id, 'allow')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(false);
+        fs.rmSync(path.join(dir, 'reading-consents.json'));
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
 
     it('SETTINGS-118: an answer past the 500 entries is refused with the reason, and nothing is read for it', () => {
@@ -579,7 +654,8 @@ describe('block always wins (SETTINGS-117)', () => {
             { game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin A' } },
         ]);
         expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(true);
-        expect(fs.existsSync(path.join(dir, 'reading-blocks.json'))).toBe(true);
+        /* a game's block is kept with its per-game switches (SETTINGS-264) */
+        expect(fs.existsSync(path.join(dir, 'permissions.json'))).toBe(true);
         new ReadingBlocks(dir, () => {}).setGame('g', false, true);
         r.desk.refresh();
         expect(r.desk.mayRead('g')).toBe(true);

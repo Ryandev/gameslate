@@ -175,6 +175,25 @@ export class ReadingConsents {
         return 'forgot';
     }
 
+    /**
+     * Forgets what the player answered for a game, whichever plugin it was given to: every Allow and
+     * Never (`'all'`), or only the Nevers (`'nevers'`, so a Never never turns into an Allow,
+     * SETTINGS-259, 272). Throws while the file can't be read or written, so the caller changes
+     * nothing; nothing to forget is not an error (SETTINGS-274).
+     */
+    forgetGame(gameId: string, which: 'all' | 'nevers'): 'forgot' | 'had-none' {
+        const loaded = load(this.file);
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (loaded.kind === 'problem') throw new Error(loaded.reason);
+        const kept = loaded.entries.filter(
+            e => e.gameId !== gameId || (which === 'nevers' && e.answer === 'allow'),
+        );
+        if (kept.length === loaded.entries.length) return 'had-none';
+        const why = this.write(kept);
+        guard(why === null, () => `${why}`);
+        return 'forgot';
+    }
+
     private write(entries: readonly ConsentEntry[]): string | null {
         try {
             /* a file another reader sees whole or not changed: never a half-written one, which
