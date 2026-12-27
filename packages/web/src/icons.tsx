@@ -249,24 +249,7 @@ const DIRECTIONS = {
 
 export type IconNote = 'A' | keyof typeof DIRECTIONS;
 
-/** An ocarina song's note: the game draws the four arrows as its yellow C buttons, so a song
- * names them so (PADREF-96); the picture is the same arrow. */
-const C_BUTTON_NAMES: Partial<Record<IconNote, string>> = {
-    up: 'C-Up',
-    down: 'C-Down',
-    left: 'C-Left',
-    right: 'C-Right',
-};
-
-export function IconNoteBadge({
-    note,
-    size = 18,
-    song = false,
-}: {
-    note: IconNote;
-    size?: number;
-    song?: boolean;
-}) {
+export function IconNoteBadge({ note, size = 18 }: { note: IconNote; size?: number }) {
     if (note === 'A') {
         return (
             <span
@@ -279,13 +262,12 @@ export function IconNoteBadge({
         );
     }
     const dir = DIRECTIONS[note];
-    const name = (song ? C_BUTTON_NAMES[note] : undefined) ?? dir.name;
     return (
         <span
             className="oca-note is-c"
             role="img"
-            aria-label={name}
-            title={name}
+            aria-label={dir.name}
+            title={dir.name}
             style={{ width: `${size}px`, height: `${size}px` }}
         >
             <svg

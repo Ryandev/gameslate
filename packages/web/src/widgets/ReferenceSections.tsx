@@ -69,7 +69,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
                 <span className="guide-entry-text">
                     <span className="guide-entry-title">{entry.title}</span>
                     <span className="guide-entry-summary">{entry.summary}</span>
-                    {entry.sequence && <Sequence steps={entry.sequence} song />}
+                    {entry.sequence && <Sequence steps={entry.sequence} />}
                 </span>
                 {tracked && <StatusMark status={status} kind={entry.item ? 'item' : 'secret'} />}
             </button>
@@ -107,7 +107,7 @@ function EntryCard(props: EntryProps) {
                         <span className="bomber-badge is-soon-pill">{entry.badge}</span>
                     )}
                 </div>
-                {entry.sequence && <Sequence steps={entry.sequence} song />}
+                {entry.sequence && <Sequence steps={entry.sequence} />}
             </div>
             <EntryDetails entry={entry} state={props.state} ctx={props.ctx} guide={props.guide} />
         </div>
