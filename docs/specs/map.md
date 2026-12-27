@@ -1597,8 +1597,11 @@ in a square gold background?"
   door's corner, and a group's count keeps clear of where they are drawn. A pin the spotlight or a
   route marks stays on its own spot, where the line ends, and only the other one moves. Zoomed in,
   and with grouping off, each is on its own spot.
-- **MAP-515** The words beside a square don't repeat what it says: the tag reads "Secret 3" or
-  "Locate the hangar", the row "Secret 3 of 4" or "Locate the hangar". A screen reader hears the
+- **MAP-515** The words beside a square don't repeat what it says: the Map's tag and
+  the row in Missions read "Secret" or "Locate the hangar", with no number of their own. _(The
+  maintainer, 2026-12-27, on "Secret 3" beside a 3: "you also have text with that number again")_
+  With no square beside them (what a card says, a banner, a toast, a row with no pin on this map) the
+  words keep the number: "Secret 3 of 4". A screen reader hears the
   whole label and the state: "Secret 3 of 4, not found", "Secret 2 of 4, found", and "done" or
   "not done" where the pack has no word of its own.
 - **MAP-516** A way out still reads as one: its pin keeps its door, with the square, smaller, on

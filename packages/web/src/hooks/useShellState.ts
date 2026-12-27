@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSettingsHash } from '../settings/settings-route.js';
 import { useSettingsAddress } from './useSettingsAddress.js';
 import type { CellFocus, MapPanelProps } from '../map/map-types.js';
-import type { ViewedArea } from './useViewedArea.js';
+import { useSavedViewedArea } from './viewedAreaSaved.js';
 import type { ProblemFocus } from '../problem-focus.js';
 
 /** MAP-30: the cells a list's tap opened the map on, at the place it was tapped in. */
@@ -38,7 +38,7 @@ export function useShellState() {
         if (!showGlobalSettings) setPluginFocus(null);
     }, [showGlobalSettings]);
     /* ITEMS-76: the area the Map was opened on without the player being in it; kept until they leave it */
-    const [viewedArea, setViewedArea] = useState<ViewedArea | null>(null);
+    const [viewedArea, setViewedArea] = useSavedViewedArea();
     /* MAP-311: whether the Map follows the player now, and whether to again on coming back */
     const followMemo = useRef<NonNullable<MapPanelProps['followMemo']>>({
         now: { current: false },

@@ -25,9 +25,9 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.10.20",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.20/idtech1-0.10.20.zip",
-      "sha256": "c66c8c730c750e6675d4d3219696ed859aeafff3ca5999006e1d4c9edf632987"
+      "version": "0.10.21",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.21/idtech1-0.10.21.zip",
+      "sha256": "e705c4fcf79f5f17f76e62a006ac32cbb550ad1ff9378084f3a8a7d9d5f1f043"
     },
     {
       "id": "n64",
@@ -53,9 +53,9 @@
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.21",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.21/ps3-0.2.21.zip",
-      "sha256": "4dcad42f306db012d7d1e91e1e08505465cdee268c9dcaf948cf61da931cefc4"
+      "version": "0.3.1",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.1/ps3-0.3.1.zip",
+      "sha256": "d931a362876c1f6eab38848025a0afc9a6ccc980eb8c2ba359bd126a08755939"
     },
     {
       "id": "shipofharkinian",

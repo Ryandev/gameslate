@@ -17,6 +17,7 @@ import type { ProblemRoutes } from '../problems/problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from '../network/network-access.js';
 import { ONLY_PC, refusalFor, type Pairing } from '../pairing/pairing.js';
+import { appBuildRoutes } from './app-build.js';
 import { connectRoutes, type ConnectPhone } from '../pairing/connect-phone.js';
 import type { BuildQuestion } from '../plugins/build-question.js';
 import type { UpdateRoutes } from '../updates/update-routes.js';
@@ -178,6 +179,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...(ctx.connect ? connectRoutes(ctx.connect, ONLY_PC) : []),
         ...(ctx.buildQuestion?.routes() ?? []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
+        ...appBuildRoutes(ctx.webDistDir),
         { path: '/healthz', who: 'anyone', handle: (_req, res) => serveHealth(ctx, res) },
         {
             method: 'GET',

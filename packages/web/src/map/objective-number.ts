@@ -7,20 +7,18 @@
 
 export interface ObjectiveNumber {
     number: string;
-    /** what the pin's tag says beside the square */
-    tag: string;
-    /** what the Missions row says beside the square */
-    row: string;
+    /** what is said beside the square, on the Map's tag and the Missions row: never the number again */
+    words: string;
 }
 
 /* two digits at most: what the square holds */
 const LEADING = /^([1-9]\d?)\. (\S.*)$/;
-const ONE_OF_TOTAL = /^((?:\p{L}+) ([1-9]\d?)) of ([1-9]\d?)$/u;
+const ONE_OF_TOTAL = /^(\p{L}+) ([1-9]\d?) of ([1-9]\d?)$/u;
 
 export function findObjectiveNumber(label: string): ObjectiveNumber | undefined {
     const [, lead, words] = LEADING.exec(label) ?? [];
-    if (lead && words) return { number: lead, tag: words, row: words };
-    const [, tag, number, total] = ONE_OF_TOTAL.exec(label) ?? [];
-    if (!tag || !number || Number(number) > Number(total)) return undefined;
-    return { number, tag, row: label };
+    if (lead && words) return { number: lead, words };
+    const [, thing, number, total] = ONE_OF_TOTAL.exec(label) ?? [];
+    if (!thing || !number || Number(number) > Number(total)) return undefined;
+    return { number, words: thing };
 }

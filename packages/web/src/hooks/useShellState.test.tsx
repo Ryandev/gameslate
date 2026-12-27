@@ -1,7 +1,37 @@
 import { act } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { useShellState } from './useShellState.js';
+import { VIEWED_AREA_KEY } from './viewedAreaSaved.js';
+
+describe('SHELL-64: the place the Map was opened on survives a reload of the tab', () => {
+    afterEach(() => sessionStorage.clear());
+
+    const area = { gameId: 'g', locationId: 'keep', wasFollowing: true, layerId: 'f2' };
+
+    it('a new page of the same tab opens on the same place and floor', () => {
+        const first = renderHook(() => useShellState());
+        act(() => first.result.current.setViewedArea(area));
+        first.unmount();
+        const reloaded = renderHook(() => useShellState());
+        expect(reloaded.result.current.viewedArea).toEqual(area);
+    });
+
+    it('a visit that is over is not brought back', () => {
+        const first = renderHook(() => useShellState());
+        act(() => first.result.current.setViewedArea(area));
+        act(() => first.result.current.setViewedArea(null));
+        first.unmount();
+        expect(renderHook(() => useShellState()).result.current.viewedArea).toBeNull();
+    });
+
+    it('a saved value that is not an area is ignored', () => {
+        sessionStorage.setItem(VIEWED_AREA_KEY, '{"locationId":7}');
+        expect(renderHook(() => useShellState()).result.current.viewedArea).toBeNull();
+        sessionStorage.setItem(VIEWED_AREA_KEY, 'not json');
+        expect(renderHook(() => useShellState()).result.current.viewedArea).toBeNull();
+    });
+});
 
 describe('MAP-30: the cells a list opened the map on', () => {
     it('MAP-30: each tap is a new focus, marked centred only by its own number', () => {
