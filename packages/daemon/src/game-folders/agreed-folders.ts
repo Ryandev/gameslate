@@ -147,7 +147,12 @@ export function gameFolderChoices(
             ...game.inputs.flatMap(input => unofferedFolders(input, pc)),
             ...agreed.unoffered,
             ...(problem ? [{ folder: 'Folders you agreed to', reason: problem }] : []),
-            ...(offer && sayRefused ? offer.refused : []),
+            /* the move sentence is said whatever else is listed: an empty folder doesn't cure it */
+            ...(offer
+                ? offer.refused
+                      .filter(r => sayRefused || r.advice)
+                      .map(({ folder, reason }) => ({ folder, reason }))
+                : []),
         ],
         found: offer?.kind === 'offer' ? offer.found : null,
     };

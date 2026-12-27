@@ -16,11 +16,11 @@ import {
 } from '@gameslate/sdk';
 import { useState } from 'react';
 import { DoneMark } from './GuideBits.js';
-import { NextCard } from './NextCard.js';
+import { NextCard, useGoToNext } from './NextCard.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
 import { keptBack, useSpoilers } from './Spoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
-import { mayShowArt } from './step-art.js';
+import { mayShowArt, type StepArt } from './step-art.js';
 import { StepPic } from './StepPic.js';
 import { guideView, stepView } from './WalkthroughPassedOver.js';
 import { ChapterSteps, type Shared, type StepRowView } from './WalkthroughSteps.js';
@@ -58,17 +58,21 @@ function chapterShownStatus(
     return status === 'done' ? 'untracked' : status;
 }
 
-/* MISSIONS-48: a finished chapter's closed row carries its last step's picture, where the level
- * lets that picture be drawn (SPOILERS-53) */
-function lastStepArt(
+/* MISSIONS-48: a finished chapter's closed row carries the picture of the last of its steps that
+ * shows who or what it is about (a tally at the end shows nobody), else its last step's, where the
+ * level lets that picture be drawn (SPOILERS-53) */
+function closedChapterArt(
     { chapter, state, ctx, guide }: Shared & { chapter: WalkthroughChapter },
     level: Parameters<typeof mayShowArt>[0],
-) {
-    const last = chapter.steps[chapter.steps.length - 1];
-    const done = last !== undefined && getStepStatus(last, state, ctx) === 'done';
-    return last && mayShowArt(level, { done, next: false }, false)
-        ? (guide.stepArt?.(last, chapter.locationId) ?? null)
-        : null;
+): StepArt | null {
+    const arts = chapter.steps.map(step => {
+        const done = getStepStatus(step, state, ctx) === 'done';
+        return mayShowArt(level, { done, next: false }, false)
+            ? (guide.stepArt?.(step, chapter.locationId) ?? null)
+            : null;
+    });
+    const shown = [...arts].reverse().find(art => art !== null && art.subjects.length > 0);
+    return shown ?? arts.at(-1) ?? null;
 }
 
 /* MISSIONS-14: an unread step is said under the count ("2/2", then "1 not tracked"), so a bare
@@ -80,20 +84,29 @@ function ChapterCard(
         /** MISSIONS-38: the next step is in a later chapter, or there is none */
         past: boolean;
         reach: WalkthroughReach;
-        walkthrough: WalkthroughData;
+        /** the id of the walkthrough's next step */
+        nextId: string | undefined;
+        hinted: boolean;
+        goToNext: () => void;
     },
 ) {
-    const { chapter, state, ctx, current, past, reach } = props;
-    const nextId = findNextStep(props.walkthrough, state, ctx)?.step.id;
+    const { chapter, state, ctx, current, past, reach, nextId } = props;
     const { scope } = useSpoilers();
     const [open, setOpen] = useState(current);
     const status = chapterShownStatus(chapter, state, ctx, past);
-    const steps = chapter.steps.map(s => getStepStatus(s, state, ctx));
-    /* counted as Missions counts a section: an unread step aside, neither done nor to do */
+    /* counted as Missions counts a section: an unread step aside, neither done nor to do, but for
+     * the next step of a chapter with a recorded one, which is to do whether the game records it
+     * or not (MISSIONS-14) */
+    const statuses = chapter.steps.map(step => getStepStatus(step, state, ctx));
+    const recorded = statuses.some(s => s !== 'untracked');
     const { count, untracked } = sectionCount(
-        steps.map(s => (s === 'untracked' ? 'unknown' : s === 'done' ? 'done' : 'active')),
+        statuses.map((s, i) => {
+            if (s === 'done') return 'done';
+            const counted = s === 'not_done' || (recorded && chapter.steps[i]?.id === nextId);
+            return counted ? 'active' : 'unknown';
+        }),
     );
-    const closedArt = !open && status === 'done' ? lastStepArt(props, scope.level) : null;
+    const closedArt = !open && status === 'done' ? closedChapterArt(props, scope.level) : null;
     return (
         <section className={`ref-acc guide-chapter is-${status} ${open ? 'is-open' : ''}`}>
             <button
@@ -122,7 +135,6 @@ function ChapterCard(
             {open && (
                 <ChapterSteps
                     {...props}
-                    nextId={nextId}
                     rows={chapter.steps.flatMap((step): StepRowView[] => {
                         const view = stepView(
                             scope,
@@ -201,6 +213,9 @@ export function Walkthrough(
     },
 ) {
     const { scope } = useSpoilers();
+    /* the step whose Hint was tapped: a newly reached one starts hidden again */
+    const [hintedId, setHintedId] = useState<string | null>(null);
+    const { goToNext, card } = useGoToNext();
     if (props.shuffling !== 'plain') {
         return (
             <div className="guide-next is-done">
@@ -239,21 +254,30 @@ export function Walkthrough(
      * SPOILERS-22: one whose reach isn't read isn't counted (walkthroughReach reads a chapter
      * after the next step as not reached, so today there is none) */
     const kept = keptBack(ahead);
+    const nextId = next?.step.id;
+    /* cleared, not only passed by: an earlier save can make the same step Next again */
+    if (hintedId !== null && hintedId !== nextId) setHintedId(null);
+    const hinted = nextId !== undefined && hintedId === nextId;
     const listedAhead = ahead.filter(a => a.view !== 'withheld');
+    const chapterCard = (chapter: WalkthroughChapter) => (
+        <ChapterCard
+            key={chapter.id}
+            {...props}
+            {...{ reach, chapter, nextId, hinted, goToNext }}
+            current={next?.chapter.id === chapter.id}
+            past={pastNext(chapter)}
+        />
+    );
     return (
         <div className="guide-walkthrough">
-            {/* keyed by step: a newly reached step starts hidden again */}
-            <NextCard key={next?.step.id ?? 'done'} {...props} reach={reach} />
-            {recent.map(chapter => (
-                <ChapterCard
-                    key={chapter.id}
-                    {...props}
-                    reach={reach}
-                    chapter={chapter}
-                    current={next?.chapter.id === chapter.id}
-                    past={pastNext(chapter)}
-                />
-            ))}
+            <NextCard
+                {...props}
+                reach={reach}
+                hinted={hinted}
+                onHint={() => setHintedId(nextId ?? null)}
+                card={card}
+            />
+            {recent.map(chapterCard)}
             {ahead.length > 0 && (
                 <p className="guide-ahead">
                     {kept.notFound > 0
@@ -261,16 +285,7 @@ export function Walkthrough(
                         : 'Still ahead'}
                 </p>
             )}
-            {listedAhead.map(({ chapter }) => (
-                <ChapterCard
-                    key={chapter.id}
-                    {...props}
-                    reach={reach}
-                    chapter={chapter}
-                    current={false}
-                    past={pastNext(chapter)}
-                />
-            ))}
+            {listedAhead.map(({ chapter }) => chapterCard(chapter))}
         </div>
     );
 }

@@ -68,6 +68,16 @@
     filter: brightness(0.62);
 }
 
+/* the big card, brought into view from the step's own card or stop (MISSIONS-53): outlined as that
+ * one is until the focus leaves it, and never flush with the screen's edge */
+.guide-next {
+    scroll-margin: 12px;
+}
+.guide-next.is-called {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+}
+
 /* 1: the next step's big card; the picture is the card's background */
 .guide-next.has-pic {
     position: relative;
@@ -75,7 +85,8 @@
     isolation: isolate;
     min-height: 300px;
     justify-content: flex-end;
-    padding: 0 20px 18px;
+    /* the top as the bottom: a long text fills the card, and NEXT stays off its border */
+    padding: 18px 20px;
     background: #090a16;
 }
 .guide-next.has-pic .guide-hint {
@@ -230,6 +241,16 @@
 [data-frame='page'] .step-trail .is-done .guide-entry-title {
     color: var(--page-ink);
 }
+/* MISSIONS-54: what a stop opens is on that same paper, so its words take the page's ink too, and
+ * it starts under the step's name, clear of the line (the head's 10, the picture's 72, the gap) */
+.step-trail .guide-entry-body {
+    padding-left: 96px;
+}
+[data-frame='page'] .step-trail :is(.guide-step-text, .guide-needs-lbl, .guide-where) {
+    /* the ink pushed on, darker if dark and lighter if light: as it is, small words on Zelda's
+     * deepest gold are at 4.4:1 (THEME-02 wants 4.5) */
+    color: oklch(from var(--page-ink) calc(l + (l - 0.5) * 0.4) c h);
+}
 
 /* 4: a finished chapter's closed row: its last step's picture before the name */
 .guide-chapter:not(.is-open) .step-pic.is-mini {
@@ -261,6 +282,10 @@
     height: 72px;
     border-radius: 50%;
     border: 4px solid var(--border-strong);
+}
+/* the next stop's accent ring wins over the "?" stop's grey (more specific than both above) */
+.step-trail .is-next .step-pic.is-round.is-unseen {
+    border-color: var(--accent);
 }
 
 /* 6: Clear times: a small picture beside a time, a rounded rectangle as on the cards */

@@ -176,6 +176,7 @@ export function FoundFolder(props: {
                 {game.title} is running from{' '}
                 <span className="plugin-source-folder">{found.folder}</span>. Build maps from it?
             </p>
+            <p className="plugin-job-note">GameSlate remembers this folder for {game.title}.</p>
             <FileLines lines={files.lines} />
             <div className="plugin-source">
                 <button

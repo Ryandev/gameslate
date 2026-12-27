@@ -35,6 +35,7 @@ import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
+import { consentHoldsGame } from './banners/ConsentBanners.js';
 import { NoGameSteps } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
@@ -234,7 +235,11 @@ function PageBody(props: {
                             onOpenSettings={m.openSettings}
                         />
                     ) : (
-                        <NoGameSteps lastPlayed={lastPlayedOf(m, m.live.stream)} />
+                        <NoGameSteps
+                            lastPlayed={lastPlayedOf(m, m.live.stream)}
+                            live={m.live.connStatus === 'live'}
+                            asked={consentHoldsGame(m.live.consent)}
+                        />
                     )
                 ) : page === 'settings' ? (
                     <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />

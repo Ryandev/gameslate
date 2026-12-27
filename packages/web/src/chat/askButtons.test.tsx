@@ -122,6 +122,7 @@ const missionList = () => {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={false}
             onAsk={noop}
+            guide={stubGuide()}
         />
     );
 };

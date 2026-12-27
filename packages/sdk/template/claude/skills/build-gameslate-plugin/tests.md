@@ -232,3 +232,17 @@ Read before you write the plugin's tests.
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
 - **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
   `_lair`, and with them a throne room whose label still named its king (2026-12-26).
+- **Hold the pack's JSON under a named size in a test.** An entry per pickup took one pack from 314 to
+  1,313 KB, which a phone reads at every wake, and no check saw it (2026-12-26).
+- **A sweep over cards tests the reveals, not the words:** assert each number, each text and each "any of
+  these" with two places apart; swapping them had left every test green (2026-12-26).
+- **Check an order of steps against how each place is reached,** not only against what a source lists: three
+  masks "in any order" would have left a player stuck, for each opens the way to the next (2026-12-26).
+- **Look at every step's picture on one sheet, open one trail step per layout, and try the longest text:**
+  unreadable words, a faceless giant and a button off a phone's edge passed every test (2026-12-26).
+- **A release step is tried in a fresh clone with a plain `yarn install`.** GitHub has no `node_modules`
+  there, so a script that imports a package runs as `yarn node`, not `node` (2026-12-26).
+- **Contrast is measured on the game's own theme, a width in Safari's engine too:** text that passed on
+  the plain theme was unreadable on Castlevania's (2026-12-26).
+- **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
+  one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).

@@ -26,6 +26,14 @@ export function ManualBar({ sections, current, onPick }: ManualBarProps) {
         return () => window.removeEventListener('resize', measure);
     }, [measure, sections]);
     useEffect(() => {
+        /* the titles' font can arrive after the first drawing, and widens the bar with no resize;
+         * jsdom has no fonts */
+        if (!('fonts' in document)) return;
+        const { fonts } = document;
+        fonts.addEventListener('loadingdone', measure);
+        return () => fonts.removeEventListener('loadingdone', measure);
+    }, [measure]);
+    useEffect(() => {
         const bar = strip.current;
         const tab = bar?.querySelector<HTMLElement>('[aria-current="page"]');
         if (!bar || !tab) return;

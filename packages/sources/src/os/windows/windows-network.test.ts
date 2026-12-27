@@ -27,6 +27,10 @@ describe('Windows behind Os.network', () => {
         expect(windowsNetwork.pcOs).toBe('windows');
     });
 
+    it('OSNET-06: a game is found running here, not launched through GameSlate', () => {
+        expect(windowsNetwork.findsRunningGames).toBe(true);
+    });
+
     it("OSNET-03: reads Windows' netstat the same way", () => {
         const netstat = (local: string) =>
             `\r\nActive Connections\r\n\r\n  Proto  Local Address  Foreign Address  State  PID\r\n  UDP    ${local}  *:*  4321\r\n`;

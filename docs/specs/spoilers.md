@@ -364,6 +364,17 @@ device and never sent anywhere but as the filter above.
 - **SPOILERS-56** A "?" card is the same size as the others and opens to its Reveal (SPOILERS-13)
   for that one step; on the phone's trail it is a "?" stop. A step list with no picture at all
   keeps its "?" rows. _(#731)_
+- **SPOILERS-59** No step of a chapter is drawn as an empty picture box. A step the level names
+  whose picture waits (the next one, at "Only what I've found" before Hint) shows its name with a
+  "?" where the picture goes, on a card and on the phone's trail, and its picture is not asked for.
+  The "?" stands for a step whose picture is kept back: it is drawn even when the guide has no
+  picture for that step, since asking would reveal it (SPOILERS-53). The next stop's ring stays
+  the accent colour with the "?" in it.
+  Once Hint is tapped, the step's card or stop draws the picture the Next card now draws; the step
+  after it starts at its own Hint again, and so does the same step when an earlier save makes it
+  Next again. A chapter whose only picture is the one that waits is drawn as cards or the trail
+  from the start, so Hint changes that picture and not the layout.
+  The Next card itself draws no picture box at all when none is allowed. _(the lead on #733)_
 - **SPOILERS-57** A level already saved keeps its level: the stored words are unchanged, only the
   name and its line in Settings and the first-open pop-up differ. Items, the Map, the Manual and
   the chat draw as the middle level drew them. _(#731)_
