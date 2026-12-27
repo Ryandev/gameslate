@@ -14,6 +14,7 @@ export const placeReached = (scope: SpoilerScope, placeId: string): boolean =>
 /** What the pins that open places mark: Next's step's place and the player's own place. */
 export function placeMarksOf(scope: SpoilerScope): PlaceMarks {
     return {
+        reached: id => placeReached(scope, id),
         next: (lm: MapLandmark) =>
             placePinMarked(lm, scope.nextGoal, id => placeReached(scope, id)),
         here: (lm: MapLandmark) => scope.here !== undefined && pinStandsOn(lm, scope.here),

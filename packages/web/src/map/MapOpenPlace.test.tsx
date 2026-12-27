@@ -36,7 +36,11 @@ describe('MAP-499: the card of a pin that opens a place', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    function open(pinLabel: string, level: 'all' | 'left' = 'all') {
+    function open(
+        pinLabel: string,
+        level: 'all' | 'left' | 'found' = 'all',
+        visited: string[] = ['temple'],
+    ) {
         const opened: string[] = [];
         const r = render(
             underSpoilers(
@@ -50,7 +54,7 @@ describe('MAP-499: the card of a pin that opens a place', () => {
                         openPlace: { hasMap: id => id === 'temple', open: id => opened.push(id) },
                     })}
                 />,
-                scopeAt(level, { state: here }),
+                scopeAt(level, { state: here, visited, here: 'meadow' }),
             ),
         );
         const button = [...r.container.querySelectorAll<HTMLElement>('button.map-landmark')].find(
@@ -67,6 +71,18 @@ describe('MAP-499: the card of a pin that opens a place', () => {
         r.click(openButtons[0]);
         expect(opened).toEqual(['temple']);
     });
+
+    it('MAP-499: at "found" a place not yet reached has none, a reached one has one', () => {
+        expect(open('Water Temple', 'found', []).openButtons).toHaveLength(0);
+        expect(open('Water Temple', 'found', ['temple']).openButtons).toHaveLength(1);
+    });
+
+    it.each(['left', 'all'] as const)(
+        'MAP-499: at "%s", where Next marks a place not yet reached, the button is offered',
+        level => {
+            expect(open('Water Temple', level, []).openButtons).toHaveLength(1);
+        },
+    );
 
     it('has none where the plugin has no map for the place', () => {
         expect(open('Old Ruins').openButtons).toHaveLength(0);
@@ -104,6 +120,7 @@ describe('MAP-499: "Open map" is offered only for a pin the level names', () => 
     const named = (view: 'shown' | 'masked', spotlit = false) =>
         ({
             viewOf: () => view,
+            placeMarks: { reached: () => true },
             named: () => (view === 'shown' || spotlit ? gate : undefined),
         }) as never;
     it('names the place for a named pin, none for a held-back one', () => {

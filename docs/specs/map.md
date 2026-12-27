@@ -1349,7 +1349,9 @@ The web half.
 
 - **MAP-499** A pin's card with `placeToOpen` not `null` has one button, "Open map", that shows
   that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
-  and a held-back pin stays "?" with no button.
+  and a held-back pin stays "?" with no button. At "Only what I've found" a place not yet
+  reached has none either: it is offered where Next's mark would be (`placeReached`: visited,
+  reached in the save, or the player's own place).
 - **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
   floors keep theirs; a floor without one is drawn as before.
 - **MAP-501** A shared floor is offered, as a floor button, in each place `placeLayers` says, and
