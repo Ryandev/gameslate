@@ -32,6 +32,8 @@ export interface PermissionHost {
     forgetFolders: ((gameId: string) => void) | undefined;
     /** why the record of agreed folders can't be used, or null */
     foldersProblem(): string | null;
+    /** copies the files a multi-step change touches; the returned function puts them back (SETTINGS-284) */
+    snapshot(): () => void;
     /** after a change that held: the desk asks again, the readers are given what is left */
     changed(): void;
     /** the PC's journal */
@@ -177,6 +179,8 @@ export class PermissionWriter {
         if (offered === null && !this.isStored(gameId)) return GAME_UNKNOWN;
         const unusable = this.unusable();
         if (unusable !== null) return unusable;
+        /* all or nothing: a step that fails, or a store that reads back wrong, puts every file back */
+        const putBack = this.host.snapshot();
         const problem = this.commit(
             `${gameId}: permissions removed`,
             () => {
@@ -190,8 +194,7 @@ export class PermissionWriter {
             },
             now => !now.games.has(gameId) && !now.liveOff.has(gameId),
         );
-        /* what was forgotten before a later step failed is still told to the desk */
-        if (problem !== null) this.host.changed();
+        if (problem !== null) putBack();
         return problem;
     }
 

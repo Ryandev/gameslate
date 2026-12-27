@@ -1265,9 +1265,9 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
 
 ### Review round: what the first review found, and the lead's answers (2026-12-27)
 
-- SETTINGS-284 Remove permissions does all of its steps or none: it works out everything first,
-  writes the store once, and only then forgets the answers and the agreed folders. A step that
-  fails (the answers file, the record of agreed folders, the store's write, a read-back that
+- **SETTINGS-284** Remove permissions does all of its steps or none: it copies the three files it
+  touches first (the answers, the agreed folders, the store), and a step that fails puts them all
+  back. A step that fails (the answers file, the record of agreed folders, the store's write, a read-back that
   differs) leaves every file as it was and refreshes and pushes nothing (SETTINGS-261). Tested
   for each failing step.
 - SETTINGS-285 Every way of changing a permission (main switch, live, one folder, a folder by name,

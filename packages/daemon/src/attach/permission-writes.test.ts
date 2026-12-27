@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RunningFolders } from '../game-folders/running-folders.js';
+import { snapshotFiles } from './file-snapshot.js';
 import { PERMISSIONS_UNWRITABLE } from './game-permissions.js';
 import {
     NOT_KEPT,
@@ -25,6 +26,7 @@ afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
+const STORE_FILES = ['reading-consents.json', 'game-folders.json', 'permissions.json'];
 const file = (name: string) => path.join(dir, name);
 const put = (name: string, value: unknown) => fs.writeFileSync(file(name), JSON.stringify(value));
 const consentEntry = (gameId: string, answer: 'allow' | 'never'): ConsentEntry => ({
@@ -44,7 +46,12 @@ const answersOf = (): string[] => {
 
 /* games g and h belong to plugin demo; g has maps from ~/Games/g, h has none; plugin other has k */
 function rig(
-    opts: { blocks?: ReadingBlocks; foldersKnown?: boolean; offeredFolders?: string[] } = {},
+    opts: {
+        blocks?: ReadingBlocks;
+        foldersKnown?: boolean;
+        offeredFolders?: string[];
+        forgetFoldersThrows?: boolean;
+    } = {},
 ) {
     const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
     const consents = new ReadingConsents(dir, () => {});
@@ -78,8 +85,12 @@ function rig(
             { pluginId: 'other', gameIds: ['k'] },
         ],
         foldersKnown: () => opts.foldersKnown ?? true,
-        forgetFolders: id => running.forgetGame(id),
+        forgetFolders: id => {
+            if (opts.forgetFoldersThrows) throw new Error('the folders record broke');
+            running.forgetGame(id);
+        },
         foldersProblem: () => running.problem(),
+        snapshot: () => snapshotFiles(dir, STORE_FILES),
         changed: () => calls.push('changed'),
         log: line => calls.push(`log ${line}`),
     };
@@ -294,6 +305,42 @@ describe('Remove permissions (SETTINGS-272 to 276)', () => {
         expect(sentCalls()).toEqual([]);
     });
 
+    const stored = () => STORE_FILES.map(f => fs.readFileSync(file(f), 'utf8'));
+
+    it('SETTINGS-284: a step that fails after the answers went puts them back, and tells nobody', () => {
+        setUp();
+        const before = stored();
+        const { writer } = rig({ forgetFoldersThrows: true });
+        expect(writer.remove('g')).toBe('the folders record broke');
+        expect(stored()).toEqual(before);
+        expect(calls.filter(c => c === 'desk.forgetGame g all')).toHaveLength(1);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-284: a store the disk refused, or that reads back wrong, puts everything back', () => {
+        setUp();
+        const before = stored();
+        for (const result of [PERMISSIONS_UNWRITABLE, null]) {
+            class Fails extends ReadingBlocks {
+                override setRecord(): string | null {
+                    return result;
+                }
+            }
+            const { writer } = rig({ blocks: new Fails(dir, () => {}) });
+            expect(writer.remove('g')).toBe(result ?? NOT_KEPT);
+            expect(stored()).toEqual(before);
+            expect(sentCalls()).toEqual([]);
+        }
+    });
+
+    it('SETTINGS-284: a removal that holds leaves the files as one whole change', () => {
+        setUp();
+        const { writer } = rig();
+        expect(writer.remove('g')).toBeNull();
+        expect(answersOf()).toEqual(['h:allow']);
+        expect(sentCalls()).toEqual(['changed']);
+    });
+
     it('SETTINGS-275: a game nothing knows is refused, and nothing is written', () => {
         const { writer } = rig();
         expect(writer.remove('nobody')).toMatch(/knows nothing/);
@@ -393,6 +440,7 @@ function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
         foldersKnown: () => true,
         forgetFolders: undefined,
         foldersProblem: () => null,
+        snapshot: () => snapshotFiles(dir, STORE_FILES),
         changed,
         log: () => {},
     };

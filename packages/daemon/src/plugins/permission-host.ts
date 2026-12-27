@@ -2,6 +2,7 @@ import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
 import { pausedProblem } from '../attach/consent-posts.js';
+import { snapshotFiles } from '../attach/file-snapshot.js';
 import { resolvedFolder } from '../game-folders/game-folders.js';
 import type { PluginManifest } from '@gameslate/sdk';
 import type { PluginFeature } from './settings.js';
@@ -141,6 +142,12 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
         foldersKnown: () => opts.gameFolders().buildFoldersProblem === null,
         forgetFolders: gameId => opts.gameFolders().running?.forgetGame(gameId),
         foldersProblem: () => opts.gameFolders().running?.problem() ?? null,
+        snapshot: () =>
+            snapshotFiles(opts.blocks.configDir, [
+                'reading-consents.json',
+                'game-folders.json',
+                'permissions.json',
+            ]),
         changed: () => {
             opts.consent?.refresh();
             opts.onLiveSources(control.liveSources(), control.blockedSources());

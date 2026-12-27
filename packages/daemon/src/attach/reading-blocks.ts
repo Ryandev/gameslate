@@ -80,7 +80,7 @@ export class ReadingBlocks {
     private logged: string | null = null;
 
     constructor(
-        private readonly configDir: string,
+        readonly configDir: string,
         private readonly log: (line: string) => void,
     ) {
         this.file = path.join(configDir, FILE);
