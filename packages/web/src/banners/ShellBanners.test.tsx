@@ -1,4 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import type { PairingView } from '@gameslate/sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BuildAskedProvider } from '../panels/BuildQuestionSlot.js';
+import { CardAskProvider } from '../panels/ConnectCard.js';
+import { questionData, questionPlugin } from '../testing/buildQuestion.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { consentState, pausedEntry, prompt } from '../testing/consent.js';
 import type { ConsentState } from '../session/consent-messages.js';
@@ -34,7 +39,14 @@ function shell(
     return {
         openPlugin,
         r: render(
-            <ShellBanners m={m} stream={stream} lastPlayed={null} mayChange pairing={undefined} />,
+            <ShellBanners
+                m={m}
+                stream={stream}
+                lastPlayed={null}
+                mayChange
+                pairing={undefined}
+                hold={false}
+            />,
         ),
     };
 }
@@ -81,5 +93,87 @@ describe('the shell banners with the rebuild strip', () => {
         );
         expect(strip?.closest('.maps-build-toast')).toBeNull();
         vi.unstubAllGlobals();
+    });
+});
+
+/* the shell itself shows "Build the maps for <game>?" (FIRSTRUN-10): drop its slot from
+ * ShellBanners and these fail, where the pieces' own tests would still pass */
+describe('the shell banners with the build question', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+    const pcAnswering = (tray: boolean) =>
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    Response.json(
+                        url === '/api/connect-card'
+                            ? { asked: tray, problem: null }
+                            : url === '/api/network'
+                              ? { lan: false, port: 4310, secure: false }
+                              : questionData(questionPlugin()),
+                    ),
+                ),
+            ),
+        );
+    const game = {
+        gameId: 'oot',
+        gameState: {},
+        pack: { buildsAssets: true },
+        live: {
+            consent: null,
+            unsupportedGame: null,
+            isGameRunning: true,
+            connStatus: 'live',
+            pageIsStale: false,
+            readingStopped: null,
+            screensAway: 0,
+        },
+        shell: { openPlugin: vi.fn(), openProblem: vi.fn() },
+        pairingLink: { refused: null, dismiss: vi.fn() },
+        packLoad: { error: null, pack: null, loading: false },
+        assetProblems: [],
+    } as unknown as AppModel;
+    const pc: PairingView = { asker: 'pc', devices: [], pending: [], main: 'pc' };
+    const banners = (over: { mayChange?: boolean; hold?: boolean } = {}) => (
+        <CardAskProvider>
+            <BuildAskedProvider>
+                <ShellBanners
+                    m={game}
+                    stream="streaming"
+                    lastPlayed={null}
+                    mayChange={over.mayChange ?? true}
+                    pairing={pc}
+                    hold={over.hold ?? false}
+                />
+            </BuildAskedProvider>
+        </CardAskProvider>
+    );
+    const asked = () => document.body.querySelector('.build-question h2')?.textContent;
+
+    it('FIRSTRUN-10: a game being read with no maps is asked, by the shell, in a pop-up', async () => {
+        pcAnswering(false);
+        render(banners());
+        await settle();
+        expect(asked()).toBe('Build the maps for Ocarina of Time?');
+    });
+
+    it('FIRSTRUN-10: it waits while Settings, Chat, a guide or another pop-up has the page, and a page that may not answer gets no pop-up', async () => {
+        pcAnswering(false);
+        render(banners({ hold: true }));
+        await settle();
+        expect(asked()).toBeUndefined();
+        render(banners({ mayChange: false }));
+        await settle();
+        expect(asked()).toBeUndefined();
+    });
+
+    it('FIRSTRUN-10: never two pop-ups at once: the tray’s Connect card is not opened beneath the question', async () => {
+        pcAnswering(true);
+        const r = render(banners());
+        await settle();
+        expect(asked()).toBe('Build the maps for Ocarina of Time?');
+        expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+        expect(r.container.querySelector('.connect-modal')).toBeNull();
     });
 });

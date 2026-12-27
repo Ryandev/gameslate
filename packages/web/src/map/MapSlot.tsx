@@ -11,6 +11,8 @@ import { nextNamingOfModel } from './nextMark.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
 import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
+import { MapQuestionNote } from '../panels/MapQuestionNote.js';
+import { MapsOwnButton } from '../panels/MapsOwnButton.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
     return {
@@ -137,6 +139,7 @@ export function NoMap({
         | 'registryStatus'
         | 'mapsOlderBy'
         | 'shell'
+        | 'live'
     >;
 }) {
     const { gameState, pack, localAssets, loc, nudge } = m;
@@ -146,7 +149,13 @@ export function NoMap({
         job: mapsJob,
         ask,
         refused,
-    } = useMapsBuild(m.gameId, pack?.buildsAssets === true, mayChange);
+        own,
+        said,
+        api,
+    } = useMapsBuild(m.gameId, pack?.buildsAssets === true, mayChange, {
+        reading: gameState !== null,
+        consent: m.live.consent,
+    });
     const [declined, setDeclined] = useState(false);
     return (
         <>
@@ -169,6 +178,10 @@ export function NoMap({
                     {refused}
                 </p>
             )}
+            {/* FIRSTRUN-12: after a Not now the empty Map keeps its own Build maps button */}
+            {own?.kind === 'ask' && !ask && <MapsOwnButton facts={own} api={api} />}
+            {/* FIRSTRUN-13, 15: said in the page, never in a pop-up */}
+            {said && <MapQuestionNote said={said} onOpenPlugin={m.shell.openPlugin} />}
             {/* MAP-82: the player hasn't agreed to the files yet, so the PC builds nothing: ask here */}
             {ask && !declined && (
                 <div className="empty-panels-card">
