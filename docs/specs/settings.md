@@ -1256,7 +1256,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   write function and keep their levels; `consent-forget` stays as it is, since an answer is not a
   switch (SETTINGS-258). They go when no page that calls them can still be open (open question 4).
   A build started by the PC itself needs a status that reads (SETTINGS-277); with no consent desk
-  (a bare test control) nothing asks, so that check does not apply.
+  nothing is built by itself unless a test control says so (SETTINGS-288).
 - SETTINGS-282 Reading now, the exact files and folders, and Never read are untouched by this
   work and stay as `GET /api/plugins` gives them; the prompt's path appears in no payload of the
   new routes.
@@ -1286,7 +1286,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,
   which is the state the old off leaves, and is refused when the player set some games by
   themselves (a mixed state), so a game the player turned off by itself stays off.
-- SETTINGS-288 A daemon that has no consent desk is not allowed to build anything by itself: a
+- **SETTINGS-288** A daemon that has no consent desk is not allowed to build anything by itself: a
   missing desk is a refusal, not a yes (fail closed). A bare test control opts out through an
   explicit test-only option, never by leaving the desk out.
 - SETTINGS-289 Every write path is tested for a store that reads back as not what was asked

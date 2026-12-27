@@ -64,13 +64,13 @@ export function permissionListing(control: PluginControl): PermissionsListing {
     });
 }
 
-/* with no desk nothing asks and nothing is answered, which only a bare test control does: the
- * daemon always has one */
-const mayBuildByItself = (control: PluginControl, gameId: string): boolean =>
-    control.opts.consent === undefined ||
-    permissionListing(control).games.some(
+/* a missing desk is a refusal (fail closed): only a test control that says so builds without one */
+function mayBuildByItself(control: PluginControl, gameId: string): boolean {
+    if (control.opts.consent === undefined) return control.opts.buildsWithoutDesk === true;
+    return permissionListing(control).games.some(
         g => g.gameId === gameId && (g.status === 'allowed' || g.status === 'partly-allowed'),
     );
+}
 
 /** The Permissions page's routes, over the control's one write function (SETTINGS-278). */
 export const permissionRoutesOf = (control: PluginControl): Route[] =>

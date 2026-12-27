@@ -29,7 +29,7 @@ afterEach(() => {
 
 const configDir = () => path.join(home, '.config');
 
-function rig() {
+function rig(withDesk: 'desk' | 'none' | 'none-for-tests' = 'desk') {
     fs.mkdirSync(configDir(), { recursive: true });
     const l = loaded();
     const blocks = new ReadingBlocks(configDir(), () => {});
@@ -60,7 +60,8 @@ function rig() {
         }),
         downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
         blocks,
-        consent,
+        consent: withDesk === 'desk' ? consent : undefined,
+        buildsWithoutDesk: withDesk === 'none-for-tests',
         reading: () => ({ records: [], activeGame: null }),
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',
@@ -290,6 +291,17 @@ describe('the Permissions routes', () => {
         expect(control.currentJob()).toBeNull();
         /* the player's own press goes on to its files question, which is agreed here */
         expect(control.startJob('g', '~/Games/g', 'player')).toBeNull();
+    });
+
+    it('SETTINGS-288: with no desk nothing is built by itself, unless a test control says it may', () => {
+        const production = rig('none').control;
+        expect(production.startJob('g', '~/Games/g', 'launch')).toMatch(
+            /nothing is built by itself/,
+        );
+        expect(production.currentJob()).toBeNull();
+        /* the player's own press still works */
+        expect(production.startJob('g', '~/Games/g', 'player')).toBeNull();
+        expect(rig('none-for-tests').control.startJob('g', '~/Games/g', 'launch')).toBeNull();
     });
 
     it('SETTINGS-277: once it is allowed it builds by itself again, and blocked again it does not', async () => {

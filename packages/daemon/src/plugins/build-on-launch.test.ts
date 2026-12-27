@@ -98,6 +98,7 @@ function rig(
     );
     let refreshes = 0;
     const control = new PluginControl({
+        buildsWithoutDesk: true,
         loaded: world,
         fileGrants:
             opts.agreed === false

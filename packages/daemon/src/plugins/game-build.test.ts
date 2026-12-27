@@ -68,6 +68,7 @@ function rig(
     const buildQuestion = new BuildQuestion(configDir, () => {});
     for (const gameId of opts.declined ?? []) buildQuestion.set({ gameId, pluginId: 'demo' }, true);
     const control = new PluginControl({
+        buildsWithoutDesk: true,
         loaded: world,
         buildQuestion,
         fileGrants:

@@ -96,6 +96,9 @@ export interface PluginControlOptions {
     blocks: ReadingBlocks;
     /** the first-time read prompt (SETTINGS-107..113); absent: no answer route, nothing asked */
     consent?: ConsentDesk;
+    /** TESTS ONLY: a control with no desk may start builds by itself. The daemon always has a desk;
+     * without this a missing one is a refusal, never a yes (SETTINGS-288). */
+    buildsWithoutDesk?: boolean;
     /** the player's Not now to the first-run build question (FIRSTRUN-12) */
     buildQuestion?: BuildQuestion;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
