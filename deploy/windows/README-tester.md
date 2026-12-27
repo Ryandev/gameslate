@@ -49,7 +49,9 @@ Installing
 Letting your phone connect
 --------------------------
 At first GameSlate answers only this laptop, so Windows asks nothing when it starts. To use your
-phone, on this laptop open Settings (the cog), then "Share with another device", and turn on
+phone, on this laptop press "Connect a phone or tablet" on GameSlate's page (or choose it in the
+tray's menu): it lets other devices connect and shows the code to scan. The same switch is in
+Settings, the cog: open Settings (the cog), then "Share with another device", and turn on
 "Let other devices on this network connect". Your phone then reaches GameSlate on port 4310.
 
 When you turn it on, Windows may ask whether it may use the network. It names GameSlate
@@ -90,14 +92,15 @@ Playing
    as it starts: GameSlate has no window of its own. Then your browser opens GameSlate. Starting
    GameSlate again while it runs opens it in your browser. If another program holds GameSlate's
    port, a window says so and waits for a key: close that program, then start GameSlate again.
-2. In the browser, open Settings (the cog), then "Share with another device". Turn on "Let other
+2. In the browser, press "Connect a phone or tablet" and scan the code with your phone's camera.
+   (Or open Settings (the cog), then "Share with another device". Turn on "Let other
    devices on this network connect" if it's off (see above), then choose "Show QR code" and scan
-   it with your phone's camera.
+   it.)
 3. Start RetroArch with the PCSX-ReARMed core (or DuckStation) and your Symphony of the Night
    disc, and play. Your phone follows the game.
 4. Click GameSlate's tray icon to open GameSlate in your browser again. Right-click it for its
    menu: what it's watching ("Watching Castlevania: Symphony of the Night", or "Waiting for a
-   game"), Open GameSlate, Restart GameSlate (if your phone stops following the game), Reset
+   game"), Open GameSlate, Connect a phone or tablet (opens GameSlate with a code to scan), Restart GameSlate (if your phone stops following the game), Reset
    pairing (removes every phone and tablet you added, after asking) and Quit GameSlate, which
    stops it.
 

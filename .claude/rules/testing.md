@@ -294,7 +294,8 @@ that the Map hides where Next is (#635, 2026-12-25).
 
 One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
 picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save
-put together by hand sets the items as well as the totals, or its screens contradict each other, and the
+put together by hand sets the items, the visited areas and the beaten counts as well as the totals, or its
+screens contradict each other or stand empty, and the
 judge is told which save it is. The pictures come from the branch about to be released.
 
 Its findings are fixed or ticketed first, and what the maintainer is asked to check is only what a

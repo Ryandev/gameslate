@@ -35,6 +35,14 @@ export const neverLine = (
 ): string =>
     `Not read: you chose Never for ${shownText(found?.game.title ?? gameId)} with ${shownText(found?.owner.name ?? '')}.`;
 
+/** The PC's journal line for a game asked about with no screen open: both names are manifest text,
+ * written as text (SETTINGS-30, 109). */
+export const noScreenLine = (
+    found: { game: { title: string }; owner: { name: string } } | null,
+    gameId: string,
+): string =>
+    `[consent] no screen is open: nothing is read of ${shownText(found?.game.title ?? gameId)} for ${shownText(found?.owner.name ?? '')} until you answer`;
+
 export function matchedBy(game: Game, buildId: string | null): MatchedBy | null {
     const build = game.builds?.find(b => b.id === buildId);
     if (!build) return null;

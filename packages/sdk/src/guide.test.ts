@@ -664,3 +664,23 @@ describe('a walkthrough step shows (MISSIONS-43)', () => {
         ]);
     });
 });
+
+describe('QUEST-101: an item entry says what drops it in a sentence', () => {
+    it('takes droppedBy, a non-empty sentence', () => {
+        const e = ReferenceEntrySchema.parse({
+            id: 'a',
+            title: 'A',
+            item: 'a',
+            droppedBy: 'Some enemies in the keep',
+        });
+        expect(e.droppedBy).toBe('Some enemies in the keep');
+        for (const droppedBy of ['', 'x'.repeat(201)])
+            expect(ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', droppedBy }).success).toBe(
+                false,
+            );
+        expect(
+            ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', droppedBy: 'x'.repeat(200) })
+                .success,
+        ).toBe(true);
+    });
+});

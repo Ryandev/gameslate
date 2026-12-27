@@ -421,10 +421,13 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   reads no file (FILES-09); the Map, where its maps would be, shows the plugin's file lines
   (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
   "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
-  first offered folder that is not blocked; "Cancel" hides the ask until the Map is opened again.
+  folder the PC names for the game (`GET /api/plugins`, MAP-88's rule: one that holds the game's
+  files, never a partial one) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
   A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
   whether its page may, and an unpaired page is shown no ask. The ask is shown
-  only for a game whose plugin has map building on, and not while a build runs. _(#309: "when
+  only for a game whose plugin has map building on, and not while a build runs. While "Build the
+  maps for <game>?" (FIRSTRUN-10) is being asked of a game being read, the Map keeps this ask quiet; after
+  that question's Not now (FIRSTRUN-12) it is as above. _(#309: "when
   they haven't agreed, the Map asks there and then"; 2026-12-23: the earlier text had the ask shown to every page
   and refused by the PC, which PAIRING-17 forbids.)_
 - **MAP-83** Turning map building off, blocking the game or its folder, or pausing reading for it
@@ -917,6 +920,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   listing every name in full: never a wrapped row. There is no Back button. It draws no player
   marker, no walked trail and no route or waypoint. Showing another place replaces the tab,
   never two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
+- **MAP-489** The tabs of MAP-310 are measured as they are drawn, each at least 44 px wide, so a
+  set a few pixels too wide for the room is the dropdown, never a last tab cut ("Zora Ca") against
+  the buttons beside it: at 390 px, with the tabs "1F", "1F", "B1" and the place, whatever the
+  place's name, the row is either one line whose tab text is whole and stops short of the buttons,
+  or the dropdown. _(#781)_
 - **MAP-311** Picking a tab of the player's own place ends the visit: the tab goes, the Map is the
   player's own place on the floor picked, and Follow as it was before "Show on map" (on if it was
   on, off if it was off). Tapping Follow (the control) ends it too, and turns Follow on, as a tap
@@ -1384,3 +1392,8 @@ Nothing is read from a game or a plugin.
   _(#594, the maintainer on 2026-12-25: the build stayed slow after the game closed)_
 - **MAP-481** A gentle build whose game quits before its worker has started (the downloads are
   still being fetched) starts as an ordinary one: every builder thread, and no rests. _(#594)_
+- **MAP-488** The route bar at the Map's bottom ("Wayfind: ...", its distance and why the way is
+  shut) is never wider than the Map: a long reason goes under the name and wraps there, and the
+  bar's close button is always on the screen. Where one line fits it stays one line. _(#733, a
+  first-time player's look, 2026-12-26: "needs the room cleared of enemies" pushed the close
+  button off a 390 px phone)_

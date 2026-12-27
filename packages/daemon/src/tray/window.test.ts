@@ -105,7 +105,7 @@ const iconEvent = (event: number, x = 0, y = 0) =>
     ] as const;
 
 describe('the menu', () => {
-    it('TRAY-03, TRAY-04: a right-click shows the menu at the click, with the status read then, the status line greyed', () => {
+    it('TRAY-03, TRAY-04, FIRSTRUN-03: a right-click shows the menu at the click, with the status read then, the status line greyed', () => {
         const { api, calls, items } = fakeApi();
         const { tray } = trayOn(api, 'Watching Castlevania: Symphony of the Night');
         expect(tray.handle(...iconEvent(WM_CONTEXTMENU, 1800, -20))).toBe(0n);
@@ -118,6 +118,12 @@ describe('the menu', () => {
             },
             { kind: 'separator' },
             { kind: 'text', id: MENU_IDS.open, label: 'Open GameSlate', enabled: true },
+            {
+                kind: 'text',
+                id: MENU_IDS.connect,
+                label: 'Connect a phone or tablet',
+                enabled: true,
+            },
             { kind: 'text', id: MENU_IDS.restart, label: 'Restart GameSlate', enabled: true },
             {
                 kind: 'text',

@@ -3,16 +3,16 @@
 The website's last page says "1 Install, 2 Scan, 3 Play" (#428). The maintainer: "3 steps sells it
 as really easy, reading our instructions is not. I want scan simplified", and for step 3, "can we
 get the game to present both popups for allow + build? (2 separate popups is fine)". Part of #308,
-beside #707 (what goes wrong). **Spec first, nothing built**: both parts change what a press
+beside #707 (what goes wrong). **Spec first**: both parts change what a press
 covers, so the security lens reads this before any code (`.claude/rules/security-design.md`).
 
 **Not decided here, kept as it is:** the network's default stays off until turned on (the
 maintainer, 2026-12-18, `network-access.md`). This spec is written for a press. Whether other
 devices may connect from the start is the maintainer's, see "Open questions for the lead".
 
-Every criterion below is a promise not yet built, so it is in italics and the trace asks no test
-of it (`README.md`, "A promise not built yet"); building one makes it bold, with its test, in the
-same change.
+The Scan criteria (FIRSTRUN-01 to 09) and the Play criteria (FIRSTRUN-10 to 22) are built, bold,
+each held by a test (the trace asks for it). A promise a criterion keeps back is said in italics
+inside it as not built.
 
 ## What goes out, what changes (`security-design.md`)
 
@@ -65,7 +65,7 @@ the PC's own disk.
 | NETWORK-09 (the switch in Settings → Share) | Stays, under its own name, and turns it off again (FIRSTRUN-06). The button is a second way in, not a replacement. |
 | NETWORK-11, 12 (the PC's browser opens localhost; status lines) | The tray entry and the install open the same localhost page, so NETWORK-11 holds for them. NETWORK-12's lines are unchanged. |
 | NETWORK-13 (the note under the switch) | Said beside the button before the press (FIRSTRUN-01); the note under the switch is unchanged. |
-| PAIRING-16 (who may use which route) | No level changes. `POST /api/network` stays "anyone" for off, the PC for on; the three build routes stay "paired". |
+| PAIRING-16 (who may use which route) | No level changes to the existing routes. `POST /api/network` stays "anyone" for off, the PC for on; the three build routes stay "paired". New rows: `POST /api/connect` and `/api/connect-card` (PC), and `POST /api/build-question` (paired; no GET: the record is in `GET /api/plugins`). |
 | PAIRING-31 (the iPhone steps) | Unchanged; the number of steps is said before the first (FIRSTRUN-09). |
 | PAIRING-59, TRAY-07 (the first load makes the primary; the first start opens the page) | Unchanged: the page the install opens is still the first load. |
 | TRAY-03 (the menu's items and order) | Gains one item (FIRSTRUN-03), after Open GameSlate. |
@@ -84,39 +84,50 @@ test (TRAY-03); the installer's and `install-open`'s expectation of which page o
 once it is true; the Map's "Allow and build" tests (MAP-82) for a plugin that has never been
 allowed; the offline checks that open Settings to turn the network on (`tools/ui-check-*.mjs`
 that use `openSettingsPage(page, 'share')`); and the `settings.md` and `map.md` criteria that say
-"Build maps then Allow" as the only route (MAP-45's wording, the cog's button).
+"Build maps then Allow" as the only route (MAP-45's wording, the cog's button): MAP-82 now says the Map's ask is quiet while the question is asked; MAP-45 and the cog's button are unchanged.
 
 ## The order
 
 The player sees things in this order, and the spec holds it: the install opens the PC's page; the
 PC's page shows **Connect a phone or tablet**; when a game starts, the read question comes first
 (SETTINGS-107: Allow, Not now, Never); the build question comes only after the read question's
-Allow, never over it and never before it (FIRSTRUN-11). On Linux, where the launch option is the
-player's yes to reading, the build question is the only one.
+Allow, never over it and never before it (FIRSTRUN-11). The read question comes on every system: on
+Linux the launch option is the player's yes to it, and the build question then follows alone.
 
 ## Criteria
 
 ### Scan: one button
 
-- _FIRSTRUN-01 (not built: #727, spec first) The PC's own page has a **Connect a phone or tablet**
+- **FIRSTRUN-01** The PC's own page has a **Connect a phone or tablet**
   button where a first-time player sees it: the page the install opens, and the empty Map while no
   other device has ever connected. The press is the yes, so beside the button, before it, the page
   says what it does: "Devices on your network will be able to see your game." and NETWORK-13's
   line about public Wi-Fi ("anyone on that network could open GameSlate: turn this off there"), and
   where to turn it off. One press lets other devices connect (the switch of NETWORK-03) and shows
-  the code (the QR code and link of NETWORK-10), and the card then says: "Devices on your network
-  can now see your game. Turn this off in Settings." with a way to turn it off there and then. The
-  button is offered only once the page's claim (PAIRING-59) has been answered (FIRSTRUN-04)._
-- _FIRSTRUN-02 (not built: #727) The install ends by opening that page on the PC, on Windows
+  the code (the QR code and link of NETWORK-10). The code screen is kept simple (the maintainer:
+  "reading our instructions is not" the way to sell it): "Scan this with your phone's camera", the
+  code, its address, and **Turn off** (and **Close**, over a game) beside the code on a wide
+  screen, one short line about public Wi-Fi and, on Windows, that Windows may ask (choose Allow),
+  and the rest, "Devices on your network can now see your game. Turn this off in Settings." and
+  what the connection means, behind **About this connection**, closed. Over a running game the card
+  is drawn as the scrolling pop-up the share sheet uses, so on a short screen its buttons are
+  reached by scrolling and never lie off it. The button is offered only once the page's claim
+  (PAIRING-59) has been answered (FIRSTRUN-04), and a press within half a second of the window
+  getting focus is ignored (a page of another site cannot get it pressed by a double-click). Once a
+  device has been paired the empty page offers a small button that opens the card instead of the
+  whole card. The page reads the network's state once for everything on it, and again when the PC
+  says in its heartbeat that it changed and when the window gets focus, so the card never says "will
+  be" of a network that is on.
+- **FIRSTRUN-02** The install ends by opening that page on the PC, on Windows
   (the installer's Finish) and on Linux with a desktop (`install-open`, #194), since the website
   says "GameSlate opens on your PC when it's installed". It opens the page and nothing more: no
-  token or secret in the address, and the network stays off (LINUXINSTALL-26)._
-- _FIRSTRUN-03 (not built: #727) The tray menu has **Connect a phone or tablet** (after Open
+  token or secret in the address, and the network stays off (LINUXINSTALL-26).
+- **FIRSTRUN-03** The tray menu has **Connect a phone or tablet** (after Open
   GameSlate, TRAY-03). It opens GameSlate's own page on the PC, which shows the card, so the way in
   is still there after the first day. The tray has no room for the warning, so the page it opens
   says it (FIRSTRUN-01). The same words in the page's button and the tray, and never close to "Add
-  a device" (pairing). Windows only, as the tray is._
-- _FIRSTRUN-04 (not built: #727) Choosing it in the tray is the player's yes, but it never opens
+  a device" (pairing). Windows only, as the tray is.
+- **FIRSTRUN-04** Choosing it in the tray is the player's yes, but it never opens
   the network before there is a main device. With a main device (PAIRING-59), the tray's choice
   (a call inside the daemon, as Factory reset, TRAY-13) turns the network on and opens the page
   with the code. **With no main device**, the tray turns nothing on: it opens the PC's page, which
@@ -126,70 +137,178 @@ player's yes to reading, the build question is the only one.
   fragment, shows the card with its button and changes nothing. There is no address that asks for
   the card: the daemon remembers that the PC just asked for it (the tray's choice, or `gameslate
   connect`) and tells only a page on this computer (`here`), once, for a minute, so the page shows
-  the card; a page on another device is never told. This also covers a network that is already
-  on. Tests: no main device, choose the tray entry, the network is still off; the page at every
+  the card; a page on another device is never told. The ask is spent when the empty page has
+  shown the card, and the minute stops a card that has not been shown yet, so a game started later
+  does not bring the card over it; a card that is up stays (the certificate steps on an iPhone take
+  longer than a minute), and only Close, Done, Escape, a press outside or the game stopping ends it.
+  The empty page is told of the ask too, so with a device already paired the tray's choice shows the
+  whole card there, not the small button. A refusal the PC met when it was asked (the tray has no
+  room to say it) is shown on the page while the network is still off and nothing has been pressed on the card since. This also covers a network that is already on. The daemon refuses to turn the network on
+  while there is no main device, inside the queued change and again just before it listens, so a
+  Factory reset that lands between the press and the listening leaves it off. The refusal carries
+  a code of its own (`no-main-device`); on the PC's own page only, a press refused with that code
+  reads pairing again and claims. Another device's page never gets the right to claim back from a
+  read or a refusal (PAIRING-59, 62). Tests: no main device, choose the tray entry, the network is still off; the page at every
   address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;
   a page on another device is told nothing, and the PC's page is told once and not again after
-  the minute._
-- _FIRSTRUN-05 (not built: #727) On Linux the Linux installer writes no menu entry, so `gameslate
+  the minute. With a game showing, the card comes up over it, with a Close button, only when the
+  PC says it just asked; with no game the empty page holds the card already, so it is never twice.
+- **FIRSTRUN-05** On Linux the Linux installer writes no menu entry, so `gameslate
   connect` is the whole of this: it asks the daemon, over the loopback route with NETWORK-03's
   checks (as `gameslate pairing reset` asks today), for the same act as the tray's choice
   (FIRSTRUN-04, including doing nothing to the network while there is no main device), and opens
   the page. Another program running as the player could send that too; it can already edit the
-  settings file, so it gains nothing._
-- _FIRSTRUN-06 (not built: #727) Only the PC's own page can press the button, as with the switch
+  settings file, so it gains nothing.
+- **FIRSTRUN-06** Only the PC's own page can press the button, as with the switch
   today (NETWORK-03). The switch stays in Settings → Share with another device, under its own
   name ("Let other devices on this network connect"), and turns it off again. On another device
-  the card has no button and says the PC does it._
-- _FIRSTRUN-07 (not built: #727) Where the service keeps the network on (the gaming PC,
+  the card is not drawn.
+- **FIRSTRUN-07** Where the service keeps the network on (the gaming PC,
   NETWORK-08), the button only shows the code: it turns nothing on and says nothing that is
-  false about being able to turn it off (NETWORK-14)._
-- _FIRSTRUN-08 (not built: #727) The code card says when a device has connected: "A device
-  connected." It stays open, with a **Done** button, because scanning only connects (it does not
-  pair, so there is no core-made name yet) and any device on the network can load the page. It
-  names a device only when that device is paired (PAIRING-13's name), never text the device sent._
-- _FIRSTRUN-09 (not built: #727) On an iPhone or iPad the certificate steps still follow the scan
+  false about being able to turn it off (NETWORK-14).
+- **FIRSTRUN-08** The code card says when a device has connected: "A device connected." It is
+  told by the PC's count of open screens that are not on the PC itself (a second tab on the PC is
+  not a device) rising while the code is up: the baseline is the first count told after the code
+  came up and falls with the count, so a device leaving and another joining is seen, and once said
+  the line stays until the card is closed or the network turned off. It stays open, with a **Done** button, because scanning only
+  connects (it does not pair, so there is no core-made name yet) and any device on the network can
+  load the page. It names no device: a name a device sent is never shown, and the paired name
+  (PAIRING-13) is not given to a card that appears before pairing.
+- **FIRSTRUN-09** On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short
-  steps")._
+  steps").
 
 ### Play: two questions, one after the other
 
-- _FIRSTRUN-10 (not built: #727) When a game is being read, its plugin can build maps and none
+- **FIRSTRUN-10** When a game is being read, its plugin can build maps and none
   are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (the lines
   of FILES-06, the same words as the build's own question today), how long ("This can take from a
-  few minutes to about an hour. You can play meanwhile.", or, with an earlier build of that plugin
-  on this PC, that build's own time; never a number from a plugin), and **Build maps** / **Not
-  now**. One press does three things in this order and stops at the first refusal, saying it: it
+  few minutes to about an hour. You can play meanwhile."; never a number from a plugin), and
+  **Build maps** / **Not now**. It is drawn as the scrolling pop-up the share sheet uses (a dialog
+  that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
+  on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
+  where: `GET /api/plugins` carries, per game, the folder a build would use (MAP-88's rule, a folder
+  that holds the game's files, never a partial one), whether the player said Not now, and how the
+  last run of this asset code ended; the page only draws it. Nothing is asked where map building is
+  turned off (that is the player's choice), where the plugin's files are already allowed (the PC
+  builds by itself as the game starts, MAP-80), after a cancelled or failed build (MAP-81, over a
+  restart too), while another pop-up is up (the read question, adding a guide), nor over Settings,
+  Chat or a guide. No answer is taken in the first 600 ms after it appears or changes, and its
+  buttons are new ones for another plugin, game or set of files. One
+  press does three things in this order and stops at the first refusal, saying it: it
   records the plugin's file grants the screen showed (FILES-08), then turns the plugin's
   map-building switch on, then starts the build (`/api/jobs/start`). A refused grant ("This plugin
   changed", FILES-08) leaves the switch off and starts nothing; a refused switch starts nothing;
-  a refused start leaves the grants and the switch as the player just set them and says why.
+  a refused start leaves the grants and the switch as the player just set them and says why. A Not
+  now the PC could not keep says so and can be closed for now.
   It adds no power: these are the calls the cog makes today, each refused as today if its own
   rules refuse (a blocked game, a paused one, a folder blocked: SETTINGS-73, 76, 113). Tests
-  refuse each step in turn._
-- _FIRSTRUN-11 (not built: #727) It comes after the read question's Allow (SETTINGS-107), never on
+  refuse each step in turn. _Not built: an earlier build of that plugin on this PC giving its
+  own time; the time words are the fixed ones only, since the PC keeps no build time to tell
+  (it would need a new field)._
+- **FIRSTRUN-11** It comes after the read question's Allow (SETTINGS-107), never on
   top of it and never before it: while the read question is unanswered, or answered Not now or
-  Never, the build question is not shown. On Linux, where the launch option is the yes to
-  reading, it is the only question._
-- _FIRSTRUN-12 (not built: #727) "Not now" is remembered for that game (its id and the
-  plugin's id, in the PC's settings, nothing else): the empty Map keeps its own Build maps button
-  (MAP-45, the cog) and the question is not asked again by itself, after a restart too. Pressing
-  Build maps there asks the build's own question as today, and forgetting is by that press or
-  Settings._
-- _FIRSTRUN-13 (not built: #727) Only a screen that may change plugins sees the buttons (the PC's
+  Never, or before the game's state has arrived, the build question is not shown. Where the launch
+  option is the yes to reading, nothing precedes it.
+- **FIRSTRUN-12** "Not now" is remembered for that game (its id and the
+  plugin's id, in the PC's settings, `build-question.json`, nothing else, atomically written and
+  capped; an answer for a game no loaded plugin offers is refused): the question is not asked again
+  by itself, after a restart too, and the PC does not build that game by itself on launch either (a
+  yes to another game of the plugin does not undo it). The empty Map then
+  shows the build's own ask as today (MAP-82's "Allow and build", or a Build maps button where
+  that has nothing to ask), and Settings → Plugins, under the game, says "You chose Not now" with
+  **Ask again**. Pressing Build maps on the Map forgets the Not now once the build started (a refusal
+  keeps it); so does Allow and build on the Map, and Ask again. A cancelled or failed build leaves the
+  Map its own words and button, and the question is not asked again by itself. A damaged
+  record is read as no one said Not now (the question asks; a build still needs a press).
+- **FIRSTRUN-13** Only a screen that may change plugins sees the buttons (the PC's
   page, a paired device, the primary: PAIRING-16, 17). Any other screen sees the same question
-  without buttons and "Answer on the PC or a paired device." The refusal is the PC's: the three
-  routes the press uses are the ones PAIRING-16 marks "paired"._
-- _FIRSTRUN-14 (not built: #727) Never for a rebuild: maps that are only out of date keep today's
+  as one line on the Map ("Answer on the PC or a paired device."), never a pop-up it cannot close.
+  The refusal is the PC's: the three routes the press uses are the ones PAIRING-16 marks "paired";
+  the record of Not now is read by every screen in `GET /api/plugins` (one place) and written by a
+  paired device or the PC (`POST /api/build-question`).
+- **FIRSTRUN-14** Never for a rebuild: maps that are only out of date keep today's
   line (MAP-80: only "none built" starts by itself, and an older build is never replaced without
   the player's own Rebuild). The question itself starts nothing without a press. What the yes
-  leaves behind is said plainly: the grants stay for those files of that plugin and the switch
-  stays on, so by MAP-80 the PC may later start a build by itself when a game has no maps (they
-  were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building
-  off._
-- _FIRSTRUN-15 (not built: #727) If the game's files are not found, the question says so, in the
-  core's words and naming nothing the plugin wrote (#707), instead of offering a build that would
-  find nothing; its "Not now" and the Map's button behave as in FIRSTRUN-12._
+  leaves behind is said plainly, in the question: the files stay allowed and map building stays
+  on, so by MAP-80 the PC may later start a build by itself for any of the plugin's games that has
+  no maps (they were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building off.
+- **FIRSTRUN-15** If the game's files are not found, the empty Map says so, in the core's words
+  and naming nothing the plugin wrote (#707), instead of a build that would find nothing, with a way
+  to the plugin's card in Settings (FILES-32). It is a line on the page, never a pop-up that blocks
+  the way to what it points at, and nothing is remembered for it. Folders that exist but are
+  blocked, empty, or waiting for their own yes (GAMEDIR-07; the PC says "not found" by what a paired
+  screen would be offered), and an unreadable list of folders (FILES-19), are not "not found":
+  nothing is said for them.
+
+### The two pop-ups, one after the other
+
+- **FIRSTRUN-16** The read question (SETTINGS-107) of a game's first run is a pop-up, in place
+  of the banner's link into Settings: on whatever page is open, for a screen that may change
+  settings, over the whole app with the rest held inert and the focus in it (the build question's
+  dialog, FIRSTRUN-10). It says the question's own words (SETTINGS-116) under the pop-up's
+  heading, "Read <game>?", set as the build question's heading is, then the program, file and build lines of SETTINGS-110) and has **Allow**, **Not now** and
+  **Never**, each a finger's size (44 px) and reached by scrolling on a short screen; Allow is the
+  main button. An answer is the same call as in Settings (SETTINGS-107's first answer wins, and
+  the pop-up closes on every other screen). No answer is taken in the first 600 ms after it
+  appears or after anything it shows changes (SETTINGS-176). What an answer names is what was
+  shown: the PC gives each question a random id, and a new one when what it asks changes (the
+  plugin, its version, the program, the file, the build, a warning), so an id from before a restart
+  or from another game names nothing ("that question was already answered"). A screen whose link
+  dropped forgets the question: the PC does not say that one was answered meanwhile, so a question
+  answered on the PC is not drawn again when the link returns. A refused answer says why in the pop-up and the question stays,
+  with a **Close** that puts it away until what it shows changes: the banner's line and link are
+  then the way on (FIRSTRUN-18).
+- **FIRSTRUN-17** Never two at once, and the order is fixed: read, then build, then the spoiler
+  question (SPOILERS-03), none between the other two. With a first-time read question and the build
+  question both due, only the read question is up; the build question follows its Allow
+  (FIRSTRUN-11), alone; the spoiler question comes after both, once the PC has said there is no
+  build question or it is answered. The game's own pages still wait for the spoiler answer
+  (SPOILERS-03), so nothing of the game is drawn behind any of the three. The two pop-ups wait for
+  adding a guide and for Settings, Chat or a guide as the page (Settings has the question first on
+  Plugins, in view, SETTINGS-174), never for the spoiler question. The build question names only
+  the game's title, the plugin's file lines and fixed words: nothing the spoiler level would keep
+  back. The tray's Connect card and the offer to move to the .local name wait while any of them is
+  up (SHELL-22).
+- **FIRSTRUN-18** The banner's line and link ("Not read: <game> waits for your answer ...",
+  SETTINGS-115) are for where the pop-up is not drawn: a screen that may not change settings, which
+  sees the same question as that line and its link to the question without buttons (SETTINGS-107),
+  and a page the pop-up waits on (FIRSTRUN-17). Where the pop-up is up the line is not also drawn
+  for that question. An update's question (a plugin that wants more, SETTINGS-112), a paused
+  game and a blocked one are not first-time questions: they keep the banner and the toast.
+- **FIRSTRUN-19** A screen that may not answer gets one line on the Map for the build question
+  (FIRSTRUN-13) and the read question's banner line (FIRSTRUN-18): never a pop-up it cannot close.
+- **FIRSTRUN-20** The spoiler question (SPOILERS-03) waits on the same pages as the other two:
+  while Settings, Chat or a guide is the page, or a guide is being added, it is not drawn, so the
+  order (FIRSTRUN-17) is the same wherever the player is when the game starts. Back on the game's
+  page the read question (if due), then the build question, then it come in turn. Chat is drawn
+  while it waits, as Settings and a guide are: a page with something on it, never a tab bar over
+  nothing (the game's other pages stay empty until it is answered, SPOILERS-03). A question put
+  away with Close (FIRSTRUN-12) is not up, for the shell as for the player: the spoiler question
+  is then asked.
+- **FIRSTRUN-21** It is decided in one render, not corrected after the paint: the spoiler question
+  is not drawn, not for a frame, while the PC has not yet said who this page is (the screen's own
+  rights, PAIRING-17) nor, for a page that may answer, whether it asks to build (FIRSTRUN-10): a
+  page that may answer is told "said" in the same commit that draws the build question, so no render
+  has the build question said and not asked. "Said" is an answer received for this game after it
+  was wanted: a failed request is not an answer, nor is the list kept from the game before. The wait is bounded: after 4 seconds of not being told
+  (a PC that never answers) the spoiler question is asked all the same, since the game's pages
+  stay held until it is answered (SPOILERS-03) and a blank page is never the outcome. The 4
+  seconds count only while the Map is in front (Settings, Chat, a guide or the add-a-guide pop-up
+  do not use them up). A later build
+  question puts it away again, never beside it.
+- **FIRSTRUN-22** After the read question's Allow, until the first data of the game arrives, or
+  30 seconds, the page says "Waiting for <game>…" (the game's name as text; two games "A and B",
+  more "A, B and 2 more") in place of "No game streaming" and the next steps, which would tell a
+  player who just pressed Allow to start the game they started. After 30 seconds with no data (a
+  plugin that fails, a build it can't read) the page says what it did before: no game streams, and
+  what to start; and while a game the PC can't read is running, or its reading has stopped, that
+  line says so, not this one. The PC says it: the first-time state names, as `reading`, each game it has allowed and is
+  reading (nothing for Not now or Never, and nothing while it still asks); the line goes when the
+  game streams, and with the link (a dropped link forgets it, FIRSTRUN-16). So that a screen can
+  draw it, the PC sends every paired screen the first-time state while such a game is read, and
+  once more when it stops: one message when the game is allowed, none while nothing changes, one
+  at each refresh of the PC's files.
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 

@@ -24,6 +24,9 @@ What differs per OS about the network, behind the `Os` interface so the daemon n
   the PC's (`primaryLanIp`), the same as before (WINDOWS-10, WINDOWS-13).
 - **OSNET-02** What the switch reports of the PC (`pcOs`) comes from the OS: `windows` on
   Windows, `other` on Linux. The daemon names no OS to decide it.
+- **OSNET-06** Whether a game is found running or launched through GameSlate (`findsRunningGames`)
+  comes from the OS: found running on Windows, launched through GameSlate on Linux. The words of a
+  program's permission follow it (SETTINGS-173); the daemon names no OS to decide it.
 - **OSNET-03** Where RetroArch's command port is bound (`udpPortExposure`) is read the OS's own
   way: Linux from the kernel's UDP tables, Windows from `netstat` run by its full path for IPv4
   and IPv6; every interface is `network`, loopback only `loopback`, none `unbound`.

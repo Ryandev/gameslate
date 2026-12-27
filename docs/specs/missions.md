@@ -41,14 +41,20 @@
   unknown place showed the game's name three times)_
 - **MISSIONS-14** A walkthrough chapter whose every step is done shows a green tick in place of its
   count, and its name as written, never struck through: struck through read as dropped, not
-  achieved. A step the game doesn't record is counted aside, as a section's missions are
-  (MISSIONS-17): the count is "2/2" with "1" and the unknown mark (ITEMS-30) under it, never "2/3" (one to do
-  that isn't known to be) nor a bare full count, which only ever appears as the tick. A chapter
-  with a step not tracked is not shown as done while the next step is in it or before it
-  (MISSIONS-38): no tick, not hidden by "Hide finished chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
-  the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep "2/2", the
-  "not tracked" under the count, not beside it, and "4/4 · 2 not tracked" must not read as
-  finished)_
+  achieved. The count is one number over all of the chapter's cards, "0/4" at the start and "4/4"
+  once the last is done: a step the game doesn't record (no `done`) counts as done once a later
+  step of its chapter is done, as Next takes it to be passed (MISSIONS-37), and is to do before
+  that, the last step of a chapter with nothing after it included. A step whose flag exists but
+  can't be read just now stays as it is, counted aside under the count with the unknown mark
+  (ITEMS-30, MISSIONS-17): no count is drawn on a guess, and a bare full count only ever appears as
+  the tick. No mark is drawn for a step the game doesn't record. A chapter the game records no step
+  of has no count, Next in it or not: "0/1" would read as progress. A chapter with a step unread is
+  not shown as done while the next step is in it or before it (MISSIONS-38): no tick, not hidden by
+  "Hide finished chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full
+  count beside the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep
+  "2/2", the "not tracked" under the count, not beside it, and "4/4 · 2 not tracked" must not read
+  as finished; #765, 2026-12-27: the count didn't match the cards, and "(?)" meant "not tracked"
+  where "?" on a card means "not seen yet")_
 - **MISSIONS-15** Missions' options offer "Hide finished chapters" (off at first): finished
   chapters leave the list, a chapter ahead finished out of order too, the current chapter stays
   with its finished steps. A game without a
@@ -60,7 +66,8 @@
   2026-12-10)_
 - **MISSIONS-17** A section's count is over the missions whose state is read: "1/2" with "1" and
   the unknown mark (ITEMS-30) under it, as a chapter's (MISSIONS-14), or the unknown mark alone
-  when none is, never "0/7" for missions that aren't read. Found 2026-12-11 by a UI review of the N64 Missions pages;
+  when none is, never "0/7" for missions that aren't read. A
+  chapter alone counts one step that isn't read, the next one (MISSIONS-14). Found 2026-12-11 by a UI review of the N64 Missions pages;
   _(the maintainer, 2026-12-12: "not tracked" under the count, like chapters, not beside it)_
 - **MISSIONS-18** A mission's detail line runs the whole width of its row, under the title and
   the status, not squeezed beside them. Found 2026-12-11 by a UI review: F-Zero X's cups wrapped
@@ -209,9 +216,9 @@
   card says nothing. _(#568 item 2)_
 - **MISSIONS-38** A walkthrough chapter shows finished (the tick, MISSIONS-14) when every step the
   game records in it is done and the next step is in a later chapter, or there is none; its steps
-  the game doesn't record stay listed as they are, with their unknown mark. So "Dodongo's Cavern
-  2/2, 1 ?" gets its tick once the player is past it. While the next step is in that chapter, or
-  in an earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
+  the game doesn't record stay listed as they are, with their unknown mark. So Dodongo's Cavern
+  gets its tick once the player is past it. While the next step is in that chapter, or in an
+  earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
   _(#568 item 4; the lead, 2026-12-25)_
 - **MISSIONS-39** A walkthrough chapter the player has finished (MISSIONS-38's rule, so its tick
   shows) is never listed under "Still ahead", wherever it sits in the story: one done out of order,
@@ -246,7 +253,8 @@
   right, who or what the step is about (MISSIONS-44); with nobody to show, a gold ring marks the
   spot; a step with no pin but a known place gets that place's whole map, no ring. A dark fade
   under the words keeps them readable. On a phone the picture is on top and
-  the words under it. _(the maintainer, 2026-12-26, #731: Missions is "a bit of a slab of text";
+  the words under it. However long the directions, "Next" keeps the space above it that the last
+  line has below: the card grows. _(the maintainer, 2026-12-26, #731: Missions is "a bit of a slab of text";
   sketched and approved: "looks good, I'm happy with that")_
 - **MISSIONS-43** A walkthrough step may carry `shows`: one or two of `{ actor: '<actor id>' }`,
   `{ item: '<item id>' }` or `{ icon: '<icon id>' }`, the pictures the pack already has (an
@@ -278,8 +286,10 @@
   cards and the trail: its tick says it. _(#731; changes MISSIONS-05)_
 - **MISSIONS-48** A finished chapter's closed row has one small picture, a rounded rectangle as
   on the cards, before its name,
-  its last step's. An open chapter, one not finished and one whose last step has no picture draw
-  none. _(#731)_
+  that of the last of its steps that shows who or what it is about (MISSIONS-43); with none that
+  does, its last step's place. A tally at a chapter's end shows nobody and hid the boss before it.
+  An open chapter, one not finished and one with neither picture draw none. _(#731; #733, a
+  first-time player's look, 2026-12-26)_
 - **MISSIONS-49** The line under the page's title (the place's name and "Day 1" or "Child") is
   gone from Missions. _(#731: the maintainer asked why it was there)_
 - **MISSIONS-50** With no map built for a step's place, or no picture to show, the step is drawn
@@ -293,3 +303,34 @@
   the entry's title, only for an entry with a time; an entry with no time, no `shows` or no built
   picture is drawn as before. What an entry may show before the player has met it is the pack's to
   leave out, as its names are (MISSIONS-32). _(#731; the lead, 2026-12-26)_
+- **MISSIONS-53** Tapping the next step in its chapter (its card, its stop on the trail, its row
+  in a list) opens nothing: the big Next card already has its directions and its Show on map, so
+  that card comes into view (by its top when it is taller than the page), outlined in the theme's colour as the step's own card is, and the
+  focus moves to it, by a tap or by the keys. So a step before Hint can't be read past Hint
+  either. A step whose text was open as it became Next closes, and stays closed once it is done.
+  _(#733, a first-time player's look, 2026-12-26)_
+- **MISSIONS-54** What a trail stop opens (the directions, "Needs", "On the map in ...") is
+  written in the page's ink where the trail is on pale paper, a shade stronger than a title's so it
+  is at 4.5:1 or better on every part of it (THEME-02), and starts under the step's name, clear of the trail's line. _(#733, a first-time player's
+  look, 2026-12-26: near-white on pale blue, the line through the words)_
+- **MISSIONS-55** A mission may say where its next part is, `pins`: a list tried in order, each a
+  pin and its place, and optionally the condition it is for (`when`). While the mission is still to
+  do its row has the guide's "Show on map" button for the first whose `when` holds, so a trade quest points at whoever wants the thing held now. The button does
+  what a walkthrough step's does: the place's map, floor and pin, or the grey "On the map in
+  <place>" (ITEMS-50, ITEMS-75, ITEMS-76). An entry with no `when` ends the
+  list and stands for "none of those": it shows only when every `when` before it reads unmet. One
+  that reads unknown is passed over, so a later one that is met still shows, but not the last (a
+  wrong place is worse than none). No button when nothing is left, when the mission is done, failed or its
+  state isn't read, and on a row the level draws as "?". A mission without `pins` is drawn as
+  before. _(the maintainer's Zelda side quests, 2026-12-26: story steps could be shown, side quests
+  couldn't)_
+- **MISSIONS-56** A pack's timeline entry (the Bombers' Notebook) may carry the same `pins`, with
+  the same button, unless it is done or missed. Its text and lists are bounded as a view's are.
+  _(as MISSIONS-55)_
+- **MISSIONS-57** The pack check refuses a `pins` list with an entry after one with no `when`, a
+  timeline entry's too as it is read, and a `when` naming something the pack doesn't declare. Maps can be built on the player's PC, so
+  a pack's own test checks the pins themselves: `rowPinProblems` names each whose place or pin the
+  maps it is given lack, and `catalogueRowPins` lists a catalogue's. _(as MISSIONS-55)_
+- **MISSIONS-58** The button stands on a line of its own under everything the row says, at the
+  title's left edge, the size of the guide's, with a touch area of 44 px, on a phone and an iPad;
+  the keys reach it and press it, and nothing leaves the row. _(as MISSIONS-55)_

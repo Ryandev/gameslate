@@ -121,6 +121,9 @@ export interface OsNetwork {
     /** what the PC tells the page it is (the sdk's `NetworkAccessResponse.pcOs`, which the page
      * shows its Windows note by) */
     pcOs: 'windows' | 'other';
+    /** whether a game here is found running, not launched through GameSlate (Windows): the words
+     * of a program's permission and of the no-game page follow it (SETTINGS-173, OSNET-06) */
+    findsRunningGames: boolean;
     /** where UDP `port` is bound on this machine now: Linux reads the kernel's tables, Windows
      * asks its own netstat by full path; rejects when it can't be read */
     udpPortExposure(port: number): Promise<PortExposure>;

@@ -30,6 +30,8 @@ describe('which scripts run themselves (DEMO-59)', () => {
         ['main().then(() => undefined);', true],
         ['main().finally(() => undefined);', true],
         ['main().then(a).catch(b);', true],
+        ['process.exit(failures.length === 0 ? 0 : 1);', true],
+        ['    process.exit(1);', false],
         ['main().other();', false],
         ['  await main();', false],
         ['// await main();', false],

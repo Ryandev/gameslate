@@ -1,3 +1,4 @@
+import type { ConnectOutcome } from '../pairing/connect-phone.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import { osFor } from '@gameslate/sources';
@@ -46,7 +47,11 @@ function actualDesktop(): Sources.OsDesktop {
 
 describe('startWindowsTray', () => {
     const hooks = {
-        daemon: { activeGame: () => null, pairing: { resetByPc: vi.fn(), shareLink: () => null } },
+        daemon: {
+            activeGame: () => null,
+            connect: { fromPc: vi.fn() },
+            pairing: { resetByPc: vi.fn(), shareLink: () => null },
+        },
         titleOf: (id: string) => id,
         shutdown: () => Promise.resolve(),
         log: () => undefined,
@@ -104,12 +109,16 @@ describe('trayCommands', () => {
         opens: boolean | 'throws' = true,
     ) {
         const resetByPc = vi.fn();
+        const fromPc = vi.fn((): Promise<ConnectOutcome> =>
+            Promise.resolve({ network: 'on', problem: null }),
+        );
         const shutdown = vi.fn(() => Promise.resolve());
         const lines: string[] = [];
         const { open, opening } = theirComputer(over, opens);
         const commands = trayCommands(4310, {
             daemon: {
                 activeGame: () => over.game ?? null,
+                connect: { fromPc },
                 pairing: { resetByPc, shareLink: () => over.share ?? null },
             },
             titleOf: id => id,
@@ -117,9 +126,31 @@ describe('trayCommands', () => {
             log: l => lines.push(l),
             opening,
         });
-        return { commands, reset: resetByPc, shutdown, lines, open };
+        return { commands, reset: resetByPc, shutdown, lines, open, fromPc };
     }
     const settled = () => new Promise(resolve => setImmediate(resolve));
+
+    it("FIRSTRUN-03, 04: Connect a phone or tablet asks the daemon's own act, then opens the PC's page, and nothing else", async () => {
+        const w = wired();
+        expect(w.commands.run('connect')).toBe('done');
+        await settled();
+        expect(w.fromPc).toHaveBeenCalledOnce();
+        expect(w.open).toHaveBeenCalledExactlyOnceWith(
+            'C:\\WINDOWS\\explorer.exe',
+            'http://localhost:4310/',
+        );
+        expect(w.reset).not.toHaveBeenCalled();
+        expect(w.shutdown).not.toHaveBeenCalled();
+    });
+
+    it('FIRSTRUN-04: a refused switch is said in the log, and the page still opens', async () => {
+        const w = wired();
+        w.fromPc.mockResolvedValueOnce({ network: 'left-off', problem: 'it would not listen' });
+        w.commands.run('connect');
+        await settled();
+        expect(w.lines).toContain('[tray] it would not listen');
+        expect(w.open).toHaveBeenCalledOnce();
+    });
 
     it("TRAY-13: Factory reset resets the daemon's own pairing, and nothing else", async () => {
         const w = wired();

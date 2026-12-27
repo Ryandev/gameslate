@@ -46,6 +46,7 @@ function open(
         setUnsupportedVersion: vi.fn(),
         setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
+        setPcFacts: vi.fn(),
         adoptSession: vi.fn(),
         setPackViews: vi.fn(),
         mergeEvents: vi.fn(),
@@ -103,6 +104,8 @@ describe('openLiveSocket rejected messages', () => {
             prompts: [],
             paused: [],
             blockedAllowed: [],
+            waiting: [],
+            reading: [],
         };
         for (let i = 0; i < 5; i++) FakeSocket.last.receive(state);
         expect(onConsent).toHaveBeenCalledTimes(5);
@@ -169,6 +172,7 @@ function openOn(transport: () => QuietTransport) {
         setUnsupportedVersion: vi.fn(),
         setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
+        setPcFacts: vi.fn(),
         adoptSession: vi.fn(),
         setPackViews: vi.fn(),
         mergeEvents: vi.fn(),

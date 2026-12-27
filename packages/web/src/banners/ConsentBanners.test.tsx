@@ -1,10 +1,50 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
-import { consentState, pausedEntry } from '../testing/consent.js';
-import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
+import { consentState, pausedEntry, prompt } from '../testing/consent.js';
+import {
+    ConsentBanners,
+    ConsentToast,
+    consentHoldsGame,
+    consentReadingGame,
+    consentSpeaksOf,
+} from './ConsentBanners.js';
 
 afterEach(() => vi.useRealTimers());
+
+describe('FIRSTRUN-22: the names of the games waited for', () => {
+    const named = (...names: string[]) =>
+        consentState({
+            reading: names.map((name, i) => ({
+                game: { id: `g${i}`, name },
+                plugin: { id: 'p', name: 'P' },
+            })),
+        });
+    it('FIRSTRUN-22: one game, two games, and more, in plain words', () => {
+        expect(consentReadingGame(null)).toBeNull();
+        expect(consentReadingGame(named())).toBeNull();
+        expect(consentReadingGame(named('A'))).toBe('A');
+        expect(consentReadingGame(named('A', 'B'))).toBe('A and B');
+        expect(consentReadingGame(named('A', 'B', 'C', 'D'))).toBe('A, B and 2 more');
+    });
+});
+
+describe('SHELL-61: what holds the no-game words back', () => {
+    it('a first-time question and a waiting line hold them; a plugin update’s question and nothing do not', () => {
+        const waiting = {
+            game: { id: 'mm', name: "Majora's Mask" },
+            plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        };
+        expect(consentHoldsGame(null)).toBe(false);
+        expect(consentHoldsGame(consentState())).toBe(false);
+        expect(consentHoldsGame(consentState({ prompts: [prompt()] }))).toBe(true);
+        expect(consentHoldsGame(consentState({ waiting: [waiting] }))).toBe(true);
+        /* an update's question can wait with no game running: the body would be empty */
+        expect(consentHoldsGame(consentState({ prompts: [prompt({ kind: 'update' })] }))).toBe(
+            false,
+        );
+    });
+});
 
 describe('the pause in the notification area and under the bar', () => {
     it('SETTINGS-114: a pause shows the toast with its link, once, and it goes by itself', () => {
@@ -65,6 +105,36 @@ describe('the pause in the notification area and under the bar', () => {
         expect(open).toHaveBeenCalledWith('soh');
         b.rerender(<ConsentBanners consent={consentState()} onOpenPlugin={open} />);
         expect(b.text()).toBe('');
+    });
+
+    it('SETTINGS-175: after Not now one line says the game is running and waits to be allowed, its name as text', () => {
+        const state = consentState({
+            waiting: [
+                {
+                    game: { id: 'mm', name: "Majora's Mask" },
+                    plugin: { id: 'soh', name: 'Ship of Harkinian' },
+                },
+            ],
+        });
+        const b = render(<ConsentBanners consent={state} onOpenPlugin={vi.fn()} />);
+        expect(b.container.querySelectorAll('.consent-banner')).toHaveLength(1);
+        /* nothing to open: the question is answered again when the game next starts */
+        expect(b.container.querySelector('button')).toBeNull();
+        expect(b.container.querySelector('.consent-banner')?.textContent).toContain(
+            "Majora's Mask is running, but not read. Start it again to be asked.",
+        );
+        const odd = render(
+            <ConsentBanners
+                consent={consentState({
+                    waiting: [
+                        { game: { id: 'x', name: '<b>Odd</b>' }, plugin: { id: 'p', name: 'P' } },
+                    ],
+                })}
+                onOpenPlugin={vi.fn()}
+            />,
+        );
+        expect(odd.container.querySelector('b')).toBeNull();
+        expect(odd.text()).toContain('<b>Odd</b> is running, but not read.');
     });
 
     it('SETTINGS-117: a blocked game whose plugin is allowed says both', () => {

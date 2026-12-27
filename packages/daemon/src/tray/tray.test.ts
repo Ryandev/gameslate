@@ -44,6 +44,7 @@ function trayWith(over: Partial<TrayOptions> = {}) {
         status: () => status,
         commands: new TrayCommands({
             openPage: () => ran.push('open'),
+            connect: () => ran.push('connect'),
             factoryReset: () => ran.push('factory-reset'),
             restart: () => ran.push('restart'),
             quit: () => ran.push('quit'),
@@ -133,6 +134,7 @@ describe('startTray', () => {
         const failing = () =>
             new TrayCommands({
                 openPage: () => {},
+                connect: () => {},
                 factoryReset: () => {
                     throw new Error('EACCES: pairing.json');
                 },
@@ -265,6 +267,7 @@ parentPort.postMessage({ type: 'log', line: \`\${isMainThread ? 'main' : 'worker
                 status: () => 'Waiting for a game',
                 commands: new TrayCommands({
                     openPage: () => {},
+                    connect: () => {},
                     factoryReset: () => {},
                     restart: () => {},
                     quit: () => {},
