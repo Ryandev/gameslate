@@ -17,3 +17,8 @@ export function judgePinch(
     expect: (ok: boolean, message: string) => void,
 ): void;
 export function checkMapPinch(where: Record<string, unknown>): Promise<void>;
+export function pinchReached(
+    rest: GroundSample | null | undefined,
+    frames: GroundSample[],
+): boolean;
+export function mapPinchUnreached(onlyGames?: string, reached?: Set<string>): string[];

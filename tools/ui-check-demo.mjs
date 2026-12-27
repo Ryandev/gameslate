@@ -49,6 +49,7 @@ import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
+import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
@@ -426,6 +427,7 @@ try {
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
+failures.push(...mapPinchUnreached(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);

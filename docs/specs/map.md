@@ -1611,6 +1611,17 @@ in a square gold background?"
   leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.
 - **MAP-521** A way in or out that names an objective follows that objective as the objective's other pins do: it is drawn only while the objective is in this difficulty, or, while the difficulty is not known, unless its own "hidden when" holds (MAP-47). A way in or out that names no objective is always drawn, and the "ways in and out" switch still hides both.
 
+- **MAP-570** The WebKit and Chromium pinch check (`tools/ui-check-map-pinch.mjs`, MAP-564 to
+  MAP-569) fails in a full demo run when, in either engine, no game's Map had a picture of the
+  ground that the pinch zoomed: a floor drawn as an outline or from its mesh has none, and the
+  check would pass on nothing. A run over some games only is excused. Where the first floor has
+  no picture it looks at the last floor. _(#841 follow-up, the lead, 2026-12-27)_
+- **MAP-571** The demo's Woodfall Temple (Majora's Mask, made-up floors) has a Render picture on its
+  last floor: a 64 x 64 PNG of a made-up pattern written by `tools/make-demo-render.mjs`, checked in
+  with the demo's other made-up maps, listed in its `assets-manifest.json` with `imageExt` png, and
+  derived from no game (`.claude/rules/data-licensing.md`), so the run has a floor with a picture
+  to pinch. _(#841 follow-up)_
+
 ## A floor painted from an angle (#829)
 
 - **MAP-544** A floor may carry `camera`, twelve numbers (a 3x4 matrix, row by row): a world point

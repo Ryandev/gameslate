@@ -6,7 +6,10 @@
  * no baseline) and its ground read: the biggest share of one flat colour, and whether the
  * stand-in is on the viewport. It fails when the stage turns flat while the picture was not, when
  * the stand-in is missing during the pinch, or when it is still there a while after it. A game
- * whose Map draws no picture of the ground (Outline, mesh) has no stand-in to measure and passes.
+ * whose Map draws no picture of the ground (Outline, mesh) has no stand-in to measure and passes;
+ * but a full run in which no game did, in an engine, fails (`mapPinchUnreached`, MAP-570), or the
+ * check would pass on nothing. The demo's Woodfall Temple has a generated picture on its last
+ * floor for it to find (MAP-571).
  * The judging is pure: tests/ui-check-map-pinch.test.ts runs it on made-up samples.
  */
 import { openPanel } from './ui-check-nav.mjs';
@@ -19,6 +22,39 @@ export const SIZES = [
 export const FLAT_SHARE = 0.98;
 const PINCH_STEPS = 12;
 const SETTLE_MS = 3000;
+
+/** The engines in which a game's Map had a picture of the ground and the pinch zoomed it. */
+const reachedEngines = new Set();
+
+/** Whether a pinch measured anything: a picture was there, and the frames zoomed it. */
+export const pinchReached = (rest, frames) =>
+    Boolean(rest?.picture) && frames.some(f => f.zoom > rest.zoom * 1.05);
+
+/** The run's failures when, in a full run (a run over some games is excused), an engine pinched no
+ * picture of the ground in any game (MAP-570). */
+export function mapPinchUnreached(onlyGames, reached = reachedEngines) {
+    if (onlyGames) return [];
+    return ['chrome', 'webkit']
+        .filter(engine => !reached.has(engine))
+        .map(
+            engine =>
+                `ui-check-map-pinch pinched no picture of the ground in any demo game, ${engine} (MAP-570)`,
+        );
+}
+
+/** In the page: the last floor's button or dropdown entry, where the demo's picture is (MAP-571). */
+async function showLastFloor(page) {
+    const select = page.locator('.map-floors select.fl-select');
+    if (await select.count()) {
+        const values = await select.locator('option').evaluateAll(o => o.map(e => e.value));
+        if (values.length > 1) await select.selectOption(values[values.length - 1]);
+    } else {
+        const buttons = page.locator('.map-floors button.fl-btn');
+        const n = await buttons.count();
+        if (n > 1) await buttons.nth(n - 1).click();
+    }
+    await page.waitForTimeout(800);
+}
 
 /** The verdicts of one pinch's samples, `at` naming where. `rest` is the stage before the pinch,
  * `frames` after each step, `after` the sample a while after the fingers left. */
@@ -178,7 +214,11 @@ export async function checkMapPinch({ browser, engine, game, url, ready, expect 
             await page.goto(url);
             await ready(page);
             await openPanel(page, 'Map').catch(() => undefined);
-            const rest = await sample(page);
+            let rest = await sample(page);
+            if (rest && !rest.picture) {
+                await showLastFloor(page);
+                rest = await sample(page);
+            }
             if (!rest?.picture) continue;
             await pinchStep(page, 'touchstart', 20);
             const frames = [];
@@ -189,6 +229,7 @@ export async function checkMapPinch({ browser, engine, game, url, ready, expect 
             await pinchStep(page, 'touchend', 0);
             await page.waitForTimeout(SETTLE_MS);
             const after = await sample(page);
+            if (pinchReached(rest, frames.filter(Boolean))) reachedEngines.add(engine);
             const at = `[${game}] the Map's ground in a pinch, ${engine}, ${size}`;
             judgePinch(
                 at,

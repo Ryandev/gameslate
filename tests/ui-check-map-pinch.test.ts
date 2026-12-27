@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FLAT_SHARE, SIZES, judgePinch, type GroundSample } from '../tools/ui-check-map-pinch.mjs';
+import {
+    FLAT_SHARE,
+    SIZES,
+    judgePinch,
+    mapPinchUnreached,
+    pinchReached,
+    type GroundSample,
+} from '../tools/ui-check-map-pinch.mjs';
 
 const at = (over: Partial<GroundSample> = {}): GroundSample => ({
     picture: true,
@@ -92,5 +99,32 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
 
     it('a Map with no picture under it has nothing to measure', () => {
         expect(said({ rest: at({ picture: false }), frames: [], after: at() })).toEqual([]);
+    });
+});
+
+describe('a run that pinched no picture fails (MAP-570)', () => {
+    it('MAP-570: a full run in which no game reached a picture fails, for each engine', () => {
+        expect(mapPinchUnreached(undefined, new Set())).toEqual([
+            expect.stringContaining('chrome'),
+            expect.stringContaining('webkit'),
+        ]);
+    });
+
+    it('MAP-570: a run in which one game did, in an engine, passes that engine only', () => {
+        expect(mapPinchUnreached(undefined, new Set(['chrome']))).toEqual([
+            expect.stringContaining('webkit'),
+        ]);
+        expect(mapPinchUnreached(undefined, new Set(['chrome', 'webkit']))).toEqual([]);
+    });
+
+    it('MAP-570: a run over some games only is excused', () => {
+        expect(mapPinchUnreached('doom', new Set())).toEqual([]);
+    });
+
+    it('MAP-570: a pinch counts only with a picture there and frames that zoomed it', () => {
+        expect(pinchReached(at(), frames(3))).toBe(true);
+        expect(pinchReached(at({ picture: false }), frames(3))).toBe(false);
+        expect(pinchReached(at(), frames(3, { zoom: 1 }))).toBe(false);
+        expect(pinchReached(null, frames(3))).toBe(false);
     });
 });
