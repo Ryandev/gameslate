@@ -23,6 +23,7 @@ import { startingAt, tellGameStopped, tellPlace } from '../assets/job-priority.j
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
+import type { RunningFolders } from '../game-folders/running-folders.js';
 import { agreedLines, jobInputsFor } from '../game-folders/agreed-folders.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
@@ -89,6 +90,9 @@ export interface PluginControlOptions {
     downloads: Pick<DownloadCache, 'fileFor'>;
     /** the game folders on this PC, as a job starts (SETTINGS-40..43) */
     gameFolders: () => PcGameFolders;
+    /** the agreed-folders record `gameFolders()` carries, held once: the gate asks it at every
+     * poll and must not look the folders up each time (SETTINGS-367) */
+    runningFolders?: Pick<RunningFolders, 'problem'>;
     /** asks the system again where the player's own files are, before a build (FILES-19) */
     refreshFolders: () => Promise<void>;
     /** the files the player let each plugin read (FILES-07) */

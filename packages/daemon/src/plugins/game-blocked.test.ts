@@ -10,7 +10,7 @@ import { wrapperGate } from '../attach/source-gate.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
-import { PERMISSION_FILES, permissionListing } from './permission-host.js';
+import { PERMISSION_FILES, foldersProblemOf, permissionListing } from './permission-host.js';
 
 /* "Is this game's status Blocked right now?" asked in one place and given to every reader and
  * builder (docs/specs/settings.md, SETTINGS-296): a real control, desk and stores over files in a
@@ -42,7 +42,10 @@ const answer = (which: 'allow' | 'never') =>
 
 /* 'desk': the daemon's control. 'wrapper': what `gameslate run` builds: no desk, the answers file
  * read by the control itself. */
-function rig(kind: 'desk' | 'wrapper' = 'desk') {
+function rig(
+    kind: 'desk' | 'wrapper' = 'desk',
+    extra: Partial<ConstructorParameters<typeof PluginControl>[0]> = {},
+) {
     fs.mkdirSync(configDir(), { recursive: true });
     const l = loaded();
     const blocks = new ReadingBlocks(configDir(), () => {});
@@ -80,6 +83,8 @@ function rig(kind: 'desk' | 'wrapper' = 'desk') {
         log: () => {},
         gameFolders: () => ({ ...gameFolderRoots(home, () => {}), running }),
         refreshFolders: () => Promise.resolve(),
+        runningFolders: running,
+        ...extra,
     });
     return { control };
 }
@@ -188,6 +193,39 @@ describe('the page and the live reader read the same files (SETTINGS-367)', () =
         const reader = opened(c => c.liveRefused('g'));
         expect(page).toEqual(reader);
         expect(page).toEqual([...FILES].sort());
+    });
+});
+
+describe('the live reader asks cheaply and fails closed (SETTINGS-367)', () => {
+    it('SETTINGS-367: no gate question looks the game folders up again', () => {
+        const lookups = vi.fn(() => gameFolderRoots(home, () => {}));
+        const { control } = rig('desk', { gameFolders: lookups });
+        lookups.mockClear();
+        control.liveRefused('g');
+        control.gate().problem();
+        control.liveSources();
+        control.blockedSources();
+        expect(lookups).not.toHaveBeenCalled();
+    });
+
+    it('SETTINGS-367: a record that cannot be asked is a refusal, never a throw', () => {
+        const { control } = rig('desk', {
+            runningFolders: {
+                problem: () => {
+                    throw new Error('boom');
+                },
+            },
+        });
+        expect(control.liveRefused('g')).toBe(true);
+        expect(control.gate().problem()).toMatch(/boom/);
+        expect(control.liveSources()).toEqual([]);
+    });
+
+    it('SETTINGS-367: a game no plugin offers, and a build, are refused by a damaged game-folders.json as the gate is', () => {
+        const { control } = rig();
+        put('game-folders.json', '{ nope');
+        expect(control.gameBlocked('nobody-offers-this')).toBe(true);
+        expect(control.startJob('g', '~/Games/g', 'player')).toBe(foldersProblemOf(control));
     });
 });
 

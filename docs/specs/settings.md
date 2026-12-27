@@ -1437,7 +1437,10 @@ place, and every reader and builder is given that one answer.
 
 - **SETTINGS-367** Every file the Permissions page reads to say Blocked is a file the live reader
   reads, and the other way round: a test lists the files each one opens and fails when they
-  differ, and each one damaged in turn gives the page and the reader the same answer.
+  differ, and each one damaged in turn gives the page and the reader the same answer. The reader
+  asks at every poll, so its question is cheap (it asks the held agreed-folders record, never a
+  new look-up of the game folders, so the journal doesn't refill) and fails closed (a question that
+  throws is a refusal). A game no plugin offers and a build ask the same question as the gate.
 
 - **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
   folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back

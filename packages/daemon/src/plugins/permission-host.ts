@@ -84,13 +84,22 @@ export function answersProblemOf(control: PluginControl): string | null {
 
 /** Why the agreed-folders record can't be used, or null: the page and the gate ask it here. */
 export function foldersProblemOf(control: PluginControl): string | null {
-    return control.opts.gameFolders().running?.problem() ?? null;
+    const { runningFolders, gameFolders } = control.opts;
+    /* a control without the held record (a test's) asks through the lookup */
+    return (runningFolders ?? gameFolders().running)?.problem() ?? null;
 }
 
 /** Why a file the page reads besides the block file can't be used, or null: the gate asks it
- * here, so a file the page reads can't be left out of the reader (SETTINGS-367). */
-export const damagedFileOf = (control: PluginControl): string | null =>
-    answersProblemOf(control) ?? foldersProblemOf(control);
+ * here, so a file the page reads can't be left out of the reader (SETTINGS-367). It is asked at
+ * every poll, so it never looks the folders up, and a question that throws is a refusal. */
+export function damagedFileOf(control: PluginControl): string | null {
+    try {
+        return answersProblemOf(control) ?? foldersProblemOf(control);
+    } catch (error) {
+        /* Reported: the reader refuses and the Permissions page shows this reason. */
+        return `the files can't be checked: ${error instanceof Error ? error.message : String(error)}`;
+    }
+}
 
 /** The one question every reader and builder asks (SETTINGS-296): is this game's status Blocked
  * right now? A game no loaded plugin offers has no status: only its block or a damaged file
@@ -98,7 +107,7 @@ export const damagedFileOf = (control: PluginControl): string | null =>
 export function gameIsBlocked(control: PluginControl, gameId: string): boolean {
     const offered = offeredGames(control, gameId);
     if (offered.length === 0)
-        return control.opts.blocks.gameRefused(gameId) || answersProblemOf(control) !== null;
+        return control.opts.blocks.gameRefused(gameId) || damagedFileOf(control) !== null;
     return statusOf(control, offered)?.status === 'blocked';
 }
 
@@ -228,7 +237,7 @@ export function startRefusal(
     if (how === 'launch' && !mayBuildByItself(control, gameId))
         return 'nothing is built by itself until you decide what its plugin may read';
     /* whoever pressed it: a game whose status is Blocked is not read for a build (SETTINGS-296) */
-    const damaged = blocks.problem() ?? answersProblemOf(control);
+    const damaged = blocks.problem() ?? damagedFileOf(control);
     if (damaged !== null) return damaged;
     if (gameIsBlocked(control, gameId)) return 'reading that game is blocked';
     if (control.mapsHeld(owner.id)) return 'map building is switched off';
