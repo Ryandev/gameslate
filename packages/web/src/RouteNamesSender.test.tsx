@@ -96,7 +96,7 @@ describe('SPOILERS-63: the chat chip names a one-pin route at the sender level',
     });
     it('a held level: "?", never the name', () => {
         const r = chipAt('left');
-        expect(r.trailChip).toBe('Wayfind: ?');
+        expect(r.trailChip).toBe('Wayfinding');
         expect(JSON.stringify(r.trail)).not.toContain(NAME);
     });
 });

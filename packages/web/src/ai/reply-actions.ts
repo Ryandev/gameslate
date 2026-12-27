@@ -448,5 +448,5 @@ export function resolveTrailFromReplyOrQuery(ctx: ReplyContext): ReplyResult {
     const waypoints = waypointActions({ ctx, state, manifest, map, targets, cleanText, trail });
     const followups = followupActions(ctx, state, manifest, cleanText);
     const actions = [...waypoints, ...followups].slice(0, MAX_ACTIONS);
-    return { cleanText, trail, ...chipFor(trail, targets), actions };
+    return { cleanText, trail, ...chipFor(trail, targets, ctx), actions };
 }

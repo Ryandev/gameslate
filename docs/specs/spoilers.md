@@ -387,8 +387,8 @@ device and never sent anywhere but as the filter above.
   at a lower level names the pin as its own level does (SPOILERS-60). A route whose stop that
   screen keeps back reads "Route" there, whatever label it came with. _(#745)_
 - **SPOILERS-63** The chat's chip for a one-pin route (`<words> on Map`) is said at the level of the
-  screen the player asked on: "Route to <name>" where that level names the pin, "Wayfind: ?" where
-  it holds the pin back. What goes to the other screens stays the pin's id and the word "Wayfind"
+  screen the player asked on: "Route to <name>" where that level names the pin, the words of
+  SPOILERS-66 and 67 where it holds the pin back. What goes to the other screens stays the pin's id and the word "Wayfind"
   (SPOILERS-62). _(#745)_
 - **SPOILERS-64** A route to a pin that a screen's map does not have is named by the sender's
   level, never by the receiver's: the stop carries the pin's label only when the sender's level
@@ -417,3 +417,12 @@ device and never sent anywhere but as the filter above.
 - **SPOILERS-70** What a screen calls a pin is built from the app's real state by one function of
   it (`pinNameWhenLoaded`, `pinNameOnMapWhenLoaded`), tested without a fake: with no game loaded
   nothing is named ("?"). _(#745)_
+- **SPOILERS-71** The chat chip for a one-pin route to a pin the sender's level holds back follows
+  SPOILERS-66 and 67: "Wayfind: <the step's title>" for the pin Next names (the title read from the
+  sender's own walkthrough state), "Wayfinding" alone for any other held pin, never "Wayfind: ?".
+  Where the sender's level names the pin the chip stays "Route to <name>". _(#745)_
+- **SPOILERS-72** The waypoint button under a pin card's AI reply follows the same words: a held
+  pin the player tapped reads "Wayfind: <the step's title>" if it is Next's pin, else "Wayfinding";
+  a pin the level names reads "Wayfind: <name>" as before. _(#745)_
+- **SPOILERS-73** Once the route to a held pin from a reply's button is on, the button reads "View
+  waypoint" (with a map) or "Waypoint set" (without), with no colon and no "?". _(#745)_

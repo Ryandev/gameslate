@@ -1,6 +1,14 @@
-import type { MapTrail } from '@gameslate/sdk';
+import {
+    createEvaluationContext,
+    variantShuffling,
+    type GameState,
+    type MapTrail,
+    type PackData,
+} from '@gameslate/sdk';
 import { shortenChipText } from '../ai/llm.js';
 import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
+import { nextNaming } from './nextMark.js';
 
 /*
  * The words of a route (SPOILERS-61, SPOILERS-62). A route sent to the other screens names no pin:
@@ -52,6 +60,13 @@ export function waypointWords(
     };
 }
 
+/** A reply's waypoint button once its route is on: "View waypoint: <name>" (`mapShown`) or
+ * "Waypoint set: <name>"; a held pin ("?") is no name, so no colon (SPOILERS-73). */
+export function activeWaypointWords(targetName: string, mapShown: boolean): string {
+    const lead = mapShown ? 'View waypoint' : 'Waypoint set';
+    return targetName === HELD_PIN_NAME ? lead : `${lead}: ${targetName}`;
+}
+
 /** The pin Next names on a screen and its step's title, which Next's card shows (SPOILERS-66). */
 export interface NextNaming {
     pinId: string;
@@ -98,31 +113,52 @@ export function routeBanner(
         : trail.label;
 }
 
-/** `chipLabel` for the stops a reply can route to, as the reply's `trailChip` field. */
+/** `chipLabel` for the stops a reply can route to, as the reply's `trailChip` field. The pin Next
+ * names is read from the sender's own walkthrough state (SPOILERS-71). */
 export function chipFor(
     trail: MapTrail | null,
     targets: ReadonlyMap<string, { label: string; shown?: boolean }>,
+    sender: { pack?: Pick<PackData, 'catalogue'>; state: GameState | null; spoilers: SpoilerScope },
 ): { trailChip?: string } {
     const chip =
         trail &&
-        chipLabel(trail, id => {
-            const t = targets.get(id);
-            return t?.shown === false ? HELD_PIN_NAME : t?.label;
-        });
+        chipLabel(
+            trail,
+            id => {
+                const t = targets.get(id);
+                return t?.shown === false ? HELD_PIN_NAME : t?.label;
+            },
+            () => senderNext(sender),
+        );
     return chip === undefined || chip === null ? {} : { trailChip: chip };
 }
 
-/** The chat chip for a one-pin route, said at the sender's level (SPOILERS-63): "Route to <name>"
- * where its level names the pin, else "Wayfind: ?". Any other route keeps its own label
- * (undefined here). */
+/** What Next names at the sender's level, on the place the sender is in. */
+function senderNext(sender: Parameters<typeof chipFor>[2]): NextNaming | null {
+    const { pack, state, spoilers } = sender;
+    if (!pack || !state) return null;
+    return nextNaming({
+        walkthrough: pack.catalogue.walkthrough,
+        shuffling: variantShuffling(state, pack.catalogue),
+        state,
+        ctx: createEvaluationContext(pack.catalogue, state),
+        scope: spoilers,
+        shownLocationId: state.locationId,
+    });
+}
+
+/** The chat chip for a one-pin route, said at the sender's level (SPOILERS-63, 71): "Route to
+ * <name>" where its level names the pin, else as `wayfindWords` says a held pin. Any other route
+ * keeps its own label (undefined here). */
 export function chipLabel(
     trail: MapTrail,
     nameOf: (pinId: string) => string | undefined,
+    nextOf: () => NextNaming | null,
 ): string | undefined {
     const last = trail.waypoints.at(-1)?.landmarkId;
     if (trail.label !== WAYFIND_WORD || last === undefined) return undefined;
     const name = nameOf(last);
     return name === undefined || name === HELD_PIN_NAME
-        ? `${WAYFIND_WORD}: ${HELD_PIN_NAME}`
+        ? wayfindWords(HELD_PIN_NAME, last, nextOf())
         : `Route to ${name}`;
 }
