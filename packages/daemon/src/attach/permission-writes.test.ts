@@ -65,6 +65,8 @@ function rig(
         links?: Record<string, string>;
         /* the games plugin demo offers now (it may add one later) */
         demoGames?: string[];
+        /* the writer to the old files, where a test replaces it */
+        legacy?: PermissionHost['legacy'];
     } = {},
 ) {
     const blocks = opts.blocks ?? new ReadingBlocks(dir, () => {});
@@ -79,6 +81,7 @@ function rig(
         g: { pluginId: 'demo', hasMaps: true },
         h: { pluginId: 'demo', hasMaps: false },
         k: { pluginId: 'other', hasMaps: true },
+        c: { pluginId: 'constructor', hasMaps: false },
     };
     const host: PermissionHost = {
         blocks,
@@ -108,7 +111,7 @@ function rig(
         },
         foldersProblem: () => running.problem(),
         snapshot: () => snapshotFiles(dir, STORE_FILES),
-        legacy: new LegacyFiles(dir, () => {}),
+        legacy: opts.legacy ?? new LegacyFiles(dir, () => {}),
         changed: () => calls.push('changed'),
         log: line => calls.push(`log ${line}`),
     };
@@ -678,6 +681,40 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(writer.setPluginMaps('demo', ['g', 'h'], true)).toBeNull();
         const on = blocks.now();
         expect(on.kind === 'ok' && on.heldAssets.size).toBe(0);
+    });
+});
+
+describe('an exception in the middle of a change (SETTINGS-284, #546 finding 9)', () => {
+    it('SETTINGS-284: the files are put back as they were, then the exception goes on', () => {
+        put('plugins.json', { off: { other: ['assets'] } });
+        const before = STORE_FILES.map(f =>
+            fs.existsSync(file(f)) ? fs.readFileSync(file(f), 'utf8') : null,
+        );
+        const legacy = {
+            blockGame: () => {
+                throw new Error('boom');
+            },
+            switchOff: () => null,
+        };
+        const { writer } = rig({ legacy });
+        expect(() => writer.setRead('g', false)).toThrow('boom');
+        expect(
+            STORE_FILES.map(f =>
+                fs.existsSync(file(f)) ? fs.readFileSync(file(f), 'utf8') : null,
+            ),
+        ).toEqual(before);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-295: a plugin whose id is a name every object has is mirrored like any other', () => {
+        const { writer } = rig();
+        expect(writer.setLive('c', false)).toBeNull();
+        const old: { off: Record<string, string[]> } = JSON.parse(
+            fs.readFileSync(file('plugins.json'), 'utf8'),
+        );
+        expect(Object.hasOwn(old.off, 'constructor')).toBe(true);
+        expect(old.off.constructor).toEqual(['live']);
+        expect(sentCalls()).toEqual(['changed']);
     });
 });
 

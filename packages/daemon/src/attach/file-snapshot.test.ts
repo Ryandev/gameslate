@@ -26,6 +26,27 @@ describe('snapshotFiles (SETTINGS-284)', () => {
         expect(fs.existsSync(path.join(dir, 'c.json'))).toBe(false);
     });
 
+    it('SETTINGS-284: a file that cannot be put back does not stop the others, and is named afterwards', () => {
+        for (const name of ['a.json', 'b.json', 'c.json', 'd.json'])
+            fs.writeFileSync(path.join(dir, name), `${name} before`);
+        const putBack = snapshotFiles(dir, ['a.json', 'b.json', 'c.json', 'd.json']);
+        fs.writeFileSync(path.join(dir, 'a.json'), 'changed');
+        fs.writeFileSync(path.join(dir, 'c.json'), 'changed');
+        /* a.json's temporary copy can't be made; d.json is unchanged and has the same trouble */
+        fs.mkdirSync(path.join(dir, 'a.json.tmp'));
+        fs.mkdirSync(path.join(dir, 'd.json.tmp'));
+        expect(putBack).toThrow(/could not be put back: a\.json$/);
+        expect(fs.readFileSync(path.join(dir, 'c.json'), 'utf8')).toBe('c.json before');
+        expect(fs.readFileSync(path.join(dir, 'a.json'), 'utf8')).toBe('changed');
+    });
+
+    it('SETTINGS-284: a file whose bytes are unchanged is not written again', () => {
+        fs.writeFileSync(path.join(dir, 'a.json'), 'one');
+        const putBack = snapshotFiles(dir, ['a.json']);
+        fs.mkdirSync(path.join(dir, 'a.json.tmp'));
+        expect(putBack).not.toThrow();
+    });
+
     it('refuses to start over a file it cannot read, rather than putting nothing back', () => {
         fs.mkdirSync(path.join(dir, 'a.json'));
         expect(() => snapshotFiles(dir, ['a.json'])).toThrow();

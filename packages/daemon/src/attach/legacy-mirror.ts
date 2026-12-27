@@ -61,7 +61,8 @@ export class LegacyFiles implements LegacyMirror {
             this.log(`${PLUGINS_DAMAGED} (${file}); it is left as it is`);
             return null;
         }
-        const features = off[pluginId] ?? [];
+        /* an own entry only: a plugin id may be `constructor`, which every object has (#546 finding 9) */
+        const features = (Object.hasOwn(off, pluginId) ? off[pluginId] : undefined) ?? [];
         if (features.includes(feature)) return null;
         return this.write(
             file,

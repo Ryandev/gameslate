@@ -85,7 +85,15 @@ export class PermissionWriter {
             this.host.log(`[permissions] ${what}: not started, a file could not be copied first`);
             return NOT_KEPT;
         }
-        const problem = this.attempt(step, held);
+        let problem: string | null;
+        try {
+            problem = this.attempt(step, held);
+        } catch (e) {
+            /* Reported: an exception in the middle of a change is rethrown (the route answers 500 and
+             * logs a fixed line), but only after every file is put back as it was */
+            putBack();
+            throw e;
+        }
         if (problem !== null) {
             putBack();
             return problem;
