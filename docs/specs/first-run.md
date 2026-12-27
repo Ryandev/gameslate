@@ -139,12 +139,17 @@ player's yes to reading, the build question is the only one.
   the card: the daemon remembers that the PC just asked for it (the tray's choice, or `gameslate
   connect`) and tells only a page on this computer (`here`), once, for a minute, so the page shows
   the card; a page on another device is never told. The ask is spent when the empty page has
-  shown the card and at the end of the minute, so a game started later does not bring the card back
-  over it, and a refusal the PC met when it was asked (the tray has no room to say it) is shown on
-  the page. This also covers a network that is already on. The daemon refuses to turn the network on
+  shown the card, and the minute stops a card that has not been shown yet, so a game started later
+  does not bring the card over it; a card that is up stays (the certificate steps on an iPhone take
+  longer than a minute), and only Close, Done, Escape, a press outside or the game stopping ends it.
+  The empty page is told of the ask too, so with a device already paired the tray's choice shows the
+  whole card there, not the small button. A refusal the PC met when it was asked (the tray has no
+  room to say it) is shown on the page. This also covers a network that is already on. The daemon refuses to turn the network on
   while there is no main device, inside the queued change and again just before it listens, so a
-  Factory reset that lands between the press and the listening leaves it off, and a page left open
-  across a reset has its press refused, reads pairing again and claims. Tests: no main device, choose the tray entry, the network is still off; the page at every
+  Factory reset that lands between the press and the listening leaves it off. The refusal carries
+  a code of its own (`no-main-device`); on the PC's own page only, a press refused with that code
+  reads pairing again and claims. Another device's page never gets the right to claim back from a
+  read or a refusal (PAIRING-59, 62). Tests: no main device, choose the tray entry, the network is still off; the page at every
   address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;
   a page on another device is told nothing, and the PC's page is told once and not again after
   the minute. With a game showing, the card comes up over it, with a Close button, only when the

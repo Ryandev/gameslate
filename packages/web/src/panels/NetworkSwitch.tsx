@@ -22,6 +22,21 @@ import { OptionToggle } from './PanelChrome.js';
 export interface NetworkRead {
     view: NetworkAccessResponse | undefined;
     error: string | null;
+    /** the PC's code for the refusal, when it gave one (`no-main-device`) */
+    code?: string | null;
+}
+
+/** The PC's code for a press refused for want of a main device (network-access.ts). */
+export const NO_MAIN_CODE = 'no-main-device';
+
+/** An error that carries the PC's code for it. */
+class Refused extends Error {
+    constructor(
+        message: string,
+        readonly code: string | null,
+    ) {
+        super(message);
+    }
 }
 
 export const NETWORK_SWITCH_LABEL = 'Let other devices on this network connect';
@@ -75,18 +90,25 @@ const UNSHARED = createContext<NetworkShared | null>(null);
 function useNetworkRead(active: boolean, told: boolean | null): NetworkShared {
     const [view, setView] = useState<NetworkAccessResponse | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
+    const [code, setCode] = useState<string | null>(null);
     const take = useCallback(async (r: Response) => {
         const json: unknown = await r.json().catch(() => null);
         if (!r.ok) {
             const said = json && typeof json === 'object' && 'error' in json ? json.error : null;
-            throw new Error(typeof said === 'string' ? said : `HTTP ${r.status}`);
+            const code = json && typeof json === 'object' && 'code' in json ? json.code : null;
+            throw new Refused(
+                typeof said === 'string' ? said : `HTTP ${r.status}`,
+                typeof code === 'string' ? code : null,
+            );
         }
         setView(NetworkAccessResponseSchema.parse(json));
         setError(null);
+        setCode(null);
     }, []);
     const fail = useCallback((e: unknown) => {
         console.warn('[network]', e);
         setError(e instanceof Error ? e.message : UNREAD);
+        setCode(e instanceof Refused ? e.code : null);
     }, []);
     const stopped = useRef(false);
     const refresh = useCallback(() => {
@@ -127,7 +149,7 @@ function useNetworkRead(active: boolean, told: boolean | null): NetworkShared {
         },
         [take, fail],
     );
-    return { network: { view, error }, set, refresh };
+    return { network: { view, error, code }, set, refresh };
 }
 
 /** Gives the page's one read of the switch to everything below it. */

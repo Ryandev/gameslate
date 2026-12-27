@@ -55,6 +55,10 @@ export function fixedOnByEnv(env: Readonly<Record<string, string | undefined>>):
 
 const MAX_BODY_CHARS = 100;
 
+/** The code the refusal for want of a main device carries, for the PC's own page to act on (it
+ * reads who it is again and claims): never the words, which are the player's. */
+export const NO_MAIN_CODE = 'no-main-device';
+
 /** Why the network is not turned on while GameSlate has no main device (FIRSTRUN-04): the first
  * device to claim would become it, and that must be the PC's own page, not whoever is on the
  * network first. The page claims, then its button does the rest. */
@@ -381,7 +385,11 @@ export class NetworkAccess {
 
     private async turnOn(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
         const refused = await this.enable();
-        if (refused !== null) return reply(res, 500, { error: refused });
+        if (refused !== null)
+            return reply(res, 500, {
+                error: refused,
+                ...(refused === NO_MAIN_TO_LET_IN ? { code: NO_MAIN_CODE } : {}),
+            });
         reply(res, 200, this.view(req));
     }
 

@@ -1,39 +1,42 @@
 import { useEffect, useState } from 'react';
 import type { PairingView } from '@gameslate/sdk';
-import { CARD_ASKED_FOR_MS, ConnectPopup, useCardAsked } from '../panels/ConnectCard.js';
+import { CARD_ASKED_FOR_MS, ConnectPopup, useCardAsk } from '../panels/ConnectCard.js';
 import type { StreamStatus } from './NoGameBanner.js';
 
 /** The Connect card where a game is showing, when the PC just asked for it (the tray's choice or
- * `gameslate connect`: FIRSTRUN-03, 04). With no game the empty page holds the card already. The
- * ask is spent when the empty page has shown the card, and at the minute the PC allows it, so a
- * game started later does not bring the card back over it. A refusal the PC met (the tray has no
- * room to say it) is shown whatever the page holds. */
+ * `gameslate connect`: FIRSTRUN-03, 04). With no game the empty page holds the card already (it is
+ * given the same ask). The ask is spent when the empty page has shown the card, and the PC's
+ * minute stops a card that has not been shown yet, so a game started later does not bring it over
+ * the game. A card that is up stays: the certificate steps on an iPhone take longer than a minute.
+ * Only Close, Done, Escape, a press outside or the game stopping ends it. A refusal the PC met (the
+ * tray has no room to say it) is shown whatever the page holds. */
 export function ConnectBanner(props: {
     pairing: PairingView | undefined;
     away: number | null;
     stream: StreamStatus;
     recheck?: () => void;
-    /** the minute the PC allows: a test's shorter one */
-    askedForMs?: number;
 }) {
-    const { asked, problem } = useCardAsked();
+    const { asked, problem } = useCardAsk();
     const [spent, setSpent] = useState(false);
     const [closed, setClosed] = useState(false);
+    const [up, setUp] = useState(false);
     const emptyPage = props.stream === 'not-streaming';
+    const showing = props.stream === 'streaming' || (problem !== null && !emptyPage);
+    const visible = asked && !spent && !closed && showing;
+    useEffect(() => {
+        if (visible) setUp(true);
+    }, [visible]);
     useEffect(() => {
         if (!asked) return undefined;
         if (emptyPage) {
             setSpent(true);
             return undefined;
         }
-        const timer = window.setTimeout(
-            () => setSpent(true),
-            props.askedForMs ?? CARD_ASKED_FOR_MS,
-        );
+        if (up) return undefined;
+        const timer = window.setTimeout(() => setSpent(true), CARD_ASKED_FOR_MS);
         return () => window.clearTimeout(timer);
-    }, [asked, emptyPage, props.askedForMs]);
-    const showing = props.stream === 'streaming' || (problem !== null && !emptyPage);
-    if (!asked || spent || closed || !showing) return null;
+    }, [asked, emptyPage, up]);
+    if (!visible) return null;
     return (
         <ConnectPopup
             pairing={props.pairing}

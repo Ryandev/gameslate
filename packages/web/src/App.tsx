@@ -33,6 +33,7 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
+import { CardAskProvider } from './panels/ConnectCard.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
@@ -294,7 +295,9 @@ export function App() {
     /* one read of the network's switch for the whole page (FIRSTRUN-06) */
     return (
         <NetworkProvider told={m.live.networkOn}>
-            <Shell m={m} />
+            <CardAskProvider>
+                <Shell m={m} />
+            </CardAskProvider>
         </NetworkProvider>
     );
 }

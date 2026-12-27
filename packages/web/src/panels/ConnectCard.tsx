@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { z } from 'zod';
 import type { PairingView } from '@gameslate/sdk';
 import { AddressFallback, QrCode, SecurityNote } from './ShareSheet.js';
 import {
     NetworkNote,
+    NO_MAIN_CODE,
     problemsOf,
     shareAddressLink,
     shareLink,
@@ -67,6 +68,17 @@ export function useCardAsked(): CardAsk {
     }, []);
     return ask;
 }
+
+const CardAskContext = createContext<CardAsk>({ asked: false, problem: null });
+
+/** Reads the PC's ask once, for the banner over a game and the empty page's card alike. */
+export function CardAskProvider(props: { children: ReactNode }) {
+    const ask = useCardAsked();
+    return <CardAskContext.Provider value={ask}>{props.children}</CardAskContext.Provider>;
+}
+
+/** The PC's ask, as read when the page opened (nothing asked until it answers). */
+export const useCardAsk = (): CardAsk => useContext(CardAskContext);
 
 /** The page's answer from the PC's view of pairing: whether this page is the PC's own and the
  * claim (PAIRING-59) has been answered, so the button may be offered (FIRSTRUN-01). */
@@ -311,13 +323,16 @@ export function ConnectCard(props: {
     const joined = useJoined(view?.lan === true, props.away);
     const standing = standingOf(props.pairing);
     const refused = network.error;
+    /* a press the PC refused for want of a main device, by its code and not its words */
+    const noMain = network.code === NO_MAIN_CODE;
     /* a press the PC refused for want of a main device: who this page is is read again, and the
      * claim made if GameSlate has none now (once for each refusal) */
     const recheck = useRef(props.recheck);
     recheck.current = props.recheck;
     useEffect(() => {
-        if (refused !== null) recheck.current?.();
-    }, [refused]);
+        /* on the PC's own page only: another device's page never gets back the right to claim */
+        if (noMain && standing === 'pc') recheck.current?.();
+    }, [noMain, refused, standing]);
     if (done || standing !== 'pc') return null;
     const paired = props.pairing?.asker === 'pc' && props.pairing.devices.length > 0;
     if (paired && props.full !== true && !opened)

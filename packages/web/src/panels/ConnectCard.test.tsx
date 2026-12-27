@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NetworkAccessResponse, PairingView } from '@gameslate/sdk';
 import { render } from '../testing/render.js';
@@ -6,14 +6,17 @@ import { ShellBanners } from '../banners/ShellBanners.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { NoGameSteps } from '../banners/NoGameSteps.js';
 import { ConnectBanner } from '../banners/ConnectBanner.js';
+import type { StreamStatus } from '../banners/NoGameBanner.js';
 import {
     CONNECT_AFTER,
     CONNECT_BEFORE,
     CONNECT_JOINED,
     CONNECT_KEPT,
     CONNECT_LABEL,
+    CARD_ASKED_FOR_MS,
     ConnectCard,
     FOCUS_QUIET_MS,
+    CardAskProvider,
 } from './ConnectCard.js';
 import { NetworkProvider } from './NetworkSwitch.js';
 
@@ -49,6 +52,8 @@ interface Pc {
     network: NetworkAccessResponse;
     /** what POST /api/network answers: the PC's refusal when given */
     refuse?: string;
+    /** the PC's code for the refusal, when it gives one */
+    refuseCode?: string;
     asked?: boolean;
     /** what the PC says it met when it was asked (the tray's refusal) */
     askProblem?: string;
@@ -68,7 +73,9 @@ function stubPc(pc: Pc) {
                 );
             if (url === '/api/network' && method === 'POST') {
                 if (pc.refuse !== undefined)
-                    return Promise.resolve(Response.json({ error: pc.refuse }, { status: 500 }));
+                    return Promise.resolve(
+                        Response.json({ error: pc.refuse, code: pc.refuseCode }, { status: 500 }),
+                    );
                 pc.network = ON;
             }
             if (pc.unreadable) return Promise.resolve(Response.json({}, { status: 500 }));
@@ -80,6 +87,22 @@ const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 
 const said = (r: { text: () => string }) => r.text().replace(/\s+/g, ' ').replace(/'/g, '’');
 
 afterEach(() => vi.unstubAllGlobals());
+
+/* the shell reads the PC's ask once and hands it down: these do the same */
+function Banner(props: { stream: StreamStatus }) {
+    return (
+        <CardAskProvider>
+            <ConnectBanner pairing={PC} away={0} stream={props.stream} />
+        </CardAskProvider>
+    );
+}
+function ShellWithAsk(props: ComponentProps<typeof ShellBanners>) {
+    return (
+        <CardAskProvider>
+            <ShellBanners {...props} />
+        </CardAskProvider>
+    );
+}
 
 async function card(pc: Pc, pairing: PairingView | null = PC, away: number | null = 1) {
     const view = pairing ?? undefined;
@@ -252,7 +275,7 @@ describe('where the page shows it', () => {
             packLoad: { error: null, pack: null, loading: false },
             assetProblems: [],
         } as unknown as AppModel;
-        return <ShellBanners m={m} stream={stream} lastPlayed={null} mayChange pairing={pairing} />;
+        return <ShellWithAsk m={m} stream={stream} lastPlayed={null} mayChange pairing={pairing} />;
     };
     const shell = (streaming: boolean, pairing: PairingView | undefined = PC) =>
         render(shellOf(streaming ? 'streaming' : 'not-streaming', pairing));
@@ -428,9 +451,14 @@ describe('the card’s other looks', () => {
         }
     });
 
-    it('FIRSTRUN-04: a press the PC refuses reads who the page is again, so a reset under an open page is claimed', async () => {
+    it('FIRSTRUN-04: a press the PC refuses for want of a main device (its code) reads who the page is again, so a reset under an open page is claimed', async () => {
         const recheck = vi.fn();
-        const pc: Pc = { network: OFF, refuse: 'GameSlate has no main device yet', calls: [] };
+        const pc: Pc = {
+            network: OFF,
+            refuse: 'GameSlate has no main device yet',
+            refuseCode: 'no-main-device',
+            calls: [],
+        };
         stubPc(pc);
         const r = render(<ConnectCard pairing={PC} away={0} recheck={recheck} />);
         await settle();
@@ -439,11 +467,67 @@ describe('the card’s other looks', () => {
         await settle();
         expect(recheck).toHaveBeenCalledOnce();
     });
+
+    it('FIRSTRUN-04: any other refusal, even one with the same words, never reads pairing again', async () => {
+        const recheck = vi.fn();
+        const pc: Pc = {
+            network: OFF,
+            refuse: 'GameSlate has no main device yet',
+            calls: [],
+        };
+        stubPc(pc);
+        const r = render(<ConnectCard pairing={PC} away={0} recheck={recheck} />);
+        await settle();
+        r.click(r.button(CONNECT_LABEL));
+        await settle();
+        expect(r.container.querySelector('[role="alert"]')).not.toBeNull();
+        expect(recheck).not.toHaveBeenCalled();
+    });
+
+    it('FIRSTRUN-04: a page that is not the PC’s own never rechecks, whatever network error it meets', async () => {
+        const recheck = vi.fn();
+        stubPc({ network: OFF, unreadable: true, calls: [] });
+        render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
+        await settle();
+        stubPc({ network: OFF, refuse: 'x', refuseCode: 'no-main-device', calls: [] });
+        const phone = render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
+        await settle();
+        phone.unmount();
+        expect(recheck).not.toHaveBeenCalled();
+    });
+
+    it('FIRSTRUN-04: with a device already paired, the empty page told of the tray’s ask shows the whole card and why a turn-on was refused', async () => {
+        const paired: PairingView = {
+            ...PC,
+            devices: [{ id: 'd', main: true, name: 'Phone', lastSeen: 1, connected: false }],
+        };
+        stubPc({ network: OFF, calls: [] });
+        const quiet = render(<NoGameSteps lastPlayed={null} pairing={paired} away={0} />);
+        await settle();
+        expect(quiet.container.querySelector('.connect-small')).not.toBeNull();
+        quiet.unmount();
+        stubPc({
+            network: OFF,
+            asked: true,
+            askProblem: 'GameSlate couldn’t make its https certificate',
+            calls: [],
+        });
+        const told = render(
+            <CardAskProvider>
+                <NoGameSteps lastPlayed={null} pairing={paired} away={0} />
+            </CardAskProvider>,
+        );
+        await settle();
+        expect(told.container.querySelector('.connect-small')).toBeNull();
+        expect(told.container.querySelector('.connect-card [role="alert"]')?.textContent).toBe(
+            'GameSlate couldn’t make its https certificate',
+        );
+    });
 });
 
 describe('the ask is spent (FIRSTRUN-04)', () => {
     const shellOf2 = (stream: 'streaming' | 'not-streaming') => (
-        <ShellBanners
+        <ShellWithAsk
             m={
                 {
                     prefs: { spoilers: { startLevel: 'found', games: {} } },
@@ -479,15 +563,64 @@ describe('the ask is spent (FIRSTRUN-04)', () => {
         expect(r.container.querySelector('.connect-modal')).toBeNull();
     });
 
-    it('FIRSTRUN-04: asked over a game, it is gone at the end of the minute the PC allows', async () => {
+    /* the fake timers stand in for the minute; the fetches answer without a timer */
+    const flush = () =>
+        act(async () => {
+            for (let i = 0; i < 5; i++) await Promise.resolve();
+        });
+
+    it('FIRSTRUN-04: a card not yet shown is stopped at the end of the minute: a game that starts later is not met with it', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            stubPc({ network: ON, asked: true, calls: [] });
+            /* asked while no game was there to show it over: the link is still coming up */
+            const r = render(<Banner stream="unknown" />);
+            await flush();
+            expect(r.container.querySelector('.connect-modal')).toBeNull();
+            act(() => {
+                vi.advanceTimersByTime(CARD_ASKED_FOR_MS + 1);
+            });
+            r.rerender(<Banner stream="streaming" />);
+            await flush();
+            expect(r.container.querySelector('.connect-modal')).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('FIRSTRUN-04: a card that is up stays up past the minute (the certificate steps take longer); only Close, Done, Escape, a press outside or the game stopping ends it', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            stubPc({ network: ON, asked: true, calls: [] });
+            const r = render(<Banner stream="streaming" />);
+            await flush();
+            expect(r.container.querySelector('.connect-modal')).not.toBeNull();
+            act(() => {
+                vi.advanceTimersByTime(CARD_ASKED_FOR_MS * 3);
+            });
+            expect(r.container.querySelector('.connect-modal')).not.toBeNull();
+            /* the game stopping ends it */
+            r.rerender(<Banner stream="not-streaming" />);
+            await flush();
+            expect(r.container.querySelector('.connect-modal')).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('FIRSTRUN-04: Escape and a press outside close it', async () => {
         stubPc({ network: ON, asked: true, calls: [] });
-        const r = render(
-            <ConnectBanner pairing={PC} away={0} stream="streaming" askedForMs={40} />,
-        );
+        const r = render(<Banner stream="streaming" />);
         await settle();
-        expect(r.container.querySelector('.connect-modal')).not.toBeNull();
-        await act(async () => new Promise(resolve => setTimeout(resolve, 80)));
+        act(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        });
         expect(r.container.querySelector('.connect-modal')).toBeNull();
+        const again = render(<Banner stream="streaming" />);
+        await settle();
+        const backdrop = again.container.querySelector<HTMLElement>('.settings-backdrop');
+        act(() => backdrop?.click());
+        expect(again.container.querySelector('.connect-modal')).toBeNull();
     });
 
     it('FIRSTRUN-04: a refusal the PC met on the tray’s press is shown, over the empty page too', async () => {

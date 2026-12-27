@@ -183,7 +183,9 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
         remove: id => change('remove', { id }),
         reset: () => change('reset', {}),
         recheck: () => {
-            claimed.current = false;
+            /* only the PC's own page may get the right to claim back; any other page keeps what its
+             * first answer decided (PAIRING-59, 62) */
+            if (view?.asker === 'pc') claimed.current = false;
             /* `read` shows its own failure in the page's pairing error: nothing is left to await */
             void read();
         },
