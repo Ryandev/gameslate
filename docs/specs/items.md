@@ -388,6 +388,7 @@
 - **ITEMS-97** A name in the Dropped by line opens its enemy whatever area the player stands in: the
   ask holds the explicit "All" chip, so a filter that starts on the player's own area (QUEST-23)
   does not hide an enemy of another area behind "No enemies match". _(#780)_
-- **ITEMS-98** With a place's divider after the Dropped by line (the line last of the facts), at least
-  10 px lie between the line and the divider, the room the Needs line has below it.
-  _(#780; tools/ui-check-dropped-by.mjs)_
+- **ITEMS-98** With the Dropped by line last of an entry's facts and something after them (a place's
+  divider, what it is for, notes), at least 10 px lie between the line and what follows it; a facts
+  list that ends in Needs, or with nothing after it, gets no extra room. _(#780;
+  tools/ui-check-dropped-by.mjs)_

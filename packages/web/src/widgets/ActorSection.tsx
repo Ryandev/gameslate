@@ -260,13 +260,13 @@ function ActorRows({
 export function ActorSection(props: ActorSectionProps) {
     const { section, notes, state, open, onToggle, pictureSrc, bare } = props;
     const { scope } = useSpoilers();
+    const { openKey, setOpenKey, picks, setPicks } = useActorListState(props);
     const rows = useActorRows(notes, state, section.namesSafe === true);
+    if (rows.length === 0) return null;
     const filters = drawnFilters(
         section.filters ?? [],
         rows.map(r => r.facts),
     );
-    const { openKey, setOpenKey, picks, setPicks } = useActorListState(props, filters);
-    if (rows.length === 0) return null;
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
     const shown = inFilters.filter(r => r.view === 'shown');

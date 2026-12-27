@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PanelId } from '../settings/appConfig.js';
-import { pickChoice, type FilterPicks } from '../widgets/actorFilters.js';
-import type { ActorFilter } from '@gameslate/sdk';
+import { ALL_PICKED, type FilterPicks } from '../widgets/actorFilters.js';
 
 /** The enemy an item's "Dropped by" name asked Ref to open, and the press's number so asking the
  * same one again opens it again (ITEMS-94). */
@@ -31,28 +30,25 @@ export function useEnemyFocus(setActivePanel: (p: PanelId) => void, canShow: boo
  * set would read as never tapped, and a `startsOnHere` chip would hide an enemy of another area:
  * ITEMS-97), and opens the section first when it is closed (`onToggle` takes the state it is in);
  * each ask counts, so one that was closed since opens again. */
-export function useActorListState(
-    list: {
-        focus?: EnemyFocus | null | undefined;
-        bare?: boolean | undefined;
-        open: boolean;
-        onToggle: (open: boolean) => void;
-        /** the ask is applied: the app drops it */
-        onFocusApplied?: (() => void) | undefined;
-    },
-    filters: readonly ActorFilter[],
-) {
+export function useActorListState(list: {
+    focus?: EnemyFocus | null | undefined;
+    bare?: boolean | undefined;
+    open: boolean;
+    onToggle: (open: boolean) => void;
+    /** the ask is applied: the app drops it */
+    onFocusApplied?: (() => void) | undefined;
+}) {
     const [openKey, setOpenKey] = useState<string | null>(null);
     const [picks, setPicks] = useState<FilterPicks>({});
-    const latest = useRef({ list, filters });
-    latest.current = { list, filters };
+    const latest = useRef(list);
+    latest.current = list;
     const key = list.focus?.key ?? null;
     const seq = list.focus?.seq ?? 0;
     useEffect(() => {
         if (key === null) return;
-        setPicks(pickChoice(latest.current.filters, null));
+        setPicks(ALL_PICKED);
         setOpenKey(key);
-        const s = latest.current.list;
+        const s = latest.current;
         if (s.bare !== true && !s.open) s.onToggle(s.open);
         s.onFocusApplied?.();
     }, [key, seq]);
