@@ -682,6 +682,87 @@ describe('SettingsPage', () => {
         expect(shown(r)).toBe('Plugins');
     });
 
+    describe("SETTINGS-324: a pause's link opens that plugin's page, from anywhere", () => {
+        const gc = pluginView({ id: 'gc', name: 'GameCube', installed: null, author: null });
+        const listed = () => pluginsApi({ plugins: [pluginView(), gc] });
+        const crumbs = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(li => li.textContent);
+        /* the address says where it is a tick later, as a browser does */
+        const settle = () =>
+            act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+        const tap = async (r: ReturnType<typeof render>, seq: number, plugins = listed()) => {
+            r.rerender(
+                <SettingsPage {...props({ plugins })} pluginFocus={{ pluginId: 'idtech1', seq }} />,
+            );
+            await settle();
+        };
+        beforeEach(() =>
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+            ),
+        );
+
+        it('opens it when Settings opens at the link', async () => {
+            const r = settings({
+                plugins: listed(),
+                pluginFocus: { pluginId: 'idtech1', seq: 1 },
+            });
+            await settle();
+            expect(window.location.hash).toBe('#settings/plugins/idtech1');
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
+
+        it('opens it from the Settings list, from another page, and from another plugin', async () => {
+            const home = settings({ plugins: listed() });
+            await tap(home, 1);
+            expect(crumbs(home)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            home.unmount();
+            window.location.hash = '#settings/about';
+            const about = settings({ plugins: listed() });
+            await tap(about, 1);
+            expect(crumbs(about)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            about.unmount();
+            window.location.hash = '#settings/plugins/gc';
+            const other = settings({ plugins: listed() });
+            await settle();
+            expect(crumbs(other)).toEqual(['Settings', 'Plugins', 'GameCube']);
+            await tap(other, 1);
+            expect(window.location.hash).toBe('#settings/plugins/idtech1');
+            expect(crumbs(other)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
+
+        it('opens it from the credits and from the Plugins list', async () => {
+            window.location.hash = '#settings/plugins/gc/credits';
+            const credits = settings({ plugins: listed() });
+            await tap(credits, 1);
+            expect(crumbs(credits)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            credits.unmount();
+            window.location.hash = '#settings/plugins';
+            const list = settings({ plugins: listed() });
+            await tap(list, 1);
+            expect(crumbs(list)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
+
+        it('opens it once the list has loaded, and again on a second tap', async () => {
+            const r = settings({
+                plugins: pluginsApi({}, { data: null }),
+                pluginFocus: { pluginId: 'idtech1', seq: 1 },
+            });
+            await settle();
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            await tap(r, 1);
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            r.click(r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')[1]);
+            await settle();
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            await tap(r, 2);
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+        });
+    });
+
     it('SETTINGS-08: has no page switches, and shows the QR code in a pop-up that closes', async () => {
         const r = await sharing();
         expect(r.container.querySelector('.panel-toggle-row')).toBeNull();

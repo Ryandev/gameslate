@@ -78,6 +78,28 @@ function useOpenPlaying(
     }, [data, gameId, skip, place, go]);
 }
 
+/** A pause's link opens that plugin's page, from wherever Plugins is (SETTINGS-115, 324): on each
+ * tap, and once the list has loaded if it hadn't. Where the player is now is read, not watched, so
+ * going back to the list afterwards isn't undone. */
+function useOpenFocused(
+    props: Pick<PluginsPageProps, 'focusPluginId' | 'focusSeq'>,
+    data: PluginsResponse | null,
+    place: PluginPlace | null,
+    go: (to: PluginPlace) => void,
+) {
+    const now = useRef(place);
+    useEffect(() => {
+        now.current = place;
+    });
+    const id = props.focusPluginId ?? null;
+    const listed = id !== null && (data?.plugins.some(p => p.id === id) ?? false);
+    useEffect(() => {
+        if (id === null || !listed) return;
+        if (now.current?.id === id && !now.current.credits) return;
+        go({ id, credits: false });
+    }, [id, listed, props.focusSeq, go]);
+}
+
 /** What follows the two lists: what is being read, the player's answers and blocks, presets
  * hidden, plugins not loaded, and Add a plugin from a link (SETTINGS-319). */
 function Others(props: { data: PluginsResponse; api: PluginsApi; mayChange: boolean }) {
@@ -191,6 +213,7 @@ export function PluginsPage(props: PluginsPageProps) {
             !data.known.some(k => k.id === place.id));
     const leaveList = useKeptListScroll(onList, root);
     useOpenPlaying({ data, gameId: props.gameId, skip: props.focusPluginId != null }, place, go);
+    useOpenFocused(props, data, place, go);
     /* SETTINGS-174: each press of a banner's link brings that plugin's question into view */
     useEffect(() => {
         if (props.focusPluginId == null) return;

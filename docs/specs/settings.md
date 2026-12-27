@@ -1220,3 +1220,8 @@ still reachable (the table in the commit that built this).
   page, once, without a history step, so Back from it leaves Plugins; the list is one tap away in
   the breadcrumbs and doesn't open the page again. An address that names a plugin, or a pause's
   link (SETTINGS-115, 324), wins over it.
+- **SETTINGS-324** A pause's link (SETTINGS-115) opens that plugin's own page,
+  `#settings/plugins/<id>`, from anywhere: from the Settings list, from another Settings page,
+  from the Plugins list, from another plugin's page or its credits, with the plugin list still
+  loading, and again on a second tap after the player has gone elsewhere. The question
+  (SETTINGS-174) stays at the top of that page and is scrolled into view.

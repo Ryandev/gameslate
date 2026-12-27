@@ -148,7 +148,10 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
 export function SettingsPage(props: SettingsPageProps) {
     const { place, go, correct } = useSettingsPlace(askedPlace(props));
-    useOnNewSeq(props.pluginFocus?.seq, () => go('plugins'));
+    /* already in Plugins, its page takes the link to a plugin from there (SETTINGS-324) */
+    useOnNewSeq(props.pluginFocus?.seq, () => {
+        if (place !== 'plugins') go('plugins');
+    });
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const plugin = usePluginPlace();
     const share = useShare();
