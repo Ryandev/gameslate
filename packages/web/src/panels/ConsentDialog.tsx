@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { useQuietAfter } from '../hooks/useQuietAfter.js';
-import type { ConsentAnswer, ConsentPrompt, ConsentState } from '../session/consent-messages.js';
+import {
+    KnownWarningSchema,
+    type ConsentAnswer,
+    type ConsentPrompt,
+    type ConsentState,
+} from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
 
 /*
@@ -44,6 +49,9 @@ const ABOUT_FILE = (w: ConsentPrompt['warnings'][number]) =>
 const ABOUT_STARTED = (w: ConsentPrompt['warnings'][number]) => w.kind === 'found-running';
 const ABOUT_BUILD = (w: ConsentPrompt['warnings'][number]) => w.kind === 'build-not-listed';
 const ABOUT_PROGRAM = (w: ConsentPrompt['warnings'][number]) => w.kind === 'also-wanted';
+/* a kind from a newer daemon sits last, so it is still shown */
+const ABOUT_UNKNOWN = (w: ConsentPrompt['warnings'][number]) =>
+    !KnownWarningSchema.safeParse(w).success;
 
 function Facts({ prompt }: { prompt: ConsentPrompt }) {
     const matched = prompt.build ? WORDS.matched(prompt.build.matchedBy) : null;
@@ -70,6 +78,7 @@ function Facts({ prompt }: { prompt: ConsentPrompt }) {
             <Warnings prompt={prompt} only={ABOUT_BUILD} />
             <Line label={WORDS.labelStarted}>{WORDS.started[prompt.started]}</Line>
             <Warnings prompt={prompt} only={ABOUT_STARTED} />
+            <Warnings prompt={prompt} only={ABOUT_UNKNOWN} />
         </>
     );
 }

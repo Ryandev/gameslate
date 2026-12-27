@@ -2,7 +2,11 @@ import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { prompt } from '../testing/consent.js';
-import { WarningSchema } from '../session/consent-messages.js';
+import {
+    ConsentStateSchema,
+    KnownWarningSchema,
+    WarningSchema,
+} from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
 import { ConsentDialog } from './ConsentDialog.js';
 
@@ -118,8 +122,29 @@ describe('the first-time read dialog', () => {
         expect(d.text()).not.toContain('File:');
     });
 
+    it('SETTINGS-368: a warning kind this page does not know is one fixed sentence, and the question stays', () => {
+        const state = ConsentStateSchema.parse({
+            type: 'consent:state',
+            problem: null,
+            prompts: [
+                {
+                    ...prompt(),
+                    warnings: [{ kind: 'from-a-newer-daemon', text: 'secret OS text' }],
+                },
+            ],
+            paused: [],
+            blockedAllowed: [],
+        });
+        const p = state.prompts[0] ?? prompt();
+        expect(p.warnings).toHaveLength(1);
+        const d = render(<ConsentDialog prompt={p} onAnswer={noAnswer} />);
+        expect(d.text()).toContain("GameSlate can't check this one.");
+        expect(d.text()).not.toContain('secret OS text');
+        expect(d.container.querySelectorAll('.consent-warning')).toHaveLength(1);
+    });
+
     it('SETTINGS-111: the sentences come from the web for every kind the daemon sends, the file ones too', () => {
-        for (const w of WarningSchema.options) {
+        for (const w of KnownWarningSchema.options) {
             const kind = w.shape.kind.value;
             const sample = kind === 'also-wanted' ? { kind, pluginId: 'o', plugin: 'O' } : { kind };
             const said = WORDS.warning(WarningSchema.parse(sample), 'P', 'G');
