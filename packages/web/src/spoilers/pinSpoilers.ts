@@ -85,6 +85,26 @@ const namedByNext = (lm: MapLandmark, area: string, scope: SpoilerScope) =>
     lm.opensPlace === area &&
     placePinMarked(lm, scope.nextGoal, () => true);
 
+/** Whether the player has been in an area (a location id), the one they are in now included. */
+export const areaVisited = (scope: Pick<SpoilerScope, 'here' | 'visited'>, area: string): boolean =>
+    area === scope.here || scope.visited.has(area);
+
+/** The area a pin is in: its pack's, or the place it opens (MAP-511). */
+const areaOfPin = (lm: MapLandmark, c: Pick<PinSpoilerContext, 'state' | 'pinRules'>) => {
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    return pinAreaOf(lm, ref.kind, c.state ? findPinArea(ref, c.pinRules, c.state) : lm.area);
+};
+
+/** SPOILERS-12: whether the pin is in, or leads to, an area that isn't visited: the one its pack
+ * names, or the place it opens (MAP-511). */
+export function pinAreaUnvisited(
+    lm: MapLandmark,
+    c: Pick<PinSpoilerContext, 'scope' | 'state' | 'pinRules'>,
+): boolean {
+    const area = areaOfPin(lm, c);
+    return area !== undefined && !areaVisited(c.scope, area);
+}
+
 /** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
 export function pinSpoilerView(
     lm: MapLandmark,
@@ -99,9 +119,9 @@ export function pinSpoilerView(
      * (MAP-62) is no find, so it goes with its room until the room is entered. */
     if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c)) return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
-    const area = pinAreaOf(lm, ref.kind, state ? findPinArea(ref, c.pinRules, state) : lm.area);
+    const area = areaOfPin(lm, c);
     const nextNames = area !== undefined && namedByNext(lm, area, scope);
-    const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
+    const unvisited = area !== undefined && !areaVisited(scope, area);
     const found = pinFound(lm, c);
     const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
     const key = spoilerKey.pin(locationId, lm.id);

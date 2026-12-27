@@ -352,12 +352,13 @@ Anything with a place to move through, a track or a board still gets one.
   before leaving a room out (gameslate-ps1 SOTN-77, 2026-12-25).
 - **A whole-map layer's three traps** (2026-12-27): its id must be in `assets-manifest.json`'s `maps`, or only
   the outline is drawn; keep live actors off it with a room number no place has (a made-up height range too, for
-  actors in no room, only when its scale differs from the place's own floor: at the same scale it becomes a
-  stacked floor opened at 6 times); and give each place `reachedWhen`, or a pin whose
+  actors in no room, only beside a place's one floor, given no range itself: two ranges that don't meet make
+  a stacked floor, opened at 6 times); and give each place `reachedWhen`, or a pin whose
   label holds an unvisited place's name ("Snowhead Temple", "Snowhead") reads "?".
 - **A second floor switches on the core's height filter.** Check a one-floor place's actors before and after:
   Death Mountain Trail lost all its enemies. Leave the height range out of a place's only own floor, and give
   the whole map a `priority` after them all, or it opens when the room isn't read (2026-12-27).
+  Tap to it and back in the real app, in a place with one floor and in one with several.
 - **A game with a world map of its own: ask the save first** (both Zeldas, 2026-12-27):
   - find what the pause menu reads before inferring places from chests or events, and what a warp, a randomizer,
     a reset cycle and a new game do to it;

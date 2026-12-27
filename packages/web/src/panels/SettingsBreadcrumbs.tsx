@@ -1,0 +1,32 @@
+/** The steps from Settings to the page shown (SETTINGS-157): each but the last returns to its
+ * place. There is no back button. */
+export function SettingsBreadcrumbs(props: {
+    steps: readonly { label: string; href: string; onGo: () => void }[];
+}) {
+    const { steps } = props;
+    return (
+        <nav className="settings-crumbs" aria-label="Breadcrumbs">
+            <ol>
+                {steps.map((step, i) =>
+                    i === steps.length - 1 ? (
+                        <li key={step.href} aria-current="page">
+                            {step.label}
+                        </li>
+                    ) : (
+                        <li key={step.href}>
+                            <a
+                                href={step.href}
+                                onClick={e => {
+                                    e.preventDefault();
+                                    step.onGo();
+                                }}
+                            >
+                                {step.label}
+                            </a>
+                        </li>
+                    ),
+                )}
+            </ol>
+        </nav>
+    );
+}

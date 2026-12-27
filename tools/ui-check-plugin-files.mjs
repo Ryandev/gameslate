@@ -8,7 +8,7 @@
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
-import { openSettings } from './ui-check-nav.mjs';
+import { openSettingsPage } from './ui-check-nav.mjs';
 
 /* plugins checked over the run's games: a full run that checked none fails */
 let reached = 0;
@@ -72,7 +72,7 @@ export async function checkPluginFiles(browser, { game, port, expect, outDir }) 
         const fail = (ok, what) => expect(game, ok, `plugin files: ${what}`);
         fail(!plugin.files.accepted, 'the demo PC starts with its files already accepted');
         const offered = await offerAFolder(ctx, plugin.id, game, plugin.files.lines[0]?.folder);
-        await openSettings(page, 'Plugins');
+        await openSettingsPage(page, 'plugins');
         const card = page.locator('.plugin-block', {
             has: page.locator('.plugin-name', { hasText: plugin.name }),
         });

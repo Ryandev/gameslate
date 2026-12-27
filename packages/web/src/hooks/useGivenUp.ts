@@ -7,14 +7,15 @@ export const SPOILER_WAIT_MS = 4000;
 
 /** True while `waiting`, until it has gone on for `ms`: then false, until `waiting` is false and
  * true again, or `about` changes (what is waited for is another thing: the time starts again).
- * Starts true in the render `waiting` is first true in. */
+ * Starts true in the render `waiting` is first true in, and so does a new `about`: the reset is
+ * made in the render that sees it, not in an effect after the paint. */
 export function useGivenUp(waiting: boolean, ms: number, about = ''): boolean {
-    const [expired, setExpired] = useState(false);
+    const [given, setGiven] = useState({ about, expired: false });
+    if (given.about !== about || (!waiting && given.expired)) setGiven({ about, expired: false });
     useEffect(() => {
-        setExpired(false);
         if (!waiting) return undefined;
-        const timer = window.setTimeout(() => setExpired(true), ms);
+        const timer = window.setTimeout(() => setGiven({ about, expired: true }), ms);
         return () => window.clearTimeout(timer);
     }, [waiting, ms, about]);
-    return waiting && !expired;
+    return waiting && !(given.about === about && given.expired);
 }

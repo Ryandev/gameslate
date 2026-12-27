@@ -1,5 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
+import {
+    variantShuffling,
+    type PinCategory,
+    type PinRule,
+    type SpoilerLevel,
+} from '@gameslate/sdk';
 
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { useCheckNotes } from '../notes/checkNotes.js';
@@ -36,7 +41,13 @@ import {
     pinNameWhenLoaded,
     type PinNameBase,
 } from '../spoilers/pinSpoilers.js';
-import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
+import {
+    levelFor,
+    NO_REVEALS,
+    revealsFor,
+    wasAsked,
+    withReveal,
+} from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
 /* Games without a pack have no pin rules: pins keep their registry-only status. */
@@ -63,7 +74,13 @@ export function useSpoilerScope(
     const { gameId, gameState, playerPlace: here } = live;
     const visited = useVisitedAreas(gameId, here, live.events);
     const { spoilers, updateSpoilers } = prefs;
-    const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
+    /* FIRSTRUN-23: until the spoiler question is answered, Chat and the AI hold to what was found
+     * (Settings and the pop-up read levelFor themselves, so the level they pre-select stays) */
+    const level: SpoilerLevel = !gameId
+        ? spoilers.startLevel
+        : wasAsked(spoilers, gameId)
+          ? levelFor(spoilers, gameId)
+          : 'found';
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
     const next = prefs.mapOptions.showNextMark !== false;
     const scope = useMemo(
@@ -353,7 +370,7 @@ function useDerivedViews({
         [gameState, prefs.inventoryOptions.equippedFirst],
     );
 
-    const openSettings = () => shell.setShowGlobalSettings(true);
+    const openSettings = shell.openSettings;
     return {
         inventoryCounters,
         chatCount,

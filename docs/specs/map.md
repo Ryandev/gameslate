@@ -47,8 +47,8 @@
   both its staircases were dropped)_
 - **MAP-13** Each stretch of a route is drawn on its own floor. The map keeps showing the
   player's floor; where the route leaves it, a tag in the route banner's style at the stairs or
-  door says where it goes ("Up to Floor 3", "Down to Floor 1", with "· needs a small key" when the
-  way is locked), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
+  door says where it goes ("Up to Floor 3", "Down to Floor 1", only that: what a locked way needs
+  is in the route line, MAP-469), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
   Tapping a tag shows the floor it names, until the player reaches that floor; then the map follows
   their floor again. A stop that names no floor is on the floor whose walk data holds it, for the
   route, the map and the distance readout alike. A route the walk data can't take between floors
@@ -591,8 +591,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   steps back: its token is faint and its name isn't drawn, at every zoom, for the live boss's
   own name is drawn at every zoom (MAP-374), so the name shows once, on the live boss. If none
   of the fight's live bosses got a place for its name (the labels compete, and a live boss's is
-  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own. It all
-  comes back when the boss is gone. _(#600; #568 item 7)_
+  placed with the boss pins', ahead of the ordinary ones), the pin keeps its own, where there is
+  room for it (MAP-468). It all comes back when the boss is gone. _(#600; #568 item 7)_
 - **MAP-374** A live enemy the game marks as a boss, whose name isn't given as "?", is drawn at
   the boss pin's size (MAP-364) and keeps its name at the opening zoom, where an ordinary live
   enemy's name waits for the detail zoom. Nothing else about it changes, and an ordinary enemy is
@@ -632,9 +632,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pin drawn as a "?" (masked) is still drawn, so it stays in the count.
   _(#382, a gap in #379's tests; #424, the blind pass's wording)_
 - **MAP-108** A pin that needs an objective (`requiresObjective`) which is active on the game's
-  difficulty is drawn, its tag and its title, with that objective's own label, the one Missions
-  and the pin's card show: for one pin, "2. Locate secret hangar" on a difficulty where the
-  objective is second and "3. Locate secret hangar" where it is third. A pin whose objective isn't
+  difficulty is drawn with that objective's own label, the one Missions and the pin's card show.
+  Its title is the whole label: for one pin, "2. Locate secret hangar" on a difficulty where the
+  objective is second and "3. Locate secret hangar" where it is third. Its tag is the label too,
+  but for the number the pin's square carries (MAP-512): "Locate secret hangar" beside a 2 or a 3
+  _(the tag changed on 2026-12-27)_. A pin whose objective isn't
   active keeps its own label, so nothing only a harder difficulty has shows. _(#388, the
   maintainer, 2026-12-24)_
 - **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
@@ -842,6 +844,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   without ever reporting it). The card stays open. It follows the enemies the Map draws (MAP-151):
   one the level holds back has no bar there. A name held back as "?" has its bar and no numbers or
   amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
+- **MAP-306** Live enemies are drawn in three tiers, later over earlier: those whose bar is full or
+  that have none, then those that are hurt (health left under the full amount), then bosses, by the
+  order they are drawn in and never by a class (MAP-302). A hurt enemy is never hidden by an
+  unhurt one beside it. _(#491)_
 - **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
   (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
 - **MAP-344** With "Health bars" on, in a game whose live enemies carry health (some enemy of
@@ -1031,8 +1037,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
   2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
   the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
-  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, keeps its
-  "· needs <what>", and the route line says it). So a tag is as short as the floor's name and never
+  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, is the same,
+  MAP-469, and the route line says what is needed). So a tag is as short as the floor's name and never
   runs off a phone. A tap shows the floor (MAP-315), locked or not. _(#596, review)_
 - **MAP-353** A tag has its place in the label layout (the same pass as the pins' names, MAP-31):
   its dot sits at the way, and its label hangs off the dot on the first free side (right, left,
@@ -1462,7 +1468,7 @@ Nothing is read from a game or a plugin.
   picture in its layer loaded or failed, and the plan an Outline or Hybrid floor waits for fetched),
   or 1.5 s have gone, whichever is first; only then does it fade (so a floor first visited on a slow
   connection is never faded to a blank). A floor tapped again while the first is awaited holds the
-  one just left.
+  last floor that was drawn (MAP-467).
 - **MAP-438** The new floor is drawn whole, at full strength, under the old one from the first
   frame; only the old one fades. So the ground, on either floor, never dims in the middle of the
   fade, and the new floor's ground beyond the old one's edge shows at once.
@@ -1495,6 +1501,24 @@ Nothing is read from a game or a plugin.
   faded); a second tap mid-fade restarts the fade; with reduce motion asked for no layer is held and
   nothing animates; and the pins and labels, which are in neither layer, stay at full strength
   throughout. _(#597, `tools/ui-check-map-crossfade.mjs`)_
+- **MAP-466** MAP-437's "drawn" holds for every way the Map draws a floor. A picture drawn as an SVG
+  `<image>` (a floor with rooms hidden at the usual spoiler level, cut to its cells) counts as
+  drawn once it has loaded or failed, as an `<img>` does; and a floor whose plan is still being
+  fetched, which draws nothing until it arrives, is awaited like a plan-drawn floor. A floor that
+  has no plan to wait for is not held. _(#698)_
+- **MAP-467** A floor tapped again while the first is still awaited holds the last floor that was
+  fully drawn, not the one just left, which has nothing drawn yet. A floor that was drawn is held as
+  before. _(#698)_
+- **MAP-468** The name a boss's pin keeps when no live boss of its fight got one (MAP-366) is
+  promised where there is room, and room is made for it: when every side of the pin is taken by
+  the ordinary labels, the name ranks after every live boss's label and before the ordinary
+  and done ones, and the labels are placed again, so an ordinary label gives way, never the name
+  and never a live boss's label (the name shows once, MAP-366). When nothing is taken the pin's side is as it was; when the map has no side at all
+  (the edge, or markers all round) it stays unnamed, as nothing is moved for it. _(#657)_
+- **MAP-469** A route's tag where it leaves a floor says only where it goes, as every other floor
+  tag does ("Up to Floor 3", "Down to Floor 1", "To Floor 2"), its accessible name the same: never
+  "· needs a small key". What the route needs is in the route's own line, which says "· needs <what>"
+  after its distance as it did (MAP-13). _(#629 item 3)_
 - **MAP-457** A live enemy, a live NPC or a landmark may name its own entry in the actor notes
   (`notes`, a key of the file, an sdk field on the enemy, NPC and landmark), for two kinds that
   share a name (two Axe Knights of 32 and 42 HP). Its card draws that entry's facts, and its token
@@ -1530,3 +1554,34 @@ Nothing is read from a game or a plugin.
   bar's close button is always on the screen. Where one line fits it stays one line. _(#733, a
   first-time player's look, 2026-12-26: "needs the room cleared of enemies" pushed the close
   button off a 390 px phone)_
+
+### An objective's number in a gold square, on the Map and in Missions
+
+The maintainer, 2026-12-27, on Doom's "Find secret 3 of 4" labels: "'Secret X' where X is either
+text or an icon that allows the user to marry it up under the missions tab too ... is it a number
+in a square gold background?"
+
+- **MAP-512** A pin that needs an active objective whose label carries a number draws that number
+  in a gold square in place of its icon, picture or dot (a way out keeps its door, MAP-516), and the objective's row in Missions
+  starts with the same square. The number is read from two exact forms only: "2. Locate the
+  hangar" (first in the label) and "Secret 3 of 4" (one word, then the count, and nothing after).
+  "Collect 2 of 5 hearts", "Find secret 1 of 4, about 8 m north", "1.5 km" and "Secret 5 of 4"
+  give none. A row whose objective has no pin on this map has no square, and keeps its label. A
+  pin or a row without a number looks as it did.
+- **MAP-513** The pin's square and the row's match: the same number, a square with rounded corners
+  (never the round of a pin group's count), the same size, edge and gold, whatever the theme's
+  own colours, the number at least 4.5:1 on it.
+- **MAP-514** While the Map groups pins (zoomed out), two numbered squares that would lie on each
+  other are drawn just far enough apart for both numbers to show, a way out's by the number on its
+  door's corner, and a group's count keeps clear of where they are drawn. A pin the spotlight or a
+  route marks stays on its own spot, where the line ends, and only the other one moves. Zoomed in,
+  and with grouping off, each is on its own spot.
+- **MAP-515** The words beside a square don't repeat what it says: the tag reads "Secret 3" or
+  "Locate the hangar", the row "Secret 3 of 4" or "Locate the hangar". A screen reader hears the
+  whole label and the state: "Secret 3 of 4, not found", "Secret 2 of 4, found", and "done" or
+  "not done" where the pack has no word of its own.
+- **MAP-516** A way out still reads as one: its pin keeps its door, with the square, smaller, on
+  the door's corner, clear of the found tick and of every label, and its tag and its name for a screen reader start with "Exit: " unless its words already say "exit".
+- **MAP-517** A numbered pin is found, Next, open or shown from Missions in the looks every pin
+  has: dimmed with the green tick, Next's round ring, the open pin's white line. The tick
+  leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.
