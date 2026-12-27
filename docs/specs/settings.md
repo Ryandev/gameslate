@@ -1228,3 +1228,8 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-325** Plugins goes back to the list when the PC stops listing a plugin whose page is
   open (removed here or elsewhere, or a built-in one hidden), in place of that page's address; a
   Remove the PC refuses leaves the page where it is, with the PC's reason shown at the top.
+- **SETTINGS-326** A plugin that isn't installed says so on its page as a mark and the word "Not
+  installed", like an installed plugin's state (SETTINGS-312), never as the word alone.
+- **SETTINGS-327** The camera button beside Look up in "Add a plugin from a link" is the words
+  "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
+  field is its only caller, and it is on the Plugins list.

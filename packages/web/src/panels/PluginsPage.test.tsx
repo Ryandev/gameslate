@@ -173,6 +173,16 @@ describe('SETTINGS-311: the plugins that are not installed', () => {
     });
 });
 
+describe('SETTINGS-326: a plugin that is not installed says so as a mark and a word', () => {
+    it('draws the mark apart from the word, like an installed plugin does', () => {
+        window.location.hash = '#settings/plugins/sonic';
+        const r = page();
+        const state = r.container.querySelector('.plugin-page-state');
+        expect(state?.textContent).toBe('○ Not installed');
+        expect(state?.querySelector('[aria-hidden="true"]')?.textContent).toContain('○');
+    });
+});
+
 describe('SETTINGS-318: installing a known plugin asks first, on its page', () => {
     it('installs the zip the index named, once confirmed, and Cancel goes back to the page', async () => {
         const r = page();
@@ -284,6 +294,18 @@ describe('SETTINGS-314: an installed plugin page', () => {
         expect(text).toContain('Credits');
         /* the games' permissions page isn't built: a game is a plain row, not a link */
         expect(r.container.querySelector('a[href*="permissions"]')).toBeNull();
+    });
+
+    it('says "Author not given" for an installed plugin that names none, on its row and its page', () => {
+        const unnamed = pluginView({ id: 'blas', name: 'Blasphemous', author: null });
+        const list = page(pluginsApi({ plugins: [unnamed] }));
+        expect(rowOf(list, 'Blasphemous')?.textContent).toContain('Author not given');
+        list.unmount();
+        window.location.hash = '#settings/plugins/blas';
+        const r = page(pluginsApi({ plugins: [unnamed] }));
+        expect(r.container.querySelector('.plugin-facts')?.textContent).toContain(
+            'Made byAuthor not given',
+        );
     });
 
     it('says "Author not given" on a plugin page too', () => {

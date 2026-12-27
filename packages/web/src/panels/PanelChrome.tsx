@@ -82,11 +82,11 @@ export function InlineOptions(props: { title: string; onClose: () => void; child
     );
 }
 
-/** A labelled on/off row with a check box. */
 /** Under Settings' pages a switch says "On" or "Off" in words, with a mark, and draws no icon
  * (SETTINGS-163, 165, 320); everywhere else it is the check box it was. */
 export const SwitchInWords = createContext(false);
 
+/** A labelled on/off row with a check box. */
 export function OptionToggle(props: {
     label: string;
     checked: boolean;

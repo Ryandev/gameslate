@@ -39,7 +39,10 @@ export function KnownPluginPage(props: { known: KnownPlugin; api: PluginsApi }) 
     return (
         <div className="plugin-page">
             <h3 className="plugin-page-title">{known.name}</h3>
-            <p className="plugin-page-state">Not installed</p>
+            <p className="plugin-page-state">
+                <span aria-hidden="true">○ </span>
+                Not installed
+            </p>
             <dl className="plugin-facts">
                 <div className="plugin-fact">
                     <dt>Newest version</dt>
