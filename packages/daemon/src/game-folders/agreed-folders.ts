@@ -141,6 +141,13 @@ export function gameFolderChoices(
     /* a refused found folder is said when something is offered beside it or nothing else can be
      * built from; a game whose own folders work isn't told its program sits in /usr/bin (GAMEDIR-09) */
     const sayRefused = offer?.kind === 'offer' || sources.length === 0;
+    /* the move sentence is for a player whose files sit only in a refused place: one whose own
+     * folder already holds them isn't told to move (GAMEDIR-42) */
+    const ownFolderHolds =
+        extra.length > 0 ||
+        game.inputs.some(input =>
+            offeredFolders(input, pc).some(folder => offeredHolds(input, folder, pc)),
+        );
     return {
         sources,
         unoffered: [
@@ -150,7 +157,7 @@ export function gameFolderChoices(
             /* the move sentence is said whatever else is listed: an empty folder doesn't cure it */
             ...(offer
                 ? offer.refused
-                      .filter(r => sayRefused || r.advice)
+                      .filter(r => sayRefused || (r.advice && !ownFolderHolds))
                       .map(({ folder, reason }) => ({ folder, reason }))
                 : []),
         ],
