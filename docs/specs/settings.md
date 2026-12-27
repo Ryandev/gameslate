@@ -1192,7 +1192,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   Allow that covers only some of the game's builds.
 - **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
   that could read once the player says yes. A game answered Never reads nothing and is Blocked.
-- SETTINGS-257 What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
+- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
   `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
   The status is only on a `paired` route.
 - **SETTINGS-258** A switch never records an Allow. Nothing a switch does writes to the answers kept,
@@ -1242,22 +1242,24 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
 - **SETTINGS-276** Remove for one game touches none of its sibling games and none of the plugin's
   grant; it marks the game as needing its files agreed again, and the next build for that game
   asks the files question (REVIEW_FIRST) until the player answers it.
-- SETTINGS-277 A game that Asks first has nothing built for it by itself (no launch build, no
+- **SETTINGS-277** A game that Asks first has nothing built for it by itself (no launch build, no
   build as you play); the player's own press on Build still works, with its files question.
-- SETTINGS-278 The routes the page needs are all `paired` and in the route-levels table. Each takes
+- **SETTINGS-278** The routes the page needs are all `paired` and in the route-levels table. Each takes
   the id of a game a loaded plugin offers, never a path or a plugin id; an unknown game id answers
   404 and nothing is written.
-- SETTINGS-279 Every body is read once with zod at the boundary; a body that fails answers 400, a
+- **SETTINGS-279** Every body is read once with zod at the boundary; a body that fails answers 400, a
   game id past 200 characters is refused, and a folder not offered to the game is refused.
-- SETTINGS-280 A change logs one line to the PC's journal: the game id and the switch or
+- **SETTINGS-280** A change logs one line to the PC's journal: the game id and the switch or
   "removed", and nothing else (no path, no program, no plugin text).
-- SETTINGS-281 The old routes (`feature`, `block-game`, `block-folder`, `consent-forget`) go
-  through the same write function and keep their levels. They go when no page that calls them can
-  still be open (open question 4).
+- **SETTINGS-281** The old routes `feature`, `block-game` and `block-folder` go through the same
+  write function and keep their levels; `consent-forget` stays as it is, since an answer is not a
+  switch (SETTINGS-258). They go when no page that calls them can still be open (open question 4).
+  A build started by the PC itself needs a status that reads (SETTINGS-277); with no consent desk
+  (a bare test control) nothing asks, so that check does not apply.
 - SETTINGS-282 Reading now, the exact files and folders, and Never read are untouched by this
   work and stay as `GET /api/plugins` gives them; the prompt's path appears in no payload of the
   new routes.
-- SETTINGS-283 The status payload carries ids, the game's and plugin's own titles as text, statuses
+- **SETTINGS-283** The status payload carries ids, the game's and plugin's own titles as text, statuses
   and switch states; no path, program name, process id, build id or answer's builds.
 
 ### Open questions (the lead's)

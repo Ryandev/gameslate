@@ -1,0 +1,86 @@
+import type { ConsentAnswers } from './consent-messages.js';
+import { shownText } from './consent-facts.js';
+import type { ReadingBlocks } from './reading-blocks.js';
+import {
+    permissionStatus,
+    type AnswerKind,
+    type PermissionInputs,
+    type PermissionView,
+} from './permission-status.js';
+
+/*
+ * What the Permissions page is sent (docs/specs/settings.md, SETTINGS-252, 283): each game a loaded
+ * plugin offers, with its status and switches from the one status function. Ids, the game's and the
+ * plugin's own titles as text, statuses and switch states; no path, program, process, build id or
+ * answer's builds.
+ */
+
+/** A game a loaded plugin offers, and the folders the cog offers its maps to be built from. */
+export interface OfferedGame {
+    pluginId: string;
+    pluginName: string;
+    gameId: string;
+    title: string;
+    folders: readonly string[];
+}
+
+export interface PermissionViewDeps {
+    blocks: Pick<ReadingBlocks, 'now'>;
+    answers: () => ConsentAnswers;
+    /** an update's pause waits for the player (SETTINGS-113) */
+    paused: (gameId: string) => boolean;
+    games: () => readonly OfferedGame[];
+}
+
+export interface GamePermissionView extends PermissionView {
+    gameId: string;
+    title: string;
+    plugin: { id: string; name: string };
+}
+
+export interface PermissionsListing {
+    /** why no status can be trusted, in fixed words, or null (SETTINGS-265) */
+    problem: string | null;
+    games: GamePermissionView[];
+}
+
+function answerKindOf(answers: ConsentAnswers, pluginId: string, gameId: string): AnswerKind {
+    const row = answers.answers.find(a => a.plugin.id === pluginId && a.game.id === gameId);
+    if (!row) return 'none';
+    return row.answer === 'some' ? 'mixed' : row.answer;
+}
+
+export function permissionsListing(deps: PermissionViewDeps): PermissionsListing {
+    const blocks = deps.blocks.now();
+    const answers = deps.answers();
+    const damaged = blocks.kind === 'problem' ? blocks.reason : answers.problem;
+    const offered = deps.games();
+    const games = offered.map((g): GamePermissionView => {
+        const input: PermissionInputs = {
+            damaged,
+            read: blocks.kind === 'ok' && !blocks.games.has(g.gameId),
+            live:
+                blocks.kind === 'ok' &&
+                !blocks.liveOff.has(g.gameId) &&
+                !blocks.heldLive.has(g.pluginId),
+            folders: g.folders.map(folder => ({
+                folder,
+                on:
+                    blocks.kind === 'ok' &&
+                    !blocks.folders.has(folder) &&
+                    !blocks.heldAssets.has(g.pluginId),
+                sharedWith: offered.filter(o => o.gameId !== g.gameId && o.folders.includes(folder))
+                    .length,
+            })),
+            answer: answerKindOf(answers, g.pluginId, g.gameId),
+            paused: deps.paused(g.gameId),
+        };
+        return {
+            gameId: g.gameId,
+            title: shownText(g.title),
+            plugin: { id: g.pluginId, name: shownText(g.pluginName) },
+            ...permissionStatus(input),
+        };
+    });
+    return { problem: damaged, games };
+}

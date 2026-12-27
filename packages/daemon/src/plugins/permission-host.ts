@@ -5,6 +5,13 @@ import { pausedProblem } from '../attach/consent-posts.js';
 import { resolvedFolder } from '../game-folders/game-folders.js';
 import type { PluginManifest } from '@gameslate/sdk';
 import type { PluginFeature } from './settings.js';
+import type { Route } from '../http/routes.js';
+import { permissionRoutes } from '../attach/permission-routes.js';
+import {
+    permissionsListing,
+    type OfferedGame,
+    type PermissionsListing,
+} from '../attach/permission-view.js';
 
 /*
  * What the permission writer asks of the plugin control around it (docs/specs/settings.md,
@@ -22,6 +29,47 @@ function foldersOf(control: PluginControl, gameId: string): readonly string[] {
         paired: false,
     }).sources.map(s => s.folder);
 }
+
+function offeredGames(control: PluginControl): OfferedGame[] {
+    return control.manifests().flatMap(({ manifest: m }) =>
+        m.games.map(g => ({
+            pluginId: m.id,
+            pluginName: m.name,
+            gameId: g.id,
+            title: g.title,
+            folders: foldersOf(control, g.id),
+        })),
+    );
+}
+
+/** What the Permissions page is sent: every game a loaded plugin offers, with its status. With no
+ * desk nothing is answered, so a game asks first (never Allowed by default). */
+export function permissionListing(control: PluginControl): PermissionsListing {
+    const { blocks, consent } = control.opts;
+    return permissionsListing({
+        blocks,
+        answers: () => consent?.answers() ?? { problem: null, answers: [] },
+        paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
+        games: () => offeredGames(control),
+    });
+}
+
+/* with no desk nothing asks and nothing is answered, which only a bare test control does: the
+ * daemon always has one */
+const mayBuildByItself = (control: PluginControl, gameId: string): boolean =>
+    control.opts.consent === undefined ||
+    permissionListing(control).games.some(
+        g => g.gameId === gameId && (g.status === 'allowed' || g.status === 'partly-allowed'),
+    );
+
+/** The Permissions page's routes, over the control's one write function (SETTINGS-278). */
+export const permissionRoutesOf = (control: PluginControl): Route[] =>
+    permissionRoutes({
+        writer: control.permissions,
+        known: gameId => control.ownerOf(gameId) !== undefined,
+        listing: () => permissionListing(control),
+        log: line => control.opts.log(line),
+    });
 
 /** The old plugin-wide switch, kept while an older page may be open (SETTINGS-281): it moves every
  * game of the plugin through the one write function. */
@@ -44,15 +92,24 @@ export function setPluginFeature(
         : control.permissions.setPluginMaps(pluginId, gameIds, on);
 }
 
+/** Moves what the old plugin-wide switches held to each game, as far as it can now; a reason it
+ * couldn't goes to the journal, and the held switches keep their games off until it can. */
+export function reconcilePermissions(control: PluginControl): void {
+    const why = control.permissions.reconcile(false);
+    if (why !== null) control.opts.log(`[permissions] not moved to each game yet: ${why}`);
+}
+
 /** Why a build of `gameId` from `folder` may not start, or null: maps held, the first-time prompt
  * paused, the folder or the game blocked (MAP-83), or the files not yet agreed (SETTINGS-276). */
 export function startRefusal(
     control: PluginControl,
-    owner: PluginManifest,
-    gameId: string,
-    folder: string,
+    start: { owner: PluginManifest; gameId: string; folder: string; how: 'player' | 'launch' },
 ): string | null {
+    const { owner, gameId, folder, how } = start;
     const { blocks, consent } = control.opts;
+    /* a build nobody pressed Build for waits until the game's status says it may read (SETTINGS-277) */
+    if (how === 'launch' && !mayBuildByItself(control, gameId))
+        return 'nothing is built by itself until you decide what its plugin may read';
     if (control.mapsHeld(owner.id)) return 'map building is switched off';
     const paused = pausedProblem(consent, gameId);
     if (paused) return paused;

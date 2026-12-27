@@ -13,7 +13,7 @@ import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
 export const NOT_OFFERED = 'nothing offers that game';
 export const NOT_THIS_GAMES_FOLDER = "that isn't a folder this game's maps are built from";
 export const NOT_KEPT = "That change didn't hold: it was not kept";
-const GAME_UNKNOWN = 'GameSlate knows nothing of that game';
+export const GAME_UNKNOWN = 'GameSlate knows nothing of that game';
 
 /** What the writer asks of the daemon around it. */
 export interface PermissionHost {

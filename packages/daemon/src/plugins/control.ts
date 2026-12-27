@@ -30,7 +30,7 @@ import type { PluginInstaller } from '../install/installer.js';
 import type { LoadedPlugins } from './loader.js';
 import { PluginFeatureSchema, type PluginFeature } from './settings.js';
 import { PermissionWriter } from '../attach/permission-writes.js';
-import { permissionHostOf, setPluginFeature, startRefusal } from './permission-host.js';
+import * as perm from './permission-host.js';
 import type { ReadingBlocks } from '../attach/reading-blocks.js';
 import { pluginViewOf } from './plugin-view.js';
 import { blockPosts } from '../attach/block-posts.js';
@@ -130,16 +130,8 @@ export class PluginControl {
     constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
         opts.buildQuestion?.offeredBy(e => this.ownerOf(e.gameId)?.id === e.pluginId);
-        this.permissions = new PermissionWriter(permissionHostOf(this));
-        /* moves what the old plugin-wide switches held to each game, as far as it can now */
-        this.reconcilePermissions();
-    }
-
-    /* moves what the old plugin-wide switches held to each game; a reason it couldn't goes to the
-     * journal, and the held switches keep their games off until it can */
-    private reconcilePermissions(): void {
-        const why = this.permissions.reconcile(false);
-        if (why !== null) this.opts.log(`[permissions] not moved to each game yet: ${why}`);
+        this.permissions = new PermissionWriter(perm.permissionHostOf(this));
+        perm.reconcilePermissions(this);
     }
 
     /** Whether an answer posted to its routes reaches `desk` (SETTINGS-107). */
@@ -148,7 +140,7 @@ export class PluginControl {
     /** The plugins loaded again (an install, update, rollback or removal). */
     setLoaded(loaded: LoadedPlugins): void {
         this.loaded = loaded;
-        this.reconcilePermissions();
+        perm.reconcilePermissions(this);
         this.opts.consent?.refresh();
         this.opts.onLiveSources(this.liveSources(), this.blockedSources());
     }
@@ -239,7 +231,7 @@ export class PluginControl {
     }
 
     setFeature(pluginId: string, feature: PluginFeature, on: boolean): string | null {
-        return setPluginFeature(this, pluginId, feature, on);
+        return perm.setPluginFeature(this, pluginId, feature, on);
     }
 
     /** Blocks or allows reading a game (SETTINGS-73): every reader is told at once. */
@@ -261,7 +253,7 @@ export class PluginControl {
         const owner = this.ownerOf(gameId);
         if (!assets || !owner) return `nothing extracts assets for ${gameId}`;
         const pc = this.opts.gameFolders();
-        const refused = startRefusal(this, owner, gameId, folder);
+        const refused = perm.startRefusal(this, { owner, gameId, folder, how });
         if (refused !== null) return refused;
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
@@ -391,6 +383,7 @@ export class PluginControl {
                 handle: (req, res) => replyNoStore(res, 200, this.listing(isPaired(req))),
             },
             ...consentRoutes(this.opts.consent),
+            ...perm.permissionRoutesOf(this),
             {
                 /* a game's maps and its plugin, for the Map (MAP-17) */
                 method: 'GET',
