@@ -381,6 +381,7 @@
 - **ITEMS-96** The Dropped by line reads as a tidy wrapped list at any width from 320 px, with no
   commas: each name is a chip drawn as the Needs chips on the same card are (the `guide-need` look,
   the same height), a button where it opens its enemy, with the 44 px touch area invisible around
-  it (THEME-05); "+N more" is plain text after them; the chips wrap with a small gap, the buttons'
-  touch areas don't overlap one another, and nothing overflows sideways. _(#766 tidy, the lead's
+  it (THEME-05); "+N more" is plain text after them; the chips wrap with a small gap and never overlap
+  one another; their invisible touch areas may reach a neighbour's, as the Needs line's do, but a tap
+  on a chip's middle is always that chip; nothing overflows sideways. _(#766 tidy, the lead's
   pick; this also changed ITEMS-93's "and N more" to "+N more"; tools/ui-check-dropped-by.mjs)_

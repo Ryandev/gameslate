@@ -6,7 +6,8 @@
  * Needs chip, and
  *  - the line has no comma;
  *  - each name is a button as high as the Needs chip, with an invisible touch area of at least
- *    44 x 44 px around it (THEME-05), and the chips never overlap one another;
+ *    44 x 44 px around it (THEME-05), the chips never overlap one another, and a tap on a chip's middle is that chip (a neighbour's
+ *    invisible touch area, which may reach past its own chip, never hides it);
  *  - "+3 more" is plain text of its own, after the names;
  *  - nothing overflows sideways.
  * Pictures go to --out (default: the system temp folder). No baseline is read or written. Run
@@ -26,7 +27,7 @@ const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
 const SRC_CSS = path.join(ROOT, 'packages/web/src/styles.css');
 const at = process.argv.indexOf('--out');
 const OUT = at > 0 ? process.argv[at + 1] : os.tmpdir();
-/* --old-css: a stylesheet appended after the built one, to prove the check fails on the old rules */
+/* --append-css FILE: a stylesheet appended after the built one, to prove the check fails on the old rules */
 const oldAt = process.argv.indexOf('--append-css');
 const APPENDED = oldAt > 0 ? fs.readFileSync(process.argv[oldAt + 1], 'utf8') : '';
 const WIDTHS = [320, 390, 820];
@@ -35,6 +36,8 @@ const TAP_PX = 44;
 const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { NeedItems } from './packages/web/src/widgets/GuideBits.tsx';
+import { stubGuide } from './packages/web/src/testing/guide.ts';
 import { FactLines } from './packages/web/src/widgets/FactLines.tsx';
 import { DroppedByText } from './packages/web/src/widgets/DroppedByLine.tsx';
 
@@ -42,13 +45,16 @@ const names = ['Stalfos', 'Poe Sisters', 'Wallmaster', 'Dead Hand', 'Big Octorok
     key: name,
     name,
 }));
+/* the card's real Needs chip (GuideBits NeedItems), its icon a 18 px picture as a pack's is */
+const icon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"/>');
+const guide = stubGuide({ iconFor: () => icon });
 const line = { kind: 'names', names, more: 3 };
 const host = document.createElement('div');
 host.style.cssText = 'padding:12px';
 document.body.append(host);
 flushSync(() =>
     createRoot(host).render(
-        <FactLines where="The vault." needItems={<span className="guide-need"><span style={{ display: 'inline-block', width: 18, height: 18 }} />Key</span>} droppedBy={<DroppedByText line={line} show={() => undefined} />} />,
+        <FactLines where="The vault." needItems={<NeedItems guide={guide} needs={['key']} state={null} ctx={{}} />} droppedBy={<DroppedByText line={line} show={() => undefined} />} />,
     ),
 );
 `;
@@ -88,6 +94,15 @@ const measure = () => {
         text: dd.textContent,
         needsH: needs ? needs.getBoundingClientRect().height : 0,
         chips: [...dd.querySelectorAll('button')].map(b => ({ ...box(b), area: area(b) })),
+        hits: [...dd.querySelectorAll('button')].map(b => {
+            const r = b.getBoundingClientRect();
+            const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            return hit === b || b.contains(hit);
+        }),
+        moreTags: [...dd.children].filter(el => el.matches('.drop-more')).map(el => el.tagName),
+        moreInteractive: dd.querySelectorAll(
+            '.drop-more button, .drop-more a, button.drop-more, a.drop-more',
+        ).length,
         more: [...dd.children].filter(el => el.matches('.drop-more')).map(el => el.textContent),
         lastIsMore: dd.lastElementChild?.matches('.drop-more') ?? false,
         overflow: document.documentElement.scrollWidth - window.innerWidth,
@@ -121,6 +136,16 @@ function judge(width, m, ok) {
     ok(
         m.more.length === 1 && m.more[0] === '+3 more' && m.lastIsMore,
         `${width}: ITEMS-96 "+3 more" is not the line's last text (${m.more.join('|')})`,
+    );
+    m.hits.forEach((hit, i) =>
+        ok(
+            hit,
+            `${width}: ITEMS-96 a tap on the middle of chip ${i} is not that chip (a neighbour's touch area hides it)`,
+        ),
+    );
+    ok(
+        m.moreTags.join() === 'SPAN' && m.moreInteractive === 0,
+        `${width}: ITEMS-96 "+3 more" is not plain text (${m.moreTags.join()})`,
     );
     ok(m.overflow <= 0 && m.ddOverflow <= 0, `${width}: ITEMS-96 the line overflows sideways`);
 }
