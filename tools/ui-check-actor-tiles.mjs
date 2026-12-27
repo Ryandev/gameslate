@@ -6,6 +6,8 @@
  * sprite sheet's cuts are: 160 x 80, 80 x 160, 100 x 100), and for each tile
  *  - the picture as drawn (the image fitted inside the frame) keeps at least 5% of the frame's
  *    width, and 3 px, clear of the frame's inner edge on every side it can (its long side);
+ *  - the frame's own margin is 7% of its width on all four sides (within 0.5 px), and the frame
+ *    never sticks out past its tile's content box (it once did, by its padding and border);
  * and the small picture beside an enemy's row (40 x 40 with 2 px) and the map card's picture (8 px)
  * are as before: the margin belongs to the grid's frame, not the picture.
  * Pictures go to --out (default: the system temp folder). No baseline is read or written. Run
@@ -31,6 +33,8 @@ const WINDOWS = [
     { name: 'phone', width: 390, height: 844 },
     { name: 'ipad', width: 820, height: 1180 },
 ];
+/* QUEST-102: the margin each side of the frame, a share of its width */
+const SHARE = 0.07;
 const MIN_SHARE = 0.05;
 const MIN_PX = 3;
 
@@ -104,6 +108,14 @@ const measure = async () => {
     const tiles = imgs.map(img => {
         const r = img.getBoundingClientRect();
         const cs = window.getComputedStyle(img);
+        /* the tile's content box: what the frame has to fit in */
+        const tb = img.closest('.actor-tile-btn');
+        const tr = tb.getBoundingClientRect();
+        const tcs = window.getComputedStyle(tb);
+        const room = {
+            left: tr.left + px(tcs.borderLeftWidth) + px(tcs.paddingLeft),
+            right: tr.right - px(tcs.borderRightWidth) - px(tcs.paddingRight),
+        };
         const inner = {
             left: r.left + px(cs.borderLeftWidth),
             top: r.top + px(cs.borderTopWidth),
@@ -126,6 +138,8 @@ const measure = async () => {
         return {
             frame: r.width,
             natural: img.naturalWidth + 'x' + img.naturalHeight,
+            pads: [cs.paddingLeft, cs.paddingRight, cs.paddingTop, cs.paddingBottom].map(px),
+            over: Math.max(r.right - room.right, room.left - r.left),
             gapX: cx - w / 2 - inner.left,
             gapY: cy - h / 2 - inner.top,
             wide: img.naturalWidth > img.naturalHeight,
@@ -144,6 +158,15 @@ const measure = async () => {
 function judge(win, m, ok) {
     ok(m.tiles.length === 8, `${win}: ${m.tiles.length} tiles drawn, not 8`);
     for (const t of m.tiles) {
+        for (const [i, side] of ['left', 'right', 'top', 'bottom'].entries())
+            ok(
+                Math.abs(t.pads[i] - SHARE * t.frame) <= 0.5,
+                `${win}: QUEST-102 the ${side} margin of a ${Math.round(t.frame)} px frame is ${t.pads[i].toFixed(1)} px, not ${(SHARE * 100).toFixed(0)}% (${(SHARE * t.frame).toFixed(1)})`,
+            );
+        ok(
+            t.over <= 0.5,
+            `${win}: QUEST-102 a ${Math.round(t.frame)} px frame sticks out ${t.over.toFixed(1)} px past its tile`,
+        );
         const need = Math.max(MIN_SHARE * t.frame, MIN_PX);
         /* the long side of a picture is what reaches the frame; a square's both */
         const gaps = t.wide ? [t.gapX] : t.tall ? [t.gapY] : [t.gapX, t.gapY];
