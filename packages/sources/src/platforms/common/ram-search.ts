@@ -59,8 +59,9 @@ const MEMORY_SLICE_BYTES = 4 * 1024 * 1024;
 export const MAX_SEARCH_HITS = 256;
 
 /* Runs in the worker (plain JS: an eval'd worker can't load the bundle's modules). Reports every
- * word-aligned address where the needle starts; an unreadable stretch fails the search, as
- * skipping it could make a second copy look unique. */
+ * word-aligned address where the needle starts. One unreadable page of a private anonymous region
+ * is skipped (unreadableOffsets); any larger unreadable stretch fails the search, as skipping it
+ * could make a second copy look unique. */
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs');

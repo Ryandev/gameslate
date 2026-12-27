@@ -1,8 +1,10 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 import createDebug from 'debug';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { MemoryRegion, ProcessMemory } from './console-memory.js';
 import { MAX_SEARCH_HITS, memoryJob, MemorySearches, searchJob } from './ram-search.js';
 
@@ -119,27 +121,35 @@ function pagedFile(contents?: Uint8Array): { memPath: string; cleanup: () => voi
     return { memPath, cleanup: () => fs.rmSync(dir, { recursive: true }) };
 }
 
+async function runSearch(
+    memPath: string,
+    regions: MemoryRegion[],
+    unreadablePages: bigint[],
+): Promise<bigint[] | Error> {
+    const searches = new MemorySearches();
+    const job = () => searchJob(memPath, regions, NEEDLE, { unreadablePages });
+    searches.hits('k', job);
+    let outcome: bigint[] | Error | undefined;
+    await vi.waitFor(() => {
+        try {
+            const hits = searches.hits('k', job);
+            if (hits !== 'pending') outcome = hits.map(h => h.at);
+        } catch (e) {
+            outcome = e instanceof Error ? e : new Error(String(e));
+        }
+        expect(outcome).toBeDefined();
+    }, SEARCH_WAIT);
+    return outcome ?? new Error('no outcome');
+}
+
 async function runFileSearch(
-    region: MemoryRegion,
+    region: MemoryRegion | MemoryRegion[],
     unreadablePages: bigint[],
     contents?: Uint8Array,
 ): Promise<bigint[] | Error> {
     const { memPath, cleanup } = pagedFile(contents);
     try {
-        const searches = new MemorySearches();
-        const job = () => searchJob(memPath, [region], NEEDLE, { unreadablePages });
-        searches.hits('k', job);
-        let outcome: bigint[] | Error | undefined;
-        await vi.waitFor(() => {
-            try {
-                const hits = searches.hits('k', job);
-                if (hits !== 'pending') outcome = hits.map(h => h.at);
-            } catch (e) {
-                outcome = e instanceof Error ? e : new Error(String(e));
-            }
-            expect(outcome).toBeDefined();
-        }, SEARCH_WAIT);
-        return outcome ?? new Error('no outcome');
+        return await runSearch(memPath, [region].flat(), unreadablePages);
     } finally {
         cleanup();
     }
@@ -193,6 +203,100 @@ describe('a search over a page the kernel will not read (WINMEM-14 to 16, #849)'
     it('WINMEM-15: still fails on one unreadable page in a mapping that is not private anonymous', async () => {
         const out = await runFileSearch(WHOLE, [BigInt(PAGE)]);
         expect(String(out)).toMatch(/could not read the emulator memory at 0x1000/);
+    });
+
+    it('WINMEM-14: a needle wholly inside the skipped page is not found, though the file holds it', async () => {
+        /* the second region's page 1 is skipped, and the buffer still holds the first region's
+         * bytes there: a search that read on from the page's start would find them */
+        const bytes = new Uint8Array(PAGE * 8);
+        bytes.set(NEEDLE, PAGE + 8);
+        bytes.set(NEEDLE, PAGE * 5 + 8);
+        const out = await runFileSearch(
+            [
+                { start: 0n, end: BigInt(PAGE * 4), privateAnonymous: true },
+                { start: BigInt(PAGE * 4), end: BigInt(PAGE * 8), privateAnonymous: true },
+            ],
+            [BigInt(PAGE * 5)],
+            bytes,
+        );
+        expect(out).toEqual([BigInt(PAGE + 8)]);
+    });
+
+    it('WINMEM-14: a needle starting at the next 16 MB piece is reported once, by that piece', async () => {
+        const chunk = 16 * 1024 * 1024;
+        const bytes = new Uint8Array(chunk + PAGE);
+        bytes.set(NEEDLE, chunk);
+        const out = await runFileSearch(
+            { start: 0n, end: BigInt(chunk + PAGE), privateAnonymous: true },
+            [0n],
+            bytes,
+        );
+        expect(out).toEqual([BigInt(chunk)]);
+    });
+});
+
+/* The kernel's own refusal, on a real process: the page after its [heap] is unmapped, so
+ * /proc/<pid>/mem answers it with EIO. Only Linux has the file. */
+describe.skipIf(process.platform !== 'linux')('a search of a real process (WINMEM-14, 15)', () => {
+    let pid = 0;
+    beforeAll(() => {
+        pid = spawn('sleep', ['60'], { stdio: 'ignore' }).pid ?? 0;
+        guard(pid > 0, 'sleep did not start');
+    });
+    afterAll(() => {
+        process.kill(pid);
+    });
+
+    async function heapEnd(): Promise<bigint> {
+        const maps = (): string[] => {
+            try {
+                return fs.readFileSync(`/proc/${pid}/maps`, 'utf8').split('\n');
+            } catch {
+                return [];
+            }
+        };
+        let line: string | undefined;
+        await vi.waitFor(() => {
+            line = maps().find(l => l.endsWith('[heap]'));
+            expect(line).toBeDefined();
+        }, SEARCH_WAIT);
+        const range = /^[0-9a-f]+-([0-9a-f]+) /.exec(line ?? '');
+        if (!range?.[1]) throw new Error(`no heap in ${line}`);
+        return BigInt(`0x${range[1]}`);
+    }
+
+    const memPath = () => `/proc/${pid}/mem`;
+    const region = (start: bigint, end: bigint): MemoryRegion => ({
+        start,
+        end,
+        privateAnonymous: true,
+    });
+
+    it('WINMEM-14: skips the one page the kernel refuses, after readable ones', async () => {
+        const end = await heapEnd();
+        expect(await runSearch(memPath(), [region(end - 8192n, end + 4096n)], [])).toEqual([]);
+    });
+
+    it('WINMEM-14: skips it when the refusal is the first read of the 16 MB piece', async () => {
+        const end = await heapEnd();
+        expect(await runSearch(memPath(), [region(end, end + 4096n)], [])).toEqual([]);
+    });
+
+    it('WINMEM-15: fails on two refused pages in a row', async () => {
+        const end = await heapEnd();
+        const out = await runSearch(memPath(), [region(end - 8192n, end + 8192n)], []);
+        expect(String(out)).toMatch(/could not read the emulator memory at 0x/);
+    });
+
+    it('WINMEM-15: fails on a refused page in a region that is not private anonymous', async () => {
+        const end = await heapEnd();
+        const out = await runSearch(memPath(), [{ start: end, end: end + 4096n }], []);
+        expect(String(out)).toMatch(/could not read the emulator memory at 0x/);
+    });
+
+    it('WINMEM-15: fails on any other error', async () => {
+        const out = await runSearch(os.tmpdir(), [region(0n, 4096n)], []);
+        expect(String(out)).toMatch(/EISDIR/);
     });
 });
 

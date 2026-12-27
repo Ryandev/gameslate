@@ -84,7 +84,10 @@ and 0.2 ms for 2 MB, none failed in 400.
 
 On Linux the search reads a process's memory file. A runtime on glibc 2.42 (RetroArch's Flatpak,
 so a Steam Deck) lists regions as readable that hold a page the kernel won't read (EIO), which
-used to fail the whole search.
+used to fail the whole search. The cause is glibc's commit a6fbe36b7f31 ("nptl: Add support for
+setup guard pages with MADV_GUARD_INSTALL", glibc 2.42), which installs a thread's guard pages with
+`MADV_GUARD_INSTALL` instead of a `PROT_NONE` mapping; that needs Linux 6.13 or later. The mapping
+stays listed as readable, and the hole is as large as the thread's guard: one page by default.
 
 - **WINMEM-14** When a 16 MB piece of a region fails to read or comes back short, the search reads
   it again a page (4 KiB) at a time. A single unreadable page in a private anonymous mapping
