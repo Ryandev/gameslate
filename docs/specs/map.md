@@ -1600,7 +1600,7 @@ in a square gold background?"
 - **MAP-515** The words beside a square don't repeat what it says: the Map's tag and
   the row in Missions read "Secret" or "Locate the hangar", with no number of their own. _(The
   maintainer, 2026-12-27, on "Secret 3" beside a 3: "you also have text with that number again")_
-  With no square beside them (a card's title, a banner, a toast, a row with no pin on this map) the
+  With no square beside them (what a card says, a banner, a toast, a row with no pin on this map) the
   words keep the number: "Secret 3 of 4". A screen reader hears the
   whole label and the state: "Secret 3 of 4, not found", "Secret 2 of 4, found", and "done" or
   "not done" where the pack has no word of its own.
