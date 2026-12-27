@@ -21,31 +21,35 @@
         },
         {
           "id": "freedoom1.e1m1.secret.52",
-          "label": "Find secret 1 of 4, about 8 m north-west of the Strength Symbiote",
+          "label": "Secret 1 of 4",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.52"
-          ]
+          ],
+          "detail": "About 8 m north-west of the Strength Symbiote"
         },
         {
           "id": "freedoom1.e1m1.secret.86",
-          "label": "Find secret 2 of 4, about 8 m south-west of the Small Health Refill",
+          "label": "Secret 2 of 4",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.86"
-          ]
+          ],
+          "detail": "About 8 m south-west of the Small Health Refill"
         },
         {
           "id": "freedoom1.e1m1.secret.128",
-          "label": "Find secret 3 of 4, about 30 m east of the Pump-action Shotgun",
+          "label": "Secret 3 of 4",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.128"
-          ]
+          ],
+          "detail": "About 30 m east of the Pump-action Shotgun"
         },
         {
           "id": "freedoom1.e1m1.secret.132",
-          "label": "Find secret 4 of 4, about 3 m north of the Force Field Armor Vest",
+          "label": "Secret 4 of 4",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.132"
-          ]
+          ],
+          "detail": "About 3 m north of the Force Field Armor Vest"
         }
       ],
       "map": {
@@ -115,7 +119,8 @@
                     ]
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_1",
@@ -149,10 +154,11 @@
                     ]
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
-                "id": "thing_2",
+                "id": "item_chainsaw",
                 "label": "Ripsaw",
                 "world": [
                   3104,
@@ -165,7 +171,8 @@
                     "flag": "item_3104_2160_2005"
                   }
                 },
-                "category": "weapons"
+                "category": "weapons",
+                "context": "Cuts whatever is right in front of you and needs no ammo. It pulls you onto your target while you hold fire."
               },
               {
                 "id": "thing_4",
@@ -199,7 +206,8 @@
                     ]
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_5",
@@ -233,7 +241,8 @@
                     ]
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_6",
@@ -249,7 +258,8 @@
                     "flag": "item_1664_1088_2018"
                   }
                 },
-                "category": "armor"
+                "category": "armor",
+                "context": "Armour up to 100%."
               },
               {
                 "id": "thing_72",
@@ -315,10 +325,11 @@
                     }
                   ]
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+10% health, to at most 100%."
               },
               {
-                "id": "thing_87",
+                "id": "item_blue_keycard",
                 "label": "Blue Passcard",
                 "world": [
                   2192,
@@ -343,7 +354,8 @@
                     "to": "door_51"
                   }
                 ],
-                "tint": "blue"
+                "tint": "blue",
+                "context": "Opens the doors marked blue in this level, as the other kind of blue key does. It stays behind when the level ends."
               },
               {
                 "id": "thing_108",
@@ -451,7 +463,8 @@
                     ]
                   }
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+10% health, to at most 100%."
               },
               {
                 "id": "thing_114",
@@ -485,7 +498,8 @@
                     ]
                   }
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+10% health, to at most 100%."
               },
               {
                 "id": "thing_115",
@@ -501,7 +515,8 @@
                     "flag": "item_224_2208_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_116",
@@ -517,7 +532,8 @@
                     "flag": "item_160_2160_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_117",
@@ -533,7 +549,8 @@
                     "flag": "item_-96_2208_2012"
                   }
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+25% health, to at most 100%."
               },
               {
                 "id": "thing_118",
@@ -559,7 +576,7 @@
                   ]
                 },
                 "category": "bonuses",
-                "context": "Inside secret 2 (sector 86); that secret's pin says how to get in."
+                "context": "+1% armour, to at most 200%. Inside secret 2 (sector 86); that secret's pin says how to get in."
               },
               {
                 "id": "thing_120",
@@ -576,7 +593,7 @@
                   }
                 },
                 "category": "bonuses",
-                "context": "Inside secret 2 (sector 86); that secret's pin says how to get in."
+                "context": "+1% armour, to at most 200%. Inside secret 2 (sector 86); that secret's pin says how to get in."
               },
               {
                 "id": "thing_121",
@@ -607,7 +624,7 @@
                   ]
                 },
                 "category": "bonuses",
-                "context": "Inside secret 2 (sector 86); that secret's pin says how to get in."
+                "context": "+1% armour, to at most 200%. Inside secret 2 (sector 86); that secret's pin says how to get in."
               },
               {
                 "id": "thing_124",
@@ -632,7 +649,8 @@
                     }
                   ]
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_126",
@@ -648,7 +666,8 @@
                     "flag": "item_-64_1440_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_127",
@@ -673,7 +692,8 @@
                     }
                   ]
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_129",
@@ -698,7 +718,8 @@
                     }
                   ]
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_131",
@@ -714,7 +735,8 @@
                     "flag": "item_608_672_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_132",
@@ -730,7 +752,8 @@
                     "flag": "item_608_800_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_133",
@@ -746,7 +769,8 @@
                     "flag": "item_608_1248_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_134",
@@ -762,7 +786,8 @@
                     "flag": "item_608_1376_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_137",
@@ -814,7 +839,7 @@
                   }
                 },
                 "category": "armor",
-                "context": "Inside secret 1 (sector 52); that secret's pin says how to get in."
+                "context": "Armour up to 100%. Inside secret 1 (sector 52); that secret's pin says how to get in."
               },
               {
                 "id": "thing_139",
@@ -878,7 +903,8 @@
                     "flag": "item_1504_1376_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_145",
@@ -955,7 +981,8 @@
                     ]
                   }
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+10% health, to at most 100%."
               },
               {
                 "id": "thing_173",
@@ -980,7 +1007,8 @@
                     }
                   ]
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_174",
@@ -996,10 +1024,11 @@
                     "flag": "item_992_-96_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
-                "id": "thing_183",
+                "id": "item_shotgun",
                 "label": "Pump-action Shotgun",
                 "world": [
                   784,
@@ -1030,7 +1059,8 @@
                     ]
                   }
                 },
-                "category": "weapons"
+                "category": "weapons",
+                "context": "Seven pellets for one of your Shells. They spread, so it hits hardest close up."
               },
               {
                 "id": "thing_198",
@@ -1046,7 +1076,8 @@
                     "flag": "item_1248_1216_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_201",
@@ -1062,7 +1093,8 @@
                     "flag": "item_544_-448_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_202",
@@ -1078,7 +1110,8 @@
                     "flag": "item_576_-352_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_203",
@@ -1094,7 +1127,8 @@
                     "flag": "item_464_-504_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_204",
@@ -1110,7 +1144,8 @@
                     "flag": "item_624_-800_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_205",
@@ -1126,7 +1161,8 @@
                     "flag": "item_688_-800_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_206",
@@ -1142,7 +1178,8 @@
                     "flag": "item_752_-800_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_207",
@@ -1272,7 +1309,8 @@
                     "flag": "item_-32_480_2011"
                   }
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+10% health, to at most 100%."
               },
               {
                 "id": "thing_216",
@@ -1338,7 +1376,8 @@
                     ]
                   }
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+25% health, to at most 100%."
               },
               {
                 "id": "thing_219",
@@ -1354,7 +1393,8 @@
                     "flag": "item_2248_2060_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_220",
@@ -1370,7 +1410,8 @@
                     "flag": "item_2140_2032_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_221",
@@ -1386,7 +1427,8 @@
                     "flag": "item_2044_1960_2015"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% armour, to at most 200%."
               },
               {
                 "id": "thing_223",
@@ -1402,7 +1444,8 @@
                     "flag": "item_2620_900_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_224",
@@ -1418,7 +1461,8 @@
                     "flag": "item_2624_712_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_237",
@@ -1452,7 +1496,8 @@
                     ]
                   }
                 },
-                "category": "armor"
+                "category": "armor",
+                "context": "Armour up to 200%."
               },
               {
                 "id": "thing_256",
@@ -1486,7 +1531,8 @@
                     ]
                   }
                 },
-                "category": "weapons"
+                "category": "weapons",
+                "context": "Seven pellets for one of your Shells. They spread, so it hits hardest close up."
               },
               {
                 "id": "thing_257",
@@ -1518,7 +1564,8 @@
                     }
                   ]
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+25% health, to at most 100%."
               },
               {
                 "id": "thing_258",
@@ -1550,7 +1597,8 @@
                     }
                   ]
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+25% health, to at most 100%."
               },
               {
                 "id": "thing_259",
@@ -1566,7 +1614,8 @@
                     "flag": "item_32_480_2012"
                   }
                 },
-                "category": "health"
+                "category": "health",
+                "context": "+25% health, to at most 100%."
               },
               {
                 "id": "thing_260",
@@ -1582,7 +1631,8 @@
                     "flag": "item_-160_96_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_261",
@@ -1598,7 +1648,8 @@
                     "flag": "item_-160_160_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_262",
@@ -1614,7 +1665,8 @@
                     "flag": "item_-160_416_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_263",
@@ -1630,7 +1682,8 @@
                     "flag": "item_-160_352_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_264",
@@ -1646,7 +1699,8 @@
                     "flag": "item_736_320_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_266",
@@ -1662,7 +1716,8 @@
                     "flag": "item_832_416_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_267",
@@ -1678,7 +1733,8 @@
                     "flag": "item_640_256_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_268",
@@ -1694,7 +1750,8 @@
                     "flag": "item_512_256_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_276",
@@ -1759,7 +1816,8 @@
                     "flag": "item_2680_980_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_283",
@@ -1775,7 +1833,8 @@
                     "flag": "item_2664_796_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_285",
@@ -1791,7 +1850,8 @@
                     "flag": "item_1824_1216_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_286",
@@ -1807,7 +1867,8 @@
                     "flag": "item_1344_1344_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
                 "id": "thing_287",
@@ -1823,10 +1884,11 @@
                     "flag": "item_1696_1344_2014"
                   }
                 },
-                "category": "bonuses"
+                "category": "bonuses",
+                "context": "+1% health, to at most 200%."
               },
               {
-                "id": "thing_288",
+                "id": "item_backpack",
                 "label": "Backpack",
                 "world": [
                   640,
@@ -1857,7 +1919,8 @@
                     ]
                   }
                 },
-                "category": "powerups"
+                "category": "powerups",
+                "context": "Doubles how much ammo you can carry, and holds a little of every kind."
               },
               {
                 "id": "thing_291",
@@ -1889,7 +1952,8 @@
                     }
                   ]
                 },
-                "category": "powerups"
+                "category": "powerups",
+                "context": "A far heavier punch until the level ends, and health raised to 100%."
               },
               {
                 "id": "exit_407",
@@ -1911,6 +1975,7 @@
                   712.4
                 ],
                 "kind": "poi",
+                "requiresObjective": "freedoom1.e1m1.secret.52",
                 "collectedBy": {
                   "bit": {
                     "set": "secrets",
@@ -1925,7 +1990,7 @@
                     "to": "door_48"
                   }
                 ],
-                "context": "Secret 1 of 4 on this map (sector 52). It's about 8 m north-west of the Strength Symbiote. Through a hidden door: it looks like a plain wall; press Use on it."
+                "context": "About 8 m north-west of the Strength Symbiote. Secret 1 of 4 on this map (sector 52). Through a hidden door: it looks like a plain wall; press Use on it."
               },
               {
                 "id": "secret_86",
@@ -1936,6 +2001,7 @@
                   1994
                 ],
                 "kind": "poi",
+                "requiresObjective": "freedoom1.e1m1.secret.86",
                 "collectedBy": {
                   "bit": {
                     "set": "secrets",
@@ -1970,7 +2036,7 @@
                     "to": "door_51"
                   }
                 ],
-                "context": "Secret 2 of 4 on this map (sector 86). It's about 8 m south-west of the Small Health Refill. Through a door (press Use)."
+                "context": "About 8 m south-west of the Small Health Refill. Secret 2 of 4 on this map (sector 86). Through a door (press Use)."
               },
               {
                 "id": "secret_128",
@@ -1981,6 +2047,7 @@
                   -879.6
                 ],
                 "kind": "poi",
+                "requiresObjective": "freedoom1.e1m1.secret.128",
                 "collectedBy": {
                   "bit": {
                     "set": "secrets",
@@ -1995,7 +2062,7 @@
                     "to": "switch_753"
                   }
                 ],
-                "context": "Secret 3 of 4 on this map (sector 128). It's about 30 m east of the Pump-action Shotgun. It's sunken, below the floor around it. The way in opens by pressing a switch about 13 m south of the Large Health Refill."
+                "context": "About 30 m east of the Pump-action Shotgun. Secret 3 of 4 on this map (sector 128). It's sunken, below the floor around it. The way in opens by pressing a switch about 13 m south of the Large Health Refill."
               },
               {
                 "id": "secret_132",
@@ -2006,6 +2073,7 @@
                   804.4
                 ],
                 "kind": "poi",
+                "requiresObjective": "freedoom1.e1m1.secret.132",
                 "collectedBy": {
                   "bit": {
                     "set": "secrets",
@@ -2020,13 +2088,10 @@
                     "to": "door_77"
                   }
                 ],
-                "context": "Secret 4 of 4 on this map (sector 132). It's about 3 m north of the Force Field Armor Vest. The way in opens by walking over a line about 8 m north of the Large Health Refill. The way in opens by walking over a line about 8 m north-west of the Large Health Refill. The way in opens by walking over a line about 11 m north-west of the Large Health Refill."
+                "context": "About 3 m north of the Force Field Armor Vest. Secret 4 of 4 on this map (sector 132). The way in opens by walking over a line about 8 m north of the Large Health Refill. The way in opens by walking over a line about 8 m north-west of the Large Health Refill. The way in opens by walking over a line about 11 m north-west of the Large Health Refill."
               },
               {
                 "id": "door_10",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.10"
-                },
                 "label": "Door",
                 "world": [
                   832,
@@ -2034,13 +2099,13 @@
                   544
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.10"
+                },
                 "category": "doors"
               },
               {
                 "id": "door_34",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.34"
-                },
                 "label": "Door",
                 "world": [
                   528,
@@ -2048,13 +2113,13 @@
                   1024
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.34"
+                },
                 "category": "doors"
               },
               {
                 "id": "door_54",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.54"
-                },
                 "label": "Door",
                 "world": [
                   2256,
@@ -2062,13 +2127,13 @@
                   240
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.54"
+                },
                 "category": "doors"
               },
               {
                 "id": "door_64",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.64"
-                },
                 "label": "Door",
                 "world": [
                   -224,
@@ -2076,13 +2141,13 @@
                   1392
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.64"
+                },
                 "category": "doors"
               },
               {
                 "id": "door_71",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.71"
-                },
                 "label": "Blue Key Door",
                 "world": [
                   832,
@@ -2090,6 +2155,9 @@
                   1480
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.71"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2098,7 +2166,7 @@
                   },
                   {
                     "label": "Opened with",
-                    "to": "thing_87"
+                    "to": "item_blue_keycard"
                   }
                 ],
                 "tint": "blue",
@@ -2106,9 +2174,6 @@
               },
               {
                 "id": "door_81",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.81"
-                },
                 "label": "Door",
                 "world": [
                   704,
@@ -2116,6 +2181,9 @@
                   2096
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.81"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2126,9 +2194,6 @@
               },
               {
                 "id": "door_80",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.80"
-                },
                 "label": "Door",
                 "world": [
                   448,
@@ -2136,6 +2201,9 @@
                   2096
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.80"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2146,9 +2214,6 @@
               },
               {
                 "id": "door_79",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.79"
-                },
                 "label": "Door",
                 "world": [
                   192,
@@ -2156,6 +2221,9 @@
                   2096
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.79"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2166,9 +2234,6 @@
               },
               {
                 "id": "door_78",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.78"
-                },
                 "label": "Door",
                 "world": [
                   -64,
@@ -2176,6 +2241,9 @@
                   2096
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.78"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2186,9 +2254,6 @@
               },
               {
                 "id": "door_51",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.51"
-                },
                 "label": "Blue Key Door",
                 "world": [
                   -128,
@@ -2196,6 +2261,9 @@
                   1736
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.51"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2204,7 +2272,7 @@
                   },
                   {
                     "label": "Opened with",
-                    "to": "thing_87"
+                    "to": "item_blue_keycard"
                   }
                 ],
                 "tint": "blue",
@@ -2212,9 +2280,6 @@
               },
               {
                 "id": "door_77",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.77"
-                },
                 "label": "Secret Door",
                 "world": [
                   572,
@@ -2222,6 +2287,9 @@
                   804.4
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.77"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2233,9 +2301,6 @@
               },
               {
                 "id": "door_48",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.48"
-                },
                 "label": "Secret Door",
                 "world": [
                   544,
@@ -2243,6 +2308,9 @@
                   712
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.48"
+                },
                 "category": "doors",
                 "links": [
                   {
@@ -2253,9 +2321,6 @@
               },
               {
                 "id": "door_100",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.100"
-                },
                 "label": "Door",
                 "world": [
                   960,
@@ -2263,13 +2328,13 @@
                   -144
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.100"
+                },
                 "category": "doors"
               },
               {
                 "id": "door_145",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.145"
-                },
                 "label": "Door",
                 "world": [
                   2464,
@@ -2277,14 +2342,14 @@
                   -579.6
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.145"
+                },
                 "category": "doors",
                 "context": "Opened by walking over a line about 15 m north-east of the Box of Shotgun Shells."
               },
               {
                 "id": "door_84",
-                "collectedBy": {
-                  "flag": "freedoom1.e1m1.door_opened.84"
-                },
                 "label": "Door",
                 "world": [
                   1296,
@@ -2292,6 +2357,9 @@
                   -992
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.door_opened.84"
+                },
                 "category": "doors"
               },
               {
@@ -2320,9 +2388,6 @@
               },
               {
                 "id": "switch_753",
-                "collectedBy": {
-                    "flag": "freedoom1.e1m1.switch_used.753"
-                },
                 "label": "Floor Switch",
                 "world": [
                   2064,
@@ -2330,6 +2395,9 @@
                   -237
                 ],
                 "kind": "poi",
+                "collectedBy": {
+                  "flag": "freedoom1.e1m1.switch_used.753"
+                },
                 "category": "switches",
                 "links": [
                   {
