@@ -293,3 +293,23 @@
   the entry's title, only for an entry with a time; an entry with no time, no `shows` or no built
   picture is drawn as before. What an entry may show before the player has met it is the pack's to
   leave out, as its names are (MISSIONS-32). _(#731; the lead, 2026-12-26)_
+- **MISSIONS-55** A mission may say where its next part is, `pins`: a list tried in order, each a
+  pin and its place, and optionally the condition it is for (`when`). While the mission is still to
+  do its row has the guide's "Show on map" button for the first whose `when` holds (one with no
+  `when` always does), so a trade quest points at whoever wants the thing held now. The button does
+  what a walkthrough step's does: the place's map, floor and pin, or the grey "On the map in
+  <place>" (ITEMS-50, ITEMS-75, ITEMS-76). No button when none holds, when all that is left to
+  match reads unknown (a wrong place is worse than none), when the mission is done, failed or its
+  state isn't read, and on a row the level draws as "?". A mission without `pins` is drawn as
+  before. _(the maintainer's Zelda side quests, 2026-12-26: story steps could be shown, side quests
+  couldn't)_
+- **MISSIONS-56** A pack's timeline entry (the Bombers' Notebook) may carry the same `pins`, with
+  the same button, unless it is done or missed. Its text and lists are bounded as a view's are.
+  _(as MISSIONS-55)_
+- **MISSIONS-57** The pack check refuses a `pins` list with an entry after one that always holds,
+  and a `when` naming something the pack doesn't declare. Maps can be built on the player's PC, so
+  a pack's own test checks the pins themselves: `rowPinProblems` names each whose place or pin the
+  maps it is given lack, and `catalogueRowPins` lists a catalogue's. _(as MISSIONS-55)_
+- **MISSIONS-58** The button stands on a line of its own under everything the row says, at the
+  title's left edge, the size of the guide's, with a touch area of 44 px, on a phone and an iPad;
+  the keys reach it and press it, and nothing leaves the row. _(as MISSIONS-55)_

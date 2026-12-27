@@ -11,7 +11,8 @@ import { UnseenMark, UnseenRow } from './Spoilers.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { IconClose } from '../icons.js';
-import { PinAction, StatusMark } from './GuideBits.js';
+import { StatusMark } from './GuideBits.js';
+import { EntryPinAction } from './RowPinAction.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
 import { useGridColumns } from '../hooks/useGridColumns.js';
 import { slotGridColumns } from './slot-columns.js';
@@ -146,7 +147,12 @@ function EntrySlotDetail(props: {
                 )}
                 <EntryDetails entry={entry} state={props.state} ctx={props.ctx} guide={guide} />
                 <div className="guide-acts">
-                    <PinAction guide={guide} pinId={entry.pinId} locationId={entry.locationId} />
+                    <EntryPinAction
+                        guide={guide}
+                        entry={entry}
+                        state={props.state}
+                        ctx={props.ctx}
+                    />
                 </div>
             </div>
         </RowDetails>

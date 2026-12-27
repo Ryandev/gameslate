@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { entryFactProblems } from './facts.js';
+import { ViewRowPinsSchema } from './row-pins.js';
 import { boundedId, boundedText, STATE_LIMITS } from './state/state-limits.js';
 
 /*
@@ -65,6 +66,8 @@ export const TimelineEntrySchema = z
         /** who or what it is about, one or two pictures the pack has, drawn beside its time
          * (MISSIONS-51, sdk 0.45.0); only an entry with a time has one */
         shows: TimelineShowSchema.optional(),
+        /** where its next part is, as a mission's `pins` (MISSIONS-56, sdk 0.46.0) */
+        pins: ViewRowPinsSchema.optional(),
     })
     .superRefine((entry, ctx) => {
         for (const message of entryFactProblems(`timeline entry ${entry.id}`, entry))

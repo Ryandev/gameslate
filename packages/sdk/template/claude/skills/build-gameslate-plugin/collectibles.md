@@ -491,3 +491,11 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   near it, using only what every spoiler level may show (gameslate-ps1, 2026-12-26).
 - **Print a list's words before building the maps that carry them,** at their longest and beside the row's
   buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).
+
+**A quest's row points at its next part** (`pins` on a mission, a timeline entry and a Ref or item
+guide entry; MISSIONS-55, ITEMS-91). List them furthest along first, each with the `when` it is for;
+only a `when` that reads met counts, so an unread flag gives no button rather than a wrong place. A
+person who moves by the clock gets one entry a window, and the entry's words say when. Test every
+state a trade can be in, not the list: which pin shows, and that it is on the map you build
+(`rowPinProblems(catalogueRowPins(catalogue), places)`). Until core #745 lands a route prints its
+pin's real name, so give no pin whose name the default level still holds back.
