@@ -665,6 +665,35 @@ describe('a walkthrough step shows (MISSIONS-43)', () => {
     });
 });
 
+describe('a mission shows (MISSIONS-59)', () => {
+    const cat = (shows: unknown): unknown => ({
+        items: [{ id: 'slingshot', label: 'Slingshot' }],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [{ id: 'm', title: 'M', group: 'side', done: { has: 'slingshot' }, shows }],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    });
+
+    it('MISSIONS-59: takes one or two entries, and refuses an item the catalogue does not list', () => {
+        expect(checkCatalogue(cat([{ item: 'slingshot' }, { icon: 'maria' }]))).toEqual([]);
+        expect(checkCatalogue(cat([{ actor: 'x' }, { item: 'ghost' }]))).toEqual([
+            'mission m.shows: unknown item "ghost"',
+        ]);
+    });
+
+    it.each([
+        ['an empty list', []],
+        ['three entries', [{ actor: 'a' }, { actor: 'b' }, { actor: 'c' }]],
+        ['an entry naming two kinds', [{ actor: 'a', icon: 'b' }]],
+    ])('MISSIONS-59: refuses %s', (_why, shows) => {
+        expect(checkCatalogue(cat(shows))).not.toEqual([]);
+    });
+});
+
 describe('QUEST-101: an item entry says what drops it in a sentence', () => {
     it('takes droppedBy, a non-empty sentence', () => {
         const e = ReferenceEntrySchema.parse({

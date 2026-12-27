@@ -70,6 +70,20 @@ function foundForCell(lm: MapLandmark, c: PinSpoilerContext): boolean {
     return pinFound(lm, c) === 'met' && !isDonePlace(lm, done, c.pinCategories);
 }
 
+/** Whether the player has been in an area (a location id), the one they are in now included. */
+export const areaVisited = (scope: Pick<SpoilerScope, 'here' | 'visited'>, area: string): boolean =>
+    area === scope.here || scope.visited.has(area);
+
+/** SPOILERS-12: whether the pin is in, or leads to, an area its pack names that isn't visited. */
+export function pinAreaUnvisited(
+    lm: MapLandmark,
+    c: Pick<PinSpoilerContext, 'scope' | 'state' | 'pinRules'>,
+): boolean {
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const area = c.state ? findPinArea(ref, c.pinRules, c.state) : lm.area;
+    return area !== undefined && !areaVisited(c.scope, area);
+}
+
 /** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
 export function pinSpoilerView(
     lm: MapLandmark,
@@ -84,15 +98,13 @@ export function pinSpoilerView(
      * (MAP-62) is no find, so it goes with its room until the room is entered. */
     if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c)) return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
-    const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
-    const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
     const found = pinFound(lm, c);
     const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
     const key = spoilerKey.pin(locationId, lm.id);
     const view = scope.view(key, { found, safe: resultOf(reveal, state), kind: 'title' }, [
         lm.label,
     ]);
-    if (view !== 'shown' || !unvisited) return view;
+    if (view !== 'shown' || !pinAreaUnvisited(lm, c)) return view;
     /* SPOILERS-12: in (or leading to) an area not visited, as a name of it would be */
     return spoilerView(scope.level, {
         found,

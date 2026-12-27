@@ -30,6 +30,23 @@ describe('FIRSTRUN-21: waiting for a stated time at most', () => {
         expect(result.current).toBe(false);
     });
 
+    it('FIRSTRUN-22: what is waited for changing is true in the same render, not one frame later', () => {
+        const now = { about: 'a' };
+        const seen: boolean[] = [];
+        const { rerender } = renderHook(() => {
+            const waiting = useGivenUp(true, 1000, now.about);
+            seen.push(waiting);
+            return waiting;
+        });
+        tick(1001);
+        expect(seen.at(-1)).toBe(false);
+        const before = seen.length;
+        now.about = 'b';
+        rerender();
+        expect(seen.length).toBeGreaterThan(before);
+        expect(seen.slice(before)).not.toContain(false);
+    });
+
     it('FIRSTRUN-21: what is waited for changing starts the time again', () => {
         const now = { about: 'a' };
         const { result, rerender } = renderHook(() => useGivenUp(true, 1000, now.about));
