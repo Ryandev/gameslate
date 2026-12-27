@@ -13,6 +13,7 @@ import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
+import { pluginLogFor } from './plugin-log.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -395,7 +396,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const problems = problemsFor(sub, paths, CORE_VERSION);
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
-        log: line => console.error(line),
+        log: pluginLogFor(sub, line => console.error(line)),
         onProblem: problems.add,
         isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
         gameFolders: await startingFolders(sub),

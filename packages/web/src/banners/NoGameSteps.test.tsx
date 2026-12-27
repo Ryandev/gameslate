@@ -51,7 +51,7 @@ describe('NoGameSteps', () => {
         const withOs = async (
             reply: Response | null,
             lastPlayed: string | null = null,
-            props: { live?: boolean; asked?: boolean } = {},
+            props: { live?: boolean; asked?: boolean; running?: boolean } = {},
         ) => {
             const fetchMock = vi.fn(() =>
                 Promise.resolve(reply ?? new Response('{}', { status: 500 })),
@@ -90,6 +90,12 @@ describe('NoGameSteps', () => {
             });
             expect(fetchMock).toHaveBeenCalledTimes(1);
             expect(r.container.querySelector('ol li')?.textContent).toContain('GameSlate supports');
+        });
+
+        it('FIRSTRUN-27: with a game running that is not read (Never, or blocked) the steps are not drawn', async () => {
+            const { r } = await withOs(null, null, { running: true });
+            expect(r.container.querySelector('ol')).toBeNull();
+            expect(r.container.textContent).not.toMatch(/start a game/);
         });
 
         it('SHELL-60: with a game running that waits for an answer the steps are not drawn', async () => {

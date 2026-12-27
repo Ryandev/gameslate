@@ -116,7 +116,9 @@ describe('NoMap', () => {
         t.unmount();
         stubPlugins(plugins(running('other')));
         const other = render(
-            <NoMap m={model({ ...building, gameState: state({ locationId: 'e1m1' }) })} />,
+            <MayChange.Provider value>
+                <NoMap m={model({ ...building, gameState: state({ locationId: 'e1m1' }) })} />
+            </MayChange.Provider>,
         );
         await settle();
         expect(other.text()).not.toContain('Building');

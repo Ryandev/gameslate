@@ -10,7 +10,8 @@ import { AskAgain } from './AskAgain.js';
 import { MayChange } from './PluginFiles.js';
 import {
     ANSWER_ELSEWHERE,
-    BUILD_TIME_WORDS,
+    BUILD_MEANWHILE,
+    BUILD_PLACE_FIRST,
     FILES_NOT_FOUND,
     questionFor,
     type BuildQuestionFacts,
@@ -74,12 +75,51 @@ describe('the question', () => {
         );
         expect(document.body.querySelector('h2 b')).toBeNull();
         expect(document.body.textContent).toContain('the .o2r file');
-        expect(document.body.textContent).toContain(BUILD_TIME_WORDS);
-        expect(BUILD_TIME_WORDS).toBe(
-            'This can take from a few minutes to about an hour. You can play meanwhile.',
-        );
+        expect(document.body.textContent).toContain(BUILD_MEANWHILE);
         expect(button('Build maps')).toBeDefined();
         expect(button('Not now')).toBeDefined();
+    });
+
+    it('FIRSTRUN-26: says no number of minutes, and the place first only where the PC says the plugin builds it so', () => {
+        expect(BUILD_MEANWHILE).toBe('You can play meanwhile.');
+        expect(BUILD_PLACE_FIRST).toBe(
+            "The place you're in comes first, and the rest builds while you play.",
+        );
+        start(<BuildQuestion facts={askOf()} api={api()} />);
+        expect(document.body.textContent).not.toMatch(/minutes|hour/);
+        expect(document.body.textContent).not.toContain(BUILD_PLACE_FIRST);
+    });
+
+    it('FIRSTRUN-26: where the PC says the place comes first, the question says so', () => {
+        const first = questionGame({
+            build: {
+                folder: '~/Games/oot',
+                missing: false,
+                declined: false,
+                ended: null,
+                placeFirst: true,
+            },
+        });
+        start(<BuildQuestion facts={askOf({ games: [first] })} api={api()} />);
+        expect(document.body.textContent).toContain(BUILD_PLACE_FIRST);
+        expect(document.body.textContent).not.toMatch(/minutes|hour/);
+    });
+
+    it('FIRSTRUN-26: the folder the game was found in is on top of the list', () => {
+        const lines = [
+            { folder: '~/Downloads', files: 'the .o2r file' },
+            { folder: '~/Games/oot', files: 'the .o2r file' },
+        ];
+        start(
+            <BuildQuestion
+                facts={askOf({ files: { ...questionPlugin().files, lines } })}
+                api={api()}
+            />,
+        );
+        const folders = [...document.body.querySelectorAll('.plugin-files-folder')].map(
+            e => e.textContent,
+        );
+        expect(folders).toEqual(['~/Games/oot', '~/Downloads']);
     });
 
     it('FIRSTRUN-14: what a yes leaves behind is said plainly: the files stay allowed, map building stays on, and any of the plugin’s games with none may build by itself', () => {

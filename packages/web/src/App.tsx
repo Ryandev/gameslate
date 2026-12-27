@@ -250,6 +250,7 @@ function PageBody(props: {
                             live={m.live.connStatus === 'live'}
                             asked={consentHoldsGame(m.live.consent)}
                             reading={consentReadingGame(m.live.consent) !== null}
+                            running={m.live.unsupportedGame !== null}
                         />
                     )
                 ) : page === 'settings' ? (

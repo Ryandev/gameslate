@@ -426,6 +426,24 @@ export class WrappedGame {
     }
 }
 
+/** What to say when the game could not be started (LAUNCH-01 of #867): what went wrong in a
+ * player's words, not a stack trace; the exit code the shell expects (127 not found, 126 not run). */
+export function startFailure(
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } {
+    if (err.code === 'ENOENT') {
+        const here = command.includes('/') ? '' : ` If it's in this folder, type ./${command}`;
+        return { text: `Couldn't find ${command}.${here}`, exit: 127 };
+    }
+    if (err.code === 'EACCES')
+        return {
+            text: `${command} isn't allowed to run. If it's a file you downloaded, make it runnable first: chmod +x ${command}`,
+            exit: 126,
+        };
+    return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
+}
+
 /**
  * `gameslate run -- <command> [args...]`
  * Spawns the game as a direct descendant so Yama `ptrace_scope=1` permits reading `/proc/<pid>/mem`
@@ -475,6 +493,15 @@ export async function runLaunchWrapper(
     }, POLL_MS);
 
     return await new Promise<number>(resolve => {
+        /* the game never started: say why, once, and end as the exit would */
+        child.on('error', err => {
+            const failure = startFailure(command, err);
+            console.error(`gameslate run: ${failure.text}`);
+            clearInterval(timer);
+            game.stop();
+            link.end();
+            resolve(failure.exit);
+        });
         child.on('exit', code => {
             clearInterval(timer);
             game.stop();

@@ -29,6 +29,12 @@ function localAssetProps(a: AppModel['localAssets']) {
     };
 }
 
+/* where the Map says to build (FIRSTRUN-25): its own button below, or another screen */
+function buildButtonOf(mayChange: boolean, own: { kind: string } | null, ask: unknown) {
+    if (!mayChange) return 'elsewhere';
+    return own?.kind === 'ask' && !ask ? 'below' : 'none';
+}
+
 /** The Map where it is shown; it also ends a visit to another place (MAP-310) once the Map is left. */
 export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown: boolean }) {
     useLeaveViewedAreaOf(shown, m);
@@ -186,6 +192,7 @@ export function NoMap({
                 mapStatus={m.registryStatus}
                 mapBuild={mapBuildFor(pack, localAssets.extraction)}
                 mapsJob={mapsJob}
+                buildButton={buildButtonOf(mayChange, own, ask)}
                 nudgeCard={nudge.nudgeCard}
                 onNudge={tier => void nudge.runMapNudge(tier)}
             />

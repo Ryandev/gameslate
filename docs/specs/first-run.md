@@ -182,8 +182,7 @@ Linux the launch option is the player's yes to it, and the build question then f
 
 - **FIRSTRUN-10** When a game is being read, its plugin can build maps and none
   are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (the lines
-  of FILES-06, the same words as the build's own question today), how long ("This can take from a
-  few minutes to about an hour. You can play meanwhile."; never a number from a plugin), and
+  of FILES-06, the same words as the build's own question today), how long ("You can play meanwhile.", never a number, from the PC or from a plugin: FIRSTRUN-26), and
   **Build maps** / **Not now**. It is drawn as the scrolling pop-up the share sheet uses (a dialog
   that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
   on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
@@ -325,9 +324,9 @@ Linux the launch option is the player's yes to it, and the build question then f
    reset` asks today (FIRSTRUN-04, 05).
 4. **A fragment that asks for the card:** none. The daemon remembers the PC just asked and tells
    only a page on this computer, once, for a minute (FIRSTRUN-04).
-5. **"About how long":** no number the first time and none from a plugin: "This can take from a
-   few minutes to about an hour. You can play meanwhile."; with an earlier build on this PC, its
-   own time (FIRSTRUN-10).
+5. **"About how long":** no number the first time and none from a plugin: "You can play meanwhile." (FIRSTRUN-26; it was
+   "This can take from a few minutes to about an hour" until #867); with an earlier build on this PC,
+   its own time (FIRSTRUN-10).
 6. **MAP-82's own ask:** both exist, as one component on two occasions.
 7. **GAMEDIR:** separate, as GAMEDIR-07 has it.
 8. **Who closes the card:** neither: it says "A device connected." and stays open with Done,
@@ -335,3 +334,25 @@ Linux the launch option is the player's yes to it, and the build question then f
 
 Still open for the maintainer: only whether the first-run flow should ever connect other devices
 without a press (the recorded decision says no).
+- **FIRSTRUN-24** `gameslate run -- <command>` that cannot start the command says why in a player's
+  words, once, and ends with the shell's code, never "Unhandled 'error' event" and a stack: a command
+  not found is "Couldn't find <command>." with, for a bare name, "If it's in this folder, type
+  ./<command>" (127); one that is not allowed to run says so and how to allow it, `chmod +x`
+  (126); anything else "Couldn't start <command>: <why>" (126). Its output carries none of the
+  core's "wasn't tested with core" notes for plugins (they stay in the daemon's log). _(#867, 1; the
+  maintainer's first-run, 2026-12-27)_
+- **FIRSTRUN-25** The Map's words for a game whose maps are not built point only at a button that is
+  on that page: "press "Build maps" below." where the Map's own button is drawn (after "Not now",
+  FIRSTRUN-12); nothing about a button where there is none; on a screen that may not change plugins
+  only "Answer on the PC or a paired device.". Never "open the cog and press Build maps". _(#867, 2)_
+- **FIRSTRUN-26** The build question says "You can play meanwhile." and no number of minutes. Where the
+  PC says the plugin builds the place the player is in first (`build.placeFirst`, an optional field
+  of `GET /api/plugins`), it says "The place you're in comes first, and the rest builds while you
+  play." instead. In its list of folders the one the game was found in is on top. _(#867, 3. Not
+  built: the PC filling `placeFirst`; a plugin's asset parts name their places only when the
+  asset code lists them, which the PC does not read before a build, so no plugin sets it yet and
+  the question says "You can play meanwhile." alone.)_
+- **FIRSTRUN-27** With a game running that is not being read (the player chose Never, or it is
+  blocked, so the PC says why it is not read), the Map's page does not list the steps to start a
+  game. _(#867, 4)_
+
