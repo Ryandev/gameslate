@@ -1182,15 +1182,15 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   There is no maps switch: with every folder off, maps are paused.
 - SETTINGS-251 The main switch off is Blocked: no reader is given the game, no state is taken, no
   map is built. Every switch off is Blocked too, however the last one was turned off.
-- SETTINGS-252 One pure function (`permissionStatus`) computes a game's status and what each of its
+- **SETTINGS-252** One pure function (`permissionStatus`) computes a game's status and what each of its
   switches shows and can do, from the stores; every screen asks it, none repeats its rules.
-- SETTINGS-253 "Allowed" is never the status while the live switch is off, a block stands, or any
+- **SETTINGS-253** "Allowed" is never the status while the live switch is off, a block stands, or any
   folder offered is off; those are Partly allowed, or Blocked when nothing is on.
-- SETTINGS-254 The first tests of the function are rows 3, 7 and 9 of the matrix: Allow with live
+- **SETTINGS-254** The first tests of the function are rows 3, 7 and 9 of the matrix: Allow with live
   off is not Allowed; a block with an Allow is Blocked; a block with live off is Blocked.
-- SETTINGS-255 Partly allowed: main on and an Allow held, with live off, or a folder off, or an
+- **SETTINGS-255** Partly allowed: main on and an Allow held, with live off, or a folder off, or an
   Allow that covers only some of the game's builds.
-- SETTINGS-256 Asks first: main on and no Allow held, or an update pause; with at least one switch
+- **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
   that could read once the player says yes. A game answered Never reads nothing and is Blocked.
 - SETTINGS-257 What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
   `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
