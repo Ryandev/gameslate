@@ -6250,14 +6250,7 @@ button.guide-need {
 .spot-popover.is-unseen .reveal-btn {
     margin-top: 8px;
 }
-.spoiler-level-help {
-    display: block;
-    margin-top: 6px;
-    font-size: 12.5px;
-    line-height: 1.4;
-    color: var(--muted);
-}
-/* the dropdown's buttons keep their own width on the plate's column */
+/* the rows' neighbour button keeps its own width on the plate's column */
 .spoiler-section .ai-fields > .tool-btn {
     align-self: flex-start;
 }
@@ -6287,15 +6280,26 @@ button.guide-need {
     line-height: 1.45;
     color: var(--ink);
 }
-.spoiler-levels {
+/* SETTINGS-354: one choice out of a short list, a row each (ChoiceRows): the whole row is the
+ * radio button's tap target (SETTINGS-355), the chosen one marked by a tick and a heavier name
+ * as well as its outline (SETTINGS-356) */
+.choice-rows {
     margin: 0;
     padding: 0;
     border: none;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
-.spoiler-level-row {
+.choice-legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+.choice-row {
     display: flex;
     align-items: flex-start;
     gap: 12px;
@@ -6307,38 +6311,51 @@ button.guide-need {
     border-radius: var(--radius-sm);
     cursor: pointer;
 }
-.spoiler-level-row.is-chosen {
+.choice-row.is-chosen {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
-.spoiler-level-row input {
+.choice-row input {
     flex: none;
     width: 20px;
     height: 20px;
     margin: 1px 0 0;
     accent-color: var(--accent);
 }
-.spoiler-level-row input:focus-visible {
+.choice-row input:focus-visible {
     outline: none;
 }
-.spoiler-level-row:has(input:focus-visible) {
+.choice-row:has(input:focus-visible) {
     outline: 2px solid var(--accent-text);
     outline-offset: 2px;
 }
-.spoiler-level-text {
+.choice-row-text {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 3px;
 }
-.spoiler-level-name {
+.choice-row-name {
     font-size: 15px;
     font-weight: 600;
     color: var(--ink-strong);
+    overflow-wrap: anywhere;
 }
-.spoiler-level-desc {
+.choice-row.is-chosen .choice-row-name {
+    font-weight: 700;
+}
+.choice-row-desc {
     font-size: 13px;
     line-height: 1.4;
     color: var(--muted);
+    overflow-wrap: anywhere;
+}
+.choice-row-tick {
+    flex: none;
+    width: 1em;
+    font-weight: 700;
+    color: var(--accent-text);
 }
 .spoiler-ask .spoiler-continue {
     min-height: 44px;
