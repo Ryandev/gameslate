@@ -1313,7 +1313,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   the page ships.)
 - **SETTINGS-294** Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by
   a test over a game with both.
-- SETTINGS-295 A player who goes back to an older GameSlate (the updater keeps one) is not given a
+- **SETTINGS-295** A player who goes back to an older GameSlate (the updater keeps one) is not given a
   permission back that a newer one took away: nothing blocked, removed or switched off since the
   move is read as allowed by the older version. Held by the choice recorded under "Going back to an
   older version" below, and its test.
@@ -1334,8 +1334,9 @@ function mirrors the reductions the old files can say into them, and only adds, 
   answers file, so an older version sees both as they are.
 
 Turning something back on never removes a mirrored entry: an older version stays at least as
-reduced as it was. The mirror is written after the store has held and read back; if it can't be
-written the store is put back as it was and the change is refused (SETTINGS-261). The migration
+reduced as it was. The mirror is written once the store file exists and has been written for this
+change, and before the read-back is judged; if it can't be written, or the read-back differs,
+every file is put back as it was and the change is refused (SETTINGS-261, 284). The migration
 itself still never edits an old file (SETTINGS-266): only the write function adds to them, and
 only after `permissions.json` exists, so the migration never reads its own mirror.
 

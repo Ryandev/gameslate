@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { snapshotFiles } from './file-snapshot.js';
+import { LegacyFiles } from './legacy-mirror.js';
 import { PERMISSIONS_UNWRITABLE } from './game-permissions.js';
 import {
     NOT_KEPT,
@@ -99,6 +100,7 @@ function rig(
         },
         foldersProblem: () => running.problem(),
         snapshot: () => snapshotFiles(dir, STORE_FILES),
+        legacy: new LegacyFiles(dir, () => {}),
         changed: () => calls.push('changed'),
         log: line => calls.push(`log ${line}`),
     };
@@ -577,6 +579,82 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
     });
 });
 
+describe('a file that cannot even be copied first (SETTINGS-284)', () => {
+    it('SETTINGS-284: the change is refused with a reason, and nothing is written', () => {
+        put('permissions.json', storeWith('h', { read: false }));
+        const before = fs.readFileSync(file('permissions.json'), 'utf8');
+        fs.mkdirSync(file('plugins.json'));
+        const { writer } = rig();
+        expect(writer.setLive('g', false)).toBe(NOT_KEPT);
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe(before);
+        expect(sentCalls()).toEqual([]);
+    });
+});
+
+describe('going back to an older GameSlate (SETTINGS-295)', () => {
+    /* what an older build reads: its block list, and the features it has off for each plugin */
+    const olderReads = () => {
+        const blocks = fs.existsSync(file('reading-blocks.json'))
+            ? (JSON.parse(fs.readFileSync(file('reading-blocks.json'), 'utf8')) as {
+                  games: string[];
+                  folders: string[];
+              })
+            : { games: [], folders: [] };
+        const off = fs.existsSync(file('plugins.json'))
+            ? (
+                  JSON.parse(fs.readFileSync(file('plugins.json'), 'utf8')) as {
+                      off: Record<string, string[]>;
+                  }
+              ).off
+            : {};
+        return { games: blocks.games, folders: blocks.folders, off };
+    };
+
+    it('SETTINGS-295: a game blocked now is still blocked for an older build, and unblocking removes nothing', () => {
+        put('reading-blocks.json', { games: ['x'], folders: ['~/Games/keep'] });
+        const { writer } = rig();
+        expect(writer.setRead('g', false)).toBeNull();
+        expect(olderReads()).toMatchObject({ games: ['x', 'g'], folders: ['~/Games/keep'] });
+        expect(writer.setRead('g', true)).toBeNull();
+        expect(olderReads().games).toEqual(['x', 'g']);
+    });
+
+    it('SETTINGS-295: a live switch off, plugin-wide or per game, is off for the older build, never turned on', () => {
+        put('plugins.json', { off: { other: ['assets'] } });
+        const { writer, blocks } = rig();
+        expect(writer.setLive('g', false)).toBeNull();
+        expect(olderReads().off).toEqual({ other: ['assets'], demo: ['live'] });
+        expect(writer.setLive('g', true)).toBeNull();
+        expect(olderReads().off.demo).toEqual(['live']);
+        expect(writer.setPluginMaps('demo', ['g', 'h'], false)).toBeNull();
+        expect(olderReads().off.demo).toEqual(['live', 'assets']);
+        /* the mirror is not read back as the plugin's old switch: nothing is held by it */
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.heldLive]).toEqual([]);
+    });
+
+    it('SETTINGS-295: an older build is given only what the old files held, and the migration never reads the mirror', () => {
+        const { writer, blocks } = rig();
+        expect(writer.setPluginLive('demo', ['g', 'h'], false)).toBeNull();
+        expect(olderReads().off).toEqual({ demo: ['live'] });
+        expect(writer.setLive('h', true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.liveOff]).toEqual(['g']);
+        expect(now.kind === 'ok' && now.heldLive.size).toBe(0);
+    });
+
+    it('SETTINGS-295: a mirror that cannot be written refuses the change and puts the store back', () => {
+        put('permissions.json', storeWith('h', { read: false }));
+        const before = fs.readFileSync(file('permissions.json'), 'utf8');
+        /* the old file can be read but not replaced: its temporary copy is in the way */
+        fs.mkdirSync(file('plugins.json.tmp'));
+        const { writer } = rig();
+        expect(writer.setLive('g', false)).toMatch(/older GameSlate/);
+        expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe(before);
+        expect(sentCalls()).toEqual([]);
+    });
+});
+
 /* a host over `blocks` that records the state it finds when it is told */
 function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
     return {
@@ -589,6 +667,7 @@ function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
         forgetFolders: undefined,
         foldersProblem: () => null,
         snapshot: () => snapshotFiles(dir, STORE_FILES),
+        legacy: new LegacyFiles(dir, () => {}),
         changed,
         log: () => {},
     };

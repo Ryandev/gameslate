@@ -4,6 +4,7 @@ import type { PermissionHost } from '../attach/permission-writes.js';
 import { pausedProblem } from '../attach/consent-posts.js';
 import { shownText } from '../attach/consent-facts.js';
 import { snapshotFiles } from '../attach/file-snapshot.js';
+import { LegacyFiles } from '../attach/legacy-mirror.js';
 import { reviewAgain } from './file-grants.js';
 import { resolvedFolder } from '../game-folders/game-folders.js';
 import type { FileGrant, PluginManifest } from '@gameslate/sdk';
@@ -176,6 +177,7 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
         forgetFolders: gameId => opts.gameFolders().running?.forgetGame(gameId),
         foldersProblem: () => opts.gameFolders().running?.problem() ?? null,
         snapshot: () => snapshotFiles(opts.blocks.configDir, PERMISSION_FILES),
+        legacy: new LegacyFiles(opts.blocks.configDir, line => opts.log(line)),
         changed: () => {
             opts.consent?.refresh();
             opts.onLiveSources(control.liveSources(), control.blockedSources());

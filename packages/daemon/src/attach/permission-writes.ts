@@ -1,5 +1,6 @@
 import type { ConsentDesk } from './consent-desk.js';
 import { recordOf } from './game-permissions.js';
+import type { LegacyMirror } from './legacy-mirror.js';
 import { applyHeldLive, dropHeld, isHeld, type LoadedGames } from './permission-migration.js';
 import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
 
@@ -34,6 +35,8 @@ export interface PermissionHost {
     forgetFolders: ((gameId: string) => void) | undefined;
     /** why the record of agreed folders can't be used, or null */
     foldersProblem(): string | null;
+    /** the old files an older build still reads: reductions are added to them (SETTINGS-295) */
+    legacy: LegacyMirror;
     /** copies the files a multi-step change touches; the returned function puts them back (SETTINGS-284) */
     snapshot(): () => void;
     /** after a change that held: the desk asks again, the readers are given what is left */
@@ -58,7 +61,17 @@ export class PermissionWriter {
         if (unusable !== null) return unusable;
         /* all or nothing: a step that fails, or a store that reads back wrong, puts every file back
          * (SETTINGS-284) */
-        const putBack = this.host.snapshot();
+        let putBack: () => void;
+        try {
+            putBack = this.host.snapshot();
+        } catch (e) {
+            /* Reported: a file that can't be copied first can't be put back, so nothing is changed and
+             * the player is told it was not kept; the journal says so without the error's text, which
+             * can hold a path */
+            void e;
+            this.host.log(`[permissions] ${what}: not started, a file could not be copied first`);
+            return NOT_KEPT;
+        }
         const problem = this.attempt(step, held);
         if (problem !== null) {
             putBack();
@@ -67,6 +80,14 @@ export class PermissionWriter {
         this.host.log(`[permissions] ${what}`);
         this.host.changed();
         return null;
+    }
+
+    /* The mirror into the old files runs only once the store itself is written: until then the
+     * migration reads the old files, and would read its own mirror back (SETTINGS-295). */
+    private mirrored(mirror: () => string | null): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        return perms.stored ? mirror() : null;
     }
 
     private attempt(
@@ -90,7 +111,11 @@ export class PermissionWriter {
             `${gameId}: read ${on ? 'on' : 'off'}`,
             () => {
                 const refused = on ? this.forgetAnswers(gameId, 'nevers') : null;
-                return refused ?? this.host.blocks.setGame(gameId, !on, offered);
+                const written = refused ?? this.host.blocks.setGame(gameId, !on, offered);
+                /* an older build reads its own block list (SETTINGS-295) */
+                return (
+                    written ?? (on ? null : this.mirrored(() => this.host.legacy.blockGame(gameId)))
+                );
             },
             now => now.games.has(gameId) === !on,
         );
@@ -98,10 +123,15 @@ export class PermissionWriter {
 
     /** "Follow the game live". */
     setLive(gameId: string, on: boolean): string | null {
-        if (this.host.offered(gameId) === null) return NOT_OFFERED;
+        const offered = this.host.offered(gameId);
+        if (offered === null) return NOT_OFFERED;
         return this.commit(
             `${gameId}: live ${on ? 'on' : 'off'}`,
-            () => this.host.blocks.setRecord(gameId, r => ({ ...r, live: on })),
+            () =>
+                this.host.blocks.setRecord(gameId, r => ({ ...r, live: on })) ??
+                (on
+                    ? null
+                    : this.mirrored(() => this.host.legacy.switchOff(offered.pluginId, 'live'))),
             now => now.liveOff.has(gameId) === !on,
         );
     }
@@ -176,7 +206,10 @@ export class PermissionWriter {
                 const held = on
                     ? dropHeld(perms.content, pluginId, 'live').held
                     : perms.content.held;
-                return this.host.blocks.permissions.write({ games, held });
+                return (
+                    this.host.blocks.permissions.write({ games, held }) ??
+                    (on ? null : this.mirrored(() => this.host.legacy.switchOff(pluginId, 'live')))
+                );
             },
             now =>
                 gameIds.every(id => now.liveOff.has(id) === !on) &&
@@ -204,7 +237,11 @@ export class PermissionWriter {
                 }
                 /* "off" also stands as a hold, so a folder offered later is blocked too and nothing
                  * is built meanwhile (SETTINGS-286) */
-                return on ? this.dropHold(pluginId, 'assets') : this.holdMaps(pluginId);
+                if (on) return this.dropHold(pluginId, 'assets');
+                return (
+                    this.holdMaps(pluginId) ??
+                    this.mirrored(() => this.host.legacy.switchOff(pluginId, 'assets'))
+                );
             },
             now =>
                 folders.every(f => now.folders.has(f) === !on) &&
