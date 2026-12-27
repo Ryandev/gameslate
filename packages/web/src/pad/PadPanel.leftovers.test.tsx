@@ -66,15 +66,13 @@ describe('PADREF-92: a box taller than the screen is brought to its heading', ()
         expect(calls[0]).toMatchObject({ block: 'start', behavior: 'smooth' });
     });
     it('jumps instead of gliding when the player asks for reduced motion', () => {
-        const media = vi
-            .spyOn(window, 'matchMedia')
-            .mockImplementation(
-                query =>
-                    ({
-                        matches: query.includes('reduce'),
-                        media: query,
-                    }) as unknown as MediaQueryList,
-            );
+        const media = vi.spyOn(window, 'matchMedia').mockImplementation(
+            query =>
+                ({
+                    matches: query.includes('reduce'),
+                    media: query,
+                }) as unknown as MediaQueryList,
+        );
         try {
             expect(opened(-300, window.innerHeight + 400)[0]).toMatchObject({
                 block: 'start',
