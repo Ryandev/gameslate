@@ -17,7 +17,14 @@ import { getPrimaryLanIp } from './mdns.js';
 import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
 import { newLiveSession } from '../live-session.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
-import { addressLink, fixedOnByEnv, NETWORK_ACCESS_ENV, NetworkAccess } from './network-access.js';
+import {
+    addressLink,
+    fixedOnByEnv,
+    NETWORK_ACCESS_ENV,
+    NetworkAccess,
+    NO_MAIN_CODE,
+    NO_MAIN_TO_LET_IN,
+} from './network-access.js';
 import type { CertificateReset } from '../tls/certificate-reset.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { PlayerStore } from '../player/player-store.js';
@@ -166,7 +173,14 @@ function loopbackHandshake(port: number): Promise<'handshake' | 'closed'> {
 const running: Array<{ daemon: GameSlateDaemon; tmp: string }> = [];
 
 async function startDaemon(
-    opts: { saved?: boolean; fixed?: boolean; tmp?: string; ownMdns?: boolean } = {},
+    opts: {
+        saved?: boolean;
+        fixed?: boolean;
+        tmp?: string;
+        ownMdns?: boolean;
+        /** the PC's page has claimed the main device (PAIRING-59): the network is let in only then */
+        claimed?: boolean;
+    } = {},
 ) {
     const tmp = opts.tmp ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-network-'));
     const mdns = { starts: 0, stops: 0 };
@@ -186,6 +200,12 @@ async function startDaemon(
         pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
     });
     await daemon.start();
+    if (opts.claimed !== false)
+        await request('127.0.0.1', daemon.port, {
+            method: 'POST',
+            path: '/api/pairing/claim',
+            body: '{}',
+        });
     phoneTrusts = tmp;
     running.push({ daemon, tmp });
     return { daemon, port: daemon.port, mdns, tmp };
@@ -444,6 +464,45 @@ describe('turning it on', () => {
     });
 });
 
+describe("turning it on as the PC's own act, with no page (FIRSTRUN-04)", () => {
+    it('FIRSTRUN-04: lets the network in, saved, as the button does, and a second call changes nothing', async () => {
+        const { daemon, port, tmp } = await startDaemon({ claimed: false });
+        expect(await daemon.connect.fromPc()).toEqual({
+            network: 'left-off',
+            problem: null,
+        });
+        expect(await answers(LAN, port)).toBe(false);
+        /* a main device first: the PC's own page claims */
+        expect(
+            (
+                await request('127.0.0.1', port, {
+                    method: 'POST',
+                    path: '/api/pairing/claim',
+                    body: '{}',
+                })
+            ).status,
+        ).toBe(200);
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+        expect(await answers(LAN, port)).toBe(true);
+        expect(daemon.lanAccess).toBe(true);
+        expect(JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8')).lanAccess).toBe(
+            true,
+        );
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+    });
+
+    it('FIRSTRUN-07: where the service keeps the network on, it only says it is on', async () => {
+        const { daemon } = await startDaemon({ fixed: true });
+        await request('127.0.0.1', daemon.port, {
+            method: 'POST',
+            path: '/api/pairing/claim',
+            body: '{}',
+        });
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+        expect(daemon.lanAccess).toBe(true);
+    });
+});
+
 describe('turning it off', () => {
     it('NETWORK-04, PAIRING-03: from another device, over plain http too, answers, then closes every network connection and refuses new ones', async () => {
         const { port, tmp } = await startDaemon({ saved: true });
@@ -616,6 +675,8 @@ async function switchWith(o: {
     checkFailed?: () => boolean;
     /** the developer build: this computer only */
     loopbackOnly?: boolean;
+    /** whether GameSlate has a main device (FIRSTRUN-04); unset: the switch is not asked */
+    hasMain?: () => boolean;
     /** `gameslate certificate reset`'s (PAIRING-35) */
     resetCertificate?: () => Omit<CertificateReset, 'landing'>;
 }) {
@@ -626,6 +687,7 @@ async function switchWith(o: {
         saved: o.lan ?? false,
         fixed: o.fixed ?? false,
         loopbackOnly: o.loopbackOnly,
+        ...(o.hasMain ? { hasMain: o.hasMain } : {}),
         listeners: {
             listenOn: async addresses => {
                 listened.push(addresses);
@@ -674,6 +736,89 @@ async function switchWith(o: {
     return { access, listened, saved, port, server, https };
 }
 
+describe('no main device, nothing is let in (FIRSTRUN-04)', () => {
+    it('FIRSTRUN-04: with no main device the page’s own press is refused, before https starts, and saves nothing', async () => {
+        const s = await switchWith({ hasMain: () => false });
+        await s.access.start();
+        const res = await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(res.status).toBe(500);
+        expect(JSON.parse(res.body).error).toBe(NO_MAIN_TO_LET_IN);
+        /* a code of its own, for the page to act on, not its words */
+        expect(JSON.parse(res.body).code).toBe(NO_MAIN_CODE);
+        expect(s.https.starts).toBe(0);
+        expect(s.saved).toEqual([]);
+        expect(s.access.isOn).toBe(false);
+        expect(s.listened).toEqual([listenAddresses(false)]);
+    });
+
+    it('FIRSTRUN-04: the PC’s own act (the tray, the command) is refused the same way', async () => {
+        const s = await switchWith({ hasMain: () => false });
+        await s.access.start();
+        s.server.close();
+        expect(await s.access.turnOnForPc()).toBe(NO_MAIN_TO_LET_IN);
+        expect(s.access.isOn).toBe(false);
+    });
+
+    it('FIRSTRUN-04: a Factory reset that lands while https starts stops it just before it listens', async () => {
+        let main = true;
+        const s = await switchWith({
+            hasMain: () => main,
+            httpsStart: () => {
+                /* the reset comes in the time https takes */
+                main = false;
+                return Promise.resolve();
+            },
+        });
+        await s.access.start();
+        s.server.close();
+        expect(await s.access.turnOnForPc()).toBe(NO_MAIN_TO_LET_IN);
+        expect(s.access.isOn).toBe(false);
+        expect(s.saved).toEqual([]);
+        expect(s.listened).toEqual([listenAddresses(false)]);
+        expect(s.https.stops).toBe(1);
+    });
+
+    it('FIRSTRUN-04: the PC’s own act is refused by a developer build, and where the service keeps it on it only says so', async () => {
+        const dev = await switchWith({ loopbackOnly: true, hasMain: () => true });
+        await dev.access.start();
+        dev.server.close();
+        expect(await dev.access.turnOnForPc()).toBe(
+            'this developer build listens on this computer only',
+        );
+        expect(dev.https.starts).toBe(0);
+        expect(dev.access.isOn).toBe(false);
+        const fixed = await switchWith({ fixed: true, hasMain: () => true });
+        await fixed.access.start();
+        fixed.server.close();
+        const starts = fixed.https.starts;
+        expect(await fixed.access.turnOnForPc()).toBeNull();
+        expect(fixed.https.starts).toBe(starts);
+        expect(fixed.saved).toEqual([]);
+    });
+
+    it('FIRSTRUN-04: with a main device it is let in', async () => {
+        const s = await switchWith({ hasMain: () => true });
+        await s.access.start();
+        s.server.close();
+        expect(await s.access.turnOnForPc()).toBeNull();
+        expect(s.access.isOn).toBe(true);
+    });
+
+    it('FIRSTRUN-04: on a running daemon, a Factory reset after the claim shuts the page’s press out too', async () => {
+        const { daemon, port } = await startDaemon();
+        const post = (route: string, body: object) =>
+            request('127.0.0.1', port, { method: 'POST', path: route, body: JSON.stringify(body) });
+        expect((await post('/api/pairing/reset', {})).status).toBe(200);
+        const turned = await post('/api/network', { lan: true });
+        expect(turned.status).toBe(500);
+        expect(JSON.parse(turned.body).error).toBe(NO_MAIN_TO_LET_IN);
+        expect(JSON.parse(turned.body).code).toBe(NO_MAIN_CODE);
+        expect(daemon.lanAccess).toBe(false);
+        expect(await answers(LAN, port)).toBe(false);
+    });
+});
+
 describe('the developer build listens on this computer only (WINGAME-20)', () => {
     it('WINGAME-20: it starts off even where the setting was saved on, and turning it on is refused and saves nothing', async () => {
         const s = await switchWith({ lan: true, loopbackOnly: true });
@@ -684,6 +829,7 @@ describe('the developer build listens on this computer only (WINGAME-20)', () =>
         s.server.close();
         expect(res.status).toBe(409);
         expect(JSON.parse(res.body).error).toMatch(/developer build/);
+        expect(JSON.parse(res.body).code).toBeUndefined();
         expect(s.saved).toEqual([]);
         expect(s.access.isOn).toBe(false);
     });
@@ -904,7 +1050,7 @@ describe('where it stands (PAIRING-20, 39)', () => {
     it(
         "PAIRING-20: a started daemon's own view carries GameSlate's certificate's fingerprint and end, as the file holds them",
         async () => {
-            const { daemon, port, tmp } = await startDaemon({ saved: true });
+            const { daemon, port, tmp } = await startDaemon({ saved: true, claimed: false });
             const pem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');
             const cert = new X509Certificate(pem);
             const fingerprint = cert.fingerprint256.replaceAll(':', '').match(/.{4}/g)?.join(' ');

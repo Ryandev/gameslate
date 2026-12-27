@@ -389,6 +389,10 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         /** a game whose reads stopped on its plugin's failure (REPORTS-25) */
         readingStopped: ReadingStoppedSchema.nullable().optional(),
         connectedClients: z.number().int().nonnegative().optional(),
+        /** the screens that are not on the PC itself (FIRSTRUN-08) */
+        screensAway: z.number().int().nonnegative().optional(),
+        /** whether other devices may connect now: a page re-reads the network when it changes */
+        networkOn: z.boolean().optional(),
         recentEvents: z.array(SessionEventSchema).optional(),
         activeSpotlight: SpotlightTargetSchema.nullable().optional(),
         activeTrail: MapTrailSchema.nullable().optional(),
@@ -485,6 +489,10 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         seq: z.number().int(),
         timestamp: z.number(),
         connectedClients: z.number().int().nonnegative().optional(),
+        /** the screens that are not on the PC itself (FIRSTRUN-08) */
+        screensAway: z.number().int().nonnegative().optional(),
+        /** whether other devices may connect now: a page re-reads the network when it changes */
+        networkOn: z.boolean().optional(),
     }),
     z.object({
         type: z.literal('daemon:shutdown'),

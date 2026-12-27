@@ -102,7 +102,9 @@ export function installOpening(facts: InstallFacts): InstallOpening {
 
 /* the opener would run as root, or the page's load land on the wrong account (PAIRING-58): a
  * settings folder whose owner can't be read is no match */
-function elevatedOrOtherAccount(facts: InstallFacts): boolean {
+export function elevatedOrOtherAccount(
+    facts: Pick<InstallFacts, 'uid' | 'settingsOwner' | 'desktop' | 'env'>,
+): boolean {
     const { uid, settingsOwner } = facts;
     if (uid === 0) return true;
     if (uid !== undefined && settingsOwner !== undefined && settingsOwner !== uid) return true;

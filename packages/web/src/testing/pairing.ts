@@ -15,6 +15,7 @@ export function pairingApi(over: Partial<PairingApi> = {}): PairingApi {
         cancel: vi.fn(),
         remove: vi.fn(),
         reset: vi.fn(),
+        recheck: vi.fn(),
         ...over,
     };
 }
