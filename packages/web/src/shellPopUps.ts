@@ -16,7 +16,8 @@ function useSpoilerWait(
 ): boolean {
     const buildSaid = useBuildSaid();
     const unsaid = !at.known || (buildWanted(m, at.live) && at.mayChange && !at.hold && !buildSaid);
-    return useGivenUp(at.due && unsaid, SPOILER_WAIT_MS);
+    /* the time runs while the Map is in front: a player in Settings is not left waiting */
+    return useGivenUp(at.due && unsaid && !at.hold, SPOILER_WAIT_MS);
 }
 
 /** Which pop-up is up (so the .local toast waits, SHELL-22), and where the build question waits:

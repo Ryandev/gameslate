@@ -47,9 +47,14 @@ export const consentHoldsGame = (consent: ConsentState | null | undefined): bool
     consent.prompts.filter(q => q.kind === 'first').length + consent.waiting.length > 0;
 
 /** The game the PC has allowed and is reading, whose first data is on its way: the page says it
- * waits for it (FIRSTRUN-22), not that no game streams. Its name is text in its slot. */
-export const consentReadingGame = (consent: ConsentState | null | undefined): string | null =>
-    consent?.reading[0]?.game.name ?? null;
+ * waits for it (FIRSTRUN-22), not that no game streams. Its name is text in its slot; two games are
+ * "A and B", more "A, B and 2 more". */
+export const consentReadingGame = (consent: ConsentState | null | undefined): string | null => {
+    const names = consent?.reading.map(r => r.game.name) ?? [];
+    if (names.length === 0) return null;
+    if (names.length <= 2) return names.join(' and ');
+    return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+};
 
 /** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
  * close button. `skipGameId` is a game whose own "Launch it through GameSlate" line it replaces. */

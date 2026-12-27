@@ -255,6 +255,12 @@ function PageBody(props: {
                     <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
                 ) : isGuidePage(page) ? (
                     <GuideInFront guides={guides} />
+                ) : askSpoilersFor && page === 'chat' ? (
+                    /* the spoiler question waits while Chat is in front (FIRSTRUN-20), and Chat is
+                     * drawn as Settings is, never a blank page under the tab bar */
+                    <main className="fm-main">
+                        <ChatSlot m={m} chrome={chrome} />
+                    </main>
                 ) : askSpoilersFor ? (
                     <main className="fm-main" />
                 ) : (

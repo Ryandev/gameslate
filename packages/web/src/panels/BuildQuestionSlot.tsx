@@ -7,8 +7,9 @@ import {
     type ReactNode,
 } from 'react';
 import type { AppModel } from '../hooks/useAppModel.js';
+import { useAnswerSince } from '../hooks/useAnswerSince.js';
 import { usePlugins } from '../hooks/usePlugins.js';
-import { BuildQuestion } from './BuildQuestion.js';
+import { BuildQuestion, questionKey } from './BuildQuestion.js';
 import { questionFor } from './buildQuestionRules.js';
 
 /* Which of the two first-run pop-ups (the read question, the build question) is up now, and whether
@@ -76,20 +77,28 @@ export function BuildQuestionSlot(props: {
     const { m } = props;
     const wanted = buildWanted(m, props.streaming);
     const api = usePlugins(wanted && props.mayChange, false);
+    const fresh = useAnswerSince(wanted ? m.gameId : null, api.data);
     const facts =
         props.mayChange && !props.hold
             ? questionFor({
-                  data: wanted ? api.data : null,
+                  data: wanted && fresh ? api.data : null,
                   gameId: m.gameId,
                   reading: m.gameState !== null,
                   consent: m.live.consent,
               })
             : null;
-    const ask = facts?.kind === 'ask' ? facts : null;
+    /* a Not now the PC could not keep, put away for now, here where the shell reads it (the page
+     * opened again asks again): the shell and the pop-up agree it is not up */
+    const [away, setAway] = useState<string | null>(null);
+    const asked = facts?.kind === 'ask' ? facts : null;
+    const ask = asked !== null && away !== questionKey(asked) ? asked : null;
     useTellAsked('build', ask !== null);
-    /* the PC has said whether it asks (an answer, or why not): the spoiler question may follow */
-    /* not while a page or pop-up holds it: back on the Map it is said again in the same commit as the
-     * question, so no render has it said and not asked */
-    useTellAsked('said', wanted && !props.hold && (api.data !== null || api.error !== null));
-    return ask === null ? null : <BuildQuestion facts={ask} api={api} />;
+    /* the PC has said whether it asks: an answer to a request made for this game (not a failed one,
+     * which the shell waits out, nor an earlier game's list). Not while a page or pop-up holds it:
+     * back on the Map it is said again in the same commit as the question, so no render has it said
+     * and not asked */
+    useTellAsked('said', wanted && !props.hold && fresh);
+    return ask === null ? null : (
+        <BuildQuestion facts={ask} api={api} onAway={() => setAway(questionKey(ask))} />
+    );
 }

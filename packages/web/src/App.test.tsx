@@ -64,6 +64,9 @@ vi.mock('./spoilers/SpoilerSlots.js', () => ({
     spoilerQuestionFor: () => (spoiler.due ? 'zelda-ish' : null),
     spoilerSettingsOf: () => ({}),
 }));
+vi.mock('./panels/ChatPanel.js', () => ({
+    ChatPanel: () => <div data-testid="chat-page">the chat</div>,
+}));
 vi.mock('./panels/SettingsPage.js', () => ({
     SettingsPage: (p: { titleStrip: ReactElement }) => (
         <main data-testid="settings-page">
@@ -640,12 +643,24 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         for (let i = 0; i < 4; i++) await act(async () => new Promise(r => setTimeout(r, 0)));
     };
     /** the PC; its plugins list is held until `release()` when `held` */
-    function stubPc(over: { games?: boolean; held?: boolean; pairingHeld?: boolean } = {}) {
+    function stubPc(
+        over: {
+            games?: boolean;
+            held?: boolean;
+            pairingHeld?: boolean;
+            refuse?: boolean;
+            fails?: boolean;
+        } = {},
+    ) {
         let release = () => {};
         const gate = new Promise<void>(resolve => (release = resolve));
         vi.stubGlobal(
             'fetch',
-            vi.fn(async (url: string) => {
+            vi.fn(async (url: string, init?: RequestInit) => {
+                if (init?.method === 'POST' && over.refuse)
+                    return new Response(JSON.stringify({ error: 'no' }), { status: 500 });
+                if (url === '/api/plugins' && over.fails)
+                    return new Response('{}', { status: 500 });
                 if (url === '/api/plugins' && over.held) await gate;
                 if (url.startsWith('/api/pairing') && over.pairingHeld) await gate;
                 const body = url.startsWith('/api/pairing')
@@ -802,6 +817,8 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         const chat = shell({ ...STREAMING, panel: 'chat' }, consentState());
         await settle();
         expect(spoilerUp(chat.r)).toBe(false);
+        /* a page with something on it, as Settings has: never a tab bar over nothing */
+        expect(chat.r.container.querySelector('[data-testid=chat-page]')).not.toBeNull();
         expect(spoiler.mounts).toBe(0);
     });
 
@@ -813,7 +830,17 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         expect(spoiler.mounts).toBe(0);
     });
 
-    it('FIRSTRUN-21: while the PC has not said who this page is, the spoiler question waits; it is drawn once it has, and gives up waiting only after a stated time', async () => {
+    it('FIRSTRUN-21: once the PC has said who this page is, the spoiler question is drawn at once, long before its time is up', async () => {
+        const release = stubPc({ games: false, pairingHeld: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        expect(spoilerUp(s.r)).toBe(false);
+        release();
+        await settle();
+        expect(spoilerUp(s.r)).toBe(true);
+    });
+
+    it('FIRSTRUN-21: while the PC has not said who this page is, the spoiler question waits, and gives up waiting only after a stated time', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const release = stubPc({ games: false, pairingHeld: true });
         const s = shell(STREAMING, consentState());
@@ -830,6 +857,63 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         /* a PC that never says: the question is asked all the same, never a blank page */
         expect(spoilerUp(s.r)).toBe(true);
         release();
+        vi.useRealTimers();
+    });
+
+    it('FIRSTRUN-21: the time the spoiler question waits runs only while the Map is in front, so a player back from Settings is not asked before the PC has been waited for', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const release = stubPc({ games: false, pairingHeld: true });
+        const s = shell({ ...STREAMING, panel: 'chat' }, consentState());
+        await act(async () => {});
+        act(() => {
+            vi.advanceTimersByTime(SPOILER_WAIT_MS * 3);
+        });
+        expect(spoilerUp(s.r)).toBe(false);
+        s.show(STREAMING, consentState());
+        /* the same render it is back: still waiting, the time starts now */
+        expect(spoilerUp(s.r)).toBe(false);
+        act(() => {
+            vi.advanceTimersByTime(SPOILER_WAIT_MS - 1);
+        });
+        expect(spoilerUp(s.r)).toBe(false);
+        act(() => {
+            vi.advanceTimersByTime(2);
+        });
+        expect(spoilerUp(s.r)).toBe(true);
+        release();
+        vi.useRealTimers();
+    });
+
+    it('FIRSTRUN-12, 21: a Not now the PC refused, then Close: the spoiler question is asked, never a blank page', async () => {
+        stubPc({ refuse: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+        await settle();
+        const notNow = [...document.querySelectorAll('button')].find(
+            b => b.textContent === 'Not now',
+        );
+        await act(async () => new Promise(r => setTimeout(r, 700)));
+        act(() => notNow?.click());
+        await settle();
+        const close = [...document.querySelectorAll('button')].find(b => b.textContent === 'Close');
+        expect(close).toBeDefined();
+        act(() => close?.click());
+        expect(dialogs()).toEqual([]);
+        expect(spoilerUp(s.r)).toBe(true);
+    });
+
+    it('FIRSTRUN-21: a request for the plugins that fails is not the PC having said: the spoiler question waits out its time, and is then asked all the same', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        stubPc({ fails: true });
+        const s = shell(STREAMING, consentState());
+        await act(async () => {});
+        expect(spoilerUp(s.r)).toBe(false);
+        expect(spoiler.mounts).toBe(0);
+        act(() => {
+            vi.advanceTimersByTime(SPOILER_WAIT_MS + 1);
+        });
+        expect(spoilerUp(s.r)).toBe(true);
         vi.useRealTimers();
     });
 
