@@ -2,7 +2,11 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsResponse } from '@gameslate/sdk';
 import { questionPlugin } from '../testing/buildQuestion.js';
+import { SettingsHome } from '../panels/SettingsHome.js';
+import { consentState, prompt } from '../testing/consent.js';
 import { render } from '../testing/render.js';
+import type { ConsentState } from '../session/consent-messages.js';
+import { useNeedsYou } from './useNeedsYou.js';
 import { useCogNeeds } from './useCogNeeds.js';
 
 /* SETTINGS-204: the cog's number is "waiting on you", which is untrue on a page that may not act
@@ -55,10 +59,10 @@ describe('SETTINGS-204: the cog counts only where the page may act', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    async function count(mayChange: boolean) {
+    async function count(mayChange: boolean, consent: ConsentState | null = null) {
         const out: { n?: number } = {};
         const Probe = () => {
-            out.n = useCogNeeds(true, mayChange);
+            out.n = useCogNeeds(true, mayChange, consent);
             return null;
         };
         render(<Probe />);
@@ -70,8 +74,56 @@ describe('SETTINGS-204: the cog counts only where the page may act', () => {
         expect(await count(true)).toBe(1);
     });
 
+    it('SETTINGS-347: counts what the page lists, a read question too', async () => {
+        const consent = consentState({ prompts: [prompt({ promptId: 'q1' })] });
+        expect(await count(true, consent)).toBe(2);
+        expect(await count(false, consent)).toBe(0);
+    });
+
     it('shows no number, and reads no plugins for it, where the page may not act', async () => {
         expect(await count(false)).toBe(0);
-        expect(asked.filter(u => u === '/api/plugins')).toEqual([]);
+        expect(asked.filter(u => u === '/api/plugins' || u === '/api/updates')).toEqual([]);
+    });
+});
+
+/* the cog's reader and the list on one screen, each with its own hook, as the app has them */
+function CogAndList() {
+    const inputs = { plugins: waiting, consent: null, updates: null };
+    const count = useNeedsYou(inputs).count;
+    const needs = useNeedsYou(inputs);
+    return (
+        <>
+            <output data-cog>{count}</output>
+            <SettingsHome
+                rows={new Map()}
+                playing={null}
+                devices={0}
+                needs={needs}
+                onGo={() => undefined}
+            />
+        </>
+    );
+}
+
+describe('the number on the cog follows the list', () => {
+    beforeEach(() => window.localStorage.clear());
+    const cog = (r: ReturnType<typeof render>) =>
+        r.container.querySelector('[data-cog]')?.textContent;
+
+    it('SETTINGS-202: dismissing on the list lowers the cog at once', () => {
+        const r = render(<CogAndList />);
+        expect(cog(r)).toBe('1');
+        r.click(r.container.querySelector<HTMLElement>('.settings-need-dismiss') ?? undefined);
+        expect(cog(r)).toBe('0');
+        expect(r.container.querySelectorAll('.settings-need')).toHaveLength(0);
+    });
+
+    it('SETTINGS-203: a dismissed item stays out after a reload', () => {
+        const first = render(<CogAndList />);
+        first.click(
+            first.container.querySelector<HTMLElement>('.settings-need-dismiss') ?? undefined,
+        );
+        first.unmount();
+        expect(cog(render(<CogAndList />))).toBe('0');
     });
 });

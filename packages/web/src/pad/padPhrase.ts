@@ -64,7 +64,9 @@ export function captionOf(use: PadUse): string | null {
     return words.length === 0 ? null : words.join(', ');
 }
 
-const sayDirection = (d: string) => d.replace(/-/g, ' and ');
+/** "down-back" is "down and back"; a C button keeps its name, "C-Up" (PADREF-97). */
+const sayDirection = (d: string) =>
+    d.startsWith('c-') ? `C-${d.charAt(2).toUpperCase()}${d.slice(3)}` : d.replace(/-/g, ' and ');
 
 /** The cell as a screen reader hears it: the motion, the press, what is held and which way, then
  * the caption's words ("Down, up, then Cross", "Cross twice, in the air", PADREF-62). */

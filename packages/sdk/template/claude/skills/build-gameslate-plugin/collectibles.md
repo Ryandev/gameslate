@@ -525,15 +525,18 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **A chain is played through once per way it can go wrong.** Read each person's day from start to finish
   and list every step that can be missed: a thing not handed over, a letter not posted, a fight lost, another
   quest that sends the person away. Each is a row of the test table with its moment, and says where the button
-  goes or that the entry is missed. A table of runs that go right passed 176 tests while Anju's keepsake,
+  goes, or that the entry is missed and why. A table of runs that go right passed 176 tests while Anju's keepsake,
   Kafei's letter, the Gorman race and the milk run each led nowhere (2026-12-27).
 - **A deadline ends one reward, not always the whole row:** ask of each what can still be had after it, and
   until when.
 - **Check who a pin is, not only that it exists:** beside each state write the name the quest wants, and
   compare it with the built map's label. A wrong pin copied into pack and table passes every other check.
   Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.
-- **A way in that is part of an actor (a temple that rises, a turtle) has no exit to mark.** Read the actor's
-  place as the maps are built and give it a mark of its own (2026-12-27).
+- **A way in isn't always a doorway in the ground.** It can be part of an actor (a temple that rises, a turtle), a
+  hole that names its own exit, or an event a tag starts; and the stage's file, not the room's, may place a
+  person. Read its place as the maps are built and give it a mark of its own (2026-12-27).
+- **A "Show on map" pin stands where the map is drawn.** For a room the map hides, pin the way in
+  (Blasphemous, 2026-12-27).
 - **A checklist row reads unknown until the source sends it as not found,** not only as found (2026-12-27).
 - **A category that ticks needs a `doneWord`,** or its ticked rows say "Opened", the default, of a bone that was found (2026-12-27).
 - **A boss's pin has a plain label ("Boss"), and the name goes in `holds` with `holdsRevealWhen`.** A goal's copy of a

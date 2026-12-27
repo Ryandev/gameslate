@@ -182,6 +182,37 @@ describe('isPinVisible', () => {
             ).toBe(false);
         });
     });
+    describe('MAP-521: a way in or out follows the objective it names', () => {
+        it.each(['entry', 'exit'] as const)('%s: hidden when its objective is not active', kind => {
+            const pin = lm({ kind, requiresObjective: 'o1' });
+            expect(isPinVisible(pin, ctx())).toBe(false);
+            expect(isPinVisible(pin, ctx({ activeObjectiveIds: new Set(['o1']) }))).toBe(true);
+            expect(isPinVisible(lm({ kind }), ctx())).toBe(true);
+        });
+        it('still hidden by the ways in and out switch', () => {
+            const pin = lm({ kind: 'exit', requiresObjective: 'o1' });
+            expect(
+                isPinVisible(
+                    pin,
+                    ctx({
+                        activeObjectiveIds: new Set(['o1']),
+                        ...opts({ showEntryExits: false }),
+                    }),
+                ),
+            ).toBe(false);
+        });
+        it('with the difficulty unknown it follows its own hiddenWhen', () => {
+            const pin = lm({
+                kind: 'exit',
+                requiresObjective: 'o1',
+                hiddenWhen: { flag: 'skill_easy' },
+            });
+            const at = (flags: Record<string, boolean>) =>
+                ctx({ difficultyUnknown: true, gameState: state({ flags }) });
+            expect(isPinVisible(pin, at({}))).toBe(true);
+            expect(isPinVisible(pin, at({ skill_easy: true }))).toBe(false);
+        });
+    });
     it.each([
         ['exit', { kind: 'exit' }, 'showEntryExits'],
         ['poi', {}, 'showSecrets'],

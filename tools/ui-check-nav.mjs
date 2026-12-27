@@ -30,6 +30,7 @@ export async function panelTabs(page) {
  * packages/web/src/settings/settings-route.ts; tests/ui-check-nav.test.ts holds the two equal).
  * The checks speak in these ids, never in a page's title. */
 export const SETTINGS_PAGE_IDS = [
+    'needs',
     'connection',
     'plugins',
     'share',

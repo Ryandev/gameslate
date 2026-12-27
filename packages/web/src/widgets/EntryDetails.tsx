@@ -23,6 +23,10 @@ const NOTES: Record<string, Note> = {
     'down-forward': 'down-forward',
     'up-back': 'up-back',
     'down-back': 'down-back',
+    'c-up': 'c-up',
+    'c-down': 'c-down',
+    'c-left': 'c-left',
+    'c-right': 'c-right',
 };
 
 export function Sequence({ steps, label = 'sequence' }: { steps: string[]; label?: string }) {

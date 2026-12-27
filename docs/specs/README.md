@@ -21,6 +21,9 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
   can hold ("the gold reads as a page") is named there, with the screen that shows it.
 - **A criterion changes only when the maintainer changes it.** Replace its text and say when; retire
   an id by deleting it with its tests, never by reusing it.
+- **Take a new id from `yarn spec:next-id ITEMS`** (its own prefix), after `git fetch`: it skips those open pull requests
+  took. A new prefix also goes into `SPEC_PREFIXES`
+  (`packages/sdk/src/game-support/support-text.ts`), or SUPPORT-27 fails.
 - **A promise not built yet** is recorded in italics, not bold, with "(not built: why)" after
   its id: `- _SETTINGS-44 (not built: …) …_`. The trace reads only bold ids, so it asks no test
   of it; building it makes it bold, with its test, in the same change. Why: on 2026-12-12 "a

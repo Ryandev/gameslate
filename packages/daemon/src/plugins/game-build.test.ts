@@ -10,7 +10,6 @@ import { PluginControl } from './control.js';
 import { buildOnLaunch } from './launch-build.js';
 import { BuildQuestion } from './build-question.js';
 import { FileGrants } from './file-grants.js';
-import { PluginSettings } from './settings.js';
 
 /* A game's maps build by themselves when it launches, once the player has agreed (MAP-80..84). */
 
@@ -69,6 +68,7 @@ function rig(
     const buildQuestion = new BuildQuestion(configDir, () => {});
     for (const gameId of opts.declined ?? []) buildQuestion.set({ gameId, pluginId: 'demo' }, true);
     const control = new PluginControl({
+        buildsWithoutDesk: true,
         loaded: world,
         buildQuestion,
         fileGrants:
@@ -91,7 +91,6 @@ function rig(
             };
         },
         downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
-        settings: new PluginSettings(configDir),
         blocks: new ReadingBlocks(configDir, () => {}),
         reading: () => ({ records: [], activeGame: null }),
         coreVersion: '2.0.0',

@@ -3,6 +3,7 @@
 /** Every page Settings has, in the order the home list shows them; the one closed list a `#`
  * address is read against. */
 export const SETTINGS_PAGES = [
+    'needs',
     'connection',
     'plugins',
     'share',

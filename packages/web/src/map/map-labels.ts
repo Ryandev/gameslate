@@ -173,20 +173,21 @@ export function labelPriority(pin: HTMLElement): number {
     return done ? 3 : 2;
 }
 
-/** What every label keeps clear of: pin markers (the Next pin's is its ring, MAP-395) and group bubbles. */
-function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[] {
-    const pinMarks = pins.flatMap(pin => {
+/** Each drawn pin's marker; the Next pin's is its ring (MAP-395). */
+const pinMarkBoxes = (pins: readonly HTMLElement[]): Box[] =>
+    pins.flatMap(pin => {
         const marker = pin.firstElementChild;
         if (!marker || !isShown(marker)) return [];
-        const mark = pin.classList.contains(NEXT_PIN_CLASS)
-            ? nextRingBox(boxOf(pin))
-            : boxOf(marker);
-        /* a way out's number is on its door's corner, past the door's own box (MAP-516) */
-        return [mark, ...[...marker.querySelectorAll('.number-square')].map(boxOf)];
+        return [pin.classList.contains(NEXT_PIN_CLASS) ? nextRingBox(boxOf(pin)) : boxOf(marker)];
     });
+
+/** What every label keeps clear of: pin markers (the Next pin's is its ring, MAP-395) and group bubbles. */
+function markerBoxes(pinMarks: readonly Box[], viewport: HTMLElement): Box[] {
     const others = [
         ...viewport.querySelectorAll('.partner-mark'),
         ...viewport.querySelectorAll('.map-cluster'),
+        /* a way out's number is on its door's corner, past the door's own box (MAP-516) */
+        ...viewport.querySelectorAll('.map-landmark .number-square'),
     ]
         .filter(isShown)
         .map(boxOf);
@@ -303,7 +304,11 @@ function arrangePlaceNames(
 /* Floor tags (MAP-353, MAP-369): each hangs its label off its dot like a pin's name, first among the
  * pin labels so they make room for it, and no tag's tap area lies over another's (`layoutTags`): a
  * tag with no room for its words keeps its dot. Returns the boxes the dots and labels took. */
-function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box[] {
+function arrangeFloorTags(
+    viewport: HTMLElement,
+    obstacles: readonly Box[],
+    pins: readonly Box[],
+): Box[] {
     const anchors = [...viewport.querySelectorAll<HTMLElement>('.map-floor-anchor')];
     /* measure the words, not the dot a tag was left with */
     for (const el of anchors) {
@@ -319,7 +324,8 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
         const shortWidth = to ? width - boxOf(to).width : undefined;
         return [{ anchor: boxOf(el), width, height, ...(shortWidth ? { shortWidth } : {}), el }];
     });
-    const placed = layoutTags(tags, obstacles, boxOf(viewport));
+    const counts = [...viewport.querySelectorAll('.map-cluster')].filter(isShown).map(boxOf);
+    const placed = layoutTags(tags, obstacles, boxOf(viewport), { counts, pins });
     placed.forEach((p, i) => {
         const el = tags[i]?.el;
         guard(el, 'a placed tag without its element');
@@ -336,6 +342,9 @@ function arrangeFloorTags(viewport: HTMLElement, obstacles: readonly Box[]): Box
         ];
         el.style.setProperty('--tag-inset', `-${t}px -${r}px -${b}px -${l}px`);
         el.style.setProperty('--tag-tap', `${p.tap.width}px`);
+        /* a mark's square may stand off its dot's middle (MAP-541) */
+        el.style.setProperty('--tag-tap-x', `${p.tap.left - p.anchor.left}px`);
+        el.style.setProperty('--tag-tap-y', `${p.tap.top - p.anchor.top}px`);
     });
     return [...tags.map(t => t.anchor), ...placed.map(p => p.label)];
 }
@@ -350,7 +359,8 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     const pins = [...viewport.querySelectorAll<HTMLElement>('.map-landmark')];
     /* a name kept on the last run is not this run's to rely on: the first pass has none */
     for (const pin of pins) delete pin.dataset.nameKept;
-    const markers = markerBoxes(pins, viewport);
+    const pinMarks = pinMarkBoxes(pins);
+    const markers = markerBoxes(pinMarks, viewport);
     const player = playerBoxes(viewport);
     const next = arrangeNextLabels(pins, [...markers, ...player], boxOf(viewport));
     const names = arrangePlaceNames(viewport, [...markers, ...next], player);
@@ -373,7 +383,11 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
                 const { width, height } = boxOf(tag);
                 return [{ anchor: boxOf(pin), width, height, pin }];
             });
-    const tagBoxes = arrangeFloorTags(viewport, [...markers, ...player, ...names, ...next]);
+    const tagBoxes = arrangeFloorTags(
+        viewport,
+        [...markers, ...player, ...names, ...next],
+        pinMarks,
+    );
     const obstacles = [...markers, ...player, ...names, ...next, ...tagBoxes];
     const bounds = boxOf(viewport);
     const first = placeLabels([...partners, ...labelsOf()], obstacles, bounds);

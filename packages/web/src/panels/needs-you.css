@@ -1,0 +1,48 @@
+/* Settings → Needs you (SETTINGS-341 to 350): one column of rows, each its own card. The amber
+ * dot comes from settings-shell.css (`.settings-dot`): amber means "waiting on you" only. */
+.needs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.needs-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.needs-state,
+.needs-why,
+.needs-title {
+    margin: 0;
+}
+.needs-state {
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+}
+.needs-title {
+    color: var(--ink-strong);
+    font-size: 17px;
+}
+.needs-why {
+    color: var(--muted);
+    font-size: 15px;
+}
+.needs-empty {
+    margin: 0;
+    color: var(--ink);
+}
+.settings-need-all {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0 4px;
+    color: var(--ink-strong);
+}
