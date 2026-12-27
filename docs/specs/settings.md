@@ -1087,6 +1087,13 @@ core: an older core carries older pins, and moving a PC to an older core is the 
 - **SETTINGS-176** No answer is taken for 600 ms after a question appears, moves (another above it
   goes) or pushes the cards down: its buttons are off for that moment, so a tap meant for something
   that was there a moment ago can't answer. _(the lead's review of #741, an Allow under a finger)_
+- **SETTINGS-177** `plugins.json` (each plugin's Live and Maps switches) that is absent means every
+  switch is on (first run). One that can't be read, is empty or truncated, or doesn't parse reads
+  as every switch OFF: no plugin reads a game or builds a map, and no switch can be changed (the
+  change is refused with the reason, and the file is never overwritten) until the file is fixed or
+  removed. The cog's Plugins section says so in an error line that names `plugins.json`; the log
+  carries the parser's words, never the file's contents. It is read at each use, so a fix by hand
+  takes effect at once. _(security review, the lead's decision, 2026-12-27; as SETTINGS-78)_
 - **SETTINGS-175** After **Not now** on the first-time question, the game keeps one line on every
   screen: "<game> is running, but not read. Start it again to be asked.", the game's name as text (the daemon
   sends it as `waiting`, ids and names only), with no link: the question comes again the next time
