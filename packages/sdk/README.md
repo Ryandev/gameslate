@@ -97,8 +97,21 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.51.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.52.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.52.0** (MAP-553 to MAP-557, #832): a pin of kind `exit` may carry `backTo: 'came-from'`, for the
+  exit of a place shared by several doors (a shop, a fairy fountain, a grotto) that the game only
+  knows from where the player came in. It names no place (no `opensPlace`, no `area`). On a place
+  the player opened by tapping an exit, a tap on it opens the place just left and it lights on
+  arrival; reached any other way (following the player, the Whole map, the place list) it opens its
+  card. The core never reads the exit's label. An older core ignores the field and opens the card,
+  so a plugin using it requires the sdk that holds it.
+- **0.52.0** (LICENCE-05): `gameslate-plugin build` copies the plugin repository's `LICENSE` into the
+  plugin, beside `THIRD_PARTY_NOTICES.md`. GameSlate itself is now under the GNU GPL, version 3 or
+  later; this package and its template stay MIT, and a plugin may carry any licence
+  (`PLUGIN-EXCEPTION.md` in GameSlate's repository). The template's rules, review lens and skill say
+  so, and that a plugin has the licence in its own `LICENSE`. The credit of the traced N64 pad now stays in a
+  plugin's bundle, and the package carries `THIRD_PARTY_NOTICES.md`, which it names.
 - **0.51.0** (MAP-544 to MAP-551, #829): a map layer may carry `camera`, twelve numbers (a 3x4 matrix,
   row by row), the camera its picture was painted from: `[pu, pv, w] = camera * [x, y, z, 1]`,
   `u = pu / w`, `v = pv / w` in the floor's viewBox units. The core places anything on that floor
