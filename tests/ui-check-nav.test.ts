@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TabState } from '../tools/ui-check-nav.mjs';
-import { openPanel, openPluginPage, SETTINGS_PAGE_IDS } from '../tools/ui-check-nav.mjs';
+import {
+    openPanel,
+    openPluginPage,
+    openPluginsList,
+    SETTINGS_PAGE_IDS,
+} from '../tools/ui-check-nav.mjs';
 import { SETTINGS_PAGES } from '../packages/web/src/settings/settings-route.js';
 
 /*
@@ -250,6 +255,13 @@ describe("a plugin's page the checks open (SETTINGS-310, 313)", () => {
         };
         return { log, page: { locator } };
     }
+
+    it('opens the list and waits for a plugin row, with no crumb to press when no page is open', async () => {
+        const { log, page } = recordingPage();
+        await openPluginsList(page);
+        expect(log.at(-1)).toBe('wait a.plugin-row');
+        expect(log).not.toContain('click .settings-crumbs a');
+    });
 
     it("goes to Plugins, clicks the named plugin's row and waits for its page", async () => {
         const { log, page } = recordingPage();

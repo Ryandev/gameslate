@@ -43,3 +43,6 @@ export function openPluginPage(
     page: unknown,
     name: string,
 ): Promise<{ locator(selector: string): unknown; getByRole(role: string, o?: object): unknown }>;
+
+/** Opens Settings → Plugins at its list of plugin rows. */
+export function openPluginsList(page: unknown): Promise<void>;

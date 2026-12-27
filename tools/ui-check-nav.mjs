@@ -62,6 +62,16 @@ export async function openSettingsPage(page, id) {
     return card;
 }
 
+/** Settings → Plugins at its list: the playing game's plugin opens by itself on arriving
+ * (SETTINGS-323), so the list is one crumb back. */
+export async function openPluginsList(page) {
+    await openSettingsPage(page, 'plugins');
+    const back = page.locator('.settings-crumbs a', { hasText: 'Plugins' });
+    if ((await page.locator('.plugin-page').count()) > 0 && (await back.count()) > 0)
+        await back.first().click();
+    await page.locator('a.plugin-row').first().waitFor({ timeout: 5000 });
+}
+
 /** The page of the installed plugin called `name` (`.plugin-page`), opened from its row in
  * Settings → Plugins, where the old card used to be (SETTINGS-310, 313). */
 export async function openPluginPage(page, name) {

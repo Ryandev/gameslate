@@ -14,7 +14,7 @@ import {
     openFolds,
     openPanel,
     openSettingsHome,
-    openSettingsPage,
+    openPluginsList,
     panelTabs,
 } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
@@ -459,12 +459,7 @@ async function checkSettingsLevels(page, game, expect) {
         (await page.locator('.settings-row').count()) >= 9,
         'Settings does not open at its list of pages',
     );
-    await openSettingsPage(page, 'plugins');
-    /* the playing game's plugin opens by itself (SETTINGS-323): the list is one crumb back */
-    const back = page.locator('.settings-crumbs a', { hasText: 'Plugins' });
-    if ((await page.locator('.plugin-page').count()) > 0 && (await back.count()) > 0)
-        await back.first().click();
-    await page.locator('a.plugin-row').first().waitFor({ timeout: 5000 });
+    await openPluginsList(page);
     const s = await page.evaluate(() => ({
         nested: document.querySelectorAll('.settings-card .settings-card').length,
         crumbs: [...document.querySelectorAll('.settings-crumbs li')].map(li => li.textContent),
