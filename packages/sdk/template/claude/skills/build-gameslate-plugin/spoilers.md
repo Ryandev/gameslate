@@ -151,3 +151,7 @@ Read before you name anything the player may not have met: missions, checklist r
   it is Next or done, set its reveal to its own `done`: the app shows Next whatever the reveal says. Where
   one flag opens many places at once (a second castle), test the default level with the flag just set and
   list what it names (2026-12-26).
+- **"Been there" names an enemy only if it was there for the player then.** Compare a place's lists by age or time
+  before a visit counts as a meeting: a child was told of Big Poes, and ten more kinds (2026-12-27).
+- **Text that is the same on every save says nothing relative to the player.** "Later places" is false for one
+  standing in one of them; "other places" is true (2026-12-27).
