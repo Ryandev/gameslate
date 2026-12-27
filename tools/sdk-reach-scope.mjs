@@ -25,6 +25,7 @@ export const HOST_FILES_REACHED = [
     'asset-sandbox-core',
     'asset-store',
     'asset-writer',
+    'asset-writer-files',
     'assets-core',
     'extract-to-store',
     'live-sandbox-core',

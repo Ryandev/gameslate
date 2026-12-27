@@ -45,7 +45,10 @@ describe('runKey', () => {
 });
 
 describe('AssetStamps', () => {
-    const written = { files: [], index: { entries: [], locations: [], notes: [], labels: [] } };
+    const written = {
+        files: [],
+        index: { entries: [], locations: [], notes: [], labels: [], sharedLayers: [] },
+    };
 
     it('saves by asset id, whatever order the assets finished in', () => {
         const saved = (order: string[]) => {
@@ -71,6 +74,7 @@ describe('AssetStamps', () => {
             locations: ['a'],
             notes: [],
             labels: [],
+            sharedLayers: [],
         });
     });
 
