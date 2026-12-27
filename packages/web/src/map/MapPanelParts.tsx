@@ -27,6 +27,7 @@ import { draftOnFloor } from '../notes/note-draft.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
 import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
+import { GROUP_RADIUS_PX } from './numbered-pins.js';
 import { SpotPopover } from './SpotPopover.js';
 import { openPins, type MapPopovers } from '../hooks/useMapPopovers.js';
 import type { MapElements } from '../hooks/useMapRouting.js';
@@ -34,9 +35,6 @@ import type { useMapView } from '../hooks/useMapView.js';
 import type { useVisiblePins } from '../hooks/useVisiblePins.js';
 
 /* The map panel's blocks, each drawn from the panel's props and what its hooks worked out. */
-
-/* Pins closer than this on screen group into a count bubble, below the player's chosen zoom. */
-const GROUP_RADIUS_PX = 40;
 
 /** How pins group at the current zoom, or null once zoomed in (or before the map has a size). */
 export function pinGrouping(

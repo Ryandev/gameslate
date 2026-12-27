@@ -23,6 +23,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-map-lit-end.mjs',
     'ui-check-map-tabs.mjs',
     'ui-check-next-mark.mjs',
+    'ui-check-number-squares.mjs',
     'ui-check-pad-phone.mjs',
     'ui-check-place-plate.mjs',
     'ui-check-row-pins.mjs',
