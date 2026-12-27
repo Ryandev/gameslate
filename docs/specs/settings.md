@@ -1225,3 +1225,6 @@ still reachable (the table in the commit that built this).
   from the Plugins list, from another plugin's page or its credits, with the plugin list still
   loading, and again on a second tap after the player has gone elsewhere. The question
   (SETTINGS-174) stays at the top of that page and is scrolled into view.
+- **SETTINGS-325** Plugins goes back to the list when the PC stops listing a plugin whose page is
+  open (removed here or elsewhere, or a built-in one hidden), in place of that page's address; a
+  Remove the PC refuses leaves the page where it is, with the PC's reason shown at the top.

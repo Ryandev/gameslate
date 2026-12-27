@@ -434,15 +434,46 @@ describe('SETTINGS-317: Remove plugin is a popup that says what goes and what st
         expect(page().button('Remove plugin')).toBeUndefined();
     });
 
-    it('returns to the list once the plugin is gone', async () => {
-        const r = open();
-        r.click(r.button('Remove plugin'));
-        await act(async () => {
+    const confirm = (r: ReturnType<typeof render>) =>
+        act(async () => {
             r.container
                 .querySelector<HTMLButtonElement>('.settings-popup .settings-btn-danger')
                 ?.click();
             await Promise.resolve();
         });
+
+    it('SETTINGS-325: returns to the list, in place of the page, once the PC no longer lists it', async () => {
+        const r = open();
+        r.click(r.button('Remove plugin'));
+        await confirm(r);
+        /* the PC's next list has no such plugin */
+        r.rerender(<PluginsPage api={pluginsApi({ plugins: [other] })} mayChange gameId={null} />);
+        expect(window.location.hash).toBe('#settings/plugins');
+        expect(r.text()).toContain('1 installed');
+    });
+
+    it('SETTINGS-325: stays on the page, with the PC’s reason, when the PC refuses the removal', async () => {
+        window.location.hash = '#settings/plugins/idtech1';
+        const refused = pluginsApi({ plugins: [pluginView()] });
+        const r = render(
+            <PluginsPage
+                api={{ ...refused, error: 'the folder is in use' }}
+                mayChange
+                gameId={null}
+            />,
+        );
+        r.click(r.button('Remove plugin'));
+        await confirm(r);
+        expect(refused.remove).toHaveBeenCalledWith('idtech1');
+        expect(window.location.hash).toBe('#settings/plugins/idtech1');
+        expect(r.text()).toContain('the folder is in use');
+        expect(r.text()).toContain('Version');
+    });
+
+    it('SETTINGS-325: a plugin hidden, or removed elsewhere, takes its page back to the list too', () => {
+        const r = page(pluginsApi({ plugins: [pluginView(), other] }));
+        r.click(rowOf(r, 'idTech 1'));
+        r.rerender(<PluginsPage api={pluginsApi({ plugins: [other] })} mayChange gameId={null} />);
         expect(window.location.hash).toBe('#settings/plugins');
     });
 });

@@ -62,12 +62,7 @@ function RemovePopup(props: { plugin: PluginView; onConfirm: () => void; onCance
 
 /** Remove plugin for one added by URL; Hide for a built-in one; nothing while the install
  * record is damaged, when whether it is a preset is unknown. */
-function Removal(props: {
-    plugin: PluginView;
-    api: PluginsApi;
-    installError: string | null;
-    onRemoved: () => void;
-}) {
+function Removal(props: { plugin: PluginView; api: PluginsApi; installError: string | null }) {
     const mayChange = useContext(MayChange);
     const [asking, setAsking] = useState(false);
     const { plugin, api } = props;
@@ -95,8 +90,9 @@ function Removal(props: {
                     onCancel={() => setAsking(false)}
                     onConfirm={() => {
                         setAsking(false);
-                        /* the api shows a refusal as the list's error, where this goes next */
-                        void api.remove(plugin.id).then(props.onRemoved);
+                        /* the api shows a refusal as the page's error; the page goes back to the
+                         * list when the PC stops listing the plugin (SETTINGS-325) */
+                        void api.remove(plugin.id);
                     }}
                 />
             )}
@@ -213,12 +209,7 @@ export function InstalledPluginPage(props: {
                     />
                 </RowGroup>
             )}
-            <Removal
-                plugin={plugin}
-                api={api}
-                installError={props.installError}
-                onRemoved={() => props.onGo(null)}
-            />
+            <Removal plugin={plugin} api={api} installError={props.installError} />
         </div>
     );
 }

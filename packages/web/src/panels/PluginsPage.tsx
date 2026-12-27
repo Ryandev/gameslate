@@ -100,6 +100,23 @@ function useOpenFocused(
     }, [id, listed, props.focusSeq, go]);
 }
 
+/** A plugin whose page is open and that the PC stops listing (removed here or elsewhere, a built-in
+ * one hidden) takes its address back to the list, in its place (SETTINGS-325). A plugin never listed
+ * isn't this: that address opens the list by itself (SETTINGS-313). */
+function useLeaveGone(
+    data: PluginsResponse | null,
+    place: PluginPlace | null,
+    go: (to: null, how: 'replace') => void,
+) {
+    const listed = useRef(new Set<string>());
+    useEffect(() => {
+        if (data === null) return;
+        for (const p of data.plugins) listed.current.add(p.id);
+        if (place && listed.current.has(place.id) && !data.plugins.some(p => p.id === place.id))
+            go(null, 'replace');
+    }, [data, place, go]);
+}
+
 /** What follows the two lists: what is being read, the player's answers and blocks, presets
  * hidden, plugins not loaded, and Add a plugin from a link (SETTINGS-319). */
 function Others(props: { data: PluginsResponse; api: PluginsApi; mayChange: boolean }) {
@@ -214,6 +231,7 @@ export function PluginsPage(props: PluginsPageProps) {
     const leaveList = useKeptListScroll(onList, root);
     useOpenPlaying({ data, gameId: props.gameId, skip: props.focusPluginId != null }, place, go);
     useOpenFocused(props, data, place, go);
+    useLeaveGone(data, place, go);
     /* SETTINGS-174: each press of a banner's link brings that plugin's question into view */
     useEffect(() => {
         if (props.focusPluginId == null) return;
