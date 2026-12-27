@@ -1114,4 +1114,11 @@ A table is also refused if a chain of names is deeper than 16, whatever order th
 or if a name, or all the uses of names in the catalogue, write out to more than 1,000,000 nodes (each
 use counted; the NAMEDCOND-06 cap, well above the biggest pack known). It is a normal load failure.
 
-MIT licensed.
+## Licence
+
+MIT, and so is the template `gameslate-plugin init` copies. GameSlate itself is under the GNU GPL,
+version 3 or later, with a permission for plugins
+([PLUGIN-EXCEPTION.md](https://github.com/Ryandev/gameslate/blob/main/PLUGIN-EXCEPTION.md)): your
+plugin may carry any licence you like, a closed one included. Put yours in the repo's `LICENSE`; the
+build copies it into the plugin, beside `THIRD_PARTY_LICENSES.txt`, which carries the notices of the
+sdk and the packages your bundle holds and must stay with it.

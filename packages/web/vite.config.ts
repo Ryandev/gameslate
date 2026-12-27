@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { coreVersion } from '../../tools/core-version.mjs';
@@ -17,6 +19,31 @@ function thirdPartyLicences(): Plugin {
                 fileName: 'THIRD_PARTY_LICENSES.txt',
                 source: renderLicences('Packages bundled into the GameSlate web app.', modules),
             });
+        },
+    };
+}
+
+/* GameSlate's own licence goes with the app (LICENCE-04): Settings → About links it, the demo site
+ * serves it, and an update on Windows, which replaces only app/, brings it to a PC whose top folder
+ * still holds the MIT one. Our .md goes as .txt, which a browser shows. */
+const OWN_LICENCE = [
+    ['LICENSE', 'LICENSE.txt'],
+    ['PLUGIN-EXCEPTION.md', 'PLUGIN-EXCEPTION.txt'],
+] as const;
+
+function ownLicence(): Plugin {
+    return {
+        name: 'gameslate-own-licence',
+        apply: 'build',
+        generateBundle() {
+            for (const [from, fileName] of OWN_LICENCE) {
+                const source = fs.readFileSync(
+                    path.join(import.meta.dirname, '../..', from),
+                    'utf8',
+                );
+                /* the returned id only looks the file's name up, and the name is fixed here */
+                void this.emitFile({ type: 'asset', fileName, source });
+            }
         },
     };
 }
@@ -89,7 +116,12 @@ function demoPage(): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-    plugins: [react(), thirdPartyLicences(), ...(mode === 'demo' ? [demoPage()] : [])],
+    plugins: [
+        react(),
+        thirdPartyLicences(),
+        ownLicence(),
+        ...(mode === 'demo' ? [demoPage()] : []),
+    ],
     ...(mode === 'demo' ? { base: './' } : {}),
     /* the demo's extraction Worker is a module (it imports the sdk's core) */
     worker: { format: 'es' },

@@ -169,6 +169,7 @@ describe('testerEntries', () => {
             'Setup-GameSlate.cmd',
             'README-tester.txt',
             'LICENSE',
+            'PLUGIN-EXCEPTION.md',
             /* WINDOWS-27: Node made into GameSlate's own program, its licence beside it */
             'app/GameSlate.exe',
             'app/node.LICENSE',

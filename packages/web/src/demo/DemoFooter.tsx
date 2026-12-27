@@ -18,8 +18,9 @@ export function DemoFooter() {
                 <a href="licences/COPYING-freedoom.txt">notice</a>,{' '}
                 <a href="licences/freedoom-CREDITS.txt">credits</a>. The engine, Chocolate Doom for
                 WebAssembly, is GPL-2: <a href="licences/GPL-2.0.txt">licence</a>,{' '}
-                <a href="licences/SOURCE-OFFER.txt">source offer</a>. GameSlate is MIT; the plugin
-                that reads the game carries code from other projects:{' '}
+                <a href="licences/SOURCE-OFFER.txt">source offer</a>. GameSlate is under the GNU
+                GPL, version 3 or later: <a href="LICENSE.txt">licence</a>. The plugin that reads
+                the game carries code from other projects:{' '}
                 <a href="licences/idtech1-plugin-THIRD_PARTY_LICENSES.txt">licences</a>,{' '}
                 <a href="licences/idtech1-plugin-THIRD_PARTY_NOTICES.md">notices</a>. The sandbox
                 that runs the plugin is QuickJS, MIT:{' '}

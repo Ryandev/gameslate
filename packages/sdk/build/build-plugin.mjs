@@ -24,6 +24,7 @@ export { zipEntries } from './zip.mjs';
  *   THIRD_PARTY_LICENSES.txt  the licence of every npm package the code files bundle (one
  *                without a licence file fails the build), and THIRD_PARTY_NOTICES.md copied from
  *                the plugin's repository (beside its plugin folder) when it has one
+ *   LICENSE      the plugin's own licence, copied from its repository when it has one
  *   registry/    the plugin's registry data, copied as it is (the core checks it on load:
  *                src/host/plugin-registry.ts; `gameslate-plugin validate` runs the same check)
  * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build. No plugin
@@ -43,7 +44,8 @@ export { zipEntries } from './zip.mjs';
 const LIVE_FILE = 'live.js';
 const ASSETS_FILE = 'assets.js';
 const LICENCES_FILE = 'THIRD_PARTY_LICENSES.txt';
-const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
+/* copied from the plugin's repository, beside its plugin folder, when it has them */
+const REPO_NOTICES = ['LICENSE', 'THIRD_PARTY_NOTICES.md'];
 const WASM_DIR = 'wasm';
 /* the loader's limits (MAX_WASM_MODULES in src/plugin-package/manifest.ts, WASM_MAX_MODULE_BYTES in
  * src/host/wasm-host.ts; wasm-plugin.test.ts checks they agree), so a build the core would
@@ -199,8 +201,10 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, rele
         path.join(outDir, LICENCES_FILE),
         renderLicences(`${manifest.id} ${manifest.version}: third-party licences`, bundled),
     );
-    const notices = path.join(srcDir, '..', NOTICES_FILE);
-    if (fs.existsSync(notices)) fs.copyFileSync(notices, path.join(outDir, NOTICES_FILE));
+    for (const name of REPO_NOTICES) {
+        const from = path.join(srcDir, '..', name);
+        if (fs.existsSync(from)) fs.copyFileSync(from, path.join(outDir, name));
+    }
     const registry = path.join(srcDir, 'registry');
     if (fs.existsSync(registry))
         fs.cpSync(registry, path.join(outDir, 'registry'), { recursive: true });

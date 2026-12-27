@@ -29,13 +29,16 @@ describe('Settings → About', () => {
         expect(lines).toEqual([
             "GameSlate is a second screen for PC games: maps, items, missions and help, live from the game you're playing.",
             `Version ${CORE_VERSION}`,
-            'Free and open source (MIT licence). If you paid for GameSlate, you were charged by someone else: ask them for a refund.',
+            'Free and open source, with no warranty (GNU GPL, version 3 or later; plugins may carry any licence). If you paid for GameSlate, you were charged by someone else: ask them for a refund.',
             'Source, issues and plugins on GitHub',
             "Not made or endorsed by any game's publisher. Game names belong to their owners. Pictures are built on your PC from your own game files.",
         ]);
         expect(
             r.container.querySelector('a[href="https://github.com/Ryandev/gameslate"]'),
         ).not.toBeNull();
+        /* both are files of the app's own build (tests/licences.test.ts) */
+        for (const file of ['/LICENSE.txt', '/PLUGIN-EXCEPTION.txt'])
+            expect(r.container.querySelector(`a[href="${file}"]`), file).not.toBeNull();
     });
 
     it("SETTINGS-20, SETTINGS-53: credits the fonts' licence, the app's packages, and each plugin's credits under its name", () => {

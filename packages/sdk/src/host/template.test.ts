@@ -123,6 +123,10 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         expect(fs.readFileSync(path.join(out, 'THIRD_PARTY_NOTICES.md'), 'utf8')).toBe(
             '# Notices\n',
         );
+        /* LICENCE-05: and the plugin's own licence */
+        expect(fs.readFileSync(path.join(out, 'LICENSE'), 'utf8')).toBe(
+            fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8'),
+        );
         const session = plugin.live.sources[0]?.createSession({
             buildId: '0000000000000000000000000000000000000000',
             commandLine: [],

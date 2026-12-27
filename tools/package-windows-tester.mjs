@@ -41,6 +41,7 @@ export const TESTER_FILES = [
     /* kept as .md: a tracked .txt reads as someone else's guide (tests/tracked-documents.test.ts) */
     ['deploy/windows/README-tester.md', 'README-tester.txt'],
     ['LICENSE', 'LICENSE'],
+    ['PLUGIN-EXCEPTION.md', 'PLUGIN-EXCEPTION.md'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
 ];
 

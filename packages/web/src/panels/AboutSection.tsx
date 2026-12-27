@@ -11,6 +11,9 @@ import { ProblemsBlock, useProblems } from './ProblemReport.js';
 const FONTS_LICENCE_URL = `${import.meta.env.BASE_URL}fonts/OFL.txt`;
 /* the licences of the npm packages bundled into the app, written by the build (vite.config.ts) */
 const APP_LICENCES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_LICENSES.txt`;
+/* GameSlate's own licence and the plugin exception, copied in by the build (vite.config.ts) */
+const LICENCE_URL = `${import.meta.env.BASE_URL}LICENSE.txt`;
+const PLUGIN_EXCEPTION_URL = `${import.meta.env.BASE_URL}PLUGIN-EXCEPTION.txt`;
 
 export function AboutSection(props: {
     plugins: readonly PluginView[] | undefined;
@@ -31,8 +34,16 @@ export function AboutSection(props: {
                 </p>
                 <p className="about-version">Version {CORE_VERSION}</p>
                 <p>
-                    Free and open source (MIT licence). If you paid for GameSlate, you were charged
-                    by someone else: ask them for a refund.
+                    Free and open source, with no warranty (
+                    <a href={LICENCE_URL} target="_blank" rel="noreferrer">
+                        GNU GPL, version 3 or later
+                    </a>
+                    ;{' '}
+                    <a href={PLUGIN_EXCEPTION_URL} target="_blank" rel="noreferrer">
+                        plugins may carry any licence
+                    </a>
+                    ). If you paid for GameSlate, you were charged by someone else: ask them for a
+                    refund.
                 </p>
                 <p>
                     <a href={SOURCE_URL} target="_blank" rel="noreferrer">
