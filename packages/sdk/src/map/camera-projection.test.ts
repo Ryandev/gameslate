@@ -73,6 +73,64 @@ describe('MAP-545: the heading is the direction on the picture', () => {
     });
 });
 
+describe('MAP-545: the heading on a turned, scaled affine and a camera that is not axis-aligned', () => {
+    /* u = 2x + z + 5, v = -x + 3z + 7: not symmetric, so b and c cannot be swapped unseen */
+    const AFFINE: MapLayer['affine'] = [2, 1, 5, -1, 3, 7];
+    /* a tilted, turned camera: every entry of the three rows is used */
+    const TILTED: NonNullable<MapLayer['camera']> = [
+        120, 30, -20, 260, -15, -90, 40, 180, 0.02, 0.05, 0.9, 3,
+    ];
+    const layer: MapLayer = {
+        ...flatLayer,
+        affine: AFFINE,
+        headingSign: -1,
+        headingOffsetDeg: 30,
+        camera: TILTED,
+    };
+
+    /* the picture's place, written out here from the matrix, not taken from the code under test */
+    const picture = (x: number, y: number, z: number) => {
+        const [p0, p1, p2, p3, q0, q1, q2, q3, w0, w1, w2, w3] = TILTED;
+        const w = w0 * x + w1 * y + w2 * z + w3;
+        return { u: (p0 * x + p1 * y + p2 * z + p3) / w, v: (q0 * x + q1 * y + q2 * z + q3) / w };
+    };
+    /* the facing on the top-down affine (clockwise from up), taken back to world by its inverse */
+    const worldStep = (facingDeg: number) => {
+        const [a, b, , c, d] = AFFINE;
+        const [fu, fv] = [
+            Math.sin((facingDeg * Math.PI) / 180),
+            -Math.cos((facingDeg * Math.PI) / 180),
+        ];
+        const det = a * d - b * c;
+        return { dx: (d * fu - b * fv) / det, dz: (-c * fu + a * fv) / det };
+    };
+    const EPS = 1e-4;
+    const expected = (x: number, y: number, z: number, headingDeg: number) => {
+        const { dx, dz } = worldStep(-headingDeg + 30);
+        const ahead = picture(x + EPS * dx, y, z + EPS * dz);
+        const behind = picture(x - EPS * dx, y, z - EPS * dz);
+        const deg = (Math.atan2(ahead.u - behind.u, -(ahead.v - behind.v)) * 180) / Math.PI;
+        return ((deg % 360) + 360) % 360;
+    };
+    const apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+    it.each([
+        [7, 3, 12, 50],
+        [7, 3, 12, 200],
+        [-9, 1, 25, 310],
+        [30, -4, 8, 123],
+        [4, 0, 60, 0],
+    ])('at (%d, %d, %d) facing %d it is the difference of two projected points', (x, y, z, h) => {
+        const got = worldToMapPoint(layer, { x, y, z, headingDeg: h }).screenHeadingDeg;
+        expect(apart(got, expected(x, y, z, h))).toBeLessThan(0.01);
+    });
+
+    it('the headings differ from what the top-down affine alone would draw', () => {
+        const p = worldToMapPoint(layer, { x: 7, y: 3, z: 12, headingDeg: 50 });
+        expect(apart(p.screenHeadingDeg, 340)).toBeGreaterThan(1);
+    });
+});
+
 describe('MAP-546: a tap is the line through the pixel meeting y = fallbackY', () => {
     it('MAP-546: it inverts the projection to within 1e-6', () => {
         const p = findCameraPoint(CAMERA, 12.5, 3, 40);
