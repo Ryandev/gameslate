@@ -1452,6 +1452,18 @@ The web half.
   first place opened from Missions has (MAP-311): opening another place from it keeps that.
   In a real browser, tapping an exit shows the other place's map and its way back is lit
   (`tools/ui-check-whole-map.mjs`).
+- **MAP-553** (#832) A place shared by several doors (a shop, a fairy fountain, a grotto) has an exit
+  the game itself only knows by where the player came in. A plugin marks it `backTo: 'came-from'`
+  and names no place. On a place opened by tapping an exit (MAP-518), a tap on such an exit opens
+  the place just left, with no card, under the rules of MAP-518 (drawn by name, openable, has a
+  map). Each entry has its own: entered from A, it leads to A; later entered from C, to C.
+- **MAP-554** On arrival such an exit lights for 1.5 s as an exit that names the place does (MAP-519).
+- **MAP-555** On a place reached any other way (following the player, the Whole map, the place
+  list), such an exit opens its card as before: the Map does not guess where the player came from.
+- **MAP-556** An exit that names no place for another reason (a hole to a grotto, "turns you back")
+  is untouched, and the core never reads an exit's label: only the `backTo` field says it.
+- **MAP-557** Each of MAP-553 to MAP-556 has a test that fails without the change
+  (`packages/web/src/map/MapExitBack.test.tsx`, `exitTap.test.ts`).
 
 ### Tapping between floors crossfades them in place (#597)
 
