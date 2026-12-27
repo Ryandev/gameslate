@@ -75,13 +75,18 @@ function measure() {
         ),
         mini: mini && { box: box(mini), radius: window.getComputedStyle(mini).borderTopLeftRadius },
         trailInk: all('.step-trail .guide-entry-title').map(t => window.getComputedStyle(t).color),
-        times: all('.goal-item').map(row => {
-            const pic = row.querySelector('.step-pic.is-time');
+        times: all('.goal-item:not(.unseen-row)').map(row => {
+            const pic = row.querySelector('.step-pic.is-time:not(.is-bare)');
             return {
                 row: box(row),
                 pic: pic ? box(pic) : null,
                 main: box(row.querySelector('.goal-item-main')),
             };
+        }),
+        quests: all('.goal-item').map(row => {
+            const pic = row.querySelector('.step-pic, .unseen-mark');
+            const words = row.querySelector('.goal-item-main, .unseen-row-label');
+            return pic && { pic: box(pic), words: box(words) };
         }),
         ring: all('.guide-next .step-pic-ring').length,
         whole: !!heroPic?.classList.contains('is-whole'),
@@ -239,6 +244,32 @@ function timeProblems(m) {
     ]);
 }
 
+/* MISSIONS-60: the pictures, the space for one and the "?" are one size in one column, and so are
+ * the words beside them */
+function questProblems(m) {
+    const rows = m.quests.filter(q => q !== null);
+    const [first] = rows;
+    if (rows.length !== 4 || !first)
+        return [`MISSIONS-60: ${rows.length} rows with a picture's space, wanted four`];
+    return failed([
+        [first.pic.w > 80 || first.pic.h > 60, 'MISSIONS-59: the picture is not small'],
+        [
+            rows.some(
+                r =>
+                    !near(r.pic.w, first.pic.w) ||
+                    !near(r.pic.h, first.pic.h) ||
+                    !near(r.pic.left, first.pic.left),
+            ),
+            'MISSIONS-60: the pictures are not one size in one column',
+        ],
+        [
+            rows.some(r => !near(r.words.left, first.words.left)),
+            'MISSIONS-60: the words do not line up',
+        ],
+        [m.overflowX > 0, 'MISSIONS-60: the page is wider than the screen'],
+    ]);
+}
+
 const INK = 'rgb(26, 23, 18)';
 
 /* one screen size, with pictures: the Next card, the cards or the trail, the closed row */
@@ -308,7 +339,7 @@ async function main() {
         path.join(ROOT, 'packages/web/dist/assets'),
         path.join(ROOT, 'packages/web/src/widgets/step-pictures.css'),
     );
-    const { drawn, clearTimes } = await load();
+    const { drawn, clearTimes, sideQuests } = await load();
     const browser = await chromium.launch();
     const failures = [];
     try {
@@ -319,6 +350,9 @@ async function main() {
             failures.push(...(await sizeProblems(browser, sheet, drawn, entry)));
         for (const name of ['ipad', 'phone'])
             failures.push(
+                ...questProblems(
+                    await inPage(browser, sheet, sideQuests(), { size: SIZES[name] }),
+                ).map(p => `${name}: ${p}`),
                 ...timeProblems(
                     await inPage(browser, sheet, clearTimes(), { size: SIZES[name] }),
                 ).map(p => `${name}: ${p}`),
@@ -333,7 +367,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        'ui-check-missions-pictures: cards, trail, Next card and plain list hold (MISSIONS-42 to 52)',
+        'ui-check-missions-pictures: cards, trail, Next card and plain list hold (MISSIONS-42 to 52, 59, 60)',
     );
 }
 

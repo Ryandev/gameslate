@@ -213,11 +213,10 @@ export class PluginControl {
         const plugin = this.loaded.plugins.find(p => p.manifest.id === pluginId);
         if (!plugin) return `no plugin ${pluginId}`;
         /* map building turned on asks first (FILES-11) */
-        if (feature === 'assets' && on) {
-            const problem = this.filesProblem(plugin.manifest);
-            if (problem) return problem;
-        }
-        this.opts.settings.set(pluginId, feature, on);
+        const asks = feature === 'assets' && on ? this.filesProblem(plugin.manifest) : null;
+        if (asks) return asks;
+        const kept = this.opts.settings.set(pluginId, feature, on);
+        if (kept !== null) return kept;
         if (feature === 'live') this.opts.onLiveSources(this.liveSources(), this.blockedSources());
         return null;
     }
@@ -460,6 +459,7 @@ export class PluginControl {
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
+            switchesProblem: this.opts.settings.problem(),
             blocks: blocksSummary(this.opts.blocks.now(), this.loaded, pc),
             reading: readingEntries(this.opts.reading(), this.loaded),
         };

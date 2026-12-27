@@ -3260,7 +3260,7 @@ select {
     margin-top: 0;
 }
 
-/* a row's Show on map, under all it says, at the title's edge (MISSIONS-58) */
+/* a row's Show on map, under all it says, at the row's own edge, as its detail is (MISSIONS-58) */
 .goal-item-acts {
     flex-basis: 100%;
 }
@@ -6359,6 +6359,10 @@ button.guide-need {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+    /* QUEST-102: an even margin inside the tile's frame, in the same share of every tile (the small
+     * pictures elsewhere keep their own 2px: this is the grid's frame, not the picture) */
+    padding: 7%;
+    box-sizing: border-box;
 }
 /* no picture built: the name alone, in a frame of the same size */
 .actor-tile-blank {

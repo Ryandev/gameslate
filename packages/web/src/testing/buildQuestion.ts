@@ -48,6 +48,7 @@ export const questionData = (
     known: [],
     refused: [],
     installError: null,
+    switchesProblem: null,
     foldersError: null,
     blocks: { problem: null, games: [], folders: [] },
     reading: [],
