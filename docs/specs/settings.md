@@ -1213,3 +1213,10 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-321** The Plugins list and a plugin's page, drawn in the real built CSS at 390 and 820
   px wide, are one column with breadcrumbs, no tooltip and 44 px targets
   (`tools/ui-check-settings-plugins.mjs`; run on the PC or the Thinkpad).
+- **SETTINGS-322** The plugin of the game being played comes first in the installed list (the rest
+  by name) and its row carries a mark and the word "Playing" beside its state (SETTINGS-05 held
+  on the list); its page says "Playing" too.
+- **SETTINGS-323** Opening Plugins from Settings' list while a game is played opens that plugin's
+  page, once, without a history step, so Back from it leaves Plugins; the list is one tap away in
+  the breadcrumbs and doesn't open the page again. An address that names a plugin, or a pause's
+  link (SETTINGS-115, 324), wins over it.

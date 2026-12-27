@@ -11,6 +11,21 @@ export interface PluginState {
 /** What a manifest names, or that it names none (Blasphemous, Dreamcast, GameCube, PS3, Xbox 360). */
 export const authorLine = (p: PluginView): string => p.author ?? 'Author not given';
 
+/** Whether the game being played is one this plugin provides (SETTINGS-322). */
+export const playsGame = (p: PluginView, gameId: string | null | undefined): boolean =>
+    gameId != null && p.games.some(g => g.id === gameId);
+
+/** By name, the plugin of the game being played first. */
+export const playingFirst = (
+    plugins: readonly PluginView[],
+    gameId: string | null | undefined,
+): PluginView[] =>
+    [...plugins].sort(
+        (a, b) =>
+            Number(playsGame(b, gameId)) - Number(playsGame(a, gameId)) ||
+            a.name.localeCompare(b.name),
+    );
+
 /** One state, and when it holds. */
 const STATES: readonly [(p: PluginView) => boolean, PluginState][] = [
     [wantsMore, { word: 'Update wants a new permission', waiting: true }],

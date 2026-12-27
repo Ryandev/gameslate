@@ -69,6 +69,83 @@ describe('SETTINGS-310: the installed plugins, one row each', () => {
     });
 });
 
+describe('SETTINGS-322: the plugin of the game being played comes first, marked Playing', () => {
+    const alpha = pluginView({ id: 'alpha', name: 'Alpha', games: [], mayRead: [] });
+    const listed = () => pluginsApi({ plugins: [alpha, other, pluginView()] });
+    const names = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('a.settings-row .settings-row-title')].map(
+            n => n.textContent,
+        );
+
+    it('lists it first and the rest by name, with a mark and the word Playing on its row only', async () => {
+        const r = render(<PluginsPage api={listed()} mayChange gameId="game-a" />);
+        /* arriving opened its page (SETTINGS-323): the list is one step back */
+        await at('#settings/plugins');
+        expect(names(r)).toEqual(['idTech 1', 'Alpha', 'GameCube']);
+        const row = rowOf(r, 'idTech 1');
+        const tag = row?.querySelector('.plugin-playing');
+        expect(tag?.textContent).toBe('▶ Playing');
+        expect(tag?.querySelector('[aria-hidden="true"]')?.textContent).toContain('▶');
+        expect(r.container.querySelectorAll('.plugin-playing')).toHaveLength(1);
+    });
+
+    it('lists by name and marks nothing when no game is played', () => {
+        const r = render(<PluginsPage api={listed()} mayChange gameId={null} />);
+        expect(names(r)).toEqual(['Alpha', 'GameCube', 'idTech 1']);
+        expect(r.container.querySelector('.plugin-playing')).toBeNull();
+    });
+
+    it('says Playing on its page too', () => {
+        window.location.hash = '#settings/plugins/idtech1';
+        const r = render(<PluginsPage api={listed()} mayChange gameId="game-a" />);
+        expect(r.container.querySelector('.plugin-page .plugin-playing')?.textContent).toBe(
+            '▶ Playing',
+        );
+    });
+});
+
+describe('SETTINGS-323: arriving from the game opens the playing plugin, once', () => {
+    const base = () => pluginsApi({ plugins: [pluginView(), other] });
+
+    it('opens its page, replacing the list entry so Back leaves Plugins', () => {
+        window.location.hash = '#settings/plugins';
+        const before = window.history.length;
+        const r = render(<PluginsPage api={base()} mayChange gameId="game-a" />);
+        expect(window.location.hash).toBe('#settings/plugins/idtech1');
+        expect(r.text()).toContain('Version');
+        expect(window.history.length).toBe(before);
+    });
+
+    it('does not open again after the player returns to the list', async () => {
+        window.location.hash = '#settings/plugins';
+        const r = render(<PluginsPage api={base()} mayChange gameId="game-a" />);
+        await at('#settings/plugins');
+        expect(r.text()).toContain('2 installed');
+        r.rerender(<PluginsPage api={base()} mayChange gameId="game-a" />);
+        expect(window.location.hash).toBe('#settings/plugins');
+    });
+
+    it('opens when the list arrives after the page, and leaves a plugin the address names alone', () => {
+        window.location.hash = '#settings/plugins';
+        const loading = render(
+            <PluginsPage api={{ ...base(), data: null }} mayChange gameId="game-a" />,
+        );
+        loading.rerender(<PluginsPage api={base()} mayChange gameId="game-a" />);
+        expect(window.location.hash).toBe('#settings/plugins/idtech1');
+        loading.unmount();
+        window.location.hash = '#settings/plugins/gc';
+        render(<PluginsPage api={base()} mayChange gameId="game-a" />);
+        expect(window.location.hash).toBe('#settings/plugins/gc');
+    });
+
+    it('opens nothing when no game is played, or the plugin of the game is not installed', () => {
+        window.location.hash = '#settings/plugins';
+        render(<PluginsPage api={base()} mayChange gameId={null} />);
+        render(<PluginsPage api={base()} mayChange gameId="elsewhere" />);
+        expect(window.location.hash).toBe('#settings/plugins');
+    });
+});
+
 describe('SETTINGS-311: the plugins that are not installed', () => {
     it('lists the known plugins under Not installed, with their games and version', () => {
         const r = page();

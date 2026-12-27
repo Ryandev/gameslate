@@ -16,6 +16,7 @@ import { InstalledPluginPage, PluginCreditsPage } from './PluginPage.js';
 import { BlocksNotOffered, NeverRead, ReadingNow } from './PluginReading.js';
 import { InstalledRow, KnownRow, RowGroup } from './PluginRows.js';
 import { SectionNotes } from './PluginsSection.js';
+import { playingFirst, playsGame } from '../settings/plugin-state.js';
 
 /*
  * Settings → Plugins (docs/specs/settings.md, SETTINGS-310 to 321): a list of the installed
@@ -60,6 +61,23 @@ function useKeptListScroll(onList: boolean, root: RefObject<HTMLElement | null>)
     };
 }
 
+/** Arriving at the list while a game is played opens that game's plugin, once and in place of the
+ * list's address, so Back leaves Plugins (SETTINGS-323). An address naming a plugin is left alone. */
+function useOpenPlaying(
+    props: Pick<PluginsPageProps, 'gameId'> & { data: PluginsResponse | null; skip: boolean },
+    place: PluginPlace | null,
+    go: (to: PluginPlace, how: 'replace') => void,
+) {
+    const decided = useRef(false);
+    const { data, gameId, skip } = props;
+    useEffect(() => {
+        if (decided.current || data === null) return;
+        decided.current = true;
+        const playing = data.plugins.find(p => playsGame(p, gameId));
+        if (place === null && !skip && playing) go({ id: playing.id, credits: false }, 'replace');
+    }, [data, gameId, skip, place, go]);
+}
+
 /** What follows the two lists: what is being read, the player's answers and blocks, presets
  * hidden, plugins not loaded, and Add a plugin from a link (SETTINGS-319). */
 function Others(props: { data: PluginsResponse; api: PluginsApi; mayChange: boolean }) {
@@ -87,16 +105,22 @@ function Others(props: { data: PluginsResponse; api: PluginsApi; mayChange: bool
 function PluginList(props: {
     data: PluginsResponse;
     api: PluginsApi;
+    gameId: string | null | undefined;
     mayChange: boolean;
     onGo: (place: PluginPlace) => void;
 }) {
-    const { data } = props;
+    const { data, gameId } = props;
     return (
         <>
             {data.plugins.length > 0 && (
                 <RowGroup title={`${data.plugins.length} installed`}>
-                    {byName(data.plugins).map(p => (
-                        <InstalledRow key={p.id} plugin={p} onGo={props.onGo} />
+                    {playingFirst(data.plugins, gameId).map(p => (
+                        <InstalledRow
+                            key={p.id}
+                            plugin={p}
+                            playing={playsGame(p, gameId)}
+                            onGo={props.onGo}
+                        />
                     ))}
                 </RowGroup>
             )}
@@ -117,6 +141,7 @@ function Body(props: {
     data: PluginsResponse;
     place: PluginPlace | null;
     api: PluginsApi;
+    gameId: string | null | undefined;
     mayChange: boolean;
     onGo: (place: PluginPlace | null) => void;
     onLeaveList: () => void;
@@ -134,6 +159,7 @@ function Body(props: {
         return (
             <InstalledPluginPage
                 plugin={installed}
+                playing={playsGame(installed, props.gameId)}
                 api={props.api}
                 job={data.job}
                 builds={builds}
@@ -142,7 +168,15 @@ function Body(props: {
             />
         );
     if (known && !data.installError) return <KnownPluginPage known={known} api={props.api} />;
-    return <PluginList data={data} api={props.api} mayChange={props.mayChange} onGo={open} />;
+    return (
+        <PluginList
+            data={data}
+            api={props.api}
+            gameId={props.gameId}
+            mayChange={props.mayChange}
+            onGo={open}
+        />
+    );
 }
 
 export function PluginsPage(props: PluginsPageProps) {
@@ -156,6 +190,7 @@ export function PluginsPage(props: PluginsPageProps) {
             !data.plugins.some(p => p.id === place.id) &&
             !data.known.some(k => k.id === place.id));
     const leaveList = useKeptListScroll(onList, root);
+    useOpenPlaying({ data, gameId: props.gameId, skip: props.focusPluginId != null }, place, go);
     /* SETTINGS-174: each press of a banner's link brings that plugin's question into view */
     useEffect(() => {
         if (props.focusPluginId == null) return;
@@ -181,6 +216,7 @@ export function PluginsPage(props: PluginsPageProps) {
                             data={data}
                             place={place}
                             api={props.api}
+                            gameId={props.gameId}
                             mayChange={mayChange}
                             onGo={go}
                             onLeaveList={leaveList}

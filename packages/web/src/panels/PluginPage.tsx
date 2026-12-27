@@ -10,7 +10,7 @@ import { AssetsSwitch, MayChange } from './PluginFiles.js';
 import type { BuildStarts } from './PluginBuilds.js';
 import { InstalledControls } from './PluginInstall.js';
 import { GameReading, MayRead } from './PluginReading.js';
-import { PageRow, RowGroup } from './PluginRows.js';
+import { PageRow, PlayingTag, RowGroup } from './PluginRows.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
@@ -170,6 +170,7 @@ function Games(props: {
 
 export function InstalledPluginPage(props: {
     plugin: PluginView;
+    playing: boolean;
     api: PluginsApi;
     job: JobStatus | null;
     builds: BuildStarts;
@@ -186,6 +187,11 @@ export function InstalledPluginPage(props: {
                 <span aria-hidden="true">● </span>
                 {state.word}
             </p>
+            {props.playing && (
+                <p className="plugin-page-state">
+                    <PlayingTag />
+                </p>
+            )}
             {plugin.updateNotices.map(w => (
                 <p key={w} className="plugin-job-note is-error">
                     {w}

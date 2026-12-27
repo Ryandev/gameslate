@@ -7,11 +7,21 @@ import { SettingsIcon } from './SettingsIcons.js';
 /* The Plugins list's rows (SETTINGS-310, 311): a name, a line under it, a state as a mark and a
  * word, and one tap to the plugin's page. Rows are links to the page's own address. */
 
+/** The plugin of the game being played: a mark and the word (SETTINGS-322). */
+export function PlayingTag() {
+    return (
+        <span className="plugin-playing">
+            <span aria-hidden="true">▶ </span>Playing
+        </span>
+    );
+}
+
 function Row(props: {
     place: PluginPlace;
     name: string;
     line: string;
     state?: { word: string; waiting: boolean };
+    playing?: boolean;
     onGo: (place: PluginPlace) => void;
 }) {
     const { state } = props;
@@ -29,6 +39,7 @@ function Row(props: {
                     <span className="settings-row-title">{props.name}</span>
                     <span className="plugin-row-line">{props.line}</span>
                 </span>
+                {props.playing && <PlayingTag />}
                 {state && (
                     <span className={`settings-state${state.waiting ? ' is-waiting' : ''}`}>
                         <span aria-hidden="true">● </span>
@@ -53,10 +64,15 @@ export function RowGroup(props: { title: string; children: ReactNode }) {
     );
 }
 
-export function InstalledRow(props: { plugin: PluginView; onGo: (place: PluginPlace) => void }) {
+export function InstalledRow(props: {
+    plugin: PluginView;
+    playing: boolean;
+    onGo: (place: PluginPlace) => void;
+}) {
     const { plugin } = props;
     return (
         <Row
+            playing={props.playing}
             place={{ id: plugin.id, credits: false }}
             name={plugin.name}
             line={`${authorLine(plugin)} · ${plugin.version}`}
