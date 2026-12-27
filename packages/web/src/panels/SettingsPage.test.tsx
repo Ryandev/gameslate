@@ -5,6 +5,7 @@ import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { pairingApi } from '../testing/pairing.js';
+import { knownPlugin, pluginsApi, pluginView } from '../testing/plugins.js';
 import { render, spokenText } from '../testing/render.js';
 import { hashOfPlace, SETTINGS_PAGES } from '../settings/settings-route.js';
 import { CORE_VERSION } from '../connection/version.js';
@@ -391,6 +392,45 @@ describe('SettingsPage', () => {
         expect(r.button(/^Back/i)).toBeUndefined();
         r.click(crumbs?.querySelector('a') ?? undefined);
         expect(shown(r)).toBeNull();
+    });
+
+    describe("SETTINGS-313: a plugin's page, in Settings", () => {
+        const listed = () => pluginsApi({ plugins: [pluginView()], known: [knownPlugin()] });
+        const crumbs = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(li => li.textContent);
+
+        it('keeps the address a link opened, with breadcrumbs Settings, Plugins, the name', () => {
+            window.location.hash = '#settings/plugins/idtech1';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1']);
+            expect(window.location.hash).toBe('#settings/plugins/idtech1');
+            expect(r.text()).toContain('Version');
+        });
+
+        it('says Credits as a last step, and the Plugins step returns to the list', async () => {
+            window.location.hash = '#settings/plugins/idtech1/credits';
+            const r = settings({
+                plugins: pluginsApi({ plugins: [pluginView({ notices: true })] }),
+            });
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins', 'idTech 1', 'Credits']);
+            const plugins = [
+                ...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a'),
+            ][1];
+            await act(async () => {
+                plugins?.click();
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+            expect(window.location.hash).toBe('#settings/plugins');
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            expect(r.text()).toContain('1 installed');
+        });
+
+        it('shows the list, with no extra step, for an id the PC does not list', () => {
+            window.location.hash = '#settings/plugins/nope';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            expect(r.text()).toContain('1 installed');
+        });
     });
 
     it('SETTINGS-158: each page has its own # address, and the address opens it', async () => {

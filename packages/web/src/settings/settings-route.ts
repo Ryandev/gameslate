@@ -27,9 +27,41 @@ const isPageId = (v: string): v is SettingsPageId => SETTINGS_PAGES.some(id => i
 /** The page a location hash names; null (the home list) for anything else, an unknown page included. */
 export function placeFromHash(hash: string): SettingsPlace {
     if (!hash.startsWith(PREFIX)) return null;
+    if (pluginPlaceFromHash(hash) !== null) return 'plugins';
     const id = hash.slice(PREFIX.length);
     return isPageId(id) ? id : null;
 }
+
+/** A plugin's page under Plugins (SETTINGS-313), or its credits. */
+export interface PluginPlace {
+    id: string;
+    credits: boolean;
+}
+
+/* a plugin id is plain characters: nothing here can be a path or markup */
+const PLUGIN_ID = /^[a-z0-9][a-z0-9._-]*$/i;
+const PLUGINS_PREFIX = `${PREFIX}plugins/`;
+
+/** The plugin a hash names (`#settings/plugins/<id>` or `…/<id>/credits`), or null. The id is
+ * only ever compared with the PC's list, never used to build a path or HTML. */
+export function pluginPlaceFromHash(hash: string): PluginPlace | null {
+    if (!hash.startsWith(PLUGINS_PREFIX)) return null;
+    const [id, more, ...rest] = hash.slice(PLUGINS_PREFIX.length).split('/');
+    if (id === undefined || !PLUGIN_ID.test(id) || id === '.' || id === '..') return null;
+    if (rest.length > 0 || (more !== undefined && more !== 'credits')) return null;
+    return { id, credits: more === 'credits' };
+}
+
+/** The hash of a plugin's page; `#settings/plugins` for none. */
+export const hashOfPluginPlace = (place: PluginPlace | null): string =>
+    place === null
+        ? hashOfPlace('plugins')
+        : `${PLUGINS_PREFIX}${place.id}${place.credits ? '/credits' : ''}`;
+
+/** Whether an address is already the one `place` is shown at, so it is not rewritten: a
+ * plugin's page is its own address under Plugins. */
+export const isCanonicalHash = (hash: string, place: SettingsPlace): boolean =>
+    hash === hashOfPlace(place) || (place === 'plugins' && pluginPlaceFromHash(hash) !== null);
 
 /** The hash that opens `place`: `#settings` for the home list. */
 export const hashOfPlace = (place: SettingsPlace): string =>

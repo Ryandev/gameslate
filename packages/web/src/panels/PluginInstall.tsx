@@ -270,7 +270,14 @@ function PinLine(props: {
     );
 }
 
-export function InstalledControls(props: { id: string; info: InstalledInfo; api: PluginsApi }) {
+/** `bare`: the page shows where the plugin came from and its Remove itself (SETTINGS-316, 317):
+ * the update, the pin, Update automatically and Go back stay here, unchanged. */
+export function InstalledControls(props: {
+    id: string;
+    info: InstalledInfo;
+    api: PluginsApi;
+    bare?: boolean;
+}) {
     const { id, info, api } = props;
     /* one request at a time: a double tap mustn't roll back twice */
     const [busy, setBusy] = useState(false);
@@ -282,7 +289,7 @@ export function InstalledControls(props: { id: string; info: InstalledInfo; api:
     };
     return (
         <div className="plugin-installed">
-            <p className="plugin-job-note plugin-source-folder">From {info.url}</p>
+            {!props.bare && <p className="plugin-job-note plugin-source-folder">From {info.url}</p>}
             <UpdateLine
                 info={info}
                 busy={busy}
@@ -323,14 +330,16 @@ export function InstalledControls(props: { id: string; info: InstalledInfo; api:
                         Go back to {info.previous}
                     </button>
                 )}
-                <button
-                    type="button"
-                    className="text-link-btn"
-                    disabled={busy}
-                    onClick={() => run(() => api.remove(id))}
-                >
-                    Remove
-                </button>
+                {!props.bare && (
+                    <button
+                        type="button"
+                        className="text-link-btn"
+                        disabled={busy}
+                        onClick={() => run(() => api.remove(id))}
+                    >
+                        Remove
+                    </button>
+                )}
             </div>
         </div>
     );

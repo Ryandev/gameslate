@@ -13,12 +13,15 @@ import { limitNeeded } from '../ai/ai-settings.js';
 import { useSettingsPlace } from '../hooks/useSettingsPlace.js';
 import {
     hashOfPlace,
+    isCanonicalHash,
     isSettingsHash,
     SETTINGS_PAGES,
     type SettingsPageId,
     type SettingsPlace,
 } from '../settings/settings-route.js';
-import { PluginsCard } from './PluginsCard.js';
+import { PluginsPage } from './PluginsPage.js';
+import { usePluginPlace } from '../hooks/usePluginPlace.js';
+import { pluginCrumbs } from '../settings/plugin-crumbs.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -147,6 +150,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const { place, go, correct } = useSettingsPlace(askedPlace(props));
     useOnNewSeq(props.pluginFocus?.seq, () => go('plugins'));
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
+    const plugin = usePluginPlace();
     const share = useShare();
     const { rows, settled } = useSettingsRows(props, share);
     /* an address for a page that isn't there (Updates outside the tester's build) shows the list,
@@ -154,7 +158,7 @@ export function SettingsPage(props: SettingsPageProps) {
     useEffect(() => {
         /* an address that names no page of the list at all is corrected at once */
         const hash = window.location.hash;
-        if (isSettingsHash(hash) && hash !== hashOfPlace(place)) correct(place);
+        if (isSettingsHash(hash) && !isCanonicalHash(hash, place)) correct(place);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the start: `place` then is what the address read as
     }, []);
     useEffect(() => {
@@ -178,6 +182,9 @@ export function SettingsPage(props: SettingsPageProps) {
                     { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
                     ...(place !== null && row
                         ? [{ label: row.title, href: hashOfPlace(place), onGo: () => go(place) }]
+                        : []),
+                    ...(place === 'plugins'
+                        ? pluginCrumbs(plugin.place, props.plugins.data, plugin.go)
                         : []),
                 ]}
             />
@@ -249,7 +256,7 @@ function firstRows(
             title: 'Plugins',
             badge: plugins === undefined ? undefined : String(plugins.length),
             body: (
-                <PluginsCard
+                <PluginsPage
                     api={props.plugins}
                     gameId={props.gameId}
                     mayChange={mayChange}

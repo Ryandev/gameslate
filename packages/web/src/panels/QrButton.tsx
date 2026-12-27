@@ -35,19 +35,11 @@ export function QrButton(props: { disabled: boolean; onPhoto: (photo: Blob) => v
                 type="button"
                 className="spot-action-btn plugin-qr-btn"
                 aria-label="Scan a QR code"
-                title="Scan a QR code"
                 disabled={props.disabled}
                 onClick={() => input.current?.click()}
             >
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                    <path
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinejoin="round"
-                        d="M3 7h3l2-3h8l2 3h3v13H3z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-                    />
-                </svg>
+                {/* words only, and no tooltip: a phone can't hover (SETTINGS-163, 164) */}
+                Scan a QR code
             </button>
             <input
                 ref={input}

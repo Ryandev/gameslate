@@ -116,7 +116,7 @@ export function mapsStatus(
 
 /* the games with a row: a folder to build from, a running build, or maps to say something about
  * with no folder found (older, or unreadable: SETTINGS-45), whose row then says how to build */
-const shownGames = (plugin: PluginView, job: JobStatus | null) =>
+export const shownGames = (plugin: PluginView, job: JobStatus | null) =>
     plugin.games
         .filter(
             g =>
@@ -131,13 +131,13 @@ const shownGames = (plugin: PluginView, job: JobStatus | null) =>
         )
         .sort((a, b) => a.title.localeCompare(b.title));
 
-const installedOf = (p: PluginView): MapsBuilder => ({
+export const installedOf = (p: PluginView): MapsBuilder => ({
     pluginId: p.id,
     name: p.name,
     version: p.version,
 });
 
-function GameMaps(props: {
+export function GameMaps(props: {
     game: Game;
     /** the game's plugin as installed, to name beside the version that built its maps */
     installed: MapsBuilder;
@@ -344,7 +344,7 @@ function useOpenPlugin(
 }
 
 /** What the section says before its list: loading, a problem, nothing installed. */
-function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
+export function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
     return (
         <>
             {error && <p className="plugin-job-note is-error">{error}</p>}
