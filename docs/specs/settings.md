@@ -1321,7 +1321,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   games are Blocked (SETTINGS-265) until it is fixed; nothing is guessed from it.
 - **SETTINGS-272** Remove permissions for a game: afterwards its status is Asks first, from any state.
   It forgets the game's Allow, Never, block, live switch (back to on), the folders agreed for it,
-  and a pending Not now or pause.
+  and a pending Not now or pause. It also ends the plugin's old live hold (SETTINGS-298), whatever
+  the live switch was, so the game asks first now and after a restart, with or without maps; the
+  plugin's other games stay off, as when one game is switched live on. Its read-back checks the
+  hold too.
 - **SETTINGS-273** Remove permissions keeps folder blocks, the game's maps, the player's notes, pins and
   progress, and the plugin's file grant. The pop-up says so (the page's).
 - **SETTINGS-274** Pressing Remove permissions again, or on a game with nothing to forget, is not an
@@ -1426,10 +1429,15 @@ place, and every reader and builder is given that one answer.
   or builds. A live reader (the daemon's ingest of any source, the launch wrapper's gate at its
   start and at each poll, `bridge:reading`) is refused while the game's main switch is off, its
   live switch is off, its plugin's old live switch is held off, or any file it depends on can't be
-  used. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
+  used, the folders record (`game-folders.json`) included, so the page and the reader say the
+  same with it damaged. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
   the game's status is Blocked, whoever pressed it; a game that Asks first is still built on the
   player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
   itself, so a damaged one stops it too (SETTINGS-290).
+
+- **SETTINGS-367** Every file the Permissions page reads to say Blocked is a file the live reader
+  reads, and the other way round: a test lists the files each one opens and fails when they
+  differ, and each one damaged in turn gives the page and the reader the same answer.
 
 - **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
   folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back

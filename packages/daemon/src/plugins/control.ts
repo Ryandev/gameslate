@@ -187,7 +187,7 @@ export class PluginControl {
 
     /** Which sources may read, and the titles the screens name them by (SETTINGS-73, 74). */
     gate(): SourceGate {
-        return new SourceGate(this.loaded, this.opts.blocks, () => perm.answersProblemOf(this));
+        return new SourceGate(this.loaded, this.opts.blocks, () => perm.damagedFileOf(this));
     }
 
     list(pc: PcGameFolders = this.opts.gameFolders(), paired = false): PluginView[] {
