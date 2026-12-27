@@ -11,9 +11,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.3.1",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.1/dreamcast-0.3.1.zip",
-      "sha256": "45c63d6f4234c7b7f748481165ead2d6abd3d985ddb07c0de6c4cb7c3adc6647"
+      "version": "0.3.2",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.2/dreamcast-0.3.2.zip",
+      "sha256": "91f377a1de4c35202f17b85ef2d9a891764383e5fd10294dc0e6c0944c146a5b"
     },
     {
       "id": "gamecube",
@@ -39,9 +39,9 @@
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.5.14",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.14/perfect-dark-0.5.14.zip",
-      "sha256": "16b745d2f09570bbb4e1160c29c71a0ea117c396a5e2cbbd03593f55469ae325"
+      "version": "0.5.15",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.15/perfect-dark-0.5.15.zip",
+      "sha256": "434faa2f4804600ed79c23ce3cd8e90ba42082a67dedf94836ab42f180ecb99c"
     },
     {
       "id": "ps1",
@@ -67,16 +67,16 @@
     {
       "id": "timesplitters-2",
       "repo": "Ryandev/gameslate-timesplitters2",
-      "version": "0.4.12",
-      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.12/timesplitters-2-0.4.12.zip",
-      "sha256": "e9d34147ac30fb63d5b4ee721f00dcaba530c85f43f929aab288a7ca7e386b4e"
+      "version": "0.4.13",
+      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.13/timesplitters-2-0.4.13.zip",
+      "sha256": "4025046abcb108166920a317fab5986d7869bd2d7ad9d800761ca64e0785c3d6"
     },
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.27",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.27/xbox360-0.2.27.zip",
-      "sha256": "dcef83f2c43f02ac657ce15972bd442c32f06a8eda268a1dec29a57c2982acc9"
+      "version": "0.3.0",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.0/xbox360-0.3.0.zip",
+      "sha256": "05edcaa4e04bb5d3b07faba9bd762d729f9d2d4ee83e13ec096def3bf4465676"
     }
   ]
 }
