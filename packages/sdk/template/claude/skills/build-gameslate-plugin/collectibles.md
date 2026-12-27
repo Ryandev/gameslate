@@ -491,3 +491,5 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   near it, using only what every spoiler level may show (gameslate-ps1, 2026-12-26).
 - **Print a list's words before building the maps that carry them,** at their longest and beside the row's
   buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).
+- **An item's card has one pin, and a pin names its place wherever the player stands:** give an entry with
+  a pin a `when` that its place is reached, and a last entry with no pin for none reached (2026-12-26).
