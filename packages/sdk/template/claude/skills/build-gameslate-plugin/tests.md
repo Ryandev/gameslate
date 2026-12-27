@@ -257,3 +257,7 @@ Read before you write the plugin's tests.
   Castlevania's second Clock Room was marked on the save room named three sentences later (2026-12-27).
 - **No mark a row's "Show on map" opens is one the same state ticks as done,** and the row's words say what is
   there. A fountain's button opened a finished Owl Statue the row never mentioned (2026-12-27).
+- **A row's words name what its button shows, or describe it.** Test it: a word of the pin's name stands in the
+  row's text, with a short table for people the row only describes (2026-12-27).
+- **A step with no `done` is never ticked, and Next walks past it.** Each such step says why it has none: "Sink to
+  the temple" stayed open for the rest of the game (2026-12-27).
