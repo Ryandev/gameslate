@@ -29,6 +29,7 @@ import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
 import { daemonConnect, type ConnectPhone } from './pairing/connect-phone.js';
+import type { BuildQuestion } from './plugins/build-question.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
@@ -84,6 +85,9 @@ export class GameSlateDaemon {
     readonly pairing: Pairing;
     /** the PC's ask for the Connect a phone or tablet card: the tray's choice, `gameslate connect` (FIRSTRUN-04) */
     readonly connect: ConnectPhone;
+    /** whom the player said not now to "Build the maps for <game>?" (FIRSTRUN-12): the plugin
+     * control's own, so the route that writes an answer and what reads it are one */
+    private buildQuestion: BuildQuestion | undefined;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
@@ -154,6 +158,7 @@ export class GameSlateDaemon {
 
     setPluginControl(control: PluginControl): void {
         this.pluginControl = answeringAt(this.consent, control);
+        this.buildQuestion = control.opts.buildQuestion;
     }
 
     /** Where /api/disc reads the game disc's status (DISC-02..05). */
@@ -316,6 +321,7 @@ export class GameSlateDaemon {
             https: this.network.httpsFacts(this.policy.hostname),
             pairing: this.pairing,
             connect: this.connect,
+            buildQuestion: this.buildQuestion,
         };
     }
 

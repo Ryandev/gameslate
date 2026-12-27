@@ -10,10 +10,9 @@ covers, so the security lens reads this before any code (`.claude/rules/security
 maintainer, 2026-12-18, `network-access.md`). This spec is written for a press. Whether other
 devices may connect from the start is the maintainer's, see "Open questions for the lead".
 
-The Scan criteria (FIRSTRUN-01 to 09) are built, bold, each held by a test (the trace asks for it).
-The Play criteria (FIRSTRUN-10 to 15) are a promise not yet built, so they are in italics and the
-trace asks no test of them (`README.md`, "A promise not built yet"); building one makes it bold,
-with its test, in the same change.
+The Scan criteria (FIRSTRUN-01 to 09) and the Play criteria (FIRSTRUN-10 to 15) are built, bold,
+each held by a test (the trace asks for it). A promise a criterion keeps back is said in italics
+inside it as not built.
 
 ## What goes out, what changes (`security-design.md`)
 
@@ -66,7 +65,7 @@ the PC's own disk.
 | NETWORK-09 (the switch in Settings → Share) | Stays, under its own name, and turns it off again (FIRSTRUN-06). The button is a second way in, not a replacement. |
 | NETWORK-11, 12 (the PC's browser opens localhost; status lines) | The tray entry and the install open the same localhost page, so NETWORK-11 holds for them. NETWORK-12's lines are unchanged. |
 | NETWORK-13 (the note under the switch) | Said beside the button before the press (FIRSTRUN-01); the note under the switch is unchanged. |
-| PAIRING-16 (who may use which route) | No level changes. `POST /api/network` stays "anyone" for off, the PC for on; the three build routes stay "paired". |
+| PAIRING-16 (who may use which route) | No level changes to the existing routes. `POST /api/network` stays "anyone" for off, the PC for on; the three build routes stay "paired". New rows: `POST /api/connect` and `/api/connect-card` (PC), and `POST /api/build-question` (paired; no GET: the record is in `GET /api/plugins`). |
 | PAIRING-31 (the iPhone steps) | Unchanged; the number of steps is said before the first (FIRSTRUN-09). |
 | PAIRING-59, TRAY-07 (the first load makes the primary; the first start opens the page) | Unchanged: the page the install opens is still the first load. |
 | TRAY-03 (the menu's items and order) | Gains one item (FIRSTRUN-03), after Open GameSlate. |
@@ -85,15 +84,15 @@ test (TRAY-03); the installer's and `install-open`'s expectation of which page o
 once it is true; the Map's "Allow and build" tests (MAP-82) for a plugin that has never been
 allowed; the offline checks that open Settings to turn the network on (`tools/ui-check-*.mjs`
 that use `openSettingsPage(page, 'share')`); and the `settings.md` and `map.md` criteria that say
-"Build maps then Allow" as the only route (MAP-45's wording, the cog's button).
+"Build maps then Allow" as the only route (MAP-45's wording, the cog's button): MAP-82 now says the Map's ask is quiet while the question is asked; MAP-45 and the cog's button are unchanged.
 
 ## The order
 
 The player sees things in this order, and the spec holds it: the install opens the PC's page; the
 PC's page shows **Connect a phone or tablet**; when a game starts, the read question comes first
 (SETTINGS-107: Allow, Not now, Never); the build question comes only after the read question's
-Allow, never over it and never before it (FIRSTRUN-11). On Linux, where the launch option is the
-player's yes to reading, the build question is the only one.
+Allow, never over it and never before it (FIRSTRUN-11). The read question comes on every system: on
+Linux the launch option is the player's yes to it, and the build question then follows alone.
 
 ## Criteria
 
@@ -181,42 +180,66 @@ player's yes to reading, the build question is the only one.
 
 ### Play: two questions, one after the other
 
-- _FIRSTRUN-10 (not built: #727) When a game is being read, its plugin can build maps and none
+- **FIRSTRUN-10** When a game is being read, its plugin can build maps and none
   are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (the lines
   of FILES-06, the same words as the build's own question today), how long ("This can take from a
-  few minutes to about an hour. You can play meanwhile.", or, with an earlier build of that plugin
-  on this PC, that build's own time; never a number from a plugin), and **Build maps** / **Not
-  now**. One press does three things in this order and stops at the first refusal, saying it: it
+  few minutes to about an hour. You can play meanwhile."; never a number from a plugin), and
+  **Build maps** / **Not now**. It is drawn as the scrolling pop-up the share sheet uses (a dialog
+  that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
+  on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
+  where: `GET /api/plugins` carries, per game, the folder a build would use (MAP-88's rule, a folder
+  that holds the game's files, never a partial one), whether the player said Not now, and how the
+  last run of this asset code ended; the page only draws it. Nothing is asked where map building is
+  turned off (that is the player's choice), where the plugin's files are already allowed (the PC
+  builds by itself as the game starts, MAP-80), after a cancelled or failed build (MAP-81, over a
+  restart too), while another pop-up is up (the spoiler question, adding a guide), nor over Settings,
+  Chat or a guide. No answer is taken in the first 600 ms after it appears or changes, and its
+  buttons are new ones for another plugin, game or set of files. One
+  press does three things in this order and stops at the first refusal, saying it: it
   records the plugin's file grants the screen showed (FILES-08), then turns the plugin's
   map-building switch on, then starts the build (`/api/jobs/start`). A refused grant ("This plugin
   changed", FILES-08) leaves the switch off and starts nothing; a refused switch starts nothing;
-  a refused start leaves the grants and the switch as the player just set them and says why.
+  a refused start leaves the grants and the switch as the player just set them and says why. A Not
+  now the PC could not keep says so and can be closed for now.
   It adds no power: these are the calls the cog makes today, each refused as today if its own
   rules refuse (a blocked game, a paused one, a folder blocked: SETTINGS-73, 76, 113). Tests
-  refuse each step in turn._
-- _FIRSTRUN-11 (not built: #727) It comes after the read question's Allow (SETTINGS-107), never on
+  refuse each step in turn. _Not built: an earlier build of that plugin on this PC giving its
+  own time; the time words are the fixed ones only, since the PC keeps no build time to tell
+  (it would need a new field)._
+- **FIRSTRUN-11** It comes after the read question's Allow (SETTINGS-107), never on
   top of it and never before it: while the read question is unanswered, or answered Not now or
-  Never, the build question is not shown. On Linux, where the launch option is the yes to
-  reading, it is the only question._
-- _FIRSTRUN-12 (not built: #727) "Not now" is remembered for that game (its id and the
-  plugin's id, in the PC's settings, nothing else): the empty Map keeps its own Build maps button
-  (MAP-45, the cog) and the question is not asked again by itself, after a restart too. Pressing
-  Build maps there asks the build's own question as today, and forgetting is by that press or
-  Settings._
-- _FIRSTRUN-13 (not built: #727) Only a screen that may change plugins sees the buttons (the PC's
+  Never, or before the game's state has arrived, the build question is not shown. Where the launch
+  option is the yes to reading, nothing precedes it.
+- **FIRSTRUN-12** "Not now" is remembered for that game (its id and the
+  plugin's id, in the PC's settings, `build-question.json`, nothing else, atomically written and
+  capped; an answer for a game no loaded plugin offers is refused): the question is not asked again
+  by itself, after a restart too, and the PC does not build that game by itself on launch either (a
+  yes to another game of the plugin does not undo it). The empty Map then
+  shows the build's own ask as today (MAP-82's "Allow and build", or a Build maps button where
+  that has nothing to ask), and Settings → Plugins, under the game, says "You chose Not now" with
+  **Ask again**. Pressing Build maps on the Map forgets the Not now once the build started (a refusal
+  keeps it); so does Allow and build on the Map, and Ask again. A cancelled or failed build leaves the
+  Map its own words and button, and the question is not asked again by itself. A damaged
+  record is read as no one said Not now (the question asks; a build still needs a press).
+- **FIRSTRUN-13** Only a screen that may change plugins sees the buttons (the PC's
   page, a paired device, the primary: PAIRING-16, 17). Any other screen sees the same question
-  without buttons and "Answer on the PC or a paired device." The refusal is the PC's: the three
-  routes the press uses are the ones PAIRING-16 marks "paired"._
-- _FIRSTRUN-14 (not built: #727) Never for a rebuild: maps that are only out of date keep today's
+  as one line on the Map ("Answer on the PC or a paired device."), never a pop-up it cannot close.
+  The refusal is the PC's: the three routes the press uses are the ones PAIRING-16 marks "paired";
+  the record of Not now is read by every screen in `GET /api/plugins` (one place) and written by a
+  paired device or the PC (`POST /api/build-question`).
+- **FIRSTRUN-14** Never for a rebuild: maps that are only out of date keep today's
   line (MAP-80: only "none built" starts by itself, and an older build is never replaced without
   the player's own Rebuild). The question itself starts nothing without a press. What the yes
-  leaves behind is said plainly: the grants stay for those files of that plugin and the switch
-  stays on, so by MAP-80 the PC may later start a build by itself when a game has no maps (they
-  were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building
-  off._
-- _FIRSTRUN-15 (not built: #727) If the game's files are not found, the question says so, in the
-  core's words and naming nothing the plugin wrote (#707), instead of offering a build that would
-  find nothing; its "Not now" and the Map's button behave as in FIRSTRUN-12._
+  leaves behind is said plainly, in the question: the files stay allowed and map building stays
+  on, so by MAP-80 the PC may later start a build by itself for any of the plugin's games that has
+  no maps (they were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building off.
+- **FIRSTRUN-15** If the game's files are not found, the empty Map says so, in the core's words
+  and naming nothing the plugin wrote (#707), instead of a build that would find nothing, with a way
+  to the plugin's card in Settings (FILES-32). It is a line on the page, never a pop-up that blocks
+  the way to what it points at, and nothing is remembered for it. Folders that exist but are
+  blocked, empty, or waiting for their own yes (GAMEDIR-07; the PC says "not found" by what a paired
+  screen would be offered), and an unreadable list of folders (FILES-19), are not "not found":
+  nothing is said for them.
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 
