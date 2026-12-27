@@ -1,12 +1,27 @@
-import type { MapLandmark, NextGoal, SpoilerLevel } from '@gameslate/sdk';
+import type { GameManifest, MapLandmark, NextGoal, SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { pin, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
-import { pinSpoilerView } from './pinSpoilers.js';
+import { pinSpoilerView, unseenPin } from './pinSpoilers.js';
 
 /* MAP-511 (#794): a pin that opens a place is a spoiler until the place is reached, with nothing
  * set by the plugin; Next names it at "Where to go next"; an exit keeps its own rule. */
 
+/* the game names its places, so a pin labelled with one is held back by name too (SPOILERS-12) */
+const manifest: GameManifest = {
+    schemaVersion: 1,
+    gameId: 'game',
+    requiresStateSchema: 2,
+    title: 'Game',
+    capabilities: ['location'],
+    locations: {
+        meadow: { name: 'Sacred Meadow' },
+        mountain: { name: 'Death Mountain' },
+        crater: { name: 'Crater' },
+        sea: { name: 'Sea' },
+    },
+    items: {},
+};
 const at = state({ locationId: 'meadow', position: null });
 const NEXT: NextGoal = { locationId: 'mountain', pinId: 'goal' };
 const view = (
@@ -17,6 +32,7 @@ const view = (
     pinSpoilerView(lm, 'world', {
         scope: scopeAt(level, {
             state: at,
+            manifest,
             visited: over.visited ?? [],
             here: over.here ?? 'meadow',
             nextGoal: over.next ?? null,
@@ -28,8 +44,17 @@ const view = (
     });
 
 const door = (extra: Partial<MapLandmark> = {}) =>
-    pin('door', { kind: 'entry', opensPlace: 'mountain', ...extra } as never);
-const exit = pin('exit', { kind: 'exit', opensPlace: 'mountain' } as never);
+    pin('door', {
+        kind: 'entry',
+        label: 'Death Mountain',
+        opensPlace: 'mountain',
+        ...extra,
+    } as never);
+const exit = pin('exit', {
+    kind: 'exit',
+    label: 'Cave mouth',
+    opensPlace: 'mountain',
+} as never);
 const shown = (v: string) => v === 'shown';
 
 describe('MAP-511: the pin of a place that is not reached', () => {
@@ -71,6 +96,7 @@ describe('MAP-511: the pin of a place that is not reached', () => {
     it('is named by Next through the place it stands for', () => {
         const stands = pin('door', {
             kind: 'entry',
+            label: 'Death Mountain',
             opensPlace: 'mountain',
             standsFor: ['crater'],
         } as never);
@@ -89,7 +115,7 @@ describe('MAP-511: the pin of a place that is not reached', () => {
     });
 
     it('an area naming another place keeps its own rule, whatever Next says', () => {
-        const other = door({ area: 'cellar' });
+        const other = door({ area: 'cellar', label: 'Gate' });
         expect(shown(view(other, 'left', { next: NEXT }))).toBe(false);
         expect(shown(view(other, 'left', { visited: ['cellar'] }))).toBe(true);
         expect(shown(view(other, 'left', { visited: ['mountain'] }))).toBe(false);
@@ -98,5 +124,16 @@ describe('MAP-511: the pin of a place that is not reached', () => {
     it('standsFor alone reveals nothing and hides nothing', () => {
         const only = pin('door', { kind: 'entry', standsFor: ['mountain'] } as never);
         for (const level of levels) expect(shown(view(only, level))).toBe(true);
+    });
+
+    it('a "?" pin keeps the places it opens and stands for, which name nothing', () => {
+        const held = unseenPin(door({ standsFor: ['crater'] }));
+        expect(held).toMatchObject({ label: '?', opensPlace: 'mountain', standsFor: ['crater'] });
+    });
+
+    it('MAP-511: the exact view of an unreached place pin, by level and Next', () => {
+        const views = (next: NextGoal | null) => levels.map(l => view(door(), l, { next }));
+        expect(views(null)).toEqual(['withheld', 'masked', 'shown']);
+        expect(views(NEXT)).toEqual(['withheld', 'shown', 'shown']);
     });
 });

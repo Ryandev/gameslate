@@ -99,18 +99,18 @@ export function pinSpoilerView(
     if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c)) return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = pinAreaOf(lm, ref.kind, state ? findPinArea(ref, c.pinRules, state) : lm.area);
-    const unvisited =
-        area !== undefined &&
-        area !== scope.here &&
-        !scope.visited.has(area) &&
-        !namedByNext(lm, area, scope);
+    const nextNames = area !== undefined && namedByNext(lm, area, scope);
+    const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
     const found = pinFound(lm, c);
     const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
     const key = spoilerKey.pin(locationId, lm.id);
-    const view = scope.view(key, { found, safe: resultOf(reveal, state), kind: 'title' }, [
-        lm.label,
-    ]);
-    if (view !== 'shown' || !unvisited) return view;
+    /* Next's own pin is named at "Where to go next" (MAP-511), though its label is the place's name */
+    const view = scope.view(
+        key,
+        { found, safe: resultOf(reveal, state), kind: 'title' },
+        nextNames ? [] : [lm.label],
+    );
+    if (view !== 'shown' || !unvisited || nextNames) return view;
     /* SPOILERS-12: in (or leading to) an area not visited, as a name of it would be */
     return spoilerView(scope.level, {
         found,
@@ -275,5 +275,9 @@ export function unseenPin(lm: MapLandmark): MapLandmark {
         ...(lm.category ? { category: lm.category } : {}),
         /* MAP-442: what Next names rings it while it is still a "?" */
         ...(lm.goal ? { goal: lm.goal } : {}),
+        /* MAP-510, MAP-504: the place it opens or stands for is not a name: it keeps the pin out of
+         * a count bubble and keeps "you are here" on it */
+        ...(lm.opensPlace ? { opensPlace: lm.opensPlace } : {}),
+        ...(lm.standsFor ? { standsFor: lm.standsFor } : {}),
     };
 }

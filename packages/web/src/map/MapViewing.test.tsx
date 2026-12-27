@@ -94,4 +94,20 @@ describe('MapPanel viewing another place', () => {
         );
         expect(r.container.querySelector('.tool-btn.active')).toBeNull();
     });
+
+    it('MAP-311: a place opened while Follow is on is shown whole, with Follow off', () => {
+        const r = render(<MapPanel {...props()} />);
+        r.click(r.button('Follow'));
+        expect(r.container.querySelector('.tool-btn.active')).not.toBeNull();
+        r.rerender(
+            <MapPanel
+                {...props({
+                    locationId: 'cave',
+                    viewing: { hereName: 'Temple', onFollow: () => undefined },
+                })}
+            />,
+        );
+        expect(r.container.querySelector('.tool-btn.active')).toBeNull();
+        expect(r.container.querySelector('[aria-label$="back to the whole map"]')).toBeNull();
+    });
 });

@@ -160,7 +160,7 @@ export function MapPanel(props: MapPanelProps) {
         /* ITEMS-76: another place's map opens on the floor that holds the pin */
         layer.setManualLayerId(p.viewing?.layerId ?? takeReturnLayer(p.followMemo));
         pop.closeAll();
-        v.resetForNewPlace();
+        v.resetForNewPlace(p.viewing !== undefined);
         restoreFollow(p.followMemo, camera);
     });
     useMirrorFollow(p, v.hudState.follow, camera);

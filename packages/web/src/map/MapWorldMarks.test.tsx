@@ -140,7 +140,7 @@ describe('MAP-510: a pin that opens a place is never folded into a count', () =>
                 ...(opens ? { opensPlace: `place${i}` } : {}),
             } as never),
         );
-    const draw = (opens: boolean) =>
+    const draw = (opens: boolean, level: 'all' | 'left' = 'all') =>
         render(
             underSpoilers(
                 <MapPanel
@@ -150,13 +150,19 @@ describe('MAP-510: a pin that opens a place is never folded into a count', () =>
                         mapConfig: oneLayerMap(crowd(opens)),
                     })}
                 />,
-                scopeAt('all', { state: world }),
+                scopeAt(level, { state: world, here: 'forest_temple' }),
             ),
         ).container;
 
     it('folds three close pins, but draws each one that opens a place', () => {
         expect(draw(false).querySelector('.map-cluster')?.textContent).toBe('3');
         const container = draw(true);
+        expect(container.querySelector('.map-cluster')).toBeNull();
+        expect(container.querySelectorAll('button.map-landmark')).toHaveLength(3);
+    });
+
+    it('draws each one the level holds back as "?" too, at "Where to go next"', () => {
+        const container = draw(true, 'left');
         expect(container.querySelector('.map-cluster')).toBeNull();
         expect(container.querySelectorAll('button.map-landmark')).toHaveLength(3);
     });

@@ -1358,7 +1358,9 @@ The web half.
   that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
   and a held-back pin stays "?" with no button. Below "Everything" a place not yet
   reached has none either: it is offered at "Everything", or where the place is visited, reached
-  in the save, or the player's own; Next's mark (MAP-502) is not held to this.
+  in the save, or the player's own; Next's mark (MAP-502) is not held to this. On the player's own
+  place it goes back to their own floor, with Follow on. A place visited is shown whole, with Follow
+  off.
 - **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
   floors keep theirs; a floor without one is drawn as before.
 - **MAP-501** A shared floor is offered, as a floor button, in each place `placeLayers` says, and
@@ -1383,14 +1385,15 @@ The web half.
 - **MAP-510** A pin that opens a place is never folded into a count bubble at overview zoom: it is
   drawn, and labels give way.
 - **MAP-511** A pin that opens a place (`opensPlace`) is held back by the level as if its `area`
-  were that place, with nothing set by the plugin: "?" at "Only what I've found" and "Where to go
-  next" until the place is visited, reached in the save (SPOILERS-46) or the player's own, and drawn
-  at "Everything". While Next marks the pin (its own goal, or through `pinStandsOn`) it is named at
-  "Where to go next" (MAP-502), and stays "?" at "Only what I've found"; when Next moves on it goes
-  back to "?" unless reached. An `area` set to that same place behaves the same, Next included; an
-  `area` naming another place keeps its rule. A pin of kind `exit` keeps the naming rule it has, and
-  `standsFor` alone reveals nothing and hides nothing. The Open map button has its own gate
-  (MAP-499).
+  were that place, with nothing set by the plugin, until the place is visited, reached in the save
+  (SPOILERS-46) or the player's own: left out at "Only what I've found", "?" at "Where to go next",
+  drawn at "Everything". While Next marks the pin (its own goal, or through `pinStandsOn`) it is
+  named at "Where to go next" (MAP-502), though its label is the name of a place not yet reached,
+  and stays left out at "Only what I've found"; when Next moves on it goes back to "?" unless
+  reached. A "?" pin keeps the places it opens and stands for (MAP-510, MAP-504). An `area` set to
+  that same place behaves the same, Next included; an `area` naming another place keeps its rule. A
+  pin of kind `exit` keeps the naming rule it has, and `standsFor` alone reveals nothing and hides
+  nothing. The Open map button has its own gate (MAP-499).
 
 ### Tapping between floors crossfades them in place (#597)
 
