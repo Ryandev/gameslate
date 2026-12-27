@@ -158,13 +158,15 @@ function linkedPin(layer: MapLayer, pins: VisiblePins, id: string) {
 }
 
 /* SPOILERS-72: the pin Next names and its step's title, as the card's waypoint button says them */
-export const nextOf = (p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'locationId'>) =>
+export const nextOf = (p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'nextPlaceId'>) =>
     p.nextPinId && p.nextStepTitle
-        ? { pinId: p.nextPinId, title: p.nextStepTitle, placeId: p.locationId }
+        ? { pinId: p.nextPinId, title: p.nextStepTitle, placeId: p.nextPlaceId ?? undefined }
         : null;
 
 /** What a pin card needs to word a route to a held pin: Next's pin, and the card's place. */
-const spotRoute = (p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'locationId'>) => ({
+const spotRoute = (
+    p: Pick<MapPanelProps, 'nextPinId' | 'nextStepTitle' | 'nextPlaceId' | 'locationId'>,
+) => ({
     next: nextOf(p),
     placeId: p.locationId,
 });

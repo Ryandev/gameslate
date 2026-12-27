@@ -87,7 +87,7 @@ export interface PinAt {
 }
 
 /** Whether `pin` is the pin Next names: the same id in the same place. */
-function isNextPin(pin: PinAt, next: NextNaming | null): next is NextNaming {
+export function isNextPin(pin: PinAt, next: NextNaming | null): next is NextNaming {
     if (next?.pinId !== pin.pinId) return false;
     return next.placeId === pin.placeId;
 }

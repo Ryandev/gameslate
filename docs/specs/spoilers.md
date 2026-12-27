@@ -450,3 +450,8 @@ device and never sent anywhere but as the filter above.
   was made in (`placeId` on its waypoint, the one id of a place, never a name), so a screen that
   views another place words it by that place; a route that says none (a sender from before) is
   "Wayfinding" alone. _(#774)_
+- **SPOILERS-76** The chip of a pin shown on the Map (Show on map for a pin of another area) where
+  the level holds the pin back says the step's title if it is Next's own pin (the same id in the
+  same place, SPOILERS-75), else "Shown on the map": never "?" and never the pin's own name. The
+  pin's own label is not sent with the highlight, so a map that cannot yet name the pin says
+  "Pinned Location", not the name. _(#782)_

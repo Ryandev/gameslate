@@ -37,9 +37,13 @@ export function MapHost({ m, place, shown }: { m: AppModel; place: Place; shown:
 }
 
 /** The pin Next marks on the place shown and its step's title (SPOILERS-66). */
-function nextProps(m: AppModel, viewed: Parameters<typeof nextNamingOfModel>[1]) {
+export function nextProps(m: AppModel, viewed: Parameters<typeof nextNamingOfModel>[1]) {
     const next = nextNamingOfModel(m, viewed);
-    return { nextPinId: next?.pinId ?? null, nextStepTitle: next?.title ?? null };
+    return {
+        nextPinId: next?.pinId ?? null,
+        nextStepTitle: next?.title ?? null,
+        nextPlaceId: next?.placeId ?? null,
+    };
 }
 
 /** The Map's routes to a pin and from a card, made in the place the Map shows (SPOILERS-75): a
