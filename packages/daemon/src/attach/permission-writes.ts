@@ -187,6 +187,15 @@ export class PermissionWriter {
         return this.setFolderNamed(folder, !on, true, gameId);
     }
 
+    /* the games whose maps may be built from a folder, for the journal's line: ids, never the path */
+    private gamesOffering(folder: string): string {
+        const ids = this.host
+            .loadedGames()
+            .flatMap(p => p.gameIds)
+            .filter(id => this.host.foldersOf(id).includes(folder));
+        return ids.length > 0 ? ids.join(', ') : 'no game';
+    }
+
     /* every loaded plugin whose games' maps are built from the folder: each one's old maps switch
      * may hold it blocked (SETTINGS-286) */
     private holdersOf(folder: string): string[] {
@@ -257,7 +266,7 @@ export class PermissionWriter {
     ): string | null {
         const holders = blocked ? [] : this.holdersOf(folder);
         return this.commit(
-            `${game ?? 'folder'}: folder ${blocked ? 'off' : 'on'}`,
+            `${game ?? this.gamesOffering(folder)}: folder ${blocked ? 'off' : 'on'}`,
             () =>
                 blocked
                     ? this.host.blocks.setFolder(folder, true, offered)
@@ -271,7 +280,7 @@ export class PermissionWriter {
      * write. */
     setPluginLive(pluginId: string, gameIds: readonly string[], on: boolean): string | null {
         return this.commit(
-            `${pluginId}: live ${on ? 'on' : 'off'} for ${gameIds.length} games`,
+            `${gameIds.join(', ')}: live ${on ? 'on' : 'off'}`,
             () => {
                 const perms = this.host.blocks.permissions.now();
                 if (perms.kind === 'problem') return perms.reason;
@@ -312,7 +321,7 @@ export class PermissionWriter {
             f => !on || !others.includes(f),
         );
         return this.commit(
-            `${pluginId}: maps ${on ? 'on' : 'off'} for ${folders.length} folders`,
+            `${gameIds.join(', ')}: maps ${on ? 'on' : 'off'}`,
             () => {
                 for (const folder of folders) {
                     const problem = on
@@ -383,8 +392,9 @@ export class PermissionWriter {
     /* what was answered for a game, forgotten through the desk; the reason it couldn't be, or null */
     private forgetAnswers(gameId: string, which: 'all' | 'nevers'): string | null {
         try {
-            const result = this.host.desk?.forgetGame(gameId, which);
-            if (result === 'forgot') this.host.log(`[permissions] ${gameId}: ${which} forgotten`);
+            /* the result says only whether anything was held: the change's one line is written once
+             * it held, so it has no line of its own (SETTINGS-299) */
+            void this.host.desk?.forgetGame(gameId, which);
         } catch (e) {
             /* Reported: the reason is returned to the player; a file that threw was not changed */
             return reasonOf(e);

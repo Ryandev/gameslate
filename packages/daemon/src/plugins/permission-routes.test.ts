@@ -401,7 +401,43 @@ describe('the Permissions routes', () => {
         });
         expect(lines.filter(l => l.startsWith('[permissions]'))).toEqual([
             '[permissions] g: read off',
-            '[permissions] demo: live off for 1 games',
+            '[permissions] g: live off',
+        ]);
+    });
+
+    it('SETTINGS-299: Remove and a Never forgotten log one line each, a Remove rolled back none, and an old folder route names the game', async () => {
+        const { control } = rig();
+        allowG();
+        await served(control, async call => {
+            await call('POST', '/remove', { gameId: 'g' });
+        });
+        expect(lines.filter(l => l.startsWith('[permissions]'))).toEqual([
+            '[permissions] g: permissions removed',
+        ]);
+        lines.length = 0;
+        fs.writeFileSync(
+            path.join(configDir(), 'reading-consents.json'),
+            JSON.stringify({
+                entries: [
+                    {
+                        pluginId: 'demo',
+                        gameId: 'g',
+                        builds: ['b1'],
+                        listed: ['b1'],
+                        answer: 'never',
+                    },
+                ],
+            }),
+        );
+        expect(control.permissions.setRead('g', true)).toBeNull();
+        expect(lines.filter(l => l.startsWith('[permissions]'))).toEqual([
+            '[permissions] g: read on',
+        ]);
+        lines.length = 0;
+        const folder = control.permissions.setFolderNamed('~/Games/g', true, true);
+        expect(folder).toBeNull();
+        expect(lines.filter(l => l.startsWith('[permissions]'))).toEqual([
+            '[permissions] g: folder off',
         ]);
     });
 

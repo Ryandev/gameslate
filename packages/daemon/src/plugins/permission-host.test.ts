@@ -109,7 +109,7 @@ describe('the files a permission change may write (SETTINGS-284)', () => {
     });
 
     it('SETTINGS-284: a Remove that fails on the folders record puts back the answers and the old plugins file', () => {
-        const { control, consent } = rig();
+        const { control, consent, lines } = rig();
         put('reading-consents.json', answers);
         put('plugins.json', { off: { other: ['assets'] } });
         put('game-folders.json', agreed);
@@ -122,6 +122,8 @@ describe('the files a permission change may write (SETTINGS-284)', () => {
         expect(control.permissions.remove('g')).toMatch(/folders record broke/);
         expect(EVERY_FILE.map(read)).toEqual(before);
         expect(forgot).not.toHaveBeenCalled();
+        /* SETTINGS-299: a change rolled back leaves no line in the journal */
+        expect(lines.filter(l => l.startsWith('[permissions]'))).toEqual([]);
         vi.restoreAllMocks();
     });
 });
