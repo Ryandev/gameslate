@@ -275,6 +275,8 @@ const noApi = (): PluginsApi => ({
     setAutoUpdate: vi.fn(),
     acceptFiles: vi.fn(),
     answerFolder: vi.fn(async () => {}),
+    enableMaps: vi.fn(async () => {}),
+    buildAnswer: vi.fn(async () => {}),
 });
 
 describe('the Plugins card (SETTINGS-119)', () => {

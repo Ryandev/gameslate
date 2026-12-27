@@ -1,8 +1,10 @@
-import type { FileLine, MapsBuilt, PluginView } from '@gameslate/sdk';
+import type { FileLine, BuildAsk, MapsBuilt, PluginView } from '@gameslate/sdk';
 import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
 import { agreedLines, gameFolderChoices } from '../game-folders/agreed-folders.js';
+import { gameBuildOf } from './game-build.js';
+import type { PluginControl } from './control.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
 import { hasNotices } from './notices.js';
@@ -21,9 +23,13 @@ export interface PluginViewContext {
     log: (line: string) => void;
     fileGrants: FileGrants;
     mapsBuilt: (gameId: string) => MapsBuilt;
+    /** asked for the PC's answer to the first-run build question (FIRSTRUN-10 to 15) */
+    control: PluginControl;
 }
 
 type ManifestGame = LoadedPlugins['plugins'][number]['manifest']['games'][number];
+
+const withBuild = (build: BuildAsk | undefined) => (build ? { build } : {});
 
 /** The files a game's maps are built from and the folders its manifest looks in, one line per
  * folder (FILES-32): the manifest's own declarations, never a path found on this PC. */
@@ -83,6 +89,9 @@ export function pluginViewOf(
                 blocked: gameBlocked(g.id),
                 ...(loaded.assets.has(g.id) ? { lookedFor: lookedForLines(g) } : {}),
                 maps: ctx.mapsBuilt(g.id),
+                ...(loaded.assets.has(g.id)
+                    ? withBuild(gameBuildOf(ctx.control, g, { pluginId: manifest.id, pc, paired }))
+                    : {}),
             };
         }),
     };

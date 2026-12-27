@@ -16,7 +16,7 @@ import { SPOILER_LEVEL_HELP } from './SpoilerSection.js';
  */
 
 /** Everything in `<body>` but `keep` is inert until the returned undo runs. */
-function inertAllBut(keep: HTMLElement): () => void {
+export function inertAllBut(keep: HTMLElement): () => void {
     const others = [...document.body.children].filter(
         el => el !== keep && !el.hasAttribute('inert'),
     );
@@ -36,7 +36,7 @@ function swallowEscape(e: globalThis.KeyboardEvent) {
 
 /* Tab and Shift+Tab go round the pop-up's own stops (from the pop-up itself, as it opens, Tab
  * goes on to the level chosen) */
-function holdTab(e: KeyboardEvent<HTMLElement>) {
+export function holdTab(e: KeyboardEvent<HTMLElement>) {
     if (e.key !== 'Tab') return;
     const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:checked, button')];
     const first = stops[0];

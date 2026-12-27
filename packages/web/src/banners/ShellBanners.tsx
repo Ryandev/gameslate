@@ -1,6 +1,7 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import type { PairingView } from '@gameslate/sdk';
+import { BuildQuestionSlot } from '../panels/BuildQuestionSlot.js';
 import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
@@ -24,6 +25,7 @@ export function ShellBanners({
     mayChange,
     pairing,
     recheck,
+    hold,
 }: {
     m: AppModel;
     stream: StreamStatus;
@@ -34,6 +36,8 @@ export function ShellBanners({
     pairing: PairingView | undefined;
     /** reads who this page is again (a press the PC refused for want of a main device) */
     recheck?: () => void;
+    /** another page or pop-up has the player's attention: the build question waits */
+    hold: boolean;
 }) {
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
@@ -61,6 +65,13 @@ export function ShellBanners({
             />
             {/* SETTINGS-115: where the "Not read" notice sits, and in place of its launch line for the game it is about */}
             <ConsentBanners consent={m.live.consent} onOpenPlugin={m.shell.openPlugin} />
+            {/* FIRSTRUN-10, 11: after the read question's Allow, never over it */}
+            <BuildQuestionSlot
+                m={m}
+                mayChange={mayChange}
+                streaming={stream === 'streaming'}
+                hold={hold}
+            />
             <UnreadGameBanner
                 detail={pausedHere || bodySaysIt ? null : line}
                 gameRunning={m.live.isGameRunning}

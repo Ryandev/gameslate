@@ -18,6 +18,7 @@ import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from '../network/network-access.js';
 import { ONLY_PC, refusalFor, type Pairing } from '../pairing/pairing.js';
 import { connectRoutes, type ConnectPhone } from '../pairing/connect-phone.js';
+import type { BuildQuestion } from '../plugins/build-question.js';
 import type { UpdateRoutes } from '../updates/update-routes.js';
 import type { UninstallRoutes } from '../cli/uninstall.js';
 import {
@@ -58,6 +59,8 @@ export interface HttpContext {
     pairing: Pairing;
     /** the PC's ask for the Connect a phone or tablet card (FIRSTRUN-04); absent where nothing asks */
     connect?: ConnectPhone;
+    /** the memory of a "Not now" to the build question (FIRSTRUN-12) */
+    buildQuestion?: BuildQuestion;
 }
 
 const debug = createDebug('gameslate:ws');
@@ -173,6 +176,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.network.routes(),
         ...ctx.pairing.routes(),
         ...(ctx.connect ? connectRoutes(ctx.connect, ONLY_PC) : []),
+        ...(ctx.buildQuestion?.routes() ?? []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', who: 'anyone', handle: (_req, res) => serveHealth(ctx, res) },
         {

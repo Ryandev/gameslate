@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PairingView } from '@gameslate/sdk';
+import { useBuildAsked } from '../panels/BuildQuestionSlot.js';
 import { CARD_ASKED_FOR_MS, ConnectPopup, useCardAsk } from '../panels/ConnectCard.js';
 import type { StreamStatus } from './NoGameBanner.js';
 
@@ -17,12 +18,14 @@ export function ConnectBanner(props: {
     recheck?: () => void;
 }) {
     const { asked, problem } = useCardAsk();
+    const buildAsked = useBuildAsked();
     const [spent, setSpent] = useState(false);
     const [closed, setClosed] = useState(false);
     const [up, setUp] = useState(false);
     const emptyPage = props.stream === 'not-streaming';
     const showing = props.stream === 'streaming' || (problem !== null && !emptyPage);
-    const visible = asked && !spent && !closed && showing;
+    /* never beside the build question's pop-up: it waits (the minute still runs) */
+    const visible = asked && !spent && !closed && showing && !buildAsked;
     useEffect(() => {
         if (visible) setUp(true);
     }, [visible]);
