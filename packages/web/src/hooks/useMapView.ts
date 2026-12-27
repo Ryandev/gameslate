@@ -65,6 +65,8 @@ export function baseLayerFor(o: MapViewOptions, plan: PlanKind = 'lines') {
             ? `/local-assets/${gameId}/maps/${layer.id}.${o.localImageExt}${rev}`
             : null,
         hasMeshLayer,
+        /* painted from an angle: always top-down (MAP-547) */
+        hasCamera: layer.camera !== undefined,
         hasTexturedView,
         modes,
         mode,
@@ -83,6 +85,19 @@ export const baseLayerWithPlan = (
 
 export const isTurnedOrTilted = (a: Camera3DAngles): boolean =>
     Math.abs(a.yawDeg % 360) > TURNED_YAW_DEG || a.pitchDeg < TILTED_PITCH_DEG;
+
+/* The angles a floor is arrived at with: a floor without a mesh is flat, and one painted from an
+ * angle (`camera`) is also unturned (MAP-547). `undefined` when they stay as they are. */
+function anglesOnArrival(
+    now: Camera3DAngles,
+    hasCamera: boolean,
+    hasMeshLayer: boolean,
+): Camera3DAngles | undefined {
+    const yawDeg = hasCamera ? 0 : now.yawDeg;
+    const pitchDeg = hasMeshLayer ? now.pitchDeg : 90;
+    const flatter = !hasMeshLayer && now.pitchDeg < 90;
+    return yawDeg !== now.yawDeg || flatter ? { yawDeg, pitchDeg } : undefined;
+}
 
 /** The height the 3D view turns around: the mesh's centre once loaded, else the floor's middle. */
 const pivotYFor = (meshCenterY: number | null, layer: MapLayer): number =>
@@ -111,24 +126,21 @@ export function useMapView(o: MapViewOptions) {
     }));
     const [zoomAroundPointRef] = useState(() => ({ current: camera.zoomAroundPoint }));
     const [meshCenterY, setMeshCenterY] = useState<number | null>(null);
-    const gesturesEnabledRef = useRef<boolean>(mapOptions.enable3dGestures !== false);
-    gesturesEnabledRef.current = mapOptions.enable3dGestures !== false;
-
     const urls = baseLayerFor(o);
-    const { hasMeshLayer } = urls;
+    const { hasMeshLayer, hasCamera } = urls;
+    const gesturesEnabledRef = useRef<boolean>(false);
+    gesturesEnabledRef.current = mapOptions.enable3dGestures !== false && !hasCamera;
     const hasMeshRef = useRef<boolean>(false);
     hasMeshRef.current = hasMeshLayer;
-
-    /* Floor auto-switches as the player moves: drop the previous floor's mesh pivot, and fall back
-     * to top-down if the new floor has no 3D mesh (pins would otherwise keep projecting with the
-     * tilt over a flat image). */
+    /* A new floor drops the mesh pivot and takes the angles it can show (anglesOnArrival). */
     useEffect(() => {
         setMeshCenterY(null);
-        if (!hasMeshLayer && angles3dRef.current.pitchDeg < 90) {
-            angles3dRef.current = { ...angles3dRef.current, pitchDeg: 90 };
-            setAngles3d(angles3dRef.current);
+        const next = anglesOnArrival(angles3dRef.current, hasCamera, hasMeshLayer);
+        if (next) {
+            angles3dRef.current = next;
+            setAngles3d(next);
         }
-    }, [activeLayer.id, hasMeshLayer]);
+    }, [activeLayer.id, hasCamera, hasMeshLayer]);
 
     const isTiltedOrRotated = isTurnedOrTilted(angles3d);
     const pivotY = pivotYFor(meshCenterY, activeLayer);
