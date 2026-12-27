@@ -2,9 +2,9 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.33",
+    "version": "0.8.35",
     "sdkApi": 5,
-    "minSdk": "0.42.0",
+    "minSdk": "0.45.0",
     "games": [
         {
             "id": "ship-of-harkinian",
@@ -126,6 +126,12 @@
                     "kind": "program"
                 },
                 {
+                    "id": "647eaa9b4de93af76a18450edb66256679dd949a",
+                    "version": "5.0.1",
+                    "name": "2s2h.elf",
+                    "kind": "program"
+                },
+                {
                     "id": "NZSE.0",
                     "name": "ZELDA MAJORA'S MASK",
                     "kind": "image",
@@ -195,10 +201,16 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "4b6c0d366cf81fbcb1397d81dbc2cd72c998c78f43dba139d0b299188e717352"
+        "sha256": "9b336361e95c09778a2f96e8b708cdfcc9c43fb9619cbaebc09aaeed39fc4d87"
     },
+    "wasm": [
+        {
+            "file": "pack-texture.wasm",
+            "sha256": "eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"
+        }
+    ],
     "assets": {
         "file": "assets.js",
-        "sha256": "3c21140d3182ae9c5c0691fea52007c953a1f3d85e760e0c9812a058a18cff4f"
+        "sha256": "95d12b7ec1bc5ecce282270ed546d02630e15c615c8d6d727833f32962a589de"
     }
 }
