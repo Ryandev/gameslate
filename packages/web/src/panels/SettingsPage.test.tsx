@@ -420,6 +420,32 @@ describe('SettingsPage', () => {
         expect(fetcher).toHaveBeenCalledWith('/api/storage', expect.anything());
     });
 
+    it('SETTINGS-412: through Settings, a game shows its plugin’s title; before the plugin list arrives nothing is claimed about its plugin', async () => {
+        const answer = { totalBytes: 10, maps: [{ gameId: 'game-a', bytes: 1024 }] };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(JSON.stringify(answer)))),
+        );
+        const storageRows = async (over: Partial<SettingsPageProps>) => {
+            const r = settings(over);
+            open(r, 'Storage');
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+            const text = r.container.querySelector('.storage-row')?.textContent ?? '';
+            leave(r);
+            return text;
+        };
+        expect(await storageRows({ plugins: pluginsApi({ plugins: [pluginView()] }) })).toBe(
+            'Doom1.0 KB',
+        );
+        /* the list not here yet (or failed for good): no "isn't installed" about a plugin that may be */
+        const waiting = await storageRows({ plugins });
+        expect(waiting).toContain('1.0 KB');
+        expect(waiting).not.toContain('installed');
+        expect(waiting).not.toContain('game-a');
+    });
+
     it('SETTINGS-157: a page has breadcrumbs, Settings then its title, and no back button', () => {
         const r = settings();
         open(r, 'Plugins');

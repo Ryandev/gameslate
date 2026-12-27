@@ -334,7 +334,7 @@ function lastRows(
         reading: { title: 'How to read GameSlate', body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',
-            body: <StoragePage plugins={props.plugins.data?.plugins ?? []} />,
+            body: <StoragePage plugins={props.plugins.data?.plugins ?? null} />,
         },
         about: {
             title: 'About',

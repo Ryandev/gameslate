@@ -14,9 +14,11 @@ export interface StorageRow {
  * the PC sent. */
 export function storageRows(
     maps: StorageResponse['maps'],
-    plugins: readonly Pick<PluginView, 'games'>[],
+    plugins: readonly Pick<PluginView, 'games'>[] | null,
 ): StorageRow[] {
-    const titles = new Map(plugins.flatMap(p => p.games.map(g => [g.id, g.title] as const)));
+    const titles = new Map(
+        (plugins ?? []).flatMap(p => p.games.map(g => [g.id, g.title] as const)),
+    );
     return maps
         .map(m => ({ gameId: m.gameId, title: titles.get(m.gameId) ?? null, bytes: m.bytes }))
         .sort((a, b) => b.bytes - a.bytes || a.gameId.localeCompare(b.gameId));

@@ -6,12 +6,15 @@ import { formatBytes } from './UninstallSection.js';
 /* Settings → Storage (docs/specs/settings.md, SETTINGS-410 to 414): the disk space GameSlate
  * uses on the PC, and each game's built maps from largest to smallest. */
 
-export const NO_PLUGIN = "Its plugin isn't installed";
+export const NO_PLUGIN = "Its plugin isn't installed or is hidden";
+/* While the plugin list hasn't arrived (or failed), nothing is known about a game's plugin. */
+export const NO_TITLE_YET = 'Title unavailable';
 
 export function StorageBody(props: {
     data: StorageResponse | null;
     error: string | null;
-    plugins: readonly Pick<PluginView, 'games'>[];
+    /** null until the PC's plugin list is known */
+    plugins: readonly Pick<PluginView, 'games'>[] | null;
 }) {
     const { data, error } = props;
     if (data === null)
@@ -33,7 +36,10 @@ export function StorageBody(props: {
                     <ul className="settings-list storage-list">
                         {rows.map(row => (
                             <li key={row.gameId} className="storage-row">
-                                <span className="storage-name">{row.title ?? NO_PLUGIN}</span>
+                                <span className="storage-name">
+                                    {row.title ??
+                                        (props.plugins === null ? NO_TITLE_YET : NO_PLUGIN)}
+                                </span>
                                 <span className="storage-size">{formatBytes(row.bytes)}</span>
                             </li>
                         ))}
@@ -45,7 +51,7 @@ export function StorageBody(props: {
 }
 
 /** The page: asks the PC when it opens. */
-export function StoragePage(props: { plugins: readonly Pick<PluginView, 'games'>[] }) {
+export function StoragePage(props: { plugins: readonly Pick<PluginView, 'games'>[] | null }) {
     const { data, error } = useStorage();
     return <StorageBody data={data} error={error} plugins={props.plugins} />;
 }

@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { STORAGE_GAME_ID, type StorageResponse } from '@gameslate/sdk';
+import { monotonicMs } from '@gameslate/sources';
 import debug from 'debug';
-import { DATA_FOLDERS, folderBytes, inside } from '../cli/uninstall.js';
+import { DATA_FOLDERS, folderBytes, inside, newFolderWalk } from '../cli/uninstall.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { Route } from './routes.js';
 
 const log = debug('gameslate:storage');
@@ -10,19 +12,26 @@ const log = debug('gameslate:storage');
 /*
  * Settings → Storage (SETTINGS-410 to 414): GET /api/storage, for a paired device or the PC.
  * Read-only, and only numbers and plain game ids leave: no path, no file name, nothing a plugin
- * wrote (a folder whose name isn't a plain id is counted, never named).
+ * wrote (a folder whose name isn't a plain id is counted, never named). One asynchronous walk of
+ * the folders answers both numbers, and requests share it for a short while, so asking again and
+ * again (a page on another site can) costs one walk, never one each.
  */
 
 export interface StorageDeps {
     home: string;
     /** where map builds go, one folder per game id: absent in a daemon given none */
     localAssetsDir: string | undefined;
+    /** the clock the answer's age is read from; the monotonic one when absent */
+    now?: () => number;
 }
 
+/** How long an answer is kept and shared. */
+export const STORAGE_KEEP_MS = 10_000;
+
 /** The folder's entries; none before any map is built (the folder isn't made yet). */
-function entriesOf(dir: string): fs.Dirent[] {
+async function entriesOf(dir: string): Promise<fs.Dirent[]> {
     try {
-        return fs.readdirSync(dir, { withFileTypes: true });
+        return await fs.promises.readdir(dir, { withFileTypes: true });
     } catch (e) {
         if (typeof e === 'object' && e !== null && 'code' in e && e.code === 'ENOENT') {
             /* Recovered: no map has been built yet, so there are no games to list. */
@@ -32,31 +41,47 @@ function entriesOf(dir: string): fs.Dirent[] {
     }
 }
 
-/** Each game with built maps, largest first (ties by id, so the order is stable). */
-function mapsBuilt(dir: string): StorageResponse['maps'] {
-    const maps = entriesOf(dir)
-        .filter(entry => entry.isDirectory() && STORAGE_GAME_ID.test(entry.name))
-        .map(entry => ({ gameId: entry.name, bytes: folderBytes(path.join(dir, entry.name)) }))
-        .filter(map => map.bytes > 0);
-    return maps.sort((a, b) => b.bytes - a.bytes || a.gameId.localeCompare(b.gameId));
-}
-
-/** GameSlate's own folders: the data folders under the home folder (the uninstaller's list) and
- * a map builds folder an environment setting moved outside them. */
-function totalBytes(deps: StorageDeps): number {
-    const roots = DATA_FOLDERS.map(parts => path.join(deps.home, ...parts));
-    const { localAssetsDir } = deps;
+/** Both numbers from one walk: each game's folder first (hard links counted once across them),
+ * then the rest of GameSlate's folders, skipping what the games' walks already covered. */
+async function readStorage(deps: StorageDeps): Promise<StorageResponse> {
+    const { home, localAssetsDir } = deps;
+    const walk = newFolderWalk();
+    const maps: StorageResponse['maps'] = [];
+    let total = 0;
+    if (localAssetsDir !== undefined) {
+        for (const entry of await entriesOf(localAssetsDir)) {
+            if (!entry.isDirectory() || !STORAGE_GAME_ID.test(entry.name)) continue;
+            const bytes = await folderBytes(path.join(localAssetsDir, entry.name), walk);
+            total += bytes;
+            if (bytes > 0) maps.push({ gameId: entry.name, bytes });
+        }
+    }
+    const roots = DATA_FOLDERS.map(parts => path.join(home, ...parts));
     const moved =
         localAssetsDir !== undefined && !roots.some(root => inside(localAssetsDir, root))
             ? [localAssetsDir]
             : [];
-    return [...roots, ...moved].reduce((sum, dir) => sum + folderBytes(dir), 0);
+    for (const dir of [...roots, ...moved]) total += await folderBytes(dir, walk);
+    maps.sort((a, b) => b.bytes - a.bytes || a.gameId.localeCompare(b.gameId));
+    return { totalBytes: total, maps };
 }
 
-function readStorage(deps: StorageDeps): StorageResponse {
-    const { localAssetsDir } = deps;
-    const maps = localAssetsDir === undefined ? [] : mapsBuilt(localAssetsDir);
-    return { totalBytes: totalBytes(deps), maps };
+/* Kept across requests: the route table is built per request, so this lives here. */
+const kept = new Map<string, { at: number; answer: Promise<StorageResponse> }>();
+
+function sharedStorage(deps: StorageDeps): Promise<StorageResponse> {
+    const now = (deps.now ?? monotonicMs)();
+    const key = `${deps.home}\0${deps.localAssetsDir ?? ''}`;
+    const held = kept.get(key);
+    if (held !== undefined && now - held.at < STORAGE_KEEP_MS) return held.answer;
+    const answer = readStorage(deps);
+    const entry = { at: now, answer };
+    kept.set(key, entry);
+    /* a failed walk isn't kept: the next ask walks again */
+    answer.catch(() => {
+        if (kept.get(key) === entry) kept.delete(key);
+    });
+    return answer;
 }
 
 export function storageRoutes(deps: StorageDeps): Route[] {
@@ -65,18 +90,25 @@ export function storageRoutes(deps: StorageDeps): Route[] {
             method: 'GET',
             path: '/api/storage',
             who: 'paired',
-            handle: (_req, res) => {
+            handle: (req, res) => {
                 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
-                try {
-                    const body = readStorage(deps);
-                    res.writeHead(200, headers);
-                    res.end(JSON.stringify(body));
-                } catch (e) {
-                    /* Reported: answers 500 with fixed words (the error's text holds paths) and logs it. */
-                    log('storage could not be read: %s', String(e));
-                    res.writeHead(500, headers);
-                    res.end(JSON.stringify({ error: "the PC couldn't read its own folders" }));
+                if (!fromOwnPage(req)) {
+                    res.writeHead(403, headers);
+                    res.end(JSON.stringify({ error: CROSS_ORIGIN }));
+                    return;
                 }
+                sharedStorage(deps).then(
+                    body => {
+                        res.writeHead(200, headers);
+                        res.end(JSON.stringify(body));
+                    },
+                    (e: unknown) => {
+                        /* Reported: answers 500 with fixed words (the error's text holds paths) and logs it. */
+                        log('storage could not be read: %s', String(e));
+                        res.writeHead(500, headers);
+                        res.end(JSON.stringify({ error: "the PC couldn't read its own folders" }));
+                    },
+                );
             },
         },
     ];
