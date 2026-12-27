@@ -192,7 +192,11 @@ export function SettingsPage(props: SettingsPageProps) {
                     rows={rows}
                     playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                     devices={props.connStatus === 'live' ? props.connectedClients : 0}
-                    needs={needsOf(props.plugins.data?.plugins)}
+                    needs={
+                        mayChangeOf(props.pairing.view) === true
+                            ? needsOf(props.plugins.data?.plugins)
+                            : []
+                    }
                     onGo={go}
                 />
             )}

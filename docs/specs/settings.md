@@ -1192,3 +1192,6 @@ missing is the number on the cog.
   opened from the list (Settings, then the page's title); the home has none.
 - **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
   game's name does: with a name long enough for two lines it keeps its width equal to its height.
+- **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
+  not change things (a visitor's phone that is not paired, or a page the PC has not answered
+  yet) the list shows no items, no amber dot on a row and no "Needs you" wording.
