@@ -80,6 +80,22 @@ and 0.2 ms for 2 MB, none failed in 400.
   another game) is quiet, even after the 60 s search that, on Linux, says the game's code wasn't
   found: the named disc is the player's choice, not what that emulator was started with.
 
+### Pages `/proc/<pid>/mem` won't read (#849)
+
+On Linux the search reads a process's memory file. A runtime on glibc 2.42 (RetroArch's Flatpak,
+so a Steam Deck) lists regions as readable that hold a page the kernel won't read (EIO), which
+used to fail the whole search.
+
+- **WINMEM-14** When a 16 MB piece of a region fails to read or comes back short, the search reads
+  it again a page (4 KiB) at a time. A single unreadable page in a private anonymous mapping
+  (`p`, inode 0, no name) is skipped: the bytes on both sides of it are searched, and a needle
+  that would cross it is not found.
+- **WINMEM-15** Nothing larger is skipped: two or more unreadable pages in a row, an unreadable
+  page in a shared (`s`) or file-backed or named mapping, and any error but an unreadable page
+  still fail the search, as skipping could hide a second copy of the game's RAM.
+- **WINMEM-16** A search that skipped pages says so once, in a `gameslate:sources:ram-search`
+  debug line with how many.
+
 ### The daemon (`packages/daemon/src/attach/process-attach.ts`)
 
 - **WINMEM-06** Once an emulator's memory holds the game, the plugin's state streams to the

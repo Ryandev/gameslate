@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import createDebug from 'debug';
 import { describe, expect, it, vi } from 'vitest';
 import type { MemoryRegion, ProcessMemory } from './console-memory.js';
 import { MAX_SEARCH_HITS, memoryJob, MemorySearches, searchJob } from './ram-search.js';
@@ -99,6 +100,99 @@ describe('MemorySearches', () => {
             steps.mockRestore();
             ticks.mockRestore();
         }
+    });
+});
+
+const PAGE = 4096;
+
+/* Four pages: the needle at 8 in the first and third, nothing in the second and fourth. What the
+ * kernel refuses is simulated (`unreadablePages`): a plain file has no page it won't read. */
+function pagedFile(contents?: Uint8Array): { memPath: string; cleanup: () => void } {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ram-search-'));
+    const memPath = path.join(dir, 'mem');
+    const bytes = contents ?? new Uint8Array(PAGE * 4);
+    if (!contents) {
+        bytes.set(NEEDLE, 8);
+        bytes.set(NEEDLE, PAGE * 2 + 8);
+    }
+    fs.writeFileSync(memPath, bytes);
+    return { memPath, cleanup: () => fs.rmSync(dir, { recursive: true }) };
+}
+
+async function runFileSearch(
+    region: MemoryRegion,
+    unreadablePages: bigint[],
+    contents?: Uint8Array,
+): Promise<bigint[] | Error> {
+    const { memPath, cleanup } = pagedFile(contents);
+    try {
+        const searches = new MemorySearches();
+        const job = () => searchJob(memPath, [region], NEEDLE, { unreadablePages });
+        searches.hits('k', job);
+        let outcome: bigint[] | Error | undefined;
+        await vi.waitFor(() => {
+            try {
+                const hits = searches.hits('k', job);
+                if (hits !== 'pending') outcome = hits.map(h => h.at);
+            } catch (e) {
+                outcome = e instanceof Error ? e : new Error(String(e));
+            }
+            expect(outcome).toBeDefined();
+        }, SEARCH_WAIT);
+        return outcome ?? new Error('no outcome');
+    } finally {
+        cleanup();
+    }
+}
+
+const WHOLE = { start: 0n, end: BigInt(PAGE * 4) };
+
+describe('a search over a page the kernel will not read (WINMEM-14 to 16, #849)', () => {
+    it('WINMEM-14: skips one unreadable page of a private anonymous region and finds the RAM on both sides', async () => {
+        const lines: string[] = [];
+        const saved = createDebug.log;
+        createDebug.enable('gameslate:sources:ram-search');
+        createDebug.log = (...args: unknown[]) => lines.push(args.join(' '));
+        try {
+            expect(
+                await runFileSearch({ ...WHOLE, privateAnonymous: true }, [BigInt(PAGE)]),
+            ).toEqual([8n, BigInt(PAGE * 2 + 8)]);
+        } finally {
+            createDebug.log = saved;
+            createDebug.disable();
+        }
+        /* WINMEM-16: said once, with the count */
+        expect(lines.filter(l => l.includes('skipped'))).toHaveLength(1);
+        expect(lines.find(l => l.includes('skipped'))).toMatch(/skipped.* 1$/);
+    });
+
+    it('WINMEM-14: does not find a needle that crosses the skipped page', async () => {
+        const bytes = new Uint8Array(PAGE * 4);
+        bytes.set(NEEDLE.subarray(0, 32), PAGE - 32);
+        bytes.set(NEEDLE.subarray(32), PAGE);
+        expect(
+            await runFileSearch({ ...WHOLE, privateAnonymous: true }, [BigInt(PAGE)], bytes),
+        ).toEqual([]);
+    });
+
+    it('WINMEM-15: still fails on two unreadable pages in a row', async () => {
+        const out = await runFileSearch({ ...WHOLE, privateAnonymous: true }, [
+            BigInt(PAGE),
+            BigInt(PAGE * 2),
+        ]);
+        expect(String(out)).toMatch(/could not read the emulator memory at 0x2000/);
+    });
+
+    it('WINMEM-15: still fails on one unreadable page in a shared region', async () => {
+        const out = await runFileSearch({ ...WHOLE, shared: { id: '00:01:77', fileOffset: 0n } }, [
+            BigInt(PAGE),
+        ]);
+        expect(String(out)).toMatch(/could not read the emulator memory at 0x1000/);
+    });
+
+    it('WINMEM-15: still fails on one unreadable page in a mapping that is not private anonymous', async () => {
+        const out = await runFileSearch(WHOLE, [BigInt(PAGE)]);
+        expect(String(out)).toMatch(/could not read the emulator memory at 0x1000/);
     });
 });
 
