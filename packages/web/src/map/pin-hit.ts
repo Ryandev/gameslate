@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react';
+import { isOrdinaryEnemy, OPENS_MAP_CLASS } from './map-labels.js';
 
 /** half the 44 px touch area every pin takes taps across (MAP-07) */
 const HIT_RADIUS_PX = 22;
@@ -37,6 +38,16 @@ export function nearestPin(tapped: HTMLElement, x: number, y: number): HTMLEleme
             best = pin;
             bestDistance = distance;
         }
+    }
+    /* an exit that opens a map is drawn above an ordinary enemy, so it takes a tap they share (MAP-559) */
+    if (best && isOrdinaryEnemy(best)) {
+        const gates = [
+            ...(tapped.parentElement?.querySelectorAll<HTMLElement>(
+                `:scope > .map-landmark.${OPENS_MAP_CLASS}`,
+            ) ?? []),
+        ].filter(pin => dist(pin) <= HIT_RADIUS_PX);
+        const gate = gates.sort((a, b) => dist(a) - dist(b))[0];
+        if (gate) return gate;
     }
     if (best) return best;
     if (tapped.dataset.foughtBy === undefined) return tapped;

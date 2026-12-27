@@ -19,6 +19,32 @@ describe('MAP-07: the nearest pin takes a tap', () => {
         expect(nearestPin(a, 105, 100)).toBe(a);
     });
 
+    /* MAP-559 (#839): a gate is drawn above an ordinary enemy, so a tap where they overlap is the gate's
+     * even when the enemy's centre is nearer; a boss, a chest or any other pin is still the nearest's */
+    it('MAP-559: gives a tap to an exit that opens a map over a nearer ordinary enemy', () => {
+        const layer = document.createElement('div');
+        const gate = pinAt(layer, 100, 100);
+        gate.classList.add('kind-exit', 'opens-map');
+        const enemy = pinAt(layer, 118, 100);
+        enemy.classList.add('kind-enemy');
+        expect(nearestPin(enemy, 114, 100)).toBe(gate);
+        expect(nearestPin(gate, 119, 100)).toBe(gate);
+        /* out of the gate's own area: the enemy's */
+        expect(nearestPin(gate, 135, 100)).toBe(enemy);
+    });
+
+    it('MAP-559: a boss or a chest beside the gate is still the nearest pin’s', () => {
+        const layer = document.createElement('div');
+        const gate = pinAt(layer, 100, 100);
+        gate.classList.add('kind-exit', 'opens-map');
+        const boss = pinAt(layer, 118, 100);
+        boss.classList.add('kind-enemy', 'is-live-boss');
+        expect(nearestPin(gate, 116, 100)).toBe(boss);
+        const chest = pinAt(layer, 118, 100);
+        chest.classList.add('role-item');
+        expect(nearestPin(gate, 116, 100)).not.toBe(gate);
+    });
+
     /* a pin's name label reaches past its 44 px area: a tap at the label's far end was nearer
      * another pin's centre and opened that one (review, 2026-12-10) */
     it('keeps a tap outside every pin’s area, such as on its label, with the pin tapped', () => {

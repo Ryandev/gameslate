@@ -6,7 +6,9 @@ import {
     type PinDoneWord,
     type PlacedActor,
 } from '@gameslate/sdk';
-import { IconCheck } from '../icons.js';
+import { IconArrowRight, IconCheck } from '../icons.js';
+import { splitExitName } from './exitName.js';
+import { OPENS_MAP_CLASS } from './map-labels.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
 import { useHoldForCard } from './pinHold.js';
@@ -179,12 +181,13 @@ function pinButtonClasses(
         next?: NextPin;
         here?: boolean;
         lit?: boolean;
+        opens?: boolean;
         glyph?: { role: PinRole } | null;
     },
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}`;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}${props.opens ? ` ${OPENS_MAP_CLASS}` : ''}`;
 }
 
 /* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
@@ -250,12 +253,14 @@ export function MapPinButton(props: {
     const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
     const hold = useHoldForCard(props.onCard);
+    /* a tap that goes elsewhere is a tap that opens a map (MAP-518): the exit is drawn as one */
+    const opens = props.onCard !== undefined;
     return (
         <button
             type="button"
             {...hold?.handlers}
             data-fought-by={fought.by}
-            className={pinButtonClasses(props, !!objective || !!tokenUrl || !!glyph)}
+            className={pinButtonClasses({ ...props, opens }, !!objective || !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
@@ -276,10 +281,32 @@ export function MapPinButton(props: {
                 tint={lm.tint}
                 tick={tick}
             />
+            {opens && (
+                <span className="opens-map-badge" aria-hidden="true">
+                    <IconArrowRight size={9} />
+                </span>
+            )}
             <span className="landmark-tag">
-                {props.next ? <NextWords name={name} next={props.next} /> : name}
+                {props.next ? (
+                    <NextWords name={name} next={props.next} />
+                ) : (
+                    <PinName name={name} opens={opens && objective === undefined} />
+                )}
             </span>
         </button>
+    );
+}
+
+/* A pin's name; an exit that opens a map has its "Exit to " in a span the label pass may drop, to
+ * leave the place alone where the whole has no room (MAP-561). The words read the same whole. */
+function PinName({ name, opens }: { name: string; opens: boolean }) {
+    const parts = opens ? splitExitName(name) : undefined;
+    if (!parts) return <>{name}</>;
+    return (
+        <>
+            <span className="exit-to">{parts.to}</span>
+            {parts.place}
+        </>
     );
 }
 

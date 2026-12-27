@@ -131,6 +131,15 @@ export function IconSend({ size = 15 }: { size?: number }) {
     );
 }
 
+export function IconArrowRight({ size = 12 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="3">
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
+        </StrokeIcon>
+    );
+}
+
 export function IconCheck({ size = 12 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="2.5">

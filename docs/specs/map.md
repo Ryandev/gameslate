@@ -1611,6 +1611,36 @@ in a square gold background?"
   leaves the number uncovered. A pin the level keeps back as a "?" has no square and no number.
 - **MAP-521** A way in or out that names an objective follows that objective as the objective's other pins do: it is drawn only while the objective is in this difficulty, or, while the difficulty is not known, unless its own "hidden when" holds (MAP-47). A way in or out that names no objective is always drawn, and the "ways in and out" switch still hides both.
 
+### An exit that opens a map is named first, and isn't buried (#839)
+
+Played in Termina Field (2026-12-27): its four gates into Clock Town, each of which opens that
+place's map, had no name, while three holes that open nothing had theirs, and enemies and their
+health bars lay over several gates. The rule is read from the pin's data (an exit whose tap opens a
+map, MAP-518), never from a game's name.
+
+- **MAP-558** Where there isn't room for every pin's name, the name of an exit whose tap opens a map
+  is placed before the names of the exits that open nothing and of chests and every other mark, and
+  after the Next pin's, a spotlit pin's, the bosses' (live, not beaten, or kept, MAP-468) and a
+  co-op partner's. A done exit keeps the rank of a done pin (MAP-373).
+- **MAP-559** Such an exit is drawn above ordinary enemies and above their health bars, and below
+  bosses and the player; where it overlaps an ordinary enemy a tap on the exit opens its map, and
+  a bar that lies over such an exit goes under it (`data-under-exit`, set by the label pass), while
+  every other bar stays over the player's arrow (MAP-302); its name may lie over an ordinary enemy's marker (it is drawn above it), though never over
+  another pin that is not an ordinary enemy.
+- **MAP-560** It reads as different at a glance from an exit or a mark that opens nothing by more
+  than colour: its marker is larger and carries a small arrow badge.
+- **MAP-561** Where its name has no room on any side, the shorter name is tried before it is
+  hidden: the place without "Exit to " (`data-label-form="short"`, as a floor tag drops its "To ").
+  A name with no "Exit to " has no shorter form.
+- **MAP-562** On a map shaped like Termina Field (a ring of four gates that open maps, eight holes
+  that open nothing and thirty enemies), at 390 x 844 and 820 x 1180, every gate is named (the
+  long name or the shorter one), no gate lies under an enemy or its bar, and each gate's tap
+  opens its place. `tools/ui-check-exit-names.mjs` measures it in a browser; its judge
+  (`tools/ui-check-exit-names-judge.mjs`) fails on measurements where a gate is unnamed, buried or
+  not opening, and is tested offline on made-up measurements.
+- **MAP-563** The order of `labelPriority` and the placement are tested on a map of that shape:
+  with room for only four names, the four gates take them.
+
 ## A floor painted from an angle (#829)
 
 - **MAP-544** A floor may carry `camera`, twelve numbers (a 3x4 matrix, row by row): a world point
