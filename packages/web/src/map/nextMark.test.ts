@@ -207,6 +207,12 @@ describe('SPOILERS-74: Next is named wherever its step is', () => {
         expect(nextNamingAnywhere(a)?.placeId).toBe('deku_tree');
         expect(nextNaming(a)?.placeId).toBe('cellar');
     });
+    it('SPOILERS-76: is none where the level withholds the step, in any place', () => {
+        const a = ask({ inventory: ['sword', 'shield'] });
+        const withheld = { ...a, scope: { ...a.scope, view: () => 'withheld' as const } };
+        expect(nextNaming(withheld)).toBeNull();
+        expect(nextNamingAnywhere(withheld)).toBeNull();
+    });
     it('is none where there is no pin to name', () => {
         expect(nextNamingAnywhere(ask({ inventory: [] }))).toBeNull();
     });

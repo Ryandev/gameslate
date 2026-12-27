@@ -158,7 +158,8 @@ export function showAreaPin(
         wasFollowing: d.followNow.current,
         layerId,
     });
-    d.showSpotlight({ landmarkId: lm.id, label: lm.label });
+    /* no label: the Map names the pin as its level does, "?" while it holds it back (SPOILERS-76) */
+    d.showSpotlight({ landmarkId: lm.id });
     d.setActivePanel('map');
 }
 

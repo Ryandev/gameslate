@@ -5144,6 +5144,11 @@ button.guide-need {
 }
 .seg-viewed .fl-btn {
     position: relative;
+}
+/* the tabs' own least width, in the unseen row that is measured too: a short name ("1F") is 44 px
+ * wide as a tab, so measuring its text alone judged the row narrower than it is (MAP-489) */
+.seg-viewed .fl-btn,
+.floor-measure .fl-btn.tab-size {
     min-width: 44px;
 }
 /* the plate is a floor button's height, so the bar does not grow; the touch area is 44 px high

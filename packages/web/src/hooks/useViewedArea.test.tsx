@@ -120,7 +120,8 @@ describe('showAreaPin', () => {
             wasFollowing: true,
             layerId: 'f1',
         });
-        expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest', label: 'lab chest' });
+        /* no label: the Map names the pin as its level does (SPOILERS-76) */
+        expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest' });
         expect(setActivePanel).toHaveBeenCalledWith('map');
     });
 });

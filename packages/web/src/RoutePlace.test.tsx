@@ -161,6 +161,7 @@ describe('SPOILERS-75: the banner of a route made in another place than the one 
                         locationId: 'cellar',
                         nextPinId: 'ex_1',
                         nextStepTitle: TITLE,
+                        nextPlaceId: 'cellar',
                         activeTrail: { seq: 1, trail: trailIn(madeIn) },
                     })}
                 />,

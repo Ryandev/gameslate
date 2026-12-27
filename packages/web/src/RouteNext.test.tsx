@@ -156,6 +156,7 @@ describe('SPOILERS-66, 67, 68: the Map', () => {
                         mapConfig: map,
                         nextPinId: 'boss_door',
                         nextStepTitle: title,
+                        nextPlaceId: 'temple',
                         activeTrail: { seq: 1, trail: wayfindTo(to.id, to.world) },
                     })}
                 />,
