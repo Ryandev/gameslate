@@ -63,7 +63,26 @@ describe('PADREF-92: a box taller than the screen is brought to its heading', ()
     it('aligns a tall box to the top when its top is above the screen', () => {
         const calls = opened(-300, window.innerHeight + 400);
         expect(calls).toHaveLength(1);
-        expect(calls[0]).toMatchObject({ block: 'start' });
+        expect(calls[0]).toMatchObject({ block: 'start', behavior: 'smooth' });
+    });
+    it('jumps instead of gliding when the player asks for reduced motion', () => {
+        const media = vi
+            .spyOn(window, 'matchMedia')
+            .mockImplementation(
+                query =>
+                    ({
+                        matches: query.includes('reduce'),
+                        media: query,
+                    }) as unknown as MediaQueryList,
+            );
+        try {
+            expect(opened(-300, window.innerHeight + 400)[0]).toMatchObject({
+                block: 'start',
+                behavior: 'auto',
+            });
+        } finally {
+            media.mockRestore();
+        }
     });
     it('aligns a tall box to the top when its top is past the screen foot', () => {
         const calls = opened(window.innerHeight, window.innerHeight + 400);
@@ -104,6 +123,34 @@ describe('PADREF-95: a held press with a motion and another held button is drawn
             ),
         ).toBe(true);
         expect(lead?.contains(arrows)).toBe(false);
+    });
+    it('draws the press (Cross) before the held button (L1) inside the lead', () => {
+        const use: PadUse = {
+            entryId: 'e',
+            entryTitle: 'E',
+            label: 'x',
+            detail: 'd',
+            text: 'x',
+            buttons: ['Cross'],
+            with: ['L1'],
+            sequence: ['down', 'up'],
+            when: ['held'],
+            needs: [],
+            also: [],
+        };
+        const glyphOf = (button: string) =>
+            render(
+                <PadUseWhen pad="ps" use={{ ...use, buttons: [button], with: [], sequence: [] }} />,
+            ).container.querySelector('.pad-glyph')?.outerHTML;
+        const cross = glyphOf('Cross');
+        const l1 = glyphOf('L1');
+        expect(cross).toBeDefined();
+        expect(cross).not.toBe(l1);
+        const r = render(<PadUseWhen pad="ps" use={use} />);
+        const drawn = [...r.container.querySelectorAll('.pad-lead .pad-glyph')].map(
+            g => g.outerHTML,
+        );
+        expect(drawn).toEqual([cross, l1]);
     });
 });
 
