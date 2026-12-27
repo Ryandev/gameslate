@@ -28,7 +28,7 @@ import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
 import type { LoadedPlugins } from './loader.js';
-import { PluginFeatureSchema, type PluginFeature } from './settings.js';
+import { PluginFeatureSchema, SWITCHES_UNUSABLE, type PluginFeature } from './settings.js';
 import { PermissionWriter } from '../attach/permission-writes.js';
 import * as perm from './permission-host.js';
 import type { ReadingBlocks } from '../attach/reading-blocks.js';
@@ -464,6 +464,7 @@ export class PluginControl {
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
+            switchesProblem: this.opts.blocks.problem() === SWITCHES_UNUSABLE ? SWITCHES_UNUSABLE : null,
             blocks: blocksSummary(this.opts.blocks.now(), this.loaded, pc),
             reading: readingEntries(this.opts.reading(), this.loaded),
         };

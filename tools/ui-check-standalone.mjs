@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const STANDALONE_CHECKS = [
+    'ui-check-actor-tiles.mjs',
     'ui-check-consent-reach.mjs',
     'ui-check-dropped-by.mjs',
     'ui-check-floor-tags.mjs',
@@ -22,6 +23,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-map-lit-end.mjs',
     'ui-check-map-tabs.mjs',
     'ui-check-next-mark.mjs',
+    'ui-check-number-squares.mjs',
     'ui-check-pad-phone.mjs',
     'ui-check-place-plate.mjs',
     'ui-check-row-pins.mjs',

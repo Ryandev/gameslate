@@ -23,8 +23,9 @@ export class SourceGate {
     }
 
     live(): PinnedSource[] {
-        const blocked = this.blocked();
-        return this.switchedOn().filter(s => !blocked.includes(s));
+        const on = this.switchedOn();
+        const blocked = this.blockedAmong(on);
+        return on.filter(s => !blocked.includes(s));
     }
 
     /** The sources whose game is followed live: its own switch is on, and its plugin's old switch is
@@ -43,8 +44,11 @@ export class SourceGate {
     }
 
     blocked(): PinnedSource[] {
+        return this.blockedAmong(this.switchedOn());
+    }
+
+    private blockedAmong(on: PinnedSource[]): PinnedSource[] {
         const now = this.blocks.now();
-        const on = this.switchedOn();
         if (now.kind === 'problem' || this.answersProblem() !== null) return on;
         return on.filter(s => now.games.has(s.gameId));
     }
