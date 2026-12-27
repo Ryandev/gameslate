@@ -207,7 +207,6 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/connect-card': 'pc',
             'POST /api/connect': 'pc',
             /* FIRSTRUN-12: whom the player said not now to the build question: any screen reads it, a device that may change plugins answers */
-            'GET /api/build-question': 'anyone',
             'POST /api/build-question': 'paired',
             'OPTIONS /api/ping': 'anyone',
             'GET /api/guides': 'anyone',

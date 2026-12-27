@@ -3,8 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
-import { BuildQuestion } from './build-question.js';
+import { BuildQuestion, UNKNOWN_GAME } from './build-question.js';
 
 /* "Not now" to the build question, kept by the core (FIRSTRUN-12). */
 
@@ -85,58 +84,55 @@ describe('what is kept', () => {
     });
 });
 
-let daemon: GameSlateDaemon;
-let dir: string;
+/* the route itself, on a bare server (who may call it is route-levels.test.ts's table) */
+let server: http.Server;
+let port = 0;
+const store = new BuildQuestion(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'gs-build-question-routes-')),
+    () => {},
+);
+store.offeredBy(e => e.gameId === 'oot' && e.pluginId === 'soh');
 beforeAll(async () => {
-    dir = tmp();
-    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>');
-    daemon = new GameSlateDaemon({
-        port: 0,
-        webDistDir: dir,
-        configDir: dir,
-        ipcSocketPath: null,
-        network: { saved: false, fixed: false },
-    });
-    await daemon.start();
+    const post = store.routes().find(r => r.method === 'POST');
+    server = http.createServer((req, res) => post?.handle(req, res, ''));
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+    const address = server.address();
+    port = typeof address === 'object' && address ? address.port : 0;
 });
-afterAll(async () => {
-    await daemon.stop();
-});
+afterAll(() => server.close());
 
-function pc(method: string, body?: string) {
-    return new Promise<{ status: number; body: unknown }>((resolve, reject) => {
-        http.request(
-            {
-                host: '127.0.0.1',
-                port: daemon.port,
-                method,
-                path: '/api/build-question',
-                agent: false,
-                headers: { host: `localhost:${daemon.port}`, 'content-type': 'application/json' },
-            },
-            res => {
-                const chunks: Buffer[] = [];
-                res.on('data', (c: Buffer) => chunks.push(c));
-                res.on('end', () =>
-                    resolve({
-                        status: res.statusCode ?? 0,
-                        body: JSON.parse(Buffer.concat(chunks).toString() || 'null'),
-                    }),
-                );
-            },
-        )
-            .on('error', reject)
-            .end(body);
+const send = async (body: string) => {
+    const resp = await fetch(`http://127.0.0.1:${port}/api/build-question`, {
+        method: 'POST',
+        body,
     });
-}
+    return { status: resp.status, body: (await resp.json()) as unknown };
+};
 
-describe('the routes, on a running daemon', () => {
-    it('FIRSTRUN-12: the PC’s page says not now, reads it back, and takes it back', async () => {
-        const said = await pc('POST', JSON.stringify({ ...SOH, declined: true }));
-        expect(said).toEqual({ status: 200, body: { declined: [SOH] } });
-        expect(await pc('GET')).toEqual({ status: 200, body: { declined: [SOH] } });
-        const back = await pc('POST', JSON.stringify({ ...SOH, declined: false }));
-        expect(back.body).toEqual({ declined: [] });
+describe('the route', () => {
+    it('FIRSTRUN-12: there is no GET: the memory is read in GET /api/plugins, one place', () => {
+        expect(store.routes().map(r => r.method)).toEqual(['POST']);
+    });
+
+    it('FIRSTRUN-12: says not now and takes it back, for a game a plugin offers', async () => {
+        expect(await send(JSON.stringify({ ...SOH, declined: true }))).toEqual({
+            status: 200,
+            body: { ok: true },
+        });
+        expect(store.isDeclined('oot', 'soh')).toBe(true);
+        await send(JSON.stringify({ ...SOH, declined: false }));
+        expect(store.isDeclined('oot', 'soh')).toBe(false);
+    });
+
+    it('FIRSTRUN-12: a game no loaded plugin offers is refused and keeps nothing, so the memory cannot be filled with made-up games', async () => {
+        for (const entry of [
+            { gameId: 'made-up', pluginId: 'soh' },
+            { gameId: 'oot', pluginId: 'other' },
+        ]) {
+            const said = await send(JSON.stringify({ ...entry, declined: true }));
+            expect(said).toEqual({ status: 400, body: { error: UNKNOWN_GAME } });
+        }
+        expect(store.declined()).toEqual([]);
     });
 
     it.each([
@@ -145,12 +141,12 @@ describe('the routes, on a running daemon', () => {
         ['no answer', SOH],
         ['an empty game id', { gameId: '', pluginId: 'soh', declined: true }],
     ])('FIRSTRUN-12: %s is refused and keeps nothing', async (_what, body) => {
-        expect((await pc('POST', JSON.stringify(body))).status).toBe(400);
-        expect(daemon.buildQuestion.declined()).toEqual([]);
+        expect((await send(JSON.stringify(body))).status).toBe(400);
+        expect(store.declined()).toEqual([]);
     });
 
     it('FIRSTRUN-12: a body that is not JSON, or too large, is refused', async () => {
-        expect((await pc('POST', '{')).status).toBe(400);
-        expect((await pc('POST', 'x'.repeat(5000))).status).toBe(413);
+        expect((await send('{')).status).toBe(400);
+        expect((await send('x'.repeat(5000))).status).toBe(413);
     });
 });

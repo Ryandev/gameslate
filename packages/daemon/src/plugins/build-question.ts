@@ -27,10 +27,14 @@ const BodySchema = EntrySchema.extend({ declined: z.boolean() }).strict();
 
 export type DeclinedBuild = z.infer<typeof EntrySchema>;
 
+/** The refusal for a game no loaded plugin offers. */
+export const UNKNOWN_GAME = 'no plugin offers that game';
+
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export class BuildQuestion {
     private entries: DeclinedBuild[] = [];
+    private offers: (entry: DeclinedBuild) => boolean = () => true;
 
     constructor(
         private readonly configDir: string,
@@ -63,9 +67,21 @@ export class BuildQuestion {
         }
     }
 
+    /** Whether a loaded plugin offers this game: an answer for any other is refused, so a device
+     * let in can't fill the memory with made-up games. */
+    offeredBy(offers: (entry: DeclinedBuild) => boolean): void {
+        this.offers = offers;
+    }
+
     /** Whom the player said not now to. */
     declined(): readonly DeclinedBuild[] {
         return this.entries;
+    }
+
+    /** Whether the player said not now to this game of this plugin (the PC puts it in
+     * `GET /api/plugins`, so every screen reads one memory). */
+    isDeclined(gameId: string, pluginId: string): boolean {
+        return this.entries.some(e => e.gameId === gameId && e.pluginId === pluginId);
     }
 
     /** Remembers (or forgets) a not now; null when kept, else why not, in the core's words. */
@@ -92,8 +108,8 @@ export class BuildQuestion {
         return null;
     }
 
-    /** `GET` the list for any screen, `POST` one answer for a paired device or the PC (PAIRING-16),
-     * as the build's own routes are. */
+    /** `POST` one answer, for a paired device or the PC (PAIRING-16): the memory itself is read in
+     * `GET /api/plugins`. */
     routes(): Route[] {
         const send = (res: http.ServerResponse, status: number, body: unknown) => {
             res.writeHead(status, {
@@ -103,14 +119,6 @@ export class BuildQuestion {
             res.end(JSON.stringify(body));
         };
         return [
-            {
-                method: 'GET',
-                path: '/api/build-question',
-                /* ids only, as GET /api/plugins gives anyone: a screen that may not change
-                 * plugins still needs to know whether the question is asked (FIRSTRUN-13) */
-                who: 'anyone',
-                handle: (_req, res) => send(res, 200, { declined: this.entries }),
-            },
             {
                 method: 'POST',
                 path: '/api/build-question',
@@ -124,9 +132,10 @@ export class BuildQuestion {
                         const parsed = parseBody(body.text);
                         if (parsed === null) return send(res, 400, { error: 'invalid body' });
                         const { declined, ...entry } = parsed;
+                        if (!this.offers(entry)) return send(res, 400, { error: UNKNOWN_GAME });
                         const problem = this.set(entry, declined);
                         if (problem !== null) return send(res, 500, { error: problem });
-                        send(res, 200, { declined: this.entries });
+                        send(res, 200, { ok: true });
                     }, abortedBody(res));
                 },
             },
