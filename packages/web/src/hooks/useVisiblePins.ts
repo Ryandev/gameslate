@@ -13,6 +13,7 @@ import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
 import { nextLiveActor } from '../map/nextMark.js';
+import { placeMarksOf } from '../map/placeMarks.js';
 import {
     categoryShownFor,
     hiddenByLiveActors,
@@ -80,6 +81,8 @@ function usePinsAsSeen(
         landmarks,
         /** what NEXT names for the goal pins, for the pins to be ringed (MAP-442) */
         nextGoal: scope.nextGoal,
+        /** the pins that open places: Next's, and the player's (MAP-502, MAP-504) */
+        placeMarks: placeMarksOf(scope),
         /** how the level views a pin that passed the filters: shown, masked ("?") or withheld */
         viewOf: spotlightView,
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },

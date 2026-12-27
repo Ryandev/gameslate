@@ -1,0 +1,96 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NextGoal } from '@gameslate/sdk';
+import { MapPanel } from './MapPanel.js';
+import { mapPanelProps as props } from '../testing/mapPanelProps.js';
+import { render } from '../testing/render.js';
+import { oneLayerMap, pin, state } from '../testing/fixtures.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
+
+/* MAP-502, MAP-504 (#794): on a world picture of pins that open places, Next's mark is on the pin
+ * of the place that holds Next's step (or one it stands for), where that place is reached or the
+ * level allows it; the player's own place is "you are here" on its pin. */
+
+const pins = [
+    pin('meadow', {
+        label: 'Sacred Meadow',
+        world: [20, 0, 20],
+        opensPlace: 'meadow',
+        standsFor: ['forest_temple'],
+    } as never),
+    pin('mountain', {
+        label: 'Death Mountain',
+        world: [70, 0, 70],
+        opensPlace: 'mountain',
+    } as never),
+];
+const world = state({ position: null, locationId: 'forest_temple' });
+const NEXT = (locationId: string): NextGoal => ({ locationId, pinId: 'x' });
+
+describe('MAP-502, MAP-504: Next and the player on the world picture', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    function draw(
+        next: NextGoal | null,
+        over: { level?: 'all' | 'left' | 'found'; visited?: string[]; here?: string } = {},
+    ) {
+        const r = render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        locationId: 'world',
+                        gameState: world,
+                        mapConfig: oneLayerMap(pins),
+                        mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
+                    })}
+                />,
+                scopeAt(over.level ?? 'all', {
+                    state: world,
+                    nextGoal: next,
+                    visited: over.visited ?? [],
+                    here: over.here ?? 'forest_temple',
+                }),
+            ),
+        );
+        const text = (sel: string) =>
+            [...r.container.querySelectorAll(sel)].map(e => e.textContent ?? '');
+        return {
+            next: text('.map-landmark.is-next-pin'),
+            hereMark: [...r.container.querySelectorAll('.map-landmark.is-here-pin')].map(
+                e => e.getAttribute('aria-label') ?? e.textContent ?? '',
+            ),
+        };
+    }
+
+    it('marks the pin of the place that holds Next, and one that stands for it', () => {
+        expect(draw(NEXT('mountain'), { visited: ['mountain'] }).next.join()).toContain(
+            'Death Mountain',
+        );
+        expect(draw(NEXT('forest_temple'), { visited: ['meadow'] }).next.join()).toContain(
+            'Sacred Meadow',
+        );
+    });
+    it('marks nothing where Next shows nothing, or another place', () => {
+        expect(draw(null).next).toEqual([]);
+        expect(draw(NEXT('elsewhere')).next).toEqual([]);
+    });
+    it('marks an unreached place only where the level allows it', () => {
+        expect(draw(NEXT('mountain'), { level: 'left' }).next.join()).toContain('Death Mountain');
+        expect(draw(NEXT('mountain'), { level: 'found' }).next).toEqual([]);
+        expect(draw(NEXT('mountain'), { level: 'found', visited: ['mountain'] }).next).toHaveLength(
+            1,
+        );
+    });
+    it('puts "you are here" on the pin that stands for the player\'s place', () => {
+        const mark = draw(null).hereMark;
+        expect(mark).toHaveLength(1);
+        expect(mark.join()).toContain('Sacred Meadow');
+        expect(draw(null, { here: 'mountain' }).hereMark.join()).toContain('Death Mountain');
+        expect(draw(null, { here: 'nowhere' }).hereMark).toEqual([]);
+    });
+});

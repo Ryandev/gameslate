@@ -328,6 +328,7 @@ export function MapViewport({
                 unseen={pins.unseen.ids}
                 nextActorId={pins.nextActorId}
                 nextGoal={pins.nextGoal}
+                placeMarks={pins.placeMarks}
                 nextPinId={
                     p.mapOptions.showNextMark === false ? undefined : (p.nextPinId ?? undefined)
                 }

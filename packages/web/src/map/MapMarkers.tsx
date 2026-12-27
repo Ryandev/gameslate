@@ -103,6 +103,7 @@ function LandmarkPin(props: {
     isOpen: boolean;
     /** the pin NEXT names (MAP-388) */
     next: NextPin | undefined;
+    here?: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     onOpen: (lm: MapLandmark) => void;
     /** a boss pin whose boss is live (MAP-366) */
@@ -133,6 +134,7 @@ function LandmarkPin(props: {
             isSpotlighted={props.isSpotlighted}
             isOpen={props.isOpen}
             next={props.next}
+            here={props.here}
             done={props.done}
             doneWord={autoDoneWord(props.categories, lm)}
             stillAPlace={isStillAPlace(props.categories, lm)}
@@ -169,6 +171,7 @@ export function layoutLandmarks({
     grouping,
     nextId,
     nextGoal,
+    placeMarks,
 }: {
     landmarks: readonly MapLandmark[];
     view: MapView3D;
@@ -179,13 +182,15 @@ export function layoutLandmarks({
     nextId?: string;
     /** a pin that stands for the goal NEXT names is never in a group either (MAP-442) */
     nextGoal?: NextGoal | null;
+    /** the pins that open places: Next's and the player's (MAP-502, MAP-504) */
+    placeMarks?: PlaceMarks;
 }): { singles: MapLandmark[]; clusters: PlacedCluster[] } {
     const isPriority = (lm: MapLandmark) => {
         const kind = effectiveLandmarkKind(lm);
         const glyph = glyphFor(lm, kind, categories)?.glyph;
         return (
             isSpotlit(lm) ||
-            isNextPin(lm, { nextPinId: nextId, nextGoal }) ||
+            isNextPin(lm, { nextPinId: nextId, nextGoal, placeMarks }) ||
             PRIORITY_KINDS.has(kind) ||
             (glyph !== undefined && PRIORITY_GLYPHS.has(glyph))
         );
@@ -276,11 +281,22 @@ function NotePins(props: {
     });
 }
 
+/** What the pins that open places mark: where Next's step is, and where the player is. */
+export interface PlaceMarks {
+    next: (lm: MapLandmark) => boolean;
+    here: (lm: MapLandmark) => boolean;
+}
+
 /** Whether Next marks this pin: the pin of the step on this place, or one standing for its goal. */
 const isNextPin = (
     lm: MapLandmark,
-    p: { nextPinId?: string | undefined; nextGoal?: NextGoal | null | undefined },
-): boolean => lm.id === p.nextPinId || goalPinMarked(lm, p.nextGoal);
+    p: {
+        nextPinId?: string | undefined;
+        nextGoal?: NextGoal | null | undefined;
+        placeMarks?: PlaceMarks | undefined;
+    },
+): boolean =>
+    lm.id === p.nextPinId || goalPinMarked(lm, p.nextGoal) || (p.placeMarks?.next(lm) ?? false);
 
 /** The pins drawn one by one, each knowing whether its boss is live (MAP-366). */
 function LandmarkPins(
@@ -296,6 +312,7 @@ function LandmarkPins(
         | 'unseen'
         | 'nextPinId'
         | 'nextGoal'
+        | 'placeMarks'
     > & { singles: readonly MapLandmark[]; fought: ReadonlyMap<string, readonly string[]> },
 ) {
     /* a "?" pin is marked "Next" alone: its name is the level's to keep (MAP-392) */
@@ -311,6 +328,7 @@ function LandmarkPins(
             isSpotlighted={props.isSpotlit(lm)}
             isOpen={lm.id === props.openId}
             next={nextOf(lm)}
+            here={props.placeMarks?.here(lm)}
             done={props.doneState(lm)}
             onOpen={props.onOpen}
             fought={props.fought.get(lm.id)}
@@ -348,6 +366,7 @@ export function MapMarkers(props: {
     nextPinId?: string;
     /** what NEXT names, for the pins that stand for a goal (MAP-442); none: none is marked */
     nextGoal?: NextGoal | null;
+    placeMarks?: PlaceMarks;
     /** the live actor that carries the mark where the goal's own pin is left out for it (MAP-399) */
     nextActorId?: string;
 }) {

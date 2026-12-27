@@ -1340,22 +1340,27 @@ The sdk half:
   pin naming a place twice itself counts once), on a place's own floor or a shared one
   (`placeLinkProblems`). `pinStandsOn` is exported from the sdk's entry.
 
-The web half. MAP-499 and MAP-501 are built; MAP-500 and MAP-502 are not bold until their tests
-exist (the spec trace holds a criterion with a test).
+The web half.
 
 - **MAP-499** A pin's card with `placeToOpen` not `null` has one button, "Open map", that shows
   that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
   and a held-back pin stays "?" with no button.
-- (MAP-500) A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
+- **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
   floors keep theirs; a floor without one is drawn as before.
 - **MAP-501** A shared floor is offered, as a floor button, in each place `placeLayers` says, and
   the places' own floors keep their order. The app puts the shared floors into each place's own list
   once, when the manifest is read (`withPlaceLayers`), so the floor picker, the floor tags
   (MAP-312, also on a visited place, MAP-317), the nav and the cells all read them as the place's
   own, and a game that declares none is returned as it was.
-- (MAP-502) On a floor of pins that open places, Next's mark stands on the pin for the place
-  holding Next's step where `placePinMarked` says so, with the same ring and words as a goal pin's
-  (MAP-442); no mark where the place is not reached and the level holds it back.
+- **MAP-502** On a floor of pins that open places, Next's mark stands on the pin of the place
+  holding Next's step, or of a place the pin stands for (MAP-503), with the ring and words of a goal
+  pin's (MAP-442), where that place is reached (the player's own, or visited or reached by the save,
+  SPOILERS-46) or the level draws Next's step ("Where to go next", "Everything"); at "Only what I've
+  found" only a reached place. No mark where Next shows nothing (MAP-425). The pin that opens or
+  stands for the player's own place reads "<name>, you are here" and has the class `is-here-pin`
+  (MAP-504). A game with no such pins draws as before. In a real browser, with the built stylesheet, Next's ring
+  and "you are here" are on those pins, a wide floor's pins lie inside the Map, and "Open map" is
+  a 44 px target. _(`tools/ui-check-whole-map.mjs`)_
 
 ### Tapping between floors crossfades them in place (#597)
 

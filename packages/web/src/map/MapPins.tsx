@@ -78,12 +78,13 @@ function pinButtonClasses(
         isSpotlighted: boolean;
         isOpen?: boolean;
         next?: NextPin;
+        here?: boolean;
         glyph?: { role: PinRole } | null;
     },
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}`;
 }
 
 /* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
@@ -124,6 +125,8 @@ export function MapPinButton(props: {
     isOpen?: boolean;
     /** the pin NEXT names (MAP-388): ringed, and labelled "Next: <name>" */
     next?: NextPin;
+    /** the pin stands for the place the player is in (MAP-504): "you are here" */
+    here?: boolean;
     done: { done: boolean; auto: boolean; manual: boolean };
     /** what the game's own tick is called (its category's `doneWord`) */
     doneWord: PinDoneWord;
@@ -150,6 +153,7 @@ export function MapPinButton(props: {
                     ? `${props.label} (${doneStatusWord(done, props.doneWord)})`
                     : `Tap for options: ${props.label}`
             }
+            aria-label={props.here ? `${props.label}, you are here` : undefined}
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
             {tokenUrl ? (

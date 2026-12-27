@@ -21,7 +21,7 @@ export function OpenMapButton({
     return (
         <button
             type="button"
-            className="spot-action-btn"
+            className="spot-action-btn open-map-btn"
             onClick={() => {
                 onOpenPlace(opensPlace);
                 close();

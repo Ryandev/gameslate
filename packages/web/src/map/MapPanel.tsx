@@ -1,4 +1,5 @@
-import { useId, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
+import { layerViewBox } from '@gameslate/sdk';
 import { useFloorTags } from '../hooks/useFloorTags.js';
 import { routeDestination, waypointLayer } from './map-focus.js';
 import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
@@ -109,11 +110,24 @@ function useZoomKeysA11y() {
     };
 }
 
-export function MapPanel(p: MapPanelProps) {
+/** The panel's props with the map's canvas as the shown floor's (MAP-500): the props themselves,
+ * as they were, for a floor with no `viewBox` of its own. */
+function useShapedProps(p: MapPanelProps, floor: { viewBox?: readonly [number, number] }) {
+    const [w, h] = layerViewBox(p.mapConfig, floor);
+    const own = floor.viewBox !== undefined;
+    const mapConfig = useMemo(() => {
+        const viewBox: [number, number] = [w, h];
+        return own ? { ...p.mapConfig, viewBox } : p.mapConfig;
+    }, [p.mapConfig, own, w, h]);
+    return own ? { ...p, mapConfig } : p;
+}
+
+export function MapPanel(props: MapPanelProps) {
+    const layer = useMapLayer(props);
+    const { activeLayer, playerLayer } = layer;
+    const p = useShapedProps(props, activeLayer);
     const { mapConfig } = p;
     const el = useMapElements();
-    const layer = useMapLayer(p);
-    const { activeLayer, playerLayer } = layer;
     const localAssetsRev = p.localAssetsRev ?? '';
     const v = useMapView({
         ...p,
