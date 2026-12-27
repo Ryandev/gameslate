@@ -93,24 +93,22 @@ function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAw
     );
 }
 
+const NOTHING = (): void => undefined;
+
 /** The question for `facts`, as a pop-up over the whole app that the rest of the page waits
  * behind: for a screen that may answer it. */
-export function BuildQuestion(props: { facts: AskFacts; api: BuildApi }) {
+export function BuildQuestion(props: { facts: AskFacts; api: BuildApi; onAway?: () => void }) {
     const backdrop = useRef<HTMLDivElement>(null);
     const dialog = useRef<HTMLElement>(null);
     const id = useId();
-    /* a Not now the PC could not keep, put away for now (the page opened again asks again) */
-    const [away, setAway] = useState<string | null>(null);
     const key = questionKey(props.facts);
-    const hidden = away === key;
     useLayoutEffect(() => {
         const node = backdrop.current;
-        if (!node || hidden) return undefined;
+        if (!node) return undefined;
         const undo = inertAllBut(node);
         dialog.current?.focus();
         return undo;
-    }, [hidden]);
-    if (hidden) return null;
+    }, []);
     return createPortal(
         <div ref={backdrop} className="settings-backdrop">
             <section
@@ -127,7 +125,7 @@ export function BuildQuestion(props: { facts: AskFacts; api: BuildApi }) {
                     facts={props.facts}
                     api={props.api}
                     titleId={`${id}-title`}
-                    onAway={() => setAway(key)}
+                    onAway={props.onAway ?? NOTHING}
                 />
             </section>
         </div>,
