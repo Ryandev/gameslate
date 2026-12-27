@@ -1565,7 +1565,9 @@ still reachable (the table in the commit that built this).
   place in the list.
 - **SETTINGS-314** An installed plugin's page says its version, where it was added from, who made
   it, its games (one plain row each, naming no link: the permissions page doesn't exist yet), what
-  it may read (the plugin's "May read" lines) and a Credits row.
+  it may read (the plugin's "May read" lines) and a Credits row. The address it was added from
+  (which may carry a token) is shown only on a screen that may change plugins; any other screen
+  says "Added by link".
 - **SETTINGS-315** The Credits row opens that plugin's credits directly: its author, its credits
   with their hosts, and its third-party notices.
 - **SETTINGS-316** The page keeps what the old card did, unchanged: the switches (read the live game,
@@ -1609,7 +1611,7 @@ still reachable (the table in the commit that built this).
   "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
   field is its only caller, and it is on the Plugins list.
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
-  the core's newer pin, Update automatically or Go back is being sent, those buttons and Remove
+  the core's newer pin, Update automatically, Go back or Remove is being sent, those buttons and Remove
   plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.
 
 ## Needs you, the page (#546, part 7b)

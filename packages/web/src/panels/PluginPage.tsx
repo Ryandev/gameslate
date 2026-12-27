@@ -28,16 +28,17 @@ function Fact(props: { name: string; children: ReactNode }) {
 
 /** The plugin's facts: version, who made it, where it came from (SETTINGS-314). */
 function Facts({ plugin }: { plugin: PluginView }) {
+    const mayChange = useContext(MayChange);
     return (
         <dl className="plugin-facts">
             <Fact name="Version">{plugin.version}</Fact>
             <Fact name="Made by">{authorLine(plugin)}</Fact>
             <Fact name="Added from">
-                {plugin.installed ? (
-                    <bdi dir="ltr">{plugin.installed.url}</bdi>
-                ) : (
-                    'Built in with GameSlate'
-                )}
+                {/* the address is what its owner typed, and may carry a token: only a screen that may
+                 * change plugins reads it (as the old card had it) */}
+                {plugin.installed && mayChange && <bdi dir="ltr">{plugin.installed.url}</bdi>}
+                {plugin.installed && !mayChange && 'Added by link'}
+                {!plugin.installed && 'Built in with GameSlate'}
             </Fact>
         </dl>
     );
@@ -68,6 +69,8 @@ function Removal(props: {
     installError: string | null;
     /** a change from the update controls is being sent (SETTINGS-328) */
     busy: boolean;
+    /** Remove is being sent: the controls above wait too */
+    onBusy: (busy: boolean) => void;
 }) {
     const mayChange = useContext(MayChange);
     const [asking, setAsking] = useState(false);
@@ -101,8 +104,10 @@ function Removal(props: {
                     onConfirm={() => {
                         setAsking(false);
                         /* the api shows a refusal as the page's error; the page goes back to the
-                         * list when the PC stops listing the plugin (SETTINGS-325) */
-                        void api.remove(plugin.id);
+                         * list when the PC stops listing the plugin (SETTINGS-325). Until it
+                         * answers, nothing else on the page changes anything (SETTINGS-328). */
+                        props.onBusy(true);
+                        void api.remove(plugin.id).finally(() => props.onBusy(false));
                     }}
                 />
             )}
@@ -210,6 +215,7 @@ export function InstalledPluginPage(props: {
                     id={plugin.id}
                     info={plugin.installed}
                     api={api}
+                    locked={working}
                     onBusy={setWorking}
                 />
             )}
@@ -225,7 +231,13 @@ export function InstalledPluginPage(props: {
                     />
                 </RowGroup>
             )}
-            <Removal plugin={plugin} api={api} installError={props.installError} busy={working} />
+            <Removal
+                plugin={plugin}
+                api={api}
+                installError={props.installError}
+                busy={working}
+                onBusy={setWorking}
+            />
         </div>
     );
 }

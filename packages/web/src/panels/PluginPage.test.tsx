@@ -1173,6 +1173,36 @@ describe('a plugin page: plugins added by URL', () => {
         expect(a.rollback).toHaveBeenCalledTimes(1);
     });
 
+    it('SETTINGS-328: while Remove is being sent nothing else on the page can be changed or removed again', async () => {
+        const a = api({
+            data: data([{ ...plugin, installed: installedInfo({ previous: '0.9.0' }) }]),
+            remove: vi.fn(() => new Promise<void>(() => {})),
+        });
+        const r = render(<OnPluginPage mayChange api={a} />);
+        await clickAsync(r.button('Remove plugin'));
+        await clickAsync(
+            r.container.querySelector<HTMLButtonElement>('.settings-popup .settings-btn-danger') ??
+                undefined,
+        );
+        expect(a.remove).toHaveBeenCalledTimes(1);
+        expect(r.button('Go back to 0.9.0')?.disabled).toBe(true);
+        expect(r.button(/Update automatically/)?.disabled).toBe(true);
+        expect(r.button('Remove plugin')?.disabled).toBe(true);
+    });
+
+    it('SETTINGS-314: the address a plugin was added from is read only by a screen that may change plugins', () => {
+        const url = 'https://x.example/m.json?token=abc';
+        const installed = installedInfo({ url });
+        const withUrl = api({ data: data([{ ...plugin, installed }]) });
+        const owner = render(<OnPluginPage mayChange api={withUrl} />);
+        expect(owner.text()).toContain(url);
+        owner.unmount();
+        const visitor = render(<OnPluginPage mayChange={false} api={withUrl} />);
+        expect(visitor.container.innerHTML).not.toContain('token');
+        expect(visitor.container.innerHTML).not.toContain('x.example');
+        expect(visitor.text()).toContain('Added by link');
+    });
+
     it('shows why a look-up failed, beside the field', async () => {
         const a = api({
             data: data([]),

@@ -278,10 +278,13 @@ export function InstalledControls(props: {
     info: InstalledInfo;
     api: PluginsApi;
     onBusy: (busy: boolean) => void;
+    /** something else on the page (Remove) is being sent: these wait too */
+    locked?: boolean;
 }) {
     const { id, info, api } = props;
     /* one request at a time: a double tap mustn't roll back twice */
-    const [busy, setBusy] = useState(false);
+    const [sending, setBusy] = useState(false);
+    const busy = sending || props.locked === true;
     /* SETTINGS-97: why the daemon refused the update to the core's pin, shown at the plugin */
     const [pinProblem, setPinProblem] = useState<string | null>(null);
     const run = (op: () => Promise<void>) => {
