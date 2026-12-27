@@ -2,9 +2,11 @@ import type { GameManifest, GameState } from '@gameslate/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
-import { packData } from '../testing/fixtures.js';
+import type { WaypointAction } from '../settings/appConfig.js';
+import { oneLayerMap, packData, pin } from '../testing/fixtures.js';
+import { scopeAt } from '../testing/spoilers.js';
 import { renderHook } from '../testing/renderHook.js';
-import { useSpoilerScope } from './useAppModel.js';
+import { useMapAssistants, useSpoilerScope } from './useAppModel.js';
 import { visitedKeyForGame } from './useVisitedAreas.js';
 
 /*
@@ -175,5 +177,85 @@ describe('FIRSTRUN-23: an unasked game holds Chat and the AI to what the player 
     it('once the game is answered, the player’s level applies as before', () => {
         expect(toldFor('found', { g: { level: 'everything' } })).toContain('Light the Zorblax');
         expect(toldFor('everything', { g: { level: 'found' } })).not.toContain('Light the Zorblax');
+    });
+});
+
+describe('SPOILERS-75: the app hands wayfinding the place of the pin NEXT names', () => {
+    const pack = packData({
+        items: [{ id: 'tooth', label: 'Tooth' }],
+        walkthrough: {
+            chapters: [
+                {
+                    id: 'c',
+                    title: 'Cellar',
+                    locationId: 'cellar',
+                    steps: [
+                        {
+                            id: 's',
+                            title: 'Open the sealed door',
+                            text: 'Go.',
+                            done: { has: 'tooth' },
+                            pinId: 'ex_1',
+                        },
+                    ],
+                },
+            ],
+        },
+    });
+    const here = { ...state, phase: 'in_stage', locationId: 'temple', inventory: [], flags: {} };
+    const door = pin('ex_1', {
+        label: 'Side Door',
+        world: [4, 0, 4],
+        revealWhen: { flag: 'seen' },
+    });
+    const toasts: string[] = [];
+    const noop = () => undefined;
+    const assist = () => {
+        toasts.length = 0;
+        const gameState = here as unknown as GameState;
+        const args = {
+            spoilers: { scope: scopeAt('left', { state: gameState, catalogue: pack.catalogue }) },
+            prefs: {},
+            flashToast: (m: string) => toasts.push(m),
+            live: {
+                positionRef: { current: null },
+                connectedClients: 2,
+                send: noop,
+                showSpotlight: noop,
+                broadcastTrail: noop,
+            },
+            gameState,
+            pack,
+            pinRules: [],
+            nav: { enabledPanels: ['map'], activePanel: 'chat' },
+            setActivePanel: noop,
+            loc: {},
+            locMap: oneLayerMap([door]),
+            pins: { customPinsForLocation: [] },
+            nudge: { closeNudgeCard: noop },
+        } as unknown as Parameters<typeof useMapAssistants>[0];
+        return renderHook(() => useMapAssistants(args));
+    };
+
+    it('a route to the pin of the same id in the player\'s place is "Wayfinding"', () => {
+        const hook = assist();
+        hook.result.current.way.plotRouteToLandmark(door);
+        expect(toasts).toEqual(['Wayfinding']);
+        hook.unmount();
+    });
+
+    it("a route to the pin in the place of Next's step says the title", () => {
+        const hook = assist();
+        const action = {
+            kind: 'waypoint',
+            id: 'w',
+            label: 'Set waypoint',
+            targetName: '?',
+            landmarkId: 'ex_1',
+            world: door.world,
+        } as unknown as WaypointAction;
+        hook.result.current.way.setWaypointFromAction(action, true, 'cellar');
+        expect(toasts).toEqual(['Wayfind: Open the sealed door']);
+        hook.unmount();
     });
 });

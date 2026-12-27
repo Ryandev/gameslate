@@ -30,11 +30,15 @@ interface RouteStop {
 
 /** The stops as sent to the other screens: a pin of the map by its id alone, anything else
  * (a note of the player's, a live NPC) with its own label (SPOILERS-62). */
-export const sentStops = (stops: readonly RouteStop[]): MapTrail['waypoints'] =>
+export const sentStops = (
+    stops: readonly RouteStop[],
+    placeId: string | undefined,
+): MapTrail['waypoints'] =>
     stops.map(s => ({
         landmarkId: s.id,
         world: s.world,
         layerId: s.layerId,
+        ...(placeId === undefined ? {} : { placeId }),
         ...(s.onMap ? {} : { label: s.label }),
     }));
 
@@ -71,14 +75,29 @@ export function activeWaypointWords(targetName: string, mapShown: boolean): stri
 export interface NextNaming {
     pinId: string;
     title: string;
+    /** the place of Next's step, the place the step is read in where it names none (SPOILERS-75) */
+    placeId?: string;
+}
+
+/** A pin a route goes to: pin ids are unique only within their place (SPOILERS-75). */
+export interface PinAt {
+    pinId: string;
+    /** the place the pin is in; undefined while none is known */
+    placeId: string | undefined;
+}
+
+/** Whether `pin` is the pin Next names: the same id in the same place. */
+export function isNextPin(pin: PinAt, next: NextNaming | null): next is NextNaming {
+    if (next?.pinId !== pin.pinId) return false;
+    return next.placeId === pin.placeId;
 }
 
 /** What a route to one pin reads as, at this screen's level: "Wayfind: <name>"; where the level
- * holds the pin back, "Wayfind: <the step's title>" if Next names it, else "Wayfinding" alone
- * (SPOILERS-66, 67). */
-export function wayfindWords(name: string, pinId: string, next: NextNaming | null): string {
+ * holds the pin back, "Wayfind: <the step's title>" if Next names it (the same id in the same
+ * place), else "Wayfinding" alone (SPOILERS-66, 67, 75). */
+export function wayfindWords(name: string, pin: PinAt, next: NextNaming | null): string {
     if (name !== HELD_PIN_NAME) return `${WAYFIND_WORD}: ${name}`;
-    return next?.pinId === pinId ? `${WAYFIND_WORD}: ${next.title}` : 'Wayfinding';
+    return isNextPin(pin, next) ? `${WAYFIND_WORD}: ${next.title}` : 'Wayfinding';
 }
 
 /** A toast for a route to one pin: "Wayfinding to <name>" (`sentTo`: "Waypoint sent to Map:
@@ -86,12 +105,12 @@ export function wayfindWords(name: string, pinId: string, next: NextNaming | nul
 export function routeToast(
     kind: 'to' | 'sentTo',
     name: string,
-    pinId: string | undefined,
+    pin: PinAt | undefined,
     next: NextNaming | null,
 ): string {
     const lead = kind === 'to' ? 'Wayfinding' : 'Waypoint sent to Map';
     if (name !== HELD_PIN_NAME) return kind === 'to' ? `${lead} to ${name}` : `${lead}: ${name}`;
-    return pinId !== undefined && next?.pinId === pinId ? wayfindWords(name, pinId, next) : lead;
+    return pin !== undefined && isNextPin(pin, next) ? wayfindWords(name, pin, next) : lead;
 }
 
 /** What a screen's banner says of a route; `nameOf` is that screen's `pinNameOnMap`. A pin that
@@ -106,7 +125,7 @@ export function routeBanner(
     const last = pins.at(-1);
     if (trail.label === WAYFIND_WORD && last?.landmarkId !== undefined) {
         const name = nameOf(last.landmarkId) ?? last.label ?? HELD_PIN_NAME;
-        return wayfindWords(name, last.landmarkId, next);
+        return wayfindWords(name, { pinId: last.landmarkId, placeId: last.placeId }, next);
     }
     return pins.some(w => w.landmarkId !== undefined && nameOf(w.landmarkId) === HELD_PIN_NAME)
         ? ROUTE_WORD
@@ -129,6 +148,7 @@ export function chipFor(
                 return t?.shown === false ? HELD_PIN_NAME : t?.label;
             },
             () => senderNext(sender),
+            sender.state?.locationId,
         );
     return chip === undefined || chip === null ? {} : { trailChip: chip };
 }
@@ -154,11 +174,12 @@ export function chipLabel(
     trail: MapTrail,
     nameOf: (pinId: string) => string | undefined,
     nextOf: () => NextNaming | null,
+    placeId?: string,
 ): string | undefined {
     const last = trail.waypoints.at(-1)?.landmarkId;
     if (trail.label !== WAYFIND_WORD || last === undefined) return undefined;
     const name = nameOf(last);
     return name === undefined || name === HELD_PIN_NAME
-        ? wayfindWords(HELD_PIN_NAME, last, nextOf())
+        ? wayfindWords(HELD_PIN_NAME, { pinId: last, placeId }, nextOf())
         : `Route to ${name}`;
 }

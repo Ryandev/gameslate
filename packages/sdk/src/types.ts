@@ -281,6 +281,10 @@ export const MapTrailWaypointSchema = z.object({
     world: z.tuple([z.number(), z.number(), z.number()]),
     label: boundedText().optional(),
     layerId: boundedId().optional(),
+    /* the place the pin is in: pin ids are unique only within their place, so a screen worded by
+     * another place's Next tells a route to its own pin from one to the pin of that id here
+     * (SPOILERS-75); a sender from before it sends none */
+    placeId: boundedId().optional(),
 });
 export type MapTrailWaypoint = z.infer<typeof MapTrailWaypointSchema>;
 
