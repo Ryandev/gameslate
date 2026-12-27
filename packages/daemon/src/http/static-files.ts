@@ -32,6 +32,9 @@ const PRECOMPRESSED = new Set(['.png', '.webp', '.jpg', '.woff2']);
 /* Below this, the gzip header and the CPU aren't worth it. */
 const MIN_GZIP_BYTES = 1024;
 
+/** Whether a body of this size is worth gzipping (one rule for files and the pack data). */
+export const worthGzip = (size: number): boolean => size >= MIN_GZIP_BYTES;
+
 /** A file's stats, or null when it is not there (gone since the check: re-extraction replaced it). */
 export function statOrNull(file: string): fs.Stats | null {
     try {
@@ -111,7 +114,7 @@ const endOnError = (res: http.ServerResponse) => (err: NodeJS.ErrnoException | n
 
 /** Whether a compressible response varies by Accept-Encoding (for 304s that must say so too). */
 export function variesByEncoding(file: string, size: number): boolean {
-    return !PRECOMPRESSED.has(path.extname(file).toLowerCase()) && size >= MIN_GZIP_BYTES;
+    return !PRECOMPRESSED.has(path.extname(file).toLowerCase()) && worthGzip(size);
 }
 
 export function sendFile(

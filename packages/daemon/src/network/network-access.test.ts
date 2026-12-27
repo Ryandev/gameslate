@@ -286,6 +286,7 @@ describe('the network switch, off (the default)', () => {
             fixed: false,
             link: null,
             pcOs: process.platform === 'win32' ? 'windows' : 'other',
+            windowsGames: false,
             here: true,
             problem: null,
         });
@@ -316,6 +317,20 @@ describe('what the PC is', () => {
                 (await request('127.0.0.1', port, { path: '/api/network' })).body,
             );
             expect(view.pcOs).toBe(pcOs);
+            server.close();
+        },
+    );
+});
+
+describe('whether the core lists Windows games', () => {
+    it.each([true, false])(
+        'SHELL-58: GET /api/network says windowsGames: %s as the list says',
+        async windowsGames => {
+            const { port, server } = await switchWith({ pcOs: 'windows', windowsGames });
+            const view = JSON.parse(
+                (await request('127.0.0.1', port, { path: '/api/network' })).body,
+            );
+            expect(view.windowsGames).toBe(windowsGames);
             server.close();
         },
     );
@@ -654,6 +669,8 @@ async function switchWith(o: {
     addressLink?: string | null;
     /** what the OS says the PC is (`Os.network.pcOs`) */
     pcOs?: 'windows' | 'other';
+    /** whether the core's list of Windows games has any (SHELL-58) */
+    windowsGames?: boolean;
     /** whether https's last minute check failed (PAIRING-39) */
     checkFailed?: () => boolean;
     /** the developer build: this computer only */
@@ -706,6 +723,7 @@ async function switchWith(o: {
         addressLink: () => o.addressLink ?? null,
         secureLink: () => 'https://gamingpc.local:4310/',
         pcOs: () => o.pcOs ?? 'other',
+        windowsGames: () => o.windowsGames ?? false,
         log: () => undefined,
     });
     const server = http.createServer((req, res) => {

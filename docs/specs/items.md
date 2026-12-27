@@ -348,9 +348,18 @@
   arrow and no title, noun or count of the set. A row that opens a list and is a map place keeps
   its map action beside the arrow. An `opens` naming a list that isn't loaded, from a pack or an
   extractor's file, leaves a plain row. _(#619, review)_
-
+- **ITEMS-91** An item guide or Ref entry may carry `pins`, the list a mission's row takes
+  (MISSIONS-55), in place of its one `pinId`: its "Show on map" opens the first whose `when` holds
+  (one with no `when` only when every one before it reads unmet, as there), so a thing had in two places can point at the one still there. None holds: no button. The item
+  being held doesn't take the button away, since another may be left to find; the pack's `when` says.
+  An entry giving both `pins` and `pinId` or `locationId` is refused, and one with `pinId` alone is
+  drawn as before. _(#744 item 4)_
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own
   meter labelled "Level progress". Where its text would run out of the strip (a phone), the strip
   wraps and the bar takes a line of its own; nothing leaves the strip. _(#458, review: "174 to
   level 12" ran off a phone's screen)_
+
+- **ITEMS-92** A slot's count ("×1") sits on a plate of the slot's own colour on a game's page, in every
+  theme: it runs over a round slot's edge, and light figures on the pale page could not be read. _(found
+  on Castlevania's rings, 2026-12-27)_

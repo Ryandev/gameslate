@@ -20,7 +20,7 @@ Read before you name anything the player may not have met: missions, checklist r
   removes it), give it a `when` instead: unmet leaves it out, and it is no sign of reach
   (MISSIONS-41, #642).
 - **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
-  (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
+  (design rule 11): "Only what I've found", "Where to go next" (the default) or
   "Everything", and every page, the map and the chat draw by it. Found and reached things are
   always drawn. What the pack adds:
   - `revealWhen` on anything whose name alone gives the game away before the player meets it:
@@ -138,3 +138,7 @@ Read before you name anything the player may not have met: missions, checklist r
   on a file of every kind the game has, made by the decoder (2026-12-25).
 - **Test "Only what I've found" without the dungeon's map:** holding it counts every room as found, so
   everything shows and the test proves nothing (gameslate-shipofharkinian, 2026-12-26).
+- **A walkthrough step with no `revealWhen` is always named at the default level.** To keep one back until
+  it is Next or done, set its reveal to its own `done`: the app shows Next whatever the reveal says. Where
+  one flag opens many places at once (a second castle), test the default level with the flag just set and
+  list what it names (2026-12-26).

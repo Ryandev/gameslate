@@ -147,6 +147,8 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   the socket and the path, and the browsers' folder read-only; the install never does. The PC's browsers must be the tree's Playwright's, and so
   must the laptop's, or the demo fails naming the fix. With one of the remote variables set and
   not the other, the demo fails rather than launching WebKit on the PC.
+  A check that is a script of its own (DEMO-58) can't be a second client: in a remote demo it leaves
+  WebKit to the demo's own browser (the place plate, MAP-210, is measured there).
 - **REMOTE-13** The demo runs on the PC with `--remote` or `GAMESLATE_CHECK_REMOTE=1`, and here,
   saying why, when it picks some games (`GAMESLATE_DEMO_GAMES`), builds local plugins
   (`GAMESLATE_LOCAL_PLUGINS`) or approves screenshots (`GAMESLATE_APPROVE_BASELINES`, which

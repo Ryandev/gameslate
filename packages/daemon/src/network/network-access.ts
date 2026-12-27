@@ -9,6 +9,7 @@ import {
     type NetworkAccessBody,
     type NetworkAccessResponse,
 } from '@gameslate/sdk';
+import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from './access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import { saveLanAccess } from '../config/daemon-config.js';
@@ -148,6 +149,7 @@ export function daemonNetwork(
         secureLink: () => secureLink(https.httpsName, access.port),
         addressLink: () => addressLink(https.address, access.port),
         pcOs: () => currentOs().network.pcOs,
+        windowsGames: () => WINDOWS_PROGRAMS.length > 0,
         log,
     });
     return access;
@@ -194,6 +196,8 @@ export interface NetworkAccessOptions {
     secureLink: () => string;
     /** what the PC is, asked when the switch is shown (the OS is picked by then) */
     pcOs: () => OsNetwork['pcOs'];
+    /** whether the core lists any Windows game (an absent one says none) */
+    windowsGames?: () => boolean;
     log: (line: string) => void;
 }
 
@@ -288,6 +292,7 @@ export class NetworkAccess {
         const shape = {
             fixed: this.opts.fixed,
             pcOs: this.opts.pcOs(),
+            windowsGames: this.opts.windowsGames?.() ?? false,
             here,
             problem: this.problem,
         };

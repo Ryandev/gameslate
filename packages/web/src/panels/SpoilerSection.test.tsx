@@ -35,13 +35,13 @@ describe('Settings → Spoilers', () => {
         expect(r.text()).toContain('For Game, on this device.');
         expect(options(r.container)).toEqual([
             ['found', 'Only what I’ve found'],
-            ['left', 'What’s left, not what it is'],
+            ['left', 'Where to go next'],
             ['all', 'Everything'],
         ]);
         const select = r.container.querySelector('select');
         expect(select?.value).toBe('left');
         expect(r.container.querySelector('.spoiler-level-help')?.textContent).toBe(
-            'What’s left shows as “?” and counts, never what it is. Tap Reveal under one to see it.',
+            'Shows what to do next. Everything after that stays a “?”.',
         );
         choose(select, 'found');
         expect(heard).toEqual(['found']);
