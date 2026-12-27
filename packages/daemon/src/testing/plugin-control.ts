@@ -5,7 +5,6 @@ import { FileGrants } from '../plugins/file-grants.js';
 import { posixHost } from '../game-folders/folder-host.js';
 import { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
-import { PluginSettings } from '../plugins/settings.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
@@ -119,7 +118,6 @@ export function emptyPluginControl(
             refused: [],
             sandboxes: new Map(),
         },
-        settings: new PluginSettings(dir),
         buildQuestion: new BuildQuestion(dir, () => {}),
         blocks: new ReadingBlocks(dir, () => {}),
         consent:
