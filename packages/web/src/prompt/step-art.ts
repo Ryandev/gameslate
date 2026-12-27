@@ -3,6 +3,7 @@ import {
     type MapLandmark,
     type MapLayer,
     type RowPin,
+    worldToMapPoint,
     type WalkthroughStep,
 } from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
@@ -48,10 +49,12 @@ function placeOf(
     const url = layer ? mapUrl(deps, layer.id) : null;
     if (!layer || !url) return null;
     if (!found) return { url, at: null };
-    const [a, b, tx, c, d, ty] = layer.affine;
-    const [x, , z] = found.lm.world;
+    const [x, y, z] = found.lm.world;
     const [vbW, vbH] = layerViewBox(map, layer);
-    return { url, at: { fu: (a * x + b * z + tx) / vbW, fv: (c * x + d * z + ty) / vbH } };
+    const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
+    /* MAP-549: a place behind the camera has no spot in the picture */
+    if (p.behindCamera) return { url, at: null };
+    return { url, at: { fu: p.u / vbW, fv: p.v / vbH } };
 }
 
 /** What a `shows` list may hold, on a step or a timeline entry (MISSIONS-43, MISSIONS-51). */

@@ -8,7 +8,7 @@ import type { MapView3D } from '../map/map-projection.js';
 import type { MapPanelProps, SpotHintPayload } from '../map/map-types.js';
 import {
     clientToViewBox,
-    newNoteDraft,
+    findNoteDraft,
     noteDraftToPin,
     notePinCardText,
     playerNotePoint,
@@ -90,19 +90,20 @@ function useNoteDraft(d: MapPopoverDeps, closeOthers: () => void) {
     const noteTitleInputRef = useRef<HTMLInputElement | null>(null);
 
     const openNoteDraftAtUv = (u: number, v: number, exactWorld?: [number, number, number]) => {
+        const draft = findNoteDraft({
+            view: d.view,
+            tilted: d.tilted,
+            u,
+            v,
+            playerY: d.positionRef.current?.y,
+            ...(exactWorld ? { exactWorld } : {}),
+            now: Date.now(),
+            random: Math.random,
+        });
+        /* MAP-546: a tap that meets no plane in front of the camera drops no note */
+        if (!draft) return;
         closeOthers();
-        setNoteDraft(
-            newNoteDraft({
-                view: d.view,
-                tilted: d.tilted,
-                u,
-                v,
-                playerY: d.positionRef.current?.y,
-                ...(exactWorld ? { exactWorld } : {}),
-                now: Date.now(),
-                random: Math.random,
-            }),
-        );
+        setNoteDraft(draft);
         window.setTimeout(() => noteTitleInputRef.current?.focus(), NOTE_FOCUS_DELAY_MS);
     };
 

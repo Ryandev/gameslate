@@ -136,6 +136,8 @@ export const LevelsSchema = z
     .min(1)
     .max(LEVELS_MAX);
 
+const CameraNumber = z.number().finite();
+
 export const MapLayerSchema = z.object({
     id: z.string(),
     name: z.string(),
@@ -146,6 +148,26 @@ export const MapLayerSchema = z.object({
     affine: z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()]),
     headingOffsetDeg: z.number(),
     headingSign: z.union([z.literal(1), z.literal(-1)]),
+    /** the picture's own camera, for a floor painted from an angle: rows of a 3x4 matrix.
+     * `[pu, pv, w] = camera * [x, y, z, 1]`; `u = pu / w`, `v = pv / w`, in the floor's viewBox
+     * units. `w <= 0` is behind the camera: nothing is drawn there. Used instead of `affine` to
+     * place anything on the floor; none, `affine` (MAP-544, #829) */
+    camera: z
+        .tuple([
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+            CameraNumber,
+        ])
+        .optional(),
     landmarks: z.array(LandmarkSchema).min(3),
     /** the shape of this floor's own canvas, width and height: a Whole map is wide, the places are
      * not; none, the place's `viewBox` (MAP-494, #794) */
