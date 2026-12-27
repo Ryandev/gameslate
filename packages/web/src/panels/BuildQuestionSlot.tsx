@@ -65,6 +65,14 @@ export function useTellAsked(which: 'read' | 'build' | 'said', shown: boolean): 
 export const buildWanted = (m: Pick<AppModel, 'gameId' | 'pack'>, streaming: boolean): boolean =>
     streaming && m.pack?.buildsAssets === true && m.gameId !== null;
 
+/* the key of a question put away with Close; a visit to another page (`hold`) is "opened again":
+ * the question, and the Map's own button that is quiet while it counts as asked, come back */
+function useAwayUntilHeld(hold: boolean) {
+    const away = useState<string | null>(null);
+    if (hold && away[0] !== null) away[1](null);
+    return away;
+}
+
 /** The question where the shell shows it: a pop-up for a page that may answer, while a game is
  * read, never over Settings, Chat or a guide (`hold`), nor beside another pop-up. */
 export function BuildQuestionSlot(props: {
@@ -89,7 +97,7 @@ export function BuildQuestionSlot(props: {
             : null;
     /* a Not now the PC could not keep, put away for now, here where the shell reads it (the page
      * opened again asks again): the shell and the pop-up agree it is not up */
-    const [away, setAway] = useState<string | null>(null);
+    const [away, setAway] = useAwayUntilHeld(props.hold);
     const asked = facts?.kind === 'ask' ? facts : null;
     const ask = asked !== null && away !== questionKey(asked) ? asked : null;
     useTellAsked('build', ask !== null);
