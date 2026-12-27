@@ -351,6 +351,12 @@ function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
             {!data && !error && <p className="plugin-job-note">Loading…</p>}
             {data?.plugins.length === 0 && <p className="plugin-job-note">No plugins installed.</p>}
             {data?.installError && <p className="plugin-job-note is-error">{data.installError}</p>}
+            {data?.switchesProblem && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {data.switchesProblem}: every plugin reads as switched off until the file
+                    plugins.json in its config folder is fixed or removed.
+                </p>
+            )}
             {data?.foldersError && <p className="plugin-job-note is-error">{data.foldersError}</p>}
         </>
     );

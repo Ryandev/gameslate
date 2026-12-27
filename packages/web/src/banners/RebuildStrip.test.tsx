@@ -204,6 +204,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
                             known: [],
                             refused: [],
                             installError: null,
+                            switchesProblem: null,
                             foldersError: null,
                             blocks: { problem: null, games: [], folders: [] },
                             reading: [],
