@@ -66,7 +66,7 @@ const MOVE = "Move the game's folder to ~/Games and start it again.";
 describe('GAMEDIR-40: the folder comes from the checked path, and only as a plain absolute one', () => {
     it.each([
         ['C:\\Users\\u\\Games\\soh\\soh.exe', 'C:\\Users\\u\\Games\\soh'],
-        ['/home/u/Games/soh/soh.exe', '/home/u/Games/soh'],
+        ['/home/user/Games/soh/soh.exe', '/home/user/Games/soh'],
     ])('GAMEDIR-40: %s names %s', (exe, folder) => {
         expect(runCandidate(exe).candidates).toEqual([{ source: 'run', folder }]);
     });
