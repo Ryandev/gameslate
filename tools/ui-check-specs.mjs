@@ -123,6 +123,19 @@ function measureMono(shown) {
         .map(el => el.textContent.trim().slice(0, 40));
 }
 
+/** Why a picked button is not marked as THEME-04 wants, or null. The open Settings cog is the one
+ * exception: it keeps Settings' own red whatever the game (SETTINGS-171), so it is held to that. */
+export function pickedMissed(s) {
+    if (s.cog) {
+        return s.ownRed && !s.green
+            ? null
+            : `"${s.name}" is the open Settings cog and is not in Settings' own red`;
+    }
+    return s.accent && !s.green
+        ? null
+        : `"${s.name}" is picked without the selection colours${s.green ? ' (green)' : ''}`;
+}
+
 /** What's picked or current, and whether it's in the selection colours or the green (THEME-04). */
 function measurePicked(shown) {
     const rgb = v => {
@@ -157,8 +170,13 @@ function measurePicked(shown) {
                 const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
                 /* a manual's bar underlines the page shown (REFMAN-20) */
                 if (parseFloat(s.borderBottomWidth) > 0) paints.push(s.borderBottomColor);
+                /* the open Settings cog keeps Settings' own red whatever the game (SETTINGS-171): it
+                 * is held to that red (--brand-red, panels/settings-shell.css), not to the accent */
+                const cog = el.matches('.fm-topbar-cog');
                 return {
                     name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
+                    cog,
+                    ownRed: paints.includes('rgb(200, 62, 43)'),
                     accent:
                         (el.closest('.ref-page') !== null && standsOut(el)) ||
                         paints.includes(accent) ||
@@ -341,12 +359,10 @@ function checkDrawing(m, { game, label, at, expect }) {
     /* THEME-06 */
     for (const text of m.mono) expect(game, MONO_OK.test(text), `${at} "${text}" is in monospace`);
     /* THEME-04, MAP-03: what's picked is marked in the accent, never in the theme's green */
-    for (const s of m.picked)
-        expect(
-            game,
-            s.accent && !s.green,
-            `${at} "${s.name}" is picked without the selection colours${s.green ? ' (green)' : ''}`,
-        );
+    for (const s of m.picked) {
+        const missed = pickedMissed(s);
+        expect(game, missed === null, `${at} ${missed}`);
+    }
     /* ITEMS-30: not tracked is the unknown mark, never the words, and the mark says its name */
     for (const text of m.untracked.words)
         expect(game, false, `${at} "${text}" says not tracked in words, not with the unknown mark`);
