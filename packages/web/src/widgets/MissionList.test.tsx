@@ -5,6 +5,8 @@ import type { CatalogueMission } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
 import { render, spokenText } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { stubGuide } from '../testing/guide.js';
 import { MissionList, TimelineList, sectionCount } from './MissionList.js';
 
 const noop = () => undefined;
@@ -30,6 +32,7 @@ function renderMissions(flags: Record<string, boolean>, hideDone = false) {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={hideDone}
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
 }
@@ -91,6 +94,7 @@ it("puts a mission's detail on its own row, not beside the status", () => {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={false}
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
     const detail = container.querySelector('.goal-item-detail');
@@ -116,6 +120,7 @@ it('MISSIONS-20: says what a section shares once, under its title, and each miss
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={false}
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
     const [greece, crete] = [...container.querySelectorAll('.goal-section')];
@@ -145,6 +150,7 @@ it('counts the whole section when finished missions are hidden', () => {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
     expect(container.querySelector('.sec-kicker span:last-child')?.textContent).toBe('1/2');
@@ -170,6 +176,7 @@ it("says what a section's count leaves out, quietly", () => {
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         const kicker = container.querySelector('.sec-kicker > span:last-child');
@@ -233,6 +240,7 @@ describe('SPOILERS-10: quests not reached yet', () => {
                     ctx={createEvaluationContext(catalogue, s)}
                     hideDone={opts.hideDone ?? false}
                     onAsk={noop}
+                    guide={stubGuide()}
                 />,
                 scopeAt(opts.level ?? 'found', {
                     catalogue,
@@ -365,6 +373,7 @@ describe('SPOILERS-10: quests not reached yet', () => {
                         ctx={createEvaluationContext(catalogue, s)}
                         hideDone={false}
                         onAsk={noop}
+                        guide={stubGuide()}
                     />,
                     scopeAt('left', { catalogue, state: s }),
                 ),
@@ -482,6 +491,7 @@ describe('SPOILERS-29: a section kept back by its own reveal', () => {
                     hideDone={false}
                     onAsk={noop}
                     sections={catalogue.missionSections}
+                    guide={stubGuide()}
                 />,
                 scopeAt(level, { catalogue, state: s }),
             ),
@@ -649,6 +659,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
     };
@@ -688,6 +699,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         expect(pill(container)).toBeUndefined();
@@ -706,6 +718,7 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         const marked = container.querySelectorAll('.mission-steps li[aria-current="step"]');
@@ -733,8 +746,53 @@ describe('MISSIONS-40: a mission of many steps counts its steps and marks the ne
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
                 onAsk={noop}
+                guide={stubGuide()}
             />,
         );
         expect(container.querySelector('.sec-kicker')?.textContent).toContain('0/2');
+    });
+});
+
+describe('MISSIONS-51: Clear times has a small picture beside each time', () => {
+    const entries = [
+        {
+            id: 'a',
+            title: 'Dracula',
+            when: '1:02',
+            status: 'done' as const,
+            shows: [{ actor: 'drac' }],
+        },
+        {
+            id: 'b',
+            title: 'Slogra',
+            when: '',
+            status: 'later' as const,
+            shows: [{ actor: 'slog' }],
+        },
+        { id: 'c', title: 'Gaibon', when: '2:10', status: 'done' as const },
+    ];
+    const draw = (guide: Partial<GuideContext> | undefined) =>
+        render(
+            <TimelineList
+                timeline={{ id: 't', title: 'Clear times', entries }}
+                onAsk={noop}
+                guide={guide && stubGuide(guide)}
+            />,
+        ).container;
+    const pictures = (c: HTMLElement) =>
+        [...c.querySelectorAll('.goal-item')].map(
+            e => e.querySelector('.step-pic.is-time img')?.getAttribute('src') ?? null,
+        );
+
+    it('MISSIONS-51: an entry with a time and a `shows` has its picture, one without either has none', () => {
+        const c = draw({
+            showPictures: shows => shows.map(s => `/pic/${Object.values(s)[0]}.png`),
+        });
+        expect(pictures(c)).toEqual(['/pic/drac.png', null, null]);
+    });
+
+    it('MISSIONS-51: with no picture built, or a guide that draws none, the row is as before', () => {
+        expect(pictures(draw({ showPictures: () => [] }))).toEqual([null, null, null]);
+        expect(pictures(draw(undefined))).toEqual([null, null, null]);
     });
 });

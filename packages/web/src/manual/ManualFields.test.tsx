@@ -43,6 +43,7 @@ const NOT_WORDS: Record<string, string> = {
     needs: 'item ids: their names are checked below',
     pinId: 'the map pin: the Show on map button',
     locationId: 'the map pin: the Show on map button',
+    pins: 'where the map button goes, tried in order: the Show on map button',
     revealWhen: 'a condition',
     filters: 'a choice of the section’s chips',
     when: 'a condition',

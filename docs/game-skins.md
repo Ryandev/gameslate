@@ -119,7 +119,10 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
    one level is drawn like another. One scoped exception: slots under a game's dark pictures
    (THEME-08) take a light `slotBg`, with dark lettering on them (Doom 64, 2026-12-12).
 3. **Text on solid plates, 4.5:1 or better**, including struck-through and muted text.
-4. **Touch areas at least 44 px**, a dot or chevron included.
+4. **Touch areas at least 44 px**, a dot or chevron included. What takes a tap is asked of the
+   browser (`document.elementFromPoint`), not worked out from boxes, and a control that is moved is
+   checked against everything it can land on: pins, counts, the player, not only its own kind
+   (the floor marks covered pins, 2026-12-27).
 5. **One meaning per colour.** Green: on, done. Red: missing health, destructive, a warning
    (no connection, the AI's quota reached). Gold: the theme, and what's selected. A status
    (Playing) takes the theme's trim, not green. The health and magic meters keep their own red
@@ -132,7 +135,8 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
    mark (design rule 4).
 9. **Same tone everywhere:** a card's gradient doesn't stretch with its height.
 10. **Show only what helps:** a folder path only when there is more than one to tell apart.
-11. **What opens comes into view** (a tapped item's details, an opened card).
+11. **What opens comes into view** (a tapped item's details, an opened card), and is still open
+    after the list around it is drawn again (tap A, B, then A).
 12. **Nothing pinned under the bar.** Everything a page shows, its options and status included,
     renders in its scrolling column; only a warning for every page may sit under the bar
     (SHELL-14). The one-time `.local` offer sits over the bar until dismissed: decided (SHELL-21).
@@ -203,7 +207,7 @@ SETTINGS-63.
 11. **The app shows only what the player has seen.** Anything ahead is a count, a "?" or a tap to
     reveal, never a name, picture or place, unless the game's spoiler level allows it. One
     setting per game decides it for every page, the map and the chat: a dropdown in Settings →
-    Spoilers of three levels, "Only what I've found", "What's left, not what it is" (the default)
+    Spoilers of three levels, "Only what I've found", "Where to go next" (the default)
     and "Everything", asked once the first time a game is opened. Every "?" has a Reveal under
     it, which shows that one thing, accepting the spoiler, remembered per game and thing, undone
     by "Hide revealed again" in Settings; the chat may then name it. A pack says when a thing is

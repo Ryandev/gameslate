@@ -43,7 +43,8 @@ export function goalPinMarked(pin: { goal?: GoalRef }, next?: NextGoal | null): 
     return next.locationId === goal.locationId && next.pinId === goal.pinId;
 }
 
-/** The goal pins a walkthrough names, per place: what a pin's `goal` must be one of. */
+/** The goal pins a walkthrough names, per place: what a pin's `goal` must be one of. A built map's
+ * pins take the same shape for `rowPinProblems` (MISSIONS-57). */
 export interface KnownGoalPins {
     locationId: string;
     pinIds: readonly string[];

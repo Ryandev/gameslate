@@ -119,6 +119,8 @@ export interface MapPanelProps {
     catalogue?: Catalogue;
     /** the pin Missions' NEXT names on the place shown (`nextPinId`, MAP-388); none: nothing to mark */
     nextPinId?: string | null;
+    /** that step's title, which a route to the pin says while the level holds the pin back (SPOILERS-66) */
+    nextStepTitle?: string | null;
     manualDoneForGame: Set<string>;
     /** the game pack's pin rules (status + presence); empty for games without a pack */
     pinRules: readonly PinRule[];

@@ -7,7 +7,7 @@ import {
     type PermissionContext,
     type PluginManifest,
 } from '@gameslate/sdk';
-import { PLATFORMS, type GamePlugin, type Platform } from '@gameslate/sources';
+import { PLATFORMS, currentOs, type GamePlugin, type Platform } from '@gameslate/sources';
 
 /*
  * What the player agreed a plugin may read, as its manifest lists it, beside the memory source
@@ -62,11 +62,25 @@ export function headerOnlyWarning(titles: readonly string[]): string | null {
     return `Reads ${titles.join(', ')} by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract ${HEADER_ONLY_REFUSED_FROM}.`;
 }
 
+/** Whether this PC is Windows, as the OS the daemon runs says. An OS not picked (a test's host
+ * that is neither) is not Windows. */
+export function pcIsWindows(): boolean {
+    try {
+        return currentOs().network.findsRunningGames;
+    } catch {
+        /* Recovered: no supported OS is picked here, so the PC is not a Windows one */
+        return false;
+    }
+}
+
 /** For the permissions a player confirms: a contract-4 build with a console's id form is read by
- * its header only, and its permission says so (SETTINGS-50). */
-export const PERMISSION_CONTEXT: PermissionContext = {
+ * its header only (SETTINGS-50), and how a game is read depends on the PC's system (SETTINGS-173). */
+export const permissionContextFor = (windows: () => boolean): PermissionContext => ({
     readByHeader: id => PLATFORMS.some(p => p.ownsBuildId(id)),
-};
+    windows,
+});
+
+export const PERMISSION_CONTEXT: PermissionContext = permissionContextFor(pcIsWindows);
 
 /** Why a plugin's card says it needs an update (SETTINGS-50). */
 export function updateNotices(manifest: PluginManifest): string[] {

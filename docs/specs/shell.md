@@ -234,9 +234,23 @@
   Settings shows it again while the maps are still older and it was not dismissed; opening
   Settings is not a dismissal (SHELL-55 holds), and on every other page it shows as SHELL-53
   says. _(the maintainer, 2026-12-25)_
+- **SHELL-58** On a PC that says it is Windows and whose core list holds a Windows game
+  (`/api/network`: `pcOs` and `windowsGames`, read by one hook), the no-game line says "No game
+  streaming. Start a game GameSlate supports. The first time, it asks to read it." and the first step
+  "On your PC, start a game GameSlate supports. The first time, it asks to read it." (", such as
+  <last played>" after "supports"). A Windows PC whose list is empty, any other system, a PC that
+  has not answered: both keep the words of SHELL-25 and SHELL-57, since "start a game and it asks"
+  is true only for a listed game, and an unknown PC is never taken for Windows. _(#741 item 1; the
+  lead's review)_
+- **SHELL-59** The page asks the PC what it is each time the link goes live, not once, so a page that
+  opened before the PC came up is not left on the old words. _(the lead's review of #741)_
+- **SHELL-60** While a game is running that the first-time question or its waiting line is about
+  (SETTINGS-175), the no-game line and the steps are not drawn: they would say there is no game.
+  _(the lead's review of #741)_
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
   page's body under the banner's message is not empty: "Nothing to show yet" and three short
   steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is
   one, drawn as text), "Keep this page open: it switches to the game by itself.", and "The Map
   then shows where you are, with the other pages beside it." No link, button or step beyond
-  these; a live game and Settings have none of it. _(#707)_
+  these, except the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart
+  and allow once; a live game and Settings have none of it. _(#707)_

@@ -34,7 +34,6 @@ interface MissionsPanelProps extends PanelChromeProps {
     gameState: GameState | null;
     manifest: GameManifest | null;
     locationTitle: string;
-    contextLabel: string;
     options: MissionsOptions;
     onChangeOptions: (next: MissionsOptions) => void;
     subTab: MissionsSubTab;
@@ -342,6 +341,7 @@ export function MainQuests(props: TabProps) {
                     ctx={ctx}
                     hideDone={props.options.hideFinishedChapters}
                     onAsk={ask}
+                    guide={props.guide}
                 />
             )}
             <TabTimelines {...props} tab="main" />
@@ -363,6 +363,7 @@ function SideQuests(props: TabProps) {
                     ctx={ctx}
                     hideDone={options.hideCompletedSideQuests}
                     onAsk={ask}
+                    guide={props.guide}
                 />
             )}
             {options.showPersonalNotes && props.customPins.length > 0 && (
@@ -393,12 +394,6 @@ export function MissionsPanel(props: MissionsPanelProps) {
                 {props.titleStrip}
                 {/* the options open in the column under the title, never pinned (SHELL-14) */}
                 {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
-                {/* the page's own heading, not a section: it sits on the page, not a card */}
-                <div className="sec-kicker page-kicker">
-                    <span>{props.locationTitle}</span>
-                    <span>{props.contextLabel}</span>
-                </div>
-
                 <SubTabs subTab={shown} onChange={props.onChangeSubTab} sideEmpty={sideEmpty} />
 
                 {shown === 'main' && <MainQuests {...props} ctx={ctx} onAsk={ask} />}

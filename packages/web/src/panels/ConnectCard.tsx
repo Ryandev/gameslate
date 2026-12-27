@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+    createContext,
+    type ComponentProps,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import { z } from 'zod';
 import type { PairingView } from '@gameslate/sdk';
 import { AddressFallback, QrCode, SecurityNote } from './ShareSheet.js';
@@ -308,7 +316,7 @@ function stillTold(told: string | null | undefined, on: boolean, pressed: boolea
 /** What the PC's page offers a player: the button with what it does said first, or, once pressed
  * (or while the network is on already), the code. Once a device has been paired, the empty page
  * offers a small button that opens it (`full` is the tray's ask and the pop-up: always whole). */
-export function ConnectCard(props: {
+function PcCard(props: {
     pairing: PairingView | undefined;
     /** the screens that are not on the PC (`null` until the PC says) */
     away: number | null;
@@ -347,6 +355,7 @@ export function ConnectCard(props: {
             <button
                 type="button"
                 className="tool-btn connect-small"
+                data-connect-card=""
                 onClick={() => setOpened(true)}
             >
                 {CONNECT_LABEL}
@@ -356,7 +365,7 @@ export function ConnectCard(props: {
     const lines = [...stillTold(props.told, view?.lan === true, pressed), ...problemsOf(network)];
     if (view === undefined)
         return refused === null ? null : (
-            <section className="connect-card" aria-label={CONNECT_LABEL}>
+            <section className="connect-card" data-connect-card="" aria-label={CONNECT_LABEL}>
                 <h2>{CONNECT_LABEL}</h2>
                 <Problems lines={lines} />
                 <button type="button" className="tool-btn" onClick={refresh}>
@@ -365,7 +374,7 @@ export function ConnectCard(props: {
             </section>
         );
     return (
-        <section className="connect-card" aria-label={CONNECT_LABEL}>
+        <section className="connect-card" data-connect-card="" aria-label={CONNECT_LABEL}>
             <h2>{CONNECT_LABEL}</h2>
             {view.lan ? (
                 <Code
@@ -389,4 +398,10 @@ export function ConnectCard(props: {
             <Problems lines={lines} />
         </section>
     );
+}
+
+/** Where the PC's own page offers a phone or tablet its link (FIRSTRUN-01 to 09); nothing on any
+ * other device, which reads nothing of the network for it. */
+export function ConnectCard(props: ComponentProps<typeof PcCard>) {
+    return standingOf(props.pairing) === 'pc' ? <PcCard {...props} /> : null;
 }

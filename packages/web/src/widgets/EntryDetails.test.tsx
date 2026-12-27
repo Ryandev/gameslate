@@ -113,6 +113,7 @@ function missionRow(mission: Omit<CatalogueMission, 'group' | 'done'>) {
             ctx={createEvaluationContext(catalogue, s)}
             hideDone={false}
             onAsk={noop}
+            guide={stubGuide()}
         />,
     );
     const row = r.container.querySelector('.goal-item');

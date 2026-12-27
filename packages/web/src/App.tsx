@@ -38,6 +38,7 @@ import { CardAskProvider } from './panels/ConnectCard.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
+import { consentHoldsGame } from './banners/ConsentBanners.js';
 import { NoGameSteps } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
@@ -96,7 +97,6 @@ function MissionsSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) 
             gameState={gameState}
             manifest={manifest}
             locationTitle={loc.locationTitle}
-            contextLabel={loc.contextLabel}
             options={prefs.missionsOptions}
             onChangeOptions={prefs.setMissionsOptions}
             subTab={shell.missionsSubTab}
@@ -243,6 +243,8 @@ function PageBody(props: {
                             pairing={pairing.view}
                             away={m.live.screensAway}
                             recheck={pairing.recheck}
+                            live={m.live.connStatus === 'live'}
+                            asked={consentHoldsGame(m.live.consent)}
                         />
                     )
                 ) : page === 'settings' ? (

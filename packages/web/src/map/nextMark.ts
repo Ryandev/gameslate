@@ -16,6 +16,7 @@ import {
 import type { AppModel } from '../hooks/useAppModel.js';
 import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { guideView } from '../widgets/WalkthroughPassedOver.js';
+import type { NextNaming } from './route-words.js';
 
 /*
  * Which pin of the Map is the goal Missions' NEXT card names (MAP-388 to MAP-393). It says no more
@@ -41,9 +42,17 @@ export function nextPinOfModel(
     m: Pick<AppModel, 'pack' | 'gameState' | 'spoilers'>,
     viewed: { locationId?: string } | null,
 ): string | null {
+    return nextNamingOfModel(m, viewed)?.pinId ?? null;
+}
+
+/** `nextNaming` for the app's own pack, state and level, as `nextPinOfModel` asks it. */
+export function nextNamingOfModel(
+    m: Pick<AppModel, 'pack' | 'gameState' | 'spoilers'>,
+    viewed: { locationId?: string } | null,
+): NextNaming | null {
     const shownLocationId = viewed?.locationId ?? m.gameState?.locationId ?? '';
     const { pack, gameState } = m;
-    return nextPinId({
+    return nextNaming({
         walkthrough: pack?.catalogue.walkthrough,
         shuffling: pack && gameState ? variantShuffling(gameState, pack.catalogue) : 'plain',
         state: gameState,
@@ -58,11 +67,47 @@ export function nextPinOfModel(
  * is in another place. Whether the pin is on the map, and whether its name shows, is the Map's.
  */
 export function nextPinId(ask: NextPinAsk): string | null {
+    return nextNaming(ask)?.pinId ?? null;
+}
+
+/**
+ * The pin NEXT marks with the step's title, which Next's card shows at every level that names the
+ * step (SPOILERS-66); null where `nextPinId` is.
+ */
+export function nextNaming(ask: NextPinAsk): NextNaming | null {
     const named = nextGoalStep(ask);
     if (!named) return null;
     const placeId = named.step.locationId ?? named.chapter.locationId;
     if (placeId !== undefined && placeId !== ask.shownLocationId) return null;
-    return named.step.pinId ?? null;
+    return named.step.pinId === undefined
+        ? null
+        : { pinId: named.step.pinId, title: named.step.title };
+}
+
+/**
+ * `nextNaming` without the test of the place shown: Next's pin and step title wherever the step
+ * is, for a route's words (SPOILERS-74). Null where `nextNaming` is, but for the place.
+ */
+export function nextNamingAnywhere(ask: NextPinAsk): NextNaming | null {
+    const named = nextGoalStep(ask);
+    return named?.step.pinId === undefined
+        ? null
+        : { pinId: named.step.pinId, title: named.step.title };
+}
+
+/** `nextNamingAnywhere` for the app's own pack, state and level. */
+export function nextNamingAnywhereOfModel(
+    m: Pick<AppModel, 'pack' | 'gameState' | 'spoilers'>,
+): NextNaming | null {
+    const { pack, gameState } = m;
+    return nextNamingAnywhere({
+        walkthrough: pack?.catalogue.walkthrough,
+        shuffling: pack && gameState ? variantShuffling(gameState, pack.catalogue) : 'plain',
+        state: gameState,
+        ctx: pack && gameState ? createEvaluationContext(pack.catalogue, gameState) : null,
+        scope: m.spoilers.scope,
+        shownLocationId: '',
+    });
 }
 
 /**

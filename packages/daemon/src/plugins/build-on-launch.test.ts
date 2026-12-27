@@ -9,6 +9,7 @@ import { guardNotNull } from '@gameslate/sdk';
 import type { AssetJob, JobResult } from '../assets/job.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
+import { folderAlias, RunningFolders } from '../game-folders/running-folders.js';
 import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { buildOnLaunch } from './launch-build.js';
@@ -64,6 +65,8 @@ function rig(
         refreshed?: () => void;
         /* where the player is now, for a game being read */
         live?: string;
+        /* a folder outside the manifest's that the player agreed to for the game */
+        agreedFolder?: string;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -82,6 +85,18 @@ function rig(
         world.plugins[0]?.manifest.games.push({ ...game, id: 'h' });
         world.assets.set('h', world.assets.get('g') as never);
     }
+    if (opts.agreedFolder !== undefined) {
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(configDir, 'game-folders.json'),
+            JSON.stringify({ agreed: { 'demo/g': [opts.agreedFolder] }, declined: {} }),
+        );
+    }
+    const running = new RunningFolders(
+        configDir,
+        () => {},
+        () => ({ exePath: () => '/nowhere/none', environment: () => '' }),
+    );
     let refreshes = 0;
     const control = new PluginControl({
         loaded: world,
@@ -115,7 +130,7 @@ function rig(
         onLiveSources: () => {},
         onAssetsUpdated: () => {},
         log: line => lines.push(line),
-        gameFolders: () => gameFolderRoots(home, () => {}),
+        gameFolders: () => gameFolderRoots(home, () => {}, undefined, running),
         refreshFolders: () => {
             refreshes++;
             opts.refreshed?.();
@@ -216,6 +231,50 @@ describe('building a game by itself when it launches', () => {
         await buildOnLaunch(all.control, 'g');
         expect(all.control.currentJob()).toBeNull();
         expect(all.lines.join('\n')).toMatch(/no folder to build from/);
+    });
+
+    describe('GAMEDIR-08: a folder the player agreed to', () => {
+        let dir = '';
+        beforeEach(() => {
+            dir = path.join(fs.realpathSync(home), 'Apps', 'game');
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'g.bin'), 'x');
+            /* only the agreed folder has the game */
+            fs.rmSync(path.join(home, 'Games', 'g', 'g.bin'));
+        });
+        const inputs = (partial = false) => [
+            {
+                label: 'Copy',
+                folders: ['~/Games/g'],
+                files: ['*.bin'],
+                ...(partial && { partial }),
+            },
+        ];
+
+        it('is built from when the game starts', async () => {
+            const { control, starts, lines } = rig({ agreedFolder: dir, inputs: inputs() });
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(lines).toEqual([]);
+            expect(starts).toEqual([dir]);
+            expect(control.currentJob()?.folder).toBe(folderAlias(dir));
+        });
+
+        it('is not built from while it is blocked, once its files are gone, or when it is for some of the maps', async () => {
+            const blocked = rig({ agreedFolder: dir, inputs: inputs() });
+            blocked.control.setFolderBlocked(folderAlias(dir), true);
+            await buildOnLaunch(blocked.control, 'g');
+            const partial = rig({ agreedFolder: dir, inputs: inputs(true) });
+            await buildOnLaunch(partial.control, 'g');
+            fs.rmSync(path.join(dir, 'g.bin'));
+            const gone = rig({ agreedFolder: dir, inputs: inputs() });
+            await buildOnLaunch(gone.control, 'g');
+            await settle();
+            for (const r of [blocked, partial, gone]) {
+                expect(r.starts).toEqual([]);
+                expect(r.lines.join('\n')).toMatch(/no folder to build from/);
+            }
+        });
     });
 
     it('MAP-81: a build that failed is not started again when the game is seen again', async () => {

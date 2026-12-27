@@ -1,4 +1,5 @@
 import type { PairingView } from '@gameslate/sdk';
+import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
 import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
 
 /**
@@ -8,21 +9,30 @@ import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
  */
 export function NoGameSteps(props: {
     lastPlayed: string | null;
-    pairing: PairingView | undefined;
+    /** who this page is to the PC: the Connect card is its own (FIRSTRUN-01); none until it says */
+    pairing?: PairingView | undefined;
     /** the screens that are not on the PC (`null` until the PC says) */
-    away: number | null;
+    away?: number | null;
     recheck?: () => void;
+    /** the link to the PC is live: when it goes live the PC is asked what it is (SHELL-58) */
+    live?: boolean;
+    /** a game is running and waits for an answer: its own line says so, not these steps (SHELL-60) */
+    asked?: boolean;
 }) {
-    const { lastPlayed } = props;
+    const { lastPlayed, live = true, asked = false } = props;
     /* the tray's ask (FIRSTRUN-04): the whole card, and why a turn-on was refused */
     const ask = useCardAsk();
+    const found = startsByItself(usePcOs(live));
+    const such = lastPlayed ? `, such as ${lastPlayed}` : '';
+    if (asked) return <main className="fm-main no-game-steps" />;
     return (
         <main className="fm-main no-game-steps">
             <h2 className="no-game-steps-title">Nothing to show yet</h2>
             <ol className="no-game-steps-list">
                 <li>
-                    On your PC, start a game through GameSlate
-                    {lastPlayed ? `, such as ${lastPlayed}` : ''}.
+                    {found
+                        ? `On your PC, start a game GameSlate supports${such}. The first time, it asks to read it.`
+                        : `On your PC, start a game through GameSlate${such}.`}
                 </li>
                 <li>Keep this page open: it switches to the game by itself.</li>
                 <li>The Map then shows where you are, with the other pages beside it.</li>
@@ -30,7 +40,7 @@ export function NoGameSteps(props: {
             {/* FIRSTRUN-01: where a first-time player sees it, before any game */}
             <ConnectCard
                 pairing={props.pairing}
-                away={props.away}
+                away={props.away ?? null}
                 full={ask.asked}
                 told={ask.problem}
                 {...(props.recheck ? { recheck: props.recheck } : {})}

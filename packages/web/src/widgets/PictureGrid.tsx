@@ -1,4 +1,4 @@
-import { Fragment, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useGridColumns } from '../hooks/useGridColumns.js';
 import type { ActorMark } from './ActorFactsCard.js';
 import { arrowTarget, detailsAfter, tipPercent } from './actorGridLayout.js';
@@ -29,7 +29,35 @@ export interface PictureTile {
      * gets an opaque one by place instead, never the name (QUEST-89).
      */
     dom: string;
+    /** drawn in place of the picture and its frame (a step's own picture, MISSIONS-45) */
+    art?: ReactNode;
+    /** drawn on the tile's top right corner (a step's tick, MISSIONS-45) */
+    badge?: ReactNode;
+    /** more classes on the tile (the next step's outline) */
+    className?: string;
+    /** a tap goes here in place of opening details: what they would say is already on the page
+     * (the walkthrough's next step, MISSIONS-53) */
+    goTo?: () => void;
 }
+
+/* a letter's width in ems in the app's body font, by kind and a little over */
+const NARROW_LETTER_EM = 0.38;
+const WIDE_LETTER_EM = 0.9;
+const LETTER_EM = 0.64;
+
+const letterEm = (letter: string): number => {
+    if (/[fijlrtI1'’]/.test(letter)) return NARROW_LETTER_EM;
+    return /[mwMWOQ]/.test(letter) ? WIDE_LETTER_EM : LETTER_EM;
+};
+
+/** About how wide the name's widest word is, in ems. */
+export const widestWordEm = (name: string): number =>
+    Math.max(...name.split(/[\s-]+/).map(word => [...word].reduce((em, l) => em + letterEm(l), 0)));
+
+/** For the stylesheet: the manual's phone tiles draw a name small enough for its widest word (REFMAN-43). */
+const nameStyle = (name: string): CSSProperties & Record<'--word-em', string> => ({
+    '--word-em': widestWordEm(name).toFixed(2),
+});
 
 function Tile({
     tile: t,
@@ -47,17 +75,19 @@ function Tile({
     return (
         <div
             data-tile={t.dom}
-            className={`guide-entry actor-entry actor-tile is-${t.mark} ${isOpen ? 'is-open' : ''}`}
+            className={`guide-entry actor-entry actor-tile is-${t.mark} ${isOpen ? 'is-open' : ''} ${t.className ?? ''}`}
         >
             <button
                 type="button"
                 className="actor-tile-btn"
-                aria-expanded={isOpen}
+                aria-expanded={t.goTo ? undefined : isOpen}
                 aria-controls={isOpen ? `actor-details-${t.dom}` : undefined}
                 onClick={e => onTap(t, e.currentTarget)}
             >
                 {t.number !== undefined && <span className="tile-number">{t.number}</span>}
-                {t.unseen ? (
+                {t.art !== undefined ? (
+                    t.art
+                ) : t.unseen ? (
                     <span className="actor-tile-blank is-unseen">
                         <UnseenMark />
                     </span>
@@ -72,9 +102,10 @@ function Tile({
                 ) : (
                     <span className="actor-tile-blank" aria-hidden="true" />
                 )}
+                {t.badge && <span className="actor-tile-badge">{t.badge}</span>}
                 {!t.unseen && (
                     <span className="actor-tile-label">
-                        <span className="actor-tile-name" title={t.name}>
+                        <span className="actor-tile-name" title={t.name} style={nameStyle(t.name)}>
                             {t.name}
                         </span>
                         {showMark && <StatusMark status={t.mark} kind={markKind} />}
@@ -92,6 +123,7 @@ export function PictureGrid<T extends PictureTile>({
     showMark,
     markKind = 'actor',
     details,
+    className = '',
 }: {
     tiles: readonly T[];
     openKey: string | null;
@@ -101,6 +133,8 @@ export function PictureGrid<T extends PictureTile>({
     markKind?: 'actor' | 'item';
     /** what opens under the tapped picture's row, `tip` percent across to point at it */
     details: (tile: T, tip: number) => ReactNode;
+    /** more classes on the grid (the walkthrough's four across) */
+    className?: string;
 }) {
     const grid = useRef<HTMLDivElement>(null);
     const columns = useGridColumns(grid);
@@ -113,6 +147,10 @@ export function PictureGrid<T extends PictureTile>({
         ...(grid.current?.querySelectorAll<HTMLElement>('.actor-tile-btn') ?? []),
     ];
     const tap = (tile: PictureTile, el: HTMLElement) => {
+        if (tile.goTo) {
+            tile.goTo();
+            return;
+        }
         remember(tile.dom, el);
         onOpen(openKey === tile.key ? null : tile.key);
     };
@@ -133,7 +171,7 @@ export function PictureGrid<T extends PictureTile>({
     };
 
     return (
-        <div ref={grid} className="actor-grid" onKeyDown={onKeyDown}>
+        <div ref={grid} className={`actor-grid ${className}`} onKeyDown={onKeyDown}>
             {tiles.map((t, i) => (
                 <Fragment key={t.dom}>
                     <Tile

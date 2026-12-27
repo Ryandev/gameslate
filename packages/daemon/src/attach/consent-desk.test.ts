@@ -267,6 +267,63 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(rig([A()]).desk.attached(attach())).toEqual({ kind: 'ask' });
     });
 
+    it('SETTINGS-175: after Not now the state says the game is waiting, for any screen, until it is answered another way or the game stops', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+        r.desk.answer(idOf(r), 'not-now');
+        const waiting = [
+            { game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin A' } },
+        ];
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual(waiting);
+        expect(r.desk.stateFor({ canChange: false }).waiting).toEqual(waiting);
+        r.desk.gameStopped('g');
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+    });
+
+    it.each([
+        ['never', (r: Rig) => r.desk.answer(idOf(r), 'never')],
+        ['blocked', () => void new ReadingBlocks(dir, () => {}).setGame('g', true, true)],
+        [
+            'blocked-though-allowed',
+            (r: Rig) => {
+                r.desk.answer(idOf(r), 'allow');
+                new ReadingBlocks(dir, () => {}).setGame('g', true, true);
+            },
+        ],
+    ])(
+        'SETTINGS-175: a game refused as %s is not "waiting" for an answer it can no longer be asked',
+        (reason, refuse) => {
+            const r = rig([A()]);
+            r.desk.attached(attach());
+            refuse(r);
+            r.desk.refresh();
+            expect(r.desk.attached(attach())).toMatchObject({ kind: 'refused', reason });
+            expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+        },
+    );
+
+    it('SETTINGS-175: a program no listed build matches is refused as not listed, and not waiting', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach({ buildId: 'zzzz' }));
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.attached(attach({ buildId: 'zzzz' }))).toMatchObject({
+            reason: 'not-listed',
+        });
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+    });
+
+    it('SETTINGS-175: an open screen is sent the waiting line after Not now, and told when it goes', () => {
+        const r = rig([A()]);
+        const s = screen(true);
+        r.desk.open(s);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'not-now');
+        expect(s.got.at(-1)?.waiting).toHaveLength(1);
+        r.desk.gameStopped('g');
+        expect(s.got.at(-1)?.waiting).toEqual([]);
+    });
+
     it('SETTINGS-118: with the file damaged an earlier Allow is not honoured, and an answer holds for the session', () => {
         const r = rig([A()]);
         r.desk.attached(attach());

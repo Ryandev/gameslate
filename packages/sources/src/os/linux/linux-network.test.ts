@@ -16,6 +16,10 @@ describe('Linux behind Os.network', () => {
         expect(linuxNetwork.pcOs).toBe('other');
     });
 
+    it('OSNET-06: a game is launched through GameSlate here, never found running', () => {
+        expect(linuxNetwork.findsRunningGames).toBe(false);
+    });
+
     it('OSNET-03: reads /proc/net/udp: every interface, loopback only, or not bound', () => {
         const table = (local: string) =>
             `  sl  local_address rem_address   st\n   1: ${local} 00000000:0000 07\n`;

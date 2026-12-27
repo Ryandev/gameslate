@@ -559,6 +559,24 @@ describe('the tray’s refusal goes stale (FIRSTRUN-04)', () => {
     });
 });
 
+describe('the card is a named extra of the no-game page (SHELL-57)', () => {
+    it('SHELL-57: the card, whole or as the small button, is one element marked data-connect-card, which tools/ui-check-no-game.mjs counts apart', async () => {
+        stubPc({ network: OFF, calls: [] });
+        const whole = render(<ConnectCard pairing={PC} away={0} />);
+        await settle();
+        expect(whole.container.querySelectorAll('[data-connect-card]')).toHaveLength(1);
+        expect(whole.container.firstElementChild?.hasAttribute('data-connect-card')).toBe(true);
+        whole.unmount();
+        const paired: PairingView = {
+            ...PC,
+            devices: [{ id: 'd', main: true, name: 'Phone', lastSeen: 1, connected: false }],
+        };
+        const small = render(<ConnectCard pairing={paired} away={0} />);
+        await settle();
+        expect(small.container.firstElementChild?.hasAttribute('data-connect-card')).toBe(true);
+    });
+});
+
 describe('the ask is spent (FIRSTRUN-04)', () => {
     const shellOf2 = (stream: 'streaming' | 'not-streaming') => (
         <ShellWithAsk

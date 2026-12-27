@@ -10,6 +10,9 @@ const SwitchShape = {
     fixed: z.boolean(),
     /** the PC's system, for the one note that differs: Windows' firewall asks about Node */
     pcOs: z.enum(['windows', 'other']),
+    /** whether the core lists any Windows game it can read (WINGAME-12): the no-game page says
+     * "start a game" for Windows only when one can be found running (SHELL-58); absent, none */
+    windowsGames: z.boolean().optional(),
     /** whether the asking connection is the PC's own (its socket's address is loopback):
      * only there can the switch be turned on, and only there does Share need the PC's
      * network link in place of the page's own address */

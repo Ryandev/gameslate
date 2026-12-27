@@ -1,4 +1,7 @@
 import { FactLines } from './FactLines.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { TimePic } from './StepPic.js';
+import { RowPinAction } from './RowPinAction.js';
 import { AskGuideButton } from './AskGuideButton.js';
 import { MissionSteps, missionProgress } from './MissionSteps.js';
 import { DoneMark, UnknownMark } from './GuideBits.js';
@@ -33,6 +36,7 @@ export interface MissionListProps {
     ctx: EvaluationContext;
     hideDone: boolean;
     onAsk: AskGuide;
+    guide: GuideContext;
     /** what a section's missions share, said once under its title (MISSIONS-20) */
     sections?: readonly MissionSection[];
 }
@@ -65,11 +69,13 @@ function MissionRow({
     state,
     ctx,
     onAsk,
+    guide,
 }: {
     mission: CatalogueMission;
     state: GameState;
     ctx: EvaluationContext;
     onAsk: AskGuide;
+    guide: GuideContext;
 }) {
     const status = getMissionStatus(mission, state, ctx);
     /* MISSIONS-40: listed steps are counted where the mission has no counter of its own */
@@ -103,6 +109,9 @@ function MissionRow({
             )}
             {mission.steps && stepStates && status !== 'done' && (
                 <MissionSteps steps={mission.steps} done={stepStates} />
+            )}
+            {status === 'active' && (
+                <RowPinAction guide={guide} pins={mission.pins} state={state} ctx={ctx} />
             )}
         </div>
     );
@@ -229,6 +238,7 @@ export function MissionList(props: MissionListProps) {
                                             state={state}
                                             ctx={ctx}
                                             onAsk={onAsk}
+                                            guide={props.guide}
                                         />
                                     ),
                                 )}
@@ -263,16 +273,19 @@ const TIMELINE_PILL_TEXT: Partial<Record<TimelineEntry['status'], string>> = {
     partial: 'More to get',
 };
 
-/*
- * MISSIONS-22: an entry with facts gives them, then its detail, across the row's whole width under
- * the title and status (MISSIONS-18): beside them the lines wrapped a word at a time on a phone.
- * An entry without facts (an older plugin's) keeps its detail under its time, as before.
- */
-function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
+/* MISSIONS-56: nothing is left to go to once an entry is done, nor until next time once missed */
+const openPins = (e: TimelineEntry) =>
+    e.status === 'done' || e.status === 'missed' ? undefined : e.pins;
+
+/* MISSIONS-22: facts, then detail, across the row's width (MISSIONS-18); an entry without facts
+ * keeps its detail under its time. MISSIONS-51: only an entry with a time has a picture. */
+function TimelineEntryRow(props: { e: TimelineEntry } & Omit<TimelineProps, 'timeline'>) {
+    const { e, onAsk } = props;
     const hasFacts = Boolean(e.where ?? e.needsText ?? e.reward);
     const detail = e.detail && <span className="sq-fairy-reward">{e.detail}</span>;
     return (
         <div className={`goal-item ${e.status === 'done' ? 'is-done' : ''}`}>
+            {e.when && e.shows && <TimePic pictures={props.guide?.showPictures?.(e.shows) ?? []} />}
             <div className="goal-item-main">
                 <span>{e.title}</span>
                 <span className="sq-fairy-reward">{e.when}</span>
@@ -292,8 +305,24 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
                     {detail}
                 </div>
             )}
+            <RowPinAction
+                guide={props.guide}
+                pins={openPins(e)}
+                state={props.state}
+                ctx={props.ctx}
+            />
         </div>
     );
+}
+
+interface TimelineProps {
+    timeline: TimelineView;
+    onAsk: AskGuide;
+    guide?: GuideContext | undefined;
+    /** what an entry's `pins` are read by; without them it has no Show on map */
+    state?: GameState | null | undefined;
+    ctx?: EvaluationContext | null | undefined;
+    hideDone?: boolean;
 }
 
 /**
@@ -304,12 +333,11 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
 export function TimelineList({
     timeline,
     onAsk,
+    guide,
+    state,
+    ctx,
     hideDone = false,
-}: {
-    timeline: TimelineView;
-    onAsk: AskGuide;
-    hideDone?: boolean;
-}) {
+}: TimelineProps) {
     const entries = hideDone ? timeline.entries.filter(e => e.status !== 'done') : timeline.entries;
     if (hideDone && entries.length === 0) return null;
     return (
@@ -320,7 +348,7 @@ export function TimelineList({
             </div>
             <div className="goal-list timeline-list">
                 {entries.map(e => (
-                    <TimelineEntryRow key={e.id} e={e} onAsk={onAsk} />
+                    <TimelineEntryRow key={e.id} {...{ e, onAsk, guide, state, ctx }} />
                 ))}
             </div>
         </div>
@@ -330,20 +358,32 @@ export function TimelineList({
 /* a timeline names its tab; without one it is a side quest's (MISSIONS-33) */
 export const isSideTimeline = (t: TimelineView) => (t.group ?? 'side') === 'side';
 
-/** The timelines drawn in one tab, their done entries hidden by that tab's option (MISSIONS-33,
- * MISSIONS-34). */
+/** The timelines of one tab, done entries hidden by its option (MISSIONS-33, MISSIONS-34). */
 export function TabTimelines(props: {
     timelines: readonly TimelineView[];
     tab: 'main' | 'side';
     options: MissionsOptions;
     onAsk: AskGuide;
+    guide?: GuideContext;
+    gameState?: GameState | null;
+    ctx?: EvaluationContext | null;
 }) {
     const { tab, options } = props;
     const hideDone =
         tab === 'side' ? options.hideCompletedSideQuests : options.hideFinishedChapters;
     return props.timelines
         .filter(t => isSideTimeline(t) === (tab === 'side'))
-        .map(t => <TimelineList key={t.id} timeline={t} onAsk={props.onAsk} hideDone={hideDone} />);
+        .map(t => (
+            <TimelineList
+                key={t.id}
+                timeline={t}
+                onAsk={props.onAsk}
+                guide={props.guide}
+                state={props.gameState}
+                ctx={props.ctx}
+                hideDone={hideDone}
+            />
+        ));
 }
 
 /**
