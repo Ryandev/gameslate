@@ -44,6 +44,7 @@ import { NoGameSteps } from './banners/NoGameSteps.js';
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { usePopUps } from './shellPopUps.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
+import { useCogNeeds } from './hooks/useCogNeeds.js';
 import { PageContexts } from './PageContexts.js';
 
 /** What the map needs to know about the player's extracted assets. */
@@ -340,8 +341,9 @@ function Shell({ m }: { m: AppModel }) {
     useApplyTheme(themeShown(m, live));
     useBarColour(themeShown(m, live));
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
-
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
+    const mayChange = mayChangeOf(pairing.view) === true;
+    const needsCount = useCogNeeds(m.live.connStatus === 'live', mayChange);
     const { currentPanel, page } = pageShown({
         enabled: nav.enabledPanels,
         active: nav.activePanel,
@@ -349,11 +351,10 @@ function Shell({ m }: { m: AppModel }) {
         guide: guides.open,
         live,
     });
-    const titleStrip = <TitleStrip m={m} page={page} live={live} />;
     const chrome: PanelChromeProps = {
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
-        titleStrip,
+        titleStrip: <TitleStrip m={m} page={page} live={live} />,
     };
     const select = (next: Page) => {
         if (next === 'settings') return openSettings();
@@ -361,11 +362,9 @@ function Shell({ m }: { m: AppModel }) {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
-    const mayChange = mayChangeOf(pairing.view) === true;
     const known = pairing.view !== undefined;
     const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange, known });
     const lastPlayed = lastPlayedOf(m, stream);
-    const place: Place = { title: loc.placeTitle };
 
     return (
         <div className="fm-shell is-tabbed-shell">
@@ -375,6 +374,7 @@ function Shell({ m }: { m: AppModel }) {
                 tabsDisabled={!live}
                 onSelect={select}
                 onOpenSettings={openSettings}
+                needsCount={needsCount}
                 logo={logoOf(m, live)}
                 tabIconSrc={tabIconOf(m, live)}
                 titles={tabTitlesOf(m, live)}
@@ -401,7 +401,7 @@ function Shell({ m }: { m: AppModel }) {
                 page={page}
                 currentPanel={currentPanel}
                 chrome={chrome}
-                place={place}
+                place={{ title: loc.placeTitle }}
                 guides={guides}
                 live={live}
             />

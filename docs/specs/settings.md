@@ -1139,9 +1139,10 @@ no sub-pages" (`docs/game-skins.md`).
   devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
-- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold.
-- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up: a number on the
-  cog, Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
+- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold: with a game
+  playing too, whatever the game's skin makes its own active buttons.
+- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
+  on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
 
 - **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
@@ -1446,13 +1447,13 @@ place, and every reader and builder is given that one answer.
   damaged across restarts. A key of the old `plugins.json` that is no plugin id (a hand-made one) is
   left out of the migration and of what an older GameSlate's change brings in, and the journal says
   once how many were left out, without their text.
-- **SETTINGS-302** Agreeing a plugin's files again goes through the same commit as every other
+- **SETTINGS-353** Agreeing a plugin's files again goes through the same commit as every other
   change: the games it covers are all written or none (a failure puts back what was written), the
   readers are told once, and the journal holds one line naming the games.
-- **SETTINGS-301** Only the daemon moves the old plugin-wide switches to each game and writes the
+- **SETTINGS-352** Only the daemon moves the old plugin-wide switches to each game and writes the
   store at start: the launch wrapper's control and a command's (`extract-assets`) read the store
   and write none of it, so two processes never write it at once.
-- **SETTINGS-300** A damaged record of agreed folders (`game-folders.json`) is a damaged file like
+- **SETTINGS-351** A damaged record of agreed folders (`game-folders.json`) is a damaged file like
   the others (SETTINGS-263): the page names it, every game reads Blocked, and no switch is shown
   as usable, since every change is refused while it lasts.
 - **SETTINGS-299** The journal holds one line per change that held (SETTINGS-280), whichever route
@@ -1509,3 +1510,33 @@ only after `permissions.json` exists, so the migration never reads its own mirro
 4. **When the old routes go.** Answered: one release after the page ships (SETTINGS-293).
 5. **A Never with some builds Allowed.** Answered: turning the main switch on forgets only the
    Nevers; the Allows stay (SETTINGS-294).
+
+## The number on the cog (#546, the home page's last piece)
+
+The list's header card, "Needs you", its dots, the grouped rows and their values are
+SETTINGS-167 to 170, built with the shell. The one thing the ticket asks of the home that was
+missing is the number on the cog.
+
+- **SETTINGS-200** The shell's cog carries a number: how many items "Needs you" lists now
+  (SETTINGS-168), on every page of the app and not only in Settings, from what the PC says about
+  its plugins. With nothing waiting there is no number and no badge, not a 0.
+- **SETTINGS-201** The number is a word, never a colour alone: the cog is named "Settings, <n>
+  waiting on you" to a screen reader, the badge is amber (`--waiting`, SETTINGS-168) with dark
+  lettering, and the cog stays 44 px high and wide (SETTINGS-166). The number hangs off the gear's top
+  corner, outside the cog's box, so the gear shows whole and its middle is never covered.
+- **SETTINGS-202** The number and the list are one count: dismissing an item on the list lowers
+  the cog's number at once, on the same screen.
+- **SETTINGS-203** A dismissed item stays out of the number after a reload, and comes back only
+  for something new (another version, another set), as in SETTINGS-168.
+- **SETTINGS-204** The number is shown only where the page may change things (PAIRING-16: the PC,
+  or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
+  visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
+  name, and the plugins are not read for it.
+- **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
+  "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
+  opened from the list (Settings, then the page's title); the home has none.
+- **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
+  game's name does: with a name long enough for two lines it keeps its width equal to its height.
+- **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
+  not change things (a visitor's phone that is not paired, or a page the PC has not answered
+  yet) the list shows no items, no amber dot on a row and no "Needs you" wording.

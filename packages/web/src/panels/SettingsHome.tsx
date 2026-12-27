@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useNeeds } from '../hooks/useNeeds.js';
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
-import { readDismissed, writeDismissed, type NeedItem } from '../settings/settings-needs.js';
+import type { NeedItem } from '../settings/settings-needs.js';
 import { SettingsIcon } from './SettingsIcons.js';
 
 /** A page's row in the home list: a word beside the title, with a mark when it is a state
@@ -18,18 +18,6 @@ export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[]; da
     { name: 'Help', ids: ['reading', 'about'] },
     { name: 'Danger zone', ids: ['uninstall'], danger: true },
 ];
-
-/** The "Needs you" items this device has not dismissed, and the way to dismiss one. */
-export function useNeeds(all: readonly NeedItem[]) {
-    const [gone, setGone] = useState(readDismissed);
-    const items = all.filter(n => !gone.has(n.key));
-    const dismiss = (key: string) => {
-        const next = new Set(gone).add(key);
-        writeDismissed(next);
-        setGone(next);
-    };
-    return { items, dismiss };
-}
 
 function HeaderCard(props: { playing: string | null; devices: number; onAdd: () => void }) {
     return (
