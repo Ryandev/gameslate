@@ -132,6 +132,24 @@ describe('MAP-548: a step marks its place through the shared projection', () => 
         expect(got?.at?.fv).toBeCloseTo(125 / 300, 9);
     });
 
+    it("MAP-549: a pin past the edge is kept just inside the floor's own viewBox", () => {
+        const far = oneLayerMap([pin('p', { world: [100, 0, 1] })]);
+        const got = pinPlaceOf(
+            {
+                ...deps,
+                mapOf: () => ({
+                    ...far,
+                    layers: [{ ...layer, landmarks: far.layers[0]?.landmarks ?? [] }],
+                }),
+            },
+            { pinId: 'p', locationId: 'here' },
+            () => false,
+        );
+        /* the camera puts it at u 10200, v 150 on a 400 x 300 floor: 1% in from the right edge */
+        expect(got?.at?.fu).toBeCloseTo(0.99, 9);
+        expect(got?.at?.fv).toBeCloseTo(0.5, 9);
+    });
+
     it('MAP-549: a pin behind the camera gets the picture with no spot', () => {
         const behind = oneLayerMap([pin('p', { world: [1, 1, -3] })]);
         const got = pinPlaceOf(

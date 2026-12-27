@@ -8,6 +8,7 @@ import {
 } from '@gameslate/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
+import { projectOnCameraFloor } from '../map/camera-view.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
 import type { PlacePicture, StepArt } from '../widgets/step-art.js';
@@ -51,8 +52,12 @@ function placeOf(
     if (!found) return { url, at: null };
     const [x, y, z] = found.lm.world;
     const [vbW, vbH] = layerViewBox(map, layer);
-    const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
-    /* MAP-549: a place behind the camera has no spot in the picture */
+    const world = { x, y, z, headingDeg: 0 };
+    /* MAP-549: a camera floor keeps a place past the edge inside its own picture, as the Map does,
+     * and a place behind the camera has no spot in it */
+    const p = layer.camera
+        ? projectOnCameraFloor(layer, { vbW, vbH }, world)
+        : worldToMapPoint(layer, world);
     if (p.behindCamera) return { url, at: null };
     return { url, at: { fu: p.u / vbW, fv: p.v / vbH } };
 }
