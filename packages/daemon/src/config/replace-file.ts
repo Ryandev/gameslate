@@ -13,6 +13,11 @@ const IN_USE_CODES: ReadonlySet<string> = new Set(['EPERM', 'EACCES', 'EBUSY']);
  * file needs: milliseconds (ASSETS-65). */
 export const REPLACE_WAITS_MS: readonly number[] = [5, 10, 20, 40, 80];
 
+/** The waits of the asset store, whose writes run in a map build's own worker: the server's
+ * thread carries on meanwhile, and a replace needed 148 ms there on a real Windows PC with the
+ * server busy, so these run to about 1.1 s (ASSETS-68). */
+export const WORKER_REPLACE_WAITS_MS: readonly number[] = [20, 40, 80, 160, 320, 480];
+
 /* said on a page and in a job's notes, so it names no folder and no file */
 const IN_USE_TEXT =
     'GameSlate could not save a file because Windows still had it open. Close other pages of GameSlate and try again.';
@@ -28,6 +33,8 @@ export class FileInUseError extends Error {
 export interface ReplaceIo {
     rename?: (from: string, to: string) => void;
     sleepMs?: (ms: number) => void;
+    /** the waits between tries; left out, the short ones that stop the daemon's thread */
+    waitsMs?: readonly number[];
     /** whether this is Windows, the one OS where such a refusal means "in use for the moment";
      * left out, the daemon's OS says (asked only when a refusal comes) */
     windows?: boolean;
@@ -52,6 +59,7 @@ function codeOf(error: unknown): string | undefined {
 export function replaceFile(from: string, to: string, io: ReplaceIo = {}): void {
     const rename = io.rename ?? fs.renameSync;
     const sleepMs = io.sleepMs ?? sleepRealMs;
+    const waitsMs = io.waitsMs ?? REPLACE_WAITS_MS;
     for (let attempt = 0; ; attempt += 1) {
         try {
             rename(from, to);
@@ -61,7 +69,7 @@ export function replaceFile(from: string, to: string, io: ReplaceIo = {}): void 
             if (code === undefined || !IN_USE_CODES.has(code)) throw error;
             /* elsewhere the same codes mean a real refusal (no right, a busy mount): as it was */
             if (!(io.windows ?? currentOs().desktop.waitsForFileInUse)) throw error;
-            const wait = REPLACE_WAITS_MS[attempt];
+            const wait = waitsMs[attempt];
             if (wait === undefined) {
                 /* Reported: the words go to the page or the job's notes; the cause stays in the log */
                 debug('still in use after %d tries: %s', attempt + 1, error);

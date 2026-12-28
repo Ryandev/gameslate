@@ -19,7 +19,11 @@ temporary file over it, once, with no retry.
 - **ASSETS-65** The waits stop the whole of GameSlate on the PC while they last (the callers cannot
   carry on meanwhile), so one replace waits at most a fifth of a second in all, and the wait really
   lasts the interval it is given. Making the callers wait without stopping GameSlate is a follow-up
-  (#918).
+  (#918). The asset store's own writes (a map's parts and its manifest) are the exception: they run
+  in a build's own worker, where the wait stops nothing, so they wait longer (ASSETS-68).
+- **ASSETS-68** The asset store's writes wait up to about 1.1 s in all (the lead measured 148 ms
+  for one replace on a real Windows PC with the server busy, which the short wait of a main-thread
+  caller would not have covered). The same words fail it after that. (#918)
 - **ASSETS-66** The wait is for Windows only. On any other system the same refusals mean a real
   one (no right to the folder, say): the replace fails at once, as it did, with its own error and
   not the words about Windows. (#918)

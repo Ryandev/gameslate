@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import { FsAssetStore } from '../assets/store.js';
 import { ASSETS_MANIFEST, MANIFEST } from '../assets/writer.js';
-import { FileInUseError, REPLACE_WAITS_MS, replaceFile } from './replace-file.js';
+import {
+    FileInUseError,
+    REPLACE_WAITS_MS,
+    replaceFile,
+    WORKER_REPLACE_WAITS_MS,
+} from './replace-file.js';
 
 /* the daemon asks the current OS: Linux here, where there is none (a Mac, which GameSlate doesn't
  * support) */
@@ -221,4 +226,18 @@ describe('the asset store replaces through it', () => {
             expect(fake.calls).toHaveLength(3);
         },
     );
+    it('ASSETS-68: the store waits as long as a build worker can, and the wait stops after that', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-store-'));
+        dirs.push(dir);
+        const waits: number[] = [];
+        const fake = busyFor(Number.POSITIVE_INFINITY);
+        const store = new FsAssetStore(dir, {
+            rename: fake.rename,
+            sleepMs: ms => void waits.push(ms),
+            windows: true,
+        });
+        expect(() => store.writeAtomic(MANIFEST, '{}\n')).toThrow(FileInUseError);
+        expect(waits).toEqual([...WORKER_REPLACE_WAITS_MS]);
+        expect(waits.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(1000);
+    });
 });
