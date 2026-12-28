@@ -1,6 +1,6 @@
 import type { PluginsResponse } from '@gameslate/sdk';
 import { nameOnScreen, resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices } from '../game-folders/agreed-folders.js';
+import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import type { BlocksNow } from './reading-blocks.js';
 import { shownProgramName, type ReadingRecord } from './reading-now.js';
@@ -57,6 +57,7 @@ export function blocksSummary(
     now: BlocksNow,
     loaded: LoadedPlugins,
     pc: PcGameFolders,
+    checks: FolderChecksAt = lookEveryTime(pc),
 ): PluginsResponse['blocks'] {
     if (now.kind === 'problem') return { problem: now.reason, games: [], folders: [] };
     const games = new Set(loaded.plugins.flatMap(p => p.manifest.games.map(g => g.id)));
@@ -65,10 +66,9 @@ export function blocksSummary(
         loaded.plugins.flatMap(p =>
             p.manifest.games.flatMap(g =>
                 loaded.assets.has(g.id)
-                    ? gameFolderChoices(g, pc, {
-                          pluginId: p.manifest.id,
-                          paired: false,
-                      }).sources.map(s => resolvedFolder(s.folder, pc))
+                    ? checks
+                          .of(g, { pluginId: p.manifest.id, paired: false })
+                          .choices.sources.map(s => resolvedFolder(s.folder, pc))
                     : [],
             ),
         ),
