@@ -81,6 +81,10 @@ const PairingFileSchema = z
 /** Who the main device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
 export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
 
+/** What moving the main device came to (PAIRING-79): `before` is who it was. */
+export type MakeMainOutcome =
+    { kind: 'made'; before: Main } | { kind: 'not-paired' } | { kind: 'already' };
+
 /** What a claim came to: the first one wins, the rest are told it's taken (PAIRING-59). */
 export type ClaimOutcome =
     { kind: 'claimed'; device: PairedDevice | null; secret: string | null } | { kind: 'taken' };
@@ -181,20 +185,40 @@ export class PairingStore {
         return { kind: 'claimed', device: this.listedNow(record), secret };
     }
 
+    /**
+     * The PC moves the main device to the paired device `id` (PAIRING-79), in one write that also
+     * cancels every pending code. The old main device stays paired without the main device's
+     * rights. With no main device yet, the chosen one takes the claim. A file that can't be
+     * written throws and changes nothing.
+     */
+    makeMain(id: string): MakeMainOutcome {
+        this.dropUnseen();
+        if (!this.devicesById.has(id)) return { kind: 'not-paired' };
+        if (this.isMain(id)) return { kind: 'already' };
+        const before = this.main();
+        this.commitClaim(null, { kind: 'device', id, claimedAt: this.opts.now() }, []);
+        return { kind: 'made', before };
+    }
+
     /** Whether `id` is the main device, which Remove refuses (PAIRING-60). */
     isMain(id: string): boolean {
         return this.primary?.kind === 'device' && this.primary.id === id;
     }
 
-    /* the claim is in the file before anyone is told: a failed write puts everything back */
-    private commitClaim(record: DeviceRecord | null, primary: PrimaryRecord): void {
-        const before = this.primary;
-        this.primary = primary;
+    /* the claim is in the file before anyone is told: a failed write puts everything back; `pending`
+     * is the codes left waiting after it (a move of the main device cancels them all) */
+    private commitClaim(
+        record: DeviceRecord | null,
+        primary: PrimaryRecord,
+        pending = this.pending,
+    ): void {
+        const [before, waiting] = [this.primary, this.pending];
+        [this.primary, this.pending] = [primary, pending];
         if (record !== null) this.keep(record);
         try {
             this.save();
         } catch (e) {
-            this.primary = before;
+            [this.primary, this.pending] = [before, waiting];
             if (record !== null) this.devicesById.delete(record.id);
             throw e;
         }
