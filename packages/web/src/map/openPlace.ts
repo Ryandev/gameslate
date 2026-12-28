@@ -1,5 +1,6 @@
 import type { AppModel } from '../hooks/useAppModel.js';
-import type { CameFrom } from './exitTap.js';
+import type { MapLandmark } from '@gameslate/sdk';
+import { floorOfWayBack, type CameFrom } from './exitTap.js';
 import type { MapPanelProps } from './map-types.js';
 import { openPlaceMap } from '../hooks/useViewedArea.js';
 
@@ -13,7 +14,7 @@ export function openPlaceOf(
     const memo = m.shell.followMemo;
     return {
         hasMap: (placeId: string) => m.manifest?.locations[placeId]?.map !== undefined,
-        open: (placeId: string, cameFrom?: CameFrom) => {
+        open: (placeId: string, cameFrom?: CameFrom, exit?: MapLandmark) => {
             if (placeId === here) {
                 memo.resume.current = true;
                 memo.layer.current = null;
@@ -33,7 +34,11 @@ export function openPlaceOf(
                             : undefined,
                 },
                 placeId,
-                cameFrom,
+                cameFrom && {
+                    cameFrom,
+                    layerId:
+                        exit && floorOfWayBack(m.manifest, { to: placeId, from: cameFrom, exit }),
+                },
             );
         },
     };
@@ -48,7 +53,8 @@ export function withOwnPlaceOpening(p: MapPanelProps, showOwn: () => void): MapP
         ...p,
         openPlace: {
             hasMap: openPlace.hasMap,
-            open: (id, from) => (id === p.locationId ? showOwn() : openPlace.open(id, from)),
+            open: (id, from, exit) =>
+                id === p.locationId ? showOwn() : openPlace.open(id, from, exit),
         },
     };
 }

@@ -239,8 +239,8 @@ interface MapPlaceholderProps {
     /** the location's display name or id, when a game is running */
     locationLabel: string | undefined;
     hasGame: boolean;
-    /** the game's phase, when a game is running: on its title screen or in its menus there is no
-     * place to map yet (MAP-35) */
+    /** the game's phase, when a game is running: on its title screen, in its menus, in a scene or loading
+     * there is no place to map yet (MAP-35, MAP-576) */
     phase: GamePhase | undefined;
     /** whether this game's map data has loaded yet */
     mapStatus: RegistryStatus;
@@ -291,6 +291,16 @@ function noMapText(p: MapPlaceholderProps): string {
     }
 }
 
+const SCENE_OR_LOADING =
+    "The game is loading or playing a scene: the map shows once you're playing.";
+/* the phases with no place to map yet: a scene may play in one of its own, a load on either side (MAP-576) */
+const NOT_PLAYING_TEXT: Partial<Record<GamePhase, string>> = {
+    title: "On the game's title screen: the map shows once you're playing.",
+    menu: "In the game's menus: the map shows once you're playing.",
+    cutscene: SCENE_OR_LOADING,
+    loading: SCENE_OR_LOADING,
+};
+
 function placeholderText(p: MapPlaceholderProps): string {
     if (!p.hasGame) return 'Waiting for an active game session on your PC…';
     if (p.mapStatus === 'loading') return 'Loading map…';
@@ -309,10 +319,7 @@ function placeholderText(p: MapPlaceholderProps): string {
         return `The map could not be built: ${why}`;
     }
     if (p.nudgeCard) return p.nudgeCard.text;
-    if (p.phase === 'title')
-        return "On the game's title screen: the map shows once you're playing.";
-    if (p.phase === 'menu') return "In the game's menus: the map shows once you're playing.";
-    return noMapText(p);
+    return (p.phase && NOT_PLAYING_TEXT[p.phase]) ?? noMapText(p);
 }
 
 /* the building sentence goes only with the game's own state: the registry's loading or failure,

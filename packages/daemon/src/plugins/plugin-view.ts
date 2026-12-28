@@ -10,7 +10,8 @@ import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-program
 import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
 import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
-import { agreedLines, gameFolderChoices } from '../game-folders/agreed-folders.js';
+import { agreedLines } from '../game-folders/agreed-folders.js';
+import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import { gameBuildOf } from './game-build.js';
 import type { PluginControl } from './control.js';
 import type { FileGrants } from './file-grants.js';
@@ -31,6 +32,8 @@ export interface PluginViewContext {
     mapsBuilt: (gameId: string) => MapsBuilt;
     /** asked for the PC's answer to the first-run build question (FIRSTRUN-10 to 15) */
     control: PluginControl;
+    /** the folder checks of this request, kept a short while (SETTINGS-642); absent: looked at now */
+    checks?: FolderChecksAt;
 }
 
 type ManifestGame = LoadedPlugins['plugins'][number]['manifest']['games'][number];
@@ -85,6 +88,7 @@ export function pluginViewOf(
     paired: boolean,
 ): PluginView {
     const { loaded, blocks } = ctx;
+    const checks = ctx.checks ?? lookEveryTime(pc);
     const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
     const folderBlocked = (f: string) =>
         blocks.kind === 'problem' || folderIsBlocked(blocks.folders, f, folderResolver(pc));
@@ -93,7 +97,7 @@ export function pluginViewOf(
      * followed live, maps while some folder is on (or none is offered) (SETTINGS-267, 268) */
     const offeredFolders = manifest.games.flatMap(g =>
         loaded.assets.has(g.id)
-            ? gameFolderChoices(g, pc, { pluginId: manifest.id, paired }).sources.map(s => s.folder)
+            ? checks.of(g, { pluginId: manifest.id, paired }).choices.sources.map(s => s.folder)
             : [],
     );
     const liveOn =
@@ -126,10 +130,13 @@ export function pluginViewOf(
             },
         },
         readsOnWindows: readsOnWindows(manifest),
-        files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, paired),
+        files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, {
+            paired,
+            existingOf: game => checks.existing(game, { pluginId: manifest.id, paired }),
+        }),
         games: manifest.games.map(g => {
             const choices = loaded.assets.has(g.id)
-                ? gameFolderChoices(g, pc, { pluginId: manifest.id, paired })
+                ? checks.of(g, { pluginId: manifest.id, paired }).choices
                 : { sources: [], unoffered: [], found: null };
             return {
                 id: g.id,
@@ -140,7 +147,14 @@ export function pluginViewOf(
                 ...(loaded.assets.has(g.id) ? { lookedFor: lookedForLines(g) } : {}),
                 maps: ctx.mapsBuilt(g.id),
                 ...(loaded.assets.has(g.id)
-                    ? withBuild(gameBuildOf(ctx.control, g, { pluginId: manifest.id, pc, paired }))
+                    ? withBuild(
+                          gameBuildOf(ctx.control, g, {
+                              pluginId: manifest.id,
+                              pc,
+                              paired,
+                              checks,
+                          }),
+                      )
                     : {}),
             };
         }),

@@ -104,20 +104,40 @@ export function BlocksNotOffered({
                         <p key={r.key} className="plugin-job-note">
                             {r.name}{' '}
                             {mayChange && (
-                                <button
-                                    type="button"
-                                    className="text-link-btn"
-                                    aria-label={`Allow ${r.name}`}
-                                    onClick={() => void r.allow()}
-                                >
-                                    Allow
-                                </button>
+                                <AnswerLink
+                                    label={`Allow ${r.name}`}
+                                    words="Allow"
+                                    saving={api.isSaving(r.key)}
+                                    onPress={() => void r.allow()}
+                                />
                             )}
                         </p>
                     ))}
                 </div>
             )}
         </>
+    );
+}
+
+/** A link-styled answer. While the PC is saving it, it says so and can't be pressed again
+ * (SETTINGS-645). */
+function AnswerLink(props: { label: string; words: string; saving: boolean; onPress: () => void }) {
+    if (props.saving) {
+        return (
+            <button type="button" className="text-link-btn" disabled>
+                Saving…
+            </button>
+        );
+    }
+    return (
+        <button
+            type="button"
+            className="text-link-btn"
+            aria-label={props.label}
+            onClick={props.onPress}
+        >
+            {props.words}
+        </button>
     );
 }
 

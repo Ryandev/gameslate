@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { hashOfGamePlace } from '../settings/game-hash.js';
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
 import type { NeedItem } from '../settings/settings-needs.js';
@@ -150,9 +151,27 @@ function Row(props: {
     );
 }
 
+/* longer than a browser takes to answer: until then nothing is held, and nothing is refused */
+const AWAKE_ANSWER_MS = 1000;
+
+/** True once `now` has been true for `ms` without a break; false as soon as it isn't. */
+function useLasting(now: boolean, ms: number): boolean {
+    const [lasted, setLasted] = useState(false);
+    useEffect(() => {
+        if (!now) return undefined;
+        const timer = window.setTimeout(() => setLasted(true), ms);
+        return () => {
+            window.clearTimeout(timer);
+            setLasted(false);
+        };
+    }, [now, ms]);
+    return now && lasted;
+}
+
 /* "Keep the screen awake" as its own row, the shared switch row with its icon (SETTINGS-553); where
  * the browser lets no lock be held, the row says so (SETTINGS-363) */
 function AwakeRow(props: { on: boolean; held: boolean; onToggle: () => void }) {
+    const refused = useLasting(props.on && !props.held, AWAKE_ANSWER_MS);
     return (
         <li>
             <OptionToggle
@@ -161,7 +180,7 @@ function AwakeRow(props: { on: boolean; held: boolean; onToggle: () => void }) {
                 onToggle={props.onToggle}
                 icon={<SettingsIcon name="awake" />}
             />
-            {props.on && !props.held && <p className="settings-row-note">{STAY_AWAKE_REFUSED}</p>}
+            {refused && <p className="settings-row-note">{STAY_AWAKE_REFUSED}</p>}
         </li>
     );
 }

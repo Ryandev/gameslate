@@ -1,19 +1,23 @@
 import path from 'node:path';
 import type { BuildAsk, PluginManifest } from '@gameslate/sdk';
-import { gameFolderChoices, inputLocationFor } from '../game-folders/agreed-folders.js';
-import { readableInputs } from '../game-folders/input-folders.js';
+import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
 import { lastRunOf } from '../assets/build-record.js';
 import type { PluginControl } from './control.js';
 
 type Game = PluginManifest['games'][number];
 
-/** Whose game, and what the PC's folders are, for the folders a screen is offered. */
+/** Whose game, and what the PC's folders are, for the folders a screen is offered. `checks`: the
+ * folder checks of this request, kept a short while (SETTINGS-642); without them every look is
+ * made now, as a build's start wants. */
 export interface AskedOf {
     pluginId: string;
     paired: boolean;
     pc: PcGameFolders;
+    checks?: FolderChecksAt;
 }
+
+const checksOf = (at: AskedOf): FolderChecksAt => at.checks ?? lookEveryTime(at.pc);
 
 /*
  * What the PC says to the first-run build question (docs/specs/first-run.md, FIRSTRUN-10 to 15):
@@ -29,14 +33,9 @@ export interface AskedOf {
 export function buildFolder(control: PluginControl, game: Game, at: AskedOf): string | undefined {
     const { opts } = control;
     const { pc } = at;
-    return gameFolderChoices(game, pc, at).sources.find(s => {
-        /* a folder the player agreed to is named by an id the manifest doesn't have (GAMEDIR-08) */
-        const location = inputLocationFor(game, s.folder, pc);
-        if (!location || location.partial === true) return false;
-        if (opts.blocks.folderProblem(s.folder, folderResolver(pc)) !== null) return false;
-        const readable = readableInputs(s.folder, location, pc);
-        return typeof readable !== 'string' && readable.inputs.length > 0;
-    })?.folder;
+    const { buildable } = checksOf(at).of(game, at);
+    /* the player's blocks are read now, never from what was kept (SETTINGS-644) */
+    return buildable.find(folder => opts.blocks.folderProblem(folder, folderResolver(pc)) === null);
 }
 
 /** How the last run of this asset code ended when it was the player's no: a cancel or a failure
@@ -56,7 +55,7 @@ export function gameBuildOf(control: PluginControl, game: Game, at: AskedOf): Bu
     if (!installed) return undefined;
     /* what a paired screen is offered, so a folder that waits for its own yes (GAMEDIR-07) is
      * not "not found" to a screen that cannot be offered it */
-    const choices = gameFolderChoices(game, at.pc, { ...at, paired: true });
+    const choices = checksOf(at).of(game, { pluginId: at.pluginId, paired: true }).choices;
     return {
         folder: buildFolder(control, game, at) ?? null,
         missing: choices.sources.length === 0 && !choices.found,

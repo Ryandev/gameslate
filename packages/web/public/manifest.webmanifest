@@ -1,6 +1,8 @@
 {
-    "name": "GameSlate Field Manual",
-    "short_name": "GameSlate",
+    "name": "Mabel",
+    "short_name": "Mabel",
+    "start_url": "./",
+    "scope": "./",
     "display": "standalone",
     "orientation": "any",
     "background_color": "#121311",

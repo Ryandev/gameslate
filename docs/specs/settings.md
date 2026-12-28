@@ -21,7 +21,9 @@
   the browser lets it go while the page is in view. The silent video used on plain http pages is
   played again if it stopped. _(#838)_
 - **SETTINGS-363** The switch shows the player's choice. When the choice is on and nothing is held,
-  the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again."
+  the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again." once that
+  has lasted a second: a browser takes a moment to answer, and the words flashed up at each turning on
+  (the maintainer, 2026-12-28: "draws text underneath for a split second only").
   (the switch itself is the state otherwise; the "This screen" card's "Awake" and "Tap to retry"
   went with that page, SETTINGS-553). _(#838)_
 - **SETTINGS-631** On an iPhone or iPad before iOS or iPadOS 18.4, from its Home Screen icon and in a Safari tab, a
@@ -853,6 +855,26 @@ change what is read.
   refused after an update that adds a Windows program. A Never is for the builds it was given
   for: the added program, when it is started, asks at its own first start (SETTINGS-612), and
   nothing of it is read before the answer.
+- **SETTINGS-650** On a PC that is not Windows, a Windows program (a build that writes
+  `kind: "program"`, is named `*.exe` in any case, and has no `gameCodeSha1`; SETTINGS-610) an
+  update adds is not a new permission: the update of a plugin the player added installs itself,
+  as one that adds nothing. Only that build is left out, for its id is the program itself, so an
+  Allow by id is sound. Everything else it adds is still asked, as before: another Linux build, a
+  game in an emulator, a file or a download, and an `.exe` that writes no kind (an image), or
+  carries a `gameCodeSha1` (another game's code on a shared player program), or keeps an allowed
+  id but changes what it covers (a new pin; a Linux build renamed `*.exe`), in one update or in
+  two. Why: "so under your scenario linux users would not be bothered" (the maintainer, #876);
+  and a permission key holds the pin where an Allow holds only build ids, so a filter that
+  drops more than the program lets an update read what the player never allowed. Follows #909.
+- **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
+  permission" on that PC.
+- **SETTINGS-652** Nor does Settings list a "Review" item for it ("It wants to read something new").
+- **SETTINGS-653** Nor does a GameSlate update list the plugin as asking for more (UPDATES-14), and
+  an index pin that only adds one is not a newer ask.
+- **SETTINGS-654** On Windows, where that program is what would be read, all four still ask for
+  it; so does a PC that is not Windows for an update that adds a Windows program and anything
+  else, which lists what is read there (the Linux build, or a game in an emulator even when its file
+  is named `*.exe`), not the Windows program.
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
   no reader attaches, no state is taken from a program already attached (a launch wrapper stops
   sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
@@ -1025,6 +1047,11 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
 | SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
+| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
+| SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
+| SETTINGS-652 | Settings lists no "Review" item for it |
+| SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |
+| SETTINGS-654 | on Windows the same updates still ask; on Linux an update adding a Windows program and a Linux build asks for the Linux build only |
 | SETTINGS-614 | Never stays refused after an update that adds the `.exe`, with no pause or question; the `.exe` itself asks at its own first start and nothing is read before the answer |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
 | SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |
@@ -1808,9 +1835,10 @@ console plugin gives in full ("Nintendo 64"; the build skill's rule for a manife
 built maps waits for a daemon route (none exists), and a game's permissions row waits for the
 Permissions page (a separate job).
 
-- **SETTINGS-370** Games is a page of Settings with its own address, `#settings/games`, and a row
+- **SETTINGS-370** Games, titled "Supported games" ("otherwise it hints at it being the games you
+  have installed", the maintainer, 2026-12-28), is a page of Settings with its own address, `#settings/games`, and a row
   on the home list (under "Your PC") that says how many games the PC lists. Its breadcrumbs read
-  Settings, Games.
+  Settings, Supported games.
 - **SETTINGS-371** A game's row, wherever it is listed, says the title, its system (the plugin's
   name, left out when it is the title, SETTINGS-445) and, for the game being played, a mark and the
   word "Playing". Tapping a row opens the game's page. _(changed 2026-12-28, the approved
@@ -1950,6 +1978,18 @@ names come from plugins, so a plugin could choose when a notice appears.
   the next, and nothing escapes `matchPluginForPid` to end the wrapper while a game runs. The
   journal hears of it once per run of the daemon, by the error's name only (no message, path or
   command line).
+- **SETTINGS-537** (#888) RPCS3 on Linux is an AppImage, and its process is named `rpcs3.AppImage`
+  (a download's name carries a version and platform: `rpcs3-v<version>_linux64.AppImage`). Both,
+  case ignored, are RPCS3 to every user of a platform's `emulatorPrograms`: the notice of
+  SETTINGS-532, the plugin-pin refusal (`isUnreadableProgram`) and the Windows program list
+  (`isEmulatorName`). The wider name only refuses more, never less.
+- **SETTINGS-538** (#888) A program is an emulator by its name's own rule, never by containing the
+  emulator's word: `rpcs3-something-else`, `myrpcs3.AppImage`, a `.zsync` or `.sha256` beside the
+  AppImage and the AppImage wrappers `AppRun` and `AppRun.wrapped` (any AppImage may use them)
+  name no platform.
+- **SETTINGS-539** (#888) The table of program names recorded from real emulators (the first
+  test of SETTINGS-532) holds the AppImage names recorded on the gaming PC, and a second table
+  holds the names that must match none; no name is in both.
 
 ## Settings → Permissions: every game's state and switches (#546 part 4, the page)
 
@@ -2117,7 +2157,9 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
   every OS GameSlate runs on.
 - **SETTINGS-422** **Factory reset** is a row only where this device may reset (the main device or
-  the PC: PAIRING-60); anywhere else the row isn't drawn. Its popup says what goes ("Every device
+  the PC: PAIRING-60); anywhere else the page says "Factory reset is
+  only on the main device and on the PC itself." in its place (the maintainer, 2026-12-28: "Factory
+  reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device
   is removed, the main one too. The next device to open GameSlate becomes the main device.", as
   PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
   saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
@@ -2223,6 +2265,57 @@ Settings' busy row goes to the game (#842, #865).
   a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
   Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
   The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
+
+## A busy PC: one question at a time, folders looked at once (#919)
+
+On a Windows PC a map build, a PC page and a phone page asked the PC for its plugins so often that
+each answer waited for the last, and a Block took 23 seconds with nothing saying it was being saved.
+
+- **SETTINGS-640** A page has at most one request for the PC's plugins (`GET /api/plugins`) going.
+  The next is asked after the last was answered or failed, one polling period later (a second while a
+  build runs, five otherwise), so a slow PC is never given more than one at a time by a page; a
+  change the page made, or another part of Settings announcing one, asks again once the answer in
+  flight has come, not beside it. _(#919)_
+- **SETTINGS-641** That holds with the page's own clock: nothing in the page passes it a
+  timer, and a slow answer that outlasts several polling periods still counts one request. _(#919)_
+- **SETTINGS-642** The PC does not look at the disk again for every request of the list. A game's
+  folder checks (which folders are offered or refused, the folder found for a running game, the
+  folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
+  once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
+  Permissions page's list and every decision whether a game may be read or built are not kept: they
+  look each time. _(#919)_
+- **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
+  forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
+  in the very next request, with nothing to wait for. _(#919)_
+- **SETTINGS-644** Blocks are never part of what is kept. A game or folder blocked or allowed shows
+  in the very next list, and a blocked folder is never the one a build would use, whatever was kept
+  before; the list makes that answer with no look at the disk of its own. _(#919, PRINCIPLES "We
+  ask first")_
+- **SETTINGS-645** A control that is saving an answer (Block reading, Allow, a switch on a game's
+  permissions) says "Saving…" and cannot be pressed again until the PC has answered; when it
+  fails, the PC's reason is shown as before and the control is pressable again. _(#919)_
+- **SETTINGS-646** An answer that was pressed is sent whatever the page does next: the request is
+  made when the control is pressed, not when the page next draws, and it is allowed to finish after the page is left
+  (leaving Settings, closing the tab or switching to another app on a phone). _(#919)_
+- **SETTINGS-647** A page has one poller for everything it reads from the PC (the plugins, the
+  permissions), not one for each part of Settings that wants them: every reader subscribes to it. It
+  asks each thing once, then again one period after that thing's last answer, the shortest period
+  any reader of that thing wants (the plugins a second while a build runs and five otherwise, the
+  permissions five), so a slow or costly read is never asked at a faster reader's pace, and a read
+  is never asked while its last ask is still going. A reader that appears later is handed the
+  answer already held, and a read made after a change is that answer too. Four readers mounted at
+  different moments with answers taking 200 ms cost the PC what one reader costs it. _(#919)_
+- **SETTINGS-648** A read of the PC that never answers does not stop the page asking or hold a
+  control: the plugins' and the permissions' reads give up after 30 seconds and the next poll asks
+  again. A change the player pressed is settled when the PC answers that change ("Saving…" ends, a
+  refusal's reason is shown), not when the list has been read again behind it. _(#919)_
+- **SETTINGS-649** Every control whose answer is being saved says "Saving…" and cannot be pressed
+  again until the PC has answered (SETTINGS-645): a game's Block reading / Allow reading, a folder's
+  Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
+  only some of them. _(#919)_
+- **SETTINGS-655** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
+  when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
+  follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 

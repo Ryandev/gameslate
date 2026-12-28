@@ -86,6 +86,18 @@ describe('pin-plugin', () => {
         expect(lockEntry(repoNamed, 'perfect-dark').repo).toBe('Owner/gameslate-perfectdark');
     });
 
+    it.each([
+        ['Owner/gameslate-perfectdark', 'gameslate-perfectdark'],
+        ['mabelguide/mabelguide-perfectdark', 'mabelguide-perfectdark'],
+    ])('RELPLUG-09: the hint finds and names the repo %s', (repo, name) => {
+        const moved = {
+            plugins: [{ id: 'perfect-dark', repo, version: '0.5.2', url: 'u', sha256: 's' }],
+        };
+        expect(() => lockEntry(moved, 'perfectdark')).toThrow(
+            `did you mean "perfect-dark" (repo ${name})?`,
+        );
+    });
+
     it('finds the one zip for the version, and refuses a release without it or its .sha256', () => {
         expect(
             releaseZip(['manifest.json', 'n64-0.2.0.zip', 'n64-0.2.0.zip.sha256'], 'n64', '0.2.0'),

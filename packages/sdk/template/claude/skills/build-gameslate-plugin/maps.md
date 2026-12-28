@@ -382,6 +382,15 @@ Anything with a place to move through, a track or a board still gets one.
 - **Run `yarn build:wasm` in a new worktree before the first test.** Commit finished work, then start the full map
   builds early, in the background: the pictures wait on nothing else (2026-12-27).
 - **Pin a boss where the fight is,** not at the nearest save room, so "Show on map" and Next lead there.
+- **Give a boss's step his own room and his pin** (`locationId` the lair, `pinId` the boss), not the door to him: the Map marks the
+  door in the dungeon by itself (MAP-502) and him in the room. Mark the live one `boss` from the start wherever his pin already names
+  him there, so Next goes with him (MAP-575). At "Only what I've found" the door is marked only once the lair is reached (2026-12-28).
+- **A step names what its text ends at, never whoever stands in the next room.** Where that has no pin (a door, a switch, a
+  picture), make one with a `goal` to itself: it is drawn only while Next is that step. Find it in the game's files by the
+  rooms on its two sides or by the actor's kind, and keep it on the floor the player comes from. A test lists every step whose pin is
+  an enemy: ten of Ocarina's were ("Get up to 2F" said "Next: Blade Trap") and a gated test that would have said so wasn't run (2026-12-28).
+- **Sweep the steps, not one screen:** with each step as Next, list what is marked in its place, in every place that leads there and in
+  the place its own way out opens. 44 of both Zeldas' steps marked the way back (MAP-573, 2026-12-28).
 - **A hub needs a pin for each way out,** on the level the player stands on there, and Next rings the one that
   leads to its step's world (Demon's Souls, 2026-12-27).
 - **On a phone, a numbered callout goes beside a thin thing, not on it,** or it hides what it numbers

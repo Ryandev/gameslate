@@ -38,3 +38,10 @@ releases plugin repos and pins them. It checks its arguments, then re-runs itsel
   unpinned, which files were put back, and what to do next: for a game left unsaid, release again
   with the flags it names; for a needless `changed`, put each game's `mapsSince` back in the repo's
   manifest (to what it was, named) and release again without it. _(#708)_
+- **RELPLUG-08** A plugin's folder may be named for its repo's other prefix (`gameslate-<id>` or
+  `mabelguide-<id>`), either way round, while the repos move one at a time. Such a folder is used
+  only when its `origin` is that repo under either name; otherwise, and when there is no folder
+  under either name, the run is refused before anything is released, naming what was looked for.
+  A folder with the repo's own name is used first. _(the rename, 2026-12-28)_
+- **RELPLUG-09** `tools/pin-plugin.mjs`, refusing an id that is a repo's name without its prefix,
+  names the lock's id and that repo, whichever prefix the repo has. _(the rename, 2026-12-28)_

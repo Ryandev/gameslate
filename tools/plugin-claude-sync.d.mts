@@ -12,6 +12,7 @@ export function planRepo(
     earlierOf: (file: string) => readonly string[],
     options?: { files?: readonly string[]; targetOf?: (file: string) => string },
 ): { file: string; state: CopyState }[];
+export function withoutSkipped(repos: readonly string[], skipped: ReadonlySet<string>): string[];
 export function applyPlan(
     templateDir: string,
     repoDir: string,

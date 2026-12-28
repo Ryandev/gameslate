@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeIndex } from './known-plugins-index.mjs';
+import { pluginNameOf } from './plugin-repo-names.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = path.join(ROOT, 'plugins.lock.json');
@@ -30,13 +31,13 @@ const USAGE = 'usage: node tools/pin-plugin.mjs <id> <version> | <id>@<version>.
 
 /**
  * The lock's entry for `id`; throws listing the known ids, and naming the id when `id` is a
- * repo's name without `gameslate-`. Why: on 2026-12-16 `perfectdark=…` was refused with no hint
+ * repo's name without its prefix (`plugin-repo-names.mjs`). Why: on 2026-12-16 `perfectdark=…` was refused with no hint
  * that the id is `perfect-dark` (repo gameslate-perfectdark).
  */
 export function lockEntry(lock, id) {
     const entry = lock.plugins.find(p => p.id === id);
     if (entry) return entry;
-    const byRepo = lock.plugins.find(p => p.repo.split('/')[1] === `gameslate-${id}`);
+    const byRepo = lock.plugins.find(p => pluginNameOf(p.repo.split('/')[1] ?? '') === id);
     const hint = byRepo ? `; did you mean "${byRepo.id}" (repo ${byRepo.repo.split('/')[1]})?` : '';
     const known = lock.plugins.map(p => p.id).join(', ');
     throw new Error(`plugins.lock.json has no plugin "${id}"${hint} (known ids: ${known})`);

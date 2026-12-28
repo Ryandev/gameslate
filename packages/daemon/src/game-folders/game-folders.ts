@@ -66,6 +66,9 @@ export interface RunningFolderSource {
     forgetGame(gameId: string): void;
     /** why nothing is offered from the record, or null (GAMEDIR-11) */
     problem(): string | null;
+    /** a text that differs whenever what the record holds, or what the PC found a game running
+     * from, differs: kept folder checks are good for as long as it is the same (SETTINGS-643) */
+    stamp(): string;
     /** a game's process was matched: looks where it runs from (GAMEDIR-01, 02) */
     seen(game: PluginManifest['games'][number], pid: number): void;
     /** a PC game's run may be read: the folder of the path the daemon checked (GAMEDIR-40) */
