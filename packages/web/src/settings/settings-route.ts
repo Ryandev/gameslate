@@ -15,6 +15,7 @@ export const SETTINGS_PAGES = [
     'storage',
     'updates',
     'about',
+    'report',
 ] as const;
 
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number];

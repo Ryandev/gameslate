@@ -428,6 +428,7 @@ describe('SettingsPage', () => {
             'How to read GameSlate',
             'Storage',
             'About',
+            'Report a problem',
         ]);
         leave(tester);
         /* a PC that doesn't answer: the card says so, rather than vanish as if there were no updater */
@@ -456,6 +457,7 @@ describe('SettingsPage', () => {
             ['How to read GameSlate', null],
             ['Storage', null],
             ['About', CORE_VERSION],
+            ['Report a problem', null],
         ]);
         expect(shown(settings())).toBeNull();
     });
@@ -476,7 +478,7 @@ describe('SettingsPage', () => {
         );
         expect(
             [...(help?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
-        ).toEqual(['How to read GameSlate', 'Storage', 'About']);
+        ).toEqual(['How to read GameSlate', 'Storage', 'About', 'Report a problem']);
         open(r, 'Storage');
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -898,7 +900,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(10);
+            expect(heads(r)).toHaveLength(11);
         },
     );
 
@@ -1096,18 +1098,45 @@ describe('SettingsPage', () => {
         expect(limited.container.textContent).not.toContain('Limit needed');
     });
 
-    it("REPORTS-25: a stopped line's Details opens About, again on a second tap, and isn't kept as the player's choice", () => {
+    it("REPORTS-25, SETTINGS-572: a stopped line's Details opens Report a problem, again on a second tap, and isn't kept as the player's choice", () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
         );
         expect(shown(settings())).toBeNull();
         const r = settings({ problemFocus: { problemId: 3, seq: 1 } });
-        expect(shown(r)).toBe('About');
+        expect(shown(r)).toBe('Report a problem');
         r.click(r.container.querySelector<HTMLAnchorElement>('.settings-crumbs a') ?? undefined);
         expect(shown(r)).toBeNull();
         r.rerender(<SettingsPage {...props()} problemFocus={{ problemId: 3, seq: 2 }} />);
+        expect(shown(r)).toBe('Report a problem');
+    });
+
+    it('SETTINGS-570: Report a problem is a row of its own under Help, after About, at #settings/report, holding the Problems block and the button', () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+        );
+        const r = settings();
+        const titles = heads(r).map(h => h[0]);
+        expect(titles.indexOf('Report a problem')).toBe(titles.indexOf('About') + 1);
+        open(r, 'Report a problem');
+        expect(window.location.hash).toBe('#settings/report');
+        expect(shown(r)).toBe('Report a problem');
+        expect(r.container.querySelector('.about-problems')).not.toBeNull();
+        expect(r.button('Report a problem')).toBeDefined();
+    });
+
+    it('SETTINGS-571, SETTINGS-573: About, at its old address, still opens and holds no report', () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+        );
+        window.location.hash = '#settings/about';
+        const r = settings();
         expect(shown(r)).toBe('About');
+        expect(r.text()).toContain('GameSlate is a second screen');
+        expect(r.container.querySelector('.about-problems')).toBeNull();
     });
 
     it("SETTINGS-115: a pause's link opens Plugins, each tap, and isn't kept as the player's choice", () => {
@@ -1398,7 +1427,7 @@ describe('SettingsPage', () => {
         ['an unpaired device', pairingApi({ view: { asker: 'unpaired', hasMain: true } }), false],
         ["a page the PC hasn't answered yet", pairingApi({ view: undefined }), false],
     ])(
-        "REPORTS-26: About on %s asks for a plugin's own words only if it is the PC",
+        "REPORTS-26: Report a problem on %s asks for a plugin's own words only if it is the PC",
         async (_who, asker, asks) => {
             const fetched = vi.fn((_url: string) =>
                 Promise.resolve(new Response('{}', { status: 404 })),
@@ -1406,7 +1435,7 @@ describe('SettingsPage', () => {
             vi.stubGlobal('fetch', fetched);
             vi.spyOn(console, 'warn').mockImplementation(() => {});
             const r = settings({ pairing: asker });
-            open(r, 'About');
+            open(r, 'Report a problem');
             await act(async () => {
                 await new Promise(resolve => setTimeout(resolve, 0));
             });

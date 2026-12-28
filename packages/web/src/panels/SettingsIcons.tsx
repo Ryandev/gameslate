@@ -35,6 +35,7 @@ const PATHS: Record<
     ),
     updates: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
     about: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01" />,
+    report: <path d="M5 21V4M5 4h12l-2 4 2 4H5" />,
     uninstall: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,
     phone: <path d="M3 7h11v12H3zM17 10h4v9h-4z" />,
     chevron: <path d="m9 6 6 6-6 6" />,

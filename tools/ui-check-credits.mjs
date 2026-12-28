@@ -296,27 +296,29 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
             .screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
 
         await openSettingsPage(page, 'about');
-        const about = page.locator('.about-plugin', {
-            has: page.locator('.about-plugin-name', { hasText: name }),
-        });
-        /* SETTINGS-53 */
-        expect(game, (await about.count()) === 1, `credits: About lists no credits under ${name}`);
-        if ((await about.count()) !== 1) return;
-        checkList(await about.locator('.plugin-credits-list').evaluate(measureCredits), {
-            ...where,
-            where: 'About',
-        });
+        const link = page.locator('.about-plugin-links a', { hasText: name });
+        /* SETTINGS-574: a link to the plugin's page, and none of its credit lines in About */
+        expect(game, (await link.count()) === 1, `credits: About links no page for ${name}`);
+        expect(
+            game,
+            (await page.locator('.about-section .plugin-credits-list').count()) === 0,
+            'credits: About still holds a plugin credit list',
+        );
+        if ((await link.count()) !== 1) return;
+        const href = await link.getAttribute('href');
+        expect(
+            game,
+            href === `#settings/plugins/${id}`,
+            `credits: the About link for ${name} goes to ${href}`,
+        );
         await checkOwnLinks(page, { game, expect });
-        const indent = await about.evaluate(el => {
-            const credits = el.closest('.about-credits')?.querySelector(':scope > span');
-            const name = el.querySelector('.about-plugin-name');
-            return name && credits
-                ? name.getBoundingClientRect().left - credits.getBoundingClientRect().left
-                : 0;
-        });
-        /* SETTINGS-53: the plugin's name reads as an entry under "Credits", not a peer of it */
-        expect(game, indent >= 12, `credits in About: the plugin's name is indented ${indent}px`);
-        await about.evaluate(el => el.scrollIntoView({ block: 'end' }));
+        /* SETTINGS-576: About is a few screens at most, not one for every plugin's credits.
+         * Written on the iMac, which runs no browser: first run is the Thinkpad's. */
+        const screens = await page
+            .locator('.about-section')
+            .evaluate(el => el.getBoundingClientRect().height / window.innerHeight);
+        expect(game, screens <= 2, `credits: About takes ${screens.toFixed(1)} screens`);
+        await link.scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(outDir, `demo-${game}-credits-about.png`) });
     } finally {
         await closeRouted(ctx);

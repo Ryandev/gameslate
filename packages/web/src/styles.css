@@ -6279,14 +6279,15 @@ button.guide-need {
     font-size: 12px;
     overflow-wrap: anywhere;
 }
-.about-plugin {
-    /* an entry under "Credits", indented like its rows, not a heading beside it */
+/* SETTINGS-574: a link to each plugin's own page, a row a fingertip tall like the app's credits */
+.about-plugin-links {
     margin-top: 8px;
-    padding-left: 18px;
 }
-.about-text .about-plugin-name {
-    margin: 0;
-    font-weight: 600;
+.about-plugin-links > li {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 12px 0;
+    line-height: 20px;
     overflow-wrap: anywhere;
 }
 

@@ -323,7 +323,7 @@ describe('SETTINGS-314: an installed plugin page', () => {
     });
 });
 
-describe('SETTINGS-315: Credits opens the plugin credits directly', () => {
+describe('SETTINGS-315, SETTINGS-575: Credits opens the plugin credits directly', () => {
     const credited = pluginView({
         credits: [{ name: 'Some Project', for: 'the decoder', url: 'https://example.test/x' }],
         notices: true,

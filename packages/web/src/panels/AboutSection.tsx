@@ -1,10 +1,9 @@
-/* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits,
- * each plugin's under its name (SETTINGS-53). */
+/* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits.
+ * A plugin's own credits are on its page; About links to each (SETTINGS-574). */
 import type { PluginView } from '@gameslate/sdk';
-import type { ProblemFocus } from '../problem-focus.js';
 import { CORE_VERSION, SOURCE_URL } from '../connection/version.js';
-import { hasCredits, PluginCreditList } from './PluginCredits.js';
-import { ProblemsBlock, useProblems } from './ProblemReport.js';
+import { hashOfPluginPlace } from '../settings/plugin-hash.js';
+import { hasCredits } from './PluginCredits.js';
 
 /* the fonts' licence, shipped with them (packages/web/public/fonts/); below the page's base, which
  * is `/` on the PC and a subfolder on GitHub Pages (the demo) */
@@ -15,15 +14,8 @@ const APP_LICENCES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_LICENSES.txt`;
 const LICENCE_URL = `${import.meta.env.BASE_URL}LICENSE.txt`;
 const PLUGIN_EXCEPTION_URL = `${import.meta.env.BASE_URL}PLUGIN-EXCEPTION.txt`;
 
-export function AboutSection(props: {
-    plugins: readonly PluginView[] | undefined;
-    /** whether this is the PC's own page, which alone sees a plugin's own words (REPORTS-26) */
-    onThePc: boolean;
-    /** the problem a stopped line's Details opened About at (REPORTS-25) */
-    focus?: ProblemFocus | null;
-}) {
+export function AboutSection(props: { plugins: readonly PluginView[] | undefined }) {
     const credited = (props.plugins ?? []).filter(hasCredits);
-    const problems = useProblems(props.onThePc, props.focus?.seq);
     return (
         <div className="settings-section about-section">
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}
@@ -70,15 +62,21 @@ export function AboutSection(props: {
                             </a>
                         </li>
                     </ul>
-                    {/* SETTINGS-53: each plugin's credits under its name */}
-                    {credited.map(p => (
-                        <div key={p.id} className="about-plugin">
-                            <p className="about-plugin-name">{p.name}</p>
-                            <PluginCreditList plugin={p} />
+                    {/* SETTINGS-574: each plugin's credits are on its own page */}
+                    {credited.length > 0 && (
+                        <div className="about-plugin-links">
+                            <ul>
+                                {credited.map(p => (
+                                    <li key={p.id}>
+                                        <a href={hashOfPluginPlace({ id: p.id, credits: false })}>
+                                            {p.name}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
-                    ))}
+                    )}
                 </div>
-                <ProblemsBlock {...problems} focus={props.focus ?? null} />
             </div>
         </div>
     );

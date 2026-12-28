@@ -2142,3 +2142,23 @@ Settings' busy row goes to the game (#842, #865).
   own name stays its label alone.
 - **SETTINGS-559** An address that names no page (`#settings/screen`, typed while Settings is open)
   shows the front page and is corrected in the address bar too, as at the start (SETTINGS-158).
+
+Report a problem is its own row under Help, and About is short (#895, items 9 and 10; #546).
+
+- **SETTINGS-570** Under Help the front page lists **Report a problem** as a row of its own, after
+  About. Its page is `#settings/report` and holds what About's Problems block held: the list of
+  recorded problems and the **Report a problem** button.
+- **SETTINGS-571** About holds no Problems block and no report button.
+- **SETTINGS-572** A stopped line's **Details** (REPORTS-25) opens the Report a problem page at that
+  problem, not About.
+- **SETTINGS-573** The old place of the report, About's address (`#settings/about`), still opens
+  About, which says what GameSlate is; nothing is lost by it.
+- **SETTINGS-574** About keeps GameSlate's own credits (its licence, the plugins' exception, the
+  fonts, the packages) and holds no plugin's credit lines (author, credits, notices). In place of
+  them it has one link per installed plugin, to that plugin's page (`#settings/plugins/<id>`), by the
+  plugin's name; a plugin that lists no credits gets no link.
+- **SETTINGS-575** Each plugin's page still shows its own credits (SETTINGS-53, 315): the Credits
+  row opens them.
+- **SETTINGS-576** About takes fewer screens at 390 px than before: its height with a credited
+  plugin installed is under the old About's. _(Not measured on the iMac, which runs no browser; the
+  Thinkpad's demo measures it.)_

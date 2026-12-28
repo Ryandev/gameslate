@@ -1,4 +1,4 @@
-/* Offline check of Settings → About → Report a problem (docs/specs/reports.md; ui-check-specs.mjs
+/* Offline check of Settings → Report a problem (docs/specs/reports.md; ui-check-specs.mjs
  * runs it). `expect(game, ok, message)` records a failure. */
 
 import { openSettingsPage } from './ui-check-nav.mjs';
@@ -8,13 +8,13 @@ const MIN_TEXT_PX = 120;
 
 const OPEN_TRIES = 4;
 
-/** Settings → About → Report a problem, open. A tap that lands while the page is still settling
+/** Settings → Report a problem, open. A tap that lands while the page is still settling
  * (the list of problems arriving, a pop-up of the game's own) can be taken away with the block it
  * opened, so the button is pressed again, a few times, until the sheet is there. */
 export async function openReportDialog(page) {
     const sheet = page.getByRole('dialog', { name: 'Report a problem' });
     for (let attempt = 1; attempt <= OPEN_TRIES; attempt += 1) {
-        const about = await openSettingsPage(page, 'about');
+        const about = await openSettingsPage(page, 'report');
         const open = about.getByRole('button', { name: 'Report a problem' });
         await open.scrollIntoViewIfNeeded();
         await open.click();
@@ -210,7 +210,7 @@ export async function checkPluginWords({ browser, engine, game, url, expect }) {
         await page.route('**/api/problems/messages', json(PLUGIN_WORDS));
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        const about = await openSettingsPage(page, 'about');
+        const about = await openSettingsPage(page, 'report');
         const said = about.locator('.problem-said');
         await said.waitFor({ timeout: 5000 }).catch(() => {});
         const shown = await said.textContent().catch(() => null);
