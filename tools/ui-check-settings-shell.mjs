@@ -370,6 +370,21 @@ async function main() {
             measured++;
             await page.close();
         }
+        /* SETTINGS-485 again on the narrowest phone */
+        const small = await browser.newPage({ viewport: { width: 360, height: 740 } });
+        await small.setContent(
+            `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style></head><body></body></html>`,
+        );
+        await small.addScriptTag({ content: live });
+        await small.evaluate(() => window.mountCredits());
+        await small.waitForTimeout(100);
+        judgeCrumbs(
+            'small phone',
+            await small.evaluate(measureCrumbs),
+            (ok, msg) => ok || failures.push(msg),
+        );
+        measured++;
+        await small.close();
     } finally {
         await browser.close();
     }
