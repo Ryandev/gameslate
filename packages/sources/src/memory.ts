@@ -18,6 +18,8 @@ export interface MemoryMapping {
     readable: boolean;
     pathname: string;
     shared?: SharedMapping;
+    /** mapped private (`p`) with no file or name: the only pages a search may skip when unreadable */
+    privateAnonymous?: boolean;
 }
 
 /** A library the process has loaded. */
