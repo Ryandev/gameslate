@@ -191,6 +191,14 @@ One game done properly comes before three half done. This is how we choose work,
 code can check: see [the plan in #308](https://github.com/Ryandev/gameslate/issues/308), and the
 [game coverage report](tools/game-coverage.mjs) that shows how complete each game is.
 
+### 14. Never an edge over another player
+
+GameSlate is for single-player games without anti-cheat. We build nothing for playing against other
+people, and nothing that shows you a human opponent. Playing together is fine.
+
+- Held by: [the rule for choosing games](docs/which-games.md), which people follow when they pick and
+  review a game. It is not a check in the code: GameSlate doesn't look at whether a game is online.
+
 ## For contributors and agents
 
 A change that breaks one of these is refused and raised with the maintainer. It is never worked
