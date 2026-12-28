@@ -19,6 +19,7 @@ import {
     type Attach,
     type Run,
     type RunIdentity,
+    type SeenExe,
     type Session,
 } from './consent-view.js';
 import { UpdatePauses } from './consent-pauses.js';
@@ -48,7 +49,7 @@ export interface ConsentScreen {
 
 /** What the daemon's own look at a process's file gave: the path, a refusal by the OS (a sandboxed
  * service, SETTINGS-368) or a process that has gone. */
-export type ExeRead = { kind: 'path'; path: string } | { kind: 'refused' } | { kind: 'gone' };
+export type ExeRead = SeenExe | { kind: 'gone' };
 
 export interface ConsentDeskDeps extends FolderDeps {
     consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows' | 'forgetGame'>;
@@ -113,13 +114,15 @@ export class ConsentDesk {
         if (old?.attach.run !== undefined) this.deps.programGone?.(attach.gameId);
         const session: Session = {
             attach,
-            facts: this.factsOf(attach),
+            exe: null,
+            facts: null,
             promptId: null,
             notNowFirst: false,
             answeredNoBuild: false,
             journaled: false,
             last: null,
         };
+        session.facts = this.factsOf(session);
         this.sessions.set(attach.gameId, session);
         /* another program under the same game: what was read of the old one is no longer */
         if (old?.last === 'read') this.deps.unreadable(attach.gameId);
@@ -127,7 +130,8 @@ export class ConsentDesk {
     }
 
     /* what the daemon saw of the program: taken again when the plugins load after it (SETTINGS-111) */
-    private factsOf(attach: Attach): Facts | null {
+    private factsOf(session: Pick<Session, 'attach' | 'exe'>): Facts | null {
+        const { attach } = session;
         /* asked at each attach and at each refresh, so a plugin loaded mid-game is asked too (GAMEDIR-17) */
         /* a PC game's folder is not looked up through its process: it is offered at the Allow, from the
          * checked path (GAMEDIR-40) */
@@ -136,12 +140,17 @@ export class ConsentDesk {
         const found = this.find(attach.gameId);
         const pc = this.deps.pc();
         if (!found || !pc) return null;
-        const exe: ExeRead =
+        /* no process id is a program not seen, never one that has gone: its file is not taken as
+         * safe (SETTINGS-541) */
+        const looked: ExeRead =
             attach.run !== undefined
                 ? { kind: 'path', path: attach.run.path }
                 : attach.pid === null
-                  ? { kind: 'gone' }
+                  ? { kind: 'refused' }
                   : this.deps.exePathOf(attach.pid);
+        /* a program gone since the question was asked keeps what it showed (SETTINGS-540) */
+        if (looked.kind !== 'gone') session.exe = looked;
+        const exe: ExeRead = looked.kind === 'gone' ? (session.exe ?? looked) : looked;
         return factsOf({
             owner: found.owner,
             game: found.game,
@@ -274,7 +283,7 @@ export class ConsentDesk {
     refresh(): void {
         this.frame = null;
         for (const session of this.sessions.values()) {
-            session.facts = this.factsOf(session.attach);
+            session.facts = this.factsOf(session);
             this.settle(session);
         }
         this.broadcast();

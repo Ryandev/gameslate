@@ -4,3 +4,4 @@ export interface CheckActorNotes {
 }
 export function widthsMatch(a: number, b: number): boolean;
 export function withCheckActors(actorNotes: CheckActorNotes | undefined): CheckActorNotes;
+export const ROW_ICON: string;

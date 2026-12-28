@@ -280,6 +280,14 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-190** A build that ends with nothing failed records its asset code as what built the
+  maps when it kept parts and every part stamped in the folder, listed this run or not, carries
+  this run's key (this code, with its inputs), and every map the manifest then lists is one of
+  those parts', even from a partial source: a retry after a failed part is not called older for
+  good (SETTINGS-46 left it without a record). A stamp of another code keeps the earlier record,
+  so does a map no stamp of this code lists (built before stamps, or its stamp deleted), a part
+  that failed, and a run that kept nothing. Why: on 2026-12-27 one part ran out of time, the player pressed Build maps
+  again, it said done, and the maps were still called older (#756).
 - **SETTINGS-151** A game in the manifest may carry `mapsSince`, the first plugin version whose
   maps and pictures for that game come out as the installed ones do. When the hash of the asset
   code differs, maps are told apart by it: built by the same plugin, at a version from
@@ -761,7 +769,8 @@ change what is read.
   _(decision 7, 2026-12-22; the ticket's second comment, 2026-12-12)_
 - **SETTINGS-111** Warnings sit directly under the program line they are about, in the
   attention colour, as short plain sentences the daemon writes from what it observed. Exactly
-  these four, and never a sentence from a plugin or a game:
+  these five (a sixth, where the path can't be seen, is SETTINGS-368), and never a sentence from a
+  plugin or a game:
   "This build isn't one <plugin> lists for <game>." (the matched build or program name is not in
   the plugin's listed builds, SETTINGS-47);
   "This file is outside your game folders." or "This file is in a hidden folder in your home
@@ -781,13 +790,31 @@ change what is read.
   as safe (SETTINGS-104). It is a warning of kind `path-unseen`, so like the others it never
   blocks and never answers the prompt; Allow stays and reads exactly what it would. It carries no OS
   error text. A process that has gone (`ENOENT`, `ESRCH`) gets no such sentence: it has no path to
-  show and its question ends with it. Any other failure to read the path (an OS layer that can't
+  show (SETTINGS-540 says what a question already asked keeps). Any other failure to read the path (an OS layer that can't
   say, such as Windows', or an I/O error) is the same sentence, never an error out of the consent
   desk: the question is still asked and the other programs still settled. A refused read is
   journaled once per process id, as a debug line with the id (and an errno's own code for an
-  unexpected one) and no path; the record is forgotten when the process is seen gone and is
-  capped. A page that doesn't know a warning's kind draws "GameSlate can't check this one."
+  unexpected one) and no path; debug lines are off in the installed service, so there the journal
+  says nothing and the sentence on the question is the only trace; the record is forgotten when the process is seen gone and is
+  capped. A page that doesn't know a warning's kind draws the sentence of SETTINGS-544
   rather than dropping the question. Not built: a path the launch wrapper reads for the daemon.
+- **SETTINGS-540** A question whose program has gone by the next look (`ENOENT`, `ESRCH`) keeps the
+  File line and the warnings it was last shown, so the player isn't told less than they were. It
+  ends only as before: with the game or the run (`gameStopped`, `runEnded`). A failed look does not
+  end it: the desk has no other sign that a launch wrapper's program left, and an Allow stores what
+  an Allow stores (the plugin, game and build, SETTINGS-108) and reads nothing of a program that
+  isn't there. A question first asked of a program already gone has no File line and no such
+  warning. _(#868, the lead session, 2026-12-28)_
+- **SETTINGS-541** A question with no process id (a state with no attach before it) is a program
+  the daemon has not seen, not one that has gone: it carries the sentence of SETTINGS-368.
+- **SETTINGS-542** The daemon's own look at a program's file, wired as the daemon wires it (no
+  replacement given), is held by a test: where the OS refuses, the question carries the sentence of
+  SETTINGS-368, never none.
+- **SETTINGS-543** The warning kinds the page knows are exactly the daemon's: a kind either lacks
+  fails a test that compares the two lists.
+- **SETTINGS-544** For a warning kind the page doesn't know, the question says what is wrong and
+  what to do: "There is a warning here this page is too old to show. Reload it." It draws nothing
+  else the daemon sent.
 - **SETTINGS-112** When a plugin update adds a program, the dialog is shown again for
   the game and lists **everything** the plugin wants to read for it, with what is new in
   **bold**: each program and build, as in "May read" (SETTINGS-72), not only the new one. The
@@ -955,6 +982,11 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-109 | no screen open: nothing read, one journal line with no path, names stripped of control characters, none in the problem log; a screen connecting later gets the prompt; a restart loses the pending prompt |
 | SETTINGS-110 | each field comes from the daemon's record; a manifest naming a game "Allow all" appears as text in its slot; a read-only screen's reply has no path; a command line is in no reply |
 | SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
+| SETTINGS-540 | a program gone at a refresh keeps its File line and warnings; one first seen gone has none; the question ends with the game or run |
+| SETTINGS-541 | a state with no process id carries the unseen-file sentence, not none |
+| SETTINGS-542 | `daemonConsent` given no `exePathOf`, on an OS that refuses, asks with the unseen-file sentence |
+| SETTINGS-543 | the page's warning kinds equal the daemon's |
+| SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |
 | SETTINGS-368 | a refused path shows the fixed sentence, no File line, no OS text, and Allow still works; a gone process shows none; a code-less or `OsUnsupportedError` failure through the real desk (attach and refresh) is the same sentence; a refused read is journaled once per pid; an unknown warning kind reads as a generic sentence |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
@@ -1173,8 +1205,9 @@ no sub-pages" (`docs/game-skins.md`).
   devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
-- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold: with a game
-  playing too, whatever the game's skin makes its own active buttons.
+- **SETTINGS-171** The shell's cog has the icon's red border and a white gear while Settings is
+  open, not gold: with a game playing too, whatever the game's skin makes its own active buttons.
+  _(white gear: #818, 2026-12-27)_
 - _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
   on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
@@ -1576,7 +1609,7 @@ missing is the number on the cog.
 - **SETTINGS-204** The number is shown only where the page may change things (PAIRING-16: the PC,
   or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
   visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
-  name, and the plugins are not read for it.
+  name, and the plugins are not read for it (they are read for the bar, NOTICE-10).
 - **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
   "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
   opened from the list (Settings, then the page's title); the home has none.
@@ -1838,7 +1871,8 @@ names come from plugins, so a plugin could choose when a notice appears.
   `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
   own result, `path-refused`, never `{}` and never "not a game". `ENOENT` and `ESRCH` mean the
   process is gone and stay "not a game"; any other system error is `unreadable`: skipped, said once
-  per code, never "not a game" and never given to the unclaimed-console check. The SETTINGS-104 never-read check needs the program's real
+  per code (the code only, no path), never "not a game" and never given to the unclaimed-console
+  check, never opened, and with no notice from its command line. The SETTINGS-104 never-read check needs the program's real
   path, so a refused path is never treated as readable.
 - **SETTINGS-531** A `path-refused` process is never opened or attached to, whatever its command
   line says: the launch wrapper's scan goes on to the next process before its unclaimed-console
@@ -1863,7 +1897,10 @@ names come from plugins, so a plugin could choose when a notice appears.
   error code and that the daemon can't see what some programs run, with no path and no command
   line; later ones add none. A ROM named on a command line is hashed to be told apart: its path,
   size, times and sha1 are kept in `image-hashes.json` (0600, on the PC only), and a ROM that can't
-  be hashed is said once to the journal, by its base name with control characters taken out.
+  be hashed is said once to the journal, by its base name with control characters taken out, and
+  is not read again for a minute (on the monotonic clock) unless the file changes (its size or
+  times) sooner, then it is tried again; the failure is kept in memory and never written to
+  `image-hashes.json`.
 - **SETTINGS-535** An N64 ROM named on a command line is read through a non-blocking open of a
   regular file, so a FIFO named like a ROM is not a ROM and does not hang the daemon.
 - **SETTINGS-536** A process whose read fails with no system code is `unreadable` like any other

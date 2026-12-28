@@ -290,7 +290,12 @@
 - **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
 - **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A plugin that names no places, a place no part names, and a game that isn't being read keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in builds as before.)_
 - **MAP-52** A place's map is listed as its part lands, not when the whole build ends: the writer writes the locations index (`manifest.json`) and the asset index (`assets-manifest.json`) after each part it stores, merged into what an earlier run left, and the run's end is still the final, complete write (it drops what no current part built). The PC says `assets:updated` for each part that wrote a place, while the job still runs, so the Map draws the player's place while the rest build, and a place whose part isn't stored yet keeps MAP-45's words for that place only. The browser demo does the same: the Worker tells the page each part's files as it stores it (`extractToStore`'s `onStored`) and the page answers them and says `assets:updated`; a build that then fails takes them back (DEMO-21). _(#133, 4: both places; each part's announcement is not coalesced, so a Freedoom 1 build of 38 parts makes a screen reload its map data up to 38 times)_
-- **MAP-53** While the PC (or the demo page) builds the maps of the game on screen, the app's notification area shows a small bar with "Building maps: N of M" (`role=progressbar`, N of M) on every tab and in Settings, from the same job as MAP-45; nothing before the run has listed its parts. It goes when the build ends. A build that failed with nothing built, or with a reason, says "The maps could not be built:" and why, with a Dismiss ×, until it is dismissed. The Map's own words never carry the count: there is one count on the app's page (the demo's loading list's own row is #132's). _(#133, 3)_
+- **MAP-53** While the PC (or the demo page) builds the maps of any game, the cog shows the bar
+  (NOTICE-01) and Settings starts with its row (NOTICE-07), from the same job as MAP-45; nothing
+  before the run has listed its parts but the bar sliding (NOTICE-04). They go when the build ends
+  (NOTICE-09). The Map's own words never carry the count: there is one count on the app's page (the
+  demo's loading list's own row is #132's). _(#133, 3; moved to the cog and Settings by #818,
+  2026-12-27)_
 - **MAP-49** The route line (the dashed red line to where the Map sends the player) has a dark
   casing under its dash, wider than the dash, following the same path on every frame and every
   floor, so it reads on mid-lightness ground (about 1.3:1 bare against a slate ramp's middle
@@ -669,7 +674,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   line for the game names that the last build failed, why in one line (the first part's reason,
   and how many others), and that the maps shown are the earlier ones only where that holds (an
   earlier build left maps and this one built none: not on a first build, nor after a build some of
-  whose parts built); the notification over every tab, the Map's included, says the same. The daemon logs the same facts under
+  whose parts built); Needs you lists it (NOTICE-09). The daemon logs the same facts under
   `gameslate:assets`. _(#461)_
 - **MAP-150** A live enemy or NPC may name the map cell it is in (`cell`, the same ids as MAP-19's
   `exploredWhen` and MAP-99's pin `cell`; sdk 0.34.0). An actor that names none reads as before. A
@@ -1090,13 +1095,13 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-543** The far end of the way just taken lights (MAP-451) as a round mark too: its edge and a
   ring round it are the theme's accent and its fill the tint. _(#651: a mark's dot is not drawn, so
   on a phone most far ends never lit)_
-- **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
-  notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
-  of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with
-  " · resting" after it while the build rests between parts. The Map's words for a place with no
-  map yet (MAP-45) become "Building this level's map slowly while you play…", still with no count
-  (one count on the page). The cog's job line reads the bar's sentence, then " · " and the part
-  being built, or "resting" while it rests. A build that is not gentle reads as it did. _(#594)_
+- **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. Settings'
+  first row (NOTICE-07) reads "41 of 68, slowly while you play" (parts done of parts in all), with
+  ", resting" after it while the build rests between parts. The Map's words for a place with no map
+  yet (MAP-45) become "Building this level's map slowly while you play…", still with no count (one
+  count on the page). The job on the plugin's page (NOTICE-08) reads "Building slowly while you
+  play: 296 of 388", then " · " and the part being built, or "resting" while it rests. A build
+  that is not gentle reads as it did. _(#594; the row and the page by #818)_
 - **MAP-321** While a build rests between parts its status names no part: `building` is empty,
   `current` (the part that finished last) is dropped, and `resting` is set; the next part to start
   clears `resting`. The cog never shows a finished part's name through a rest. _(#594)_
@@ -1575,8 +1580,8 @@ Nothing is read from a game or a plugin.
   Hybrid draws it at every height, and name the check. _(#584)_
 - **MAP-480** When the game a gentle build (MAP-86) is for quits, the build stops resting: a rest
   under way ends within a tenth of a second and no later part is followed by one, whatever was
-  still owed (MAP-322). The part being built finishes, and the notification bar and the cog read as
-  for an ordinary build ("Building maps: N of M", MAP-320). Only that game's quit does this:
+  still owed (MAP-322). The part being built finishes, and the cog and Settings read as
+  for an ordinary build (no "slowly", MAP-320). Only that game's quit does this:
   another game's quit, a build that is not gentle, or one that has ended is left as it is. A
   build already running keeps its one builder thread after the quit: only its rests stop.
   _(#594, the maintainer on 2026-12-25: the build stayed slow after the game closed)_
@@ -1663,6 +1668,17 @@ map, MAP-518), never from a game's name.
   node on the geometry of `tools/ui-check-exit-names-fixture.mjs` (390 x 844 and 820 x 1180) and on
   gates 44 to 88 px apart, so all four are named without a browser (MAP-562).
 
+- **MAP-570** The WebKit and Chromium pinch check (`tools/ui-check-map-pinch.mjs`, MAP-564 to
+  MAP-569) fails in a full demo run when, in either engine, no game's Map had a picture of the
+  ground that the pinch zoomed: a floor drawn as an outline or from its mesh has none, and the
+  check would pass on nothing. A run over some games only is excused. Where the first floor has
+  no picture it looks at the last floor. _(#841 follow-up, the lead, 2026-12-27)_
+- **MAP-571** The demo's Woodfall Temple (Majora's Mask, made-up floors) has a Render picture on its
+  last floor: a 64 x 64 PNG of a made-up pattern written by `tools/make-demo-render.mjs`, checked in
+  with the demo's other made-up maps, listed in its `assets-manifest.json` with `imageExt` png, and
+  derived from no game (`.claude/rules/data-licensing.md`), so the run has a floor with a picture
+  to pinch. _(#841 follow-up)_
+
 ## A floor painted from an angle (#829)
 
 - **MAP-544** A floor may carry `camera`, twelve numbers (a 3x4 matrix, row by row): a world point
@@ -1700,7 +1716,9 @@ map, MAP-518), never from a game's name.
   its own drawing.
 - **MAP-565** The stand-in is seen from the first frame the zoom changes and stays through the whole
   pinch, and for as long after as the sharp picture takes to be drawn: it goes only when the ground
-  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom. A sharp
+  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom (so
+  at the camera's limit, where the zoom has stopped, it may go while the fingers still spread; the
+  pinch check holds it for every frame in which the zoom still changed). A sharp
   picture for a zoom the pinch has left changes nothing. Panning alone changes no size and shows
   none.
 - **MAP-566** The sharp picture takes the stand-in's place with no flash or jump: it is the same

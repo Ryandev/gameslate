@@ -122,7 +122,7 @@ describe('the first-time read dialog', () => {
         expect(d.text()).not.toContain('File:');
     });
 
-    it('SETTINGS-368: a warning kind this page does not know is one fixed sentence, and the question stays', () => {
+    it('SETTINGS-368, SETTINGS-544: a warning kind this page does not know is one fixed sentence, and the question stays', () => {
         const state = ConsentStateSchema.parse({
             type: 'consent:state',
             problem: null,
@@ -138,7 +138,9 @@ describe('the first-time read dialog', () => {
         const p = state.prompts[0] ?? prompt();
         expect(p.warnings).toHaveLength(1);
         const d = render(<ConsentDialog prompt={p} onAnswer={noAnswer} />);
-        expect(d.text()).toContain("GameSlate can't check this one.");
+        expect(d.text()).toContain(
+            'There is a warning here this page is too old to show. Reload it.',
+        );
         expect(d.text()).not.toContain('secret OS text');
         expect(d.container.querySelectorAll('.consent-warning')).toHaveLength(1);
     });

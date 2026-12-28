@@ -39,6 +39,8 @@ let failsToOpen = new Set<number>();
 let matchOf: ((pid: number, plugins: readonly PinnedSource[]) => typeof match) | null = null;
 /* processes whose path the system refuses (SETTINGS-530), and what their command line names */
 const pathRefused = new Set<number>();
+/* processes whose read failed with another system code (EIO, EMFILE: SETTINGS-530): skipped */
+const unreadable = new Set<number>();
 let commandLineGame:
     | ((
           pid: number,
@@ -47,9 +49,11 @@ let commandLineGame:
     | null = null;
 vi.mock('./attach/process-match.js', () => ({
     matchPluginForPid: (pid: number, plugins: readonly PinnedSource[]) =>
-        pathRefused.has(pid)
-            ? { kind: 'path-refused', code: 'EACCES' }
-            : { kind: 'matched', match: matchOf ? matchOf(pid, plugins) : match },
+        unreadable.has(pid)
+            ? { kind: 'unreadable' }
+            : pathRefused.has(pid)
+              ? { kind: 'path-refused', code: 'EACCES' }
+              : { kind: 'matched', match: matchOf ? matchOf(pid, plugins) : match },
     gameOnCommandLine: (pid: number, plugins: readonly PinnedSource[]) =>
         commandLineGame ? commandLineGame(pid, plugins) : null,
 }));
@@ -156,6 +160,7 @@ beforeEach(() => {
     match = { plugin };
     matchOf = null;
     pathRefused.clear();
+    unreadable.clear();
     commandLineGame = null;
     opened.length = 0;
     closed.length = 0;
@@ -419,6 +424,40 @@ describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => 
         const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
         expect(direct.enrich('oot', wrapperState)).toBe(wrapperState);
         expect(opened).toEqual([]);
+    });
+});
+
+describe('a process whose read fails with another system code (SETTINGS-530, 531)', () => {
+    beforeEach(() => {
+        unreadable.add(50);
+        /* what its command line would say, were it asked: a notice may never come of it */
+        commandLineGame = pid => (pid === 50 ? { plugin } : null);
+    });
+
+    it('SETTINGS-530: says nothing, though its command line names a game', () => {
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual([]);
+        expect(opened).toEqual([]);
+    });
+
+    it('SETTINGS-530: the scan goes on to the next process, which is a game', () => {
+        tree[60] = [1, 600];
+        matchOf = pid => (pid === 60 ? { plugin } : {});
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
+        direct.pollTick();
+        expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through/)]);
+    });
+
+    it("SETTINGS-531: is never attached to, though it would match the wrapper's game, and the next descendant is", () => {
+        unreadable.add(40);
+        const alone = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        expect(alone.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(opened).toEqual([]);
+        tree[41] = [20, 410];
+        const both = setup({ bridge: true, wrappers: [wrapper], pids: ['40', '41'] });
+        expect(both.direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(opened).toEqual([41]);
     });
 });
 

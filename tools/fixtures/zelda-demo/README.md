@@ -18,3 +18,10 @@ demo's own location, "Cellar" in an area the demo never visits, "West Room" with
 Its east room is a cell explored only away from the Water Temple, so never in the demo: the
 spoiler check sees it left out at level 1, in the grey fog at level 2 and drawn at level 3
 (`tools/ui-check-fog.mjs`, MAP-19).
+
+Woodfall Temple's last floor (`woodfall_temple-demo-7`) has a Render picture,
+`maps/woodfall_temple-demo-7.png`, listed in `assets-manifest.json`: a 64 x 64 made-up pattern (a
+checkerboard with a stripe) written by `tools/make-demo-render.mjs` from nothing, with no game art
+(`.claude/rules/data-licensing.md`). It is there so `yarn ui:demo` has a floor drawn from a
+picture, which the pinch check (`tools/ui-check-map-pinch.mjs`, MAP-564 to MAP-571) zooms to see the
+stand-in under it; the other demo floors are drawings, whose Map has no picture to drop.

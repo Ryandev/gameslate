@@ -18,6 +18,7 @@
  */
 
 import { launchWebkit } from './demo-webkit.mjs';
+import { closeRouted } from './close-routed.mjs';
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { checkDoomPinTags } from './ui-check-doom-pins.mjs';
 import { checkMapTools } from './ui-check-map-tools.mjs';
@@ -49,6 +50,8 @@ import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
+import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
+import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
@@ -148,6 +151,7 @@ async function checkGame(browser, game, demo) {
     /* THEME-02 holds on every game's pages, not only the Zelda ports' (it ran only in their
      * checks until 2026-12-10, and an empty objectives line on the gold went unseen) */
     await checkTheme(page, game, expect);
+    await checkBusy(page, game, expect);
     if (game in DEMO_LOCAL_ASSETS) {
         await checkPinPopover(page, game, expect);
         await checkPinAnchors(page, game, expect);
@@ -163,7 +167,7 @@ async function checkGame(browser, game, demo) {
     await checkGameQuits(page, game, demo, expect);
 
     expect(game, errors.length === 0, `page errors: ${errors.join(' | ')}`);
-    await ctx.close();
+    await closeRouted(ctx);
 }
 
 /* Routes follow walkable ground (the extracted navigation graph), not a straight line through
@@ -426,6 +430,7 @@ try {
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
+failures.push(...mapPinchUnreached(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
