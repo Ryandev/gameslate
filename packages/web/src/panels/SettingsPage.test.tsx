@@ -1157,6 +1157,34 @@ describe('SettingsPage', () => {
         );
     });
 
+    it('SETTINGS-505, 506: Keep the screen awake is announced as a switch, named by its label, with its state', () => {
+        const off = settings({ stayAwakeOn: false });
+        open(off, 'This screen');
+        const row = off.button(/Keep the screen awake/);
+        expect(row?.getAttribute('role')).toBe('switch');
+        expect(row?.getAttribute('aria-checked')).toBe('false');
+        expect(row?.querySelector('.switch')?.getAttribute('aria-hidden')).toBe('true');
+        expect(row?.textContent).toContain('Keep the screen awake');
+        leave(off);
+        const on = settings({ stayAwakeOn: true, stayAwakeHeld: true });
+        open(on, 'This screen');
+        expect(on.button(/Keep the screen awake/)?.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('SETTINGS-507: a switch row stays a focusable button, so Space and Enter turn it', () => {
+        const onToggleStayAwake = vi.fn();
+        const r = settings({ onToggleStayAwake });
+        open(r, 'This screen');
+        const row = r.button(/Keep the screen awake/);
+        /* a button's own keys: the browser sends a click for Space and Enter on a focused one */
+        expect(row?.tagName).toBe('BUTTON');
+        expect(row?.getAttribute('type')).toBe('button');
+        expect(row?.tabIndex).toBe(0);
+        expect(row?.disabled).toBe(false);
+        r.click(row);
+        expect(onToggleStayAwake).toHaveBeenCalledOnce();
+    });
+
     it('SETTINGS-363: never says Awake while nothing is held, and says so in the row', () => {
         const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
         expect(headOf(r, 'This screen')).toEqual(['This screen', '● Tap to retry']);

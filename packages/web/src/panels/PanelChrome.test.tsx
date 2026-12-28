@@ -80,7 +80,7 @@ describe('OptionToggle', () => {
     it('SETTINGS-500: draws a switch, not a tick, hidden from a screen reader, with the state on the button', () => {
         const r = render(
             <>
-                <OptionToggle label="Keep awake" checked onToggle={() => undefined} asSwitch />
+                <OptionToggle label="Keep awake" checked onToggle={() => undefined} />
                 <OptionToggle label="Other" checked={false} onToggle={() => undefined} />
             </>,
         );

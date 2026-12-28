@@ -82,7 +82,6 @@ function SwitchRow(props: {
             checked={props.on}
             disabled={!props.usable}
             onToggle={props.onPress}
-            asSwitch
             {...(props.line === undefined ? {} : { line: props.line })}
         />
     );

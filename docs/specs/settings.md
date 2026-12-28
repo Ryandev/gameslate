@@ -1900,3 +1900,13 @@ A game's page links to its permissions (#546, the mock-up's `3-game.png`; SETTIN
 - **SETTINGS-482** Every on/off option row in the app is the one switch: the Map's option rows
   (Map view, POIs, areas, categories) are drawn by the shared `OptionToggle` (the green switch of
   SETTINGS-500), not a copy of it, so a change to the switch reaches them all.
+
+- **SETTINGS-505** Every option row (`OptionToggle`: the Map's options, "Keep the screen awake", the
+  permission switches) is announced as a switch with its state: `role="switch"` and `aria-checked`,
+  where it read as a plain button with no state. Its name for a screen reader is the row's label.
+- **SETTINGS-506** The row's green switch stays a picture (`aria-hidden`), so the state is said once, by
+  the row.
+- **SETTINGS-507** The row stays a focusable button, so Space and Enter turn it and the focus stays
+  on it.
+- **SETTINGS-508** The Map's option rows, every one, are switches as above, with `aria-checked`
+  matching what the picture shows.
