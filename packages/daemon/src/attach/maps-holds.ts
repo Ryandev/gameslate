@@ -84,10 +84,10 @@ export class MapsHolds {
         const perms = this.host.blocks.permissions.now();
         if (perms.kind === 'problem') return perms.reason;
         const games = this.host.loadedGames().find(p => p.pluginId === pluginId)?.gameIds ?? [];
-        const others = games.filter(id => {
-            const mine = this.host.foldersOf(id);
-            return mine.length > 0 && !mine.includes(chosen);
-        });
+        /* a sister game with no folder found yet is held too: its folder, when it turns up, starts off */
+        const others = games.filter(
+            id => this.host.offered(id)?.hasMaps && !this.host.foldersOf(id).includes(chosen),
+        );
         if (others.length === 0) return null;
         return this.host.blocks.permissions.write(
             others.reduce((content, id) => withNoMaps(content, id, true), perms.content),
