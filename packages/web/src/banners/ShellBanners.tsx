@@ -6,7 +6,7 @@ import { readPopUpFor } from '../panels/readQuestionRules.js';
 import { ConnectBanner } from './ConnectBanner.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
-import { MapsBuildToastSlot } from './MapsBuildToast.js';
+import { RebuildWhileIdle } from './RebuildWhileIdle.js';
 import { consentHoldsGame, consentReadingGame } from './ConsentBanners.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
@@ -99,7 +99,7 @@ export function ShellBanners({
                 <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
             )}
             {/* the PC's map build toast (MAP-53), or in its place the rebuild strip in the flow (SHELL-53) */}
-            {stream === 'streaming' && <MapsBuildToastSlot m={m} mayChange={mayChange} />}
+            {stream === 'streaming' && <RebuildWhileIdle m={m} mayChange={mayChange} />}
         </>
     );
 }

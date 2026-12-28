@@ -161,6 +161,27 @@ export class AssetStamps {
         );
     }
 
+    /** Whether every stamped part, listed this run or not, carries this run's key: its code (and
+     * wasm), game, pick and every input file. A key made of the inputs alone is no match: the key
+     * is one hash of all of them, so a part kept from another code never equals it. A part whose
+     * build failed has no key, and no stamps at all match nothing. */
+    allMatchKey(): boolean {
+        const stamps = Object.values(this.assets);
+        return stamps.length > 0 && stamps.every(stamp => stamp.key === this.key);
+    }
+
+    /** Whether every one of these locations (the maps a manifest lists) is one a stamp carrying
+     * this run's key lists: a map built before stamps existed, or one whose stamp is gone, is not
+     * covered, whatever the stamps that are there say. */
+    coversLocations(ids: Iterable<string>): boolean {
+        const covered = new Set(
+            Object.values(this.assets)
+                .filter(stamp => stamp.key === this.key)
+                .flatMap(stamp => stamp.index.locations),
+        );
+        return [...ids].every(id => covered.has(id));
+    }
+
     /** The index entries an earlier run recorded for this asset (none if it never built). */
     indexOf(assetId: string): AssetIndex {
         return (

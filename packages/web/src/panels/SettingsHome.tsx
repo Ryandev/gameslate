@@ -1,6 +1,8 @@
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
 import type { NeedItem } from '../settings/settings-needs.js';
 import { SettingsIcon } from './SettingsIcons.js';
+import { BusyRow } from './BusyRow.js';
+import type { Busy } from '../settings/busy.js';
 
 /** A page's row in the home list: a word beside the title, with a mark when it is a state
  * (SETTINGS-165, 170). */
@@ -147,12 +149,16 @@ export function SettingsHome(props: {
     playing: string | null;
     devices: number;
     needs: { rows: readonly NeedItem[]; dismiss: (key: string) => void };
+    /** what GameSlate is busy with: the first row (NOTICE-07) */
+    busy?: Busy | null;
+    onOpenBusy?: (busy: Busy) => void;
     onGo: (id: SettingsPageId) => void;
 }) {
     const { rows: items, dismiss } = props.needs;
     const dotted = new Set<string>(items.map(n => n.page));
     return (
         <>
+            {props.busy && <BusyRow busy={props.busy} onOpen={b => props.onOpenBusy?.(b)} />}
             <HeaderCard
                 playing={props.playing}
                 devices={props.devices}

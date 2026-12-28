@@ -179,6 +179,13 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
     choice, one marked, each with its line of explanation where it has one; a tap on a row picks
     it. No dropdown (the maintainer, 2026-12-27, #833). The Map's floors and places stay tabs, a
     dropdown only where they don't fit (2026-12-25).
+14. **A notice goes in one of five places** (the maintainer, 2026-12-27, #818; `docs/specs/notices.md`):
+    GameSlate is busy: the bar in the cog's button and the row at the top of Settings, no box, no
+    other bar. Something waits on you and the game goes on: the number on the cog and Needs you,
+    never a line on a page. The page can't show your game: one line under the tabs, the most
+    serious only, with its way out. You just did something: one short message at the bottom. Something
+    is missing from a page: the page says why in that spot, once; a pop-up only for a question the
+    game can't start without, or one the player opened.
 
 ## Design rules (every game)
 

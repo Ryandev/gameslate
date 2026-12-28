@@ -20,6 +20,8 @@ import {
     type SettingsPlace,
 } from '../settings/settings-route.js';
 import { PluginsPage } from './PluginsPage.js';
+import { busyHash } from './BusyRow.js';
+import { useBusy } from '../hooks/useBusy.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import type { pluginCrumbs } from '../settings/plugin-crumbs.js';
 import { useGamePlace } from '../hooks/useGamePlace.js';
@@ -230,6 +232,7 @@ export function SettingsPage(props: SettingsPageProps) {
     useKeptPlace(place, page);
     useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
+    const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     const later = laterCrumbs(place, { plugin, game, permissions, data: props.plugins.data });
     const heading = headingOf(place, later, row);
     return (
@@ -261,6 +264,10 @@ export function SettingsPage(props: SettingsPageProps) {
                         playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                         devices={props.connStatus === 'live' ? props.connectedClients : 0}
                         needs={needs}
+                        busy={busy}
+                        onOpenBusy={b => {
+                            window.location.hash = busyHash(b);
+                        }}
                         onGo={go}
                     />
                 )}

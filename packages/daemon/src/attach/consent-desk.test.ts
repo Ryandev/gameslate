@@ -222,7 +222,7 @@ describe('the first-time prompt (SETTINGS-107)', () => {
         expect(r.desk.mayRead('g')).toBe(false);
         expect(r.desk.stateFor({ canChange: true }).prompts[0]).toMatchObject({
             program: { name: null, pid: null },
-            warnings: [{ kind: 'build-not-listed' }],
+            warnings: [{ kind: 'build-not-listed' }, { kind: 'path-unseen' }],
         });
     });
 
@@ -530,6 +530,59 @@ describe('what the prompt carries (SETTINGS-110, 111)', () => {
         const [p] = r.desk.stateFor({ canChange: true }).prompts;
         expect(p?.file).toBeNull();
         expect(p?.warnings).toEqual([]);
+    });
+
+    /* a desk whose look at the program's file is whatever `now.exe` says at each look, so a program
+     * can be seen, then gone at a refresh */
+    const changing = (first: ExeRead) => {
+        const now = { exe: first };
+        const r = rig([A()]);
+        r.desk = new ConsentDesk({
+            consents: r.consents,
+            blocks: r.blocks,
+            plugins: () => r.plugins,
+            pc,
+            exePathOf: () => now.exe,
+            log: line => r.journal.push(line),
+            say: () => {},
+            readable: () => {},
+            unreadable: () => {},
+        });
+        return { r, now };
+    };
+
+    it('SETTINGS-540: a program gone at a refresh keeps the File line and warnings it was shown, and its question', () => {
+        const { r, now } = changing({ kind: 'path', path: `${home}/elsewhere.elf` });
+        r.desk.attached(attach({ started: 'found-running' }));
+        const shown = r.desk.stateFor({ canChange: true }).prompts[0];
+        expect(shown?.file).not.toBeNull();
+        expect(shown?.warnings.map(w => w.kind)).toEqual(['outside-game-folders', 'found-running']);
+        now.exe = { kind: 'gone' };
+        r.desk.refresh();
+        const after = r.desk.stateFor({ canChange: true }).prompts;
+        expect(after).toHaveLength(1);
+        expect(after[0]?.file).toBe(shown?.file);
+        expect(after[0]?.warnings).toEqual(shown?.warnings);
+        expect(after[0]?.promptId).toBe(shown?.promptId);
+    });
+
+    it('SETTINGS-540: a refused look then gone keeps the unseen-file sentence; the question ends with the game', () => {
+        const { r, now } = changing({ kind: 'refused' });
+        r.desk.attached(attach());
+        now.exe = { kind: 'gone' };
+        r.desk.refresh();
+        const [p] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(p?.warnings.map(w => w.kind)).toEqual(['path-unseen']);
+        r.desk.gameStopped('g');
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+
+    it('SETTINGS-541: a state with no process id is a program not seen, so the file is not taken as safe', () => {
+        const r = rig([A()], `${home}/Games/game/g.elf`);
+        r.desk.attached(attach({ pid: null, program: null }));
+        const [p] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(p?.warnings.map(w => w.kind)).toContain('path-unseen');
+        expect(p?.file).toBeNull();
     });
 
     it('SETTINGS-111: Allow on a build the plugin does not list still reads nothing', () => {
