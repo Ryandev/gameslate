@@ -265,6 +265,10 @@ export function stockThemeBlock(css) {
     return block;
 }
 
+/** The browsers it is for (BROWSER-08); the app's own check turns away only one that can't work. */
+const BROWSERS =
+    "Chrome, Edge or Safari, in a version from the last two years. Firefox may work, but we haven't tested it.";
+
 /** The page. `support` is the plugins' support data (tools/site/support.json). */
 export function renderSitePage(support = readSupport()) {
     const main = `<div class="wrap hero">
@@ -274,7 +278,7 @@ export function renderSitePage(support = readSupport()) {
 <p class="lede">GameSlate runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about your game leaves your home unless you use Chat; the few downloads GameSlate makes tell the other end your PC’s internet address.</p>
 <p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#works">Does it work for me?</a></p>
 <p class="note">The demo runs Freedoom in your browser with the real app beside it. Nothing to install.</p>
-</div>
+<p class="note">${esc(BROWSERS)}</p></div>
 ${shot(shotById('map'))}
 </div>
 ${worksSection(support)}

@@ -119,9 +119,16 @@ const visibleKinds = () =>
  * outliving its test would reveal the steps in another's */
 beforeEach(() => {
     vi.useFakeTimers();
+    /* what jsdom lacks and a current browser has (BROWSER-07's feature test) */
+    vi.stubGlobal('ResizeObserver', function ResizeObserver() {});
+    Object.defineProperty(HTMLScriptElement.prototype, 'noModule', {
+        value: false,
+        configurable: true,
+    });
 });
 
 afterEach(() => {
+    Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -439,6 +446,23 @@ describe('the landing page', () => {
         expect(painted()).toBe('checking');
         await vi.advanceTimersByTimeAsync(CHECK_FOR_MS);
         expect(painted()).toBe('steps');
+    });
+
+    it('BROWSER-07: a browser too old for the app is told so, in place of the steps, and tries nothing', async () => {
+        vi.stubGlobal('ResizeObserver', undefined);
+        vi.stubGlobal('Image', FakeImage);
+        probes = [];
+        const html = pageFor(false);
+        loadMarkup(html);
+        vm.runInThisContext(scriptOf(html));
+        const alert = document.querySelector('[role="alert"]');
+        expect(alert?.textContent).toBe(
+            'This browser is too old for GameSlate. Update it, or open this page in Chrome, Edge or Safari.',
+        );
+        expect(painted()).toBe('neither');
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS * 3);
+        expect(painted()).toBe('neither');
+        expect(probes).toHaveLength(0);
     });
 
     it('PAIRING-46: hides the steps before the body is read', () => {

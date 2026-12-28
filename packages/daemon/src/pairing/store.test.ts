@@ -55,15 +55,17 @@ describe('Add a device', () => {
         expect(s.store.pendingCodes()).toEqual([]);
     });
 
-    it('PAIRING-11: a code works for 5 minutes on the monotonic clock, and a wall-clock step moves nothing', () => {
+    it('PAIRING-11, 75: a code works for 15 minutes on the monotonic clock, and a wall-clock step moves nothing', () => {
         const s = storeIn();
         const { code } = s.store.addCode();
         s.clock.wall -= 60 * 60_000;
         s.clock.mono += CODE_LIFETIME_MS - 1;
-        expect(s.store.pendingCodes()).toEqual([{ id: expect.any(String), expiresInMs: 1 }]);
+        expect(s.store.pendingCodes()).toEqual([
+            { id: expect.any(String), expiresInMs: 1, typedUsedUp: false },
+        ]);
         s.clock.mono += 1;
         expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
-        expect(CODE_LIFETIME_MS).toBe(5 * 60_000);
+        expect(CODE_LIFETIME_MS).toBe(15 * 60_000);
     });
 
     it('PAIRING-11: a cancelled code pairs nothing', () => {
