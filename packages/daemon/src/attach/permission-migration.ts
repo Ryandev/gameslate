@@ -110,7 +110,7 @@ export function applyHeldLive(
             games.set(id, { ...before, live: false });
         }
     }
-    return { games, held: content.held };
+    return { ...content, games };
 }
 
 /** The plugin's `feature` held off (its old plugin-wide switch standing). Pure. */
@@ -120,7 +120,23 @@ export function addHeld(
     feature: PluginFeature,
 ): PermissionContent {
     const features = new Set(content.held.get(pluginId) ?? []).add(feature);
-    return { games: content.games, held: new Map(content.held).set(pluginId, features) };
+    return { ...content, held: new Map(content.held).set(pluginId, features) };
+}
+
+/** Whether the game has "build no maps" kept for it (SETTINGS-670). */
+export const isNoMaps = (content: PermissionContent, gameId: string) =>
+    content.noMaps?.has(gameId) === true;
+
+/** The game's "build no maps" kept (on) or ended (off). Pure. */
+export function withNoMaps(
+    content: PermissionContent,
+    gameId: string,
+    on: boolean,
+): PermissionContent {
+    const noMaps = new Set(content.noMaps ?? []);
+    if (on) noMaps.add(gameId);
+    else noMaps.delete(gameId);
+    return { ...content, noMaps };
 }
 
 const withoutFeature = (features: ReadonlySet<PluginFeature>, feature: PluginFeature) =>
@@ -139,7 +155,7 @@ export function dropHeld(
     const features = content.held.get(pluginId);
     if (!features?.has(feature)) return content;
     return {
-        games: content.games,
+        ...content,
         held: new Map(content.held).set(pluginId, withoutFeature(features, feature)),
     };
 }

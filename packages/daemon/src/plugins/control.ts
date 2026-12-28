@@ -34,7 +34,7 @@ import type { LoadedPlugins } from './loader.js';
 import { PluginFeatureSchema, type PluginFeature } from './settings.js';
 import { PermissionWriter } from '../attach/permission-writes.js';
 import * as perm from './permission-host.js';
-import type { ReadingBlocks } from '../attach/reading-blocks.js';
+import { mapsHeldFor, type ReadingBlocks } from '../attach/reading-blocks.js';
 import { pluginViewOf } from './plugin-view.js';
 import { blockPosts } from '../attach/block-posts.js';
 import { SourceGate } from '../attach/source-gate.js';
@@ -238,11 +238,11 @@ export class PluginControl {
             : null;
     }
 
-    /** Whether the plugin's old maps switch is still held, its folders not yet written (SETTINGS-270):
-     * no map is built then. A file that can't be read is said by the checks after this one. */
-    mapsHeld(pluginId: string): boolean {
+    /** Whether the game's maps are held: its own "build no maps" (SETTINGS-670), or its plugin's old
+     * maps switch, its folders not yet written (SETTINGS-270): no map is built then. A file that can't be read is said by the checks after this one. */
+    mapsHeld(of: { pluginId: string; gameId: string }): boolean {
         const now = this.opts.blocks.now();
-        return now.kind === 'ok' && now.heldAssets.has(pluginId);
+        return now.kind === 'ok' && mapsHeldFor(now, of.pluginId, of.gameId);
     }
 
     /** Records the grants the page showed for a loaded or hidden plugin (FILES-08, 11). */

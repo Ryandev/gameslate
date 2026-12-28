@@ -89,6 +89,7 @@ function rig(opts: RigOptions = {}) {
                 filesAgain: new Set<string>(),
                 heldLive: new Set<string>(),
                 heldAssets: new Set<string>(),
+                noMaps: new Set<string>(),
             }),
         },
         plugins: () => [loaded],

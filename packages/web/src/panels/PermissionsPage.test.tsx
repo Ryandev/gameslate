@@ -1,6 +1,8 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
+import { pluginsData } from '../testing/plugins.js';
+import type { PluginsResponse } from '@gameslate/sdk';
 import { usePermissions, type PermissionChange } from '../hooks/usePermissions.js';
 import {
     PermissionsListingSchema,
@@ -47,6 +49,7 @@ function setup(
         stale?: boolean;
         saving?: (key: string) => boolean;
         filesOf?: (pluginId: string) => FilesAgain | null;
+        plugins?: PluginsResponse | null;
     } = {},
 ) {
     const changes: PermissionChange[] = [];
@@ -63,6 +66,7 @@ function setup(
             gameId={over.gameId ?? null}
             mayChange={over.mayChange ?? true}
             {...(over.filesOf ? { filesOf: over.filesOf } : {})}
+            {...(over.plugins ? { plugins: over.plugins } : {})}
             onGo={onGo}
         />,
     );
@@ -84,6 +88,21 @@ describe('SETTINGS-390: the list of games', () => {
         expect(rows[1]?.querySelector('[aria-hidden="true"]')?.textContent).toContain('●');
         r.click(rows[0]);
         expect(onGo).toHaveBeenCalledWith('mm');
+    });
+});
+
+describe('SETTINGS-674: a game’s page says why its folders could not be listed', () => {
+    it('shows the PC’s reason when it could not look for folders, and nothing when it could', () => {
+        const none = game({ switches: { read: sw(true), live: sw(true), folders: [] } });
+        const said = setup(listing([none]), {
+            gameId: 'oot',
+            plugins: pluginsData({ foldersError: 'The game folders could not be listed' }),
+        });
+        expect(said.r.container.querySelector('[role="alert"]')?.textContent).toBe(
+            'The game folders could not be listed',
+        );
+        const quiet = setup(listing([none]), { gameId: 'oot', plugins: pluginsData() });
+        expect(quiet.r.container.querySelector('[role="alert"]')).toBeNull();
     });
 });
 

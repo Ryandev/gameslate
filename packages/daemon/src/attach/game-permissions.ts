@@ -54,6 +54,8 @@ const FileSchema = z
             .record(z.string().min(1).max(MAX_GAME_ID), RecordSchema)
             .refine(r => Object.keys(r).length <= MAX_GAMES),
         held: z.record(PluginIdSchema, z.array(PluginFeatureSchema).max(2)),
+        /* games whose maps the player switched off by switching off their last folder (SETTINGS-670) */
+        noMaps: z.array(z.string().min(1).max(MAX_GAME_ID)).max(MAX_GAMES).default([]),
         legacy: SeenSchema.optional(),
     })
     .strict();
@@ -62,6 +64,8 @@ const FileSchema = z
 export interface PermissionContent {
     games: ReadonlyMap<string, GameRecord>;
     held: ReadonlyMap<string, ReadonlySet<PluginFeature>>;
+    /** games with "build no maps" kept for them: a folder offered later starts off (SETTINGS-670) */
+    noMaps?: ReadonlySet<string>;
 }
 
 export const PERMISSIONS_UNREADABLE =
@@ -97,6 +101,9 @@ function textOf(content: PermissionContent, seen: LegacySeen | undefined): strin
         version: 1,
         games: Object.fromEntries(games),
         held: Object.fromEntries(held),
+        ...(content.noMaps === undefined || content.noMaps.size === 0
+            ? {}
+            : { noMaps: [...content.noMaps].sort() }),
         ...(seen === undefined ? {} : { legacy: seen }),
     };
     return `${JSON.stringify(file, null, 2)}\n`;
@@ -139,6 +146,7 @@ function load(file: string): Read {
                     held: new Map(
                         Object.entries(parsed.data.held).map(([id, f]) => [id, new Set(f)]),
                     ),
+                    noMaps: new Set(parsed.data.noMaps),
                 },
                 seen: parsed.data.legacy,
             };
@@ -243,7 +251,7 @@ export class GamePermissions {
             if (added.length > 0)
                 held.set(pluginId, new Set([...(held.get(pluginId) ?? []), ...added]));
         }
-        const problem = this.write({ games, held }, seen);
+        const problem = this.write({ ...loaded.content, games, held }, seen);
         return problem === null ? { kind: 'absorbed' } : { kind: 'problem', reason: problem };
     }
 

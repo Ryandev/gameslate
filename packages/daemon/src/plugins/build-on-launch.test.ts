@@ -242,7 +242,7 @@ describe('building a game by itself when it launches', () => {
         await buildOnLaunch(all.control, 'g');
         expect(all.control.currentJob()).toBeNull();
         /* the last folder off also stands as the hold (SETTINGS-599): nothing is built, and said so */
-        expect(all.control.mapsHeld('demo')).toBe(true);
+        expect(all.control.mapsHeld({ pluginId: 'demo', gameId: 'g' })).toBe(true);
     });
 
     describe('GAMEDIR-08: a folder the player agreed to', () => {

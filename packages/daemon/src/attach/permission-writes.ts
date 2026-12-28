@@ -1,6 +1,7 @@
 import type { ConsentDesk } from './consent-desk.js';
 import { recordOf } from './game-permissions.js';
 import type { LegacyMirror } from './legacy-mirror.js';
+import { MapsHolds } from './maps-holds.js';
 import {
     addHeld,
     applyHeldLive,
@@ -10,6 +11,7 @@ import {
 } from './permission-migration.js';
 import {
     folderIsBlocked,
+    mapsHeldFor,
     type BlocksNow,
     type FolderResolver,
     type ReadingBlocks,
@@ -63,7 +65,15 @@ export interface PermissionHost {
 const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export class PermissionWriter {
-    constructor(private readonly host: PermissionHost) {}
+    private readonly holds: MapsHolds;
+
+    constructor(private readonly host: PermissionHost) {
+        this.holds = new MapsHolds(host, {
+            blockFolder: folder => this.blockFolder(folder, true),
+            mirrored: mirror => this.mirrored(mirror),
+            dropHold: pluginId => this.dropHold(pluginId, 'assets'),
+        });
+    }
 
     /** Writes, then checks `held` against what is read back, then (only then) tells everyone. */
     private commit(
@@ -198,40 +208,36 @@ export class PermissionWriter {
         return ids.length > 0 ? ids.join(', ') : 'no game';
     }
 
-    /* every loaded plugin whose games' maps are built from the folder: each one's old maps switch
-     * may hold it blocked (SETTINGS-286) */
-    private holdersOf(folder: string): string[] {
-        return this.host
-            .loadedGames()
-            .map(p => p.pluginId)
-            .filter(id => this.foldersOfPlugin(id).includes(folder));
-    }
-
     /* Switching a folder on ends the hold of every plugin that covers it, else the next pass blocks
      * it again: each one's other folders stay blocked, as the hold had them (SETTINGS-286). */
     private allowFolder(folder: string): string | null {
-        for (const pluginId of this.holdersOf(folder)) {
-            const problem = this.releaseMapsHold(pluginId, folder);
-            if (problem !== null) return problem;
-        }
-        return this.clearNames(folder);
+        return this.holds.releaseFor(folder) ?? this.clearNames(folder);
     }
 
-    /* Blocks a folder; if that leaves every folder of a plugin's games blocked, "build no maps" now
-     * stands as that plugin's hold, so a folder offered later starts off too (SETTINGS-599). Switching
-     * one on ends it (allowFolder). */
+    /* Blocks a folder; if that leaves every folder of a game blocked, "build no maps" now stands for
+     * that game, so a folder offered to it later starts off too (SETTINGS-599, 670). It is the game's
+     * own: another game of the plugin with a folder on keeps building. Switching one of the game's
+     * folders on ends it (allowFolder). */
     private blockAndHold(folder: string, offered: boolean): string | null {
         const problem = this.blockFolder(folder, offered);
         if (problem !== null) return problem;
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
-        for (const pluginId of this.holdersOf(folder)) {
-            if (now.heldAssets.has(pluginId)) continue;
-            const all = this.foldersOfPlugin(pluginId);
-            if (all.length > 0 && all.every(f => this.isOff(now, f))) {
-                const held = this.holdMaps(pluginId);
-                if (held !== null) return held;
-            }
+        return this.holds.holdFullyOff(folder, f => this.isOff(now, f));
+    }
+
+    /** The player agreed to a folder for a game ("Use this folder", GAMEDIR-08): it is the choice of a
+     * folder, so a hold on the game's maps ends for it, as switching it on would (SETTINGS-671).
+     * `folders` are the names the game is offered now that it wasn't before. */
+    folderAgreed(gameId: string, folders: readonly string[]): string | null {
+        const offered = this.host.offered(gameId);
+        const now = this.host.blocks.now();
+        if (offered === null || now.kind === 'problem')
+            return now.kind === 'problem' ? now.reason : null;
+        if (!mapsHeldFor(now, offered.pluginId, gameId)) return null;
+        for (const folder of folders) {
+            const problem = this.setFolder(gameId, folder, true);
+            if (problem !== null) return problem;
         }
         return null;
     }
@@ -268,27 +274,6 @@ export class PermissionWriter {
         return folderIsBlocked(now.folders, folder, this.host.resolveFolder);
     }
 
-    /* The player chose a folder for a plugin whose old maps switch is still held: the choice ends the
-     * hold, and every other folder its games offer stays blocked, as the old switch had them
-     * (SETTINGS-286). Nothing happens for a plugin with no hold. */
-    private releaseMapsHold(pluginId: string, chosen: string): string | null {
-        const perms = this.host.blocks.permissions.now();
-        if (perms.kind === 'problem') return perms.reason;
-        if (!isHeld(perms.content, pluginId, 'assets')) return null;
-        for (const folder of this.foldersOfPlugin(pluginId)) {
-            if (folder === chosen) continue;
-            const problem = this.blockFolder(folder, true);
-            if (problem !== null) return problem;
-        }
-        return this.dropHold(pluginId, 'assets');
-    }
-
-    /* every folder the cog offers any game of the plugin */
-    private foldersOfPlugin(pluginId: string): string[] {
-        const games = this.host.loadedGames().find(p => p.pluginId === pluginId)?.gameIds ?? [];
-        return [...new Set(games.flatMap(id => this.host.foldersOf(id)))];
-    }
-
     /** A folder blocked or allowed by name, as the cog offers it (the old route; `offered` says some
      * game's maps may be built from it). */
     setFolderNamed(
@@ -297,12 +282,15 @@ export class PermissionWriter {
         offered: boolean,
         game?: string,
     ): string | null {
-        const holders = blocked ? [] : this.holdersOf(folder);
+        const holders = blocked ? [] : this.holds.holdersOf(folder);
+        const games = blocked ? [] : this.holds.gamesOfFolder(folder).map(g => g.gameId);
         return this.commit(
             `${game ?? this.gamesOffering(folder)}: folder ${blocked ? 'off' : 'on'}`,
             () => (blocked ? this.blockAndHold(folder, offered) : this.allowFolder(folder)),
             now =>
-                this.isOff(now, folder) === blocked && holders.every(id => !now.heldAssets.has(id)),
+                this.isOff(now, folder) === blocked &&
+                holders.every(id => !now.heldAssets.has(id)) &&
+                games.every(id => !now.noMaps.has(id)),
         );
     }
 
@@ -489,16 +477,7 @@ export class PermissionWriter {
         const live = loaded.filter(
             p => now.heldLive.has(p.pluginId) && p.gameIds.some(id => !now.liveOff.has(id)),
         );
-        const heldMaps = loaded.filter(p => now.heldAssets.has(p.pluginId));
-        /* a maps hold waits for the PC's folders, then blocks every folder not yet blocked, now and at
-         * each later pass: a folder offered later is blocked as it appears. It stands until the player
-         * switches a folder on (SETTINGS-286). */
-        const maps =
-            heldMaps.length > 0 && this.host.foldersKnown()
-                ? heldMaps
-                      .map(p => this.foldersOfPlugin(p.pluginId).filter(f => !this.isOff(now, f)))
-                      .flat()
-                : [];
+        const maps = this.heldFoldersToBlock(now, loaded);
         if (live.length === 0 && maps.length === 0) {
             if (moved && announce) this.host.changed();
             return null;
@@ -516,6 +495,23 @@ export class PermissionWriter {
         this.host.log('[permissions] the old plugin-wide switches were moved to each game');
         if (announce) this.host.changed();
         return null;
+    }
+
+    /* A maps hold (a plugin's old switch, or a game's own, SETTINGS-286, 670) waits for the PC's
+     * folders, then blocks every folder of what it holds not yet blocked, now and at each later pass:
+     * a folder offered later is blocked as it appears. It stands until the player switches one of
+     * its folders on. */
+    private heldFoldersToBlock(
+        now: Extract<BlocksNow, { kind: 'ok' }>,
+        loaded: readonly LoadedGames[],
+    ): string[] {
+        if (!this.host.foldersKnown()) return [];
+        const plugins = loaded.filter(p => now.heldAssets.has(p.pluginId));
+        const games = loaded.flatMap(p => p.gameIds).filter(id => now.noMaps.has(id));
+        return [
+            ...plugins.flatMap(p => this.holds.foldersOfPlugin(p.pluginId)),
+            ...games.flatMap(id => this.host.foldersOf(id)),
+        ].filter(f => !this.isOff(now, f));
     }
 
     private isStored(gameId: string): boolean {

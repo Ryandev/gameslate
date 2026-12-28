@@ -82,7 +82,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     const owner = control.ownerOf(gameId);
     const installed = control.loadedPlugins().assets.get(gameId)?.assetCode;
     if (!owner || !installed) return;
-    if (control.mapsHeld(owner.id) || control.gameBlocked(gameId)) return;
+    if (control.mapsHeld({ pluginId: owner.id, gameId }) || control.gameBlocked(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
     const said = (why: string) => {
         if (w.said.get(gameId) === why) return;
