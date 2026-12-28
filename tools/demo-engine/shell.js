@@ -1,5 +1,5 @@
 /*
- * Part of GameSlate's demo page (MIT, docs/specs/demo-page.md). It runs beside the engine, which
+ * Part of GameSlate's demo page (GPL-3.0-or-later, docs/specs/demo-page.md). It runs beside the engine, which
  * is GPL-2.0-or-later (see the source offer, licences/SOURCE-OFFER.txt).
  *
  * The engine's page: asks the page around it for the game's WAD (the page downloads it once, for

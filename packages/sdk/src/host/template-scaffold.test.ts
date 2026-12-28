@@ -358,9 +358,9 @@ describe("a new plugin's machine settings", () => {
         expect(readme).toContain('https://github.com/Ryandev/gameslate-claim/issues/new');
     });
 
-    it("TEMPLATE-12: it has the core's LICENSE file", () => {
+    it("TEMPLATE-12: it has the sdk's LICENSE file", () => {
         expect(fs.readFileSync(path.join(scaffold(), 'LICENSE'), 'utf8')).toBe(
-            fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8'),
+            fs.readFileSync(path.join(ROOT, 'packages/sdk/LICENSE'), 'utf8'),
         );
     });
 

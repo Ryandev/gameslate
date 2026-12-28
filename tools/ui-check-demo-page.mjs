@@ -358,6 +358,11 @@ try {
         const r = await wide.request.get(new URL(`licences/${f}`, base).href);
         expect(r.status() === 200, `DEMO-10: licences/${f} is not served`);
     }
+    const own = await wide.request.get(new URL('LICENSE.txt', base).href);
+    expect(
+        own.status() === 200 && (await own.text()).includes('GNU GENERAL PUBLIC LICENSE'),
+        "DEMO-10: GameSlate's own licence is not served",
+    );
     for (const [width, height] of [
         [1440, 900],
         [390, 844],
