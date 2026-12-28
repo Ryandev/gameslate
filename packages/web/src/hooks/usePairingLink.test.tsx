@@ -64,6 +64,31 @@ describe('usePairingLink', () => {
         h.unmount();
     });
 
+    it.each([
+        ['paired', { asker: 'paired', name: NAME, hasMain: true }, null],
+        ['not paired', { asker: 'unpaired', hasMain: true }, REFUSED],
+    ])(
+        'PAIRING-81: a used code opened again, as an icon added from the link does: a device that is %s',
+        async (who, view, said) => {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((_url: string, init?: RequestInit) =>
+                    Promise.resolve(
+                        init?.method === 'POST'
+                            ? new Response(JSON.stringify({ error: REFUSED }), { status: 403 })
+                            : new Response(JSON.stringify(view), { status: 200 }),
+                    ),
+                ),
+            );
+            history.replaceState(null, '', `/#pair=used-${who.replace(' ', '-')}`);
+            const h = renderHook(() => usePairingLink(vi.fn()));
+            await settle();
+            await settle();
+            expect(h.result.current.refused).toBe(said);
+            h.unmount();
+        },
+    );
+
     it('PAIRING-42: a later link opened in the same tab is spent, and once it pairs the refusal goes', async () => {
         const spent = stubPc(['good2']);
         history.replaceState(null, '', '/#pair=gone2');
