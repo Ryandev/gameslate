@@ -395,6 +395,8 @@ Anything with a place to move through, a track or a board still gets one.
   game's entrance table and follow them through the player's own files in a test, first room to last. Where one map holds several legs of it,
   show each leg's doors only on that leg, by the entrance the player last came in by (Ocarina's falling tower: seventeen doors read
   "Exit to the next part", 2026-12-28).
+- **A room a step sends the player into must not ring its way back.** The step's place is the one outside, so its exit counts as the way there: give that
+  exit `area`, not `opensPlace`, and mark who the player came in for (Majora's Moon trials, 2026-12-28). Every map also needs a way out: list those with none and say why.
 - **Every step has a pin, or a written reason it can't,** held by a test for each game. Look for a pin already there before writing the
   reason; somebody who moves by the day needs one a day (2026-12-28).
 - **A way out to wherever the player came from carries `backTo: 'came-from'`** (MAP-553, sdk 0.52), or a tap only opens its card. A test over

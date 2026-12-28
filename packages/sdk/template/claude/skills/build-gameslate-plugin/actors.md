@@ -320,6 +320,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **One mark for each thing the player fights.** A boss's parts, shots and helpers often share his actor id, told apart by the
   spawn's parameters: walk every form of the id in the game's source. A rule that drops a part's health bar decides its mark too
   (Gyorg had six marks, 2026-12-28).
+  A helper spawned with the boss waits before it fights: mark it only while the game lets the player aim at it, by the flag its code sets
+  (four more "Majora" sat on Link, 2026-12-28).
 - **Somebody who runs with the player is spawned in every room of the run:** leave out the placed pins and draw the live one only
   (five Zeldas on one map, 2026-12-28).
 - **Somebody who moves with the story is in several of a room's actor layers.** Name the layers the game loads
