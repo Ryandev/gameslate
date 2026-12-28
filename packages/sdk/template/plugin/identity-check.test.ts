@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { identityProblem } from '../tools/check-and-commit.mjs';
 import {
     checkMessageTrailers,
+    checkForkRange,
     checkPendingIdentity,
     checkRange,
     commitProblems,
@@ -456,5 +457,104 @@ describe('the identity check', () => {
             env: outsideGit,
         });
         expect(run.status).toBe(2);
+    });
+
+    describe('a stranger’s pull request (#898)', () => {
+        const STRANGER: Who = { name: 'Sam Stranger', email: 'sam@elsewhere.example.org' };
+        const MAINTAINER_PRIVATE: Who = { name: PAT.name, email: 'pat@private.example.com' };
+        const runCli = (dir: string, ...args: string[]) =>
+            spawnSync('node', [TOOL, ...args], { cwd: dir, encoding: 'utf8', env: outsideGit });
+        const forkCheck = (dir: string, range: string) =>
+            checkForkRange(range, readDeclared(dir), spawnOutside, dir);
+        const roles = (result: ReturnType<typeof checkRange>) => {
+            if (result.kind !== 'checked') throw new Error('expected a checked result');
+            return result.problems.map(p => p.role);
+        };
+
+        it('IDENT-90: an outside author, committer and co-author pass with fork on', () => {
+            const { dir, commit } = scratchRepo();
+            commit(
+                STRANGER,
+                STRANGER,
+                'a change\n\nCo-Authored-By: Kim Other <kim@elsewhere.example.org>',
+            );
+            expect(forkCheck(dir, 'HEAD')).toEqual({ kind: 'checked', problems: [] });
+            expect(runCli(dir, 'range', 'HEAD', '--fork').status).toBe(0);
+        });
+
+        it.each([
+            ['the maintainer’s name at an undeclared address', MAINTAINER_PRIVATE],
+            [
+                'the maintainer’s name in other case at an undeclared address',
+                { name: 'pat maintainer', email: 'pat@private.example.com' },
+            ],
+            ['the declared address under another name', { name: STRANGER.name, email: PAT.email }],
+            [
+                'the address a line maps from',
+                { name: STRANGER.name, email: 'old-private@example.com' },
+            ],
+            [
+                'Claude’s address under a machine name',
+                { name: 'Claude (thinkpad)', email: 'noreply@anthropic.com' },
+            ],
+        ])('IDENT-91: %s is refused with fork on', (_label, who) => {
+            const { dir, commit } = scratchRepo();
+            commit(who, STRANGER);
+            expect(roles(forkCheck(dir, 'HEAD'))).toEqual(['author']);
+        });
+
+        it('IDENT-91: a co-author of ours at an undeclared address is refused with fork on', () => {
+            const { dir, commit } = scratchRepo();
+            commit(
+                STRANGER,
+                STRANGER,
+                'x\n\nCo-Authored-By: Pat Maintainer <p@private.example.com>',
+            );
+            expect(roles(forkCheck(dir, 'HEAD'))).toEqual(['Co-Authored-By trailer']);
+        });
+
+        it('IDENT-91: the CLI refuses it with fork on, naming the commit, never the value', () => {
+            const { dir, commit } = scratchRepo();
+            commit(MAINTAINER_PRIVATE, STRANGER);
+            const run = runCli(dir, 'range', 'HEAD', '--fork');
+            expect(run.status).toBe(1);
+            expect(run.stderr).toMatch(/commit [0-9a-f]{7}: the author's email isn't declared/);
+            expect(run.stderr).not.toContain('private.example.com');
+        });
+
+        it('IDENT-92: without fork an outside author is refused', () => {
+            const { dir, commit } = scratchRepo();
+            commit(STRANGER);
+            expect(runCli(dir, 'range', 'HEAD').status).toBe(1);
+            expect(roles(check(dir, 'HEAD'))).toEqual(['author', 'committer']);
+        });
+
+        it('IDENT-92: without fork the maintainer’s name at an undeclared address is refused', () => {
+            const { dir, commit } = scratchRepo();
+            commit(MAINTAINER_PRIVATE, PAT);
+            expect(runCli(dir, 'range', 'HEAD').status).toBe(1);
+            expect(roles(check(dir, 'HEAD'))).toEqual(['author']);
+        });
+
+        it('IDENT-92: ident mode takes no --fork', () => {
+            const { dir } = scratchRepo();
+            expect(runCli(dir, 'ident', '--fork').status).toBe(2);
+        });
+
+        it('IDENT-93: CI gives --fork only on a pull request from another repository', () => {
+            const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+            const step = ci.slice(ci.indexOf('Commit identities are declared in .mailmap'));
+            expect(step).toContain(
+                "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
+            );
+            expect(step).toContain('node tools/identity-check.mjs range "$range" $fork');
+        });
+
+        it('IDENT-94: an unknown argument is exit 2, so a misspelt flag never passes a range', () => {
+            const { dir, commit } = scratchRepo();
+            commit(STRANGER);
+            expect(runCli(dir, 'range', 'HEAD', '--forks').status).toBe(2);
+            expect(runCli(dir, 'range', '--fork', 'HEAD').status).toBe(2);
+        });
     });
 });

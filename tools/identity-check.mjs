@@ -6,6 +6,11 @@
  *
  *   node tools/identity-check.mjs ident            # the identity about to commit (hook, check-and-commit)
  *   node tools/identity-check.mjs range <revs>     # the commits a push or pull request adds (CI)
+ *   node tools/identity-check.mjs range <revs> --fork   # the same, for a pull request from a fork
+ *
+ * `--fork` (IDENT-90 to IDENT-94, #898) lets an identity through that `.mailmap` doesn't declare
+ * when neither its name nor its address is one of ours (declared, or mapped from); ours stay held
+ * to the declared rule. Only CI's workflow gives it, for a pull request from another repository.
  *
  * Exit 0 clean, 1 an undeclared identity, 2 it couldn't check. In `range` mode (CI's log is public)
  * a problem names the commit and what is wrong (name or email), never the value: an address the
@@ -68,6 +73,21 @@ export function parseMailmap(text) {
     return declared;
 }
 
+/**
+ * The names and addresses a `.mailmap` line maps from (`Name <email> Old <old@x>`): identities of
+ * ours that aren't declared. A name is optional there, so it may be empty.
+ */
+export function parseMailmapAliases(text) {
+    const aliases = [];
+    for (const raw of text.split('\n')) {
+        const line = raw.trim();
+        if (line === '' || line.startsWith('#')) continue;
+        const tail = /^[^<]*?\s*<[^<>\s]+>\s+([^<>]*?)\s*<([^<>\s]+)>\s*$/.exec(line);
+        if (tail) aliases.push({ name: tail[1], email: tail[2] });
+    }
+    return aliases;
+}
+
 /** `Name <email>` (a trailer's value) or git's `Name <email> 1700000000 +0000`; undefined when it isn't one. */
 export function parseIdentity(text) {
     const match = /^(.*?)\s*<([^<>]*)>(?:\s+\d+\s+[+-]\d{4})?\s*$/.exec(text.trim());
@@ -104,13 +124,24 @@ const isGitHubCommitter = identity =>
 const isDependabot = identity =>
     identity.name === DEPENDABOT_AUTHOR.name && sameEmail(identity.email, DEPENDABOT_AUTHOR.email);
 
+/** Whether neither the name nor the address of `identity` is one of `ours` (case aside). */
+function isOutsider(identity, ours) {
+    return !ours.some(
+        o =>
+            sameEmail(o.email, identity.email) ||
+            (o.name !== '' && o.name.toLowerCase() === identity.name.toLowerCase()),
+    );
+}
+
 /**
  * The problems of one commit: `[{ role, parts }]`. `commit` is
- * `{ author, committer, trailers }`, each identity `{ name, email }`.
+ * `{ author, committer, trailers }`, each identity `{ name, email }`. With `options.ours` (a fork's
+ * pull request), an identity that isn't one of `ours` is not a problem.
  */
-export function commitProblems(commit, declared) {
+export function commitProblems(commit, declared, options = {}) {
     const problems = [];
     const note = (role, identity) => {
+        if (options.ours && isOutsider(identity, options.ours)) return;
         const parts = undeclaredParts(identity, declared);
         if (parts.length) problems.push({ role, parts });
     };
@@ -176,6 +207,15 @@ function adoptionCutoff(spawn, cwd) {
 
 /** The problems of every commit in `range`: `{ kind: 'checked', problems }` or `{ kind: 'failed', reason }`. */
 export function checkRange(range, declared, spawn = spawnSync, cwd = undefined) {
+    return rangeProblems(range, declared, { spawn, cwd, ours: undefined });
+}
+
+/** `checkRange` for a pull request from a fork: an identity that isn't one of ours is no problem (IDENT-90). */
+export function checkForkRange(range, declared, spawn = spawnSync, cwd = undefined) {
+    return rangeProblems(range, declared, { spawn, cwd, ours: readOurs(cwd) });
+}
+
+function rangeProblems(range, declared, { spawn, cwd, ours }) {
     const format = ['%H', '%an', '%ae', '%cn', '%ce', '%B'].join('%x1f');
     const log = gitOut(
         ['log', `--format=%x1e${format}`, range, ...adoptionCutoff(spawn, cwd), '--'],
@@ -185,7 +225,7 @@ export function checkRange(range, declared, spawn = spawnSync, cwd = undefined) 
     if (!log.ok) return { kind: 'failed', reason: `git log ${range} failed: ${log.text.trim()}` };
     const problems = [];
     for (const commit of parseLog(log.text))
-        for (const problem of commitProblems(commit, declared))
+        for (const problem of commitProblems(commit, declared, { ours }))
             problems.push({ sha: commit.sha, ...problem });
     return { kind: 'checked', problems };
 }
@@ -225,6 +265,14 @@ export function readDeclared(cwd = process.cwd()) {
     return parseMailmap(readFileSync(file, 'utf8'));
 }
 
+/** Every identity that is ours: the declared ones and the names and addresses a line maps from. */
+export function readOurs(cwd = process.cwd()) {
+    const declared = readDeclared(cwd);
+    const top = gitOut(['rev-parse', '--show-toplevel'], spawnSync, cwd);
+    const text = readFileSync(join(top.ok ? top.text.trim() : cwd, MAILMAP_FILE), 'utf8');
+    return [...declared, ...parseMailmapAliases(text)];
+}
+
 /** A problem as a line; the value shows only when `reveal` (a local terminal, never CI's log). */
 export function describeProblem(problem, reveal) {
     const where = problem.sha ? `commit ${problem.sha.slice(0, 7)}: ` : '';
@@ -234,9 +282,14 @@ export function describeProblem(problem, reveal) {
 }
 
 function main(argv) {
-    const [mode, range] = argv;
-    if (mode !== 'ident' && !(mode === 'range' && range)) {
-        console.error('usage: identity-check.mjs ident | range <rev-range>');
+    const [mode, range, ...flags] = argv;
+    const fork = flags.length === 1 && flags[0] === '--fork';
+    const wellFormed =
+        mode === 'ident'
+            ? argv.length === 1
+            : mode === 'range' && range && !range.startsWith('-') && (flags.length === 0 || fork);
+    if (!wellFormed) {
+        console.error('usage: identity-check.mjs ident | range <rev-range> [--fork]');
         process.exit(2);
     }
     let declared;
@@ -247,7 +300,12 @@ function main(argv) {
         console.error(`identity check: ${error.message}`);
         process.exit(2);
     }
-    const result = mode === 'ident' ? checkPendingIdentity(declared) : checkRange(range, declared);
+    const result =
+        mode === 'ident'
+            ? checkPendingIdentity(declared)
+            : fork
+              ? checkForkRange(range, declared)
+              : checkRange(range, declared);
     if (result.kind === 'failed') {
         console.error(`identity check: ${result.reason}, so nothing could be checked.`);
         process.exit(2);

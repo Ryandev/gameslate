@@ -29,6 +29,7 @@ export function undeclaredParts(identity: Identity, declared: readonly Identity[
 export function commitProblems(
     commit: { author: Identity; committer: Identity; trailers: readonly Identity[] },
     declared: readonly Identity[],
+    options?: { ours?: readonly Identity[] },
 ): Problem[];
 export function parseTrailers(message: string): Identity[];
 export function parseLog(output: string): Array<{
@@ -43,6 +44,12 @@ export function checkRange(
     spawn?: Spawn,
     cwd?: string,
 ): Checked;
+export function checkForkRange(
+    range: string,
+    declared: readonly Identity[],
+    spawn?: Spawn,
+    cwd?: string,
+): Checked;
 export function checkPendingIdentity(
     declared: readonly Identity[],
     spawn?: Spawn,
@@ -51,3 +58,5 @@ export function checkPendingIdentity(
 export function checkMessageTrailers(message: string, declared: readonly Identity[]): Problem[];
 export function readDeclared(cwd?: string): Identity[];
 export function describeProblem(problem: Problem, reveal: boolean): string;
+export function parseMailmapAliases(text: string): Identity[];
+export function readOurs(cwd?: string): Identity[];

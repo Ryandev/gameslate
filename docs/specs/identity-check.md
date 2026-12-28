@@ -57,3 +57,26 @@ at the declared Claude address is accepted (`Claude (thinkpad)` is not).
   no one until someone remembers to turn it on, and the address is one the person's commits carry
   anyway. When git has no identity, the `.mailmap` declares only Claude and says to add the person;
   commits are refused until then, as git would refuse them for having no identity.
+
+A stranger's pull request (#898, soft launch): `.mailmap` is there to keep the maintainer's own
+private addresses out of the history, so a pull request from a fork is not failed for who its
+author is. `.mailmap` also names whose commits are ours: its declared identities and the addresses
+and names its lines map from.
+
+- **IDENT-90** With `--fork`, an author, committer or `Co-Authored-By` identity that `.mailmap`
+  doesn't declare passes when neither its name nor its address is one of ours (a declared name or
+  address, or one a line maps from, compared without regard to case). An outside author's commit on
+  a fork's pull request is not refused.
+- **IDENT-91** With `--fork`, an identity that uses one of ours is still held to the declared rule:
+  the maintainer's name with an undeclared address, an address of ours under another name, or a
+  name or address a line maps from (the old private one) is refused, naming the commit and the
+  part, never the value (IDENT-07).
+- **IDENT-92** Without `--fork` nothing changes: an outside author's commit on our own branch or a
+  push to `main` is refused as before, and so is the maintainer's name with an undeclared address.
+  `ident` mode takes no `--fork`.
+- **IDENT-93** Only CI's workflow gives `--fork`, and only on a `pull_request` event whose head
+  repository isn't `github.repository`; a push, or a pull request from this repository's own
+  branches, never. A commit can't set it: it is an argument the workflow writes, not read from the
+  history.
+- **IDENT-94** An argument the check doesn't know, or `--fork` anywhere but after `range <revs>`,
+  is exit 2, so a misspelt flag never passes a range unchecked.

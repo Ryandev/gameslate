@@ -48,11 +48,16 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+          # a pull request from another repository (#898): its author's name and address are not
+          # failed, ours still are. A push, or our own branch's pull request, is never a fork
+          PR_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
           elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..HEAD"
           else range=HEAD; fi
-          node tools/identity-check.mjs range "$range"
+          fork=""
+          if [ "$PR_FORK" = "true" ]; then fork="--fork"; fi
+          node tools/identity-check.mjs range "$range" $fork
 
       # every workflow file read as GitHub reads it, before the PR can land one it would reject
       # (MUTATION-06). actionlint's release, pinned by version and by the sha256 of its tarball
