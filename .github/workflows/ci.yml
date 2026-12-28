@@ -192,10 +192,11 @@ jobs:
         working-directory: gameslate
         run: yarn build:demo
 
-      # Chromium alone: no unit test opens WebKit
+      # Chromium alone: no unit test opens WebKit. No --with-deps: GitHub's image has its libraries,
+      # and the system package mirror once stalled this step for four minutes
       - name: Install the browser the unit tests use
         working-directory: gameslate
-        run: yarn playwright install --with-deps chromium
+        run: yarn playwright install chromium
 
       # Freedoom 1, which the demo build fetched by its sha256, is the input of the one test that
       # runs the real Doom extractor in memory and on disk and compares the two (DEMO-07)

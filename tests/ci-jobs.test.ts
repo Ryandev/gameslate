@@ -81,6 +81,6 @@ describe('the unit test shards', () => {
         const runs = vitest.steps.map(step => step.run);
         const before = ['yarn build', 'yarn build:demo'].map(run => runs.indexOf(run));
         expect(before.every(i => i > 0)).toBe(true);
-        expect(runs).toContain('yarn playwright install --with-deps chromium');
+        expect(runs).toContain('yarn playwright install chromium');
     });
 });
