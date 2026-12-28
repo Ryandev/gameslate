@@ -32,6 +32,7 @@ export async function panelTabs(page) {
 export const SETTINGS_PAGE_IDS = [
     'needs',
     'connection',
+    'games',
     'plugins',
     'permissions',
     'share',
