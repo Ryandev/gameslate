@@ -59,6 +59,12 @@ class FakeImage {
     }
 }
 
+/** A script element of a current browser: it has `noModule` (the feature test asks for it) */
+class FakeScript {
+    noModule = false;
+}
+Object.defineProperty(FakeScript.prototype, 'noModule', { value: false });
+
 /** Opens the landing page on a device whose storage for this http address is `store`
  * ('refused': the browser keeps nothing), and returns where it went. */
 function openLanding(
@@ -93,6 +99,11 @@ function openLanding(
         document,
         navigator: { userAgent, maxTouchPoints: 5 },
         Image: FakeImage,
+        /* a current browser: what the page's feature test (BROWSER-07) asks for, so it carries on */
+        HTMLScriptElement: FakeScript,
+        fetch: () => undefined,
+        WebSocket: class {},
+        ResizeObserver: class {},
         /* the next try never comes: each test loads or fails the probes it names */
         setTimeout: () => 0,
         location: { replace: (url: string) => void navigated.push(url) },

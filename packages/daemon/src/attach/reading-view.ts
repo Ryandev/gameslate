@@ -13,6 +13,10 @@ export interface ReadingSource {
     activeGame: string | null;
 }
 
+/** A build by its version when the plugin gives one, else its name (SETTINGS-621, 664). */
+const namedBuild = (build: { name: string; version?: string } | undefined) =>
+    build === undefined ? undefined : (build.version ?? build.name);
+
 /** The records, and the game whose state arrives with none: said as unknown, never left out. */
 export function readingEntries(
     reading: ReadingSource,
@@ -41,7 +45,7 @@ export function readingEntries(
             program: r.program,
             pid: r.pid,
             build:
-                game?.builds?.find(b => b.id === r.buildId)?.name ??
+                namedBuild(game?.builds?.find(b => b.id === r.buildId)) ??
                 (r.buildId === null ? null : shownProgramName(r.buildId.slice(0, 8))),
             how: r.how,
             since: new Date(r.since).toISOString(),
