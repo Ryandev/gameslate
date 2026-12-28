@@ -36,3 +36,7 @@ export function sample(page: {
     evaluate: (fn: unknown, arg?: unknown) => Promise<unknown>;
     screenshot: (o: unknown) => Promise<Buffer>;
 }): Promise<GroundSample | null>;
+export function asSeenInPage(
+    frame: GroundSample | null,
+    seen: Pick<GroundSample, 'zoom' | 'standIn'> | null | undefined,
+): GroundSample | null;

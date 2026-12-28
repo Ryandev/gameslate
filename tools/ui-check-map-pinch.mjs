@@ -237,7 +237,17 @@ export function sample(page) {
     });
 }
 
-/* one pinch's fingers: touches at the stage's middle, `d` px from it each way */
+/** Puts `readGround` in the page, for `pinchStep` to read the ground with no trip in between. */
+const installReadGround = page => page.evaluate(`window.pinchReadGround = ${readGround}`);
+
+/** A frame's sample, with the zoom and the stand-in as the page saw them right after the fingers
+ * moved. The Map takes a pinch as over 120 ms after its last change (STAND_IN_QUIET_MS), and the
+ * trips to a browser on another machine can take longer than that (#905). */
+export const asSeenInPage = (frame, seen) =>
+    frame && seen ? { ...frame, zoom: seen.zoom, standIn: seen.standIn } : frame;
+
+/* one pinch's fingers: touches at the stage's middle, `d` px from it each way. Answers with the
+ * ground as it is once the page has drawn it */
 const pinchStep = (page, type, d) =>
     page.evaluate(
         ({ type, d }) => {
@@ -254,7 +264,11 @@ const pinchStep = (page, type, d) =>
                 changedTouches: { value: touches },
             });
             el.dispatchEvent(event);
-            return new Promise(resolve => window.requestAnimationFrame(() => resolve(null)));
+            return new Promise(resolve =>
+                window.requestAnimationFrame(() =>
+                    window.requestAnimationFrame(() => resolve(window.pinchReadGround())),
+                ),
+            );
         },
         { type, d },
     );
@@ -288,11 +302,12 @@ export async function checkMapPinch({ browser, engine, game, url, ready, expect 
                 `[${game}] the Map's pinch, ${engine}, ${size}: ${drawn ? 'measured' : 'no picture to measure'}`,
             );
             if (!drawn) continue;
+            await installReadGround(page);
             await pinchStep(page, 'touchstart', 20);
             const frames = [];
             for (let i = 1; i <= PINCH_STEPS; i++) {
-                await pinchStep(page, 'touchmove', 20 + i * 12);
-                frames.push(await sample(page));
+                const seen = await pinchStep(page, 'touchmove', 20 + i * 12);
+                frames.push(asSeenInPage(await sample(page), seen));
             }
             await pinchStep(page, 'touchend', 0);
             await page.waitForTimeout(SETTLE_MS);

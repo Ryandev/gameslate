@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     FLAT_SHARE,
     SIZES,
+    asSeenInPage,
     flatShare,
     hideOverMap,
     sample,
@@ -85,6 +86,18 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
         expect(said({ rest: at(), frames: dropped, after: at() }).join()).toMatch(
             /stand-in was missing/,
         );
+    });
+
+    it('MAP-565: a sample that arrives after the Map took the pinch as over is judged by what the page saw (#905)', () => {
+        /* the trips to a browser on another machine took longer than the Map's quiet moment */
+        const late = frames(3, { standIn: false });
+        const judged = (standIn: boolean) =>
+            late.flatMap(f => asSeenInPage(f, { zoom: f.zoom, standIn }) ?? []);
+        expect(said({ rest: at(), frames: judged(true), after: at() })).toEqual([]);
+        expect(said({ rest: at(), frames: judged(false), after: at() }).join()).toMatch(
+            /missing during the pinch/,
+        );
+        expect(asSeenInPage(null, { zoom: 1, standIn: true })).toBeNull();
     });
 
     it('MAP-566: fails a sharp picture that was not drawn, or a ground blank after', () => {
