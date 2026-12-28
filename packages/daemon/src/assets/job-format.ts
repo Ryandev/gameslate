@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import type { JobEvent } from './job.js';
 import { ASSETS_MANIFEST, MANIFEST } from './writer.js';
 
 type ImageFormat = 'png' | 'webp';
@@ -71,3 +72,28 @@ function isThere(file: string): boolean {
 /** whether an earlier build left maps in the folder */
 export const hasMaps = (outDir: string) =>
     [MANIFEST, ASSETS_MANIFEST].some(f => isThere(path.join(outDir, f)));
+
+/** The `built` event of a part just stored: the places it wrote into the index (MAP-52) and how many
+ * other things it listed (MAP-140). */
+export function builtEvent(
+    asset: { id: string; label: string },
+    done: number,
+    total: number,
+    index: { locations: string[]; entries: readonly unknown[] },
+) {
+    return {
+        kind: 'built' as const,
+        id: asset.id,
+        label: asset.label,
+        done,
+        total,
+        locations: index.locations,
+        entries: index.entries.length,
+    };
+}
+
+/** Whether an event says a part put pictures or places in the index, so screens can draw them while
+ * the rest build (MAP-52, MAP-140). */
+export function announcesAssets(e: JobEvent): boolean {
+    return e.kind === 'built' && e.locations.length + e.entries > 0;
+}

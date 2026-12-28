@@ -361,6 +361,8 @@ globalThis.__gsAssets = {
 /* `yarn ui:demo` fetches Freedoom and sets this, so the check can't skip where a pin is made
  * (DEMO-57, #288): a missing file or plugin build then fails the first test below. */
 const REQUIRED = process.env.GAMESLATE_REQUIRE_FREEDOOM1 === '1';
+/* set by the same tool when the plugin tried is an unreleased build (REMOTE-35) */
+const UNRELEASED = process.env.GAMESLATE_EXTRACTOR_VERSION;
 
 describe.runIf(REQUIRED)('the real Doom extractor check is required', () => {
     it('DEMO-57: with the check required, Freedoom 1 and the built plugin are there, not skipped', () => {
@@ -376,7 +378,7 @@ const SKIP_REAL = !REQUIRED && (!WAD || !fs.existsSync(PLUGIN));
 
 describe.skipIf(SKIP_REAL)('the real Doom extractor in memory', () => {
     it("DEMO-07: Freedoom 1 through the plugin built by `yarn build` gives in memory the files it gives on disk for its first map, and the committed fixture's route graph and place", async () => {
-        expect(stalePluginBuild(ROOT, 'idtech1')).toBeNull();
+        expect(stalePluginBuild(ROOT, 'idtech1', UNRELEASED)).toBeNull();
         const code = fs.readFileSync(PLUGIN, 'utf8');
         const wad = fs.readFileSync(WAD ?? '');
         /* only E1M1, the map the fixture holds: a whole run took 160 s alone and 500 s loaded */
@@ -417,7 +419,7 @@ describe.skipIf(SKIP_REAL)('the real Doom extractor in memory', () => {
     }, 600_000);
 
     it('DEMO-51: Freedoom 1 asked for one level builds its part and the three it waits on (the pictures, the bestiary, the atlas) and no other level, with the same files that level has in a whole run', async () => {
-        expect(stalePluginBuild(ROOT, 'idtech1')).toBeNull();
+        expect(stalePluginBuild(ROOT, 'idtech1', UNRELEASED)).toBeNull();
         const code = fs.readFileSync(PLUGIN, 'utf8');
         const wad = fs.readFileSync(WAD ?? '');
         const open = async (store: MemoryAssetStore) =>

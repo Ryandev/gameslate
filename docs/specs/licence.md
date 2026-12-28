@@ -32,7 +32,8 @@ blob that runs with our code".
   only the build's hashed `/assets/` are cached for good.
   The Windows zip also carries `LICENSE` and `PLUGIN-EXCEPTION.md` in `app\`, and the exe's copyright
   line names that one: a 2.4.2 install keeps its MIT `LICENSE` in the top folder after an update.
-- **LICENCE-05** A built plugin carries its repository's `LICENSE`.
+- **LICENCE-05** A built plugin carries its repository's `LICENSE`, and a release whose zip doesn't
+  is never pinned.
 - **LICENCE-06** The dependency audit fails on a package under the GPL, version 3 included, and
   `PLUGIN-EXCEPTION.md` says why the app can take none.
 - **LICENCE-07** The licence beside the image writer's WebAssembly holds both `@jsquash/webp`'s

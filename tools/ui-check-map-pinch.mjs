@@ -81,7 +81,12 @@ export function judgePinch(at, { rest, frames, after }, expect) {
         !rest.linesBeforePicture,
         `${at}: lines come before the picture in the page, so are under it (MAP-568)`,
     );
-    const restFlat = rest.flat >= FLAT_SHARE;
+    /* MAP-570: a picture flat at rest would excuse every blank frame: it fails, saying so, and
+     * the frames are judged on their own */
+    expect(
+        rest.flat < FLAT_SHARE,
+        `${at}: the ground was already flat before the pinch (${(rest.flat * 100).toFixed(0)}% one colour), so a blank frame could not be told from it (MAP-570)`,
+    );
     /* MAP-564: painted before the first pinch, and laid out at one size before, during and after */
     expect(rest.standPainted, `${at}: the stand-in was not painted before the pinch (MAP-564)`);
     const sizes = [rest, ...frames, after].map(f => (f.standLayout ?? []).join('x'));
@@ -91,7 +96,7 @@ export function judgePinch(at, { rest, frames, after }, expect) {
     );
     frames.forEach((f, i) =>
         expect(
-            restFlat || f.flat < FLAT_SHARE,
+            f.flat < FLAT_SHARE,
             `${at}: the ground was blank at step ${i + 1} of the pinch (${(f.flat * 100).toFixed(0)}% one colour) (MAP-564)`,
         ),
     );
@@ -113,10 +118,7 @@ export function judgePinch(at, { rest, frames, after }, expect) {
         after.sharpDrawn,
         `${at}: the sharp picture was not drawn ${SETTLE_MS} ms after the pinch (MAP-566)`,
     );
-    expect(
-        restFlat || after.flat < FLAT_SHARE,
-        `${at}: the ground was blank after the pinch (MAP-566)`,
-    );
+    expect(after.flat < FLAT_SHARE, `${at}: the ground was blank after the pinch (MAP-566)`);
 }
 
 /** In the page: hides everything that is not the ground or holds it (the labels, buttons, pins and
@@ -216,16 +218,23 @@ function mapSettled(settledMs) {
     return drawn && !zooming && now - window.pinchGround.since > settledMs;
 }
 
-export async function sample(page) {
+/** Runs `work` with what lies over the map hidden, and puts it back however `work` ends. */
+export async function withOverMapHidden(page, work) {
     await page.evaluate(hideOverMap);
     try {
+        return await work();
+    } finally {
+        await page.evaluate(showOverMap);
+    }
+}
+
+export function sample(page) {
+    return withOverMapHidden(page, async () => {
         const ground = await page.evaluate(readGround);
         if (!ground) return null;
         const png = await page.screenshot({ clip: ground.clip });
         return { ...ground, flat: await flatShare(page, png) };
-    } finally {
-        await page.evaluate(showOverMap);
-    }
+    });
 }
 
 /* one pinch's fingers: touches at the stage's middle, `d` px from it each way */

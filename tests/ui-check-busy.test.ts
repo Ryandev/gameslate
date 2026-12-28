@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     SIZES,
     checkBusy,
+    holdJob,
     judgeBusy,
     judgeIdle,
     judgeUnknown,
@@ -218,5 +219,50 @@ describe('the cog and its bar (NOTICE-02, 03, 04)', () => {
         const said: string[] = [];
         await checkBusy(page, 'game', (_game, ok, msg) => void (ok || said.push(msg)));
         expect(said.filter(m => m.includes('parts not counted'))).toEqual([]);
+    });
+});
+
+describe('holding a job on the page', () => {
+    type Handler = (route: unknown) => Promise<unknown>;
+
+    /* Playwright lets a request go itself when the page's last route goes; answering it again throws */
+    it('NOTICE-04: is let go only once the answer on its way has been given', async () => {
+        const order: string[] = [];
+        let handler: Handler = () => Promise.reject(new Error('no route'));
+        let pcAnswers = () => {};
+        const release = await holdJob(
+            {
+                route: (_pattern: string, h: Handler) => {
+                    handler = h;
+                    return Promise.resolve();
+                },
+                unroute: () => {
+                    order.push('route off');
+                    return Promise.resolve();
+                },
+            },
+            { current: null },
+        );
+        const route = {
+            request: () => ({ method: () => 'GET' }),
+            fallback: () => {
+                order.push('passed on');
+                return Promise.resolve();
+            },
+            fetch: () =>
+                new Promise(done => {
+                    pcAnswers = () => done({ json: () => Promise.resolve({}) });
+                }),
+            fulfill: () => {
+                order.push('answered');
+                return Promise.resolve();
+            },
+        };
+        const asked = handler(route);
+        const released = release();
+        await handler(route);
+        pcAnswers();
+        await Promise.all([asked, released]);
+        expect(order).toEqual(['passed on', 'answered', 'route off']);
     });
 });

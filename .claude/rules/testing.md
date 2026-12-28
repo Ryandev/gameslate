@@ -48,14 +48,18 @@ Before writing code, decide how it will be tested. If a function is hard to test
   between pinning and committing; by hand, pin, then `yarn build && yarn ui:demo`, then commit.
   The pre-commit hook refuses a staged `plugins.lock.json` the demo hasn't passed on
   (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A merge that only
-  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22). A failing
+  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22), and neither does a
+  `lead-pins-<n>` branch (REMOTE-31): its PR's Release rehearsal runs the demo on GitHub, and
+  `yarn verify` runs it before the deploy. **Decided (the maintainer, 2026-12-28)**, to double what
+  gets finished: such a PR merges once CI is green, and its Release run is read after. A failing
   demo after a pin is fixed in the same change as the pin. Why: on 2026-12-17
   shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
-  **A plugin change to what a page lists is demoed before its tag too**: `GAMESLATE_LOCAL_PLUGINS=<its
-  dist/<id>> sh -c 'yarn build && yarn ui:demo'` (on the laptop: a demo over local builds never goes
-  to the PC). Why: Zelda 0.8.30 was released, then the demo on its
+  **A plugin change to what a page lists is demoed before its tag too**: build the plugin, then
+  `GAMESLATE_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
+  once on the PC; it never writes the pins' stamp). On the laptop, or for idtech1, run `yarn build`
+  with the same variable first. Why: Zelda 0.8.30 was released, then the demo on its
   pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
   saves, which have it (2026-12-26).
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**
@@ -87,6 +91,8 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
   One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on
   Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
+- A before and after picture is taken on current `main`, at the spoiler level a new player has. One
+  from an older build showed text that "Show how" already hid (2026-12-28).
 - A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
   `tests/ui-baselines/`, and commit the images with the change.
 
@@ -153,6 +159,9 @@ and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local c
 test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the core's CI failed
 on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nobody looked.
 
+A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
+`tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
+
 ## Never weaken tests
 
 - Never delete, skip or loosen a test to get green. Fix the code.
@@ -198,6 +207,9 @@ see if the code were wrong.
   at the real ones one had none, and its label measured 14 px short (#839, 2026-12-27).
 - **A page that shows what the daemon holds is tested with it changing under an open page:** two tabs and one
   real daemon. A card with a fixed state in its tests said the network was off while it was on (#738).
+- **A process is matched by a name recorded from the real program.** The notice for a console game
+  started without GameSlate passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
+  (#888, 2026-12-28).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
