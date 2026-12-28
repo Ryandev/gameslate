@@ -14,6 +14,8 @@ export const WAS_RESET_LINE =
     'GameSlate was reset. Reload this page to make this device the main device.';
 export const TURN_OFF_LINE =
     'To turn sharing off, use GameSlate on the PC or a paired device (Settings → Share with another device).';
+export const LOST_MAIN_LINE =
+    "A Home Screen icon deleted and added again is a new device, so it isn't paired. If the main device was the one lost, use Factory reset on the PC itself (Settings, at the address above); the next device to open GameSlate then becomes the main device.";
 export const WRONG_SHAPE_LINE = 'Type the eight digits shown on the PC.';
 
 /** Where the PC's own browser opens GameSlate: that address is the PC, any other is a device on
@@ -98,6 +100,7 @@ export function UnpairedPage(props: {
                 <li>{GETTING_A_CODE}</li>
                 <li>{onThePcLine(props.port)}</li>
                 <li>{TURN_OFF_LINE}</li>
+                <li>{LOST_MAIN_LINE}</li>
             </ol>
         </main>
     );

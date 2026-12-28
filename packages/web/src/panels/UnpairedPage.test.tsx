@@ -22,8 +22,14 @@ vi.mock('../connection/reload-document.js', () => ({
 }));
 
 const { PairingGate } = await import('./PairingGate.js');
-const { NOT_PAIRED_LINE, NEEDS_HTTPS_LINE, WAS_RESET_LINE, TURN_OFF_LINE, WRONG_SHAPE_LINE } =
-    await import('./UnpairedPage.js');
+const {
+    NOT_PAIRED_LINE,
+    NEEDS_HTTPS_LINE,
+    WAS_RESET_LINE,
+    TURN_OFF_LINE,
+    WRONG_SHAPE_LINE,
+    LOST_MAIN_LINE,
+} = await import('./UnpairedPage.js');
 
 const UNPAIRED = { asker: 'unpaired', hasMain: true };
 const RESET = { asker: 'unpaired', hasMain: false };
@@ -105,6 +111,17 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(steps).toContain('Settings → Share with another device → Add a device');
         expect(steps).toContain(TURN_OFF_LINE);
         expect(pc.calls).toEqual(['GET /api/pairing']);
+    });
+
+    it('SETTINGS-690: the steps say a re-added icon is a new device and that Factory reset on the PC itself is the way when the main device is lost', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const steps = r.container.querySelector('ol')?.textContent ?? '';
+        expect(steps).toContain(LOST_MAIN_LINE);
+        expect(LOST_MAIN_LINE).toContain('new device');
+        expect(LOST_MAIN_LINE).toContain('Factory reset');
+        expect(LOST_MAIN_LINE).toContain('on the PC itself');
     });
 
     it('PAIRING-72: it says the PC itself opens http://localhost:<port>/, with the port the page was opened on', async () => {

@@ -2408,6 +2408,12 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
+- **SETTINGS-690** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
+  that a Home Screen icon deleted and added again is a new device that isn't paired, and what works when the main device
+  was the lost one: "Factory reset" on the PC itself (open http://localhost:<port>/, Settings), after which the next
+  device to open GameSlate becomes the main device. "Share with another device" needs a main device, so that step alone
+  leaves such a device stuck (#928, the maintainer on an iPad, 2026-12-28). Items 2 and 3 of #928 hold already: an
+  unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
   and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
