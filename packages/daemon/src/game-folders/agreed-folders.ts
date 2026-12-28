@@ -161,8 +161,17 @@ export function gameFolderChoices(
                       .map(({ folder, reason }) => ({ folder, reason }))
                 : []),
         ],
-        found: offer?.kind === 'offer' ? offer.found : null,
+        found: offer?.kind === 'offer' ? withLines(offer.found, game) : null,
     };
+}
+
+/* the line of the files an agreement to the found folder adds (agreedLines), said before it is
+ * agreed so the build question shows what its yes allows (FIRSTRUN-90) */
+function withLines(found: { id: string; folder: string }, game: Game) {
+    const grants = game.inputs.flatMap(input =>
+        declaredFiles(input).map(pattern => ({ folder: found.folder, pattern })),
+    );
+    return { ...found, lines: fileLines(grants) };
 }
 
 /* whether an offered manifest folder holds a file the location takes (its verdict is known) */
