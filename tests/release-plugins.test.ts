@@ -93,6 +93,7 @@ function world(answer: (call: Call) => Partial<RunResult> | undefined = () => un
             }
             return { status: 0, stdout: '', stderr: '' };
         },
+        exists: dir => [...files.keys()].some(f => f.startsWith(`${dir}/`)),
         readFile: f => {
             const text = files.get(f);
             if (text === undefined) throw new Error(`no ${f}`);
@@ -445,6 +446,95 @@ describe('release-plugins', () => {
         expect(w.files.get('/home/user/src/gameslate-ps1/plugin/manifest.json')).toBe(
             manifest('0.4.3'),
         );
+    });
+
+    /* one repo at a time moves from gameslate-<id> to mabelguide-<id>, its folder sometime later
+     * or sooner */
+    describe('a repo and its folder under different names', () => {
+        const moved = {
+            plugins: lock.plugins.map(p =>
+                p.id === 'gamecube' ? { ...p, repo: 'mabelguide/mabelguide-gamecube' } : p,
+            ),
+        };
+        const one = parseArgs(['--summary', 'a note', 'gamecube=amounts']);
+        const origin = (url: string) => (c: Call) => {
+            if (c.cmd === 'git' && c.args.join(' ') === 'remote get-url origin')
+                return { stdout: `${url}\n` };
+            /* the moved repo's release run is found under its new name */
+            if (c.cmd === 'gh')
+                return {
+                    stdout: '[{"headBranch":"v0.8.19","status":"completed","conclusion":"success"}]',
+                };
+            return undefined;
+        };
+        const renamed = (w: ReturnType<typeof world>) => {
+            for (const [file, text] of [...w.files]) {
+                if (!file.includes('/gameslate-gamecube/')) continue;
+                w.files.delete(file);
+                w.files.set(file.replace('/gameslate-gamecube/', '/mabelguide-gamecube/'), text);
+            }
+        };
+
+        it.each([
+            'git@github.com:mabelguide/mabelguide-gamecube.git',
+            'https://github.com/mabelguide/mabelguide-gamecube',
+            /* not yet pointed at the new address, which GitHub redirects */
+            'https://github.com/Owner/gameslate-gamecube.git',
+        ])('RELPLUG-08: releases from the folder of the old name, origin %s', async url => {
+            const w = world(origin(url));
+            const released = await releasePlugins(one, { ...w.deps, lock: moved });
+            expect(released.map(p => p.version)).toEqual(['0.8.19']);
+            expect(w.files.get('/home/user/src/gameslate-gamecube/package.json')).toBe(
+                pkg('0.8.19'),
+            );
+            const pushes = w.calls.filter(c => c.args.includes('push'));
+            expect(pushes.map(c => c.cwd)).toEqual(['/home/user/src/gameslate-gamecube']);
+            expect(w.calls.find(c => c.cmd === 'gh')?.args).toContain(
+                'mabelguide/mabelguide-gamecube',
+            );
+        });
+
+        it('RELPLUG-08: releases from the folder of the new name while the lock has the old', async () => {
+            const w = world(origin('git@github.com:mabelguide/mabelguide-gamecube.git'));
+            renamed(w);
+            await releasePlugins(one, w.deps);
+            expect(w.files.get('/home/user/src/mabelguide-gamecube/package.json')).toBe(
+                pkg('0.8.19'),
+            );
+        });
+
+        it.each([
+            'git@github.com:Owner/gameslate-ps1.git',
+            'git@github.com:mabelguide/mabelguide-gamecube-tools.git',
+            'git@github.com:Owner/gamecube.git',
+        ])("RELPLUG-08: refuses that folder when its origin is another's, %s", async url => {
+            const w = world(origin(url));
+            await expect(releasePlugins(one, { ...w.deps, lock: moved })).rejects.toThrow(
+                /gameslate-gamecube.*origin.*not mabelguide\/mabelguide-gamecube/,
+            );
+            expect(w.calls.map(c => c.args.join(' '))).toEqual(['remote get-url origin']);
+        });
+
+        it("RELPLUG-08: a folder of the repo's own name is used first, its origin unasked", async () => {
+            const w = world();
+            w.files.set('/home/user/src/mabelguide-gamecube/package.json', pkg('0.8.18'));
+            await releasePlugins(one, w.deps);
+            expect(w.files.get('/home/user/src/gameslate-gamecube/package.json')).toBe(
+                pkg('0.8.19'),
+            );
+            expect(w.calls.some(c => c.args.includes('get-url'))).toBe(false);
+        });
+
+        it('RELPLUG-08: refuses, before releasing any, a plugin with no folder of either name', async () => {
+            const w = world();
+            for (const file of [...w.files.keys()])
+                if (file.includes('/gameslate-ps1/')) w.files.delete(file);
+            w.files.set('/home/user/src/gameslate-ps1-wt/package.json', pkg('0.4.2'));
+            await expect(releasePlugins(args, w.deps)).rejects.toThrow(
+                'ps1: no folder gameslate-ps1 or mabelguide-ps1 in /home/user/src',
+            );
+            expect(w.calls).toEqual([]);
+        });
     });
 
     it('stops at a failed release commit: no tag, no push, nothing pinned', async () => {
