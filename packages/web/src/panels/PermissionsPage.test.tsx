@@ -454,6 +454,31 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
         expect(switchOf(r, 'Let GameSlate read this game')?.textContent).not.toContain('Saving…');
     });
 
+    it('SETTINGS-649: the live switch being saved says so by its own key, and waits', () => {
+        const { r, changes } = setup(listing([game()]), {
+            gameId: 'oot',
+            saving: key => key === 'live:oot',
+        });
+        const live = switchOf(r, 'Follow the game live');
+        expect(live?.textContent).toContain('Saving…');
+        expect(live?.disabled).toBe(true);
+        r.click(live);
+        expect(changes).toEqual([]);
+        expect(switchOf(r, 'Let GameSlate read this game')?.textContent).not.toContain('Saving…');
+    });
+
+    it('SETTINGS-649: Remove permissions being saved says Saving… and cannot be pressed again', () => {
+        const { r, changes } = setup(listing([game()]), {
+            gameId: 'oot',
+            saving: key => key === 'remove:oot',
+        });
+        expect(r.button('Remove permissions')).toBeUndefined();
+        const saving = r.button('Saving…');
+        expect(saving?.disabled).toBe(true);
+        r.click(saving);
+        expect(changes).toEqual([]);
+    });
+
     it('after a failed read the switches shown are not pressable', () => {
         const { r } = setup(listing([game()]), { gameId: 'oot', stale: true, error: 'HTTP 500' });
         expect(switchOf(r, 'Let GameSlate read this game')?.disabled).toBe(true);

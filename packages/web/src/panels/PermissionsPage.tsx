@@ -197,8 +197,15 @@ function RemoveButton(props: { game: GamePermissions; api: PermissionsApi }) {
     const { game } = props;
     return (
         <>
-            <SettingsButton kind="danger" onClick={() => setAsking(true)}>
-                Remove permissions
+            {/* the PC is saving the Remove: it says so and waits (SETTINGS-649) */}
+            <SettingsButton
+                kind="danger"
+                disabled={props.api.isSaving(savingKey({ route: 'remove', gameId: game.gameId }))}
+                onClick={() => setAsking(true)}
+            >
+                {props.api.isSaving(savingKey({ route: 'remove', gameId: game.gameId }))
+                    ? 'Saving…'
+                    : 'Remove permissions'}
             </SettingsButton>
             <p className="plugin-row-line">
                 GameSlate stops reading this game, and asks you next time.

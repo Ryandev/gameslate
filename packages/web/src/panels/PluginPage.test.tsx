@@ -825,6 +825,31 @@ describe('what GameSlate reads (#25)', () => {
         expect(a.blockFolder).toHaveBeenCalledWith('~/Games/gone', false);
     });
 
+    it('SETTINGS-649: the Allow of a block not offered now says Saving… while the PC saves it, by its own key', () => {
+        const blocks = { problem: null, games: ['gone'], folders: ['~/Games/gone'] };
+        const withSaving = (key: string) => {
+            const r = render(
+                <OnPluginPage
+                    at={null}
+                    mayChange
+                    api={api({ data: data({ blocks }), isSaving: k => k === key })}
+                />,
+            );
+            const labels = [...r.container.querySelectorAll('button')].map(b =>
+                b.getAttribute('aria-label'),
+            );
+            return { r, labels };
+        };
+        const game = withSaving('game:gone');
+        expect(game.labels).not.toContain('Allow gone');
+        expect(game.labels).toContain('Allow ~/Games/gone');
+        expect(game.r.text()).toContain('Saving…');
+        const folder = withSaving('folder:~/Games/gone');
+        expect(folder.labels).toContain('Allow gone');
+        expect(folder.labels).not.toContain('Allow ~/Games/gone');
+        expect(folder.r.text()).toContain('Saving…');
+    });
+
     it('SETTINGS-174: every question is at the top of the Plugins page, above the cards, answered from there', () => {
         vi.useFakeTimers();
         const answer = vi.fn(async () => {});
