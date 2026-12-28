@@ -5,7 +5,7 @@ PC makes its own certificate authority, GameSlate's certificate, and a server ce
 signs; each device installs and trusts GameSlate's certificate from the http landing page (an
 iPhone or iPad must; elsewhere it's offered). A device that is not paired gets the unpaired page and
 nothing else (only-paired.md). Only a **paired** device may see or change anything of the player's,
-what the PC runs or reads included: plugins, map builds and updates. The **primary** is the first device to load GameSlate, from anywhere on the network
+what the PC runs or reads included: plugins, map builds and updates. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC. The **primary** is the first device to load GameSlate, from anywhere on the network
 (decided 2026-12-22, #194, PAIRING-59): it pairs the others, and always may. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page

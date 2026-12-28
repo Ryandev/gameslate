@@ -110,7 +110,7 @@ an AI yourself: your device talks to the AI you chose, and the PC relays nothing
 
 Out of the box, only the computer GameSlate runs on can reach it. Other devices connect after you
 turn on sharing there, and even then a device sees and changes nothing of yours until you pair it on
-the PC. Turn sharing off and only that computer reaches it again.
+the PC. Turn sharing off and only that computer reaches it again. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC.
 
 - Held by: [NETWORK-01 to 03](docs/specs/network-access.md) and
   [PAIRING-69 to 71 and PAIRING-82](docs/specs/only-paired.md).
