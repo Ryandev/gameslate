@@ -52,7 +52,7 @@ function rig() {
         pc,
         exePathOf: pid => {
             exeLooked.push(pid);
-            return null;
+            return { kind: 'gone' as const };
         },
         log: () => {},
         say: (notice, only) => void said.push([notice, only]),

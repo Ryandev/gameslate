@@ -1,4 +1,4 @@
-import type { ConsentPrompt } from './consent-messages.js';
+import { KnownWarningSchema, type ConsentPrompt } from './consent-messages.js';
 
 /*
  * Every sentence of the first-time read prompt, the toast and the banners, in one place, in full
@@ -42,7 +42,10 @@ export const WORDS = {
     never: 'Never',
     readOnly: 'Answer on the PC or a paired screen.',
     answerFailed: (why: string) => `The answer wasn't taken: ${why}`,
-    warning: (w: Warning, plugin: string, game: string): string => {
+    warning: (warning: Warning, plugin: string, game: string): string => {
+        const known = KnownWarningSchema.safeParse(warning);
+        if (!known.success) return "GameSlate can't check this one.";
+        const w = known.data;
         switch (w.kind) {
             case 'build-not-listed':
                 return `This build isn't one ${plugin} lists for ${game}.`;
@@ -50,6 +53,8 @@ export const WORDS = {
                 return 'This file is outside your game folders.';
             case 'hidden-in-home':
                 return 'This file is in a hidden folder in your home folder.';
+            case 'path-unseen':
+                return "GameSlate can't see which file this is, so it can't tell whether it is in your game folders.";
             case 'also-wanted':
                 return `${w.plugin} also wants to read this program.`;
             case 'found-running':

@@ -23,6 +23,7 @@ interface SearchRegion {
     start: string;
     end: string;
     shared?: { id: string; fileOffset: string };
+    privateAnonymous?: boolean;
 }
 
 interface FileJob {
@@ -31,6 +32,9 @@ interface FileJob {
     regions: SearchRegion[];
     needle: Uint8Array;
     maxHits: number;
+    /** page addresses (decimal) the worker treats as refused by the kernel: for tests, as a
+     * plain file has no page it won't read */
+    unreadablePages?: string[];
 }
 
 /** A search through a process's own reads (`ProcessMemory`), for one with no memory file. */
@@ -55,53 +59,101 @@ const MEMORY_SLICE_BYTES = 4 * 1024 * 1024;
 export const MAX_SEARCH_HITS = 256;
 
 /* Runs in the worker (plain JS: an eval'd worker can't load the bundle's modules). Reports every
- * word-aligned address where the needle starts; an unreadable stretch fails the search, as
- * skipping it could make a second copy look unique. */
+ * word-aligned address where the needle starts. One unreadable page of a private anonymous region
+ * is skipped (unreadableOffsets); any larger unreadable stretch fails the search, as skipping it
+ * could make a second copy look unique. */
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs');
 const CHUNK = 16 * 1024 * 1024;
-const { memPath, regions, needle, maxHits } = workerData;
+const PAGE = 4096;
+const { memPath, regions, needle, maxHits, unreadablePages } = workerData;
 const pattern = Buffer.from(needle);
 const buf = Buffer.allocUnsafe(CHUNK + pattern.length);
 const fd = fs.openSync(memPath, 'r');
 const hits = [];
+const simulated = new Set((unreadablePages || []).map(Number));
+const skipped = new Set();
+const cannotRead = at => new Error('could not read the emulator memory at 0x' + at.toString(16));
+/* the kernel's refusal of a page (EIO), or a short read; any other error is not "unreadable" */
+function readPage(at, off, len) {
+    if (simulated.has(at)) return false;
+    try {
+        return fs.readSync(fd, buf, off, len, at) === len;
+    } catch (e) {
+        if (e && e.code === 'EIO') return false;
+        throw e;
+    }
+}
+/* what a piece failed to give, a page at a time: the offsets of the pages that can't be read.
+ * Only a single page of a private anonymous region is let go; two in a row, or any in another
+ * kind of mapping, fail, as a skipped stretch could hide a second copy of the RAM. */
+function unreadableOffsets(r, at, want) {
+    const bad = [];
+    for (let off = 0; off < want; off += PAGE) {
+        if (readPage(at + off, off, Math.min(PAGE, want - off))) continue;
+        const page = at + off;
+        if (!r.privateAnonymous || skipped.has(page - PAGE)) throw cannotRead(page);
+        skipped.add(page);
+        bad.push(off);
+    }
+    return bad;
+}
+function scan(r, at, from, to) {
+    const view = buf.subarray(from, to);
+    for (let i = view.indexOf(pattern); i >= 0 && from + i < CHUNK; i = view.indexOf(pattern, i + 1)) {
+        if ((at + from + i) % 4 === 0) {
+            if (hits.length === maxHits) {
+                throw new Error("the game's code was found in more than " + maxHits + " places in the emulator's memory, so it can't say where RAM is");
+            }
+            hits.push({
+                at: String(at + from + i),
+                start: r.start,
+                end: r.end,
+                ...(r.shared ? { shared: r.shared } : {}),
+            });
+        }
+    }
+}
 try {
     for (const r of regions) {
         const start = Number(r.start);
         const end = Number(r.end);
         for (let at = start; at < end; at += CHUNK) {
             const want = Math.min(CHUNK + pattern.length, end - at);
-            const got = fs.readSync(fd, buf, 0, want, at);
-            if (got !== want) throw new Error('could not read the emulator memory at 0x' + at.toString(16));
-            const view = buf.subarray(0, got);
-            for (let i = view.indexOf(pattern); i >= 0 && i < CHUNK; i = view.indexOf(pattern, i + 1)) {
-                if ((at + i) % 4 === 0) {
-                    if (hits.length === maxHits) {
-                        throw new Error("the game's code was found in more than " + maxHits + " places in the emulator's memory, so it can't say where RAM is");
-                    }
-                    hits.push({
-                        at: String(at + i),
-                        start: r.start,
-                        end: r.end,
-                        ...(r.shared ? { shared: r.shared } : {}),
-                    });
+            let got = -1;
+            if (![...simulated].some(p => p >= at && p < at + want)) {
+                try {
+                    got = fs.readSync(fd, buf, 0, want, at);
+                } catch (e) {
+                    if (!e || e.code !== 'EIO') throw e;
                 }
             }
+            if (got === want) {
+                scan(r, at, 0, want);
+                continue;
+            }
+            let from = 0;
+            for (const off of unreadableOffsets(r, at, want)) {
+                scan(r, at, from, off);
+                from = off + PAGE;
+            }
+            scan(r, at, from, want);
         }
     }
-    parentPort.postMessage({ hits });
+    parentPort.postMessage({ hits, skipped: skipped.size });
 } finally {
     fs.closeSync(fd);
 }
 `;
 
-const log = createDebug('gameslate:ram-search');
+const log = createDebug('gameslate:sources:ram-search');
 
 const Decimal = z.string().regex(/^\d+$/).transform(BigInt);
 
 /* The worker's reply, checked: it crosses a thread boundary as untyped data. */
 const ReplySchema = z.object({
+    skipped: z.number().int().nonnegative(),
     hits: z.array(
         z.object({
             at: Decimal,
@@ -211,6 +263,13 @@ export class MemorySearches {
                 fail('the memory search sent a malformed reply');
                 return;
             }
+            if (reply.data.skipped > 0) {
+                log(
+                    '%s: skipped %d unreadable page(s) in private anonymous memory',
+                    key,
+                    reply.data.skipped,
+                );
+            }
             finish({
                 state: 'done',
                 finishedAt: this.now(),
@@ -233,6 +292,7 @@ export function searchJob(
     memPath: string,
     regions: readonly MemoryRegion[],
     needle: Uint8Array,
+    options: { unreadablePages?: bigint[] } = {},
 ): FileJob {
     return {
         kind: 'file',
@@ -244,8 +304,12 @@ export function searchJob(
             ...(r.shared
                 ? { shared: { id: r.shared.id, fileOffset: r.shared.fileOffset.toString() } }
                 : {}),
+            ...(r.privateAnonymous ? { privateAnonymous: true } : {}),
         })),
         needle,
+        ...(options.unreadablePages
+            ? { unreadablePages: options.unreadablePages.map(String) }
+            : {}),
     };
 }
 

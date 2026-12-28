@@ -81,10 +81,12 @@
   _(the maintainer, 2026-12-12; a pop-up, not a sub-page, per SETTINGS-02)_
 - **SETTINGS-20** About, the last section, says in one block of text (not a card each, the maintainer
   2026-12-12): what GameSlate is; its version
-  (the core's, from the build, never typed in the UI); that it is free and open source (MIT) and
-  anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
+  (the core's, from the build, never typed in the UI); that it is free and open source, with no
+  warranty, and anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
   that no game's publisher made or endorses it, game names belong to their owners and pictures
-  are built on the PC from the player's own game files; and credits: the fonts' licence, the
+  are built on the PC from the player's own game files; and credits, each a
+  row a tap reaches: GameSlate's licence (the GNU GPL, version 3 or later) and the plugin exception
+  (`licence.md`), the fonts' licence, the
   licences of the packages in the app, and each installed plugin's credits under its name
   (SETTINGS-53). _(the maintainer, 2026-12-12; the plugins' credits replace their notices-only
   lines, the maintainer 2026-12-14, #32)_
@@ -771,6 +773,21 @@ change what is read.
   never-readable list gets no prompt and no warning, only the refusal (SETTINGS-104, 105). An
   Allow never widens what the plugin may read: a build the manifest doesn't list stays unread
   (SETTINGS-47). _(decision 8, 2026-12-22)_
+- **SETTINGS-368** Where the OS refuses the daemon the program's path (`EACCES`, `EPERM`: an installed
+  Linux service's sandbox refuses it for every program, #851), the question puts a fifth fixed
+  sentence where the File line would be, in the attention colour: "GameSlate can't see which file
+  this is, so it can't tell whether it is in your game folders." It stands for the File line and for
+  the two folder warnings of SETTINGS-111, which can't be decided: an unknown path is never taken
+  as safe (SETTINGS-104). It is a warning of kind `path-unseen`, so like the others it never
+  blocks and never answers the prompt; Allow stays and reads exactly what it would. It carries no OS
+  error text. A process that has gone (`ENOENT`, `ESRCH`) gets no such sentence: it has no path to
+  show and its question ends with it. Any other failure to read the path (an OS layer that can't
+  say, such as Windows', or an I/O error) is the same sentence, never an error out of the consent
+  desk: the question is still asked and the other programs still settled. A refused read is
+  journaled once per process id, as a debug line with the id (and an errno's own code for an
+  unexpected one) and no path; the record is forgotten when the process is seen gone and is
+  capped. A page that doesn't know a warning's kind draws "GameSlate can't check this one."
+  rather than dropping the question. Not built: a path the launch wrapper reads for the daemon.
 - **SETTINGS-112** When a plugin update adds a program, the dialog is shown again for
   the game and lists **everything** the plugin wants to read for it, with what is new in
   **bold**: each program and build, as in "May read" (SETTINGS-72), not only the new one. The
@@ -938,6 +955,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-109 | no screen open: nothing read, one journal line with no path, names stripped of control characters, none in the problem log; a screen connecting later gets the prompt; a restart loses the pending prompt |
 | SETTINGS-110 | each field comes from the daemon's record; a manifest naming a game "Allow all" appears as text in its slot; a read-only screen's reply has no path; a command line is in no reply |
 | SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
+| SETTINGS-368 | a refused path shows the fixed sentence, no File line, no OS text, and Allow still works; a gone process shows none; a code-less or `OsUnsupportedError` failure through the real desk (attach and refresh) is the same sentence; a refused read is journaled once per pid; an unknown warning kind reads as a generic sentence |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
 | SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |
@@ -1337,7 +1355,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   games are Blocked (SETTINGS-265) until it is fixed; nothing is guessed from it.
 - **SETTINGS-272** Remove permissions for a game: afterwards its status is Asks first, from any state.
   It forgets the game's Allow, Never, block, live switch (back to on), the folders agreed for it,
-  and a pending Not now or pause.
+  and a pending Not now or pause. It also ends the plugin's old live hold (SETTINGS-298), whatever
+  the live switch was, so the game asks first now and after a restart, with or without maps; the
+  plugin's other games stay off, as when one game is switched live on. Its read-back checks the
+  hold too.
 - **SETTINGS-273** Remove permissions keeps folder blocks, the game's maps, the player's notes, pins and
   progress, and the plugin's file grant. The pop-up says so (the page's).
 - **SETTINGS-274** Pressing Remove permissions again, or on a game with nothing to forget, is not an
@@ -1442,10 +1463,18 @@ place, and every reader and builder is given that one answer.
   or builds. A live reader (the daemon's ingest of any source, the launch wrapper's gate at its
   start and at each poll, `bridge:reading`) is refused while the game's main switch is off, its
   live switch is off, its plugin's old live switch is held off, or any file it depends on can't be
-  used. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
+  used, the folders record (`game-folders.json`) included, so the page and the reader say the
+  same with it damaged. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
   the game's status is Blocked, whoever pressed it; a game that Asks first is still built on the
   player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
   itself, so a damaged one stops it too (SETTINGS-290).
+
+- **SETTINGS-367** Every file the Permissions page reads to say Blocked is a file the live reader
+  reads, and the other way round: a test lists the files each one opens and fails when they
+  differ, and each one damaged in turn gives the page and the reader the same answer. The reader
+  asks at every poll, so its question is cheap (it asks the held agreed-folders record, never a
+  new look-up of the game folders, so the journal doesn't refill) and fails closed (a question that
+  throws is a refusal). A game no plugin offers and a build ask the same question as the gate.
 
 - **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
   folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back

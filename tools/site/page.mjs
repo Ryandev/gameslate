@@ -290,7 +290,7 @@ ${TABS.map(tabSection).join('\n')}
 </section>
 <section id="trust" class="wrap" aria-labelledby="trust-title">
 <h2 id="trust-title">Yours, on your own network</h2>
-<p class="intro">GameSlate is free and open source (MIT). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
+<p class="intro">GameSlate is free and open source (GNU GPL). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
 <ul class="cards two">${TRUST.map(card).join('')}</ul>
 </section>
 ${aiSection()}`;

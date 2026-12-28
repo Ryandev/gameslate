@@ -33,7 +33,7 @@ function section(over: Partial<SpoilerSettings> = {}) {
 }
 
 describe('Settings → Spoilers', () => {
-    it('SPOILERS-01, SETTINGS-354, SETTINGS-358: a row for each level with its line, the level chosen marked; a tap picks it', () => {
+    it('SPOILERS-01, SETTINGS-354, SETTINGS-358, SPOILERS-82: a row for each level with its line, the level chosen marked; a tap picks it', () => {
         const { r, heard } = section();
         expect(r.text()).toContain('For Game, on this device.');
         expect(r.container.querySelector('select')).toBeNull();
@@ -44,11 +44,7 @@ describe('Settings → Spoilers', () => {
                 'Only what I’ve found',
                 'Only what you’ve found or reached is named. The rest stays out of sight.',
             ],
-            [
-                'left',
-                'Where to go next',
-                'Shows what to do next. Everything after that stays a “?”.',
-            ],
+            ['left', 'Where to go next', 'Shows where to go next. How to do it is one tap away.'],
             ['all', 'Everything', 'Everything the guide knows, ahead or not.'],
         ]);
         expect(r.container.querySelector<HTMLInputElement>('input:checked')?.value).toBe('left');

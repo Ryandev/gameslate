@@ -19,7 +19,7 @@ export interface SpoilerSettings {
 /** One sentence per level: what the pages draw at it (SPOILERS-01, SPOILERS-03). */
 export const SPOILER_LEVEL_HELP: Record<SpoilerLevel, string> = {
     found: 'Only what you’ve found or reached is named. The rest stays out of sight.',
-    left: 'Shows what to do next. Everything after that stays a “?”.',
+    left: 'Shows where to go next. How to do it is one tap away.',
     all: 'Everything the guide knows, ahead or not.',
 };
 

@@ -10,8 +10,9 @@ import { AskAgain } from './AskAgain.js';
 import { MayChange } from './PluginFiles.js';
 import {
     ANSWER_ELSEWHERE,
-    BUILD_TIME_WORDS,
+    BUILD_MEANWHILE,
     FILES_NOT_FOUND,
+    foundFirst,
     questionFor,
     type BuildQuestionFacts,
 } from './buildQuestionRules.js';
@@ -74,12 +75,50 @@ describe('the question', () => {
         );
         expect(document.body.querySelector('h2 b')).toBeNull();
         expect(document.body.textContent).toContain('the .o2r file');
-        expect(document.body.textContent).toContain(BUILD_TIME_WORDS);
-        expect(BUILD_TIME_WORDS).toBe(
-            'This can take from a few minutes to about an hour. You can play meanwhile.',
-        );
+        expect(document.body.textContent).toContain(BUILD_MEANWHILE);
         expect(button('Build maps')).toBeDefined();
         expect(button('Not now')).toBeDefined();
+    });
+
+    it('FIRSTRUN-26: says no number of minutes, only that you can play meanwhile and each map shows once built', () => {
+        expect(BUILD_MEANWHILE).toBe(
+            "You can play meanwhile: each map shows as soon as it's built.",
+        );
+        start(<BuildQuestion facts={askOf()} api={api()} />);
+        expect(document.body.textContent).toContain(BUILD_MEANWHILE);
+        expect(document.body.textContent).not.toMatch(/minutes|hour|comes first/);
+    });
+
+    it('FIRSTRUN-26: the folder the game was found in is on top of the list', () => {
+        const lines = [
+            { folder: '~/Downloads', files: 'the .o2r file' },
+            { folder: '~/Games/oot', files: 'the .o2r file' },
+        ];
+        start(
+            <BuildQuestion
+                facts={askOf({ files: { ...questionPlugin().files, lines } })}
+                api={api()}
+            />,
+        );
+        const folders = [...document.body.querySelectorAll('.plugin-files-folder')].map(
+            e => e.textContent,
+        );
+        expect(folders).toEqual(['~/Games/oot', '~/Downloads']);
+    });
+
+    it('FIRSTRUN-26: a subfolder of a listed folder, and a trailing slash on either, still put that line on top', () => {
+        const lines = [
+            { folder: '~/Downloads/', files: 'a' },
+            { folder: '~/Games/oot/', files: 'b' },
+            { folder: '~/Games', files: 'c' },
+        ];
+        expect(foundFirst(lines, '~/Games/oot/roms/').map(l => l.folder)).toEqual([
+            '~/Games/oot/',
+            '~/Games',
+            '~/Downloads/',
+        ]);
+        expect(foundFirst(lines, '~/Downloads')[0]?.folder).toBe('~/Downloads/');
+        expect(foundFirst(lines, '~/Gamesx')).toEqual(lines);
     });
 
     it('FIRSTRUN-14: what a yes leaves behind is said plainly: the files stay allowed, map building stays on, and any of the plugin’s games with none may build by itself', () => {

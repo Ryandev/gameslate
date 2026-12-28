@@ -40,7 +40,12 @@ export const TESTER_FILES = [
     ['deploy/windows/Setup-GameSlate.cmd', 'Setup-GameSlate.cmd'],
     /* kept as .md: a tracked .txt reads as someone else's guide (tests/tracked-documents.test.ts) */
     ['deploy/windows/README-tester.md', 'README-tester.txt'],
+    /* in app too: an update replaces only app, and a 2.4.2 install's top folder keeps an MIT LICENSE
+     * (LICENCE-04) */
+    ['LICENSE', 'app/LICENSE'],
+    ['PLUGIN-EXCEPTION.md', 'app/PLUGIN-EXCEPTION.md'],
     ['LICENSE', 'LICENSE'],
+    ['PLUGIN-EXCEPTION.md', 'PLUGIN-EXCEPTION.md'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
 ];
 
