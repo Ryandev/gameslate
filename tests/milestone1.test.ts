@@ -462,7 +462,10 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
 
     it("SHELL-28: a screen that joins during a game's boot is told it is not the player's", async () => {
         const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-boot-test-'));
-        fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html><head></head></html>');
+        fs.writeFileSync(
+            path.join(tmpDir, 'index.html'),
+            '<!doctype html><html><head></head></html>',
+        );
         const daemon = new GameSlateDaemon({
             port: 0,
             webDistDir: tmpDir,

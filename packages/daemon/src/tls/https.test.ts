@@ -328,7 +328,9 @@ describe('plain http from the network', () => {
     });
 
     it('PAIRING-03: on loopback, http answers the whole app as before', async () => {
-        expect((await plain('127.0.0.1', { path: '/' })).body.toString()).toContain('<p>the app</p>');
+        expect((await plain('127.0.0.1', { path: '/' })).body.toString()).toContain(
+            '<p>the app</p>',
+        );
         expect((await plain('127.0.0.1', { path: '/healthz' })).status).toBe(200);
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
         await new Promise<void>((resolve, reject) => {
