@@ -4,14 +4,15 @@ import { describe, expect, it } from 'vitest';
 
 const here = import.meta.dirname;
 const css = fs.readFileSync(path.join(here, 'settings-shell.css'), 'utf8');
+const pluginsCss = fs.readFileSync(path.join(here, 'settings-plugins.css'), 'utf8');
 const theme = fs.readFileSync(path.join(here, '../theme.ts'), 'utf8');
 const icon = fs.readFileSync(path.join(here, '../../public/icon.svg'), 'utf8');
 
 /** The declarations of the rule whose selector list is exactly `selector`. */
-function rule(selector: string): string {
-    const start = css.indexOf(`${selector} {`);
+function rule(selector: string, sheet = css): string {
+    const start = sheet.indexOf(`${selector} {`);
     if (start < 0) throw new Error(`no rule for ${selector}`);
-    return css.slice(start, css.indexOf('}', start));
+    return sheet.slice(start, sheet.indexOf('}', start));
 }
 
 describe("Settings' own look", () => {
@@ -88,5 +89,30 @@ describe("Settings' own look", () => {
         expect(label).toMatch(/text-overflow:\s*ellipsis/);
         expect(label).toMatch(/white-space:\s*nowrap/);
         expect(rule(".settings-crumbs [aria-current='page']")).toMatch(/min-width:\s*0/);
+    });
+
+    it('SETTINGS-485: every step after the first may shrink, the first and the chevrons keep their room', () => {
+        const step = rule('.settings-crumbs li');
+        expect(step).toMatch(/flex:\s*0 1 auto/);
+        expect(step).toMatch(/min-width:\s*0/);
+        expect(rule('.settings-crumbs li:first-child')).toMatch(/flex:\s*0 0 auto/);
+        expect(rule('.settings-crumbs li + li::before')).toMatch(/flex:\s*none/);
+        /* a linked step cuts its words like the last one */
+        expect(rule('.settings-crumbs a')).toMatch(/min-width:\s*0/);
+    });
+
+    it('SETTINGS-495: the chevron is read as nothing, with the plain one kept for older browsers', () => {
+        const chevron = rule('.settings-crumbs li + li::before');
+        expect(chevron).toMatch(/content:\s*'›';[^}]*content:\s*'›'\s*\/\s*'';/);
+    });
+
+    it('SETTINGS-490: a game’s line sits close under its title', () => {
+        expect(rule('.game-page > .game-system', pluginsCss)).toMatch(/margin-top:\s*-\d+px/);
+    });
+
+    it('SETTINGS-489: the Maps button sits beside the headline, not under it', () => {
+        expect(rule('.game-maps-head', pluginsCss)).toMatch(
+            /display:\s*flex[^}]*align-items:\s*center/,
+        );
     });
 });

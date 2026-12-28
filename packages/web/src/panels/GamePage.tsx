@@ -11,10 +11,6 @@ import { SettingsIcon } from './SettingsIcons.js';
 /* A game's page in Settings → Games (SETTINGS-374 to 378): its maps, and the plugin that provides
  * it. Build and Stop send what the Plugins page sends. */
 
-const NOW_WORDS = 'Each area is built the first time you reach it, with a short wait.';
-const BUILD_WORDS =
-    'Makes every map now, so there’s no waiting later. It takes a while and uses more disk space.';
-
 /** The Maps block: how maps are made now, its one button, and what the button would change. */
 function MapsBlock(props: {
     entry: GameEntry;
@@ -25,7 +21,7 @@ function MapsBlock(props: {
     const mayChange = useContext(MayChange);
     const [reviewing, setReviewing] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    const { headline, button, folder } = mapsHeadline(entry.game, job);
+    const { headline, button, folder, now, buttonWords } = mapsHeadline(entry.game, job);
     const files = entry.plugin.files;
     const start = async () => {
         if (folder !== null) await api.startJob(entry.game.id, folder);
@@ -47,29 +43,37 @@ function MapsBlock(props: {
                 Maps
             </h3>
             <div className="settings-list game-maps">
-                <p className="game-maps-headline">{headline}</p>
-                {mayChange && button !== null && (
-                    <SettingsButtons>
-                        <SettingsButton kind={button === 'Stop' ? 'plain' : 'next'} onClick={press}>
-                            {reviews ? 'Review files' : button}
-                        </SettingsButton>
-                    </SettingsButtons>
-                )}
+                <div className="game-maps-head">
+                    <p className="game-maps-headline">{headline}</p>
+                    {mayChange && button !== null && (
+                        <SettingsButtons>
+                            <SettingsButton kind="plain" onClick={press}>
+                                {reviews ? 'Review files' : button}
+                            </SettingsButton>
+                        </SettingsButtons>
+                    )}
+                </div>
                 {problem && (
                     <p className="plugin-job-note is-error" role="alert">
                         {problem}
                     </p>
                 )}
-                <dl className="game-maps-now">
-                    <dt>Now</dt>
-                    <dd>{button === 'Stop' ? 'Every map is being built.' : NOW_WORDS}</dd>
-                    {button !== null && button !== 'Stop' && (
-                        <>
-                            <dt>{button}</dt>
-                            <dd>{BUILD_WORDS}</dd>
-                        </>
-                    )}
-                </dl>
+                {(now !== null || buttonWords !== null) && (
+                    <dl className="game-maps-now">
+                        {now !== null && (
+                            <>
+                                <dt>Now</dt>
+                                <dd>{now}</dd>
+                            </>
+                        )}
+                        {button !== null && buttonWords !== null && (
+                            <>
+                                <dt>{button}</dt>
+                                <dd>{buttonWords}</dd>
+                            </>
+                        )}
+                    </dl>
+                )}
                 {reviewing && (
                     <FilesAsk
                         lines={files.lines}

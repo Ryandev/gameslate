@@ -78,14 +78,21 @@
 }
 .settings-crumbs li {
     display: flex;
+    flex: 0 1 auto;
     align-items: center;
+    min-width: 0;
     min-height: 44px;
 }
-.settings-crumbs li {
+/* "Settings" and the chevrons keep their room; every later step may give way (SETTINGS-485) */
+.settings-crumbs li:first-child {
     flex: 0 0 auto;
 }
 .settings-crumbs li + li::before {
+    flex: none;
+    /* the second form is read as nothing by a screen reader (SETTINGS-495); a browser that
+     * doesn't know it keeps the first */
     content: '›';
+    content: '›' / '';
     margin: 0 8px;
     color: var(--muted);
 }
@@ -98,6 +105,7 @@
 .settings-crumbs a {
     display: inline-flex;
     align-items: center;
+    min-width: 0;
     min-height: 44px;
     color: var(--ink);
     text-decoration: underline;

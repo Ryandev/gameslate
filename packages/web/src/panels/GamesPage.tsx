@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useGamePlace, type GamesPlace, type GamesTarget } from '../hooks/useGamePlace.js';
 import { hashOfGamePlace, hashOfSystemPlace } from '../settings/game-hash.js';
@@ -23,14 +23,19 @@ import { SettingsIcon } from './SettingsIcons.js';
 
 type Go = (to: GamesTarget) => void;
 
-function GameRow(props: { entry: GameEntry; playing: boolean; onGo: Go }) {
+/** What a row is called to the page, so Back can find the one that was opened (SETTINGS-486). */
+const openedOf = (to: NonNullable<GamesTarget>): string =>
+    'game' in to ? `game:${to.game}` : `system:${to.system}`;
+
+function GameRow(props: { entry: GameEntry; playing: boolean; showSystem: boolean; onGo: Go }) {
     const { game } = props.entry;
-    const system = systemLineOf(props.entry);
+    const system = props.showSystem ? systemLineOf(props.entry) : null;
     return (
         <li>
             <a
                 className="settings-row plugin-row"
                 href={hashOfGamePlace(game.id)}
+                data-open={openedOf({ game: game.id })}
                 onClick={e => {
                     e.preventDefault();
                     props.onGo({ game: game.id });
@@ -56,6 +61,7 @@ function SystemRow(props: { system: GameSystem; onGo: Go }) {
             <a
                 className="settings-row plugin-row"
                 href={hashOfSystemPlace(plugin.id)}
+                data-open={openedOf({ system: plugin.id })}
                 onClick={e => {
                     e.preventDefault();
                     props.onGo({ system: plugin.id });
@@ -73,8 +79,14 @@ function SystemRow(props: { system: GameSystem; onGo: Go }) {
     );
 }
 
-function GameList(props: { entries: readonly GameEntry[]; playingId: string | null; onGo: Go }) {
-    const [query, setQuery] = useState('');
+function GameList(props: {
+    entries: readonly GameEntry[];
+    playingId: string | null;
+    query: string;
+    onQuery: (query: string) => void;
+    onGo: Go;
+}) {
+    const { query } = props;
     const typed = query.trim() !== '';
     const shown = filterGames(props.entries, query);
     const playing = shown.find(e => e.game.id === props.playingId);
@@ -83,9 +95,12 @@ function GameList(props: { entries: readonly GameEntry[]; playingId: string | nu
             key={e.game.id}
             entry={e}
             playing={e.game.id === props.playingId}
+            showSystem
             onGo={props.onGo}
         />
     );
+    /* the game being played is listed apart, once (SETTINGS-372, 492) */
+    const others = shown.filter(e => e !== playing);
     return (
         <>
             <p className="plugin-row-line">
@@ -99,12 +114,12 @@ function GameList(props: { entries: readonly GameEntry[]; playingId: string | nu
                     type="search"
                     value={query}
                     placeholder="Name or console"
-                    onChange={e => setQuery(e.target.value)}
+                    onChange={e => props.onQuery(e.target.value)}
                 />
             </label>
             {playing && <RowGroup title="Playing now">{row(playing)}</RowGroup>}
             {typed ? (
-                shown.length > 0 && <ul className="settings-list">{shown.map(row)}</ul>
+                others.length > 0 && <ul className="settings-list">{others.map(row)}</ul>
             ) : (
                 <RowGroup title="Systems">
                     {systemsOf(props.entries).map(s => (
@@ -126,6 +141,7 @@ function SystemGames(props: { entries: readonly GameEntry[]; playingId: string |
                     key={e.game.id}
                     entry={e}
                     playing={e.game.id === props.playingId}
+                    showSystem={false}
                     onGo={props.onGo}
                 />
             ))}
@@ -150,6 +166,64 @@ function useLeaveGone(
     }, [entries, place, go]);
 }
 
+/** What the address shows among the games the PC lists: a game's page, a listed system's games, or
+ * else the list. */
+type GamesView =
+    | { kind: 'game'; entry: GameEntry }
+    | { kind: 'system'; id: string; entries: GameEntry[] }
+    | { kind: 'list' };
+
+function viewOf(entries: readonly GameEntry[], place: GamesPlace): GamesView {
+    const entry = place.game === null ? undefined : findGame(entries, place.game);
+    if (entry) return { kind: 'game', entry };
+    const ofSystem = entries.filter(e => e.plugin.id === place.system);
+    if (place.system !== null && ofSystem.length > 0) {
+        return { kind: 'system', id: place.system, entries: ofSystem };
+    }
+    return { kind: 'list' };
+}
+
+const keyOf = (view: GamesView): string =>
+    view.kind === 'system' ? `system:${view.id}` : view.kind;
+
+/**
+ * What Back returns to (SETTINGS-486, 487): a list, or a system's games, left for a game or a
+ * system, is shown again scrolled as it was with the row that was opened focused; a page opened
+ * from nothing starts at the top. The scrolling element is the Settings page that holds this one.
+ */
+function useKeptPlace(viewKey: string, root: RefObject<HTMLElement | null>) {
+    const at = useRef(viewKey);
+    const kept = useRef(new Map<string, { scrollTop: number; opened: string }>());
+    const scroller = useCallback(
+        () => root.current?.closest<HTMLElement>('.settings-page') ?? null,
+        [root],
+    );
+    /** Called as a row is tapped, while the list is still on the screen. */
+    const remember = useCallback(
+        (to: NonNullable<GamesTarget>) => {
+            kept.current.set(at.current, {
+                scrollTop: scroller()?.scrollTop ?? 0,
+                opened: openedOf(to),
+            });
+        },
+        [scroller],
+    );
+    useLayoutEffect(() => {
+        if (at.current === viewKey) return;
+        at.current = viewKey;
+        const el = scroller();
+        const back = kept.current.get(viewKey);
+        kept.current.delete(viewKey);
+        if (el !== null) el.scrollTop = back?.scrollTop ?? 0;
+        if (back === undefined) return;
+        const row = [...(root.current?.querySelectorAll<HTMLElement>('[data-open]') ?? [])].find(
+            r => r.dataset.open === back.opened,
+        );
+        row?.focus({ preventScroll: true });
+    }, [viewKey, root, scroller]);
+    return remember;
+}
+
 export function GamesPage(props: {
     api: PluginsApi;
     /** the game being played, or null */
@@ -160,17 +234,30 @@ export function GamesPage(props: {
     const { place, go } = useGamePlace();
     const entries = data === null ? null : gamesOf(data.plugins);
     useLeaveGone(entries, place.game, go);
+    const root = useRef<HTMLDivElement>(null);
+    const [query, setQuery] = useState('');
+    const view = entries === null ? null : viewOf(entries, place);
+    const remember = useKeptPlace(view === null ? 'list' : keyOf(view), root);
+    const open = useCallback(
+        (to: GamesTarget) => {
+            if (to !== null) remember(to);
+            go(to);
+        },
+        [remember, go],
+    );
     return (
         <MayChange.Provider value={props.mayChange === true}>
-            <div className="settings-section games-page">
+            <div className="settings-section games-page" ref={root}>
                 <SectionNotes data={data} error={error} />
-                {entries !== null && (
+                {entries !== null && view !== null && (
                     <GamesBody
                         entries={entries}
-                        place={place}
+                        view={view}
+                        query={query}
+                        onQuery={setQuery}
                         playingId={props.playingId}
                         api={props.api}
-                        onGo={go}
+                        onGo={open}
                     />
                 )}
             </div>
@@ -178,29 +265,38 @@ export function GamesPage(props: {
     );
 }
 
-/** What the address asks for: a game's page, a listed system's games, or else the list. */
+/** What the address asks for, drawn. */
 function GamesBody(props: {
     entries: readonly GameEntry[];
-    place: GamesPlace;
+    view: GamesView;
+    query: string;
+    onQuery: (query: string) => void;
     playingId: string | null;
     api: PluginsApi;
     onGo: Go;
 }) {
-    const { entries, place, playingId } = props;
-    const open = place.game === null ? undefined : findGame(entries, place.game);
-    if (open) {
-        return (
-            <GamePage
-                entry={open}
-                playing={open.game.id === playingId}
-                job={props.api.data?.job ?? null}
-                api={props.api}
-            />
-        );
+    const { view, playingId } = props;
+    switch (view.kind) {
+        case 'game':
+            return (
+                <GamePage
+                    entry={view.entry}
+                    playing={view.entry.game.id === playingId}
+                    job={props.api.data?.job ?? null}
+                    api={props.api}
+                />
+            );
+        case 'system':
+            return <SystemGames entries={view.entries} playingId={playingId} onGo={props.onGo} />;
+        case 'list':
+            return (
+                <GameList
+                    entries={props.entries}
+                    playingId={playingId}
+                    query={props.query}
+                    onQuery={props.onQuery}
+                    onGo={props.onGo}
+                />
+            );
     }
-    const ofSystem = entries.filter(e => e.plugin.id === place.system);
-    if (ofSystem.length > 0) {
-        return <SystemGames entries={ofSystem} playingId={playingId} onGo={props.onGo} />;
-    }
-    return <GameList entries={entries} playingId={playingId} onGo={props.onGo} />;
 }

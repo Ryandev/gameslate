@@ -21,7 +21,7 @@ export function SettingsBreadcrumbs(props: {
                                     step.onGo();
                                 }}
                             >
-                                {step.label}
+                                <span className="settings-crumb-label">{step.label}</span>
                             </a>
                         </li>
                     ),

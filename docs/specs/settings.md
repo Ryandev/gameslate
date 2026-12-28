@@ -1734,8 +1734,8 @@ Permissions page (a separate job).
   (`/api/jobs/cancel`). While the plugin's files aren't all accepted, Build reads "Review files"
   and asks first, as FILES-09 says. A device that may not change things sees no button.
   Under the headline come "Now" and, beside Build or Rebuild, what it does, in words.
-- **SETTINGS-378** Every button on the Games pages is words only and outlined, except the one
-  next step (Build, Rebuild), which is solid red; nothing carries a `title`; a state is a mark and
+- **SETTINGS-378** Every button on the Games pages is words only and outlined (SETTINGS-489, the approved mock-up: Build and Rebuild were solid red until 2026-12-28); nothing carries a `title`;
+  a state is a mark and
   a word; what is tapped is 44 px high at least.
 - **SETTINGS-379** A game page open while the PC stops listing its game goes back to the list,
   in place of that page's address.
@@ -1759,3 +1759,35 @@ Permissions page (a separate job).
   page that has them.
 - **SETTINGS-445** A game and its plugin of the same name (ignoring case) are printed once, in a
   game's rows and under its page's title.
+
+### Review of the Games pages (#865, 2026-12-28)
+
+Where the approved mock-up and an earlier line here differ, the mock-up wins (SETTINGS-376, 378,
+443 and 371 are changed below, not weakened).
+
+- **SETTINGS-485** The breadcrumbs of every page fit a phone's 390 px: a step too long for the line,
+  the middle ones as well as the last, is cut short with an ellipsis, and the first ("Settings") and
+  the chevrons keep their room. `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a
+  plugin with a long name → Credits at 390 px (written on a machine with no browser, so its first
+  run is the Thinkpad's).
+- **SETTINGS-486** Back from a game to Games returns to the same place: what was typed in "Find a
+  game", how far the page was scrolled, and the row that was opened, which takes the focus again.
+- **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
+  system's list scrolled as it was, with the game's row focused; Back from the system to Games
+  returns to the list with the system's row focused.
+- **SETTINGS-488** "Now" says what is true under the headline: "Each area is built the first time
+  you reach it, with a short wait." only under "Maps are built as you play"; "Every map is being
+  built." while building; "Every map is already built." when built;
+  and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
+- **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
+  outlined like the rest (the approved mock-up; this replaces "solid red" in SETTINGS-378).
+- **SETTINGS-490** A game's title and the one line under it sit together (no wide gap between the
+  heading and the line).
+- **SETTINGS-491** A system's own page doesn't repeat the system under each of its games.
+- **SETTINGS-492** A search lists the game being played once, under "Playing now", not again among
+  the matches (SETTINGS-372).
+- **SETTINGS-493** A game page open while the PC stops listing its game replaces its history entry:
+  Back does not return to it (SETTINGS-379).
+- **SETTINGS-494** The game being played shows "Playing" on its own page.
+- **SETTINGS-495** A screen reader doesn't read the chevron between breadcrumb steps as part of a
+  step's name.

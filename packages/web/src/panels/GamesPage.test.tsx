@@ -88,7 +88,8 @@ describe('SETTINGS-371, 372, 373: the Games list', () => {
         const r = page();
         r.click(rowOf(r, 'Nintendo 64'));
         expect(window.location.hash).toBe('#settings/games/system/n64');
-        expect(rowOf(r, 'Mario Kart')?.textContent).toContain('Nintendo 64');
+        /* a system's own page doesn't repeat the system under each game (SETTINGS-491) */
+        expect(rowOf(r, 'Mario Kart')?.textContent).toBe('Mario Kart');
         expect(rowOf(r, 'Yoshi')).toBeDefined();
         expect(rowOf(r, 'Doom')).toBeUndefined();
         expect(r.container.querySelector('input')).toBeNull();
@@ -260,10 +261,10 @@ describe('SETTINGS-376, 377, 378: the Maps block', () => {
         expect(r.container.querySelectorAll('.game-maps button')).toHaveLength(0);
     });
 
-    it('SETTINGS-378: the one next step is solid red, Stop is outlined, and nothing has a title', async () => {
+    it('SETTINGS-378, 489: Build and Stop are both outlined, and nothing has a title', async () => {
         await at('#settings/games/doom');
         const r = page();
-        expect(r.button('Build')?.className).toContain('settings-btn-next');
+        expect(r.button('Build')?.className).toContain('settings-btn-plain');
         r.rerender(
             <GamesPage
                 api={pluginsApi({ plugins, job: running('doom') })}

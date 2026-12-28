@@ -111,10 +111,18 @@
     border-radius: var(--radius-lg);
     font: inherit;
 }
-.game-title {
+/* the title is the page's heading; its one line sits close under it, not a heading and a gap
+ * apart (SETTINGS-490) */
+.game-page > .game-system {
     margin: 0;
-    font-size: 19px;
-    color: var(--ink-strong);
+    margin-top: -12px;
+}
+/* the headline and its one button, side by side (SETTINGS-489) */
+.game-maps-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
 }
 .game-maps {
     gap: 12px;
