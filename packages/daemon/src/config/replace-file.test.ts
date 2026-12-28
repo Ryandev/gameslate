@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { FsAssetStore } from '../assets/store.js';
 import { FileInUseError, REPLACE_WAITS_MS, replaceFile } from './replace-file.js';
 
+/* a synchronous wait stops the daemon's one thread, so the whole wait is kept short */
+const MAX_BLOCKED_MS = 200;
+
 const FOLDER = '/home/user/GameSlate/maps/manifest.json';
 
 function refused(code: string): NodeJS.ErrnoException {
@@ -49,7 +52,22 @@ describe('replacing a file that is in use', () => {
         },
     );
 
-    it('ASSETS-61: the wait is bounded, about a second, and the words name no path', () => {
+    it('ASSETS-65: the waits block the daemon for at most a fifth of a second per replace', () => {
+        expect(REPLACE_WAITS_MS.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(MAX_BLOCKED_MS);
+    });
+
+    it('ASSETS-65: with no clock given, the real wait really waits the interval', () => {
+        const fake = busyFor(1);
+        const first = REPLACE_WAITS_MS[0] ?? 0;
+        const before = performance.now();
+        replaceFile('a.tmp', 'a', { rename: fake.rename });
+        const waited = performance.now() - before;
+        expect(fake.calls).toHaveLength(2);
+        expect(waited).toBeGreaterThanOrEqual(first - 1);
+        expect(waited).toBeLessThan(first + 2000);
+    });
+
+    it('ASSETS-61: the wait is bounded, and the words name no path', () => {
         const fake = busyFor(1000);
         const time = clock();
         let thrown: unknown;
@@ -68,8 +86,8 @@ describe('replacing a file that is in use', () => {
         expect(text).not.toMatch(/EPERM|rename/);
         expect(fake.calls).toHaveLength(REPLACE_WAITS_MS.length + 1);
         const total = time.waits.reduce((a, b) => a + b, 0);
-        expect(total).toBeGreaterThan(500);
-        expect(total).toBeLessThan(2500);
+        expect(total).toBeGreaterThan(100);
+        expect(total).toBeLessThanOrEqual(MAX_BLOCKED_MS);
     });
 
     it('ASSETS-61: with no clock given, the real wait is used and the replace still ends', () => {

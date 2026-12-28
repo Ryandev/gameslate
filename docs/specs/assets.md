@@ -14,9 +14,12 @@ temporary file over it, once, with no retry.
   with "operation not permitted", "access denied" or "busy") is tried again after a short wait,
   and goes through as soon as the file is free: a build that meets a page reading its manifest
   carries on instead of failing that part. (#918)
-- **ASSETS-61** The wait is bounded: after a fixed number of tries, spread over about a second, the
-  replace stops and says so in plain words naming no folder or file, so what reaches a page or a
+- **ASSETS-61** The wait is bounded: after a fixed number of tries, the replace stops and says so in plain words naming no folder or file, so what reaches a page or a
   job's notes holds no path. (#918)
+- **ASSETS-65** The waits stop the whole of GameSlate on the PC while they last (the callers cannot
+  carry on meanwhile), so one replace waits at most a fifth of a second in all, and the wait really
+  lasts the interval it is given. Making the callers wait without stopping GameSlate is a follow-up
+  (#918).
 - **ASSETS-62** A replace refused for any other reason (the file to move is missing, the disk is
   full) is not tried again and fails as it did, at once.
 - **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written

@@ -7,8 +7,10 @@ const debug = createDebug('gameslate:replace-file');
  * one of these; the file is free again a moment later. */
 const IN_USE_CODES: ReadonlySet<string> = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
-/** The waits between tries: seven tries over about 1.1 seconds, then the replace stops. */
-export const REPLACE_WAITS_MS: readonly number[] = [20, 40, 80, 160, 320, 480];
+/** The waits between tries: six tries over 155 ms, then the replace stops. A wait blocks the
+ * daemon's one thread (the callers are synchronous), so it is kept to what a page's read of a
+ * file needs: milliseconds (ASSETS-65). */
+export const REPLACE_WAITS_MS: readonly number[] = [5, 10, 20, 40, 80];
 
 /* said on a page and in a job's notes, so it names no folder and no file */
 const IN_USE_TEXT =
