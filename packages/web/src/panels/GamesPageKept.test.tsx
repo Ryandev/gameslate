@@ -82,10 +82,84 @@ const rowOf = (r: ReturnType<typeof render>, name: string) =>
         a.textContent?.includes(name),
     );
 
+const typeInto = (r: ReturnType<typeof render>, text: string) => {
+    const input = r.container.querySelector('input');
+    if (input === null) throw new Error('no search field');
+    act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+            input,
+            text,
+        );
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+};
+const goTo = (hash: string) =>
+    act(async () => {
+        window.location.hash = hash;
+        await new Promise(done => setTimeout(done, 20));
+    });
+
 describe('SETTINGS-682: Back from a game through its Permissions page', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         window.location.hash = '';
+    });
+
+    const stubPc = () =>
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    new Response(
+                        url.startsWith('/api/permissions') ? JSON.stringify(listing) : '{}',
+                    ),
+                ),
+            ),
+        );
+
+    it('SETTINGS-682: reaching Games from a game’s Permissions page by a link is a new visit', async () => {
+        stubPc();
+        window.location.hash = '#settings/games';
+        const r = mount();
+        document.body.append(r.container);
+        typeInto(r, 'yoshi');
+        r.click(rowOf(r, 'Yoshi'));
+        await tick();
+        r.click(rowOf(r, 'Permissions'));
+        await goTo('#settings/permissions/ys');
+        expect(window.location.hash).toBe('#settings/permissions/ys');
+        expect(r.container.querySelector('input')).toBeNull();
+        await goTo('#settings/games');
+        expect(r.container.querySelector('input')?.value).toBe('');
+        r.container.remove();
+        r.unmount();
+    });
+
+    it('SETTINGS-682: the place is let go on a page that is neither Games nor Permissions', async () => {
+        stubPc();
+        window.location.hash = '#settings/games';
+        const r = mount();
+        document.body.append(r.container);
+        typeInto(r, 'zz');
+        await goTo('#settings/spoilers');
+        await goTo('#settings/games');
+        expect(r.container.querySelector('input')?.value).toBe('');
+        r.container.remove();
+        r.unmount();
+    });
+
+    it('SETTINGS-682: Games, Permissions, another page, Games: a new visit', async () => {
+        stubPc();
+        window.location.hash = '#settings/games';
+        const r = mount();
+        document.body.append(r.container);
+        typeInto(r, 'zz');
+        await goTo('#settings/permissions');
+        await goTo('#settings/spoilers');
+        await goTo('#settings/games');
+        expect(r.container.querySelector('input')?.value).toBe('');
+        r.container.remove();
+        r.unmount();
     });
 
     it('SETTINGS-682: returns to the list as it was left: what was typed, the scroll and the opened row', async () => {

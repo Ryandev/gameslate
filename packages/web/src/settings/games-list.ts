@@ -91,6 +91,18 @@ export const buildsMaps = (game: PluginGame): boolean =>
     game.unoffered.length > 0 ||
     game.found != null;
 
+/* the PC starts no build by itself after a Not now or a cancelled or failed run (FIRSTRUN-12, MAP-81) */
+function notBuiltHeadline(game: PluginGame, folder: string | null): MapsHeadline {
+    const byItself = game.build?.declined !== true && game.build?.ended == null;
+    return {
+        headline: byItself ? 'Maps are built as you play' : 'Maps are not built',
+        button: 'Build',
+        folder,
+        now: byItself ? BUILD_NOW : 'Your PC won’t build them by itself.',
+        buttonWords: BUILD_WORDS,
+    };
+}
+
 /** How a game's maps are being made now, and the one button that follows (SETTINGS-376). */
 export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadline {
     const folder = game.sources.find(s => !s.blocked)?.folder ?? null;
@@ -147,13 +159,7 @@ export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadl
                 buttonWords: REBUILD_WORDS,
             };
         case 'none':
-            return {
-                headline: 'Maps are built as you play',
-                button: 'Build',
-                folder,
-                now: BUILD_NOW,
-                buttonWords: BUILD_WORDS,
-            };
+            return notBuiltHeadline(game, folder);
         case 'unknown':
             return {
                 headline: `Can’t tell whether maps are built: ${game.maps.reason}`,
