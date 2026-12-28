@@ -42,7 +42,13 @@ const PromptSchema = z.object({
     started: z.enum(['through-gameslate', 'found-running']),
     warnings: z.array(WarningSchema),
     /** for `update`: everything the plugin lists for the game, the new ones marked */
-    builds: z.array(Named.extend({ isNew: z.boolean() })),
+    builds: z.array(
+        Named.extend({
+            isNew: z.boolean(),
+            /** a Windows program this question doesn't cover: it asks when it is started (SETTINGS-613) */
+            asksAtStart: z.boolean().optional(),
+        }),
+    ),
     canAnswer: z.boolean(),
 });
 

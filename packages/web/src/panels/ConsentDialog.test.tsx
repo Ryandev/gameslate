@@ -157,6 +157,27 @@ describe('the first-time read dialog', () => {
         );
     });
 
+    it('SETTINGS-613: a Windows program in an update is not bold, and says it asks when it is started', () => {
+        const p = prompt({
+            kind: 'update',
+            plugin: { id: 'soh', name: 'Ship of Harkinian', version: '0.8.0' },
+            program: { name: null, pid: null },
+            file: null,
+            build: null,
+            builds: [
+                { id: 'a', name: 'soh.elf', isNew: true },
+                { id: 'b', name: 'soh.exe', isNew: false, asksAtStart: true },
+            ],
+        });
+        const d = render(<ConsentDialog prompt={p} onAnswer={noAnswer} />);
+        const items = [...d.container.querySelectorAll('li')];
+        expect(items.map(li => li.textContent)).toEqual([
+            'build soh.elf',
+            'build soh.exe, asks when you start it',
+        ]);
+        expect(items.map(li => li.querySelector('strong') !== null)).toEqual([true, false]);
+    });
+
     it('SETTINGS-112: an update lists everything the plugin wants, the new in bold, and asks again', () => {
         const p = prompt({
             kind: 'update',

@@ -1,6 +1,7 @@
 import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
+import { isWindowsProgram } from '../attach/consent-decision.js';
 import { pausedProblem } from '../attach/consent-posts.js';
 import { shownText } from '../attach/consent-facts.js';
 import { snapshotFiles } from '../attach/file-snapshot.js';
@@ -134,7 +135,8 @@ function viewDepsOf(control: PluginControl, offered: OfferedGame[]): PermissionV
     };
 }
 
-/* an Allow kept for some builds only is not an Allow for the game (SETTINGS-255) */
+/* an Allow kept for some builds only is not an Allow for the game (SETTINGS-255), leaving out a
+ * Windows program nothing has answered yet (SETTINGS-610) */
 function allowCoversAll(control: PluginControl, pluginId: string, gameId: string): boolean {
     const { consent, consents } = control.opts;
     const entries = consent
@@ -147,7 +149,12 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
         .manifests()
         .find(p => p.manifest.id === pluginId)
         ?.manifest.games.find(g => g.id === gameId);
-    return (game?.builds ?? []).every(b => covered.has(b.id));
+    /* a Windows program with no answer of its own isn't one of the builds an Allow must cover: it
+     * asks when it is started (SETTINGS-610), and until then there is nothing to press */
+    const answered = new Set(entries.flatMap(e => e.builds));
+    return (game?.builds ?? [])
+        .filter(b => answered.has(b.id) || !isWindowsProgram(b))
+        .every(b => covered.has(b.id));
 }
 
 /* a folder's real path as the builds see it: a link beside the folder it leads to is one folder */

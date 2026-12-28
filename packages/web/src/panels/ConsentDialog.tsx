@@ -92,7 +92,11 @@ function Everything({ prompt }: { prompt: ConsentPrompt }) {
             <ul className="consent-builds">
                 {prompt.builds.map(b => (
                     <li key={b.id}>
-                        {b.isNew ? <strong>{WORDS.listed(b.name)}</strong> : WORDS.listed(b.name)}
+                        {b.isNew ? (
+                            <strong>{WORDS.listed(b.name)}</strong>
+                        ) : (
+                            WORDS.listed(b.name, b.asksAtStart === true)
+                        )}
                     </li>
                 ))}
             </ul>
