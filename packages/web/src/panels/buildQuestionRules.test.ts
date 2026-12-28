@@ -283,20 +283,38 @@ describe('one press (FIRSTRUN-10)', () => {
         const a = api();
         await pressBuild(a, facts());
         expect(a.order).toEqual(['grants', 'switch', 'start']);
-        expect(a.acceptFiles).toHaveBeenCalledWith('soh', [
-            { folder: '~/Games/oot', pattern: '*.o2r' },
-        ]);
+        /* with the game's id, so the PC clears that game's "agree again" mark (FIRSTRUN-96) */
+        expect(a.acceptFiles).toHaveBeenCalledWith(
+            'soh',
+            [{ folder: '~/Games/oot', pattern: '*.o2r' }],
+            'oot',
+        );
         expect(a.startJob).toHaveBeenCalledWith('oot', '~/Games/oot');
     });
 
-    it('FIRSTRUN-10: steps already done are not done again', async () => {
+    const allowed = () => {
         const done = ask({
             data: data(plugin({ files: { ...plugin().files, accepted: true } })),
             ignoreNo: true,
         });
         if (done?.kind !== 'ask') throw new Error('not asked');
+        return done;
+    };
+
+    it('FIRSTRUN-96: files shown as allowed are still agreed to with the game’s id, since Remove permissions leaves them allowed and asks again; the switch, already on, is not set again', async () => {
         const a = api();
-        await pressBuild(a, done);
+        await pressBuild(a, allowed());
+        expect(a.order).toEqual(['grants', 'start']);
+        expect(a.acceptFiles).toHaveBeenCalledWith(
+            'soh',
+            [{ folder: '~/Games/oot', pattern: '*.o2r' }],
+            'oot',
+        );
+    });
+
+    it('FIRSTRUN-96: where the lines are not on the screen nothing is agreed to', async () => {
+        const a = api();
+        await pressBuild(a, allowed(), { linesShown: false });
         expect(a.order).toEqual(['start']);
     });
 

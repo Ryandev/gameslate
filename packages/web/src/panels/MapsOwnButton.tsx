@@ -28,7 +28,7 @@ export function MapsOwnButton(props: {
         !plugin.files.accepted || !plugin.features.assets.on || facts.found !== undefined;
     const lines = [...(facts.found?.lines ?? []), ...plugin.files.lines];
     const build = async (f: AskFacts) => {
-        await pressBuild(api, f);
+        await pressBuild(api, f, { linesShown: needsAsk });
         /* forgotten once the press worked, so a refusal does not lose the Not now (FIRSTRUN-12) */
         if (f.game.build?.declined) await api.buildAnswer(f.game.id, f.plugin.id, false);
     };

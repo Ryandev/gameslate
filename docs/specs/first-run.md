@@ -291,6 +291,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   itself when the folders that are there are many (FIRSTRUN-10). A unit test holds what is drawn
   open. _Not built: the run in a 1366 by 680 window in `tools/ui-check-build-question.mjs`, which
   needs a browser (the lead's, on a machine with one)._
+- **FIRSTRUN-96** Whenever the file lines are on the screen, **Build maps** sends the yes to them
+  with the game's id, even where the list says the files are allowed: Remove permissions leaves
+  them allowed and the PC asks again for that game only (SETTINGS-415), which the list does not
+  say, so skipping the yes made every start be refused. Where the lines are not on the screen
+  nothing is agreed to. (The lead's review of #915, 28 Dec.)
 
 ### The two pop-ups, one after the other
 

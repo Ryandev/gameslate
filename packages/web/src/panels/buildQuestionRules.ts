@@ -159,14 +159,18 @@ async function agreedFolder(
  * then its map-building switch, then the start of the build, stopping at the first refusal and
  * saying it. A refused start leaves the grants and the switch as just set. For the running game's
  * own folder the player's yes to that folder comes first, by the offer's id (FIRSTRUN-91), and the
- * build starts from the name the PC then gives it. Throws the PC's reason. */
+ * build starts from the name the PC then gives it. While the lines are on screen the yes to them
+ * is always sent, with the game's id: Remove permissions leaves the files allowed and the PC asks
+ * again for that game only (SETTINGS-415), which the list does not say (FIRSTRUN-96). Throws the
+ * PC's reason. */
 export async function pressBuild(
     api: Pick<BuildApi, 'acceptFiles' | 'enableMaps' | 'startJob' | 'answerFolder' | 'listPlugins'>,
     facts: Extract<BuildQuestionFacts, { kind: 'ask' }>,
+    on: { linesShown: boolean } = { linesShown: true },
 ): Promise<void> {
     const { plugin, game, found } = facts;
     if (found) await api.answerFolder(game.id, found.id, true);
-    if (!plugin.files.accepted) await api.acceptFiles(plugin.id, plugin.files.grants);
+    if (on.linesShown) await api.acceptFiles(plugin.id, plugin.files.grants, game.id);
     if (!plugin.features.assets.on) await api.enableMaps(plugin.id);
     const folder = found ? await agreedFolder(api, facts, found) : facts.folder;
     try {
