@@ -6,6 +6,7 @@ import {
     hideOverMap,
     sample,
     showOverMap,
+    withOverMapHidden,
     judgePinch,
     mapPinchUnreached,
     pinchReached,
@@ -48,14 +49,19 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
         expect(FLAT_SHARE).toBeGreaterThan(0.2);
     });
 
-    it('MAP-564: a stage flat before the pinch too is not blamed on it', () => {
+    it('MAP-570: a stage flat before the pinch fails with its own message, and excuses no blank frame', () => {
+        const out = said({
+            rest: at({ flat: 0.99 }),
+            frames: frames(3, { flat: 0.99 }),
+            after: at({ flat: 0.99 }),
+        });
+        expect(out.join('\n')).toMatch(/flat before the pinch/);
+        expect(out.join('\n')).toMatch(/blank at step 1/);
+        expect(out.join('\n')).toMatch(/blank after/);
         expect(
-            said({
-                rest: at({ flat: 0.99 }),
-                frames: frames(3, { flat: 0.99 }),
-                after: at({ flat: 0.99 }),
-            }),
-        ).toEqual([]);
+            said({ rest: at({ flat: FLAT_SHARE }), frames: frames(2), after: at() }).join(),
+        ).toMatch(/flat before the pinch/);
+        expect(said({ rest: at({ flat: 0.45 }), frames: frames(2), after: at() })).toEqual([]);
     });
 
     it('MAP-565: fails a pinch with no stand-in, and one still there after', () => {
@@ -196,5 +202,34 @@ describe('MAP-564: the ground is judged with what lies over the map hidden', () 
                 : real(fn);
         await sample(page);
         expect(page.calls).toEqual(['hide', 'ground', 'read', 'show']);
+    });
+
+    it('MAP-570: puts them back when the screenshot throws', async () => {
+        const calls: string[] = [];
+        const page = {
+            evaluate: (fn: unknown): Promise<unknown> => {
+                if (fn === hideOverMap) calls.push('hide');
+                else if (fn === showOverMap) calls.push('show');
+                else return Promise.resolve({ clip: { x: 0, y: 0, width: 1, height: 1 }, zoom: 1 });
+                return Promise.resolve(null);
+            },
+            screenshot: () => Promise.reject(new Error('screenshot failed')),
+        };
+        await expect(sample(page)).rejects.toThrow('screenshot failed');
+        expect(calls).toEqual(['hide', 'show']);
+    });
+
+    it('MAP-570: withOverMapHidden restores after its work throws', async () => {
+        const calls: string[] = [];
+        const page = {
+            evaluate: (fn: unknown) => {
+                calls.push(fn === hideOverMap ? 'hide' : 'show');
+                return Promise.resolve(null);
+            },
+        };
+        await expect(
+            withOverMapHidden(page, () => Promise.reject(new Error('boom'))),
+        ).rejects.toThrow('boom');
+        expect(calls).toEqual(['hide', 'show']);
     });
 });
