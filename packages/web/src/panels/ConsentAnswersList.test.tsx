@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { guardNotNull } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { pluginsData, pluginView } from '../testing/plugins.js';
 import { useConsentAnswers } from '../hooks/useConsentAnswers.js';
 import { render } from '../testing/render.js';
 import { PluginsPage } from './PluginsPage.js';
@@ -278,6 +280,43 @@ const noApi = (): PluginsApi => ({
     listPlugins: vi.fn(),
     enableMaps: vi.fn(async () => {}),
     buildAnswer: vi.fn(async () => {}),
+});
+
+describe('the Plugins page with a blocked game (SETTINGS-668)', () => {
+    const pageWith = async (blocked: boolean, answer: 'allow' | 'never') => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            problem: null,
+                            answers: [row({ plugin: 'idtech1', answer })],
+                        }),
+                    ),
+                ),
+            ),
+        );
+        const game = pluginView().games[0];
+        guardNotNull(game, 'the fixture has a game');
+        const data = pluginsData({
+            plugins: [pluginView({ id: 'idtech1', games: [{ ...game, id: 'g', blocked }] })],
+        });
+        const r = render(<PluginsPage mayChange api={{ ...noApi(), data }} />);
+        await act(async () => {});
+        return r.text();
+    };
+
+    it('SETTINGS-668: a blocked game with an Allow says Blocked, not Allowed to read', async () => {
+        const text = await pageWith(true, 'allow');
+        expect(text).toContain('Majora with idtech1: Blocked, so nothing is read');
+        expect(text).not.toContain('Allowed to read');
+    });
+
+    it('SETTINGS-668: a game that is not blocked, and a Never, read as before', async () => {
+        expect(await pageWith(false, 'allow')).toContain('Majora with idtech1: Allowed to read');
+        expect(await pageWith(true, 'never')).toContain('Majora with idtech1: Never read');
+    });
 });
 
 describe('the Plugins page (SETTINGS-119)', () => {

@@ -94,13 +94,19 @@ function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
     const sources: Array<{ label: string; folder: string; shown: string; dir: string }> = [];
     const unoffered: Array<{ folder: string; reason: string; dir: string; again: boolean }> = [];
     const { running } = pc;
+    const saidNo = running?.declined(owner.pluginId, game.id) ?? [];
     for (const dir of running?.agreed(owner.pluginId, game.id) ?? []) {
         const alias = running?.aliasOf(dir) ?? dir;
         const name = owner.paired ? shown(dir, pc.homePath) : lastPart(dir);
         const files = agreedFilesOf(pc, { pluginId: owner.pluginId, game, dir });
         const again = files.length === 0;
+        /* starting the game only helps while the offer can still come: after a no it can't, and
+         * Remove permissions is how the player is asked again (SETTINGS-712) */
+        const askedAgain = saidNo.includes(dir)
+            ? `${PRODUCT_NAME} reads nothing from ${name}: you said no; Remove permissions on the game's page asks again`
+            : `${PRODUCT_NAME} needs your yes again for ${name}: start the game, then answer on its permissions page`;
         let reason = again
-            ? `${PRODUCT_NAME} needs your yes again for ${name}: start the game, then answer on its permissions page`
+            ? askedAgain
             : `${name} holds none of the files ${game.title} is built from`;
         const location = game.inputs.find(whole => {
             const input = agreedLocation(whole, files);
@@ -174,6 +180,8 @@ export function gameFolderChoices(
             ...game.inputs.flatMap(input => unofferedFolders(input, pc)),
             ...agreed.unoffered
                 .filter(u => !(u.again && offer?.kind === 'offer' && offer.dir === u.dir))
+                /* the manifest's own copy of the folder is listed, so no yes is asked for it (SETTINGS-712) */
+                .filter(u => !(u.again && theirs.includes(u.dir)))
                 .map(({ folder, reason }) => ({ folder, reason })),
             ...(problem ? [{ folder: 'Folders you agreed to', reason: problem }] : []),
             /* the move sentence is said whatever else is listed: an empty folder doesn't cure it */
@@ -185,6 +193,15 @@ export function gameFolderChoices(
         ],
         found: offer?.kind === 'offer' ? withLines(offer.found, game) : null,
     };
+}
+
+/** Whether the folder the game is found running from is one already agreed to and is offered again
+ * (GAMEDIR-46, 49): the answer is the player's before anything is built from the old files
+ * (SETTINGS-713). */
+export function renewedOfferUp(game: Game, pc: PcGameFolders, pluginId: string): boolean {
+    const offer = pc.running?.offer({ pluginId, game }, pc, askableFolder(game, pc));
+    if (offer?.kind !== 'offer') return false;
+    return (pc.running?.agreed(pluginId, game.id) ?? []).includes(offer.dir);
 }
 
 /* the line of the files an agreement to the found folder adds (agreedLines), said before it is
