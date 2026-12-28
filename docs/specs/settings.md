@@ -762,16 +762,18 @@ change what is read.
   sentence naming the plugin and its version ("<plugin> (<version>) wants to read this program's
   memory. It reads only this program, and doesn't change it."); **Program:** the process name and
   id; **File:** the path as `~/…` (SETTINGS-43; last part only outside home), shown only on a
-  screen that may change settings, never the command line; **Build:** the build and how it matched
-  ("matched by its build id"); **Started:** "through GameSlate" or "found running". The game,
+  screen that may change settings, never the command line; **Build:** the build's version when the plugin gives one, else its name, and how it matched
+  ("matched by its build id", SETTINGS-621); **Started:** "through GameSlate" or "found running". The game,
   plugin and build names are the manifest's text, shown as text in their own slots (SETTINGS-30,
   84). The same program line, with the path under the same rule, joins "Reading now" (SETTINGS-71),
   which replaces "the record has no path" in this slice's table for those screens only.
   _(decision 7, 2026-12-22; the ticket's second comment, 2026-12-12)_
 - **SETTINGS-111** Warnings sit directly under the program line they are about, in the
   attention colour, as short plain sentences the daemon writes from what it observed. Exactly
-  these five (a sixth, where the path can't be seen, is SETTINGS-368), and never a sentence from a
-  plugin or a game:
+  these five (a sixth, where the path can't be seen, is SETTINGS-368, and a seventh, where the folder
+  can't be checked, is SETTINGS-624), and never a sentence from a plugin or a game. Two changed
+  after this: "outside your game folders" is plain text (SETTINGS-623), and a Windows run carries no
+  "found running" (SETTINGS-622):
   "This build isn't one <plugin> lists for <game>." (the matched build or program name is not in
   the plugin's listed builds, SETTINGS-47);
   "This file is outside your game folders." or "This file is in a hidden folder in your home
