@@ -43,8 +43,9 @@ export function useStayAwake(enabledPanels: readonly PanelId[]) {
             /* a refusal leaves held false and the lock's onChange says so */
             if (!lock.holding()) void lock.enable();
         };
-        /* a touch counts as a user gesture on its release (pointerup, click), not on pointerdown */
-        const taps = ['pointerdown', 'pointerup', 'click'] as const;
+        /* a touch counts as a user gesture on its release (pointerup, click), not on pointerdown,
+         * whose refusal could still be on its way when the release asks and would answer it too */
+        const taps = ['pointerup', 'click'] as const;
         for (const type of taps) window.addEventListener(type, onTap);
         return () => {
             for (const type of taps) window.removeEventListener(type, onTap);

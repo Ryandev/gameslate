@@ -21,8 +21,7 @@ describe('ScreenStayAwake', () => {
         expect(sentinel.release).toHaveBeenCalledOnce();
     });
 
-    it('falls back to a playing video when the native lock is refused', async () => {
-        stubWakeLock(() => Promise.reject(new Error('NotAllowedError')));
+    it('plays a video where the browser has no lock to ask for (plain http)', async () => {
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
         Object.defineProperty(HTMLCanvasElement.prototype, 'captureStream', {
             value: () => ({}),
@@ -35,6 +34,31 @@ describe('ScreenStayAwake', () => {
         expect(document.querySelectorAll('video')).toHaveLength(1);
         lock.disable();
         expect(document.querySelectorAll('video')).toHaveLength(0);
+        Reflect.deleteProperty(HTMLCanvasElement.prototype, 'captureStream');
+    });
+
+    /* Regression, on the maintainer's iPad (2026-12-28): Safari refuses until a tap but plays a silent
+     * video without one, so the video read as held, no tap asked again, and the screen went off. */
+    it('SETTINGS-369: a refused lock is not held, though a silent video would play, and the next call asks again', async () => {
+        const request = vi
+            .fn<() => Promise<unknown>>()
+            .mockRejectedValueOnce(new Error('NotAllowedError'))
+            .mockResolvedValueOnce(new FakeSentinel());
+        stubWakeLock(request);
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+        Object.defineProperty(HTMLCanvasElement.prototype, 'captureStream', {
+            value: () => ({}),
+            configurable: true,
+        });
+        vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+        vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+        const lock = new ScreenStayAwake();
+        expect(await lock.enable()).toBe(false);
+        expect(lock.holding()).toBe(false);
+        expect(document.querySelectorAll('video')).toHaveLength(0);
+        expect(await lock.enable()).toBe(true);
+        expect(request).toHaveBeenCalledTimes(2);
+        lock.disable();
         Reflect.deleteProperty(HTMLCanvasElement.prototype, 'captureStream');
     });
 

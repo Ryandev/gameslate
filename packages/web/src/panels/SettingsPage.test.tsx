@@ -1388,6 +1388,21 @@ describe('SettingsPage', () => {
         expect(off.container.textContent).not.toContain("isn't letting");
     });
 
+    it('SETTINGS-630: opened from an iPad’s Home Screen icon, a refusal says to use a Safari tab; elsewhere it does not', () => {
+        const refused = { stayAwakeOn: true, stayAwakeHeld: false };
+        const tab = 'open this page in a Safari tab';
+        expect(settings(refused).container.textContent).not.toContain(tab);
+        Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+        try {
+            expect(settings(refused).container.textContent).toContain(tab);
+            expect(
+                settings({ stayAwakeOn: true, stayAwakeHeld: true }).container.textContent,
+            ).not.toContain(tab);
+        } finally {
+            Reflect.deleteProperty(navigator, 'standalone');
+        }
+    });
+
     it.each([
         ['the PC itself', pairingApi(), true],
         [
