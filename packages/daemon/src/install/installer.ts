@@ -428,7 +428,9 @@ export class PluginInstaller {
         try {
             const problem = this.opts.inspect(staged.dir, manifest);
             guard(!problem, `${manifest.id} ${manifest.version} can't load: ${problem}`);
-            kept = swapIn(this.opts.root, staged.dir, manifest.id, was !== undefined);
+            kept = swapIn(this.opts.root, staged.dir, manifest.id, {
+                keep: was !== undefined,
+            });
         } finally {
             staged.cleanup();
         }
