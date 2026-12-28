@@ -14,7 +14,6 @@ import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 const plugins: PluginsApi = {
     data: null,
     error: null,
-    setFeature: vi.fn(async () => {}),
     startJob: vi.fn(async () => {}),
     cancelJob: vi.fn(async () => {}),
     blockGame: vi.fn(async () => {}),
@@ -783,7 +782,12 @@ describe('SettingsPage', () => {
                 'Every map is already built.',
             ],
             ['the game is paused', { blocked: true }, 'Maps are paused', null],
-            ['no files were found', { sources: [] }, 'No game files were found', null],
+            [
+                'no files were found',
+                { sources: [], lookedFor: [] },
+                'No game files were found',
+                null,
+            ],
         ] as const)(
             'SETTINGS-488: "Now" under a headline of its own: %s',
             (_what, over, headline, now) => {

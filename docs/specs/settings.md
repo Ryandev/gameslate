@@ -10,8 +10,7 @@
   stays unused: pairing came back on 2026-12-18 with its own criteria (`pairing.md`, PAIRING-17)._
 - **SETTINGS-05** Each plugin is its own dark card. The plugin of the game being played comes
   first, open, tagged "Playing"; one plugin is open at a time. _(the maintainer, 2026-12-09)_
-- **SETTINGS-06** A game's folder is shown only when the game has more than one.
-  _(the maintainer, 2026-12-09)_
+- _SETTINGS-06 (not built any more: the plugin's page lists no folders, SETTINGS-590; a game's folders are in its Exact details, SETTINGS-592) A game's folder is shown only when the game has more than one. (the maintainer, 2026-12-09)_
 - **SETTINGS-07** "Keep the screen awake" is a switch, on Settings' front page (SETTINGS-553; it
   was in its own "This screen" section, whose card said "Awake"). _(the maintainer, 2026-12-09)_
 - **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
@@ -275,8 +274,8 @@
   again when it starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
   #17; the SD card, the maintainer's call on review, 2026-12-12)_
 - **SETTINGS-45** When a game's maps were built by other asset code than its installed plugin's,
-  the game's row in the cog says so in one line in the attention colour, above its build button,
-  naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
+  the game's page says so, in its Maps block, in one line in the attention colour, under the
+  headline (which says the maps need rebuilding, never that every map is built), naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
   0.7.0: rebuild to update them." The row is shown even when no folder for the game is found, and
   then says how to build its maps on the PC. The code is told apart by its hash with those of the
   WebAssembly modules it may load, so a release that changed neither asks for no rebuild. Where
@@ -326,10 +325,7 @@
   otherwise, and leaves it out otherwise (a cancelled run is not a failure). Older daemons omit
   it, and the schema allows that. _(#478, from #465's review: after a restart the cog stopped
   saying the last build failed)_
-- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's row
-  in the cog says "The last build failed." in the attention colour under the maps line, and the
-  row is shown even with no folder found. A failed job on screen for the game keeps its own
-  line with the reason, and the row then adds no second one. _(#478)_
+- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's page says "The last build failed." in the attention colour in its Maps block, even with no folder found. A failed job on screen for the game keeps its own line with the reason (MAP-119), and the page then adds no second one. _(#478)_
 - **SETTINGS-103** A build from the command line never drops maps another source built, as the
   cog's doesn't: `extract-assets --input` names only some of the game's files, so it is partial;
   a folder build (`--input-dir`, or the folder the plugin offers) is partial when the manifest
@@ -575,7 +571,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
 
 ### Criteria
 
-- **SETTINGS-71** Settings → Plugins starts with "Reading now": each game being read, with the
+- **SETTINGS-71** Settings → Permissions, on each game's page under "Exact details" (SETTINGS-592), has "Reading now" (SETTINGS-593 moved it from Plugins; a screen that may not change things no longer sees it, as that page isn't shown to it): each game being read, with the
   program (its process name and PID), the build it matched, how it is read ("launch wrapper",
   "emulator's memory", "program's memory" (a PC game) or "through RetroArch's network commands"), the plugin (name and version) and since when.
   With none it says "GameSlate isn't reading a game." A game whose state the daemon has received
@@ -592,7 +588,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   that needs no wrapper (the Windows emulator reader, RetroArch's commands) is named by "how it
   is read" in Reading now. A program a manifest lists that is a browser or a
   keyring is refused (SETTINGS-104). _(the maintainer, 2026-12-12, #25)_
-- **SETTINGS-73** Each game has Block reading / Allow reading, allowed by default. A blocked
+- **SETTINGS-73** Each game's "Let GameSlate read this game" switch on its permissions page (SETTINGS-590 moved it from the plugin's page) is Block reading / Allow reading, allowed by default. A blocked
   game is attached by no reader: every source with its game id is left out of what the launch
   wrapper, direct attach, the Windows emulator reader and RetroArch's commands are given, whichever
   plugin offers it, and the file is read again for each (not only when plugins reload), so a
@@ -611,7 +607,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   blocked. The launch wrapper and direct attach say it; the Windows emulator reader and RetroArch's
   commands refuse the game but stay silent about it for now (SETTINGS-85). A blocked game that
   isn't running shows only its row. _(the maintainer, 2026-12-12, #25)_
-- **SETTINGS-76** Each folder offered for a game's maps has Block folder / Allow folder. A blocked
+- **SETTINGS-76** Each folder offered for a game's maps has a switch on the game's permissions page (SETTINGS-590 moved it from the plugin's page): Block folder / Allow folder. A blocked
   folder is refused when a build starts (checked again at that start, not only when listed): "blocked
   in Settings", and its row says so; a build already running isn't stopped; the game's other folders
   and its live reading are unchanged. A block is stored as the folder is named to the screens
@@ -690,7 +686,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   the game's own text (hostile): shown as text, cleaned and cut at 64 characters (SETTINGS-84),
   in its own slot after the core's label; no path and no arguments are shown or kept. The PC's log
   carries the name and the word refused, not the command line. (#25, security lens)
-- **SETTINGS-106** Settings → Plugins shows "Never read": the list of
+- **SETTINGS-106** Each game's permissions page, under "Exact details" (SETTINGS-592, SETTINGS-593), shows "Never read": the list of
   SETTINGS-104 by kind (browsers, password managers and keyrings, Steam's client, chat apps,
   mail, GameSlate itself), closed with the plugins' "May read" lines, so the player sees both what a
   plugin may read and what none ever can. It is the same on every device that may read the plugin
@@ -890,7 +886,7 @@ change what is read.
   remembered answer (reading resumes if Allow is remembered, or the prompt shows if none is).
   While a game is blocked and the plugin's Allow is remembered, the banner (SETTINGS-115)
   says "Not read: <game> is blocked, although <plugin> is allowed to read it." with the link
-  "Settings → <plugin>", where the game's row says both and offers Allow reading (SETTINGS-73).
+  "Settings → <plugin>", which opens the plugin's page; the game's permissions page says both and offers Allow reading (SETTINGS-73, SETTINGS-591).
   A game blocked with no answer remembered keeps SETTINGS-75's line. _(decision 10, 2026-12-22,
   decision 1, 2026-12-21)_
 - **SETTINGS-118** Answers live in `reading-consents.json` in the config folder, beside
@@ -1685,16 +1681,17 @@ still reachable (the table in the commit that built this).
   read Settings, Plugins, the plugin's name (then Credits). Back from a plugin returns to the same
   place in the list.
 - **SETTINGS-314** An installed plugin's page says its version, where it was added from, who made
-  it, its games (one plain row each, naming no link: the permissions page doesn't exist yet), what
+  it, its games (one row each, a link to that game's permissions: SETTINGS-591), what
   it may read (the plugin's "May read" lines) and a Credits row. The address it was added from
   (which may carry a token) is shown only on a screen that may change plugins; any other screen
   says "Added by link".
 - **SETTINGS-315** The Credits row opens that plugin's credits directly: its author, its credits
   with their hosts, and its third-party notices.
-- **SETTINGS-316** The page keeps what the old card did, unchanged: the switches (read the live game,
-  build maps), the games' folders, builds and notes, the update and its review ("Allow and update"
-  with what it wants), the core's newer pin, "Update automatically", "Go back to <version>", and
-  Hide for a built-in plugin.
+- **SETTINGS-316** The page keeps what the old card did that is the plugin's own, unchanged: the update
+  and its review ("Allow and update" with what it wants), the core's newer pin, "Update automatically",
+  "Go back to <version>", and Hide for a built-in plugin. The switches (read the live game, build
+  maps), the games' folders, builds and notes are no longer on it: a permission is changed on the
+  game's permissions page and a build on the game's page (SETTINGS-590 to 594). _(changed in #895)_
 - **SETTINGS-317** Remove plugin is the red-outline button, and opens a popup saying what goes (the
   plugin and its switches) and what stays (your games and their maps already built) before it asks;
   its button does the removing, with no second question. A plugin that can't be removed offers none.
@@ -1702,8 +1699,8 @@ still reachable (the table in the commit that built this).
   pinned release may read and the files it reads); Install is solid red and Cancel outlined; a
   refusal is shown at the plugin.
 - **SETTINGS-319** The first thing on the Plugins list is still the first-time question of
-  SETTINGS-107 (SETTINGS-174 holds); under the lists come the games being read now, what the player
-  blocked, the answers with Forget, "Never read", presets hidden, plugins not loaded and Add a
+  SETTINGS-107 (SETTINGS-174 holds); under the lists come what the player
+  blocked, the answers with Forget, presets hidden, plugins not loaded and Add a
   plugin from a link, each as before.
 - **SETTINGS-320** On the Plugins pages every button is words only and solid red, outlined or red
   outlined as SETTINGS-163 says, no element has a `title`, and what is tapped is 44 px high at least.
@@ -1757,7 +1754,7 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-344** Each row says what waits (title and a line of why), its state as a mark and a
   word ("●" and "Waiting on you", the dot amber), and has ONE solid red button, the next step,
   worded for what it does ("Review", "Install", "Answer", "Try again"), which opens the page that
-  fixes it. Its words are the button's only content, and no row has a tooltip.
+  fixes it: for a failed build, the game's own page (SETTINGS-374), where its Build is. Its words are the button's only content, and no row has a tooltip.
 - **SETTINGS-345** Each row has a "Dismiss" button: outlined, words only, at least 44 px, beside
   the next step and the same width. Dismissing removes the row from the page, the home list, the
   dots and the count at once, on this device, after a reload too, and changes nothing else.
@@ -2224,3 +2221,68 @@ Settings' busy row goes to the game (#842, #865).
   a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
   Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
   The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
+
+### One place changes a permission: a plugin's page is links (#895 item 7)
+
+The approved design (#546): a permission is changed on one page, the game's page under Permissions
+(SETTINGS-392). A plugin's page says what the plugin is and links to each game's permissions; it
+changes none. What a plugin page used to hold moves, nothing is dropped: the switches and the folder
+blocks are on the game's permissions page, the build is on the game's page under Games
+(SETTINGS-376), and the information moves to "Exact details" below.
+
+- **SETTINGS-590** An installed plugin's page holds no switch and no button that changes a permission
+  or starts or stops a build: not "Read the live game", not "Build maps from your game files", not
+  Block reading or Allow reading, not a folder's Block, Allow or Build, not Review files, not a
+  build's Cancel. What it holds is its name and state, what a build of its games is doing (words and
+  a bar, no button), its version, where it was added from, who made it, its games, what it may read,
+  its Credits row, the update controls and Remove or Hide (SETTINGS-316, 317, 328). The update
+  controls and "Allow and update" stay as the update screens (#547) have them. The first-time read
+  question (SETTINGS-107, FIRSTRUN) is not the page's: it still shows above a plugin's page, with its
+  Allow and Not now.
+- **SETTINGS-591** Under "Game" or "N games" the plugin's page has one row for each game of the
+  plugin: the game's title, with a link to that game's permissions, `#settings/permissions/<game id>`
+  (a game the PC doesn't list there opens the Permissions list, SETTINGS-392). The row is a link, not
+  a button, 44 px high at least, and says no state of its own.
+- **SETTINGS-592** A game's permissions page ends with "Exact details", a section a screen that may
+  change things sees (the page isn't shown to any other, SETTINGS-397). It holds what the plugin's page
+  and the Plugins list held and no more: what GameSlate is reading now (SETTINGS-71), the exact files
+  the plugin reads and the folders this game's maps are built from, each blocked folder said to be
+  blocked, why a folder found on the PC isn't offered (SETTINGS-43), and Never read (SETTINGS-106).
+  It has no switch and no button: the switches above it change what it describes. The paths it names
+  are the ones `GET /api/plugins` already sends this screen; no new request is made.
+- **SETTINGS-593** The Plugins list no longer carries "Reading now" and "Never read": they are under
+  Exact details (SETTINGS-592). The rest of its lower half is as SETTINGS-319 says.
+- **SETTINGS-594** The offer of the folder the PC found a game running from (GAMEDIR-07, GAMEDIR-08:
+  the folder, the files read, "Use this folder" and "Not this one") is asked on that game's
+  permissions page, under "Folder found", for a screen that may change things, and no longer on the
+  plugin's page: it is a permission, so it is changed in the one place that changes them. It sends the
+  same answer to the same route; a refusal is said under it; a screen that may not change things is
+  asked nothing.
+- **SETTINGS-595** A game the player said "Not now" to when GameSlate asked to build its maps
+  (FIRSTRUN-12) says so on its permissions page, with "Ask again" (for a screen that may change
+  things), and no longer on the plugin's page. It sends the same answer to the same route.
+- **SETTINGS-596** A game's page in Games, with no folder offered to build its maps from, says why in
+  its Maps block, in the core's words, from what `GET /api/plugins` already sends (`lookedFor`,
+  `foldersError`, `found`): the files it looked for and where (FILES-32); nothing of that while the PC
+  can't tell where it may look (FILES-19); where a folder was found for it, that one waits for the
+  player's answer, with a link to the game's permissions page (SETTINGS-594), and "No game files were
+  found" is not said then (GAMEDIR-07); and after the yes, a link back to the game's page, where its
+  build is. A game that builds no maps says "GameSlate builds no maps for this game". The Map's own
+  words for files not found point to this page, not the plugin's.
+- **SETTINGS-597** The game's Maps block carries what the plugin's row in the cog said (SETTINGS-45,
+  SETTINGS-141, MAP-119): that other asset code built the maps, that the last build failed and why, and
+  what a finished build left (its summary, its reason, its notes), each once, from what `GET /api/plugins`
+  already sends. A record that can't be read is a problem, in the attention colour, never up to date.
+- **SETTINGS-598** On a game's permissions page, the switch of a folder the player agreed to
+  (named by an `@` code, GAMEDIR-07) is labelled with that folder as the PC shows it (`~/…`, else its
+  last part), never the code; a folder with no shown name is labelled as the listing names it.
+  Pressing it posts the folder's own name, as before. The switch is the only place to block it, so
+  two agreed folders must be told apart by their labels.
+- **SETTINGS-599** "Build no maps" is no longer a switch of its own, so it is kept by the folder
+  switches: switching off the last folder that is still on for a plugin's games (every folder their
+  games' maps are built from is then off) sets that plugin's hold (SETTINGS-286), so a folder that
+  turns up later starts off; switching any folder on ends the hold, as SETTINGS-286 says, and the
+  others stay off. While one folder is still on, no hold is set. The hold is the plugin's, as it was
+  for its old switch, so the game's last folder counts only when no other game of the plugin has a
+  folder on.
+

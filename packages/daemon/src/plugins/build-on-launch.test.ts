@@ -241,7 +241,8 @@ describe('building a game by itself when it launches', () => {
         all.control.setFolderBlocked('~/Games/g', true);
         await buildOnLaunch(all.control, 'g');
         expect(all.control.currentJob()).toBeNull();
-        expect(all.lines.join('\n')).toMatch(/no folder to build from/);
+        /* the last folder off also stands as the hold (SETTINGS-599): nothing is built, and said so */
+        expect(all.control.mapsHeld('demo')).toBe(true);
     });
 
     describe('GAMEDIR-08: a folder the player agreed to', () => {
@@ -275,19 +276,21 @@ describe('building a game by itself when it launches', () => {
         });
 
         it('is not built from while it is blocked, once its files are gone, or when it is for some of the maps', async () => {
+            const partial = rig({ agreedFolder: dir, inputs: inputs(true) });
+            await buildOnLaunch(partial.control, 'g');
+            /* the block is saved on this PC, and the last folder off holds the plugin's maps
+             * (SETTINGS-599): the folder is blocked last, so it doesn't answer for the others */
             const blocked = rig({ agreedFolder: dir, inputs: inputs() });
             blocked.control.setFolderBlocked(blocked.running.aliasOf(dir), true);
             await buildOnLaunch(blocked.control, 'g');
-            const partial = rig({ agreedFolder: dir, inputs: inputs(true) });
-            await buildOnLaunch(partial.control, 'g');
+            blocked.control.setFolderBlocked(blocked.running.aliasOf(dir), false);
             fs.rmSync(path.join(dir, 'g.bin'));
             const gone = rig({ agreedFolder: dir, inputs: inputs() });
             await buildOnLaunch(gone.control, 'g');
             await settle();
-            for (const r of [blocked, partial, gone]) {
-                expect(r.starts).toEqual([]);
+            for (const r of [blocked, partial, gone]) expect(r.starts).toEqual([]);
+            for (const r of [partial, gone])
                 expect(r.lines.join('\n')).toMatch(/no folder to build from/);
-            }
         });
     });
 

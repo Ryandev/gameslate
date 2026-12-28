@@ -15,9 +15,8 @@ export const APP_WORDS = [
     'Share with another device',
     'Show QR code',
     'Add a device',
-    'Build maps from your game files',
-    'Allow',
-    'Build maps',
+    'Review files',
+    'Allow and build',
     'Launch a game through GameSlate to start',
     'Report a problem',
     'Open on GitHub (sends this text to GitHub)',
@@ -105,7 +104,7 @@ export const FIRST_STEPS = [
     {
         id: 'build',
         title: 'Build the maps',
-        text: 'The maps are drawn on your PC from your own copy of the game, so there are none until you build them. In Settings, on the game’s plugin, turn on “Build maps from your game files”, read what it asks to read and choose “Allow”, then choose “Build maps” beside the game. The first build of a big game takes minutes: Ocarina of Time, with a texture pack, took about eleven on the maintainer’s PC. Later builds redo only what changed.',
+        text: 'The maps are drawn on your PC from your own copy of the game, so there are none until you build them. In Settings, open Games and choose the game, then choose “Review files”, read what it asks to read and choose “Allow and build”. The first build of a big game takes minutes: Ocarina of Time, with a texture pack, took about eleven on the maintainer’s PC. Later builds redo only what changed.',
     },
     {
         id: 'play',
