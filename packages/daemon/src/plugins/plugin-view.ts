@@ -87,8 +87,7 @@ export function pluginViewOf(
     const { loaded, blocks } = ctx;
     const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
     const folderBlocked = (f: string) =>
-        blocks.kind === 'problem' ||
-        folderIsBlocked(blocks.folders, f, folderResolver(pc));
+        blocks.kind === 'problem' || folderIsBlocked(blocks.folders, f, folderResolver(pc));
     const ids = new Set(manifest.games.map(g => g.id));
     /* the old plugin-wide switches, as the per-game ones make them: live is on while every game is
      * followed live, maps while some folder is on (or none is offered) (SETTINGS-267, 268) */
