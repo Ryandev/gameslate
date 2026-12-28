@@ -79,6 +79,15 @@ describe("sending the page's failures", () => {
     const errorAt = (line: number) =>
         new ErrorEvent('error', { filename: SCRIPT, lineno: line, colno: 1 });
 
+    it('PAIRING-72: the result stops the reports', () => {
+        const target = new EventTarget();
+        const sent: PageProblemBody[] = [];
+        const stop = reportPageProblems(target, ORIGIN, b => sent.push(b));
+        stop();
+        target.dispatchEvent(errorAt(1));
+        expect(sent).toEqual([]);
+    });
+
     it('REPORTS-18: sends each distinct failure once, and at most 20 a page', () => {
         const { target, sent } = listen();
         target.dispatchEvent(errorAt(1));
