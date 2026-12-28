@@ -189,16 +189,36 @@ export function judgeUnknown(at, m, reduced, expect) {
     }
 }
 
-/** What the page is told of the PC's plugins while the check holds a job there. */
-async function holdJob(page, job) {
-    const handler = async route => {
-        if (route.request().method() !== 'GET') return route.fallback();
+/**
+ * What the page is told of the PC's plugins while the check holds a job there. The function it
+ * returns waits for the answers still on their way before it takes the route off: Playwright lets
+ * a request go itself when its last route goes, and answering that one again ends the whole demo
+ * ("Route is already handled", 2026-12-28).
+ */
+export async function holdJob(page, job) {
+    const answering = new Set();
+    let released = false;
+    const answer = async route => {
         const real = await route.fetch();
         const body = await real.json();
         return route.fulfill({ response: real, json: { ...body, job: job.current } });
     };
+    const handler = async route => {
+        if (released || route.request().method() !== 'GET') return route.fallback();
+        const one = answer(route);
+        answering.add(one);
+        try {
+            return await one;
+        } finally {
+            answering.delete(one);
+        }
+    };
     await page.route('**/api/plugins', handler);
-    return () => page.unroute('**/api/plugins', handler);
+    return async () => {
+        released = true;
+        await Promise.allSettled([...answering]);
+        await page.unroute('**/api/plugins', handler);
+    };
 }
 
 /* `selector` is the bar as it should be once the page has asked the PC again: the page polls once a
