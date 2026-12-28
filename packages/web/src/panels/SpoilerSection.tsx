@@ -45,16 +45,13 @@ export function SpoilerLevelPicker(props: {
 
 /** Settings → Spoilers (SPOILERS-01, SPOILERS-14). */
 export function SpoilerSection(props: SpoilerSettings) {
-    if (props.gameTitle === null) {
-        return (
-            <div className="settings-section spoiler-section">
-                <p className="qr-help">Open a game to choose how much of it GameSlate shows.</p>
-            </div>
-        );
-    }
     return (
         <div className="settings-section spoiler-section">
-            <p className="qr-help">For {props.gameTitle}, on this device.</p>
+            <p className="qr-help">
+                {props.gameTitle === null
+                    ? 'Where a game starts, until you choose for it.'
+                    : `For ${props.gameTitle}, on this device.`}
+            </p>
             {/* on a plate: the rows' words read on any theme's page (THEME-02) */}
             <div className="settings-plate ai-fields">
                 <SpoilerLevelPicker level={props.level} onChange={props.onLevel} />

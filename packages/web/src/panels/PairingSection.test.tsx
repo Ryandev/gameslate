@@ -16,6 +16,7 @@ import {
 const CODE = {
     id: 'c1',
     link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
+    shortCode: '1234 5678',
     landingLink: 'http://chimeraos.local:4310/',
     expiresInS: 300,
 };
