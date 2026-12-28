@@ -156,6 +156,25 @@ describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () =>
         expect(r.desk.mayRead('g')).toBe(true);
     });
 
+    it('SETTINGS-663: each build the update question lists carries the version its plugin gives, and none when it gives none', () => {
+        const r = allowedForImage();
+        r.plugins[0] = {
+            manifest: manifestOf({
+                id: 'a',
+                name: 'Plugin A',
+                version: '1.1.0',
+                builds: [
+                    { ...PC_BUILD, version: '9.3.3' },
+                    EMU_BUILD,
+                    { id: 'elf', name: 'soh.elf' },
+                ],
+            }),
+        };
+        r.desk.attached(IMAGE);
+        const [update] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(update?.builds.map(b => b.version)).toEqual(['9.3.3', undefined, undefined]);
+    });
+
     it('SETTINGS-613: an update that adds a Linux build as well still pauses, and the question lists everything', () => {
         const r = allowedForImage();
         r.plugins[0] = { manifest: withLinux() };
