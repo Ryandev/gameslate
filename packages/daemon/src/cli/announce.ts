@@ -3,6 +3,7 @@ import type { LoadedPlugins } from '../plugins/loader.js';
 import type { GameSlateDaemon } from '../server.js';
 import { openPage } from '../tray/windows-tray.js';
 import { pageToOpen, startupNotices, statusLines } from './commands.js';
+import { PRODUCT_NAME } from '../brand.js';
 
 /* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
 export function announceStart(
@@ -15,7 +16,7 @@ export function announceStart(
     say: (line: string) => void,
 ): void {
     const { port, daemon, plugins, firstRun } = start;
-    say(`GameSlate daemon listening on port ${port}`);
+    say(`${PRODUCT_NAME} daemon listening on port ${port}`);
     const { network, pairing } = daemon.standing();
     const links = statusLines(network, pairing, port);
     for (const line of [...links, ...startupNotices(process.env)]) say(line);

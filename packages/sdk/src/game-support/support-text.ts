@@ -34,6 +34,7 @@ const FILE_NAME = /\b[A-Za-z][\w-]+\.(?:ts|tsx|mjs|cjs|json|md|yml|yaml)\b/i;
  * with a number (DK64-2, PS-2) is not one. */
 export const SPEC_PREFIXES = [
     'AUDIT',
+    'BRAND',
     'CHAT',
     'COMMIT',
     'COOP',
