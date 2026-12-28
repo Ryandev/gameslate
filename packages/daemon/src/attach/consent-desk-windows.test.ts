@@ -123,6 +123,23 @@ describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () =>
         expect(r.desk.mayReadRun(run)).toBe(true);
     });
 
+    it('SETTINGS-610: the name decides: a Linux build called x.exe skips the pause but still asks at its own first start', () => {
+        const r = allowedForImage();
+        r.plugins[0] = {
+            manifest: manifestOf({
+                id: 'a',
+                name: 'Plugin A',
+                version: '1.1.0',
+                builds: [EMU_BUILD, { id: 'lin', name: 'x.exe' }],
+            }),
+        };
+        expect(r.desk.attached(IMAGE)).toEqual({ kind: 'read' });
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        r.desk.fromWrapper({ gameId: 'g', program: 'x', pid: 31, buildId: 'lin' });
+        expect(firstPrompt(r.desk).kind).toBe('first');
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+
     it('SETTINGS-612: a .exe started through the Linux launch wrapper asks at its own start even with the image allowed, and nothing is kept or shown before the answer', () => {
         /* the wrapper may have opened the game's memory already: what it sends is dropped until the answer */
         const r = allowedForImage();
@@ -182,6 +199,21 @@ describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () =>
         expect(r.desk.attached(IMAGE)).toEqual({ kind: 'refused', reason: 'never' });
         expect(r.desk.stateFor({ canChange: true }).paused).toEqual([]);
         expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+
+    it('SETTINGS-614: a Never is for the builds it was given for: the added .exe asks at its own first start, and nothing is read before the answer', () => {
+        const r = rig();
+        r.consents.record(
+            { pluginId: 'a', gameId: 'g', builds: ['n64rom'], listed: ['n64rom'], answer: 'never' },
+            false,
+        );
+        r.desk.fromProgram(program());
+        expect(firstPrompt(r.desk).kind).toBe('first');
+        const run = { gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN };
+        expect(r.desk.mayReadRun(run)).toBe(false);
+        expect(r.read).toEqual([]);
+        /* the image's Never still refuses the image */
+        expect(r.desk.attached(IMAGE)).toEqual({ kind: 'refused', reason: 'never' });
     });
 });
 
