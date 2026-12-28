@@ -2142,3 +2142,13 @@ Settings' busy row goes to the game (#842, #865).
   own name stays its label alone.
 - **SETTINGS-559** An address that names no page (`#settings/screen`, typed while Settings is open)
   shows the front page and is corrected in the address bar too, as at the start (SETTINGS-158).
+
+### Part A of #895: the look of the pages at 390 px
+
+- **SETTINGS-580** On the Plugins page, the Reading now and Never read cards pad their words as the
+  other cards do: 12 px from the top and bottom and 14 px from each side, in the strong border and
+  the 16 px corner, so no word sits on a card's edge.
+- **SETTINGS-581** On Settings' dark cards, a link (Google Gemini, OpenRouter, Ollama / LM Studio,
+  How to choose, How to set this up) is the white link colour, not the 5c5c5c line colour a page
+  theme's trim is in Settings: at least 4.5:1 on the card. The key box, the model box, the address
+  box and Test are 44 px high.

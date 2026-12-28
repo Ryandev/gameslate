@@ -431,3 +431,13 @@ html.settings-popup-open .settings-page {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
+
+/* SETTINGS-581: a link on a dark card is the link colour (white here): a page theme's trim is the
+ * line grey in Settings, 2.5:1 on the card; the key, model and address boxes and Test are 44 px */
+.settings-own .settings-plate .text-link-btn {
+    color: var(--accent-text);
+    text-decoration: underline;
+}
+.settings-own .ai-section :is(.fm-input, .tool-btn) {
+    min-height: 44px;
+}
