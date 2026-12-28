@@ -1,7 +1,6 @@
 import path from 'node:path';
 import createDebug from 'debug';
 import {
-    addedPermissions,
     compareVersions,
     fileGrantPermissions,
     guard,
@@ -13,6 +12,7 @@ import {
     type PluginPreview,
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { claimProblem } from '../plugins/loader.js';
 import { currentWants } from './pending-wants.js';
@@ -354,10 +354,7 @@ export class PluginInstaller {
             guard(manifest.id === id, `${entry.url} now serves ${manifest.id}`);
             const newer = compareVersions(manifest.version, entry.version) > 0;
             const wants = [
-                ...addedPermissions(
-                    entry.permissions,
-                    pluginPermissions(manifest, PERMISSION_CONTEXT),
-                ),
+                ...addedHere(entry.permissions, manifest),
                 ...fileGrantPermissions(this.opts.fileGrants.getUnaccepted(manifest)),
             ];
             const failed = entry.failedSha256 === fetched.bundle.sha256;
