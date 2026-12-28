@@ -17,12 +17,9 @@ export const TURN_OFF_LINE =
 export const WRONG_SHAPE_LINE = 'Type the eight digits shown on the PC.';
 
 /** Where the PC's own browser opens GameSlate: that address is the PC, any other is a device on
- * the network (PAIRING-73). The port is the page's own when it shows one; an https page at the
- * default port can't see the plain-http port, so it says where to read it. */
-const onThePcLine = (port: string): string =>
-    port === ''
-        ? 'On the PC itself, open http://localhost with the port GameSlate shows when it starts.'
-        : `On the PC itself, open http://localhost:${port}/`;
+ * the network (PAIRING-73). The PC serves http and https on one port, so the page's own port is
+ * the answer (its scheme's default when the address shows none). */
+const onThePcLine = (port: string): string => `On the PC itself, open http://localhost:${port}/`;
 
 const GETTING_A_CODE =
     'To get a code: on the PC, choose Settings → Share with another device → Add a device, then scan its code or type the short code here.';
@@ -73,29 +70,30 @@ export function UnpairedPage(props: {
     hasMain: boolean;
     /** the page is https: only there may a code be typed */
     secure: boolean;
-    /** the page's own port, '' when its address shows none */
+    /** the port the page was opened on */
     port: string;
     sending: boolean;
     refused: string | null;
     onSpend: (digits: string) => void;
 }) {
+    /* after a reset only the reset line and its button belong here: no code to get, nothing to turn off */
+    if (!props.hasMain)
+        return (
+            <main className="fm-main no-game-steps">
+                <p className="no-game-steps-title">{WAS_RESET_LINE}</p>
+                <button type="button" onClick={reloadDocument}>
+                    Reload
+                </button>
+            </main>
+        );
     return (
         <main className="fm-main no-game-steps">
-            {props.hasMain ? (
-                <CodeField
-                    secure={props.secure}
-                    sending={props.sending}
-                    refused={props.refused}
-                    onSpend={props.onSpend}
-                />
-            ) : (
-                <>
-                    <p className="no-game-steps-title">{WAS_RESET_LINE}</p>
-                    <button type="button" onClick={reloadDocument}>
-                        Reload
-                    </button>
-                </>
-            )}
+            <CodeField
+                secure={props.secure}
+                sending={props.sending}
+                refused={props.refused}
+                onSpend={props.onSpend}
+            />
             <ol className="no-game-steps-list">
                 <li>{GETTING_A_CODE}</li>
                 <li>{onThePcLine(props.port)}</li>

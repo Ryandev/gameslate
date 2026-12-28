@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PairingViewSchema, type PairingView } from '@gameslate/sdk';
-import { spendPairingCode, takePairingCode } from '../connection/pairing-link.js';
+import { dropCarry } from '../banners/hostSwitch.js';
+import { fetchWithin, spendPairingCode, takePairingCode } from '../connection/pairing-link.js';
 import { reloadDocument } from '../connection/reload-document.js';
+import { forgetPlayer } from '../settings/forget-player.js';
 
 /*
  * Whether this page is let into the app at all (PAIRING-72). An unpaired device that finds GameSlate
  * has a main device gets one page and nothing else: the app is not mounted, so no WebSocket is
  * opened and no request but `GET /api/pairing` (and the spend of a code) is sent. The page never
- * claims by itself: only the app's own opening does (PAIRING-59), so a page left open on a
- * guest's phone doesn't become the main device after a factory reset.
+ * claims by itself: only the app's own opening does (PAIRING-59), and only when this door's own
+ * opening read saw GameSlate with no main device.
  */
 
 /* as PAIRING-40's page asks while it waits to be paired */
 const UNPAIRED_POLL_MS = 3000;
 
 export type PairingGate =
-    /** the PC has not said yet: nothing is drawn, nothing else is asked */
+    /** the PC has not said yet: the page says it is connecting */
     | { kind: 'checking' }
-    /** the app is let in (it claims, if GameSlate has no main device, or shows the PC off) */
-    | { kind: 'open' }
+    /** the app is let in; `mayClaim` is whether this door saw no main device (PAIRING-59) */
+    | { kind: 'open'; mayClaim: boolean }
     /** the unpaired page; `hasMain` false says GameSlate was reset */
     | { kind: 'unpaired'; hasMain: boolean };
 
@@ -34,18 +36,22 @@ export interface PairingGateApi {
     leave: (hasMain: boolean) => void;
 }
 
-/** Who the PC says this page is; null when nothing answered or the answer isn't a pairing view
- * (a PC that is off: the app says so itself). */
+/** Who the PC says this page is; null when nothing answered in time or the answer isn't a pairing
+ * view (a PC that is off: the app says so itself). */
 async function readView(): Promise<PairingView | null> {
     try {
-        const res = await fetch('/api/pairing', { cache: 'no-store' });
+        const res = await fetchWithin('/api/pairing', { cache: 'no-store' });
         return res.ok ? PairingViewSchema.parse(await res.json()) : null;
     } catch {
-        /* Recovered: no answer (the PC is off, or the page is from an icon's copy): the app is let in
-         * and shows the PC's state itself, then asks again each time its connection changes. */
+        /* Recovered: no answer (the PC is off or asleep, or the page is from an icon's copy): the
+         * app is let in and shows the PC's state itself, then asks again each time its connection
+         * changes. */
         return null;
     }
 }
+
+const sawNoMainDevice = (view: PairingView | null): boolean =>
+    view !== null && (view.asker === 'unpaired' || view.asker === 'paired') && !view.hasMain;
 
 export function usePairingGate(): PairingGateApi {
     const [gate, setGate] = useState<PairingGate>({ kind: 'checking' });
@@ -54,7 +60,7 @@ export function usePairingGate(): PairingGateApi {
     const spend = useCallback(async (code: string) => {
         setSending(true);
         try {
-            const outcome = await spendPairingCode(code);
+            const outcome = await spendPairingCode(code, fetchWithin);
             /* a refused code from a device the PC already knows (PAIRING-81) is paired: load again */
             if (outcome.kind === 'paired' || outcome.kind === 'already') reloadDocument();
             else setRefused(outcome.reason);
@@ -68,24 +74,30 @@ export function usePairingGate(): PairingGateApi {
     }, []);
     const started = useRef(false);
     useEffect(() => {
-        /* once: React's development mode runs an effect twice, and a link's code is spent once */
+        /* once: React's development mode runs an effect twice */
         if (started.current) return;
         started.current = true;
         /* nothing to await: `spend` and `readView` report their own failures, and the gate's state is the result */
         void (async () => {
+            const view = await readView();
+            if (view?.asker !== 'unpaired' || !view.hasMain) {
+                /* a link's code is the app's to spend and refuse (PAIRING-42): it says so on the
+                 * PC itself, or while the PC is unreachable, where the code is still good */
+                setGate({ kind: 'open', mayClaim: sawNoMainDevice(view) });
+                return;
+            }
+            setGate({ kind: 'unpaired', hasMain: true });
+            /* taken now, not before: a link opened while the door was asking is spent too */
             const code = takePairingCode(window.location, history);
             if (code !== null) await spend(code);
-            const view = await readView();
-            setGate(
-                view?.asker === 'unpaired' && view.hasMain
-                    ? { kind: 'unpaired', hasMain: true }
-                    : { kind: 'open' },
-            );
         })();
     }, [spend]);
     const unpaired = gate.kind === 'unpaired';
     useEffect(() => {
         if (!unpaired) return undefined;
+        /* a device found unpaired keeps nothing of the player's, and no carry in its address */
+        forgetPlayer();
+        dropCarry(window.location, history);
         const ask = () => {
             /* nothing to await: `readView` never rejects, and the gate's state is the result */
             void readView().then(view => {

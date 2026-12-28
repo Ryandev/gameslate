@@ -1,31 +1,60 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { postPageProblem, reportPageProblems } from '../connection/page-problems.js';
 import { pageOriginNow } from '../connection/secure-page.js';
 import { usePairingGate } from '../hooks/usePairingGate.js';
+import type { PairingDoor } from '../hooks/usePairing.js';
 import { UnpairedPage } from './UnpairedPage.js';
+
+export const CONNECTING_LINE = 'Connecting to your PC…';
+
+/** The port the page was opened on: the address's own, or its scheme's default when it shows none. */
+export function portOfOrigin(origin: string): string {
+    const url = new URL(origin);
+    if (url.port !== '') return url.port;
+    return url.protocol === 'https:' ? '443' : '80';
+}
+
+/* the page's own failures, as numbers only, for the tester's problem report (REPORTS-18): started
+ * once the app is let in, for an unpaired page may not ask that route */
+function PageProblemReports() {
+    useEffect(() => reportPageProblems(window, window.location.origin, postPageProblem), []);
+    return null;
+}
 
 /**
  * The door of the app (PAIRING-72): the app is drawn, and so opens its connection to the PC, only
  * for a device the PC lets in. An unpaired one gets the unpaired page instead, with the app not
  * mounted, so it holds nothing of what it saw while it was paired.
  */
-export function PairingGate(props: { children: (leave: (hasMain: boolean) => void) => ReactNode }) {
+export function PairingGate(props: { children: (door: PairingDoor) => ReactNode }) {
     const { gate, refused, sending, spend, leave } = usePairingGate();
     switch (gate.kind) {
         case 'checking':
-            return null;
+            return (
+                <main className="fm-main no-game-steps">
+                    <p className="no-game-steps-title">{CONNECTING_LINE}</p>
+                </main>
+            );
         case 'open':
-            return <>{props.children(leave)}</>;
-        case 'unpaired':
+            return (
+                <>
+                    <PageProblemReports />
+                    {props.children({ onUnpaired: leave, mayClaim: gate.mayClaim })}
+                </>
+            );
+        case 'unpaired': {
+            const origin = pageOriginNow();
             return (
                 <UnpairedPage
                     hasMain={gate.hasMain}
-                    secure={pageOriginNow().startsWith('https:')}
-                    port={window.location.port}
+                    secure={origin.startsWith('https:')}
+                    port={portOfOrigin(origin)}
                     sending={sending}
                     refused={refused}
                     /* `spend` reports its own failure under the field */
                     onSpend={digits => void spend(digits)}
                 />
             );
+        }
     }
 }

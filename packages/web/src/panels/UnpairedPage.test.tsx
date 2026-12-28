@@ -108,13 +108,23 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
     });
 
     it('PAIRING-72: it says the PC itself opens http://localhost:<port>/, with the port the page was opened on', async () => {
+        secure.origin = 'https://gameslate.local:4310';
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
-        /* jsdom's page is on http://localhost:3000 */
-        expect(r.text()).toContain(
-            `On the PC itself, open http://localhost:${window.location.port}/`,
-        );
+        expect(r.text()).toContain('On the PC itself, open http://localhost:4310/');
+    });
+
+    it('PAIRING-72: a page whose address shows no port names its scheme’s own, and guesses nothing else', async () => {
+        stubPc(() => UNPAIRED);
+        const https = door();
+        await settle();
+        expect(https.text()).toContain('On the PC itself, open http://localhost:443/');
+        expect(https.text()).not.toContain('with the port GameSlate shows');
+        secure.origin = 'http://gameslate.local';
+        const http = door();
+        await settle();
+        expect(http.text()).toContain('On the PC itself, open http://localhost:80/');
     });
 
     it('PAIRING-72: on plain http the field is not drawn and its reason is said in its place', async () => {

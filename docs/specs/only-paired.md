@@ -107,21 +107,31 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   secure address to type a code." It shows no game, no plugin, no setting, no device name and no
   navigation to any of them: the app's bar, tabs and Settings are not drawn. It adds: "On the PC
   itself, open http://localhost:<port>/" (the PC's own browser is the PC only at that address,
-  PAIRING-73; the port is the one the page was opened on, and a page opened with none, https at the
-  default port, which can't know the plain-http port, says to use the port GameSlate shows when it
-  starts instead of guessing one), and "To turn sharing off, use GameSlate on the PC or a paired
+  PAIRING-73; the PC serves http and https on one port, so the port is the one the page was opened
+  on, and a page whose address shows none says its scheme's own, 443 for https and 80 for http), and "To turn sharing off, use GameSlate on the PC or a paired
   device (Settings → Share with another device)." (PAIRING-82). It has no link to the certificate
   steps (PAIRING-04): a page that loaded over https has already got past the certificate, and one
   that could not never loads. It asks the PC nothing but PAIRING-70's list and opens no
   WebSocket. **It learns that something changed:** it asks `GET /api/pairing` whenever its socket
   closes or cannot open, and on a slow timer (every 3 seconds, as PAIRING-40's page does) while it
   is unpaired, so a device the PC then pairs leaves it without a reload; and on an `unpaired`
-  answer it **drops the state it holds** (a page that was paired and is removed must not keep the
-  player's last state on it, saying the PC is offline). **It never claims by itself.** PAIRING-59
-  says only the app's own opening claims; with the timer above, a guest's phone left on this page
-  would become the main device seconds after a factory reset. When the answer says GameSlate has no
-  main device, the page says "GameSlate was reset. Reload this page to make this device the main
-  device." and sends no claim; a reload is the opening that claims. The page is the app's own,
+  answer it **drops the state it holds**: the player's data on the device (custom pins and notes,
+  completed pins, events, chat, the last game) and the page's kept packs and meshes, so a removed
+  device with the PC off doesn't say "Last played" again; the device's own preferences and its own
+  AI key stay, and it is never done by reloading, for with no main device a reload claims. While
+  the PC hasn't answered the page says "Connecting to your PC…", and every request it makes here
+  is given up on after a few seconds and taken for no answer (the app is let in, to say the PC is
+  off). A link's code is spent here only when the device is unpaired with a main device existing:
+  on the PC itself, with no main device, or with the PC unreachable, the code stays for the app,
+  which says its refusal (PAIRING-42). A `#carry=` in the address is taken off, unstored. The
+  page's failure reports start only once the app is let in. **It never claims by itself.**
+  PAIRING-59 says only the app's own opening claims, and only when this page's own opening read saw
+  GameSlate with no main device: after a failed opening read, "no main device" sends the app to
+  this page, and while the app's own claim is on its way, a read that began before it settled
+  is ignored. With the timer above, a guest's phone left on this page would otherwise become the
+  main device seconds after a factory reset. When the answer says GameSlate has no main device, the
+  page says only "GameSlate was reset. Reload this page to make this device the main device." with
+  a Reload button, and sends no claim; a reload is the opening that claims. The page is the app's own,
   drawn from `PairingViewSchema`'s `unpaired` answer, so an icon that holds an older copy still
   ends on it. Proved by: a web test that renders the app with the unpaired answer and finds the
   sentence, the field first, and no bar, no Settings and no request but `/api/pairing`; a test on

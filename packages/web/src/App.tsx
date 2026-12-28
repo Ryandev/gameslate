@@ -14,7 +14,7 @@ import {
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectibleSheetSlot } from './panels/CollectibleSheetSlot.js';
-import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
+import { mayChangeOf, usePairing, type PairingApi, type PairingDoor } from './hooks/usePairing.js';
 import { MayChange } from './panels/PluginFiles.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
@@ -313,15 +313,15 @@ function TitleStrip({ m, page, live }: { m: AppModel; page: Page | null; live: b
     );
 }
 
-/** The app for a device the PC let in; `onUnpaired` swaps it for the unpaired page (PAIRING-72). */
-export function PairedApp({ onUnpaired }: { onUnpaired?: (hasMain: boolean) => void }) {
+/** The app for a device the PC let in; the door swaps it for the unpaired page (PAIRING-72). */
+export function PairedApp({ door }: { door?: PairingDoor }) {
     const m = useAppModel();
     /* one read of the network's switch for the whole page (FIRSTRUN-06) */
     return (
         <NetworkProvider told={m.live.networkOn}>
             <CardAskProvider>
                 <BuildAskedProvider>
-                    <Shell m={m} onUnpaired={onUnpaired} />
+                    <Shell m={m} door={door} />
                 </BuildAskedProvider>
             </CardAskProvider>
         </NetworkProvider>
@@ -329,7 +329,7 @@ export function PairedApp({ onUnpaired }: { onUnpaired?: (hasMain: boolean) => v
 }
 
 /** PAIRING-72: only a device the PC lets in (or the first, which claims) gets the app. */
-export const App = () => <PairingGate>{leave => <PairedApp onUnpaired={leave} />}</PairingGate>;
+export const App = () => <PairingGate>{door => <PairedApp door={door} />}</PairingGate>;
 
 /** The offer to move to the .local name, waiting while a pop-up is up (SHELL-22). */
 function HostToast({ popUpOpen }: { popUpOpen: boolean }) {
@@ -344,20 +344,14 @@ function HostToast({ popUpOpen }: { popUpOpen: boolean }) {
     );
 }
 
-function Shell({
-    m,
-    onUnpaired,
-}: {
-    m: AppModel;
-    onUnpaired?: ((hasMain: boolean) => void) | undefined;
-}) {
+function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
     const pairing = usePairing(
         m.live.connStatus,
         m.pairingLink.paired,
         shell.showGlobalSettings,
-        onUnpaired,
+        door,
     );
     const stream = m.live.stream;
     /* SHELL-23: the game's theme and tabs only while a game streams */

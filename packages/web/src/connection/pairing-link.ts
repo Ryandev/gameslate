@@ -17,6 +17,22 @@ export type PairingOutcome =
     | { kind: 'refused'; reason: string }
     | { kind: 'unreached'; reason: string };
 
+/** How long the door waits for the PC before it takes it for not answering (PAIRING-72): a sleeping
+ * PC can hold a request open for minutes. */
+export const PC_REQUEST_LIMIT_MS = 5000;
+
+/** `fetch`, given up on after `PC_REQUEST_LIMIT_MS`: the request rejects, as when nothing answers. */
+export async function fetchWithin(...args: Parameters<typeof fetch>): Promise<Response> {
+    const [input, init] = args;
+    const stop = new AbortController();
+    const timer = window.setTimeout(() => stop.abort(), PC_REQUEST_LIMIT_MS);
+    try {
+        return await fetch(input, { ...init, signal: stop.signal });
+    } finally {
+        window.clearTimeout(timer);
+    }
+}
+
 /** The code a `#pair=…` link carries, taken out of the address bar; null when there is none. */
 export function takePairingCode(
     loc: Pick<Location, 'hash' | 'pathname' | 'search'>,
