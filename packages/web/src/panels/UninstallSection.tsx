@@ -1,6 +1,7 @@
-/* Settings → Uninstall GameSlate (docs/specs/uninstall.md, UNINSTALL-01..09): on the PC's own
- * page, what goes and what stays, the data choice, one more ask, then the screens that follow,
- * all drawn from what this page already holds: GameSlate stops answering half-way through. */
+/* Settings → Danger zone → Uninstall GameSlate (docs/specs/uninstall.md, UNINSTALL-01..09,
+ * SETTINGS-423 to 425): a row whose popup says what goes and what stays and asks once, then the
+ * screens that follow, all drawn from what this page already holds: GameSlate stops answering
+ * half-way through. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -13,6 +14,10 @@ import {
     type UninstallView,
 } from '@gameslate/sdk';
 import { OptionToggle } from './PanelChrome.js';
+import { DangerRow } from './DangerRow.js';
+import { SettingsPopup } from './SettingsPopup.js';
+
+const ROW_TITLE = 'Uninstall GameSlate';
 
 /* how often the page asks whether GameSlate still answers, and for how long (the uninstaller's
  * worst stop is about 27 s: docs/specs/uninstall.md) */
@@ -27,7 +32,7 @@ const SILENT_ASKS = 2;
 
 export const UNREAD = "The PC's uninstall details couldn't be read.";
 const ELSEWHERE =
-    'Uninstall GameSlate on the PC itself: open GameSlate from its tray icon, then Settings → Uninstall GameSlate.';
+    'Uninstall GameSlate on the PC itself: open GameSlate from its tray icon, then Settings → Danger zone → Uninstall GameSlate.';
 const NOT_HERE = "Uninstalling from this page isn't offered on this computer yet.";
 const APPS_LIST = "Windows' Settings → Apps → Installed apps → GameSlate";
 
@@ -124,7 +129,6 @@ export function formatBytes(bytes: number): string {
 
 type Phase =
     | { kind: 'idle' }
-    | { kind: 'confirm' }
     /* from here on the choice sent is carried, never the tickbox's current state */
     | { kind: 'sending'; keepData: boolean }
     | { kind: 'refused'; text: string }
@@ -135,55 +139,96 @@ type Phase =
     /* this run of GameSlate started its uninstaller before this page loaded */
     | { kind: 'already' };
 
-/** The card's body, asking the PC when the card opens. */
+/** The Danger zone's Uninstall row, asking the PC when Settings opens. */
 export function UninstallSection() {
     const { data, error } = useUninstall();
     return <UninstallBody view={data} error={error} />;
 }
 
+/* what a notice says where there is nothing to uninstall from here (SETTINGS-424) */
+const WAITING = "The PC hasn't answered yet: try again in a moment.";
+function noticeOf(view: UninstallResponse | null, error: string | null): string | null {
+    if (view === null) return error ?? WAITING;
+    if (!view.here) return ELSEWHERE;
+    switch (view.install.kind) {
+        case 'unsupported':
+            return NOT_HERE;
+        case 'unpacked':
+            return `This GameSlate runs from an unpacked folder (${view.install.folder}): quit it from its tray icon and delete the folder. Your data is in ${view.dataFolders.join(', ')}: delete those too to remove it.`;
+        case 'installer':
+            return null;
+    }
+}
+
+/** The row and, once tapped, its popup: a notice, or the question (SETTINGS-423 to 425). */
 export function UninstallBody(props: {
     view: UninstallResponse | null;
     error: string | null;
     api?: UninstallApi;
 }) {
     const { view } = props;
-    if (view === null)
-        return props.error === null ? null : (
-            <div className="settings-section uninstall-section">
-                <p className="settings-plate update-warning">{props.error}</p>
-            </div>
+    const [open, setOpen] = useState(false);
+    if (view?.here && view.install.kind === 'installer')
+        return (
+            <InstalledUninstall
+                view={view}
+                folder={view.install.folder}
+                api={props.api ?? browserUninstallApi}
+            />
         );
-    if (!view.here) return <Plate text={ELSEWHERE} />;
-    switch (view.install.kind) {
-        case 'unsupported':
-            return <Plate text={NOT_HERE} />;
-        case 'unpacked':
-            return (
-                <Plate
-                    text={`This GameSlate runs from an unpacked folder (${view.install.folder}): quit it from its tray icon and delete the folder. Your data is in ${view.dataFolders.join(', ')}: delete those too to remove it.`}
+    return (
+        <>
+            <DangerRow title={ROW_TITLE} onOpen={() => setOpen(true)} />
+            {open && (
+                <SettingsPopup
+                    kind="notice"
+                    title={ROW_TITLE}
+                    says={noticeOf(view, props.error) ?? WAITING}
+                    onCancel={() => setOpen(false)}
                 />
-            );
-        case 'installer':
-            return (
-                <InstalledUninstall
-                    view={view}
-                    folder={view.install.folder}
-                    api={props.api ?? browserUninstallApi}
-                />
-            );
-    }
+            )}
+        </>
+    );
 }
 
-function Plate(props: { text: string }) {
-    return (
-        <div className="settings-section uninstall-section">
-            <p className="settings-plate">{props.text}</p>
-        </div>
-    );
+/* the popup's own lines, said before it asks (SETTINGS-423) */
+function goesOf(view: UninstallView, folder: string, keepData: boolean): string {
+    const parts = [
+        `GameSlate's folder (${folder})`,
+        'the tray icon',
+        'the Start menu entry and the desktop icon',
+        "its entry in Windows' Apps list",
+        ...(view.certificates ? ["GameSlate's certificates"] : []),
+        ...(keepData
+            ? []
+            : [
+                  `your notes and pins, map builds, settings and logs (in ${view.dataFolders.join(', ')})`,
+              ]),
+    ];
+    const warning = keepData
+        ? ''
+        : ' Another copy of GameSlate on this account uses the same data.';
+    return `${parts.join(', ')}. Once it has stopped, this browser's settings and AI key are cleared too.${warning}`;
+}
+
+function staysOf(view: UninstallView, keepData: boolean): string {
+    const folders = view.dataFolders.join(', ');
+    const certificates = view.certificates
+        ? " GameSlate's certificate goes either way, so each phone sets up again next time."
+        : '';
+    const firewall = 'The firewall rule Windows made for GameSlate, if it asked.';
+    const moved =
+        view.movedFolders.length === 0
+            ? ''
+            : ` Data an environment setting keeps elsewhere (${view.movedFolders.join(', ')}).`;
+    return keepData
+        ? `Your GameSlate data (map builds, notes and pins, settings and logs, in ${folders}), kept for next time. Another copy of GameSlate on this account uses the same data.${certificates}`
+        : `Your games and saves.${moved} ${firewall}${certificates}`;
 }
 
 function InstalledUninstall(props: { view: UninstallView; folder: string; api: UninstallApi }) {
     const { view, api } = props;
+    const [open, setOpen] = useState(false);
     const [keepData, setKeepData] = useState(true);
     const [phase, setPhase] = useState<Phase>(
         view.started ? { kind: 'already' } : { kind: 'idle' },
@@ -193,39 +238,43 @@ function InstalledUninstall(props: { view: UninstallView; folder: string; api: U
     useEffect(() => {
         if (phase.kind === 'stopped') api.clearStorage();
     }, [phase.kind, api]);
-    const choosing = phase.kind === 'idle' || phase.kind === 'refused' || phase.kind === 'confirm';
+    const close = () => setOpen(false);
+    /* a start the PC refused gives the popup back, its reason in it (SETTINGS-425) */
+    const asking = open && (phase.kind === 'idle' || phase.kind === 'refused');
     return (
-        <div className="settings-section uninstall-section">
-            <WhatGoes view={view} folder={props.folder} />
-            {choosing && (
-                <OptionToggle
-                    label="Keep my GameSlate data for next time"
-                    checked={keepData}
-                    onToggle={() => setKeepData(!keepData)}
+        <>
+            <DangerRow title={ROW_TITLE} onOpen={() => setOpen(true)} />
+            {open && phase.kind === 'already' && (
+                <SettingsPopup kind="notice" title={ROW_TITLE} says={ALREADY} onCancel={close} />
+            )}
+            {asking && (
+                <SettingsPopup
+                    title="Uninstall GameSlate from this computer?"
+                    goes={goesOf(view, props.folder, keepData)}
+                    stays={staysOf(view, keepData)}
+                    confirm="Uninstall"
+                    kind="danger"
+                    onCancel={close}
+                    onConfirm={send}
+                    extra={
+                        <div className="uninstall-section">
+                            <OptionToggle
+                                label="Keep my GameSlate data"
+                                checked={keepData}
+                                onToggle={() => setKeepData(!keepData)}
+                            />
+                            {phase.kind === 'refused' && (
+                                <p className="settings-plate update-warning" role="alert">
+                                    {phase.text}
+                                </p>
+                            )}
+                            <Leftovers view={view} />
+                        </div>
+                    }
                 />
             )}
-            <WhatStays view={view} />
-            {(phase.kind === 'already' || phase.kind === 'refused') && (
-                <p className="settings-plate update-warning" role="alert">
-                    {phase.kind === 'already' ? ALREADY : phase.text}
-                </p>
-            )}
-            {(phase.kind === 'idle' || phase.kind === 'refused') && (
-                <div className="qr-actions-row">
-                    <button
-                        type="button"
-                        className="tool-btn"
-                        onClick={() => setPhase({ kind: 'confirm' })}
-                    >
-                        Uninstall GameSlate…
-                    </button>
-                </div>
-            )}
-            {phase.kind === 'confirm' && (
-                <Confirm keepData={keepData} onYes={send} onNo={() => setPhase({ kind: 'idle' })} />
-            )}
             <Cover phase={phase} certificates={view.certificates} />
-        </div>
+        </>
     );
 }
 
@@ -277,34 +326,11 @@ function usePolling(phase: Phase, setPhase: (p: Phase) => void, api: UninstallAp
     }, [phase, setPhase, api]);
 }
 
-function WhatGoes(props: { view: UninstallView; folder: string }) {
-    const { view } = props;
+/* what the popup's own lines don't carry: undoing the zip's set-up, the firewall rule, and data
+ * an environment setting keeps elsewhere */
+function Leftovers(props: { view: UninstallView }) {
     return (
         <div className="settings-plate">
-            <p>Uninstalling removes:</p>
-            <ul>
-                <li>GameSlate's folder ({props.folder})</li>
-                <li>the tray icon</li>
-                <li>the Start menu entry and the desktop icon</li>
-                <li>its entry in Windows' Apps list</li>
-                {view.certificates && <li>GameSlate's certificates</li>}
-            </ul>
-        </div>
-    );
-}
-
-function WhatStays(props: { view: UninstallView }) {
-    const { view } = props;
-    return (
-        <div className="settings-plate">
-            <p>
-                Your GameSlate data: map builds
-                {view.mapBuildsBytes === null ? '' : ` (${formatBytes(view.mapBuildsBytes)})`},
-                notes and pins, settings and logs, in {view.dataFolders.join(', ')}. Another copy of
-                GameSlate on this account uses the same data.
-                {view.certificates &&
-                    " GameSlate's certificate goes either way, so each phone sets up again next time."}
-            </p>
             <p>
                 If you used the zip's Setup-GameSlate.cmd before, run Setup-GameSlate.cmd -Undo in
                 that folder first: it takes back its firewall rules and its RetroArch change.
@@ -315,30 +341,9 @@ function WhatStays(props: { view: UninstallView }) {
                 Firewall &amp; network protection → Advanced settings → Inbound Rules → GameSlate →
                 Delete.
             </p>
-            {view.movedFolders.map(dir => (
+            {props.view.movedFolders.map(dir => (
                 <p key={dir}>An environment setting keeps data in {dir}: it isn't removed.</p>
             ))}
-        </div>
-    );
-}
-
-function Confirm(props: { keepData: boolean; onYes: () => void; onNo: () => void }) {
-    return (
-        <div className="settings-plate" role="alertdialog" aria-label="Uninstall GameSlate">
-            <p>Uninstall GameSlate from this computer?</p>
-            <p>
-                {props.keepData
-                    ? 'Your GameSlate data is kept.'
-                    : 'Your GameSlate data is deleted with it.'}
-            </p>
-            <div className="qr-actions-row">
-                <button type="button" className="tool-btn" onClick={props.onYes}>
-                    Uninstall
-                </button>
-                <button type="button" className="tool-btn" onClick={props.onNo}>
-                    Cancel
-                </button>
-            </div>
         </div>
     );
 }

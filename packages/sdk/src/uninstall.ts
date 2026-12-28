@@ -25,8 +25,6 @@ export const UninstallResponseSchema = z.discriminatedUnion('here', [
             dataFolders: z.array(z.string()),
             /** data folders an environment setting moved outside them: never removed */
             movedFolders: z.array(z.string()),
-            /** the map builds' size on disk, or null for a daemon given no map-builds folder */
-            mapBuildsBytes: z.number().int().nonnegative().nullable(),
             /** whether GameSlate has made its certificates (pairing.md) */
             certificates: z.boolean(),
             /** whether this run of GameSlate has started its uninstaller */

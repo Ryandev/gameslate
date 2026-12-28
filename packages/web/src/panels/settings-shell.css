@@ -148,6 +148,20 @@
     color: var(--ink);
     text-decoration: none;
 }
+/* a Danger zone row is a button that opens a popup (SETTINGS-420): the same row, without the
+ * button's own border, fill and centred text */
+.settings-row-button {
+    width: 100%;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.settings-popup-notice {
+    margin: 0;
+    color: var(--muted);
+}
 .settings-row:focus-visible,
 .settings-crumbs a:focus-visible {
     outline: 2px solid var(--ink-strong);
@@ -155,6 +169,25 @@
 }
 .settings-row-title {
     font-weight: 600;
+}
+/* the switch row on the front page (SETTINGS-553) is a row like its neighbours: the same height,
+ * padding, gap and text size, the green switch at its end; what the option row sets for a card
+ * and a popover (13 px, no side padding, a top rule) does not apply here */
+.settings-row-note {
+    margin: 0;
+    padding: 0 16px 8px;
+    color: var(--muted);
+    font-size: 15px;
+}
+.settings-list .opt-row-btn.settings-row {
+    min-height: 56px;
+    padding: 8px 16px;
+    gap: 12px;
+    font-size: inherit;
+    font-weight: inherit;
+    border: 0;
+    border-radius: 0;
+    background: none;
 }
 .settings-state {
     color: var(--muted);

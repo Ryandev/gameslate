@@ -106,7 +106,7 @@ describe('usePairing', () => {
         });
         const h = renderHook(() => usePairing('live', 0));
         await settle();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         expect(h.result.current.view).toEqual(after);
         expect(calls).not.toContain('POST /api/pairing/claim');
@@ -134,7 +134,7 @@ describe('usePairing', () => {
         let conn: ConnStatus = 'live';
         const h = renderHook(() => usePairing(conn, 0));
         await settle();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         /* the daemon closed this page's connection with the answer, and it reopens */
         conn = 'connecting';
@@ -162,9 +162,31 @@ describe('usePairing', () => {
         act(() => h.result.current.add());
         await settle();
         expect(h.result.current.code).not.toBeNull();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         expect(h.result.current.code).toBeNull();
+        h.unmount();
+    });
+
+    it('SETTINGS-432: reset says null once the PC has reset, and the PC’s own words when it refused', async () => {
+        stubPc(
+            () => pcWith([]),
+            { '/api/pairing/reset': () => ({ error: 'the PC could not save' }) },
+            { '/api/pairing/reset': 500 },
+        );
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        let said: string | null = null;
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBe('the PC could not save');
+        expect(h.result.current.error).toBe('the PC could not save');
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => pcWith([]) });
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBeNull();
         h.unmount();
     });
 

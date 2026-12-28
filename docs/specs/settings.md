@@ -12,8 +12,8 @@
   first, open, tagged "Playing"; one plugin is open at a time. _(the maintainer, 2026-12-09)_
 - **SETTINGS-06** A game's folder is shown only when the game has more than one.
   _(the maintainer, 2026-12-09)_
-- **SETTINGS-07** "Keep the screen awake" is a switch in its own "This screen" section, whose
-  card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
+- **SETTINGS-07** "Keep the screen awake" is a switch, on Settings' front page (SETTINGS-553; it
+  was in its own "This screen" section, whose card said "Awake"). _(the maintainer, 2026-12-09)_
 - **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
   saved device settings. After a reload it is as the player left it, with no visit to Settings.
   Where the browser wants a tap first, the first tap anywhere takes the lock, and a tap while
@@ -21,9 +21,10 @@
 - **SETTINGS-362** Each time the page comes back into view the lock is taken again, and when
   the browser lets it go while the page is in view. The silent video used on plain http pages is
   played again if it stopped. _(#838)_
-- **SETTINGS-363** The switch shows the player's choice. The card says "Awake" only
-  while a lock is held; when the choice is on and nothing is held, the card says "Tap to retry" and the row says "The browser
-  isn't letting this screen stay awake. Tap anywhere to try again." _(#838)_
+- **SETTINGS-363** The switch shows the player's choice. When the choice is on and nothing is held,
+  the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again."
+  (the switch itself is the state otherwise; the "This screen" card's "Awake" and "Tap to retry"
+  went with that page, SETTINGS-553). _(#838)_
 - **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
   Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
 - **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
@@ -1149,7 +1150,7 @@ no sub-pages" (`docs/game-skins.md`).
   page is no wider than a phone's column. The cog stays on the right, apart from the centred
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
-  device (This screen, Spoilers, Chat AI), Your PC (Connection, Plugins, Share with another
+  device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
   device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, About)
   and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
@@ -1202,7 +1203,7 @@ no sub-pages" (`docs/game-skins.md`).
   chevron; the rows of a group share one card, and the Danger zone's card and heading are red.
 - **SETTINGS-170** A row's value is the live state of what it opens: Connection says Connected,
   Connecting or Offline; Plugins the number installed; Share with another device the number of
-  devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
+  devices connected; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
 - **SETTINGS-171** The shell's cog has the icon's red border and a white gear while Settings is
@@ -2054,3 +2055,90 @@ mock-up on 2026-12-25; the ticket wins where the two differ.
   that fails answers 500 in fixed words with no path. _(For the lead's security review: a new route, read-only.)_
 - **SETTINGS-414** The page reads the PC's answer once, through its schema, and says when it
   couldn't ("The PC's storage couldn't be read."), never a size it made up.
+
+## Settings: the Danger zone's rows and their popups (#546)
+
+The Danger zone is the last group on Settings' list. Its rows are buttons that open a popup, never
+links to a page (so no `#settings/…` address and no breadcrumbs). Uninstall is one of them and is
+no longer a page. _(Restart GameSlate is in the ticket's table but is **not built**: SETTINGS-421.)_
+
+- **SETTINGS-430** `SettingsPopup` has two more shapes. A **notice** (`kind: 'notice'`) says one
+  short thing, with no Goes and Stays and no confirm button, and one button, **Close**, which has
+  the focus first; every other rule of SETTINGS-160 to 162 holds. A popup may also carry **extra
+  content** between what it says and its buttons (a tickbox, a line of explanation); Tab stays
+  inside the popup over it, as for any control (SETTINGS-161).
+- **SETTINGS-420** The last group on Settings' list is **Danger zone**, marked red. Its rows are
+  buttons (`aria-haspopup="dialog"`), not links: tapping one opens a popup and changes neither the
+  address nor the page. Uninstall is not a page of Settings: there is no `#settings/uninstall` (an
+  old address reads as the list), and About doesn't carry it.
+- **SETTINGS-421** **Restart GameSlate is not built.** GameSlate on Linux has no way to start
+  itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
+  Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
+  every OS GameSlate runs on.
+- **SETTINGS-422** **Factory reset** is a row only where this device may reset (the main device or
+  the PC: PAIRING-60); anywhere else the row isn't drawn. Its popup says what goes ("Every device
+  is removed, the main one too. The next device to open GameSlate becomes the main device.", as
+  PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
+  saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
+  which has the focus. The popup is the only confirmation: its button resets; Cancel and Escape
+  do nothing. The button on the main device's page (PAIRING-18) stays.
+- **SETTINGS-423** **Uninstall GameSlate**, on the PC's own browser with the installer's
+  GameSlate: its popup asks "Uninstall GameSlate from this computer?", says what goes (the
+  folder, the tray icon, the Start menu entry and the desktop icon, its entry in Windows' Apps
+  list, the certificates when it has them) and what stays, and carries **Keep my GameSlate
+  data**, ticked by default, saying what the choice means. It shows **no size** (Storage,
+  SETTINGS-410 to 414, says how much space there is). Its buttons are **Uninstall** and
+  **Cancel**; Uninstall sends the one POST of UNINSTALL-04 and 05 with the choice and covers the
+  page as UNINSTALL-08 says. The popup is the only confirmation.
+- **SETTINGS-424** Anywhere else the row opens a **notice** with nothing to tap but Close: another
+  device, or the PC's own browser on its network name, is told to do it on the PC itself
+  (Settings → Danger zone → Uninstall GameSlate); an unpacked folder is told how to remove it; a
+  computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so; a page loaded after
+  an uninstall was started says so; an answer that couldn't be read says so.
+- **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in
+  it (UNINSTALL-05) and the choice kept, so the player can try again or cancel; nothing is left
+  covering the page.
+- **SETTINGS-431** The Uninstall popup's **Goes** and **Stays** follow the data choice. With
+  **Keep my GameSlate data** ticked, Goes names none of the data and Stays says it is kept, with
+  the line that another copy of GameSlate on this account uses it. Unticked, Goes adds "your notes
+  and pins, map builds, settings and logs (in `<folders>`)" and that same warning, and Stays says
+  what does stay: the player's games and saves, a data folder an environment setting keeps
+  elsewhere (by its path), and the firewall rule Windows made, never "nothing". Goes also says,
+  either way, that once GameSlate has stopped this browser's settings and AI key are cleared.
+- **SETTINGS-432** A Factory reset the PC refused or couldn't do leaves its popup open with the
+  reason in it ("The PC didn't reset: …"), so the player never believes the devices are out when
+  they are not; they may try again or Cancel, and the reason is gone when the popup is opened
+  again. A reset that worked closes the popup.
+- **SETTINGS-433** Settings asks the PC for nothing about the size of the map builds: the
+  uninstall answer (`GET /api/uninstall`) has no size and the daemon walks no folder to make it
+  (Storage, SETTINGS-410 to 414, is where sizes are read).
+
+Settings' busy row goes to the game (#842, #865).
+
+- **SETTINGS-550** The busy row at the top of Settings ("Building maps for <game>") opens the page
+  of the game being built, in Games (`#settings/games/<id>`), where its maps, Build and Stop are.
+  The job names a game, not a plugin; the plugin's page is one tap further, by "Provided by".
+- **SETTINGS-551** The row is a real link: its address is that game's, so it opens in a new tab too.
+- **SETTINGS-552** A job for a game no loaded plugin lists has no page to open: the row opens the
+  Games list.
+
+"Keep the screen awake" on the front page (the approved mock-up `1-settings.png`; #546).
+
+- **SETTINGS-553** Settings' front page shows "Keep the screen awake" itself, as the shared green
+  switch row (`OptionToggle`, SETTINGS-500, 505) with its icon, as the last row under This device,
+  after Chat AI. There is no "This screen" row: that page held only this switch, so it is gone.
+- **SETTINGS-554** The address of the old page, `#settings/screen`, opens the front page and the
+  address says so.
+- **SETTINGS-555** The row is announced as a switch with its state (SETTINGS-505), and turns the
+  screen-awake choice (SETTINGS-361).
+- **SETTINGS-556** Where the browser lets no lock be held (no wake lock, or plain http) and the
+  choice is on, the row says so in the words of SETTINGS-363, on the front page; held, or off, it says
+  nothing.
+
+- **SETTINGS-557** The row's icon is the approved mock-up's sun (a disc with eight rays), not a
+  monitor.
+- **SETTINGS-558** Where no lock can be held, the refusal (SETTINGS-363) is under the label, in the
+  row's own box, with the row's inset: 16 px from each side and 8 px above the bottom. The switch's
+  own name stays its label alone.
+- **SETTINGS-559** An address that names no page (`#settings/screen`, typed while Settings is open)
+  shows the front page and is corrected in the address bar too, as at the start (SETTINGS-158).

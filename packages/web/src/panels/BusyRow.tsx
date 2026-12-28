@@ -1,13 +1,16 @@
 import { busyWords, type Busy } from '../settings/busy.js';
-import { hashOfPluginPlace } from '../settings/plugin-hash.js';
+import { hashOfGamePlace } from '../settings/game-hash.js';
 import { SettingsIcon } from './SettingsIcons.js';
 
 /* The job at the top of Settings (NOTICE-07): what is being built, how far, and a bar; one tap to the
- * page of the plugin that is working. It is the progress bar a screen reader meets. */
+ * page of the game being built, where its maps are (SETTINGS-550). It is the progress bar a screen
+ * reader meets. */
 
-/** The address of the page the row opens: the working plugin's, else the list. */
+/** The address of the page the row opens: the game's page in Games. The job names a game, and a
+ * game's page is where its maps and its Build and Stop are; a game no loaded plugin lists has no
+ * page, so the Games list opens (SETTINGS-552). */
 export const busyHash = (busy: Busy): string =>
-    hashOfPluginPlace(busy.pluginId === null ? null : { id: busy.pluginId, credits: false });
+    hashOfGamePlace(busy.pluginId === null ? null : busy.job.gameId);
 
 /** The row's bar, as full as the job is done; no value before the parts are counted. */
 export function BusyBar(props: { busy: Busy; label: string; detail: string }) {
