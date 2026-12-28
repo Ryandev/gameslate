@@ -819,8 +819,26 @@ change what is read.
   the game and lists **everything** the plugin wants to read for it, with what is new in
   **bold**: each program and build, as in "May read" (SETTINGS-72), not only the new one. The
   answer replaces the earlier one for that plugin and game, and the earlier Allow covers nothing
-  new until then (SETTINGS-113). _(decision 9,
+  new until then (SETTINGS-113). A Windows program is narrowed out of this: SETTINGS-610. _(decision 9,
   2026-12-22)_
+- _SETTINGS-610 (not built: the spec comes first) A Windows program (a program build named `*.exe`,
+  WINGAME-12) that a plugin update adds does not count as added, for the pause (SETTINGS-113) and
+  for the question (SETTINGS-112), until it is started: an update that only adds one leaves a
+  player who allowed the game's other builds read, with no question. Everything else an update
+  adds (another Linux build, a game in an emulator) pauses and asks as SETTINGS-112 says. Why: the
+  Allow that question takes already leaves the Windows program out (WINGAME-12), so it asked for
+  what the answer doesn't give. Narrows decision 9 of 2026-12-22. Decided (the maintainer,
+  2026-12-28): "only flag differences in permissions that concern the player" (#876)._
+- _SETTINGS-611 (not built: the spec comes first) A Linux player who allowed a game and gets an
+  update that only adds its `.exe` build goes on being read, and no pause or toast says otherwise._
+- _SETTINGS-612 (not built: the spec comes first) The same player starting that `.exe` (under
+  Proton too) is asked at its own first start, and nothing of it is read before the answer. An
+  Allow for another build never covers it._
+- _SETTINGS-613 (not built: the spec comes first) An update that adds a Linux build as well as a
+  Windows program still pauses and asks, and the question lists everything, the Windows program
+  too._
+- _SETTINGS-614 (not built: the spec comes first) A player who answered Never for the game stays
+  refused after an update that adds a Windows program._
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
   no reader attaches, no state is taken from a program already attached (a launch wrapper stops
   sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
