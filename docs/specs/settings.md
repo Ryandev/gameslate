@@ -1948,6 +1948,18 @@ names come from plugins, so a plugin could choose when a notice appears.
   the next, and nothing escapes `matchPluginForPid` to end the wrapper while a game runs. The
   journal hears of it once per run of the daemon, by the error's name only (no message, path or
   command line).
+- **SETTINGS-537** (#888) RPCS3 on Linux is an AppImage, and its process is named `rpcs3.AppImage`
+  (a download's name carries a version and platform: `rpcs3-v<version>_linux64.AppImage`). Both,
+  case ignored, are RPCS3 to every user of a platform's `emulatorPrograms`: the notice of
+  SETTINGS-532, the plugin-pin refusal (`isUnreadableProgram`) and the Windows program list
+  (`isEmulatorName`). The wider name only refuses more, never less.
+- **SETTINGS-538** (#888) A program is an emulator by its name's own rule, never by containing the
+  emulator's word: `rpcs3-something-else`, `myrpcs3.AppImage`, a `.zsync` or `.sha256` beside the
+  AppImage and the AppImage wrappers `AppRun` and `AppRun.wrapped` (any AppImage may use them)
+  name no platform.
+- **SETTINGS-539** (#888) The table of program names recorded from real emulators (the first
+  test of SETTINGS-532) holds the AppImage names recorded on the gaming PC, and a second table
+  holds the names that must match none; no name is in both.
 
 ## Settings → Permissions: every game's state and switches (#546 part 4, the page)
 
