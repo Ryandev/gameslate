@@ -141,7 +141,7 @@ export class PluginControl {
     /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
      * by asset code: still the player's no until GameSlate next runs (MAP-105) */
     private readonly unkeptOutcomes = new Set<string>();
-    /** the games whose maps are being deleted: `startJob` refuses them (SETTINGS-711) */
+    /** the games whose maps are being deleted: `startJob` refuses them (SETTINGS-714) */
     readonly deleting = new DeleteClaims();
     /* what the disk said about each game's folders, for the lists a busy page asks for
      * (SETTINGS-642); forgotten at each change that could alter it (SETTINGS-643) */

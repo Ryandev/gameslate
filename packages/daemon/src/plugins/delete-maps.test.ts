@@ -164,7 +164,7 @@ describe('deleteMaps', () => {
         expect(deleted).toEqual(['zelda']);
     });
 
-    it('SETTINGS-711: the game is claimed for the whole delete and let go after it, a refused one too', async () => {
+    it('SETTINGS-714: the game is claimed for the whole delete and let go after it, a refused one too', async () => {
         const dir = build('zelda');
         const events: string[] = [];
         const claim = (gameId: string) => {
@@ -181,7 +181,7 @@ describe('deleteMaps', () => {
         });
     });
 
-    it('SETTINGS-712: a folder Windows holds open is refused whole: nothing changed, nothing said gone', async () => {
+    it('SETTINGS-715: a folder Windows holds open is refused whole: nothing changed, nothing said gone', async () => {
         const dir = build('zelda');
         const locked = Object.assign(new Error('busy'), { code: 'EBUSY' });
         const refused = deleteMaps(
@@ -204,7 +204,7 @@ describe('deleteMaps', () => {
         expect(fs.readdirSync(mapsDir)).toEqual(['zelda']);
     });
 
-    it('SETTINGS-712: a rename Windows refuses at first goes through when the file is free a moment later', async () => {
+    it('SETTINGS-715: a rename Windows refuses at first goes through when the file is free a moment later', async () => {
         build('zelda');
         let tries = 0;
         const answer = await deleteMaps(
@@ -226,7 +226,7 @@ describe('deleteMaps', () => {
         expect(tries).toBe(3);
     });
 
-    it('SETTINGS-712: a stop half way leaves the maps gone and the no kept, never maps under a record that says built', async () => {
+    it('SETTINGS-715: a stop half way leaves the maps gone and the no kept, never maps under a record that says built', async () => {
         const dir = build('zelda');
         /* one part can't be removed, as a file held open on Windows */
         const real = fs.promises.unlink;
@@ -252,7 +252,7 @@ describe('deleteMaps', () => {
         }
     });
 
-    it('SETTINGS-712: what an earlier stop left is cleared at the start of the next delete', async () => {
+    it('SETTINGS-715: what an earlier stop left is cleared at the start of the next delete', async () => {
         build('zelda');
         put(path.join(mapsDir, '.deleting-zelda', 'old', 'x.bin'), 40);
         expect((await deleteMaps(deps(), 'zelda')).kind).toBe('deleted');

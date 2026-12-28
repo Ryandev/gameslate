@@ -15,7 +15,7 @@ export interface DeleteMapsDeps {
     /** where map builds go, one folder per game id */
     mapsDir: string;
     /** Claims the game for the delete, in the same tick as asking whether its build is running here:
-     * the way to say the delete is over, or why not (SETTINGS-711). */
+     * the way to say the delete is over, or why not (SETTINGS-714). */
     begin: (gameId: string) => 'building' | 'deleting' | (() => void);
     /** the asset code installed for the game; null when no plugin builds it now */
     installedCode: (gameId: string) => AssetCode | null;
@@ -92,7 +92,7 @@ export async function deleteMaps(deps: DeleteMapsDeps, gameId: string): Promise<
 /* In one step the maps leave the game's folder (a rename: refused whole, so a refusal changed
  * nothing), the player's no is written in the fresh folder, and only then are the parts removed. A stop
  * half way leaves the maps gone and a leftover the next delete clears, never maps half removed under
- * a record that says they are built (SETTINGS-712). */
+ * a record that says they are built (SETTINGS-715). */
 async function deleteClaimed(deps: DeleteMapsDeps, gameId: string): Promise<DeleteMapsAnswer> {
     const entry = await folderEntry(deps.mapsDir, gameId);
     if (entry === undefined) return { kind: 'nothing-built' };

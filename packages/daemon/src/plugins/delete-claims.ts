@@ -1,6 +1,6 @@
 import type { JobStatus } from '@gameslate/sdk';
 
-/* The games whose built maps are being deleted (SETTINGS-711): no build starts in one, and a second
+/* The games whose built maps are being deleted (SETTINGS-714): no build starts in one, and a second
  * delete of it is refused. */
 export class DeleteClaims {
     private readonly claimed = new Set<string>();

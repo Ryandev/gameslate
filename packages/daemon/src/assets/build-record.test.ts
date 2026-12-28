@@ -55,7 +55,7 @@ describe('recordRun and readMapsBuilt', () => {
         });
     });
 
-    it('reads none, some built and cancelled after a cancelled first run, which is not a failure (SETTINGS-140, SETTINGS-713)', () => {
+    it('reads none, some built and cancelled after a cancelled first run, which is not a failure (SETTINGS-140, SETTINGS-716)', () => {
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
         recordRun(dir, { outcome: 'cancelled', built: 3, replacedAll: true }, NEW, at(GOOD));
@@ -66,7 +66,7 @@ describe('recordRun and readMapsBuilt', () => {
         });
     });
 
-    it('SETTINGS-713: reads none, cancelled and with no maps left after a delete, so nothing is offered to delete', () => {
+    it('SETTINGS-716: reads none, cancelled and with no maps left after a delete, so nothing is offered to delete', () => {
         fs.mkdirSync(dir);
         recordEnded(dir, 'cancelled', NEW);
         expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none', cancelled: true });

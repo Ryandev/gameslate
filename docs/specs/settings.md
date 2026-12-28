@@ -2489,12 +2489,12 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   until the plugin's asset code changes. The maps are then "not built", and Build still builds them.
   A game whose plugin isn't installed keeps nothing: the folder goes whole. The page agrees: a
   game whose last run was cancelled reads "Maps aren't built", never "Maps are built as you play"
-  (SETTINGS-713). _(Not the per-game hold of the open #954: that hold means the game's files are
+  (SETTINGS-716). _(Not the per-game hold of the open #954: that hold means the game's files are
   switched off, so the page would say the maps are paused and offer no Build. The cancelled record
   stays this delete's own, and a game held by it still offers Delete and keeps its hold.)_
 - **SETTINGS-696** A game's page shows **Delete** in its Maps block, beside Build or Rebuild, when
   any of its maps are on the PC: built, or left by a build that was stopped (`someBuilt`,
-  SETTINGS-713), or the PC can't tell (`unknown`, whose maps may be there), also when the game's
+  SETTINGS-716), or the PC can't tell (`unknown`, whose maps may be there), also when the game's
   files are off and there is no Build. It is a red outline and a red word (`SettingsButton` `danger`),
   only for a device that may change settings, and not while that game's build runs (Stop is there).
 - **SETTINGS-697** Delete opens a popup, the only confirmation (SETTINGS-160 to 162): "Delete the maps
@@ -2516,12 +2516,12 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   closes it and the reason is gone when it is opened again. A delete that worked closes the popup and
   the page reads the PC again. While the PC is answering ("Deleting…"), Cancel, Escape and a tap
   outside do nothing, so the answer, a failure included, is never lost.
-- **SETTINGS-711** A build never starts in a game while its maps are being deleted. The PC marks the
+- **SETTINGS-714** A build never starts in a game while its maps are being deleted. The PC marks the
   game "deleting" in the same tick as it asks whether its build runs, before anything is read, and
   clears it when the delete ends, however it ends. While it is marked, the cog's Build and the build
   on launch (MAP-80) are refused ("the maps for that game are being deleted"), and a second delete of
   it is refused (409, "already being deleted"). Another game's build or delete is not held.
-- **SETTINGS-712** A delete that stops half way never leaves maps under a record that says they are
+- **SETTINGS-715** A delete that stops half way never leaves maps under a record that says they are
   built. The game's folder is renamed whole, in one step, to a name no game id can match
   (`.deleting-<id>`; a locked rename is retried briefly as `config/replace-file.ts` does). If the
   rename is refused nothing has changed, the answer is 500 "couldn't delete" and nothing is said gone.
@@ -2529,7 +2529,7 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   removed. A removal that stops leaves the maps gone from the game's page, the no kept, and a leftover
   that the game's next delete clears first; the screens are told, and Storage forgets its answer,
   whenever anything went. _(Storage's total counts a leftover while it is there; it is not named as a game.)_
-- **SETTINGS-713** The PC says whether a stopped build left maps (`someBuilt` on `none`: a manifest is
+- **SETTINGS-716** The PC says whether a stopped build left maps (`someBuilt` on `none`: a manifest is
   there while no run was whole) and whether the last run was cancelled (`cancelled`). A page offers
   Delete for the first (SETTINGS-696) and, for the second, says "Maps aren't built" in place of "Maps
   are built as you play" (SETTINGS-695), so the page and the popup agree.

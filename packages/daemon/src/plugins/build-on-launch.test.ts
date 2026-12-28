@@ -657,7 +657,7 @@ describe('deleting a game’s maps, through the real control (SETTINGS-693, 695,
         expect(typeof control.deleting.claim('h', control.currentJob())).toBe('function');
     });
 
-    it('SETTINGS-711: while a delete runs no build starts, from the player or on launch, and a second delete is refused', async () => {
+    it('SETTINGS-714: while a delete runs no build starts, from the player or on launch, and a second delete is refused', async () => {
         const { control } = rig();
         const release = control.deleting.claim('g', control.currentJob());
         expect(typeof release).toBe('function');
@@ -669,7 +669,7 @@ describe('deleting a game’s maps, through the real control (SETTINGS-693, 695,
         expect(control.startJob('g', '~/Games/g')).toBeNull();
     });
 
-    it('SETTINGS-711: the claim is made at once, before any read, and ends when the delete does, even a failed one', async () => {
+    it('SETTINGS-714: the claim is made at once, before any read, and ends when the delete does, even a failed one', async () => {
         const { control } = rig();
         const out = built();
         const deps = mapsDeleteDepsOf(control);
