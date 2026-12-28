@@ -1,9 +1,14 @@
 /* Make main on the PC's own Devices list (docs/specs/only-paired.md, PAIRING-79): the question,
  * then, when the main device was another paired device, an offer to Remove it, since a lost device
  * is the reason for moving the main one. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PairedDeviceView } from '@gameslate/sdk';
 import type { PairingApi } from '../hooks/usePairing.js';
+import { SettingsPopup } from './SettingsPopup.js';
+
+/* how long the offer's Remove stays disabled after it appears: a double-click on Make main must
+ * not go on to unpair the old main device */
+export const OFFER_ARMS_MS = 1000;
 
 /** When the PC last heard from a device, always as a date: an iPad's Safari and its Home Screen
  * icon have the same name, so "Connected now" doesn't tell them apart. */
@@ -17,43 +22,71 @@ export type MakeMainFlow =
 
 export const IDLE: MakeMainFlow = { kind: 'idle' };
 
+/* what goes and what stays when a device becomes the main device */
+function consequences(old: PairedDeviceView | undefined, pcIsMain: boolean) {
+    if (old !== undefined)
+        return {
+            goes: `${old.name} is no longer the main device.`,
+            stays: `${old.name} stays paired.`,
+        };
+    if (pcIsMain)
+        return {
+            goes: "The PC's own browser stops being the main device.",
+            stays: 'Every paired device stays paired.',
+        };
+    return {
+        goes: 'Nothing: GameSlate has no main device yet, so this one becomes it.',
+        stays: 'Every paired device stays paired.',
+    };
+}
+
+/* The question has its own state and is gone when closed, so a second Make main starts clean. A
+ * refusal is said here in the open box (SETTINGS-432), not in the page's error, which the next
+ * read clears. */
 function Question(props: {
     device: PairedDeviceView;
     old: PairedDeviceView | undefined;
     pcIsMain: boolean;
-    onYes: () => void;
-    onNo: () => void;
+    api: Pick<PairingApi, 'makeMain'>;
+    setFlow: (flow: MakeMainFlow) => void;
 }) {
-    const { device, old, pcIsMain } = props;
-    const then =
-        old !== undefined
-            ? `${old.name} stays paired but is no longer the main device.`
-            : pcIsMain
-              ? "The PC's own browser stops being the main device."
-              : 'GameSlate has no main device yet: this one becomes it.';
+    const { device, old, api, setFlow } = props;
+    const [busy, setBusy] = useState(false);
+    const [said, setSaid] = useState<string | null>(null);
+    const confirm = () => {
+        if (busy) return;
+        setBusy(true);
+        setSaid(null);
+        /* the answer is handled in the then: a refusal is said in this box, nothing is left to await */
+        void api.makeMain(device.id).then(answer => {
+            setBusy(false);
+            if (answer !== null) setSaid(answer);
+            else setFlow(old !== undefined ? { kind: 'offer', old } : IDLE);
+        });
+    };
     return (
-        <div
-            className="pairing-reset"
-            role="alertdialog"
-            aria-label="Make main device"
-            aria-describedby="make-main-question"
-            onKeyDown={e => {
-                if (e.key === 'Escape') props.onNo();
+        <SettingsPopup
+            title={`Make ${device.name} the main device?`}
+            {...consequences(old, props.pcIsMain)}
+            confirm="Make main"
+            kind="next"
+            busy={busy}
+            /* a move under way can't be called off: its answer is still to come */
+            onCancel={() => {
+                if (!busy) setFlow(IDLE);
             }}
-        >
-            <p className="qr-help" id="make-main-question">
-                Make {device.name} (last seen {seenWhen(device)}) the main device? {then}
-            </p>
-            <div className="qr-actions-row">
-                <button type="button" className="tool-btn" onClick={props.onYes}>
-                    Yes
-                </button>
-                {/* No is the default: it has the focus, so a stray Enter changes nothing */}
-                <button type="button" className="tool-btn" autoFocus onClick={props.onNo}>
-                    No
-                </button>
-            </div>
-        </div>
+            onConfirm={confirm}
+            extra={
+                <>
+                    <p className="qr-help">Last seen {seenWhen(device)}.</p>
+                    {said !== null && (
+                        <p className="qr-help" role="alert">
+                            {said}
+                        </p>
+                    )}
+                </>
+            }
+        />
     );
 }
 
@@ -63,27 +96,25 @@ function Offer(props: {
     onDone: () => void;
 }) {
     const { old } = props;
+    const [armed, setArmed] = useState(false);
+    useEffect(() => {
+        const timer = window.setTimeout(() => setArmed(true), OFFER_ARMS_MS);
+        return () => window.clearTimeout(timer);
+    }, []);
     return (
-        <div className="pairing-reset" role="alertdialog" aria-label="Remove the old main device">
-            <p className="qr-help">
-                {old.name} (last seen {seenWhen(old)}) is no longer the main device. Remove it too?
-            </p>
-            <div className="qr-actions-row">
-                <button
-                    type="button"
-                    className="tool-btn"
-                    onClick={() => {
-                        props.api.remove(old.id);
-                        props.onDone();
-                    }}
-                >
-                    Remove {old.name}
-                </button>
-                <button type="button" className="tool-btn" autoFocus onClick={props.onDone}>
-                    Keep it
-                </button>
-            </div>
-        </div>
+        <SettingsPopup
+            title="Remove the old main device?"
+            goes={`${old.name} (last seen ${seenWhen(old)}) is unpaired and must be paired again to come back.`}
+            stays="Every other paired device stays paired."
+            confirm="Remove"
+            kind="danger"
+            busy={!armed}
+            onCancel={props.onDone}
+            onConfirm={() => {
+                props.api.remove(old.id);
+                props.onDone();
+            }}
+        />
     );
 }
 
@@ -96,29 +127,20 @@ export function MakeMainDialog(props: {
     setFlow: (flow: MakeMainFlow) => void;
 }) {
     const { flow, devices, api, setFlow } = props;
-    const [busy, setBusy] = useState(false);
     if (flow.kind === 'idle') return null;
     if (flow.kind === 'offer')
-        return <Offer old={flow.old} api={api} onDone={() => setFlow(IDLE)} />;
+        return <Offer key="offer" old={flow.old} api={api} onDone={() => setFlow(IDLE)} />;
     const { id } = flow;
     const device = devices.find(d => d.id === id);
     if (device === undefined) return null;
-    const old = devices.find(d => d.main);
     return (
         <Question
+            key={`ask-${id}`}
             device={device}
-            old={old}
+            old={devices.find(d => d.main)}
             pcIsMain={props.pcIsMain}
-            onNo={() => setFlow(IDLE)}
-            onYes={() => {
-                if (busy) return;
-                setBusy(true);
-                /* makeMain says its own failure in the page's pairing error and resolves false */
-                void api.makeMain(id).then(made => {
-                    setBusy(false);
-                    setFlow(made && old !== undefined ? { kind: 'offer', old } : IDLE);
-                });
-            }}
+            api={api}
+            setFlow={setFlow}
         />
     );
 }

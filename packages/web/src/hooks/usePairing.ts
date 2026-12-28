@@ -32,8 +32,9 @@ export interface PairingApi {
     closeCode: () => void;
     cancel: (id: string) => void;
     remove: (id: string) => void;
-    /** the PC's own page makes a paired device the main device (PAIRING-79): whether the PC did */
-    makeMain: (id: string) => Promise<boolean>;
+    /** the PC's own page makes a paired device the main device (PAIRING-79): null once the PC
+     * did, else why not */
+    makeMain: (id: string) => Promise<string | null>;
     /** resolves null once the PC has reset, else why it didn't (also in `error`) */
     reset: () => Promise<string | null>;
     /** reads who this page is again, and claims if GameSlate has since lost its main device (a
@@ -162,19 +163,16 @@ function usePairingReads(
     }, [read, polling]);
 }
 
-/* the PC's own page moves the main device (PAIRING-79): whether the PC did; a refusal is said in
- * the page's pairing error */
+/* the PC's own page moves the main device (PAIRING-79): null once the PC did, else why not in its
+ * words; the box that asked says it, so the page's pairing error is left alone */
 const makeMainWith =
-    (show: (json: unknown) => unknown, fail: (e: unknown) => void) =>
-    (id: string): Promise<boolean> =>
+    (show: (json: unknown) => unknown) =>
+    (id: string): Promise<string | null> =>
         ask('/api/pairing/main', { id })
             .then(show)
             .then(
-                () => true,
-                (e: unknown) => {
-                    fail(e);
-                    return false;
-                },
+                () => null,
+                (e: unknown) => messageOf(e),
             );
 
 /** The order of a page's reads and its claim: see `usePairing`. */
@@ -289,7 +287,7 @@ export function usePairing(
         closeCode: () => setCode(null),
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
-        makeMain: makeMainWith(show, fail),
+        makeMain: makeMainWith(show),
         reset: () => resetPc(show, fail),
         recheck: () => {
             /* only the PC's own page gets the right to claim back (PAIRING-59, 62) */
