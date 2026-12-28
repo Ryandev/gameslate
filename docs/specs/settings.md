@@ -847,6 +847,22 @@ change what is read.
   Proton too) is asked at its own first start, and nothing of it is kept or shown before the
   answer (on Linux the launch wrapper may have opened the game's memory already; what it sends is
   dropped, SETTINGS-120). An Allow for another build never covers it.
+- **SETTINGS-665** The Allow that answers an update's question (SETTINGS-112) turns no earlier
+  **Never** into an Allow: a build the player answered Never for stays refused, and keeps its
+  Never, beside the new Allow that covers the rest. The question lists the build as it does any
+  other; the player takes a Never back only by forgetting it in Settings (SETTINGS-119).
+  SETTINGS-108's "asks nothing again until the player forgets it" holds across an update. The
+  update's own **Never** still replaces every earlier answer for the game. _(#910)_
+- **SETTINGS-666** A launch wrapper's state is read only while it comes from the program that
+  wrapper last told the daemon it opened (`bridge:reading`: its process and build), as for a
+  Windows run (WINGAME-10). With two copies of one game running at once, each under its own
+  wrapper, the Allow given for one build never lets the other's state through, whichever opened
+  last. A wrapper that never said what it opened (one from before `bridge:reading`) is asked
+  about as a program no one named, as before, and is not read at all while the game's question
+  already names a process (a second copy whose wrapper is older never rides on an allowed copy's
+  Allow). When a copy closes and takes the game's question with it, the other copy's next state
+  is asked about as the program its own wrapper opened. Two copies of one allowed build show only
+  the last one opened in the question and in Settings. _(#910)_
 - **SETTINGS-613** An update that adds a Linux build as well as a
   Windows program still pauses and asks, and the question lists everything, the Windows program
   too. The Windows program is not drawn as new, since this Allow doesn't cover it (SETTINGS-112): its
@@ -1043,6 +1059,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |
 | SETTINGS-368 | a refused path shows the fixed sentence, no File line, no OS text, and Allow still works; a gone process shows none; a code-less or `OsUnsupportedError` failure through the real desk (attach and refresh) is the same sentence; a refused read is journaled once per pid; an unknown warning kind reads as a generic sentence |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
+| SETTINGS-665 | an update's Allow keeps a Never beside it: the Never build stays refused and stored, the rest is allowed; the update's own Never still replaces all |
+| SETTINGS-666 | two wrappers, one game, an Allow for one build: the other's state is kept by nothing, in either order of opening; a wrapper that said nothing is asked about as before, and not read while an allowed copy's question is open; the other copy is still read when the copy opened last closes |
 | SETTINGS-610 | a Windows program (`*.exe` program build) an update adds is not counted as added; a Linux build or an image still is |
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
@@ -2382,6 +2400,14 @@ blocks are on the game's permissions page, the build is on the game's page under
   folder on.
 
 
+- **SETTINGS-660** Settings → Spoilers with no game playing shows the same three choices as with one, the level a game
+  starts at on this device marked, instead of one sentence and no choices (#928, the maintainer on an iPad, 2026-12-28:
+  "settings->spoilers doesnt render anything in the form for radio buttons").
+- **SETTINGS-661** With no game playing the page says what the choice applies to: "Where a game starts, until you
+  choose for it." Pressing a choice saves it as the level a game starts at on this device (the default of SPOILERS-02),
+  the same value the front page's Spoilers row shows.
+- **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
+  playing, and so do its reveals; only games not yet chosen for start at the new one.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
   and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
@@ -2402,3 +2428,11 @@ blocks are on the game's permissions page, the build is on the game's page under
   whether this file is in your game folders." It is never the plain "outside your game folders"
   sentence of SETTINGS-623, since nothing was found to be outside, and the hidden-folder test
   can't run (SETTINGS-104, SETTINGS-368: what can't be decided is never taken to be fine).
+
+- **SETTINGS-663** The list an update's question gives ("now wants to read:") names each build as
+  the first-time question does (SETTINGS-621): by its version when the plugin gives one, by its
+  name only when it gives none, so a Windows program isn't listed as "build soh.exe" (#920). The
+  daemon sends each listed build's version beside its name.
+- **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
+  and by its name only when it gives none; the program's own file name is already in the line
+  (#920).

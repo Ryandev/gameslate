@@ -4,6 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { deviceName } from './names.js';
 import { guard } from '@gameslate/sdk';
+import { makeShortDigits, showShortCode, typedDigits } from './short-code.js';
 
 /*
  * The devices the PC has paired (docs/specs/pairing.md, PAIRING-11..15, 18, 26). The PC's own
@@ -16,13 +17,16 @@ import { guard } from '@gameslate/sdk';
 /** The device cookie's name: browsers take a `__Host-` cookie only over https, with `Secure`,
  * `Path=/` and no `Domain`. */
 export const DEVICE_COOKIE = '__Host-gameslate-device';
-/** How long an Add a device code works (PAIRING-11). */
-export const CODE_LIFETIME_MS = 5 * 60_000;
+/** How long an Add a device code works, both halves (PAIRING-11, 75). */
+export const CODE_LIFETIME_MS = 15 * 60_000;
 /** Browsers keep a cookie at most 400 days; a device unseen that long is dropped (PAIRING-15). */
 export const DEVICE_LIFETIME_MS = 400 * 24 * 60 * 60_000;
 /** Wrong codes one address may spend in a window before it's slowed (PAIRING-26). */
 export const WRONG_CODES_ALLOWED = 5;
 export const WRONG_CODE_WINDOW_MS = 10 * 60_000;
+/** Wrong typed codes, from any addresses together, that end a pending code's typed half; its
+ * link keeps working (PAIRING-77). Apart from the per-address limit above. */
+export const TYPED_WRONG_CAP = 5;
 
 /* 128-bit codes, 256-bit device secrets, both from crypto.randomBytes (PAIRING-26) */
 const CODE_BYTES = 16;
@@ -98,6 +102,8 @@ export interface PairedDevice {
 export interface PendingCode {
     id: string;
     expiresInMs: number;
+    /** whether the typed half is used up by wrong tries; the link still works (PAIRING-77) */
+    typedUsedUp: boolean;
 }
 
 export type SpendOutcome =
@@ -118,6 +124,11 @@ export interface PairingStoreOptions {
 interface Pending {
     id: string;
     hash: Buffer;
+    /* the hash of the eight digits: stored hashed like the link's code, which protects nothing
+     * for eight digits (PAIRING-76) */
+    shortHash: Buffer;
+    /* wrong typed codes counted against this code while it waited (PAIRING-77) */
+    typedWrong: number;
     expiresAt: number;
 }
 
@@ -232,24 +243,32 @@ export class PairingStore {
         return listed(record, this.isMain(record.id));
     }
 
-    /** Add a device: a new one-time code, valid CODE_LIFETIME_MS (PAIRING-11). */
-    addCode(): { id: string; code: string; expiresInMs: number } {
+    /** Add a device: a new one-time code and its typed half "1234 5678", both valid
+     * CODE_LIFETIME_MS and spent together (PAIRING-11, 75). */
+    addCode(): { id: string; code: string; shortCode: string; expiresInMs: number } {
         this.prunePending();
         const code = base64url(this.random(CODE_BYTES));
+        const digits = makeShortDigits(this.random);
         const id = this.random(8).toString('hex');
         this.pending.push({
             id,
             hash: hashOf(code),
+            shortHash: hashOf(digits),
+            typedWrong: 0,
             expiresAt: this.opts.monotonic() + CODE_LIFETIME_MS,
         });
-        return { id, code, expiresInMs: CODE_LIFETIME_MS };
+        return { id, code, shortCode: showShortCode(digits), expiresInMs: CODE_LIFETIME_MS };
     }
 
     /** The codes not yet spent, cancelled or expired (PAIRING-13). */
     pendingCodes(): PendingCode[] {
         this.prunePending();
         const at = this.opts.monotonic();
-        return this.pending.map(p => ({ id: p.id, expiresInMs: p.expiresAt - at }));
+        return this.pending.map(p => ({
+            id: p.id,
+            expiresInMs: p.expiresAt - at,
+            typedUsedUp: p.typedWrong >= TYPED_WRONG_CAP,
+        }));
     }
 
     /** Cancel: the code pairs nothing after. Whether there was one by that id. */
@@ -263,13 +282,15 @@ export class PairingStore {
      * Spends a code from `address` (PAIRING-11, 26): a code it holds pairs a new device with a
      * new secret, once; anything else is refused, and an address that has spent
      * WRONG_CODES_ALLOWED wrong codes in WRONG_CODE_WINDOW_MS is slowed until the window ends,
-     * right code or not.
+     * right code or not. `code` is a link's code or a typed one, told apart by shape
+     * (PAIRING-75); a try slowed, or a wrong code of the link's shape, leaves the typed cap's
+     * count where it was (PAIRING-77).
      */
     spendCode(code: string, address: string, userAgent: string | undefined): SpendOutcome {
         this.prunePending();
         const slowed = this.slowedFor(address);
         if (slowed !== null) return { kind: 'slowed', retryInMs: slowed };
-        const found = CODE_PATTERN.test(code) ? this.matchPending(hashOf(code)) : undefined;
+        const found = this.findPending(code);
         if (found === undefined) {
             this.countWrong(address);
             return { kind: 'refused' };
@@ -382,10 +403,31 @@ export class PairingStore {
         });
     }
 
+    /* the pending code a spent code belongs to: a typed code (eight digits) is held against the
+     * cap, a link's code is not */
+    private findPending(code: string): Pending | undefined {
+        const digits = typedDigits(code);
+        if (digits === null)
+            return CODE_PATTERN.test(code) ? this.matchPending(hashOf(code), 'hash') : undefined;
+        const found = this.matchPending(hashOf(digits), 'shortHash');
+        if (found === undefined) {
+            this.countTypedWrong();
+            return undefined;
+        }
+        /* a right code whose typed half is used up is refused, but it is a match: it spends none
+         * of the other waiting codes' tries */
+        return found.typedWrong >= TYPED_WRONG_CAP ? undefined : found;
+    }
+
+    /* every wrong typed code counts against every pending code whose typed half is still live */
+    private countTypedWrong(): void {
+        for (const p of this.pending) if (p.typedWrong < TYPED_WRONG_CAP) p.typedWrong++;
+    }
+
     /* every pending code is compared, as deviceFor's records are */
-    private matchPending(hash: Buffer): Pending | undefined {
+    private matchPending(hash: Buffer, half: 'hash' | 'shortHash'): Pending | undefined {
         let found: Pending | undefined;
-        for (const p of this.pending) if (timingSafeEqual(p.hash, hash)) found = p;
+        for (const p of this.pending) if (timingSafeEqual(p[half], hash)) found = p;
         return found;
     }
 

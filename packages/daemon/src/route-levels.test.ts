@@ -140,7 +140,7 @@ const levelsOf = (routes: readonly Route[]): Record<string, Who> =>
 beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-route-levels-'));
     fs.mkdirSync(path.join(tmp, 'web'));
-    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<!doctype html><p>app</p>');
+    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<!doctype html><head></head><p>app</p>');
 });
 
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));

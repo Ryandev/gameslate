@@ -7,8 +7,9 @@ import { FACTORY_RESET_DONE } from './factory-reset-words.js';
 const CODE = {
     id: 'c1',
     link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
+    shortCode: '1234 5678',
     landingLink: 'http://chimeraos.local:4310/',
-    expiresInS: 300,
+    expiresInS: 900,
 };
 const RESET = { asker: 'pc', devices: [], pending: [], main: 'none' };
 
@@ -37,13 +38,14 @@ function io(answers: Record<string, { status: number; body: unknown }>, typed = 
 }
 
 describe('gameslate pairing', () => {
-    it("PAIRING-10: adds a device through this computer's loopback, and prints the landing link, then the code's link", async () => {
+    it("PAIRING-10, 75: adds a device through this computer's loopback, and prints the landing link, then the code's link and its short code", async () => {
         const t = io({ '/api/pairing/add': { status: 200, body: CODE } });
         expect(await runPairing([], 4310, t.deps)).toBe(0);
         expect(String(t.fetch.mock.calls[0]?.[0])).toBe('http://localhost:4310/api/pairing/add');
         expect(t.lines.join('\n')).toContain(`open ${CODE.landingLink} and follow the steps`);
         expect(t.lines.join('\n')).toContain(`Then open this link on it: ${CODE.link}`);
-        expect(t.lines[0]).toContain('for 5 minutes');
+        expect(t.lines[0]).toContain('for 15 minutes');
+        expect(t.lines.join('\n')).toContain('type this code: 1234 5678');
     });
 
     it("says GameSlate's own refusal, or that nothing answered", async () => {

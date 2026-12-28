@@ -44,7 +44,7 @@ const LAN = networkAddress();
 /* a stand-in for the name avahi publishes */
 const HTTPS_NAME = 'gamingpc.local';
 const { mdnsFqdn } = hostIdentity(os.hostname());
-const APP_PAGE = '<!doctype html><p>the app</p>';
+const APP_PAGE = '<!doctype html><head></head><p>the app</p>';
 
 let daemon: GameSlateDaemon;
 let tmp: string;
@@ -178,7 +178,7 @@ describe('https on the network', () => {
         for (const name of [HTTPS_NAME, mdnsFqdn]) {
             const res = await secure(name, { path: '/' }, `${HTTPS_NAME}:${port}`);
             expect(res.status, name).toBe(200);
-            expect(res.body.toString()).toBe(APP_PAGE);
+            expect(res.body.toString()).toContain('<p>the app</p>');
         }
         const ping = await secure(HTTPS_NAME, { path: '/api/ping' });
         expect(JSON.parse(ping.body.toString())).toMatchObject({ ok: true });
@@ -328,7 +328,9 @@ describe('plain http from the network', () => {
     });
 
     it('PAIRING-03: on loopback, http answers the whole app as before', async () => {
-        expect((await plain('127.0.0.1', { path: '/' })).body.toString()).toBe(APP_PAGE);
+        expect((await plain('127.0.0.1', { path: '/' })).body.toString()).toContain(
+            '<p>the app</p>',
+        );
         expect((await plain('127.0.0.1', { path: '/healthz' })).status).toBe(200);
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
         await new Promise<void>((resolve, reject) => {
@@ -541,6 +543,6 @@ describe('the one https name', () => {
     it('PAIRING-05: https by address stays where it is', async () => {
         const res = await secure(HTTPS_NAME, { path: '/' }, `${LAN}:${port}`);
         expect(res.status).toBe(200);
-        expect(res.body.toString()).toBe(APP_PAGE);
+        expect(res.body.toString()).toContain('<p>the app</p>');
     });
 });

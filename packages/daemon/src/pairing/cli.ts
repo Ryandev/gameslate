@@ -24,7 +24,7 @@ export interface PairingRunIo extends PairingCliIo {
 }
 
 export const PAIRING_USAGE = `Usage: gameslate pairing [reset [--yes] | list | main [<id> [--yes]]]
-  pairing           add a device: prints a link that pairs it, once, for 5 minutes
+  pairing           add a device: prints a link that pairs it, once, for 15 minutes
   pairing reset     Factory reset: remove every device, the main one too, and every pending code
                     (asks first unless --yes)
   pairing list      the paired devices: name, when last seen, the main device, and each id
@@ -94,6 +94,9 @@ async function addDevice(port: number, io: PairingCliIo): Promise<number> {
             `  1. On the new device, open ${code.landingLink} and follow the steps, installing GameSlate's certificate.`,
         );
         io.say(`  2. Then open this link on it: ${code.link}`);
+        io.say(
+            `  Or, on a page with no address bar (a Home Screen icon), type this code: ${code.shortCode}`,
+        );
         return 0;
     } catch (e) {
         /* Recovered: the failure is shown to the person running the command and the command

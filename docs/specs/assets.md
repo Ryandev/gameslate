@@ -6,24 +6,33 @@ parts failed in Ocarina's first build and 128 of 315 in Majora's, each with a ra
 folder; with no page open there were none (#918). The build wrote its manifest by renaming a
 temporary file over it, once, with no retry.
 
+Waiting for the file (ASSETS-60 to 68) did not fix it. On the same PC, rebuilding the game last
+played with two pages open failed 177 of 391 parts, because the page decides how long a send takes:
+two sends of a manifest took 46 and 47 s, against a wait of about 1.1 s. So a file is no longer
+open while it is sent (ASSETS-69), and the waits are for what is left: GameSlate's own short reads,
+and other programs' (a virus scanner, a backup).
+
 ## Criteria
 
 ### The replace (`packages/daemon/src/config/replace-file.ts`)
 
 - **ASSETS-60** Replacing a file that Windows says is in use for the moment (the replace is refused
   with "operation not permitted", "access denied" or "busy") is tried again after a short wait,
-  and goes through as soon as the file is free: a build that meets a page reading its manifest
+  and goes through as soon as the file is free: a build that meets a short read of its manifest
   carries on instead of failing that part. (#918)
-- **ASSETS-61** The wait is bounded: after a fixed number of tries, the replace stops and says so in plain words naming no folder or file, so what reaches a page or a
-  job's notes holds no path. (#918)
+- **ASSETS-61** The wait is bounded: after a fixed number of tries, the replace stops and says so
+  in plain words naming no folder or file, so what reaches a page or a job's notes holds no path.
+  They say what to do, and never to close another screen: a map's say to build the maps again, and
+  that what is built is kept. (#918)
 - **ASSETS-65** The waits stop the whole of GameSlate on the PC while they last (the callers cannot
   carry on meanwhile), so one replace waits at most a fifth of a second in all, and the wait really
-  lasts the interval it is given. Making the callers wait without stopping GameSlate is a follow-up
-  (#918). The asset store's own writes (a map's parts and its manifest) are the exception: they run
-  in a build's own worker, where the wait stops nothing, so they wait longer (ASSETS-68).
-- **ASSETS-68** The asset store's writes wait up to about 1.1 s in all (the lead measured 148 ms
-  for one replace on a real Windows PC with the server busy, which the short wait of a main-thread
-  caller would not have covered). The same words fail it after that. (#918)
+  lasts the interval it is given. That covers a read of the file, which takes milliseconds; it was
+  never enough for a send to a page, and need not be (ASSETS-69). The asset store's own writes (a
+  map's parts and its manifest) wait longer: they run in a build's own worker, where the wait stops
+  nothing (ASSETS-68). (#918)
+- **ASSETS-68** The asset store's writes wait up to about 1.1 s in all, room for a read on a PC as
+  busy as a build makes it (one replace was measured to need 148 ms). They fail after that, in the
+  map's words (ASSETS-61). A longer wait is no fix for a file held open: find what holds it. (#918)
 - **ASSETS-66** The wait is for Windows only. On any other system the same refusals mean a real
   one (no right to the folder, say): the replace fails at once, as it did, with its own error and
   not the words about Windows. (#918)
@@ -40,3 +49,11 @@ temporary file over it, once, with no retry.
   daemon replaces a file (a rename, a copy over, the promise forms) and, for each, names the store
   and says in a sentence why it is left (the player's yes and no stores,
   and the update files, are left as they are).
+
+### The send (`packages/daemon/src/http/static-files.ts`)
+
+- **ASSETS-69** A file sent to a page is read whole and closed before the first byte goes out, so it
+  is not open however slowly the page takes it, and a build can replace it meanwhile; the page still
+  gets the whole of the file it asked for. `Content-Length` is the number of bytes read, a file gone
+  by then is a 404, and any other failed read is logged on the PC and answered 500 with no file
+  named. (#918)

@@ -23,6 +23,12 @@ const text = (doc.body.textContent ?? '').replace(/\s+/g, ' ');
 const hrefs = [...doc.querySelectorAll('a')].map(a => a.getAttribute('href'));
 
 describe("the site's front page", () => {
+    it('BROWSER-08: says which browsers it is for, and that Firefox is untested', () => {
+        expect(text).toContain(
+            "Chrome, Edge or Safari, in a version from the last two years. Firefox may work, but we haven't tested it.",
+        );
+    });
+
     it('SITE-01: its first button is "Try the live demo", and opens the demo in its own folder', () => {
         const first = doc.querySelector('main a.btn');
         expect(first?.textContent).toBe('Try the live demo');

@@ -61,7 +61,10 @@ function collect(resolve: (a: Answer) => void) {
 
 async function startDaemon() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-only-paired-'));
-    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><p>the app</p>');
+    fs.writeFileSync(
+        path.join(dir, 'index.html'),
+        '<!doctype html><html><head></head><p>the app</p></html>',
+    );
     const daemon = new GameSlateDaemon({
         port: 0,
         webDistDir: dir,
@@ -318,6 +321,14 @@ describe('an unpaired device gets nothing, by every way in (PAIRING-69, 70)', ()
         expect(json(api)).toEqual({ error: 'Not Found' });
         const paired = await s.overHttps({ path: '/' }, cookie);
         expect(paired.headers['content-security-policy']).toContain(GUIDE_SITE);
+        expect(paired.body).toContain('<meta name="gameslate-policy" content="guides" />');
+    });
+
+    it('PAIRING-70: a document asked for without the cookie says it is strict, and the same device’s next request, with the cookie, is a paired one', async () => {
+        const page = await s.overHttps({ path: '/' });
+        expect(page.headers['content-security-policy']).not.toContain(GUIDE_SITE);
+        expect(page.body).toContain('<meta name="gameslate-policy" content="strict" />');
+        expect((await s.overHttps({ path: '/api/guides' }, cookie)).status).toBe(200);
     });
 });
 

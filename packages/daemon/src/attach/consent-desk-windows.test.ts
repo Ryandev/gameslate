@@ -137,30 +137,45 @@ describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () =>
         expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
         r.desk.fromWrapper({ gameId: 'g', program: 'x', pid: 31, buildId: 'lin' });
         expect(firstPrompt(r.desk).kind).toBe('first');
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', null)).toBe(false);
     });
 
     it('SETTINGS-612: a .exe started through the Linux launch wrapper asks at its own start even with the image allowed, and nothing is kept or shown before the answer', () => {
         /* the wrapper may have opened the game's memory already: what it sends is dropped until the answer */
         const r = allowedForImage();
-        const decision = r.desk.fromWrapper({
-            gameId: 'g',
-            program: 'soh.exe',
-            pid: 900,
-            buildId: 'pcbuild',
-        });
+        const opened = { program: 'soh.exe', pid: 900, buildId: 'pcbuild' };
+        const decision = r.desk.fromWrapper({ gameId: 'g', ...opened });
         expect(decision).toMatchObject({ kind: 'ask' });
         expect(firstPrompt(r.desk).kind).toBe('first');
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', opened)).toBe(false);
         r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', opened)).toBe(true);
+    });
+
+    it('SETTINGS-663: each build the update question lists carries the version its plugin gives, and none when it gives none', () => {
+        const r = allowedForImage();
+        r.plugins[0] = {
+            manifest: manifestOf({
+                id: 'a',
+                name: 'Plugin A',
+                version: '1.1.0',
+                builds: [
+                    { ...PC_BUILD, version: '9.3.3' },
+                    EMU_BUILD,
+                    { id: 'elf', name: 'soh.elf' },
+                ],
+            }),
+        };
+        r.desk.attached(IMAGE);
+        const [update] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(update?.builds.map(b => b.version)).toEqual(['9.3.3', undefined, undefined]);
     });
 
     it('SETTINGS-613: an update that adds a Linux build as well still pauses, and the question lists everything', () => {
         const r = allowedForImage();
         r.plugins[0] = { manifest: withLinux() };
         expect(r.desk.attached(IMAGE)).toMatchObject({ kind: 'paused' });
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', null)).toBe(false);
         const [update] = r.desk.stateFor({ canChange: true }).prompts;
         expect(update?.kind).toBe('update');
         expect(update?.builds.map(b => b.id)).toEqual(['pcbuild', 'n64rom', 'elf']);
@@ -188,6 +203,29 @@ describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () =>
         covered.desk.attached(IMAGE);
         const [again] = covered.desk.stateFor({ canChange: true }).prompts;
         expect(again?.builds.filter(b => b.asksAtStart)).toEqual([]);
+    });
+
+    it('SETTINGS-613, 665: in the update question a .exe the player answered Never for is not said to ask when it is started', () => {
+        const r = rig();
+        r.consents.record(
+            { pluginId: 'a', gameId: 'g', builds: ['n64rom'], listed: ['n64rom'], answer: 'allow' },
+            false,
+        );
+        r.consents.record(
+            {
+                pluginId: 'a',
+                gameId: 'g',
+                builds: ['pcbuild'],
+                listed: ['pcbuild'],
+                answer: 'never',
+            },
+            false,
+        );
+        r.plugins[0] = { manifest: withLinux() };
+        expect(r.desk.attached(IMAGE)).toMatchObject({ kind: 'paused' });
+        const [update] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(update?.builds.map(b => b.id)).toContain('pcbuild');
+        expect(update?.builds.filter(b => b.asksAtStart)).toEqual([]);
     });
 
     it('SETTINGS-614: a player who answered Never stays refused, with no question for an update that adds the .exe', () => {
@@ -296,7 +334,7 @@ describe('WINGAME-10, WINGAME-11: the question for a program that was found runn
         const r = rig();
         r.desk.fromProgram(program());
         r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', null)).toBe(false);
     });
 
     it('WINGAME-10: an Allow for a PC game gives mayRead(gameId) no yes, even after the run is gone', () => {
@@ -304,7 +342,7 @@ describe('WINGAME-10, WINGAME-11: the question for a program that was found runn
         r.desk.fromProgram(program());
         r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
         r.desk.gameStopped('g');
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', null)).toBe(false);
     });
 });
 

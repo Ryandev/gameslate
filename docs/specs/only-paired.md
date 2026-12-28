@@ -97,7 +97,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 ## What the unpaired device is shown
 
-- _PAIRING-72 (not built: #929's build PR) An unpaired device that finds GameSlate has a main
+- **PAIRING-72** An unpaired device that finds GameSlate has a main
   device gets one page, whatever address it opened, and it is **the page a Home Screen icon opens**.
   Its first line, on an iPad or phone, is the code field: "This device isn't paired. Type the code
   from the PC:" with the field for the eight digits (PAIRING-75), and under it, in smaller steps,
@@ -107,25 +107,41 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   secure address to type a code." It shows no game, no plugin, no setting, no device name and no
   navigation to any of them: the app's bar, tabs and Settings are not drawn. It adds: "On the PC
   itself, open http://localhost:<port>/" (the PC's own browser is the PC only at that address,
-  PAIRING-73), and "To turn sharing off, use GameSlate on the PC or a paired device (Settings →
-  Share with another device)." (PAIRING-82), and on https whose certificate steps aren't done, the
-  link to them (PAIRING-04). It asks the PC nothing but PAIRING-70's list and opens no
+  PAIRING-73; the PC serves http and https on one port, so the port is the one the page was opened
+  on, and a page whose address shows none says its scheme's own, 443 for https and 80 for http), and "To turn sharing off, use GameSlate on the PC or a paired
+  device (Settings → Share with another device)." (PAIRING-82). It has no link to the certificate
+  steps (PAIRING-04): a page that loaded over https has already got past the certificate, and one
+  that could not never loads. It asks the PC nothing but PAIRING-70's list and opens no
   WebSocket. **It learns that something changed:** it asks `GET /api/pairing` whenever its socket
   closes or cannot open, and on a slow timer (every 3 seconds, as PAIRING-40's page does) while it
   is unpaired, so a device the PC then pairs leaves it without a reload; and on an `unpaired`
-  answer it **drops the state it holds** (a page that was paired and is removed must not keep the
-  player's last state on it, saying the PC is offline). **It never claims by itself.** PAIRING-59
-  says only the app's own opening claims; with the timer above, a guest's phone left on this page
-  would become the main device seconds after a factory reset. When the answer says GameSlate has no
-  main device, the page says "GameSlate was reset. Reload this page to make this device the main
-  device." and sends no claim; a reload is the opening that claims. The page is the app's own,
+  answer it **drops the state it holds**: the player's data on the device (custom pins and notes,
+  completed pins, events, chat, the last game) and the page's kept packs and meshes, so a removed
+  device with the PC off doesn't say "Last played" again; the device's own preferences and its own
+  AI key stay, and it is never done by reloading, for with no main device a reload claims. While
+  the PC hasn't answered the page says "Connecting to your PC…", and every request it makes here
+  is given up on after a few seconds and taken for no answer (the app is let in, to say the PC is
+  off). A link's code is spent here only when the device is unpaired with a main device existing:
+  on the PC itself, with no main device, or with the PC unreachable, the code stays for the app,
+  which says its refusal (PAIRING-42). A `#carry=` in the address is taken off, unstored. The
+  page's failure reports start only once the app is let in. **It never claims by itself.**
+  PAIRING-59 says only the app's own opening claims, and only when this page's own opening read saw
+  GameSlate with no main device: after a failed opening read, "no main device" sends the app to
+  this page, and while the app's own claim is on its way, a read that began before it settled
+  is ignored. With the timer above, a guest's phone left on this page would otherwise become the
+  main device seconds after a factory reset. When the answer says GameSlate has no main device, the
+  page says only "GameSlate was reset. Reload this page to make this device the main device." with
+  a Reload button, and sends no claim; a reload is the opening that claims. The page is the app's own,
   drawn from `PairingViewSchema`'s `unpaired` answer, so an icon that holds an older copy still
   ends on it. Proved by: a web test that renders the app with the unpaired answer and finds the
   sentence, the field first, and no bar, no Settings and no request but `/api/pairing`; a test on
   plain http that finds the field hidden with its reason; a test of Remove under an open paired
   page (the socket closes, the page asks `/api/pairing`, finds `unpaired`, and shows the page with
   none of the old state); and a test of a factory reset under an open unpaired page that sends no
-  claim and says it was reset; and PAIRING-71's refusals for all the rest._
+  claim and says it was reset; and PAIRING-71's refusals for all the rest. (The door is
+  `panels/PairingGate.tsx` over `hooks/usePairingGate.ts`, tested in `panels/UnpairedPage.test.tsx`
+  and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
+  it has no socket.)
 - **PAIRING-73** The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no main device. It is
@@ -159,33 +175,35 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   record shows the socket destroyed before the response is written, the next `/ws` upgrade is
   refused, and `GET /api/plugins` with the old cookie is refused; and PAIRING-72's test of Remove
   under an open page.
-- _PAIRING-75 (not built: #929's build PR) A Home Screen icon can be paired from inside itself, by
+- **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
-  main device's page, `gameslate pairing`: PAIRING-11, 60) shows, beside the QR code and link, a
+  main device's page, `gameslate pairing`: PAIRING-11, 60) makes, beside the QR code and link, a
   short code of **eight digits** (decided by the lead, 2026-12-28; shown as "1234 5678"), and **a
   code, both halves, lasts 15 minutes** and works once (`CODE_LIFETIME_MS` goes from 5 minutes to
   15: pairing an iPad ran out of time twice on 2026-12-28; the cap of PAIRING-77 on typed codes is
   what makes the longer time safe). The short code is a second secret held for the same pending
   code, spent through the same `POST /api/pairing/pair` as `{ code }` (the route tells a typed
   code from a link's by its shape, as `CODE_PATTERN` does for the link's), so one spend pairs the
-  device and ends both. The field is the first line of PAIRING-72's page, takes the digits with or
-  without a space after the fourth, and says the PC's own words on a refusal (`CODE_REFUSED`) or a
-  slow-down (PAIRING-77). It pairs the page it is typed into: the cookie is set in that page's own
-  browser or icon, which is the point. Proved by: a daemon test that adds a device, spends its short
-  code from an address with no cookie and finds the device paired and the link's code dead (and the
-  other way round), and that a code made 14 minutes ago works and one made 16 does not (on an
-  injected clock); and a web test that types the digits into the unpaired page and finds the
-  paired page after the answer._
-- _PAIRING-76 (not built: #929's build PR) The short code is shown only where the link's code is
+  device and ends both, and it takes the digits with or without a space after the fourth. It pairs
+  the page it is typed into: the cookie is set in that page's own browser or icon, which is the
+  point. Proved by: daemon tests that add a device, spend its short code from an address with no
+  cookie and find the device paired and the link's code dead (and the other way round), and that
+  a code made 14 minutes ago works and one made 16 does not (on an injected clock).
+  - _(not built: slice C, #929) The web half of PAIRING-75, built with PAIRING-72's page: Add a
+    device draws the short code beside the QR code and link, the unpaired page has the field for the
+    eight digits as its first line (it says the PC's own words on a refusal, `CODE_REFUSED`, or a
+    slow-down, PAIRING-77), and a web test types the digits into that page and finds the paired page
+    after the answer. Until then a typed code can be made and spent, but no page shows or takes it._
+- **PAIRING-76** The short code is shown only where the link's code is
   already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
   the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
   stores it hashed, as it stores the link's code, but that protects nothing for eight digits (ten
   to the eighth hashes can be tried in seconds by whoever reads the file): it is not offered as
   protection. What protects an eight-digit code is PAIRING-77's cap and the code's short life.
   Proved by: PAIRING-22's existing test of what logs and answers hold, run with a short code
-  made._
-- _PAIRING-77 (not built: #929's build PR) Guessing a short code is limited as the link's codes
+  made.
+- **PAIRING-77** Guessing a short code is limited as the link's codes
   are, and more tightly. The numbers are the code's (`packages/daemon/src/pairing/store.ts`,
   PAIRING-26): **`WRONG_CODES_ALLOWED` = 5** wrong codes from one address (the socket's remote
   address) in **`WRONG_CODE_WINDOW_MS` = 10 minutes** slow that address until the window ends,
@@ -195,17 +213,24 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   is kept apart from the cap below. A typed and a linked code count in the same address tally.
   Eight digits are far fewer than a link's 128 bits and the tally is by address, so the pending
   code also has a **cap**: after **5 wrong typed codes in total from any addresses** while it
-  waits, the **typed half** ends (the QR code and link keep working, and the page that made the
-  code is told "The typed code was used up: scan the code instead" and offers a new one). The cap
+  waits, the **typed half** ends (the QR code and link keep working, and the PC's answer for that
+  code says its typed half is used up, `typedUsedUp`). The cap
   never ends the link, so five wrong tries by anyone on the Wi-Fi can't stop the owner pairing;
   and a try that is refused with 429, and a wrong code of the link's shape (not eight digits),
-  **do not count** towards the cap. Proved by: `store.test.ts`, with the two apart: (a) the cap on
+  **do not count** towards the cap; nor does a right code whose typed half is used up (it is
+  refused, but it is a match, and spends none of the other waiting codes' tries). A wrong typed
+  code counts against every pending code. The numbers (5, 5 and 10 minutes) are each asserted by a
+  test. Proved by: `store-typed-code.test.ts`, with the two apart: (a) the cap on
   its own, with the address limit made large: five wrong typed codes from five addresses end the
   typed half and the link still pairs; a sixth, right typed code is refused; (b) the address limit
   on its own, with the cap made large: the sixth wrong code from one address is slowed (429), the
   window ends it, **and a new code made after the five is still refused to that address**, so the
   test fails if the limit is removed; (c) a 429-refused try and a link-shaped wrong code leave the
-  cap's count where it was._
+  cap's count where it was.
+  - _(not built: slice C, #929) The web half of PAIRING-77: the page that made the code is told
+    "The typed code was used up: scan the code instead" when `typedUsedUp` is true, and offers a new
+    one. Slice C builds it, with the code on the Add a device page and the field on the unpaired
+    page (PAIRING-75)._
 - _PAIRING-78 (not built: #929's build PR) After an update, a device that only ever viewed lands on
   PAIRING-72's page, and the release notes say so. Such a device holds no record (a viewer was
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is
@@ -374,7 +399,9 @@ later one rebases on the earlier.
   code), `packages/sdk/src/pairing.ts` (`PairingCodeSchema`: the short code), `store.test.ts`,
   `pairing.test.ts`. Depends on nothing; C reads its answer's shape. **Conflicts:**
   `pairing/pairing.ts` with A and D; `sdk/src/pairing.ts` with C and E.
-- **C, the unpaired page in the web app** (PAIRING-72). Files: `packages/web/src/App.tsx` and the
+- **C, the unpaired page in the web app** (PAIRING-72, and the web halves of PAIRING-75 and 77:
+  the short code on the Add a device page, the typed field on the unpaired page, and the line "The
+  typed code was used up"). Files: `packages/web/src/App.tsx` and the
   shell that draws it, a new panel for the page, `hooks/usePairing.ts` (poll `GET /api/pairing` on
   socket close and a slow timer, no claim, drop held state), `connection/pairing-link.ts` (the code
   field spends through `spendPairingCode`, https only), `panels/SettingsPage.test.tsx`,

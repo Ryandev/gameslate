@@ -8,6 +8,7 @@ import { mayChangeOf, RESET_NO_ANSWER, usePairing } from './usePairing.js';
 const CODE = {
     id: 'c1',
     link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
+    shortCode: '1234 5678',
     landingLink: 'http://chimeraos.local:4310/',
     expiresInS: 300,
 };
@@ -255,14 +256,17 @@ describe('usePairing', () => {
         conn = 'offline';
         h.rerender();
         await settle();
+        /* PAIRING-72: it asks as soon as the connection closes, not only when it comes back */
+        expect(calls).toEqual(['GET /api/pairing', 'GET /api/pairing']);
+        expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         conn = 'connecting';
         h.rerender();
         await settle();
-        expect(calls).toEqual(['GET /api/pairing']);
+        expect(calls).toHaveLength(2);
         conn = 'live';
         h.rerender();
         await settle();
-        expect(calls).toEqual(['GET /api/pairing', 'GET /api/pairing']);
+        expect(calls).toHaveLength(3);
         expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         expect(mayChangeOf(h.result.current.view)).toBe(false);
         h.unmount();

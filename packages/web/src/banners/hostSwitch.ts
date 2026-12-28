@@ -88,6 +88,17 @@ export async function findReachableName(
     return null;
 }
 
+/** Takes a `#carry=…` off the address bar without storing it (PAIRING-72): the unpaired page
+ * doesn't import settings, and a carry (an AI key among them) mustn't sit in the address until
+ * pairing. */
+export function dropCarry(
+    loc: Pick<Location, 'hash' | 'pathname' | 'search'>,
+    hist: Pick<History, 'replaceState'>,
+): void {
+    if (new URLSearchParams(loc.hash.replace(/^#/, '')).has(CARRY_PARAM))
+        hist.replaceState(null, '', loc.pathname + loc.search);
+}
+
 /** `#carry=…` holding the settings this device has saved. */
 export function carryHash(storage: Pick<Storage, 'getItem'>): string {
     const saved: Record<string, string> = {};

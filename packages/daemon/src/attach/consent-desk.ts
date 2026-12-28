@@ -7,7 +7,7 @@ import {
     type ConsentPrompt,
     type ConsentState,
 } from './consent-messages.js';
-import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
+import { coveredByUpdate, decide, isOpenedProgram, type Decision } from './consent-decision.js';
 import { factsOf, neverLine, noScreenLine, type Facts } from './consent-facts.js';
 import {
     entryOf,
@@ -76,6 +76,13 @@ const namedOf = (slots: ReturnType<typeof slotsOf>) => ({
 });
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** What a wrapper last said it opened (`bridge:reading`). */
+export interface OpenedBy {
+    program: string;
+    pid: number;
+    buildId: string | null;
+}
 
 export class ConsentDesk {
     private readonly sessions = new Map<string, Session>();
@@ -200,19 +207,28 @@ export class ConsentDesk {
         this.broadcast();
     }
 
-    /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). A state with no attach
-     * before it is asked about as a program no one named. A PC game's session is never a yes
-     * here: a game id is shared with an emulator's image (WINGAME-10). */
-    mayRead(gameId: string): boolean {
+    /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). `opened` is what the
+     * sending wrapper last opened, or null when it never said (SETTINGS-666): a state is read only
+     * while the question is about that program, and a wrapper that said nothing is not read while
+     * the session names a process. With no session, a state is asked about as the program the
+     * wrapper opened, or as one no one named. A PC game's session is never a yes here (WINGAME-10). */
+    mayRead(gameId: string, opened: OpenedBy | null): boolean {
         this.frame = null;
         let session = this.sessions.get(gameId);
         if (session?.attach.run !== undefined) return false;
+        if (
+            session &&
+            !(opened ? isOpenedProgram(session.attach, opened) : session.attach.pid === null)
+        )
+            return false;
         if (!session) {
+            /* the session of a copy that closed went with the game's: made again from what this
+             * wrapper opened, not from a program no one named */
             this.attached({
                 gameId,
-                program: null,
-                pid: null,
-                buildId: null,
+                program: opened?.program ?? null,
+                pid: opened?.pid ?? null,
+                buildId: opened?.buildId ?? null,
                 started: 'through-gameslate',
             });
             session = this.sessions.get(gameId);

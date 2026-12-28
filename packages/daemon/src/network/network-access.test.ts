@@ -577,7 +577,18 @@ describe('turning it off', () => {
         /* plain http from the network reaches no switch: the landing page answers, nothing changes */
         expect((await turn(LAN, port, false)).status).toBe(404);
         expect(await answers(LAN, port)).toBe(true);
-        const res = await turn('127.0.0.1', port, false);
+        /* the switch turned off from the paired phone itself, over https with its cookie */
+        const res = await request(LAN, port, {
+            method: 'POST',
+            path: '/api/network',
+            body: JSON.stringify({ lan: false }),
+            headers: {
+                'content-type': 'application/json',
+                cookie,
+                host: `${HTTPS_NAME}:${port}`,
+            },
+            secure: true,
+        });
         expect(res.status).toBe(200);
         expect(JSON.parse(res.body)).toMatchObject({ lan: false, link: null });
         await closed(phone);

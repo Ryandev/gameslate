@@ -153,6 +153,7 @@ export function updatePrompt(
 ): ConsentPrompt {
     const slots = found ? slotsOf(found) : null;
     const covered = new Set(entries.filter(e => e.answer === 'allow').flatMap(e => e.builds));
+    const refused = new Set(entries.filter(e => e.answer === 'never').flatMap(e => e.builds));
     return {
         promptId: `update:${pause.pauseId}`,
         kind: 'update',
@@ -166,9 +167,11 @@ export function updatePrompt(
         builds: (found?.game.builds ?? []).map(b => ({
             id: b.id,
             name: shownText(b.name),
+            ...(b.version === undefined ? {} : { version: shownText(b.version) }),
             isNew: pause.added.includes(b.id),
-            /* this Allow doesn't cover a Windows program no answer held: it asks when started */
-            asksAtStart: isWindowsProgram(b) && !covered.has(b.id),
+            /* this Allow doesn't cover a Windows program no answer held: it asks when started; one
+             * answered Never stays refused and never asks (SETTINGS-665) */
+            asksAtStart: isWindowsProgram(b) && !covered.has(b.id) && !refused.has(b.id),
         })),
         canAnswer: screen.canChange,
     };

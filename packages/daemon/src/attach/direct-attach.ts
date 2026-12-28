@@ -14,6 +14,7 @@ import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js'
 import { isGameSlateProcess, logRefused, neverReadNotice } from './never-read.js';
 import { gameOnCommandLine, matchPluginForPid } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
+import { waitsToRestart } from './restart-wait.js';
 import type { GameSlateDaemon } from '../server.js';
 
 export { isGameSlateProcess };
@@ -367,7 +368,7 @@ export class DirectAttach {
         /* its path is refused (SETTINGS-531): never opened */
         if (matched.kind !== 'matched') return false;
         const { plugin, peExePath, console: emulated } = matched.match;
-        if (plugin?.gameId !== gameId) return false;
+        if (plugin?.gameId !== gameId || waitsToRestart(plugin)) return false;
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;
         const reader = processesOf(currentOs()).openMemory(pid, peExePath);

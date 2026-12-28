@@ -1,6 +1,7 @@
+import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
-import { SVG_TRUSTED_TYPES_POLICY } from '@gameslate/sdk';
+import { SVG_TRUSTED_TYPES_POLICY, guard } from '@gameslate/sdk';
 import type { Route } from './routes.js';
 import { isGuideOrigin } from '../guides/guide-url.js';
 import {
@@ -195,17 +196,46 @@ export function serveWebApp(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     webDistDir: string,
-    page: { pathname: string; csp?: string },
+    page: { pathname: string; csp?: string; policy?: PagePolicy },
 ): void {
-    const { pathname, csp = STRICT_CSP } = page;
+    const { pathname, csp = STRICT_CSP, policy = 'strict' } = page;
     const isIndex = pathname === '/' || pathname === '/index.html';
     const file = safeStaticFile(webDistDir, isIndex ? 'index.html' : pathname);
     const isHtml = file !== null && path.extname(file).toLowerCase() === '.html';
     if (isHtml) {
-        serveFile(req, res, file, { 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp });
+        const headers = { 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp };
+        if (isIndex) sendPage(req, res, file, { headers, policy });
+        else serveFile(req, res, file, headers);
     } else if (file?.startsWith(path.resolve(webDistDir, 'assets') + path.sep)) {
         serveFile(req, res, file, { 'Cache-Control': 'public, max-age=31536000, immutable' });
     } else {
         serveRevalidated(req, res, file, {});
     }
+}
+
+/** Which policy a served page got: `strict` (no guide site may be framed: the asker was neither a
+ * paired device nor the PC) or `guides` (the saved guides' sites may be). */
+export type PagePolicy = 'strict' | 'guides';
+
+/* The page says which policy it got, in a meta tag the core writes (PAIRING-70): a document asked
+ * for without the cookie (a cross-site landing from http to https leaves the SameSite=Strict
+ * cookie off it) is strict, though the page's own requests then carry the cookie. The page reads
+ * the tag and loads itself again once when it finds it is paired on a strict one. */
+function sendPage(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    file: string,
+    page: { headers: Record<string, string>; policy: PagePolicy },
+): void {
+    const html = fs.readFileSync(file, 'utf8');
+    const at = html.indexOf('<head>');
+    guard(at >= 0, `${file} has no <head> to carry the policy marker`);
+    const tag = `<meta name="gameslate-policy" content="${page.policy}" />`;
+    const body = Buffer.from(html.slice(0, at + 6) + tag + html.slice(at + 6), 'utf8');
+    res.writeHead(200, {
+        'Content-Type': mimeTypeFor(file),
+        ...page.headers,
+        'Content-Length': String(body.length),
+    });
+    res.end(req.method === 'HEAD' ? undefined : body);
 }

@@ -157,12 +157,12 @@ function fromPc(ask: Ask, host = `localhost:${port}`): Promise<Answer> {
 }
 
 /** A device on the network over https by the one name; `cookie` is its device cookie. */
-function fromDevice(ask: Ask, cookie?: string): Promise<Answer> {
+function fromDevice(ask: Ask, cookie?: string, from = LAN): Promise<Answer> {
     return new Promise((resolve, reject) => {
         https
             .request(
                 {
-                    host: LAN,
+                    host: from,
                     servername: HTTPS_NAME,
                     port,
                     ca: authorityPem,
@@ -187,13 +187,19 @@ function fromDevice(ask: Ask, cookie?: string): Promise<Answer> {
 const json = (a: Answer): unknown => JSON.parse(a.body);
 
 /** A new code from the PC: its id and the code in its link's fragment. */
-async function newCode(): Promise<{ id: string; code: string; link: string }> {
+async function newCode(): Promise<{
+    id: string;
+    code: string;
+    link: string;
+    shortCode: string;
+    body: string;
+}> {
     const made = await fromPc({ path: '/api/pairing/add', body: {} });
     expect(made.status).toBe(200);
-    const { id, link } = json(made) as { id: string; link: string };
+    const { id, link, shortCode } = json(made) as { id: string; link: string; shortCode: string };
     const code = /#pair=(.+)$/.exec(link)?.[1];
     if (code === undefined) throw new Error(`no code in ${link}`);
-    return { id, code, link };
+    return { id, code, link, shortCode, body: made.body };
 }
 
 /** Pairs a device: the cookie its browser would send back. */
@@ -262,6 +268,35 @@ describe('Add a device', () => {
         expect(json(again)).toEqual({ error: CODE_REFUSED });
     });
 
+    it('PAIRING-75: the typed code pairs a device through the route, once, and ends the link’s code; and the link ends the typed one', async () => {
+        const first = await newCode();
+        expect(first.shortCode).toMatch(/^\d{4} \d{4}$/);
+        const typed = await fromDevice({
+            path: '/api/pairing/pair',
+            body: { code: first.shortCode },
+        });
+        expect(typed.status).toBe(200);
+        expect(typed.headers['set-cookie']?.[0]).toMatch(/^__Host-gameslate-device=/);
+        expect(json(typed)).toMatchObject({ asker: 'paired' });
+        /* one wrong try only: every test here comes from one address, and five slow it */
+        const dead = await fromDevice({ path: '/api/pairing/pair', body: { code: first.code } });
+        expect(dead.status).toBe(403);
+        expect(json(dead)).toEqual({ error: CODE_REFUSED });
+        /* the other way round (the typed half dies with the link) is held in the store's test */
+        const second = await newCode();
+        const linked = await fromDevice({ path: '/api/pairing/pair', body: { code: second.code } });
+        expect(linked.status).toBe(200);
+    });
+
+    it('PAIRING-75: a typed code is never taken over plain http, not even from the PC, and the refused try does not spend it', async () => {
+        const { shortCode } = await newCode();
+        const res = await fromPc({ path: '/api/pairing/pair', body: { code: shortCode } });
+        expect(res.status).toBe(403);
+        expect(res.headers['set-cookie']).toBeUndefined();
+        const still = await fromDevice({ path: '/api/pairing/pair', body: { code: shortCode } });
+        expect(still.status).toBe(200);
+    });
+
     it('PAIRING-26: the cookie is __Host-, Secure, HttpOnly, SameSite=Strict, Path=/, no Domain', async () => {
         const { setCookie } = await pairDevice();
         const [pair, ...attributes] = setCookie.split(/;\s*/);
@@ -305,7 +340,7 @@ describe('Add a device', () => {
         /* exact on the store's own clock (pairing-store.test.ts); here, real time passes */
         const left = (view as { pending: { expiresInS: number }[] }).pending[0]?.expiresInS ?? 0;
         expect(left).toBeGreaterThan(0);
-        expect(left).toBeLessThanOrEqual(300);
+        expect(left).toBeLessThanOrEqual(900);
     });
 });
 
@@ -566,16 +601,47 @@ describe("the Steam shortcut's Reset page (PAIRING-19)", () => {
     });
 });
 
-describe('secrets (PAIRING-22)', () => {
+describe('secrets (PAIRING-22, 76)', () => {
     it('the code and the device secret are in no log and in no answer but the one that sets the cookie', async () => {
-        const { code } = await newCode();
+        const { code, shortCode } = await newCode();
+        /* PAIRING-76: the code is waiting, with its typed half, and no listing holds it */
+        const waiting = await fromPc({ path: '/api/pairing' });
+        expect(waiting.body).toContain('"pending":[{');
+        /* a wrong typed code, then a right one of a second code, both spent here (PAIRING-76) */
+        const wrongDigits = shortCode.startsWith('0000') ? '99999999' : '00000000';
+        /* from the loopback address over TLS: the LAN address's tally is full from the tests above */
+        const wrongTyped = await fromDevice(
+            { path: '/api/pairing/pair', body: { code: wrongDigits } },
+            undefined,
+            '127.0.0.1',
+        );
+        expect(wrongTyped.status).toBe(403);
+        const second = await newCode();
+        const typedPaired = await fromDevice({
+            path: '/api/pairing/pair',
+            body: { code: second.shortCode },
+        });
+        expect(typedPaired.status).toBe(200);
         const paired = await fromDevice({ path: '/api/pairing/pair', body: { code } });
         const secret = paired.headers['set-cookie']?.[0]?.split(';')[0]?.split('=')[1] ?? '';
         expect(secret).toHaveLength(43);
         const seen = [
+            waiting,
+            wrongTyped,
+            typedPaired,
             await fromPc({ path: '/api/pairing' }),
             await fromDevice({ path: '/api/pairing' }, `__Host-gameslate-device=${secret}`),
         ].map(a => a.body);
+        for (const text of [...logged, ...seen, paired.body]) {
+            expect(text).not.toContain(shortCode);
+            expect(text).not.toContain(shortCode.replace(' ', ''));
+            expect(text).not.toContain(second.shortCode);
+            expect(text).not.toContain(second.shortCode.replace(' ', ''));
+            expect(text).not.toContain(wrongDigits);
+        }
+        const file = fs.readFileSync(path.join(tmp, 'pairing.json'), 'utf8');
+        expect(file).not.toContain(shortCode);
+        expect(file).not.toContain(shortCode.replace(' ', ''));
         /* the spies see `debug`'s lines: one is written while it runs (the daemon's own) */
         expect(stderrLines.some(line => line.includes('gameslate:'))).toBe(true);
         for (const text of [...logged, ...seen, paired.body]) {

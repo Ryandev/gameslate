@@ -48,6 +48,8 @@ const PromptSchema = z.object({
     builds: z.array(
         Named.extend({
             isNew: z.boolean(),
+            /** the game's version this build is, when the plugin gives one (SETTINGS-663) */
+            version: z.string().optional(),
             /** a Windows program this question doesn't cover: it asks when it is started (SETTINGS-613) */
             asksAtStart: z.boolean().optional(),
         }),

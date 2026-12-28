@@ -125,7 +125,8 @@ export class ReadingConsents {
     /**
      * Keeps `entry`, replacing what it overlaps: every answer of the plugin for the game when
      * `replaceGame` (the update dialog's answer, SETTINGS-112), else the answers covering one of
-     * its builds. Returns the reason it wasn't kept, or null.
+     * its builds. An update's Allow keeps the game's Nevers: it never turns one into an Allow
+     * (SETTINGS-665). Returns the reason it wasn't kept, or null.
      */
     record(entry: ConsentEntry, replaceGame: boolean): string | null {
         const checked = EntrySchema.safeParse(entry);
@@ -134,7 +135,8 @@ export class ReadingConsents {
         const kept = (list: readonly ConsentEntry[]) =>
             list.filter(e => {
                 if (!sameGame(e, entry.pluginId, entry.gameId)) return true;
-                return !replaceGame && !e.builds.some(b => entry.builds.includes(b));
+                if (replaceGame) return e.answer === 'never' && entry.answer === 'allow';
+                return !e.builds.some(b => entry.builds.includes(b));
             });
         if (loaded.kind === 'problem') {
             this.now();

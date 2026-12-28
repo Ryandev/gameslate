@@ -264,7 +264,11 @@ function serveUnrouted(
         return;
     }
     const frames = asker.kind === 'unpaired' ? [] : ctx.guides.frameOrigins();
-    serveWebApp(req, res, ctx.webDistDir, { pathname, csp: contentSecurityPolicy(frames) });
+    serveWebApp(req, res, ctx.webDistDir, {
+        pathname,
+        csp: contentSecurityPolicy(frames),
+        policy: asker.kind === 'unpaired' ? 'strict' : 'guides',
+    });
 }
 
 function refuse(res: http.ServerResponse, route: Route, error: string): void {
@@ -306,7 +310,7 @@ function answerFailedRoute(req: http.IncomingMessage, res: http.ServerResponse, 
     res.end('Internal Server Error');
 }
 
-/* names and `~/…` folders only (DISC-05): every screen on the network may read it */
+/* names and `~/…` folders only (DISC-05): only a paired device or the PC may read it (PAIRING-69) */
 function serveDisc(ctx: HttpContext, res: http.ServerResponse): void {
     const body: DiscResponse = { disc: ctx.disc() };
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
