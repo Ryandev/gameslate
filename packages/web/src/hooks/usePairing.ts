@@ -31,6 +31,8 @@ export interface PairingApi {
     closeCode: () => void;
     cancel: (id: string) => void;
     remove: (id: string) => void;
+    /** the PC's own page makes a paired device the main device (PAIRING-79): whether the PC did */
+    makeMain: (id: string) => Promise<boolean>;
     /** resolves null once the PC has reset, else why it didn't (also in `error`) */
     reset: () => Promise<string | null>;
     /** reads who this page is again, and claims if GameSlate has since lost its main device (a
@@ -67,6 +69,8 @@ export function mayChangeOf(view: PairingView | undefined): boolean | undefined 
  * didn't reset, for it may have (SETTINGS-587). */
 export const RESET_NO_ANSWER =
     "The PC didn't answer, so it may have reset. Reload this page to see.";
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const reasonOf = async (res: Response): Promise<string> => {
     const body: unknown = await res.json().catch(() => null);
@@ -123,6 +127,21 @@ function usePairingReads(
     }, [read, polling]);
 }
 
+/* the PC's own page moves the main device (PAIRING-79): whether the PC did; a refusal is said in
+ * the page's pairing error */
+const makeMainWith =
+    (show: (json: unknown) => unknown, fail: (e: unknown) => void) =>
+    (id: string): Promise<boolean> =>
+        ask('/api/pairing/main', { id })
+            .then(show)
+            .then(
+                () => true,
+                (e: unknown) => {
+                    fail(e);
+                    return false;
+                },
+            );
+
 /** Asks the PC on opening, and again each time the page's live connection comes back (Remove
  * closes a device's connection to tell it) and each time a link pairs this page (`paired`
  * counts them): PAIRING-40. */
@@ -130,9 +149,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
     const [view, setView] = useState<PairingView | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [code, setCode] = useState<PairingCode | null>(null);
-    const fail = useCallback((e: unknown) => {
-        setError(e instanceof Error ? e.message : String(e));
-    }, []);
+    const fail = useCallback((e: unknown) => setError(messageOf(e)), []);
     const show = useCallback((json: unknown) => {
         const next = PairingViewSchema.parse(json);
         setView(next);
@@ -142,8 +159,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
             setCode(c => (c !== null && next.pending.some(p => p.id === c.id) ? c : null));
         return next;
     }, []);
-    /* once per opening (the first answer decides), so a claim that loses is not asked again; the loser reads who the main
-     * device is and says so in the PC's words */
+    /* once per opening (the first answer decides): a claim that loses reads who the main device is */
     const claimed = useRef(false);
     const claim = useCallback(
         () =>
@@ -193,6 +209,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
         closeCode: () => setCode(null),
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
+        makeMain: makeMainWith(show, fail),
         reset: async () => {
             let json: unknown;
             try {
@@ -203,7 +220,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
                 const lost = e instanceof NoAnswerError;
                 fail(lost ? new Error(RESET_NO_ANSWER) : e);
                 if (lost) return RESET_NO_ANSWER;
-                return e instanceof Error ? e.message : String(e);
+                return messageOf(e);
             }
             /* what the page makes of an answer it got is its own code: a failure there surfaces */
             /* show sets the view; the view it returns is not needed here */
@@ -211,8 +228,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
             return null;
         },
         recheck: () => {
-            /* only the PC's own page may get the right to claim back; any other page keeps what its
-             * first answer decided (PAIRING-59, 62) */
+            /* only the PC's own page gets the right to claim back (PAIRING-59, 62) */
             if (view?.asker === 'pc') claimed.current = false;
             /* `read` shows its own failure in the page's pairing error: nothing is left to await */
             void read();

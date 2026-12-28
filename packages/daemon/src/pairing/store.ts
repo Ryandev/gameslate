@@ -76,6 +76,10 @@ const PairingFileSchema = z
 /** Who the main device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
 export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
 
+/** What moving the main device came to (PAIRING-79): `before` is who it was. */
+export type MakeMainOutcome =
+    { kind: 'made'; before: Main } | { kind: 'not-paired' } | { kind: 'already' };
+
 /** What a claim came to: the first one wins, the rest are told it's taken (PAIRING-59). */
 export type ClaimOutcome =
     { kind: 'claimed'; device: PairedDevice | null; secret: string | null } | { kind: 'taken' };
@@ -178,6 +182,31 @@ export class PairingStore {
         };
         this.commitClaim(record, { kind: 'device', id: record.id, claimedAt: at });
         return { kind: 'claimed', device: this.listedNow(record), secret };
+    }
+
+    /**
+     * The PC moves the main device to the paired device `id` (PAIRING-79), in one write that also
+     * cancels every pending code. The old main device stays paired without the main device's
+     * rights. With no main device yet, the chosen one takes the claim. A file that can't be
+     * written throws and changes nothing.
+     */
+    makeMain(id: string): MakeMainOutcome {
+        this.dropUnseen();
+        if (!this.devicesById.has(id)) return { kind: 'not-paired' };
+        if (this.isMain(id)) return { kind: 'already' };
+        const before = this.main();
+        const primary = this.primary;
+        const pending = this.pending;
+        this.primary = { kind: 'device', id, claimedAt: this.opts.now() };
+        this.pending = [];
+        try {
+            this.save();
+        } catch (e) {
+            this.primary = primary;
+            this.pending = pending;
+            throw e;
+        }
+        return { kind: 'made', before };
     }
 
     /** Whether `id` is the main device, which Remove refuses (PAIRING-60). */

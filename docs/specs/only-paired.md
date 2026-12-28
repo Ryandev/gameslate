@@ -220,7 +220,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   in `tools/release-manifest.mjs`'s own test that a release's tag message must hold the line (the
   tool reads the tag's message, UPDATES-05), or, if the build chooses not to add that check, the
   line is named a step done by hand in the release's checklist and this criterion says so._
-- _PAIRING-79 (not built: #929's build PR) The main device can be moved to another paired device
+- **PAIRING-79** The main device can be moved to another paired device
   from the PC itself, without a factory reset (the pick, with the lead's findings 5 and 7). Today
   losing the main device leaves only the reset (PAIRING-60, 62). The PC's own page (Settings →
   Share with another device → Devices) gets **Make main** on every paired device that is not the
@@ -248,7 +248,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   sockets close, the old main device is refused `/api/pairing/add` after and the new one allowed,
   an id removed in between is refused, with no main device the chosen one is the main device, the
   dialog's No sends nothing and its Yes offers Remove; and the command's list prints name, last
-  seen, main and id._
+  seen, main and id.
 
 - **PAIRING-82** **Decided (the maintainer, 2026-12-28):** "if turned off,
   only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,

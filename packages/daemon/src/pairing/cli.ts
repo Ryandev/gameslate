@@ -1,4 +1,4 @@
-import { PairingCodeSchema, PairingViewSchema, guard } from '@gameslate/sdk';
+import { PairingCodeSchema, PairingViewSchema, guard, type PairingView } from '@gameslate/sdk';
 import { localPage } from '../cli/commands.js';
 import { FACTORY_RESET_DONE, FACTORY_RESET_QUESTION } from './factory-reset-words.js';
 
@@ -23,10 +23,14 @@ export interface PairingRunIo extends PairingCliIo {
     afterReset: () => Promise<void>;
 }
 
-export const PAIRING_USAGE = `Usage: gameslate pairing [reset [--yes]]
+export const PAIRING_USAGE = `Usage: gameslate pairing [reset [--yes] | list | main [<id> [--yes]]]
   pairing           add a device: prints a link that pairs it, once, for 5 minutes
   pairing reset     Factory reset: remove every device, the main one too, and every pending code
-                    (asks first unless --yes)`;
+                    (asks first unless --yes)
+  pairing list      the paired devices: name, when last seen, the main device, and each id
+  pairing main [<id> [--yes]]
+                    make a paired device the main device (asks first unless --yes); with no id,
+                    prints the list`;
 
 /** Runs `gameslate pairing …`; the exit code. */
 export async function runPairing(
@@ -37,6 +41,11 @@ export async function runPairing(
     const [sub, ...rest] = args;
     if (sub === undefined) return addDevice(port, io);
     if (sub === 'reset' && rest.every(a => a === '--yes')) return reset(port, rest.length > 0, io);
+    if (sub === 'list' && rest.length === 0) return list(port, io, false);
+    if (sub === 'main' && rest.length === 0) return list(port, io, true);
+    const [id, ...flags] = rest;
+    if (sub === 'main' && id !== undefined && flags.every(a => a === '--yes'))
+        return makeMain(port, id, flags.length > 0, io);
     io.say(PAIRING_USAGE);
     return 2;
 }
@@ -70,11 +79,11 @@ export async function askRunningCopy(
     return body;
 }
 
-const post = (port: number, route: string, io: PairingCliIo) =>
+const post = (port: number, route: string, io: PairingCliIo, body: object = {}) =>
     askRunningCopy(port, route, io.fetch, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: '{}',
+        body: JSON.stringify(body),
     });
 
 async function addDevice(port: number, io: PairingCliIo): Promise<number> {
@@ -115,4 +124,84 @@ async function reset(port: number, yes: boolean, io: PairingRunIo): Promise<numb
     /* the reset is written: nothing the opening does can undo it or fail the command */
     await io.afterReset();
     return 0;
+}
+
+type PcView = Extract<PairingView, { asker: 'pc' }>;
+type Device = PcView['devices'][number];
+
+/* the devices as the PC lists them, asked through loopback as the PC's own page does */
+async function pcViewOf(port: number, io: PairingCliIo): Promise<PcView> {
+    const view = PairingViewSchema.parse(await askRunningCopy(port, '/api/pairing', io.fetch));
+    guard(view.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
+    return view;
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+/* this computer's own time of day, to the minute */
+function seenAt(ms: number): string {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** `gameslate pairing list`, and `main` with no id (PAIRING-79). */
+async function list(port: number, io: PairingCliIo, choosing: boolean): Promise<number> {
+    try {
+        const { devices } = await pcViewOf(port, io);
+        io.say(
+            devices.length === 0
+                ? 'No device is paired.'
+                : `${devices.length} paired ${devices.length === 1 ? 'device' : 'devices'}:`,
+        );
+        for (const d of devices)
+            io.say(
+                `  ${d.id}  ${d.name}  last seen ${seenAt(d.lastSeen)}${d.main ? '  main device' : ''}`,
+            );
+        if (choosing && devices.length > 0)
+            io.say('Make one the main device with: gameslate pairing main <id>');
+        return 0;
+    } catch (e) {
+        /* Recovered: the failure is shown to the person running the command and the command
+         * exits non-zero (1) */
+        io.say(e instanceof Error ? e.message : String(e));
+        return 1;
+    }
+}
+
+const askedAbout = (device: Device, view: PcView) => {
+    const old = view.devices.find(d => d.main);
+    const then =
+        old !== undefined
+            ? `${old.name} stays paired but is no longer the main device.`
+            : view.main === 'pc'
+              ? 'The PC’s own browser stops being the main device.'
+              : 'GameSlate has no main device yet: this one becomes it.';
+    return `Make ${device.name} (last seen ${seenAt(device.lastSeen)}) the main device? ${then} [y/N] `;
+};
+
+/** `gameslate pairing main <id>`: the PC alone moves the main device (PAIRING-79). */
+async function makeMain(port: number, id: string, yes: boolean, io: PairingCliIo): Promise<number> {
+    try {
+        const view = await pcViewOf(port, io);
+        const chosen = view.devices.find(d => d.id === id);
+        if (chosen === undefined) {
+            io.say(`No paired device has the id ${id}: see 'gameslate pairing list'.`);
+            return 1;
+        }
+        if (!yes) {
+            const answer = await io.ask(askedAbout(chosen, view));
+            if (!/^y(es)?$/i.test(answer.trim())) {
+                io.say('Nothing changed.');
+                return 1;
+            }
+        }
+        const moved = PairingViewSchema.parse(await post(port, '/api/pairing/main', io, { id }));
+        guard(moved.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
+        io.say(`${chosen.name} is the main device now.`);
+        return 0;
+    } catch (e) {
+        /* Recovered: the failure is shown to the person running the command and the command
+         * exits non-zero (1) */
+        io.say(e instanceof Error ? e.message : String(e));
+        return 1;
+    }
 }
