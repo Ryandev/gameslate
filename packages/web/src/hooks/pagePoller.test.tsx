@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { usePermissions } from './usePermissions.js';
+import { polledRead } from './pagePoller.js';
 import { usePlugins } from './usePlugins.js';
 import { setReadTimeoutForTest } from './readTimeout.js';
 
@@ -81,7 +82,7 @@ describe('the page’s one poller', () => {
         second.unmount();
     });
 
-    it('SETTINGS-647: the plugins and the permissions share the one loop, at the shorter period', async () => {
+    it('SETTINGS-647: each read is due on its own period: plugins each second, permissions every five, in 60 seconds', async () => {
         vi.useFakeTimers(FAKE);
         const seen: string[] = [];
         vi.stubGlobal(
@@ -95,14 +96,42 @@ describe('the page’s one poller', () => {
         );
         const a = renderHook(() => usePlugins(true, false, 1000));
         const b = renderHook(() => usePermissions(true));
-        await later(10_000);
+        await later(60_000);
         const plugins = seen.filter(u => u === '/api/plugins').length;
         const permissions = seen.filter(u => u === '/api/permissions').length;
-        /* both asked each round, a round every second: never one on a clock of its own */
-        expect(Math.abs(plugins - permissions)).toBeLessThanOrEqual(1);
-        expect(plugins).toBeLessThanOrEqual(11);
+        expect(plugins).toBeGreaterThanOrEqual(58);
+        expect(plugins).toBeLessThanOrEqual(62);
+        expect(permissions).toBeGreaterThanOrEqual(11);
+        expect(permissions).toBeLessThanOrEqual(14);
         a.unmount();
         b.unmount();
+    });
+
+    it('SETTINGS-647: the answer of a read after a change is the one a reader that mounts later is handed', async () => {
+        let n = 0;
+        const read = polledRead(() => Promise.resolve((n += 1)));
+        const first: number[] = [];
+        const off = read.subscribe(
+            () => 60_000,
+            a => {
+                if (a.ok) first.push(a.value);
+            },
+        );
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(await read.fresh()).toBe(2);
+        const late: number[] = [];
+        const offLate = read.subscribe(
+            () => 60_000,
+            a => {
+                if (a.ok) late.push(a.value);
+            },
+        );
+        expect(late).toEqual([2]);
+        expect(first).toEqual([1, 2]);
+        off();
+        offLate();
     });
 });
 

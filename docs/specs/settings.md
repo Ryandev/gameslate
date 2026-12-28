@@ -2254,11 +2254,13 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   made when the control is pressed, not when the page next draws, and it is allowed to finish after the page is left
   (leaving Settings, closing the tab or switching to another app on a phone). _(#919)_
 - **SETTINGS-647** A page has one poller for everything it reads from the PC (the plugins, the
-  permissions), not one for each part of Settings that wants them: every reader subscribes to it, and
-  it asks each thing once, then again one period after the answers, the shortest period any reader
-  wants (a second while a build runs, five otherwise). A reader that appears later is handed the
-  answer already held and adds no request of its own. Four readers mounted at different moments with
-  answers taking 200 ms cost the PC what one reader costs it. _(#919)_
+  permissions), not one for each part of Settings that wants them: every reader subscribes to it. It
+  asks each thing once, then again one period after that thing's last answer, the shortest period
+  any reader of that thing wants (the plugins a second while a build runs and five otherwise, the
+  permissions five), so a slow or costly read is never asked at a faster reader's pace, and a read
+  is never asked while its last ask is still going. A reader that appears later is handed the
+  answer already held, and a read made after a change is that answer too. Four readers mounted at
+  different moments with answers taking 200 ms cost the PC what one reader costs it. _(#919)_
 - **SETTINGS-648** A read of the PC that never answers does not stop the page asking or hold a
   control: the plugins' and the permissions' reads give up after 30 seconds and the next poll asks
   again. A change the player pressed is settled when the PC answers that change ("Saving…" ends, a
