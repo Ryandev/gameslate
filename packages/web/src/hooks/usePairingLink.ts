@@ -64,6 +64,10 @@ export function usePairingLink(flashToast: (msg: string) => void): PairingLinkAp
                         case 'refused':
                             spent.set(code, { state: 'refused', reason: outcome.reason });
                             return say(n, outcome.reason);
+                        case 'already':
+                            /* asked again if it's opened again: the device may be removed by then */
+                            spent.delete(code);
+                            return say(n, null);
                         case 'paired':
                             spent.set(code, { state: 'paired', name: outcome.name });
                             setPaired(p => p + 1);

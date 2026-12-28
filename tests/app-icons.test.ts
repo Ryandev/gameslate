@@ -91,3 +91,12 @@ describe('the app icons drawn from icon.svg', () => {
         expect(() => outerColour('<svg><circle fill="#000000"/></svg>')).toThrow(/no first <rect>/);
     });
 });
+
+describe('the app on a home screen', () => {
+    it('PAIRING-81: an icon opens the plain address, not the page it was added from', () => {
+        const manifest: unknown = JSON.parse(
+            read('packages/web/public/manifest.webmanifest').toString('utf8'),
+        );
+        expect(manifest).toMatchObject({ start_url: './', scope: './' });
+    });
+});
