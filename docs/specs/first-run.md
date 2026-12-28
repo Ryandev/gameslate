@@ -331,6 +331,21 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-27** With a game running that is not being read (the player chose Never, or it is
   blocked, or unsupported, which the PC says as the line under the bar; or its plugin's read failed, REPORTS-25), the Map's page does not list the steps to start a
   game. _(#867, 4)_
+- **FIRSTRUN-30** A folder that isn't there holds no subfolders, so a `*` folder part reaches
+  nothing in it and the search for a disc or a game's files says nothing about it: only another
+  error (a permission, a file where a folder should be read as a folder) is a folder it couldn't
+  read. On a home folder with none of the folders the plugins look in, no plugin's patterns make
+  the disc search say "couldn't read" (#870).
+- **FIRSTRUN-31** While no Windows program is listed, the first-time steps say what works there:
+  "Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read
+  it." instead of asking to start a game through GameSlate. When programs are listed the wording
+  of FIRSTRUN-01's steps takes over (#870).
+- **FIRSTRUN-32** On Windows, a plugin that has no game read inside an emulator and no program in
+  the core's list of Windows programs says "Not read on Windows yet." in Settings → Plugins, in
+  place of the switch's on-state and launch words. The PC says it per plugin (`readsOnWindows` in
+  `GET /api/plugins`); the page never decides it from the plugin's id (#870).
+- **FIRSTRUN-33** On Windows the game's maps section doesn't offer `gameslate extract-assets …`,
+  a command that install doesn't have (#870).
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 

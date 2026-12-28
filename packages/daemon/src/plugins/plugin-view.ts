@@ -1,4 +1,12 @@
-import type { FileLine, BuildAsk, InstalledInfo, MapsBuilt, PluginView } from '@gameslate/sdk';
+import type {
+    FileLine,
+    BuildAsk,
+    InstalledInfo,
+    MapsBuilt,
+    PluginManifest,
+    PluginView,
+} from '@gameslate/sdk';
+import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
@@ -55,6 +63,19 @@ function withoutAddress(info: InstalledInfo | null, paired: boolean): InstalledI
     };
 }
 
+/** Whether a Windows PC can read any of the plugin's games (FIRSTRUN-32): one read inside an
+ * emulator (an image build, or a contract-4 build that says no kind and is read by name), or a
+ * program the core's own list names for it. A native program the list doesn't name isn't read. */
+export function readsOnWindows(
+    manifest: PluginManifest,
+    programs: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
+): boolean {
+    const emulated = manifest.games.some(g =>
+        (g.builds ?? []).some(b => b.kind === 'image' || b.kind === undefined),
+    );
+    return emulated || programs.some(p => p.pluginId === manifest.id);
+}
+
 /** One plugin as GET /api/plugins lists it: its switches, what it may read, and each game with
  * its folders and blocks (SETTINGS-72, 73, 76). */
 export function pluginViewOf(
@@ -105,6 +126,7 @@ export function pluginViewOf(
                 on: mapsOn,
             },
         },
+        readsOnWindows: readsOnWindows(manifest),
         files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, paired),
         games: manifest.games.map(g => {
             const choices = loaded.assets.has(g.id)
