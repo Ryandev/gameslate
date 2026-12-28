@@ -3780,12 +3780,6 @@ select {
     color: var(--page-ink);
 }
 
-/* a finished step of a mission, written on the gold page: struck out, in the page's ink; muted grey
- * was 4.4:1 there (THEME-02) */
-[data-frame='page'] .mission-steps li.is-done {
-    color: var(--page-ink);
-}
-
 .sq-prog-track {
     height: 4px;
     border-radius: 2px;
