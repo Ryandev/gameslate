@@ -9,7 +9,6 @@ export const SETTINGS_PAGES = [
     'plugins',
     'permissions',
     'share',
-    'screen',
     'spoilers',
     'ai',
     'reading',

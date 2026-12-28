@@ -417,7 +417,6 @@ describe('SettingsPage', () => {
             staged: null,
         });
         expect(heads(tester).map(h => h[0])).toEqual([
-            'This screen',
             'Spoilers',
             'Chat AI',
             'Connection',
@@ -447,7 +446,6 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-157: lists its pages in order, each a row, with a mark and a word for a state', () => {
         expect(heads(settings())).toEqual([
-            ['This screen', null],
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
             ['Connection', '● Connected'],
@@ -900,7 +898,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(11);
+            expect(heads(r)).toHaveLength(10);
         },
     );
 
@@ -1271,37 +1269,56 @@ describe('SettingsPage', () => {
         expect(shown.indexOf('qr-help share-address')).toBe(shown.indexOf('share-url') + 1);
     });
 
-    it('SETTINGS-07: keeps the screen awake from its own section, and says so on its card', () => {
+    const awakeRow = (r: ReturnType<typeof render>) => r.button(/Keep the screen awake/);
+
+    it('SETTINGS-07, SETTINGS-553: Keep the screen awake is a switch on the front page itself, and turns it', () => {
         const onToggleStayAwake = vi.fn();
         const r = settings({ onToggleStayAwake });
-        open(r, 'This screen');
-        r.click(r.button(/Keep the screen awake/));
+        expect(awakeRow(r)).toBeDefined();
+        r.click(awakeRow(r));
         expect(onToggleStayAwake).toHaveBeenCalledOnce();
-        leave(r);
-        expect(headOf(settings({ stayAwakeOn: true, stayAwakeHeld: true }), 'This screen')).toEqual(
-            ['This screen', '● Awake'],
-        );
     });
 
-    it('SETTINGS-505, SETTINGS-506: Keep the screen awake is announced as a switch, named by its label, with its state', () => {
+    it('SETTINGS-553: it is the last row under This device, after Chat AI, with its icon, and there is no This screen row', () => {
+        const r = settings();
+        const group = [...r.container.querySelectorAll('.settings-group')].find(
+            g => g.querySelector('.settings-group-title')?.textContent === 'This device',
+        );
+        const rows = [...(group?.querySelectorAll('.settings-list > li') ?? [])];
+        expect(
+            rows.map(li => li.querySelector('.settings-row-title, .opt-row-label')?.textContent),
+        ).toEqual(['Spoilers', 'Chat AI', 'Keep the screen awake']);
+        expect(rows.at(-1)?.querySelector('.settings-row-icon svg')).not.toBeNull();
+        expect(heads(r).map(h => h[0])).not.toContain('This screen');
+    });
+
+    it('SETTINGS-554: the page This screen is gone: its old address opens the front page', async () => {
+        window.location.hash = '#settings/screen';
+        const r = settings();
+        await act(async () => {
+            await new Promise(done => setTimeout(done, 0));
+        });
+        expect(shown(r)).toBeNull();
+        expect(window.location.hash).toBe('#settings');
+        expect(awakeRow(r)).toBeDefined();
+    });
+
+    it('SETTINGS-505, SETTINGS-506, SETTINGS-555: the front page row is announced as a switch, named by its label, with its state', () => {
         const off = settings({ stayAwakeOn: false });
-        open(off, 'This screen');
-        const row = off.button(/Keep the screen awake/);
+        const row = awakeRow(off);
         expect(row?.getAttribute('role')).toBe('switch');
         expect(row?.getAttribute('aria-checked')).toBe('false');
         expect(row?.querySelector('.switch')?.getAttribute('aria-hidden')).toBe('true');
         expect(row?.textContent).toContain('Keep the screen awake');
-        leave(off);
         const on = settings({ stayAwakeOn: true, stayAwakeHeld: true });
-        open(on, 'This screen');
-        expect(on.button(/Keep the screen awake/)?.getAttribute('aria-checked')).toBe('true');
+        expect(awakeRow(on)?.getAttribute('aria-checked')).toBe('true');
+        expect(awakeRow(on)?.querySelector('.switch.on')).not.toBeNull();
     });
 
     it('SETTINGS-507: a switch row stays a focusable button, so Space and Enter turn it', () => {
         const onToggleStayAwake = vi.fn();
         const r = settings({ onToggleStayAwake });
-        open(r, 'This screen');
-        const row = r.button(/Keep the screen awake/);
+        const row = awakeRow(r);
         /* a button's own keys: the browser sends a click for Space and Enter on a focused one */
         expect(row?.tagName).toBe('BUTTON');
         expect(row?.getAttribute('type')).toBe('button');
@@ -1311,17 +1328,16 @@ describe('SettingsPage', () => {
         expect(onToggleStayAwake).toHaveBeenCalledOnce();
     });
 
-    it('SETTINGS-363: never says Awake while nothing is held, and says so in the row', () => {
+    it('SETTINGS-363, SETTINGS-361, SETTINGS-556: where nothing is held the row says so, on the front page; held, it does not', () => {
         const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
-        expect(headOf(r, 'This screen')).toEqual(['This screen', '● Tap to retry']);
-        open(r, 'This screen');
         expect(r.container.textContent).toContain(
             "The browser isn't letting this screen stay awake.",
         );
-        leave(r);
+        expect(heads(r).map(h => h[1])).not.toContain('● Awake');
         const held = settings({ stayAwakeOn: true, stayAwakeHeld: true });
-        open(held, 'This screen');
         expect(held.container.textContent).not.toContain("isn't letting");
+        const off = settings({ stayAwakeOn: false, stayAwakeHeld: false });
+        expect(off.container.textContent).not.toContain("isn't letting");
     });
 
     it.each([

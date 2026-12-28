@@ -12,8 +12,8 @@
   first, open, tagged "Playing"; one plugin is open at a time. _(the maintainer, 2026-12-09)_
 - **SETTINGS-06** A game's folder is shown only when the game has more than one.
   _(the maintainer, 2026-12-09)_
-- **SETTINGS-07** "Keep the screen awake" is a switch in its own "This screen" section, whose
-  card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
+- **SETTINGS-07** "Keep the screen awake" is a switch, on Settings' front page (SETTINGS-553; it
+  was in its own "This screen" section, whose card said "Awake"). _(the maintainer, 2026-12-09)_
 - **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
   saved device settings. After a reload it is as the player left it, with no visit to Settings.
   Where the browser wants a tap first, the first tap anywhere takes the lock, and a tap while
@@ -21,9 +21,10 @@
 - **SETTINGS-362** Each time the page comes back into view the lock is taken again, and when
   the browser lets it go while the page is in view. The silent video used on plain http pages is
   played again if it stopped. _(#838)_
-- **SETTINGS-363** The switch shows the player's choice. The card says "Awake" only
-  while a lock is held; when the choice is on and nothing is held, the card says "Tap to retry" and the row says "The browser
-  isn't letting this screen stay awake. Tap anywhere to try again." _(#838)_
+- **SETTINGS-363** The switch shows the player's choice. When the choice is on and nothing is held,
+  the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again."
+  (the switch itself is the state otherwise; the "This screen" card's "Awake" and "Tap to retry"
+  went with that page, SETTINGS-553). _(#838)_
 - **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
   Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
 - **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
@@ -1117,7 +1118,7 @@ no sub-pages" (`docs/game-skins.md`).
   page is no wider than a phone's column. The cog stays on the right, apart from the centred
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
-  device (This screen, Spoilers, Chat AI), Your PC (Connection, Plugins, Share with another
+  device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
   device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, About)
   and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
@@ -1170,7 +1171,7 @@ no sub-pages" (`docs/game-skins.md`).
   chevron; the rows of a group share one card, and the Danger zone's card and heading are red.
 - **SETTINGS-170** A row's value is the live state of what it opens: Connection says Connected,
   Connecting or Offline; Plugins the number installed; Share with another device the number of
-  devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
+  devices connected; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
 - **SETTINGS-171** The shell's cog has the icon's red border and a white gear while Settings is
@@ -2085,3 +2086,15 @@ Settings' busy row goes to the game (#842, #865).
 - **SETTINGS-552** A job for a game no loaded plugin lists has no page to open: the row opens the
   Games list.
 
+"Keep the screen awake" on the front page (the approved mock-up `1-settings.png`; #546).
+
+- **SETTINGS-553** Settings' front page shows "Keep the screen awake" itself, as the shared green
+  switch row (`OptionToggle`, SETTINGS-500, 505) with its icon, as the last row under This device,
+  after Chat AI. There is no "This screen" row: that page held only this switch, so it is gone.
+- **SETTINGS-554** The address of the old page, `#settings/screen`, opens the front page and the
+  address says so.
+- **SETTINGS-555** The row is announced as a switch with its state (SETTINGS-505), and turns the
+  screen-awake choice (SETTINGS-361).
+- **SETTINGS-556** Where the browser lets no lock be held (no wake lock, or plain http) and the
+  choice is on, the row says so in the words of SETTINGS-363, on the front page; held, or off, it says
+  nothing.

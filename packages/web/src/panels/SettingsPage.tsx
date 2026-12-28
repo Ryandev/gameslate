@@ -21,6 +21,7 @@ import {
 } from '../settings/settings-route.js';
 import { PluginsPage } from './PluginsPage.js';
 import { busyHash } from './BusyRow.js';
+import type { Busy } from '../settings/busy.js';
 import { useBusy } from '../hooks/useBusy.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import type { pluginCrumbs } from '../settings/plugin-crumbs.js';
@@ -54,7 +55,6 @@ import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../connection/updates.js';
 import {
     AiSection,
-    ScreenSection,
     ShareSection,
     StatusSummary,
     type ConnStatus,
@@ -189,6 +189,18 @@ function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | n
     });
 }
 
+/* Keep the screen awake, as the front page's row takes it (SETTINGS-553) */
+const awakeOf = (props: SettingsPageProps) => ({
+    on: props.stayAwakeOn,
+    held: props.stayAwakeHeld,
+    onToggle: props.onToggleStayAwake,
+});
+
+/* the busy row is a link to the game's page: a tap goes there (SETTINGS-550) */
+const openBusy = (busy: Busy): void => {
+    window.location.hash = busyHash(busy);
+};
+
 /** Settings, behind the bar's cog: a list of pages (connection, plugins, sharing, this screen,
  * spoilers, the AI, how to read the marks, About ...) and the page opened from it, each with
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
@@ -265,10 +277,9 @@ export function SettingsPage(props: SettingsPageProps) {
                         devices={props.connStatus === 'live' ? props.connectedClients : 0}
                         needs={needs}
                         pairing={props.pairing}
+                        awake={awakeOf(props)}
                         busy={busy}
-                        onOpenBusy={b => {
-                            window.location.hash = busyHash(b);
-                        }}
+                        onOpenBusy={openBusy}
                         onGo={go}
                     />
                 )}
@@ -312,7 +323,7 @@ function firstRows(
     share: ReturnType<typeof useShare>,
     disc: ReturnType<typeof useDisc>,
     mayChange: boolean | undefined,
-): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'screen' | 'spoilers'> {
+): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'spoilers'> {
     const plugins = props.plugins.data?.plugins;
     return {
         games: {
@@ -360,12 +371,6 @@ function firstRows(
                     pairing={props.pairing}
                 />
             ),
-        },
-        screen: {
-            title: 'This screen',
-            badge: props.stayAwakeOn ? (props.stayAwakeHeld ? 'Awake' : 'Tap to retry') : undefined,
-            isState: true,
-            body: <ScreenSection {...props} />,
         },
         spoilers: {
             title: 'Spoilers',

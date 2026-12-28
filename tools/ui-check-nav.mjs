@@ -36,7 +36,6 @@ export const SETTINGS_PAGE_IDS = [
     'plugins',
     'permissions',
     'share',
-    'screen',
     'spoilers',
     'ai',
     'reading',

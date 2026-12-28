@@ -96,6 +96,8 @@ export function OptionToggle(props: {
     disabled?: boolean;
     /** a line of help under the label */
     line?: string;
+    /** a picture before the words, as a row of the front page has (SETTINGS-553) */
+    icon?: ReactNode;
 }) {
     const inWords = useContext(SwitchInWords);
     return (
@@ -107,6 +109,11 @@ export function OptionToggle(props: {
             role="switch"
             aria-checked={props.checked}
         >
+            {props.icon !== undefined && (
+                <span className="settings-row-icon" aria-hidden="true">
+                    {props.icon}
+                </span>
+            )}
             {props.line === undefined ? (
                 <span className="opt-row-label">{props.label}</span>
             ) : (

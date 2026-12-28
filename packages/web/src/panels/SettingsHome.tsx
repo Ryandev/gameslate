@@ -3,6 +3,8 @@ import type { NeedItem } from '../settings/settings-needs.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import { DangerZone } from './DangerZone.js';
 import { SettingsIcon } from './SettingsIcons.js';
+import { OptionToggle } from './PanelChrome.js';
+import { STAY_AWAKE_REFUSED } from './SettingsSections.js';
 import { BusyRow } from './BusyRow.js';
 import type { Busy } from '../settings/busy.js';
 
@@ -16,7 +18,7 @@ export interface HomeRow {
 
 /** The home list's groups, in order (SETTINGS-157): the page ids each holds. */
 export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[] }[] = [
-    { name: 'This device', ids: ['screen', 'spoilers', 'ai'] },
+    { name: 'This device', ids: ['spoilers', 'ai'] },
     { name: 'Your PC', ids: ['connection', 'games', 'plugins', 'permissions', 'share', 'updates'] },
     { name: 'Help', ids: ['reading', 'storage', 'about'] },
 ];
@@ -144,6 +146,22 @@ function Row(props: {
     );
 }
 
+/* "Keep the screen awake" as its own row, the shared switch row with its icon (SETTINGS-553); where
+ * the browser lets no lock be held, the row says so (SETTINGS-363) */
+function AwakeRow(props: { on: boolean; held: boolean; onToggle: () => void }) {
+    return (
+        <li>
+            <OptionToggle
+                label="Keep the screen awake"
+                checked={props.on}
+                onToggle={props.onToggle}
+                icon={<SettingsIcon name="awake" />}
+            />
+            {props.on && !props.held && <p className="qr-help">{STAY_AWAKE_REFUSED}</p>}
+        </li>
+    );
+}
+
 /** Settings' home: the header card, "Needs you" and the grouped rows (SETTINGS-167 to 170). */
 export function SettingsHome(props: {
     rows: ReadonlyMap<SettingsPageId, HomeRow>;
@@ -154,6 +172,8 @@ export function SettingsHome(props: {
     /** what GameSlate is busy with: the first row (NOTICE-07) */
     busy?: Busy | null;
     onOpenBusy?: (busy: Busy) => void;
+    /** "Keep the screen awake": the last row under This device (SETTINGS-553) */
+    awake?: { on: boolean; held: boolean; onToggle: () => void };
     onGo: (id: SettingsPageId) => void;
 }) {
     const { rows: items, dismiss } = props.needs;
@@ -172,7 +192,8 @@ export function SettingsHome(props: {
                     const row = props.rows.get(id);
                     return row ? [{ id, row }] : [];
                 });
-                if (rows.length === 0) return null;
+                const awake = g.name === 'This device' ? props.awake : undefined;
+                if (rows.length === 0 && !awake) return null;
                 return (
                     <section key={g.name} className="settings-group">
                         <h2 className="settings-group-title">{g.name}</h2>
@@ -186,6 +207,7 @@ export function SettingsHome(props: {
                                     onGo={props.onGo}
                                 />
                             ))}
+                            {awake && <AwakeRow {...awake} />}
                         </ul>
                     </section>
                 );
