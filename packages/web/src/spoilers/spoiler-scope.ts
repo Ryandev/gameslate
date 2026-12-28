@@ -41,6 +41,8 @@ export interface SpoilerScope {
     /** the place the player is in now (`playerPlaceOf`), always visited */
     here: string | undefined;
     isRevealed: (key: string) => boolean;
+    /** what a reached place is called (MAP-572): none for one not reached, or a scope with no manifest */
+    reachedName?: (placeId: string) => string | undefined;
     /** whether a text names something unseen at this level (SPOILERS-07) */
     namesUnseen: (text: string) => boolean;
     /** what this level draws of a thing, its names checked (SPOILERS-05) */
@@ -106,6 +108,8 @@ export function buildSpoilerScope(input: SpoilerScopeInput): SpoilerScope {
         visited: p.visited,
         here: p.here,
         isRevealed,
+        reachedName: id =>
+            p.visited.has(id) || id === p.here ? p.manifest?.locations[id]?.name : undefined,
         namesUnseen,
         view: (key, facts, texts) =>
             spoilerView(p.level, {
