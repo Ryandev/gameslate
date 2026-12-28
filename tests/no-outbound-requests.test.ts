@@ -140,7 +140,10 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     'packages/web/src/panels/AiSection.tsx': { calls: 1, why: USER_AI },
     /* the page: the PC it came from (the relative or same-origin addresses of /api, /registry, /local-assets) */
     'packages/web/src/banners/FirstBootBanner.tsx': { calls: 1, why: `/api/... : ${SAME_PC}` },
-    'packages/web/src/connection/pairing-link.ts': { calls: 1, why: `/api/pairing: ${SAME_PC}` },
+    'packages/web/src/connection/pairing-link.ts': {
+        calls: 2,
+        why: `/api/pairing, with a time limit (fetchWithin): ${SAME_PC}`,
+    },
     'packages/web/src/guides/useGuides.ts': { calls: 1, why: `/api/guides: ${SAME_PC}` },
     'packages/web/src/hooks/useHeights.ts': { calls: 1, why: `/local-assets/...: ${SAME_PC}` },
     'packages/web/src/hooks/useNavMap.ts': { calls: 1, why: `/local-assets/...: ${SAME_PC}` },

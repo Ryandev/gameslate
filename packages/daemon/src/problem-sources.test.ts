@@ -379,6 +379,22 @@ describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => 
         expect(sent.filter(m => m.type === 'bridge:reading-stopped')).toHaveLength(2);
     });
 
+    it('REPORTS-54: on a new connection a wrapper tells of its stopped reading by itself, once, though no read fails while its plugin waits to restart', () => {
+        const problems = new WrapperProblems();
+        const sent: IpcMessage[] = [];
+        let away = true;
+        problems.attach(m => !away && sent.push(m) > 0);
+        problems.readingFailed(record(1));
+        away = false;
+        problems.relinked();
+        expect(sent).toHaveLength(1);
+        problems.relinked();
+        expect(sent).toHaveLength(2);
+        problems.tellAgain();
+        problems.relinked();
+        expect(sent).toHaveLength(2);
+    });
+
     it("the daemon takes a failed read's plugin record, and nothing with text", () => {
         expect(
             IpcMessageSchema.safeParse({ type: 'bridge:reading-stopped', record: record(3) })

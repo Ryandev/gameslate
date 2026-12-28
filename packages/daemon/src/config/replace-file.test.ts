@@ -108,6 +108,9 @@ describe('replacing a file that is in use', () => {
         expect(text).not.toContain('/home/user');
         expect(text).not.toContain('manifest.json');
         expect(text).not.toMatch(/EPERM|rename/);
+        /* a second screen is the point of GameSlate, so closing it is never the advice */
+        expect(text).toMatch(/Try again/);
+        expect(text).not.toMatch(/close/i);
         expect(fake.calls).toHaveLength(REPLACE_WAITS_MS.length + 1);
         const total = time.waits.reduce((a, b) => a + b, 0);
         expect(total).toBeGreaterThan(100);
@@ -236,7 +239,11 @@ describe('the asset store replaces through it', () => {
             sleepMs: ms => void waits.push(ms),
             windows: true,
         });
-        expect(() => store.writeAtomic(MANIFEST, '{}\n')).toThrow(FileInUseError);
+        expect(() => store.writeAtomic(MANIFEST, '{}\n')).toThrow(
+            new FileInUseError(
+                'Windows still had a map file open. Build the maps again: what is built is kept.',
+            ),
+        );
         expect(waits).toEqual([...WORKER_REPLACE_WAITS_MS]);
         expect(waits.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(1000);
     });

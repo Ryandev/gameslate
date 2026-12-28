@@ -4,6 +4,7 @@ import {
     processesOf,
     processMemoryOf,
     RamNotFoundError,
+    sessionOn,
     type ConsoleImage,
     type ConsoleMemory,
     type Os,
@@ -21,6 +22,7 @@ import { logRefused } from './never-read.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { ReadingNow } from './reading-now.js';
+import { waitsToRestart } from './restart-wait.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /*
@@ -188,6 +190,7 @@ export class ProcessAttach {
         }
         const running = this.runningEmulators();
         this.closeOpened(new Set(running.map(e => e.pid)));
+        if (waitsToRestart(plugin)) return;
         let detail: string | null = null;
         for (const entry of running) {
             const found = this.lookIn(entry, image, plugin, disc.path);
@@ -234,7 +237,7 @@ export class ProcessAttach {
         if (!memory) return null;
         /* no answer is asked of these readers yet: they read nothing (SETTINGS-120) */
         if (!this.daemon.readerMayRead(plugin.gameId)) return null;
-        const session = plugin.createSession(memory);
+        const session = sessionOn(plugin, memory);
         if (!session) return null;
         this.streamingNow = { plugin, session, emulator, exeName: entry.exeName, failures: 0 };
         this.closeOpened(new Set([entry.pid]));
