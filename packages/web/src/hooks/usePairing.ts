@@ -7,6 +7,7 @@ import {
     guard,
 } from '@gameslate/sdk';
 import type { ConnStatus } from '../session/liveMessages.js';
+import { useLatest } from './useLatest.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 
 /*
@@ -98,6 +99,25 @@ async function ask(url: string, body?: object, noAnswerIsLost = false): Promise<
     return json;
 }
 
+/** Resets the PC; resolves null once it has, else why it didn't (also given to `fail`). */
+async function resetPc(show: (json: unknown) => unknown, fail: (e: unknown) => void) {
+    let json: unknown;
+    try {
+        json = await ask('/api/pairing/reset', {}, true);
+    } catch (e) {
+        /* Reported: only the fetch itself failing is a lost answer (SETTINGS-587); every other
+         * failure is said in its own words, in `error` and in what reset returns */
+        const lost = e instanceof NoAnswerError;
+        fail(lost ? new Error(RESET_NO_ANSWER) : e);
+        if (lost) return RESET_NO_ANSWER;
+        return e instanceof Error ? e.message : String(e);
+    }
+    /* what the page makes of an answer it got is its own code: a failure there surfaces */
+    /* show sets the view; the view it returns is not needed here */
+    void show(json);
+    return null;
+}
+
 /* when the page asks the PC who it is: on opening, each time the live connection comes back, each
  * time a link pairs this page, and while it manages devices, on a timer */
 function usePairingReads(
@@ -113,6 +133,12 @@ function usePairingReads(
         wasLive.current = live;
         if (opening || cameBack) void read();
     }, [read, live]);
+    /* the socket closed or couldn't open: a removed device finds out it is unpaired (PAIRING-72, 74) */
+    const offline = when.connStatus === 'offline';
+    useEffect(() => {
+        /* `read` shows its own failure in the page's pairing error: nothing is left to await */
+        if (offline && wasLive.current !== null) void read();
+    }, [read, offline]);
     useEffect(() => {
         if (paired > 0) void read();
     }, [read, paired]);
@@ -126,7 +152,13 @@ function usePairingReads(
 /** Asks the PC on opening, and again each time the page's live connection comes back (Remove
  * closes a device's connection to tell it) and each time a link pairs this page (`paired`
  * counts them): PAIRING-40. */
-export function usePairing(connStatus: ConnStatus, paired: number, polls = true): PairingApi {
+export function usePairing(
+    connStatus: ConnStatus,
+    paired: number,
+    polls = true,
+    onUnpaired?: (hasMain: boolean) => void,
+): PairingApi {
+    const leave = useLatest(onUnpaired);
     const [view, setView] = useState<PairingView | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [code, setCode] = useState<PairingCode | null>(null);
@@ -152,10 +184,13 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
                 .catch((e: unknown) =>
                     ask('/api/pairing')
                         .then(show)
-                        .then(() => fail(e))
+                        .then(next => {
+                            fail(e);
+                            if (next.asker === 'unpaired') leave.current?.(next.hasMain);
+                        })
                         .catch(fail),
                 ),
-        [show, fail],
+        [show, fail, leave],
     );
     /* a read that fails leaves who this page is unknown: no change is offered on an old answer */
     const read = useCallback(
@@ -165,15 +200,19 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
                 .then(next => {
                     /* this load's first answer decides, whatever it says: a page opened while a
                      * main device existed never claims, e.g. after a reset (PAIRING-59, 62) */
-                    if (claimed.current) return undefined;
+                    const deciding = !claimed.current;
                     claimed.current = true;
-                    return mayClaim(next) ? claim() : undefined;
+                    if (deciding && mayClaim(next)) return claim();
+                    /* never a claim of its own: an unpaired page is shown the unpaired page, which
+                     * says GameSlate was reset and waits for a reload (PAIRING-72) */
+                    if (next.asker === 'unpaired') leave.current?.(next.hasMain);
+                    return undefined;
                 })
                 .catch((e: unknown) => {
                     setView(undefined);
                     fail(e);
                 }),
-        [show, fail, claim],
+        [show, fail, claim, leave],
     );
     usePairingReads(read, { connStatus, paired, polling: managesDevices(view) && polls });
     const change = (route: string, body: object) =>
@@ -193,23 +232,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
         closeCode: () => setCode(null),
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
-        reset: async () => {
-            let json: unknown;
-            try {
-                json = await ask('/api/pairing/reset', {}, true);
-            } catch (e) {
-                /* Reported: only the fetch itself failing is a lost answer (SETTINGS-587); every other
-                 * failure is said in its own words, in `error` and in what reset returns */
-                const lost = e instanceof NoAnswerError;
-                fail(lost ? new Error(RESET_NO_ANSWER) : e);
-                if (lost) return RESET_NO_ANSWER;
-                return e instanceof Error ? e.message : String(e);
-            }
-            /* what the page makes of an answer it got is its own code: a failure there surfaces */
-            /* show sets the view; the view it returns is not needed here */
-            void show(json);
-            return null;
-        },
+        reset: () => resetPc(show, fail),
         recheck: () => {
             /* only the PC's own page may get the right to claim back; any other page keeps what its
              * first answer decided (PAIRING-59, 62) */

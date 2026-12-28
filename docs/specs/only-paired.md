@@ -97,7 +97,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 ## What the unpaired device is shown
 
-- _PAIRING-72 (not built: #929's build PR) An unpaired device that finds GameSlate has a main
+- **PAIRING-72** An unpaired device that finds GameSlate has a main
   device gets one page, whatever address it opened, and it is **the page a Home Screen icon opens**.
   Its first line, on an iPad or phone, is the code field: "This device isn't paired. Type the code
   from the PC:" with the field for the eight digits (PAIRING-75), and under it, in smaller steps,
@@ -107,9 +107,12 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   secure address to type a code." It shows no game, no plugin, no setting, no device name and no
   navigation to any of them: the app's bar, tabs and Settings are not drawn. It adds: "On the PC
   itself, open http://localhost:<port>/" (the PC's own browser is the PC only at that address,
-  PAIRING-73), and "To turn sharing off, use GameSlate on the PC or a paired device (Settings →
-  Share with another device)." (PAIRING-82), and on https whose certificate steps aren't done, the
-  link to them (PAIRING-04). It asks the PC nothing but PAIRING-70's list and opens no
+  PAIRING-73; the port is the one the page was opened on, and a page opened with none, https at the
+  default port, which can't know the plain-http port, says to use the port GameSlate shows when it
+  starts instead of guessing one), and "To turn sharing off, use GameSlate on the PC or a paired
+  device (Settings → Share with another device)." (PAIRING-82). It has no link to the certificate
+  steps (PAIRING-04): a page that loaded over https has already got past the certificate, and one
+  that could not never loads. It asks the PC nothing but PAIRING-70's list and opens no
   WebSocket. **It learns that something changed:** it asks `GET /api/pairing` whenever its socket
   closes or cannot open, and on a slow timer (every 3 seconds, as PAIRING-40's page does) while it
   is unpaired, so a device the PC then pairs leaves it without a reload; and on an `unpaired`
@@ -125,7 +128,10 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   plain http that finds the field hidden with its reason; a test of Remove under an open paired
   page (the socket closes, the page asks `/api/pairing`, finds `unpaired`, and shows the page with
   none of the old state); and a test of a factory reset under an open unpaired page that sends no
-  claim and says it was reset; and PAIRING-71's refusals for all the rest._
+  claim and says it was reset; and PAIRING-71's refusals for all the rest. (The door is
+  `panels/PairingGate.tsx` over `hooks/usePairingGate.ts`, tested in `panels/UnpairedPage.test.tsx`
+  and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
+  it has no socket.)
 - _PAIRING-73 (not built: #929's build PR) The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no main device. It is

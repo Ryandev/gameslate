@@ -1,0 +1,106 @@
+import { useState } from 'react';
+import { typedCodeDigits } from '../connection/pairing-link.js';
+import { reloadDocument } from '../connection/reload-document.js';
+
+/*
+ * The one page an unpaired device is shown, and the page a Home Screen icon opens (PAIRING-72):
+ * the code field first, the steps under it, and nothing of the player's: no bar, no tabs, no
+ * Settings. Every word is the core's own, never a plugin's or the PC's state.
+ */
+
+export const NOT_PAIRED_LINE = "This device isn't paired. Type the code from the PC:";
+export const NEEDS_HTTPS_LINE = 'Open this page at its secure address to type a code.';
+export const WAS_RESET_LINE =
+    'GameSlate was reset. Reload this page to make this device the main device.';
+export const TURN_OFF_LINE =
+    'To turn sharing off, use GameSlate on the PC or a paired device (Settings → Share with another device).';
+export const WRONG_SHAPE_LINE = 'Type the eight digits shown on the PC.';
+
+/** Where the PC's own browser opens GameSlate: that address is the PC, any other is a device on
+ * the network (PAIRING-73). The port is the page's own when it shows one; an https page at the
+ * default port can't see the plain-http port, so it says where to read it. */
+const onThePcLine = (port: string): string =>
+    port === ''
+        ? 'On the PC itself, open http://localhost with the port GameSlate shows when it starts.'
+        : `On the PC itself, open http://localhost:${port}/`;
+
+const GETTING_A_CODE =
+    'To get a code: on the PC, choose Settings → Share with another device → Add a device, then scan its code or type the short code here.';
+
+function CodeField(props: {
+    secure: boolean;
+    sending: boolean;
+    refused: string | null;
+    onSpend: (digits: string) => void;
+}) {
+    const [typed, setTyped] = useState('');
+    const [shapeWrong, setShapeWrong] = useState(false);
+    if (!props.secure) return <p className="no-game-steps-title">{NEEDS_HTTPS_LINE}</p>;
+    const send = () => {
+        const digits = typedCodeDigits(typed);
+        setShapeWrong(digits === null);
+        if (digits !== null) props.onSpend(digits);
+    };
+    return (
+        <form
+            onSubmit={e => {
+                e.preventDefault();
+                send();
+            }}
+        >
+            <label>
+                <span className="no-game-steps-title">{NOT_PAIRED_LINE}</span>
+                <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="1234 5678"
+                    value={typed}
+                    onChange={e => setTyped(e.target.value)}
+                />
+            </label>
+            <button type="submit" disabled={props.sending}>
+                Pair this device
+            </button>
+            {shapeWrong && <p role="alert">{WRONG_SHAPE_LINE}</p>}
+            {props.refused !== null && <p role="alert">{props.refused}</p>}
+        </form>
+    );
+}
+
+export function UnpairedPage(props: {
+    /** false: GameSlate has no main device, so it was reset (PAIRING-73) */
+    hasMain: boolean;
+    /** the page is https: only there may a code be typed */
+    secure: boolean;
+    /** the page's own port, '' when its address shows none */
+    port: string;
+    sending: boolean;
+    refused: string | null;
+    onSpend: (digits: string) => void;
+}) {
+    return (
+        <main className="fm-main no-game-steps">
+            {props.hasMain ? (
+                <CodeField
+                    secure={props.secure}
+                    sending={props.sending}
+                    refused={props.refused}
+                    onSpend={props.onSpend}
+                />
+            ) : (
+                <>
+                    <p className="no-game-steps-title">{WAS_RESET_LINE}</p>
+                    <button type="button" onClick={reloadDocument}>
+                        Reload
+                    </button>
+                </>
+            )}
+            <ol className="no-game-steps-list">
+                <li>{GETTING_A_CODE}</li>
+                <li>{onThePcLine(props.port)}</li>
+                <li>{TURN_OFF_LINE}</li>
+            </ol>
+        </main>
+    );
+}

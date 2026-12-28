@@ -26,6 +26,13 @@ export function takePairingCode(
     return code;
 }
 
+/** The eight digits typed into the unpaired page's field, "1234 5678" or "12345678" (PAIRING-72,
+ * 75); null for anything else, which is never sent. */
+export function typedCodeDigits(typed: string): string | null {
+    const digits = typed.replace(/\s/g, '');
+    return /^\d{8}$/.test(digits) ? digits : null;
+}
+
 /** The words a refusal comes with: the PC's own, or what went wrong reaching it. */
 const reasonOf = async (res: Response): Promise<string> => {
     const body: unknown = await res.json().catch(() => null);
