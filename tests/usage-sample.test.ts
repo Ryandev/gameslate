@@ -131,6 +131,59 @@ describe('usage-sample', () => {
         expect(long.out).toEqual([]);
     });
 
+    /* Deps whose clock moves 1 s per sample; `statOf(n)` is the nth /proc stat read. */
+    function busyDeps(statOf: (n: number) => string, status = 'VmRSS:\t 1024 kB') {
+        const out: string[] = [];
+        const err: string[] = [];
+        const sleeps: number[] = [];
+        let statReads = 0;
+        let clock = 0;
+        const deps = {
+            readFile: (file: string) => (file.endsWith('/stat') ? statOf(statReads++) : status),
+            sleep: (ms: number) => {
+                sleeps.push(ms);
+                return Promise.resolve();
+            },
+            now: () => (clock += 1000),
+            hasProc: () => true,
+            today: () => '2026-12-25',
+            out: (line: string) => out.push(line),
+            err: (line: string) => err.push(line),
+        };
+        return { deps, out, err, sleeps };
+    }
+    const statWithTicks = (ticks: number) =>
+        `42 (x) S 1 42 42 0 -1 0 0 0 0 0 ${ticks} 0 0 0 20 0 1 0 1 1 1`;
+
+    it('PRINCIPLES-20: the printed CPU is the tick change over 100 Hz and the elapsed seconds', async () => {
+        const { deps, out, sleeps } = busyDeps(n => statWithTicks(n * 50));
+        expect(await main(['--pid', '7', '--seconds', '2'], deps)).toBe(0);
+        expect(out[0]).toContain('mean 50.0% of one core (peak 50.0%)');
+        expect(sleeps).toEqual([1000, 1000]);
+    });
+
+    it('PRINCIPLES-20: --seconds takes 2 and 3600, and refuses 1', async () => {
+        const low = busyDeps(n => statWithTicks(n));
+        expect(await main(['--pid', '7', '--seconds', '1'], low.deps)).toBe(1);
+        expect(low.err[0]).toContain('2 to 3600');
+        const high = busyDeps(n => statWithTicks(n));
+        expect(await main(['--pid', '7', '--seconds', '3600'], high.deps)).toBe(0);
+        expect(high.out[0]).toContain('3601 samples');
+    });
+
+    it('PRINCIPLES-20: a /proc file in an unexpected form says which, not that the process ended', async () => {
+        const noStat = busyDeps(() => '42 (x) S 1');
+        expect(await main(['--pid', '7', '--seconds', '2'], noStat.deps)).toBe(1);
+        expect(noStat.err.join('\n')).toContain('/proc/7/stat');
+        expect(noStat.err.join('\n')).toContain('utime');
+        expect(noStat.err.join('\n')).not.toContain('it ended');
+        const noRss = busyDeps(() => statWithTicks(1), 'Name:\tx');
+        expect(await main(['--pid', '7', '--seconds', '2'], noRss.deps)).toBe(1);
+        expect(noRss.err.join('\n')).toContain('/proc/7/status');
+        expect(noRss.err.join('\n')).toContain('VmRSS');
+        expect(noRss.err.join('\n')).not.toContain('it ended');
+    });
+
     it('PRINCIPLES-20: run from a path with a space, it does not exit 0 silently', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage sample '));
         try {

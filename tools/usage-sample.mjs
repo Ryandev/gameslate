@@ -74,7 +74,7 @@ const realDeps = {
     sleep,
     now: () => performance.now(),
     hasProc: () => existsSync('/proc/self/stat'),
-    today: () => new Date().toISOString().slice(0, 10),
+    today: () => new Date().toLocaleDateString('en-CA') /* local date, YYYY-MM-DD */,
     out: line => console.log(line),
     err: line => console.error(line),
 };
@@ -82,19 +82,35 @@ const realDeps = {
 /** A read of the process's /proc files that failed, with the system's reason. */
 class ReadError extends Error {}
 
-function takeSample(pid, deps) {
+function readProcFile(path, deps) {
     try {
-        return {
-            atMs: deps.now(),
-            cpuTicks: parseProcStat(deps.readFile(`/proc/${pid}/stat`)),
-            rssKb: parseProcStatusRssKb(deps.readFile(`/proc/${pid}/status`)),
-        };
+        return deps.readFile(path);
     } catch (cause) {
         const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
         throw new ReadError(String(code ?? (cause instanceof Error ? cause.message : cause)), {
             cause,
         });
     }
+}
+
+/* A file that read but is not in the expected form is a plain Error naming the file: not "ended". */
+function parseProcFile(path, text, parse) {
+    try {
+        return parse(text);
+    } catch (cause) {
+        throw new Error(`${path}: ${cause instanceof Error ? cause.message : cause}`, { cause });
+    }
+}
+
+function takeSample(pid, deps) {
+    const atMs = deps.now();
+    const statPath = `/proc/${pid}/stat`;
+    const statusPath = `/proc/${pid}/status`;
+    return {
+        atMs,
+        cpuTicks: parseProcFile(statPath, readProcFile(statPath, deps), parseProcStat),
+        rssKb: parseProcFile(statusPath, readProcFile(statusPath, deps), parseProcStatusRssKb),
+    };
 }
 
 /**
