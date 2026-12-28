@@ -1273,7 +1273,11 @@ describe('a plugin page: plugins added by URL', () => {
     });
 
     describe('the folder the game runs from', () => {
-        const found = { id: 'offer-1', folder: '~/Apps/doom-port' };
+        const found = {
+            id: 'offer-1',
+            folder: '~/Apps/doom-port',
+            lines: [{ folder: '~/Apps/doom-port', files: 'every .wad file' }],
+        };
         const lookedFor = [{ folder: '~/Steam/rerelease', files: 'every .wad file' }];
         const withFound = (over: Partial<PluginView['games'][number]> = {}) =>
             plugin.games.map(g => ({ ...g, found, ...over }));
@@ -1291,6 +1295,23 @@ describe('a plugin page: plugins added by URL', () => {
             expect(offer?.textContent).not.toContain('~/Games/mm');
             expect(offer?.textContent).not.toContain('~/Steam/rerelease');
             expect(offer?.querySelectorAll('li')).toHaveLength(1);
+        });
+
+        it("SETTINGS-620: the offer says the one line the PC sends for the found folder, whole, not joined from the game's locations", () => {
+            const files = 'every .z64 file; in its mods folder: every .o2r file, every .otr file';
+            const games = withFound({
+                found: { ...found, lines: [{ folder: found.folder, files }] },
+                lookedFor: [
+                    { folder: '~/Games/a', files: 'every .z64 file' },
+                    { folder: '~/Games/b', files: 'in its mods folder: every .o2r file' },
+                ],
+            });
+            const r = render(
+                <OnPluginPage api={api({ data: data([{ ...plugin, games }]) })} mayChange />,
+            );
+            const offer = r.button('Use this folder')?.closest('.plugin-source-row');
+            const items = [...(offer?.querySelectorAll('li') ?? [])];
+            expect(items.map(li => li.textContent)).toEqual([`~/Apps/doom-port: ${files}`]);
         });
 
         it('GAMEDIR-07, GAMEDIR-31: shows the folder and the files read before anything is read, and posts nothing', () => {

@@ -2145,7 +2145,9 @@ Settings' busy row goes to the game (#842, #865).
 
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
-  and none of the plugin's other folders (the maintainer, 2026-12-27, #741).
+  and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
+  says it from all the game's patterns under the found folder, each once, and the page shows it as
+  sent, never joining lines of its own.
 - **SETTINGS-621** The Build line of the first-time read question names the build by its version
   when the plugin gives one ("9.3.3"), and by its name only when it gives none, so a Windows program
   isn't named by its file ("soh.exe"). The daemon sends the version beside the name.

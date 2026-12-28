@@ -299,7 +299,11 @@ describe('what may be proposed (GAMEDIR-04, 05)', () => {
 
 /* ---- on a disk: a game folder holding the files its plugin declares ---- */
 
-const manifestOf = (files: string[], extra: Record<string, unknown> = {}) =>
+const manifestOf = (
+    files: string[],
+    extra: Record<string, unknown> = {},
+    more: Array<Record<string, unknown>> = [],
+) =>
     PluginManifestSchema.parse({
         id: 'demo',
         name: 'Demo plugin',
@@ -314,7 +318,7 @@ const manifestOf = (files: string[], extra: Record<string, unknown> = {}) =>
                 id: 'g',
                 title: 'Game',
                 dataFolderEnv: 'SHIP_HOME',
-                inputs: [{ label: 'The game', folders: ['~/Games/g'], files, ...extra }],
+                inputs: [{ label: 'The game', folders: ['~/Games/g'], files, ...extra }, ...more],
             },
         ],
     });
@@ -326,8 +330,12 @@ const touch = (...files: string[]) => {
     }
 };
 
-function rig(files = ['oot.o2r'], extra: Record<string, unknown> = {}) {
-    const manifest = manifestOf(files, extra);
+function rig(
+    files = ['oot.o2r'],
+    extra: Record<string, unknown> = {},
+    more: Array<Record<string, unknown>> = [],
+) {
+    const manifest = manifestOf(files, extra, more);
     const game = present(manifest.games[0], 'the manifest has no game');
     const log: string[] = [];
     let processes: ProgramView = view('/nowhere/none');
@@ -867,6 +875,25 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
             l => l.folder === offered.folder,
         );
         expect(added).toEqual(offered.lines);
+    });
+
+    it('SETTINGS-620: a game with two locations, one with a subfolder, has one line under the found folder, each file said once', () => {
+        const r = rig(['oot.z64', 'mm.z64'], {}, [
+            {
+                label: 'Mods',
+                folders: ['~/Games/g'],
+                files: ['mods/*.o2r', 'mods/*.otr', 'oot.z64'],
+            },
+        ]);
+        touch(path.join(home, 'Apps', 'soh', 'oot.z64'));
+        r.run(path.join(home, 'Apps', 'soh', 'soh'));
+        const offered = present(foundFolder(r.game, r.pc()), 'no folder found');
+        expect(offered.lines).toEqual([
+            {
+                folder: '~/Apps/soh',
+                files: 'oot.z64, mm.z64; in its mods folder: every .o2r file, every .otr file',
+            },
+        ]);
     });
 
     it('GAMEDIR-08: a yes to a link that has been moved since it was shown records nothing', () => {

@@ -147,23 +147,16 @@ export function SourceRow(props: {
     );
 }
 
-/** The files read from a folder found for this game: the game's own files, under that folder alone
- * (SETTINGS-620). Not the plugin's other folders or games'. None named: no line, no claim. */
-function foundFolderLines(game: Game, folder: string): FileLine[] {
-    const files = [...new Set((game.lookedFor ?? []).map(l => l.files))];
-    return files.length > 0 ? [{ folder, files: files.join('; ') }] : [];
-}
-
 /** A folder the PC found for a game (where it runs, or its data variable), shown before
  * anything is read from it: the player's yes makes it a place to build from, their no leaves
  * it be (GAMEDIR-07, 08, 31). */
 export function FoundFolder(props: {
     game: Game;
-    found: { id: string; folder: string };
+    found: { id: string; folder: string; lines: readonly FileLine[] };
     answer: (id: string, use: boolean) => Promise<void>;
 }) {
     const { game, found } = props;
-    const lines = foundFolderLines(game, found.folder);
+    const { lines } = found;
     const [problem, setProblem] = useState<string | null>(null);
     /* the answer's failure is caught below and shown: nothing is left to await at a click */
     const send = (use: boolean) =>
