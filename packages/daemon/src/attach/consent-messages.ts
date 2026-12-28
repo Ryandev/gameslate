@@ -21,6 +21,7 @@ export const WarningSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('build-not-listed') }),
     z.object({ kind: z.literal('outside-game-folders') }),
     z.object({ kind: z.literal('hidden-in-home') }),
+    z.object({ kind: z.literal('path-unseen') }),
     z.object({ kind: z.literal('also-wanted'), pluginId: z.string(), plugin: z.string() }),
     z.object({ kind: z.literal('found-running') }),
 ]);

@@ -243,6 +243,9 @@ interface MapPlaceholderProps {
     mapsJob: JobStatus | null;
     nudgeCard: NudgeCardState | null;
     onNudge: (tier: 1 | 2) => void;
+    /** where the player builds the maps from this page (FIRSTRUN-25): the Map's own button just
+     * below, nothing on a screen that may not change plugins, or nothing yet */
+    buildButton?: 'below' | 'elsewhere' | 'none';
 }
 
 export type MapBuild = 'not-offered' | 'not-built' | 'built' | 'unknown';
@@ -258,16 +261,21 @@ export function mapBuildFor(
     return extraction;
 }
 
+/* FIRSTRUN-25: points only at a button that is on this page; a screen that can't build says where */
+function notBuiltText(button: 'below' | 'elsewhere' | 'none'): string {
+    if (button === 'elsewhere') return 'Answer on the PC or a paired device.';
+    const none =
+        "This game's maps are built on your PC from your own game files, and none are built yet";
+    return button === 'below' ? `${none}: press "Build maps" below.` : `${none}.`;
+}
+
 function noMapText(p: MapPlaceholderProps): string {
     const place = `"${p.locationLabel ?? ''}"`;
     switch (p.mapBuild) {
         case 'not-offered':
             return `No floorplan is registered for ${place}.`;
         case 'not-built':
-            return (
-                "This game's maps are built on your PC from your own game files, and none are " +
-                'built yet: open the cog (⚙) and press "Build maps".'
-            );
+            return notBuiltText(p.buildButton ?? 'none');
         case 'built':
             return `No map of ${place} was built from your game files.`;
         case 'unknown':

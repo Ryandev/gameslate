@@ -1939,4 +1939,61 @@ describe('what GameSlate reads (#25)', () => {
         r.rerender(at(loaded, 2));
         expect(window.location.hash).toBe('#settings/plugins/b');
     });
+
+    describe('FIRSTRUN-32, FIRSTRUN-33: what a Windows PC cannot do is not offered', () => {
+        afterEach(() => vi.unstubAllGlobals());
+        const noFolder: PluginView['games'][number] = {
+            ...doomGame,
+            sources: [],
+            lookedFor: [{ folder: '~/Steam/rerelease', files: 'every .wad file' }],
+        };
+        const shown = async (pcOs: 'windows' | 'other', readsOnWindows: boolean | undefined) => {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(() =>
+                    Promise.resolve(new Response(JSON.stringify({ pcOs, windowsGames: false }))),
+                ),
+            );
+            const a = api({
+                data: {
+                    ...(api().data as PluginsResponse),
+                    plugins: [
+                        {
+                            ...plugin,
+                            ...(readsOnWindows === undefined ? {} : { readsOnWindows }),
+                            games: [noFolder],
+                        },
+                    ],
+                },
+            });
+            const r = render(<OnPluginPage mayChange api={a} />);
+            await act(async () => {
+                await new Promise(done => setTimeout(done, 0));
+            });
+            return r.text();
+        };
+
+        it('FIRSTRUN-32: says "Not read on Windows yet." in place of the live switch, for a plugin the PC says reads nothing there', async () => {
+            const text = await shown('windows', false);
+            expect(text).toContain('Not read on Windows yet.');
+            expect(text).not.toContain('Read the live game');
+        });
+
+        it('FIRSTRUN-32: keeps the switch for a plugin that is read there, on another system, and when the PC says nothing', async () => {
+            for (const [os, reads] of [
+                ['windows', true],
+                ['other', false],
+                ['windows', undefined],
+            ] as const) {
+                const text = await shown(os, reads);
+                expect(text).toContain('Read the live game');
+                expect(text).not.toContain('Not read on Windows yet.');
+            }
+        });
+
+        it('FIRSTRUN-33: leaves out the extract-assets command on Windows, and keeps it elsewhere', async () => {
+            expect(await shown('windows', true)).not.toContain('gameslate extract-assets');
+            expect(await shown('other', true)).toContain('gameslate extract-assets doom');
+        });
+    });
 });

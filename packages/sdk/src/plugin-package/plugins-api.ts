@@ -178,6 +178,10 @@ export const PluginViewSchema = z.object({
      * `shownCredits` keeps the rest when one fails */
     credits: z.preprocess(shownCredits, PluginCreditsSchema),
     features: z.object({ live: Feature, assets: Feature }),
+    /** whether the PC can read any of its games on Windows: one read inside an emulator, or a
+     * program the core lists there. False says "Not read on Windows yet" on a Windows PC
+     * (FIRSTRUN-32); absent from a PC that doesn't say, taken as unknown, never as false */
+    readsOnWindows: z.boolean().optional(),
     /** what it may read and fetch, in the core's words: the permission lines shown at install
      * (SETTINGS-72); each line's own text is the manifest's, shown as text */
     mayRead: z.array(plainText(300)),

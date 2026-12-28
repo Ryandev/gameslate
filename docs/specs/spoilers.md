@@ -486,6 +486,11 @@ device and never sent anywhere but as the filter above.
   Hint, this visit only), and a done quest or entry draws it. The Map's Next card and a side
   quest's `steps` draw no directions, only a title or a label, and keep to that. A step that is
   not Next opens its directions with the tap that opens its row. _(#840)_
+- **SPOILERS-83** A main mission's `detail` is drawn at once, at every level, with no Show how or
+  Hint: in a game with no walkthrough it is plain facts (a cup's tracks, a medal's hits, a count
+  of scenes), not a method, and a page of them under buttons hid nothing worth hiding. Only a
+  side quest's detail (SPOILERS-81) waits. A pack's own mark for a detail that is a note, not
+  a method, is left for later. _(#866)_
 - **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
   go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
   _(#840)_

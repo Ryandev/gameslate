@@ -49,7 +49,7 @@ function rig(opts: { buildFoldersProblem?: string } = {}) {
         blocks,
         plugins: () => l.plugins,
         pc: () => null,
-        exePathOf: () => null,
+        exePathOf: () => ({ kind: 'gone' }),
         log: () => {},
         say: () => {},
         readable: () => {},
