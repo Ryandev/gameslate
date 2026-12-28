@@ -21,6 +21,7 @@ import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
+import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
 
 /** What the wrapper asks before it opens a game and while it reads one (SETTINGS-74): the block
@@ -352,7 +353,7 @@ export class WrappedGame {
         }
         this.lastBlockedNotice = null;
         /* its plugin was switched off as it started: not opened again until it may restart */
-        return (plugin.switchedOff?.()?.retryInMs ?? 0) === 0;
+        return !waitsToRestart(plugin);
     }
 
     /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */

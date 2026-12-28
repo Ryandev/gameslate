@@ -1,6 +1,7 @@
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
 import type { ElfSymbol, LoadedBuild } from './elf.js';
+import { monotonicMs } from './clock.js';
 import { currentOs } from './os/current.js';
 import { processesOf, type Os } from './os/os.js';
 import type {
@@ -131,20 +132,38 @@ export function openGameSession(plugin: GamePlugin, reader: MemoryReader): Plugi
     return startSession(plugin, reader, () => gameMemoryOf(reader, []));
 }
 
+/** How long after a new session failed to start the next try is, the plugin not switched off:
+ * doubling at each failure in a row, up to the cap. */
+export const FIRST_REOPEN_GAP_MS = 1200;
+export const MAX_REOPEN_GAP_MS = 60_000;
+
 /**
  * The plugin's session on `memory`, for every reader the core has (REPORTS-53, 54). When the
  * sandbox switches the plugin off, the dead session is closed and a new one opened on the same
- * memory, at the first poll a fresh runtime is allowed; until then a poll has no state and does
+ * memory, at the first poll a fresh runtime is allowed; until then a poll has no state and reads
  * nothing. The reader sees one session throughout, so its game is never said to have stopped.
  */
-export function sessionOn(plugin: GamePlugin, memory: GameMemory): PluginSession | null {
+export function sessionOn(
+    plugin: GamePlugin,
+    memory: GameMemory,
+    now: () => number = monotonicMs,
+): PluginSession | null {
     let session = plugin.createSession(memory);
     if (!session) return null;
+    let closed = false;
+    let nextTryAt = -Infinity;
+    let gapMs = FIRST_REOPEN_GAP_MS;
     const live = (): PluginSession | null => {
         /* no session: the last try to open one again failed */
         const off = session ? session.switchedOff?.() : plugin.switchedOff?.();
         if (session && !off) return session;
+        /* a dead session has no state to give: asked only so that it tells its reading stopped */
+        void session?.poll();
         if (off && off.retryInMs > 0) return null;
+        if (!session && now() < nextTryAt) return null;
+        /* set before the try, which may throw */
+        nextTryAt = now() + gapMs;
+        gapMs = Math.min(gapMs * 2, MAX_REOPEN_GAP_MS);
         const ended = session;
         session = null;
         ended?.close();
@@ -155,11 +174,16 @@ export function sessionOn(plugin: GamePlugin, memory: GameMemory): PluginSession
              * declines and is asked again at the next poll. */
         }
         session = plugin.createSession(memory);
+        if (session) gapMs = FIRST_REOPEN_GAP_MS;
         return session;
     };
     return {
-        poll: () => live()?.poll() ?? null,
-        close: () => session?.close(),
+        /* closed: a late poll must not open a session nobody would close */
+        poll: () => (closed ? null : (live()?.poll() ?? null)),
+        close: () => {
+            closed = true;
+            session?.close();
+        },
     };
 }
 

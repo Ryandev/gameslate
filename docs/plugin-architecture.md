@@ -793,8 +793,9 @@ The boundary is made real inside this repo first, then repos are split:
    when it may restart (REPORTS-53 to 55). The real
    bundles decode identically to native (`tests/sandbox-plugins.test.ts`). Two gaps remain:
    - Calls run on the daemon's thread, not a worker (a poll is well under 1 ms). A crafted
-     allocation pattern can stall the daemon for about 4 s before the cap stops it, once per
-     plugin. Extraction jobs (step 5) need a worker anyway; live calls can move there too.
+     allocation pattern can stall the daemon for about 4 s before the cap stops it, and one that
+     catches its own out-of-memory errors held it for 18 to 58 s in a probe (2026-12-28), each
+     time it is restarted: 3 times an hour for calls over 2 s (REPORTS-55). Extraction jobs (step 5) need a worker anyway; live calls can move there too.
    - ~~Extractors (`extract.mjs`) still run unsandboxed with Node until step 5.~~ None do since
      sdk 0.3.19 ("Closing the sandbox", item 2).
 5. **Extractor jobs.** *Core and Doom done (2026-11-28); UI and Zelda to do.* A plugin's

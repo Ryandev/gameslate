@@ -345,9 +345,9 @@ describe('PluginSandbox', () => {
 
     /* a source whose poll stalls, throws or reads as `mode` says, on a clock that moves a
      * millisecond a read, so each stall ends at its budget whatever the machine's load */
-    function stalling(start = '') {
-        const clock = { ms: 0 };
-        const control = { mode: 'ok' };
+    function stalling(start = '', load = '') {
+        const clock = { ms: 0, step: 1 };
+        const control = { mode: 'ok', lateMs: 0 };
         const lines: string[] = [];
         const problems: string[] = [];
         const code = guest(
@@ -355,15 +355,18 @@ describe('PluginSandbox', () => {
              if (m === '1') for (;;) {}
              if (m === '2') throw new Error('one bad read');
              ${stateWith('"ok"')}`,
+            load,
         ).replace('createSession: (gameId, h, info) => {', `$& ${start}`);
         const sandbox = new PluginSandbox(quickJs, code, 'demo', {
             log: l => lines.push(l),
-            now: () => ++clock.ms,
+            now: () => (clock.ms += clock.step),
             onProblem: p => problems.push(p.kind),
         });
         const mem = memory({
-            resolveSymbol: () =>
-                control.mode === 'stall' ? 1n : control.mode === 'throw' ? 2n : 0n,
+            resolveSymbol: () => {
+                if (control.mode === 'late') clock.ms += control.lateMs;
+                return control.mode === 'stall' ? 1n : control.mode === 'throw' ? 2n : 0n;
+            },
         });
         const [source] = sandbox.module(sandbox.describe()).sources;
         const open = () => source?.createSession(mem) ?? null;
@@ -436,30 +439,152 @@ describe('PluginSandbox', () => {
         expect(session?.poll()?.locationId).toBe('ok');
     });
 
+    /* a plugin whose views stall while `stall` is set, with a session on the same runtime */
+    function stallingViews() {
+        const control = { stall: false, ms: 0 };
+        const told: Array<[string, string | undefined, string]> = [];
+        const pack = {
+            id: 'g',
+            title: 'G',
+            world: { unitsPerMeter: 1 },
+            catalogue: {
+                items: [],
+                counters: [],
+                flagSets: [],
+                inventoryLayouts: [],
+                missions: [],
+                collectibles: [],
+                reference: [],
+                chips: [],
+                pinRules: [],
+            },
+        };
+        const code = guest(stateWith('"ok"'))
+            .replace(
+                JSON.stringify(JSON.stringify(description)),
+                JSON.stringify(JSON.stringify({ ...description, packs: [pack] })),
+            )
+            .replace(
+                'views: () =>',
+                "views: (g, s) => { if (JSON.parse(s).locationId === 'stall') for (;;) {} return",
+            )
+            .replace('timelines: [] })', 'timelines: [] }); }');
+        const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+            log: () => {},
+            now: () => ++control.ms,
+            onProblem: (p, _said, call) => told.push([p.kind, p.gameId, call]),
+        });
+        const module = sandbox.module(sandbox.describe());
+        const strip = (locationId: string) =>
+            module.packs[0]?.describeState?.({ ...state, locationId });
+        return { control, told, strip, session: module.sources[0]?.createSession(memory()) };
+    }
+
+    it('REPORTS-53: views that stall get the same restarts as a poll, with no session asked for', () => {
+        const { control, strip } = stallingViews();
+        expect(() => strip('stall')).toThrow(/interrupted/);
+        expect(strip('here')).toEqual([]);
+        expect(() => strip('stall')).toThrow(/interrupted/);
+        /* the second stall within the hour waits its 30 s (REPORTS-55) */
+        expect(() => strip('there')).toThrow(/switched off/);
+        control.ms += 30_000;
+        expect(strip('there')).toEqual([]);
+    });
+
+    it('REPORTS-53: a session that another call switched off tells of its stopped reading, once', () => {
+        const { told, strip, session } = stallingViews();
+        expect(session?.poll()?.locationId).toBe('ok');
+        expect(() => strip('stall')).toThrow(/interrupted/);
+        expect(told).toEqual([['over-time', 'g', 'views']]);
+        for (let i = 0; i < 3; i++) expect(session?.poll()).toBeNull();
+        expect(told.slice(1)).toEqual([['over-time', 'g', 'poll']]);
+    });
+
     it('REPORTS-54: a start that keeps failing is logged once', () => {
         const { lines, open } = stalling(`throw new Error('not ready');`);
         for (let i = 0; i < 3; i++) expect(open()).toBeNull();
         expect(lines.filter(l => /failed to start/.test(l))).toHaveLength(1);
     });
 
-    it('REPORTS-55: a restart whose load runs over its budget leaves the plugin off until the next is allowed', () => {
-        const { clock, control, lines, open, source } = stalling();
-        const session = open();
-        control.mode = 'stall';
-        session?.poll();
-        control.mode = 'ok';
-        const loads = vi.spyOn(quickJs, 'newRuntime').mockImplementationOnce(() => {
-            throw new Error('loading: interrupted');
+    /* polls a stalled runtime that ends after `lateMs` more on the clock */
+    function stallFor(run: ReturnType<typeof stalling>, lateMs: number) {
+        const session = run.open();
+        run.control.mode = 'late';
+        run.control.lateMs = lateMs;
+        expect(session?.poll()).toBeNull();
+        run.control.mode = 'ok';
+        return session?.switchedOff?.()?.retryInMs ?? -1;
+    }
+
+    it('REPORTS-55: the wait counts from when the plugin was switched off, though the stall itself outlasted it', () => {
+        const run = stalling();
+        expect(stallFor(run, 1000)).toBe(0);
+        const opened = run.open();
+        /* 31 s of good reads, then a stall: from the last restart, its 30 s would be over */
+        run.clock.ms += 31_000;
+        expect(opened?.poll()?.locationId).toBe('ok');
+        run.control.mode = 'late';
+        opened?.poll();
+        const wait = opened?.switchedOff?.()?.retryInMs ?? 0;
+        expect(wait).toBeGreaterThan(29_900);
+        expect(wait).toBeLessThanOrEqual(30_000);
+    });
+
+    it.each([
+        ['an overrun of a loaded PC', 600, 8],
+        ['a call held far over its budget', 40_000, 3],
+    ])('REPORTS-55: %s (%i ms) gets %i restarts in the hour', (_what, lateMs, restarts) => {
+        const run = stalling();
+        stallFor(run, lateMs);
+        const from = run.clock.ms;
+        for (let minute = 0; minute < 59; minute += 0.25) {
+            run.clock.ms = Math.max(run.clock.ms, from + minute * 60_000);
+            if (run.source?.switchedOff?.()?.retryInMs === 0) stallFor(run, lateMs);
+        }
+        expect(run.lines.filter(l => /: restarted/.test(l))).toHaveLength(restarts);
+    });
+
+    it('REPORTS-55: a restart whose load runs over its budget is a stall of its own: the next waits', () => {
+        const run = stalling('', 'for (let i = 0; i < 1e6; i++) {}');
+        stallFor(run, 1000);
+        run.clock.step = 700;
+        expect(run.open()).toBeNull();
+        run.clock.step = 1;
+        expect(run.lines.at(-1)).toMatch(/restart failed: demo: loading: interrupted/);
+        const wait = run.source?.switchedOff?.()?.retryInMs ?? 0;
+        expect(wait).toBeGreaterThan(29_900);
+        run.clock.ms += wait;
+        expect(run.open()?.poll()?.locationId).toBe('ok');
+    });
+
+    it('REPORTS-54, 55: a restart whose load fails another way counts as a breach, said in one short line', () => {
+        const run = stalling();
+        stallFor(run, 1000);
+        const loads = vi.spyOn(quickJs, 'newRuntime').mockImplementation(() => {
+            throw new Error(`no\nroom ${'x'.repeat(5000)}`);
         });
         try {
-            expect(open()).toBeNull();
+            for (let i = 0; i < 10; i++) expect(run.open()).toBeNull();
+            /* the stall's own restart, then a breach's three */
+            expect(loads).toHaveBeenCalledTimes(4);
         } finally {
             loads.mockRestore();
         }
-        expect(lines.at(-1)).toBe('[plugins] demo: restart failed: loading: interrupted');
-        expect(source?.switchedOff?.()?.retryInMs).toBeGreaterThan(29_000);
-        clock.ms += 30_000;
-        expect(open()?.poll()?.locationId).toBe('ok');
+        expect(run.source?.switchedOff?.()?.retryInMs).toBeGreaterThan(59 * 60_000);
+        const said = run.lines.at(-1) ?? '';
+        expect(said).toMatch(/restart failed: no room x+$/);
+        expect(said.length).toBeLessThan(600);
+    });
+
+    it('REPORTS-54: what a plugin says as it fails to start is one short line', () => {
+        const { lines, open } = stalling(
+            `throw new Error('no\\n[fake] line ' + 'x'.repeat(5000));`,
+        );
+        expect(open()).toBeNull();
+        const said = lines.find(l => /failed to start/.test(l)) ?? '';
+        expect(said).toContain('no [fake] line');
+        expect(said).not.toContain('\n');
+        expect(said.length).toBeLessThan(600);
     });
 
     /* The limit (32 MB) is what stops a bomb, so each one is sized to pass it with little to spare:

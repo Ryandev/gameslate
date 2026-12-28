@@ -30,12 +30,15 @@ export const HOST_FILES_REACHED = [
     'extract-to-store',
     'guest-command-line',
     'live-sandbox-core',
+    'log-line',
     'null-position',
     'quickjs-guest-core',
     'read-budget',
     'restart-budget',
+    'sandbox-limits',
     'sandbox-memory',
     'sandbox-problems',
+    'views-output',
     'wasm-core',
 ].map(name => `${SRC}/host/${name}.ts`);
 

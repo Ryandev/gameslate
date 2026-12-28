@@ -3,7 +3,6 @@ import {
     GameStateSchema,
     findInventoryContradiction,
     MONO_LIMITS,
-    PackViewsSchema,
     SandboxDescriptionSchema,
     STATE_LIMITS,
     schemaPathShape,
@@ -27,6 +26,7 @@ import {
     type SwitchedOff,
 } from '../plugin/index.js';
 import { commandLineForGuest } from './guest-command-line.js';
+import { logLine } from './log-line.js';
 import { nullPositionToNone } from './null-position.js';
 import {
     errorText,
@@ -34,11 +34,14 @@ import {
     PluginFault,
     QuickJsGuest,
     type HostFunction,
+    type SwitchOff,
 } from './quickjs-guest-core.js';
 import { ReadBudget } from './read-budget.js';
-import { RestartBudget } from './restart-budget.js';
+import { failedLoadOff, RestartBudget } from './restart-budget.js';
+import { SANDBOX_LIMITS } from './sandbox-limits.js';
 import { memoryCapabilities } from './sandbox-memory.js';
 import { parseOutput, problemOf, type ProblemContext, type OnProblem } from './sandbox-problems.js';
+import { viewsFrom } from './views-output.js';
 import type { WasmFile } from './wasm-core.js';
 import { guard } from '../guard.js';
 
@@ -57,23 +60,6 @@ import { guard } from '../guard.js';
  * still stalls the daemon only a few times an hour.
  */
 
-export const SANDBOX_LIMITS = {
-    /* the real plugins use about 3.5 MB after loading */
-    memoryBytes: 32 * 1024 * 1024,
-    stackBytes: 1024 * 1024,
-    loadMs: 3000,
-    callMs: 250,
-    /** the largest single memory read a plugin may ask for */
-    maxReadBytes: 16 * 1024 * 1024,
-    /** memory a plugin may read in any READ_WINDOW_MS, over all its sessions. The heaviest real
-     * reader, idtech1's thinker walk, reads about 280 bytes a thinker: about 0.6 MB a poll on
-     * the busiest Freedoom map, 2.3 MB at its 8,192-thinker cap, so 11.5 MB/s at 5 polls a
-     * second; the console plugins read a few KB of RAM a poll (2026-12-13) */
-    readBytesPerSecond: 64 * 1024 * 1024,
-    /** each WebAssembly module's memory (live code's modules import nothing else) */
-    wasmMemoryBytes: 16 * 1024 * 1024,
-} as const;
-
 /* the window the read budget is counted in */
 const READ_WINDOW_MS = 1000;
 
@@ -87,6 +73,8 @@ const locationNamesOf = (context: PackViewContext | undefined): LocationNames =>
 export class PluginSandbox {
     private guest: QuickJsGuest;
     private readonly restarts = new RestartBudget();
+    /* why the last restart's load failed; the guest is then still the one switched off before */
+    private failedLoad: SwitchOff | null = null;
     /* each game's last failed start as logged: a reader asks again at every poll */
     private readonly startFailures = new Map<string, string>();
     private readonly log: (line: string) => void;
@@ -157,20 +145,22 @@ export class PluginSandbox {
     /* A fresh runtime for a plugin that broke a limit, when one is allowed. Its old sessions die
      * with the old runtime (they already failed every call). */
     private restartIfSwitchedOff(): void {
-        const kind = this.guest.switchedOffBy;
-        if (kind === null) return;
+        const off = this.switchedOffFor;
+        if (off === null) return;
         const now = this.now();
-        if (this.restarts.waitMs(kind, now) > 0) return;
+        if (this.restarts.waitMs(off, now) > 0) return;
         /* spent before the load, which may itself run over on a busy PC */
-        this.restarts.spend(kind, now);
+        this.restarts.spend(off, now);
         let fresh: QuickJsGuest;
         try {
             fresh = this.newGuest();
         } catch (e) {
-            /* Recovered: logged; the plugin stays switched off until its next restart is allowed. */
-            this.log(`[plugins] ${this.name}: restart failed: ${errorText(e)}`);
+            /* Recovered: logged; the plugin stays switched off, now for what broke the load. */
+            this.failedLoad = failedLoadOff(e, now, this.now());
+            this.log(`[plugins] ${this.name}: restart failed: ${logLine(errorText(e))}`);
             return;
         }
+        this.failedLoad = null;
         this.guest.dispose();
         this.guest = fresh;
         this.memories.clear();
@@ -179,10 +169,14 @@ export class PluginSandbox {
         this.log(`[plugins] ${this.name}: restarted after breaking a sandbox limit`);
     }
 
+    private get switchedOffFor(): SwitchOff | null {
+        return this.failedLoad ?? this.guest.switchedOffFor;
+    }
+
     /* why no session of this plugin can read now, or null when it isn't switched off */
     private switchedOff(): SwitchedOff | null {
-        const kind = this.guest.switchedOffBy;
-        return kind === null ? null : { retryInMs: this.restarts.waitMs(kind, this.now()) };
+        const off = this.switchedOffFor;
+        return off === null ? null : { retryInMs: this.restarts.waitMs(off, this.now()) };
     }
 
     describe(): SandboxDescription {
@@ -238,6 +232,13 @@ export class PluginSandbox {
         const fault = new PluginFault(message, kind);
         this.record(fault, at, path);
         return fault;
+    }
+
+    /* a session's reading ended by a fault outside its own polls, told as a failed poll is */
+    private tellReadingStopped(guest: QuickJsGuest, gameId: string, buildId: string | null): void {
+        const kind = guest.switchedOffFor?.kind;
+        guard(kind, `${this.name}: its reading of ${gameId} stopped, but it isn't switched off`);
+        this.record(new PluginFault('switched off', kind), { call: 'poll', gameId, buildId });
     }
 
     private record(fault: PluginFault, at: ProblemContext, path?: string): void {
@@ -300,7 +301,7 @@ export class PluginSandbox {
                 }) === true;
         } catch (e) {
             /* Recovered: logged once, and `started` stays false, so the session is dropped just below. */
-            const failure = errorText(e);
+            const failure = logLine(errorText(e));
             if (this.startFailures.get(gameId) !== failure)
                 this.log(`[plugins] ${this.name}: ${gameId} session failed to start: ${failure}`);
             this.startFailures.set(gameId, failure);
@@ -313,6 +314,8 @@ export class PluginSandbox {
         this.startFailures.delete(gameId);
         /* dead with its own runtime, which stays switched off once a fresh one replaced it */
         const dead = () => guest.switchedOff;
+        /* its stopped reading was told: a poll that breaks a limit tells its own fault */
+        let stopTold = false;
         let lastProblem: string | null = null;
         const report = (problem: string) => {
             if (problem !== lastProblem) this.log(`[plugins] ${this.name}: ${gameId}: ${problem}`);
@@ -321,15 +324,24 @@ export class PluginSandbox {
         return {
             switchedOff: () => (dead() ? (this.switchedOff() ?? { retryInMs: 0 }) : null),
             poll: () => {
-                if (dead()) return null;
+                if (dead()) {
+                    /* another call (the pack's views, another game) switched the plugin off */
+                    if (!stopTold) this.tellReadingStopped(guest, gameId, memory.buildId);
+                    stopTold = true;
+                    return null;
+                }
                 try {
                     const state = this.poll(handle);
                     lastProblem = null;
-                    return state;
+                    /* a state that came too late is dropped: it would take the line down over a
+                     * session that reads nothing more (REPORTS-53) */
+                    return dead() ? null : state;
                 } catch (e) {
                     /* Recovered: the problem is reported, and this poll has no state (null). */
                     report(errorText(e));
                     return null;
+                } finally {
+                    stopTold = dead();
                 }
             },
             close: () => {
@@ -420,31 +432,14 @@ export class PluginSandbox {
         const key = `${labels}\n${names}`;
         const cached = this.viewsCache.get(state);
         if (cached?.key === key) return cached.views;
+        /* a launch wrapper reads in its own process, so the daemon may open no session here:
+         * the views ask for the restart themselves */
+        this.restartIfSwitchedOff();
         const at: ProblemContext = { call: 'views', gameId };
         const raw = this.call('views', [gameId, JSON.stringify(state), labels, names], at);
-        if (typeof raw !== 'string')
-            throw this.fault('unparseable-output', `${this.name}: views returned no text`, at);
-        if (raw.length > STATE_LIMITS.viewsJsonChars) {
-            throw this.fault(
-                'oversized-output',
-                `${this.name}: views of ${raw.length} characters of JSON, over the limit of ${STATE_LIMITS.viewsJsonChars}`,
-                at,
-            );
-        }
-        const json = parseOutput(raw);
-        if (!json.ok)
-            throw this.fault('unparseable-output', `${this.name}: views that are not JSON`, at);
-        const parsed = PackViewsSchema.safeParse(json.value);
-        if (!parsed.success) {
-            const issue = parsed.error.issues[0];
-            throw this.fault(
-                'invalid-views',
-                `${this.name}: invalid views (${issue?.path.join('.')}: ${issue?.message})`,
-                at,
-                issue ? schemaPathShape(PackViewsSchema, issue.path) : undefined,
-            );
-        }
-        const views = parsed.data;
+        const views = viewsFrom(raw, (kind, message, path) =>
+            this.fault(kind, `${this.name}: ${message}`, at, path),
+        );
         this.viewsCache.set(state, { key, views });
         return views;
     }

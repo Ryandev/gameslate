@@ -1,5 +1,5 @@
 import { Bytes, type GameState, type ProblemRecord } from '@gameslate/sdk';
-import { loadQuickJs, PluginSandbox } from '@gameslate/sdk/host';
+import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from '@gameslate/sdk/host';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
@@ -116,6 +116,77 @@ function wrapped(plugin: PinnedSource, problems = new WrapperProblems()) {
     return { game, ticks, said };
 }
 
+/* the wrapper over the real sandbox, whose poll stalls (an endless loop) or returns late (the
+ * PC was busy) when told */
+async function realSandbox() {
+    const control = { now: 'ok' as 'ok' | 'stall' | 'late', ms: 0 };
+    const problems = new WrapperProblems();
+    const lines: string[] = [];
+    const description = {
+        id: 'demo',
+        packs: [],
+        sources: [
+            {
+                gameId: 'g',
+                stateSchemaVersion: 2,
+                capabilities: [],
+                supportedBuildIds: [['abc', { region: 'any' }]],
+                executableHints: ['game'],
+            },
+        ],
+    };
+    const sandbox = new PluginSandbox(
+        await loadQuickJs(),
+        `globalThis.__gs = {
+                describe: () => ${JSON.stringify(JSON.stringify(description))},
+                createSession: () => true,
+                poll: h => {
+                    if (__gsHost.resolveSymbol(h, 'stall') === '1') for (;;) {}
+                    return ${JSON.stringify(JSON.stringify(STATE))};
+                },
+                closeSession: () => {},
+                views: () => '',
+            };`,
+        'demo',
+        {
+            log: line => lines.push(line),
+            now: () => ++control.ms,
+            onProblem: (problem, _said, call) => {
+                const record: ProblemRecord = {
+                    source: 'plugin',
+                    plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
+                    problem,
+                };
+                problems.add(record);
+                if (call === 'poll') problems.readingFailed(record);
+            },
+        },
+    );
+    const [source] = sandbox.module(sandbox.describe()).sources;
+    if (!source) throw new Error('no source');
+    const stalls = (memory: GameMemory): GameMemory => ({
+        ...memory,
+        resolveSymbol: () => {
+            if (control.now === 'late') control.ms += 3 * SANDBOX_LIMITS.callMs;
+            return control.now === 'stall' ? 1n : 0n;
+        },
+    });
+    const { ticks, said } = wrapped(
+        {
+            ...source,
+            createSession: memory => source.createSession(stalls(memory)),
+            pins: new Map(),
+        },
+        problems,
+    );
+    const pollOnce = (how: 'stall' | 'late') => {
+        control.now = how;
+        ticks(1);
+        control.now = 'ok';
+    };
+    return { control, lines, ticks, said, pollOnce, sandbox };
+}
+
 describe('the launch wrapper, its plugin switched off', () => {
     it('REPORTS-53: opens a new session at once when a restart is allowed, on the program it holds', () => {
         const off = switchedOffSource(SOURCE, STATE);
@@ -176,116 +247,69 @@ describe('the launch wrapper, its plugin switched off', () => {
         expect(off.counts).toMatchObject({ opened: 1, closed: 0 });
     });
 
-    /* the whole way, as it happened on the PC: the real sandbox, a poll that stalls */
-    it('REPORTS-53, 54: with the real sandbox, the line goes up at each stall and the reading comes back, at once and then after the wait', async () => {
-        const control = { stall: false, ms: 0 };
-        const problems = new WrapperProblems();
-        const lines: string[] = [];
-        const description = {
-            id: 'demo',
-            packs: [],
-            sources: [
-                {
-                    gameId: 'g',
-                    stateSchemaVersion: 2,
-                    capabilities: [],
-                    supportedBuildIds: [['abc', { region: 'any' }]],
-                    executableHints: ['game'],
-                },
-            ],
-        };
-        const sandbox = new PluginSandbox(
-            await loadQuickJs(),
-            `globalThis.__gs = {
-                describe: () => ${JSON.stringify(JSON.stringify(description))},
-                createSession: () => true,
-                poll: h => {
-                    if (__gsHost.resolveSymbol(h, 'stall') === '1') for (;;) {}
-                    return ${JSON.stringify(JSON.stringify(STATE))};
-                },
-                closeSession: () => {},
-                views: () => '',
-            };`,
-            'demo',
-            {
-                log: line => lines.push(line),
-                now: () => ++control.ms,
-                onProblem: (problem, _said, call) => {
-                    const record: ProblemRecord = {
-                        source: 'plugin',
-                        plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
-                        problem,
-                    };
-                    problems.add(record);
-                    if (call === 'poll') problems.readingFailed(record);
-                },
-            },
-        );
-        const [source] = sandbox.module(sandbox.describe()).sources;
-        if (!source) throw new Error('no source');
-        const stalls = (memory: GameMemory): GameMemory => ({
-            ...memory,
-            resolveSymbol: () => (control.stall ? 1n : 0n),
-        });
-        const { ticks, said } = wrapped(
-            {
-                ...source,
-                createSession: memory => source.createSession(stalls(memory)),
-                pins: new Map(),
-            },
-            problems,
-        );
-        const stallOnce = () => {
-            control.stall = true;
+    /* the whole way, as it happened on the PC: the real sandbox, a poll that stalls, or one that
+     * only returns late, whose state would take the line down over a dead session */
+    it.each(['stall', 'late'] as const)(
+        'REPORTS-53, 54: with the real sandbox, a poll that ends in %s puts the line up and the reading comes back, at once and then after the wait',
+        async how => {
+            const { control, lines, ticks, said, pollOnce, sandbox } = await realSandbox();
+            ticks(2);
+            expect(said()).toEqual(['bridge:reading', 'bridge:state']);
+            pollOnce(how);
+            expect(said()).toEqual(['bridge:problem', 'bridge:reading-stopped']);
             ticks(1);
-            control.stall = false;
-        };
-        ticks(2);
-        expect(said()).toEqual(['bridge:reading', 'bridge:state']);
-        stallOnce();
-        expect(said()).toEqual(['bridge:problem', 'bridge:reading-stopped']);
-        ticks(1);
-        expect(said()).toEqual(['bridge:state']);
-        stallOnce();
-        /* the same problem is not sent twice; the line is */
-        expect(said()).toEqual(['bridge:reading-stopped']);
-        const logged = lines.length;
-        ticks(50);
-        expect(said()).toEqual([]);
-        expect(lines).toHaveLength(logged);
-        control.ms += 30_000;
-        ticks(1);
-        expect(said()).toEqual(['bridge:state']);
-        sandbox.dispose();
-    });
+            expect(said()).toEqual(['bridge:state']);
+            pollOnce(how);
+            /* the same problem is not sent twice; the line is */
+            expect(said()).toEqual(['bridge:reading-stopped']);
+            const logged = lines.length;
+            ticks(50);
+            expect(said()).toEqual([]);
+            expect(lines).toHaveLength(logged);
+            control.ms += 30_000;
+            ticks(1);
+            expect(said()).toEqual(['bridge:state']);
+            sandbox.dispose();
+        },
+    );
 });
 
+function directOn(plugin: PinnedSource): DirectAttach {
+    table.plugin = plugin;
+    return new DirectAttach(
+        {
+            activeGame: () => 'g',
+            hasIpcBridge: () => true,
+            hasUnintroducedWrapper: () => false,
+            launchWrappers: () => [{ pid: 20, startTime: '200' }],
+            reportUnsupported: () => {},
+        },
+        [plugin],
+        {
+            titleOf: id => id,
+            log: () => {},
+            hashes: new ImageHashes({ file: null, log: () => {} }),
+        },
+        pid =>
+            pid === 40
+                ? { ppid: 20, startTime: '400' }
+                : pid === 20
+                  ? { ppid: 1, startTime: '200' }
+                  : null,
+    );
+}
+
 describe('the direct attach, its plugin switched off', () => {
+    it("REPORTS-54: does not open a game's memory while its plugin may not restart", () => {
+        const waiting = { ...SOURCE, switchedOff: () => ({ retryInMs: 1 }) };
+        const { npcs: _npcs, ...omitted } = STATE;
+        directOn({ ...waiting, wrapperMayOmit: {} }).enrich('g', omitted);
+        expect(table.opened).toBe(0);
+    });
+
     it("REPORTS-53, 54: fills the wrapper's state again once a restart is allowed", () => {
-        const wrapper = { pid: 20, startTime: '200' };
         const off = switchedOffSource({ ...SOURCE, wrapperMayOmit: {} }, STATE);
-        table.plugin = off.plugin;
-        const direct = new DirectAttach(
-            {
-                activeGame: () => 'g',
-                hasIpcBridge: () => true,
-                hasUnintroducedWrapper: () => false,
-                launchWrappers: () => [wrapper],
-                reportUnsupported: () => {},
-            },
-            [off.plugin],
-            {
-                titleOf: id => id,
-                log: () => {},
-                hashes: new ImageHashes({ file: null, log: () => {} }),
-            },
-            pid =>
-                pid === 40
-                    ? { ppid: 20, startTime: '400' }
-                    : pid === 20
-                      ? { ppid: 1, startTime: '200' }
-                      : null,
-        );
+        const direct = directOn(off.plugin);
         const { npcs: _npcs, ...omitted } = STATE;
         const filled = () => direct.enrich('g', omitted).npcs !== undefined;
         expect(filled()).toBe(true);

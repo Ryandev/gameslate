@@ -292,6 +292,14 @@ describe('the attach loop', () => {
         expect(daemon.readingNow.end).toHaveBeenCalledWith('g');
     });
 
+    it('REPORTS-54: a plugin that may not restart yet has nothing asked of RetroArch', async () => {
+        const attachTo = vi.fn(() => Promise.resolve(memoryGiving([])));
+        const waiting = { ...plugin, switchedOff: () => ({ retryInMs: 1 }) };
+        const { tick } = attachWith(platformFor(attachTo), { source: waiting });
+        for (let i = 0; i < 5; i++) await tick();
+        expect(attachTo).not.toHaveBeenCalled();
+    });
+
     it('REPORTS-53, 54: a plugin switched off is read again once it may restart, the game never said to have stopped', async () => {
         const off = switchedOffSource(plugin, state('a'));
         const memory = {

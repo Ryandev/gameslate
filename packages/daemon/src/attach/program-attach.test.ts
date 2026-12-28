@@ -242,6 +242,34 @@ describe('WINGAME-05, WINGAME-10: nothing is read before Allow, and a run is ide
         expect(r.ingested).toContain('state g');
     });
 
+    it('REPORTS-54: a plugin switched off as it starts is no decline, and nothing is opened until it may restart', () => {
+        let off: { retryInMs: number } | null = null;
+        let stalls = 2;
+        const r = rig({
+            source: own => ({
+                ...own,
+                switchedOff: () => off,
+                createSession: memory => {
+                    /* the first stall may restart at once, the next has to wait (REPORTS-55) */
+                    if (stalls > 0) {
+                        off = { retryInMs: --stalls === 0 ? 60_000 : 0 };
+                        return null;
+                    }
+                    off = null;
+                    return own.createSession(memory);
+                },
+            }),
+        });
+        r.step();
+        r.allow();
+        for (let i = 0; i < 20; i++) r.step();
+        expect(rightsOf(r)).toEqual([LIMITED, READING, READING]);
+        expect(r.notices.filter(n => n !== null)).toEqual([]);
+        off = { retryInMs: 0 };
+        r.step();
+        expect(r.attach.streaming).toBe(true);
+    });
+
     it('REPORTS-53, 54: a plugin switched off is read again once it may restart, on the open program, the game never said to have stopped', () => {
         let off: ReturnType<typeof switchedOffSource> | undefined;
         const r = rig({

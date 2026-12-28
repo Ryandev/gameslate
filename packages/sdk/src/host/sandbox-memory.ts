@@ -10,6 +10,7 @@ import {
     type SandboxHostApi,
 } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
+import { logLine, MAX_LOG_CHARS } from './log-line.js';
 import type { HostFunction } from './quickjs-guest-core.js';
 
 /** What the plugin's memory hooks need of the sandbox they serve. */
@@ -26,8 +27,6 @@ interface MemoryHost {
     logMono: (handle: number, query: string, line: string | null) => void;
 }
 
-/* characters of one line in a plugin's log */
-const MAX_LOG_CHARS = 500;
 const ADDRESS_BYTES = 8;
 const MONO_NAMES_LOGGED = 3;
 
@@ -138,11 +137,7 @@ export function memoryCapabilities(host: MemoryHost): Record<string, HostFunctio
             return at === null ? vm().null : vm().newString(at.toString());
         },
         log: (handle, message) => {
-            const clean = vm()
-                .getString(message)
-                .replace(/[\r\n]+/g, ' ')
-                .slice(0, MAX_LOG_CHARS);
-            host.log(vm().getNumber(handle), clean);
+            host.log(vm().getNumber(handle), logLine(vm().getString(message)));
         },
     } satisfies { [K in keyof SandboxHostApi]-?: HostFunction };
 }

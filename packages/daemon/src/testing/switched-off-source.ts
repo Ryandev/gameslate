@@ -22,8 +22,9 @@ export function switchedOffSource(source: PinnedSource, state: GameState) {
             return {
                 switchedOff: () => (live === me ? null : off()),
                 poll: () => {
+                    if (live !== me) return null;
                     counts.polled++;
-                    return live === me && !failing ? state : null;
+                    return failing ? null : state;
                 },
                 close: () => void counts.closed++,
             };

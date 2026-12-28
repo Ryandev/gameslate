@@ -258,6 +258,22 @@ describe('the process reader', () => {
         ]);
     });
 
+    it('REPORTS-54: a plugin that may not restart yet has no emulator opened or searched for it', () => {
+        const { platform, calls } = platformFor(new Map([[40, [consoleMemory, consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        let retryInMs = 1;
+        const plugin = {
+            ...pluginPolling([state('a')]),
+            switchedOff: () => (retryInMs > 0 ? { retryInMs } : null),
+        };
+        const { attach, tick } = attachWith(platform, access, plugin);
+        for (let i = 0; i < 5; i++) tick();
+        expect([opened.length, calls.length]).toEqual([0, 0]);
+        retryInMs = 0;
+        tick();
+        expect(attach.streaming).toBe(true);
+    });
+
     it('REPORTS-53, 54: a plugin switched off is read again once it may restart, on the open emulator, the game never said to have stopped', () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);

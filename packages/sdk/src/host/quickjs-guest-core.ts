@@ -59,6 +59,16 @@ export class PluginFault extends Error {
 /** A call refused because the guest broke a limit earlier: that failure was already recorded. */
 export class SwitchedOffError extends Error {}
 
+/** What switched a guest off. */
+export interface SwitchOff {
+    /** the first limit it broke */
+    kind: PluginFaultKind;
+    /** when the call that broke it ended, by the guest's clock */
+    at: number;
+    /** how long that call held the thread */
+    ranMs: number;
+}
+
 /* the kinds that leave a runtime unsafe to call again */
 const DISABLING_KINDS: ReadonlySet<PluginFaultKind> = new Set([
     'over-time',
@@ -119,6 +129,7 @@ export class QuickJsGuest {
     private refusedHook: string | null = null;
     private disabledKind: PluginFaultKind | null = null;
     private lateFault: PluginFault | null = null;
+    private off: SwitchOff | null = null;
     /* the engine's InternalError.prototype and Object.getPrototypeOf, taken before guest code
      * runs, so a thrown error is told to be the engine's by identity, not by its name */
     private readonly engineError: { proto: QuickJSHandle; getPrototypeOf: QuickJSHandle };
@@ -210,11 +221,20 @@ export class QuickJsGuest {
                 this.disable(fault.message, fault.kind);
             /* the thrown fault is this call's: what switched the guest off is in it */
             this.lateFault = null;
+            this.callEnded(started);
             throw fault;
         }
         const slow = this.slowCall(fn, started);
         if (slow !== null && !this.disabled) this.disable(slow, 'over-time');
+        this.callEnded(started);
         return result;
+    }
+
+    /* a limit broken during a call leaves the call running: what it held is known at its end */
+    private callEnded(started: number): void {
+        if (!this.off) return;
+        const at = this.now();
+        this.off = { ...this.off, at, ranMs: at - started };
     }
 
     /* why a call that took over twice its budget was slow, or null */
@@ -240,9 +260,9 @@ export class QuickJsGuest {
         return this.disabled !== null;
     }
 
-    /** the kind of limit that switched it off, or null while it runs */
-    get switchedOffBy(): PluginFaultKind | null {
-        return this.disabled === null ? null : this.disabledKind;
+    /** what switched it off, or null while it runs */
+    get switchedOffFor(): SwitchOff | null {
+        return this.off;
     }
 
     dispose(): void {
@@ -271,8 +291,11 @@ export class QuickJsGuest {
     }
 
     private disable(reason: string, kind: PluginFaultKind): void {
+        /* the first limit broken is the one it is off for */
+        if (this.disabled !== null) return;
         this.disabled = reason;
         this.disabledKind = kind;
+        this.off = { kind, at: this.now(), ranMs: 0 };
         this.lateFault = new PluginFault(reason, kind);
         this.opts.log(
             `[plugins] ${this.opts.name} broke a sandbox limit and is off until restart: ${reason}`,
