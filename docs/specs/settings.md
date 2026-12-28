@@ -21,7 +21,9 @@
   the browser lets it go while the page is in view. The silent video used on plain http pages is
   played again if it stopped. _(#838)_
 - **SETTINGS-363** The switch shows the player's choice. When the choice is on and nothing is held,
-  the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again."
+  the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again." once that
+  has lasted a second: a browser takes a moment to answer, and the words flashed up at each turning on
+  (the maintainer, 2026-12-28: "draws text underneath for a split second only").
   (the switch itself is the state otherwise; the "This screen" card's "Awake" and "Tap to retry"
   went with that page, SETTINGS-553). _(#838)_
 - **SETTINGS-631** On an iPhone or iPad before iOS or iPadOS 18.4, from its Home Screen icon and in a Safari tab, a
@@ -1808,9 +1810,10 @@ console plugin gives in full ("Nintendo 64"; the build skill's rule for a manife
 built maps waits for a daemon route (none exists), and a game's permissions row waits for the
 Permissions page (a separate job).
 
-- **SETTINGS-370** Games is a page of Settings with its own address, `#settings/games`, and a row
+- **SETTINGS-370** Games, titled "Supported games" ("otherwise it hints at it being the games you
+  have installed", the maintainer, 2026-12-28), is a page of Settings with its own address, `#settings/games`, and a row
   on the home list (under "Your PC") that says how many games the PC lists. Its breadcrumbs read
-  Settings, Games.
+  Settings, Supported games.
 - **SETTINGS-371** A game's row, wherever it is listed, says the title, its system (the plugin's
   name, left out when it is the title, SETTINGS-445) and, for the game being played, a mark and the
   word "Playing". Tapping a row opens the game's page. _(changed 2026-12-28, the approved
@@ -1950,6 +1953,18 @@ names come from plugins, so a plugin could choose when a notice appears.
   the next, and nothing escapes `matchPluginForPid` to end the wrapper while a game runs. The
   journal hears of it once per run of the daemon, by the error's name only (no message, path or
   command line).
+- **SETTINGS-537** (#888) RPCS3 on Linux is an AppImage, and its process is named `rpcs3.AppImage`
+  (a download's name carries a version and platform: `rpcs3-v<version>_linux64.AppImage`). Both,
+  case ignored, are RPCS3 to every user of a platform's `emulatorPrograms`: the notice of
+  SETTINGS-532, the plugin-pin refusal (`isUnreadableProgram`) and the Windows program list
+  (`isEmulatorName`). The wider name only refuses more, never less.
+- **SETTINGS-538** (#888) A program is an emulator by its name's own rule, never by containing the
+  emulator's word: `rpcs3-something-else`, `myrpcs3.AppImage`, a `.zsync` or `.sha256` beside the
+  AppImage and the AppImage wrappers `AppRun` and `AppRun.wrapped` (any AppImage may use them)
+  name no platform.
+- **SETTINGS-539** (#888) The table of program names recorded from real emulators (the first
+  test of SETTINGS-532) holds the AppImage names recorded on the gaming PC, and a second table
+  holds the names that must match none; no name is in both.
 
 ## Settings → Permissions: every game's state and switches (#546 part 4, the page)
 
@@ -2117,7 +2132,9 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
   every OS GameSlate runs on.
 - **SETTINGS-422** **Factory reset** is a row only where this device may reset (the main device or
-  the PC: PAIRING-60); anywhere else the row isn't drawn. Its popup says what goes ("Every device
+  the PC: PAIRING-60); anywhere else the page says "Factory reset is
+  only on the main device and on the PC itself." in its place (the maintainer, 2026-12-28: "Factory
+  reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device
   is removed, the main one too. The next device to open GameSlate becomes the main device.", as
   PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
   saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,

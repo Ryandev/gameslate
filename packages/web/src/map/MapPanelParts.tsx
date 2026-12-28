@@ -282,7 +282,7 @@ function pinOpener(
         /* a "?" pin keeps its place (MAP-510) but not its name: its tap is its card */
         const to = note || pins.unseen.ids.has(lm.id) ? undefined : exitTapped(p, pins, lm);
         if (to !== undefined) {
-            p.openPlace?.open(to, { placeId: p.locationId });
+            p.openPlace?.open(to, { placeId: p.locationId }, lm);
             return;
         }
         if (!pins.unseen.ids.has(lm.id)) return pop.openSpotCardForLandmark(lm, note);
@@ -375,9 +375,7 @@ export function MapViewport({
                 nextActorId={pins.nextActorId}
                 nextGoal={pins.nextGoal}
                 placeMarks={placeMarksOf(p, pins, pop, litExit)}
-                nextPinId={
-                    p.mapOptions.showNextMark === false ? undefined : (p.nextPinId ?? undefined)
-                }
+                nextPinId={pins.nextPinId}
             />
             {/* after the pins, so a tag is over them and takes its own tap (MAP-353) */}
             <FloorChangeTags

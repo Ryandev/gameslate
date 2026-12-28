@@ -148,8 +148,10 @@ describe('MapPlaceholder', () => {
     it.each([
         ['title', "On the game's title screen: the map shows once you're playing."],
         ['menu', "In the game's menus: the map shows once you're playing."],
+        ['cutscene', "The game is loading or playing a scene: the map shows once you're playing."],
+        ['loading', "The game is loading or playing a scene: the map shows once you're playing."],
     ] as const)(
-        'MAP-35: in the %s phase it says the map comes with play, not that one is missing',
+        'MAP-35, MAP-576: in the %s phase it says the map comes with play, not that one is missing',
         (phase, said) => {
             for (const build of ['built', 'not-offered', 'unknown'] as const) {
                 expect(text(build, phase)).toContain(said);

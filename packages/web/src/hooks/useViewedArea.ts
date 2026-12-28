@@ -183,13 +183,15 @@ export function openPlaceMap(
         wasFollowing?: boolean;
     },
     locationId: string,
-    cameFrom?: CameFrom,
+    /** opened by tapping an exit: the place left, and the floor that leads back to it (MAP-574) */
+    by?: { cameFrom: CameFrom; layerId?: string | undefined },
 ): void {
     d.setViewedArea({
         gameId: d.gameId,
         locationId,
         wasFollowing: d.wasFollowing ?? d.followNow.current,
-        ...(cameFrom ? { cameFrom } : {}),
+        ...(by?.layerId === undefined ? {} : { layerId: by.layerId }),
+        ...(by ? { cameFrom: by.cameFrom } : {}),
     });
     d.showSpotlight(null);
 }

@@ -27,6 +27,12 @@ import { guard } from '@gameslate/sdk';
 
 const log = createDebug('gameslate:ps3');
 
+/* RPCS3 by its program name: the Windows exe, or on Linux the AppImage, plain (`rpcs3.AppImage`,
+ * as the process is named) or as RPCS3 publishes it with a version and platform tail
+ * (`rpcs3-v0.0.34-17240-d5b1f54a_linux64.AppImage`). A wrapper (`AppRun.wrapped`) is not matched:
+ * any AppImage may use it (#888). */
+const RPCS3_PROGRAM = /^rpcs3(?:\.exe|\.AppImage)?$|^rpcs3-v\d[\w.-]*_linux64\.AppImage$/i;
+
 const EBOOT = /^EBOOT\.BIN$/i;
 const USRDIR = /^USRDIR$/i;
 const SFO_NAME = 'PARAM.SFO';
@@ -183,7 +189,7 @@ export function createPs3Platform(files: Ps3Files = {}): Platform<Ps3Image> {
     const platform: Platform<Ps3Image> = {
         id: 'ps3',
         label: 'PlayStation 3',
-        emulatorPrograms: [/^rpcs3(?:\.exe)?$/i],
+        emulatorPrograms: [RPCS3_PROGRAM],
         launcherHint: 'for RPCS3, use ~/.local/bin/ps3-gameslate <game folder>',
         identify: (args, pid) => {
             const game = ps3GameFiles(args);

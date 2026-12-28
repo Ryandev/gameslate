@@ -1,4 +1,4 @@
-import { effectiveLandmarkKind, type MapLandmark } from '@gameslate/sdk';
+import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from '@gameslate/sdk';
 
 /*
  * Tapping an exit opens the map it leads to (MAP-518), and the exit there that leads back lights
@@ -62,6 +62,25 @@ export function exitTapped(
         hasMap: p.openPlace.hasMap,
         cameFrom: p.viewing?.cameFrom,
     });
+}
+
+/**
+ * The floor of `to` that holds the way back to where `exit` was tapped (MAP-574), or undefined: no way
+ * back is named there. Where there are several, the lowest way in is taken for the lowest way back, and
+ * so on up: each place has its own origin, but a higher door stays the higher one.
+ */
+export function floorOfWayBack(
+    manifest: Pick<GameManifest, 'locations'> | null,
+    { to, from, exit }: { to: string; from: CameFrom; exit: MapLandmark },
+): string | undefined {
+    const ways = (id: string) =>
+        (manifest?.locations[id]?.map?.layers ?? [])
+            .flatMap(l => l.landmarks.map(lm => ({ lm, floorId: l.id })))
+            .sort((a, b) => a.lm.world[1] - b.lm.world[1]);
+    const back = ways(to).filter(w => exitPlaceOf(w.lm, from) === from.placeId);
+    const waysIn = ways(from.placeId).filter(w => exitPlaceOf(w.lm) === to);
+    const nth = waysIn.findIndex(w => w.lm.id === exit.id);
+    return back[Math.min(Math.max(nth, 0), back.length - 1)]?.floorId;
 }
 
 /** The exits among these pins (the ones drawn) that lead back to the place just left: every one,

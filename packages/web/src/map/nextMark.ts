@@ -5,6 +5,7 @@ import {
     variantShuffling,
     walkthroughReach,
     type EvaluationContext,
+    type GameManifest,
     type GameState,
     type NextGoal,
     type VariantShuffling,
@@ -16,6 +17,7 @@ import {
 import type { AppModel } from '../hooks/useAppModel.js';
 import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { guideView } from '../widgets/WalkthroughPassedOver.js';
+import { exitPlaceOf } from './exitTap.js';
 import type { NextNaming } from './route-words.js';
 
 /*
@@ -192,5 +194,13 @@ export function withNextGoal(
                   shownLocationId: '',
               })
             : null;
-    return { ...scope, nextGoal: goal };
+    return { ...scope, nextGoal: goal, nextLeadsTo: placeNextLeadsTo(goal, args.manifest) };
+}
+
+/** Where the goal's own pin leads, when it is a way out (MAP-573). */
+function placeNextLeadsTo(goal: NextGoal | null, manifest: GameManifest | null) {
+    if (!goal?.locationId) return undefined;
+    const floors = manifest?.locations[goal.locationId]?.map?.layers ?? [];
+    const pin = floors.flatMap(l => l.landmarks).find(lm => lm.id === goal.pinId);
+    return pin && exitPlaceOf(pin);
 }

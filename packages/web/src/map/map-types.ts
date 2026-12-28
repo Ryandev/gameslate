@@ -177,7 +177,8 @@ export interface MapPanelProps {
     /** the pin cards' "Open map" (MAP-499): which places have a map, and how to open one; none: no button */
     openPlace?: {
         hasMap: (placeId: string) => boolean;
-        open: (placeId: string, cameFrom?: CameFrom) => void;
+        /** `exit`: the way out tapped, for the floor that leads back to it (MAP-574) */
+        open: (placeId: string, cameFrom?: CameFrom, exit?: MapLandmark) => void;
     };
     /** one route through several pins, in visiting order */
     onPlotRouteThrough: (pins: MapLandmark[], label: string) => void;
