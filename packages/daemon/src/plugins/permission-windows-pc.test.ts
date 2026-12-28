@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { osFor, startGivenOs } from '@gameslate/sources';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { emulatorReadersAsk } from '../attach/consent-decision.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
@@ -13,6 +14,12 @@ import { permissionListing } from './permission-host.js';
 
 /* SETTINGS-667 through the real caller (`permissionListing`, which the Permissions page's route
  * serves): which builds an Allow must cover depends on the PC the daemon runs on. */
+
+/* the one fact readerMayRead and the status share: whether an emulator reader can ask a question */
+vi.mock('../attach/consent-decision.js', async importOriginal => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    emulatorReadersAsk: vi.fn(() => false),
+}));
 
 const linux = osFor('linux');
 let windows = false;
@@ -114,8 +121,54 @@ describe('SETTINGS-667: a build that cannot run on this PC is nothing to answer'
         expect(statusWith([LINUX, EXE], ['b2'])).toBe('partly-allowed');
     });
 
-    it('a Windows PC still counts an image no answer holds', () => {
+    it('a Windows PC, the real Ship of Harkinian builds (two Linux programs and the console image) with its .exe allowed, is Allowed: no reader there can ask about the image', () => {
         windows = true;
+        const real = JSON.parse(
+            fs.readFileSync(
+                path.join(
+                    import.meta.dirname,
+                    '../../../../tests/fixtures/plugin-manifests/shipofharkinian.json',
+                ),
+                'utf8',
+            ),
+        ) as { games: { id: string; builds: Build[] }[] };
+        for (const game of real.games) {
+            const exe: Build = { id: `${game.id}-exe`, name: 'soh.exe', kind: 'program' };
+            expect(statusWith([...game.builds, exe], [exe.id]), game.id).toBe('allowed');
+            expect(game.builds.some(b => b.kind === 'image')).toBe(true);
+        }
+    });
+
+    it('a PC that is not Windows still counts an image no answer holds', () => {
+        windows = false;
         expect(statusWith([EXE, IMAGE], ['b2'])).toBe('partly-allowed');
+    });
+
+    it('the day an emulator reader can ask on a Windows PC, the unanswered image counts again', () => {
+        windows = true;
+        vi.mocked(emulatorReadersAsk).mockReturnValue(true);
+        try {
+            expect(statusWith([EXE, IMAGE], ['b2'])).toBe('partly-allowed');
+        } finally {
+            vi.mocked(emulatorReadersAsk).mockReturnValue(false);
+        }
+    });
+
+    it('a Windows PC: an image that was answered still needs no more, and an Allow for it counts', () => {
+        windows = true;
+        expect(statusWith([EXE, IMAGE], ['b2', 'b3'])).toBe('allowed');
+    });
+});
+
+describe('SETTINGS-667: an Allow that covers none of the builds listed now is not Allowed', () => {
+    it('an update replaced the allowed .exe by another: the new one is unanswered and nothing listed is covered', () => {
+        windows = true;
+        const replaced: Build = { id: 'b9', name: 'soh.exe', kind: 'program' };
+        expect(statusWith([LINUX, replaced, IMAGE], ['b2'])).not.toBe('allowed');
+    });
+
+    it('with one listed build covered, the rest not counted, it is Allowed', () => {
+        windows = true;
+        expect(statusWith([LINUX, EXE, IMAGE], ['b2'])).toBe('allowed');
     });
 });

@@ -878,9 +878,14 @@ change what is read.
 - **SETTINGS-667** On a Windows PC, a Linux build (a `kind: "program"` build not named `*.exe`)
   cannot run there, so it is not one of the builds an Allow must cover: a game whose Windows
   program was allowed is Allowed, not Partly allowed, though the Linux build was never answered.
-  The reverse of SETTINGS-255's rule for a Windows program off Windows. A build with no written
-  kind (an image) is still counted. Why: #920, a Windows run of Ship of Harkinian showed "Partly
-  allowed" straight after a full Allow.
+  The reverse of SETTINGS-255's rule for a Windows program off Windows. A console image is not
+  one either while no reader on this PC can ask about it (the Windows emulator reader and
+  RetroArch's commands read nothing until they ask the first-time question, SETTINGS-120; a
+  launch wrapper, which can, doesn't run on Windows): it counts again the day one can. Off
+  Windows an image with no answer is still counted. An Allow that covers none of the builds
+  listed now (an update replaced the allowed `.exe` by another) is not Allowed. Why: #920, a
+  Windows run of Ship of Harkinian showed "Partly allowed" straight after a full Allow, and the
+  game's own console image, which nothing on Windows can ask about, was the build left over.
 - **SETTINGS-668** In Settings → Plugins, the list of answers (SETTINGS-119) says "Blocked, so
   nothing is read (you allowed it before)" for a game that is blocked and whose answer is Allow
   (or Allow for some versions), in place of "Allowed to read": a block wins over an Allow
@@ -1059,7 +1064,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
 | SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
 | SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
-| SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build unanswered; on another PC the same answers are Partly allowed; an image with no answer is still counted |
+| SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there and the day an emulator reader can ask; an Allow covering none of the builds listed now is not Allowed |
 | SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |

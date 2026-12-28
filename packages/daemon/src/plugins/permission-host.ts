@@ -1,7 +1,7 @@
 import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
-import { isWindowsProgram } from '../attach/consent-decision.js';
+import { emulatorReadersAsk, isWindowsProgram } from '../attach/consent-decision.js';
 import { pcIsWindows } from '../config/build-pins.js';
 import { pausedProblem } from '../attach/consent-posts.js';
 import { shownText } from '../attach/consent-facts.js';
@@ -154,11 +154,19 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
      * asks when it is started (SETTINGS-610), and until then there is nothing to press */
     const answered = new Set(entries.flatMap(e => e.builds));
     const windowsPc = pcIsWindows();
-    /* and on a Windows PC a Linux build can't run, so there is nothing to answer for it (SETTINGS-667) */
-    return (game?.builds ?? [])
-        .filter(b => !(windowsPc && isLinuxProgram(b)))
-        .filter(b => answered.has(b.id) || !isWindowsProgram(b))
-        .every(b => covered.has(b.id));
+    /* and on a Windows PC a Linux build can't run, and a console image is read by a reader that
+     * can't ask yet, so there is nothing to answer for either (SETTINGS-667) */
+    const listed = game?.builds ?? [];
+    const readerAsks = emulatorReadersAsk();
+    return (
+        /* an update that replaced the allowed .exe leaves nothing listed covered */
+        listed.some(b => covered.has(b.id)) &&
+        listed
+            .filter(b => !(windowsPc && isLinuxProgram(b)))
+            .filter(b => !(windowsPc && !readerAsks && b.kind === 'image'))
+            .filter(b => answered.has(b.id) || !isWindowsProgram(b))
+            .every(b => covered.has(b.id))
+    );
 }
 
 /* a program build the manifest writes as one and doesn't name `*.exe`; an image or a build with no

@@ -61,6 +61,12 @@ export function addedPrograms(
         .map(b => b.id);
 }
 
+/** Whether the Windows emulator reader or RetroArch's commands can ask the first-time question
+ * yet (SETTINGS-120): not until they do, whatever was answered. `readerMayRead` answers from it,
+ * and so does the Allowed status: an image nothing on this PC can ask about is not one an Allow
+ * must cover (SETTINGS-667), and counts again the day this is true. */
+export const emulatorReadersAsk = (): boolean => false;
+
 /** A build the manifest names as a Windows program: a program build whose name ends `.exe`. The
  * core's list of PC games isn't asked: a plugin's release comes before its entry in the list
  * (WINGAME-12). */

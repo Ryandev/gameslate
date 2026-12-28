@@ -34,6 +34,7 @@ import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
+import { emulatorReadersAsk } from './attach/consent-decision.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
 import { buildOnLaunch } from './plugins/launch-build.js';
@@ -331,7 +332,7 @@ export class GameSlateDaemon {
     /** Whether the Windows emulator reader or RetroArch's may read a game: never, whatever was
      * answered, until they ask the first-time question too (SETTINGS-120). */
     readerMayRead(_gameId: string): boolean {
-        return false;
+        return emulatorReadersAsk();
     }
 
     /** Ingests a state sample read with the daemon's own loaded plugins. */
