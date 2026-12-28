@@ -55,7 +55,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [os-desktop.md](os-desktop.md) | `OSDESK-`: the OS layer's desktop view: opening a page, direct attach, the tray, the uninstaller (#28) |
 | [network-access.md](network-access.md) | `NETWORK-`: who can connect, this computer or the network too (Settings' switch) |
 | [pairing.md](pairing.md) | `PAIRING-`: https on the network, the landing page, paired devices, the first device to load GameSlate as the primary, and Factory reset (#17, #194; https, the landing page, pairing from the PC's page and the first-device claim built; the install opening the PC's page for the install's own command built; Factory reset and the first-boot notice not) |
-| [only-paired.md](only-paired.md) | `PAIRING-69` to `PAIRING-81`: only a paired device gets in; what an unpaired device may reach, the short code, moving the main device, and where the old words are (#929; spec only, not built) |
+| [only-paired.md](only-paired.md) | `PAIRING-69` to `PAIRING-82`: only a paired device gets in; what an unpaired device may reach, the short code, moving the main device, and where the old words are (#929; spec only, not built) |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
 | [plugin-files.md](plugin-files.md) | `FILES-`: the files a plugin's asset code reads, declared and shown to the player; Windows' moved folders and Steam anywhere (#38; not built) |
 | [game-folder.md](game-folder.md) | `GAMEDIR-`: the running game's own folder, offered for map building once the player agrees (#310) |

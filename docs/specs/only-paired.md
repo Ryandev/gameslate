@@ -8,7 +8,7 @@ there.
 
 Until it is built, PAIRING-16 and the routes it lists stay as they are. Each criterion below is in
 italics with "(not built)" after its id, as [README.md](README.md) asks, so the trace asks no test of
-it; building it makes it bold, with its test, in the build PR. The ids are PAIRING-69 to PAIRING-81
+it; building it makes it bold, with its test, in the build PR. The ids are PAIRING-69 to PAIRING-82
 (the next free after PAIRING-68, checked 2026-12-28 with `yarn spec:next-id PAIRING`; take them
 again with it before the build PR).
 
@@ -21,28 +21,37 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 - _PAIRING-69 (not built: #929's build PR) An unpaired device gets nothing about the player: no
   game state, no map, note, pin, plugin, setting, update, permission, problem record, guide, storage
-  figure, disc or device list, and not which game is being played. This holds over HTTP and over
-  the WebSocket, on plain http and on https, and the PC decides it in each route and at the
-  WebSocket's upgrade, never the page. Today's rule is the reverse (PAIRING-16 lists what an
-  unpaired device may _not_ do); the build makes **paired** the level of every route and message
-  but the short list in PAIRING-70, and the level is checked before the route's own checks
-  (PAIRING-43). A device whose cookie is wrong, expired or from before a Remove or a factory reset
-  is unpaired. Proved by: a daemon test that sends each route of the table in PAIRING-71 without
-  a cookie, over https and over plain http from a non-loopback address, and finds the refusal
-  ("Only a paired device can do this", or the landing page on plain http, PAIRING-03) and none of
-  the route's own answer; and a WebSocket test that opens `/ws` without a cookie over https and is
-  refused at the upgrade, before any `hello` (`ws-session.ts` sends the live game's id, state and
-  the player's pins and notes in it), and with a paired device's cookie is let in._
+  figure, disc or device list, not which game is being played, and not the sites of the guides the
+  player saved (PAIRING-70, item 1). This holds over HTTP and over the WebSocket, and by **every
+  way in**: https, plain http from the network, and **loopback http that is not the PC** (a proxy
+  on the PC that passes a request on, or a request with a foreign `Host`: PAIRING-10 does not call
+  that the PC). The PC decides it in each route and at the WebSocket's upgrade, never the page.
+  Today's rule is the reverse (PAIRING-16 lists what an unpaired device may _not_ do); the build
+  makes **paired** the level of every route and message but the short list in PAIRING-70, and the
+  level is checked before the route's own checks (PAIRING-43). A device whose cookie is wrong,
+  expired or from before a Remove or a factory reset is unpaired. Proved by: a daemon test that
+  sends each route of the table in PAIRING-71 without a cookie by all three ways and finds the
+  refusal ("Only a paired device can do this", or the landing page on plain http, PAIRING-03) and
+  none of the route's own answer, in the status, the headers and the body; and a WebSocket test that
+  opens `/ws` without a cookie by the same three ways and is refused at the upgrade, before any
+  `hello` (`ws-session.ts` sends the live game's id, state and the player's pins and notes in it),
+  and with a paired device's cookie is let in._
 - _PAIRING-70 (not built: #929's build PR) What stays open to an unpaired device is this list and no
   other, each with why. Everything else is refused.
   1. **The app's own files**: a GET of a path no route takes (`serveWebApp`: the page's HTML,
      scripts, styles, fonts, icons, `manifest.webmanifest`), because the unpaired page (PAIRING-72)
      is drawn by them and a Home Screen icon already holds them. They hold nothing of the player:
      they are the build's. A path under `/api/` that no route takes answers 404 as JSON, never the
-     page.
+     page. **They carry no word of the player's guides:** `http-routes.ts` sends every page with
+     `contentSecurityPolicy(ctx.guides.frameOrigins())`, which lists the sites of the guides the
+     player saved in a header; an unpaired asker (and a missing path) gets the strict policy with
+     no guide site, and the page reloads its document once it is paired, or its guides stay
+     blocked. Proved by: a test that saves a guide, asks for `/` and for a missing path with no
+     cookie, and finds its site in no header and no body (and with the paired cookie finds it in
+     the policy, as today).
   2. **`GET /api/pairing`**, answering an unpaired device `{ asker: 'unpaired', hasMain }` and
-     nothing else (`PairingViewSchema`, PAIRING-64): whether the page has to say "not paired" or may
-     claim (PAIRING-59, 73).
+     nothing else (`PairingViewSchema`, PAIRING-64): whether the page has to say "not paired" or
+     that GameSlate was reset (PAIRING-72, 73).
   3. **`POST /api/pairing/pair`**, spending a code (PAIRING-11, 12, 26), over https only, from the
      page's own origin, limited as PAIRING-77 says.
   4. **`POST /api/pairing/claim`**, only while GameSlate has no main device (PAIRING-59, 73);
@@ -52,15 +61,18 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
      the network, the landing page (`GET /`, PAIRING-03, 04) and nothing more of it.
   6. **`GET /api/app-build`**, the build's id (a string the core made), so an icon that holds an
      old build reloads after an update (PAIRING-78) instead of staying on the old page.
-  7. **`GET /api/hostnames`, `GET` and `OPTIONS /api/ping`, `GET /healthz`**: the PC's own names
-     (the ones the browser already used to reach it, the landing page already shows them), `{ ok:
-     true }`, and a health answer that to anyone but the PC and a paired device is `{ ok: true }`
-     with no `activeGameId` and no `seq` (today it answers both to anyone, `serveHealth`).
-  Not on the list, and so refused to an unpaired device: `POST /api/network` (PAIRING-81), `GET /api/disc`, `/api/problems*`, `/api/guides*` and its icons, `/api/plugins`,
-  `/api/maps-built/`, `/api/plugin-notices/`, `/api/updates`, `/api/uninstall`, `/api/packs/`,
-  `/local-assets/`, `/registry/`, and every WebSocket message (`WS_MESSAGE_WHO`: resync, spotlight,
+  7. **`GET /api/hostnames`, `GET` and `OPTIONS /api/ping`**: the PC's own names (the ones the
+     browser already used to reach it; the landing page already shows them) and `{ ok: true }`.
+  **`GET /healthz` is not on the list: its level is `pc`** (the lead's answer, 2026-12-28). It
+  answers `activeGameId` and `seq` today to anyone (`serveHealth`); every caller (`install-open.ts`,
+  `loop-watch.ts`, the `tools/*` scripts, `gameslate status`) asks through loopback, which is the
+  PC. A device on the network gets the refusal like any other route.
+  Not on the list, and so refused to an unpaired device: `POST /api/network` (PAIRING-82), `GET
+  /api/disc`, `/api/problems*`, `/api/guides*` and its icons, `/api/plugins`, `/api/maps-built/`,
+  `/api/plugin-notices/`, `/api/updates`, `/api/uninstall`, `/api/packs/`, `/local-assets/`,
+  `/registry/`, `/healthz`, and every WebSocket message (`WS_MESSAGE_WHO`: resync, spotlight,
   trail, pin:done, pin:resetGame, pin:custom:upsert, pin:custom:delete).
-  Proved by: PAIRING-71's test._
+  Proved by: PAIRING-71's test, and item 1's test._
 - _PAIRING-71 (not built: #929's build PR) One test goes through every route and fails for any
   nobody listed. `packages/daemon/src/route-levels.test.ts` already builds the daemon's whole
   table (`routesFor` over a context with every module present, plus `networkHttpRoutes`, plus
@@ -70,43 +82,67 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   route with `who: 'anyone'`, so a route added as `anyone` and not written here fails, and a route
   on the list that was removed fails; (b) no WebSocket message type is `anyone`; (c) a GET of a path
   no route takes, unpaired, is the web app's own file or 404, and a GET of `/api/` plus a name no
-  route takes is 404 JSON; (d) for each route not on the list, a request with no cookie, from a
-  non-loopback address, is refused by the level and `handle` never runs (a spy on each route's
-  `handle`, as the file does today for PAIRING-43). The build also changes `who: 'anyone'` to
-  `'paired'` on the routes PAIRING-70 does not list: control.ts (`/api/plugins`,
-  `/api/maps-built/`, `/api/plugin-notices/`), problem-routes.ts (`/api/problems`,
-  `/api/problems/page`, `/api/problems/reported`), guide-routes.ts (`/api/guides`,
-  `/api/guides/icon/`), update-routes.ts, uninstall.ts, pack-routes.ts, file-routes.ts
-  (`/local-assets/`, `/registry/`), network-access.ts (`GET /api/network`; `POST /api/network` as
-  PAIRING-81 says), `GET /api/disc`, and the `WS_MESSAGE_WHO` rows. Proved by: that test, with a
-  deliberate extra `who: 'anyone'` route in a temporary run failing it._
+  route takes is 404 JSON, each checked **in its headers as well as its body**; (d) for each route
+  not on the list, a request with no cookie is refused by the level and `handle` never runs (a spy
+  on each route's `handle`, as the file does today for PAIRING-43), and the same for `/ws`, **over
+  all three ways in of PAIRING-69**: https, network http, and loopback http through a proxy or
+  with a foreign Host. The build also changes `who: 'anyone'` to `'paired'` on the routes
+  PAIRING-70 does not list: control.ts (`/api/plugins`, `/api/maps-built/`,
+  `/api/plugin-notices/`), problem-routes.ts (`/api/problems`, `/api/problems/page`,
+  `/api/problems/reported`), guide-routes.ts (`/api/guides`, `/api/guides/icon/`),
+  update-routes.ts, uninstall.ts, pack-routes.ts, file-routes.ts (`/local-assets/`, `/registry/`),
+  network-access.ts (`GET /api/network`; `POST /api/network` as PAIRING-82 says), `GET /api/disc`,
+  `/healthz` (to `pc`), and the `WS_MESSAGE_WHO` rows. Proved by: that test, with a deliberate
+  extra `who: 'anyone'` route in a temporary run failing it._
 
 ## What the unpaired device is shown
 
 - _PAIRING-72 (not built: #929's build PR) An unpaired device that finds GameSlate has a main
-  device gets one page, whatever address it opened: "This device isn't paired." with what to do: on
-  the PC, Settings → Share with another device → Add a device, then scan the code or type its short
-  code here (PAIRING-75). It shows no game, no plugin, no setting, no device name and no navigation
-  to any of them: the app's bar, tabs and Settings are not drawn. It holds the short-code field
-  (PAIRING-75), and on an https page whose certificate steps aren't done, the link to them
-  (PAIRING-04). It asks the PC nothing but PAIRING-70's list: it opens no WebSocket and polls
-  `GET /api/pairing` only as PAIRING-40 says a page asks, so a device the PC then pairs, or a main
-  device the PC lets claim (a factory reset under an open page), leaves it without a reload. The
-  page is the app's own, drawn from `PairingViewSchema`'s `unpaired` answer, so an icon that holds
-  an older copy still ends on it. Proved by: a web test that renders the app with the unpaired
-  answer and finds the sentence, the field and no bar, no Settings and no request but
-  `/api/pairing`; and PAIRING-71's refusals for all the rest._
-- _PAIRING-73 (not built: #929's build PR) The PC's own browser is unchanged: a request from this
-  computer is `pc` (PAIRING-10) and reaches everything as today, with no cookie and no pairing,
-  including with no main device. With no main device yet (a new install, or after a factory
-  reset), the first device to load GameSlate still claims it (PAIRING-59), whether it is the PC's
-  browser or a phone: while there is no main device, an unpaired device is let reach the app's own
-  files (item 1) and `GET /api/pairing` and `POST /api/pairing/claim`, and **nothing else**; the
-  claim pairs it (cookie, and the main device record), and only then does it read anything. A
-  second device, or a second claim at once, finds the main device exists and gets PAIRING-72's
-  page. Proved by: the existing claim tests (`claim.test.ts`) keep passing; and a daemon test with
-  no main device in which an unpaired device's GET of `/api/plugins` and `/ws` are refused before
-  and after another device's claim, while its own claim succeeds and the same two then work._
+  device gets one page, whatever address it opened, and it is **the page a Home Screen icon opens**.
+  Its first line, on an iPad or phone, is the code field: "This device isn't paired. Type the code
+  from the PC:" with the field for the eight digits (PAIRING-75), and under it, in smaller steps,
+  how to get a code and the QR steps: on the PC, Settings → Share with another device → Add a
+  device, then scan its code or type the short code here. The field is shown only where the page
+  is https, and where it isn't (plain http) it says why in its place: "Open this page at its
+  secure address to type a code." It shows no game, no plugin, no setting, no device name and no
+  navigation to any of them: the app's bar, tabs and Settings are not drawn. It adds: "On the PC
+  itself, open http://localhost:<port>/" (the PC's own browser is the PC only at that address,
+  PAIRING-73), and "To turn sharing off, use GameSlate on the PC or a paired device (Settings →
+  Share with another device)." (PAIRING-82), and on https whose certificate steps aren't done, the
+  link to them (PAIRING-04). It asks the PC nothing but PAIRING-70's list and opens no
+  WebSocket. **It learns that something changed:** it asks `GET /api/pairing` whenever its socket
+  closes or cannot open, and on a slow timer (every 3 seconds, as PAIRING-40's page does) while it
+  is unpaired, so a device the PC then pairs leaves it without a reload; and on an `unpaired`
+  answer it **drops the state it holds** (a page that was paired and is removed must not keep the
+  player's last state on it, saying the PC is offline). **It never claims by itself.** PAIRING-59
+  says only the app's own opening claims; with the timer above, a guest's phone left on this page
+  would become the main device seconds after a factory reset. When the answer says GameSlate has no
+  main device, the page says "GameSlate was reset. Reload this page to make this device the main
+  device." and sends no claim; a reload is the opening that claims. The page is the app's own,
+  drawn from `PairingViewSchema`'s `unpaired` answer, so an icon that holds an older copy still
+  ends on it. Proved by: a web test that renders the app with the unpaired answer and finds the
+  sentence, the field first, and no bar, no Settings and no request but `/api/pairing`; a test on
+  plain http that finds the field hidden with its reason; a test of Remove under an open paired
+  page (the socket closes, the page asks `/api/pairing`, finds `unpaired`, and shows the page with
+  none of the old state); and a test of a factory reset under an open unpaired page that sends no
+  claim and says it was reset; and PAIRING-71's refusals for all the rest._
+- _PAIRING-73 (not built: #929's build PR) The PC's own browser is unchanged **at the PC's own
+  address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
+  reaches everything as today, with no cookie and no pairing, including with no main device. It is
+  not unchanged when the PC's browser opens GameSlate by its network name or address (the
+  `.local` name, the PC's IP, the https link): that request comes through the network side and is
+  an unpaired device like any other, so it gets PAIRING-72's page, which says to open
+  `http://localhost:<port>/`. With no main device yet (a new install, or after a factory reset),
+  the first device to load GameSlate still claims it (PAIRING-59), whether it is the PC's browser
+  or a phone: while there is no main device, an unpaired device is let reach the app's own files
+  (item 1) and `GET /api/pairing` and `POST /api/pairing/claim`, and **nothing else**; the claim
+  pairs it (cookie, and the main device record), and only then does it read anything. A second
+  device, or a second claim at once, finds the main device exists and gets PAIRING-72's page.
+  Proved by: the existing claim tests (`claim.test.ts`) keep passing; a daemon test with no main
+  device in which an unpaired device's GET of `/api/plugins` and `/ws` are refused before and
+  after another device's claim, while its own claim succeeds and the same two then work; and one
+  test row in which a request from this computer to its own network name gets the unpaired
+  refusal while the same request to `localhost` is `pc`._
 
 ## Closing, and getting back in
 
@@ -114,98 +150,129 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   device's open connections at once, and what it opens next is refused. PAIRING-14 and PAIRING-62
   already close its WebSocket and its kept HTTP connections (`closeSockets`); what is new is what
   follows: the page that reconnects at once (PAIRING-40) is no longer "unpaired, viewing only"
-  (PAIRING-14's last sentence) but gets the upgrade refusal of PAIRING-69 and PAIRING-72's page.
-  "At once" is measured: the socket's `close` is seen before the answer to the Remove is read by the
-  test's client, and a message sent on it in the same tick is not delivered. Proved by: daemon
-  tests that open a paired socket, remove its device (one test) and factory-reset (another), and
-  find the `close` event, the next `/ws` upgrade refused, and `GET /api/plugins` with the old
-  cookie refused._
-- _PAIRING-75 (not built: #929's build PR) A Home Screen icon can be paired from inside itself,
-  by typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
+  (PAIRING-14's last sentence) but gets the upgrade refusal of PAIRING-69 and PAIRING-72's page,
+  which it finds because it asks `GET /api/pairing` when its socket closes (PAIRING-72). "At once"
+  is measured on the server: the daemon destroys the socket **before it writes the answer** to
+  the Remove or the reset (the order at the client is not promised), and nothing sent on it
+  afterwards is delivered. Proved by: daemon tests that open a paired socket and an open HTTP
+  connection, and (one test) remove its device and (another) factory-reset: the server's own
+  record shows the socket destroyed before the response is written, the next `/ws` upgrade is
+  refused, and `GET /api/plugins` with the old cookie is refused; and PAIRING-72's test of Remove
+  under an open page._
+- _PAIRING-75 (not built: #929's build PR) A Home Screen icon can be paired from inside itself, by
+  typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
   main device's page, `gameslate pairing`: PAIRING-11, 60) shows, beside the QR code and link, a
-  short code of **eight digits** (the first open question below), valid for the same 5 minutes
-  (`CODE_LIFETIME_MS`) and once: it is a second secret held for the same pending code, spent through
-  the same `POST /api/pairing/pair` as `{ code }` (the route tells a typed code from a link's by its
-  shape, as `CODE_PATTERN` does for the link's), so one spend pairs the device and ends both. The
-  field is on PAIRING-72's page, takes the digits with or without a space after the fourth, and says
-  the PC's own words on a refusal (`CODE_REFUSED`) or a slow-down (PAIRING-77). It pairs the page it
-  is typed into: the cookie is set in that page's own browser or icon, which is the point. Proved
-  by: a daemon test that adds a device, spends its short code from an address with no cookie and
-  finds the device paired and the link's code dead (and the other way round); and a web test that
-  types the digits into the unpaired page and finds the paired page after the answer._
+  short code of **eight digits** (decided by the lead, 2026-12-28; shown as "1234 5678"), and **a
+  code, both halves, lasts 15 minutes** and works once (`CODE_LIFETIME_MS` goes from 5 minutes to
+  15: pairing an iPad ran out of time twice on 2026-12-28; the cap of PAIRING-77 on typed codes is
+  what makes the longer time safe). The short code is a second secret held for the same pending
+  code, spent through the same `POST /api/pairing/pair` as `{ code }` (the route tells a typed
+  code from a link's by its shape, as `CODE_PATTERN` does for the link's), so one spend pairs the
+  device and ends both. The field is the first line of PAIRING-72's page, takes the digits with or
+  without a space after the fourth, and says the PC's own words on a refusal (`CODE_REFUSED`) or a
+  slow-down (PAIRING-77). It pairs the page it is typed into: the cookie is set in that page's own
+  browser or icon, which is the point. Proved by: a daemon test that adds a device, spends its short
+  code from an address with no cookie and finds the device paired and the link's code dead (and the
+  other way round), and that a code made 14 minutes ago works and one made 16 does not (on an
+  injected clock); and a web test that types the digits into the unpaired page and finds the
+  paired page after the answer._
 - _PAIRING-76 (not built: #929's build PR) The short code is shown only where the link's code is
   already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
-  the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22); the PC
-  keeps it only hashed, as it keeps the link's code. Proved by: PAIRING-22's existing test of what
-  logs and answers hold, run with a short code made._
+  the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
+  stores it hashed, as it stores the link's code, but that protects nothing for eight digits (ten
+  to the eighth hashes can be tried in seconds by whoever reads the file): it is not offered as
+  protection. What protects an eight-digit code is PAIRING-77's cap and the code's short life.
+  Proved by: PAIRING-22's existing test of what logs and answers hold, run with a short code
+  made._
 - _PAIRING-77 (not built: #929's build PR) Guessing a short code is limited as the link's codes
-  are, and no more loosely. The numbers are the code's (`packages/daemon/src/pairing/store.ts`,
-  PAIRING-26): a code lives `CODE_LIFETIME_MS` = 5 minutes and works once; **`WRONG_CODES_ALLOWED` = 5**
-  wrong codes from one address (the socket's remote address) in **`WRONG_CODE_WINDOW_MS` = 10
-  minutes** slow that address until the window ends, with HTTP 429 "Too many wrong pairing codes
-  from this device: try again in N minutes", whether the next code is right or not; at most 1024
-  addresses are remembered (`MAX_THROTTLED_ADDRESSES`), the oldest forgotten first. A typed and a
-  linked code count in the same tally, so five wrong of either use the five. Because eight digits
-  are far fewer than a link's 128 bits and the tally is by address, the pending code also ends
-  after **5 wrong typed codes in total from any addresses** while it waits, and the page that made
-  it is told (the second open question below). Proved by: `store.test.ts`'s throttle rows run with
-  a short code (the sixth wrong from one address is slowed, the window ends it, a right code in the
-  window is refused), and a row in which five addresses each send one wrong code and the pending
-  code is then cancelled._
+  are, and more tightly. The numbers are the code's (`packages/daemon/src/pairing/store.ts`,
+  PAIRING-26): **`WRONG_CODES_ALLOWED` = 5** wrong codes from one address (the socket's remote
+  address) in **`WRONG_CODE_WINDOW_MS` = 10 minutes** slow that address until the window ends,
+  with HTTP 429 "Too many wrong pairing codes from this device: try again in N minutes", whether
+  the next code is right or not; at most 1024 addresses are remembered
+  (`MAX_THROTTLED_ADDRESSES`), the oldest forgotten first. That is the **address limit**, and it
+  is kept apart from the cap below. A typed and a linked code count in the same address tally.
+  Eight digits are far fewer than a link's 128 bits and the tally is by address, so the pending
+  code also has a **cap**: after **5 wrong typed codes in total from any addresses** while it
+  waits, the **typed half** ends (the QR code and link keep working, and the page that made the
+  code is told "The typed code was used up: scan the code instead" and offers a new one). The cap
+  never ends the link, so five wrong tries by anyone on the Wi-Fi can't stop the owner pairing;
+  and a try that is refused with 429, and a wrong code of the link's shape (not eight digits),
+  **do not count** towards the cap. Proved by: `store.test.ts`, with the two apart: (a) the cap on
+  its own, with the address limit made large: five wrong typed codes from five addresses end the
+  typed half and the link still pairs; a sixth, right typed code is refused; (b) the address limit
+  on its own, with the cap made large: the sixth wrong code from one address is slowed (429), the
+  window ends it, **and a new code made after the five is still refused to that address**, so the
+  test fails if the limit is removed; (c) a 429-refused try and a link-shaped wrong code leave the
+  cap's count where it was._
 - _PAIRING-78 (not built: #929's build PR) After an update, a device that only ever viewed lands on
   PAIRING-72's page, and the release notes say so. Such a device holds no record (a viewer was
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is
   removed: it is unpaired by the new rule, and its next request is refused. The line the build adds
-  to the release's notes (the tag's message, `.claude/rules/commits-and-releases.md`) is: "Only a
-  paired device can open GameSlate now. A phone or tablet that only looked, with no pairing, now
-  shows 'This device isn't paired': on the PC choose Settings, Share with another device, Add a
-  device, and scan the code or type its short code." An installed copy that updates through
-  `updates.md` shows the same line in what it says about the build. Proved by: a daemon test with a
-  `pairing.json` from the previous version (devices, a main device) in which the paired devices
-  still work and a request with no cookie does not; and a `tests/` check that the release-notes
-  rule file names the line (the file the tag's message follows)._
+  to the release's notes (the tag's message, `.claude/rules/commits-and-releases.md`) is: "Open
+  GameSlate on the PC first. Only a paired device can open GameSlate now. A phone or tablet that
+  only looked, with no pairing, now shows 'This device isn't paired': on the PC choose Settings,
+  Share with another device, Add a device, and scan the code or type its short code." An installed
+  copy that updates through `updates.md` shows the same line in what it says about the build.
+  Proved by: a daemon test with a `pairing.json` from the previous version (devices, a main device)
+  in which the paired devices still work and a request with no cookie does not; and either a test
+  in `tools/release-manifest.mjs`'s own test that a release's tag message must hold the line (the
+  tool reads the tag's message, UPDATES-05), or, if the build chooses not to add that check, the
+  line is named a step done by hand in the release's checklist and this criterion says so._
 - _PAIRING-79 (not built: #929's build PR) The main device can be moved to another paired device
-  from the PC itself, without a factory reset. Today losing the main device leaves only the reset
-  (PAIRING-60, 62). The PC's own page (Settings → Share with another device → Devices) gets **Make
-  main** on every paired device that is not the main one, and `gameslate pairing main <id>` does
-  the same in a terminal on the PC; the route is `POST /api/pairing/main`, level **pc**: the PC
-  alone, not the main device (so a lost or broken main device is not needed to replace it) and not
-  any paired device. It asks first, in the app's voice: "Make <device name> the main device? <old
-  main's name> stays paired but is no longer the main device." with Yes and No, No the default; a
-  press not confirmed changes nothing. On Yes the PC writes one record in `pairing.json` that names
-  the new main device (the write is one: if it fails nothing changes and the player is told), the
-  old main device stays a paired device with no managing rights (PAIRING-60), and both devices'
-  pages show their new level at their next read (PAIRING-40). When the main device is the PC's own
-  browser (no device record), Make main still works and the PC's browser stops being the main
-  device; it is still the PC and manages everything (PAIRING-10). Proved by: pairing tests with
-  three devices: only the PC may use the route (an unpaired device, a paired device and the main
-  device each get `ONLY_PC`), the record changes in one write, a failed write changes nothing, the
-  old main device is refused `/api/pairing/add` after and the new one allowed, and the dialog's No
-  sends nothing._
+  from the PC itself, without a factory reset (the pick, with the lead's findings 5 and 7). Today
+  losing the main device leaves only the reset (PAIRING-60, 62). The PC's own page (Settings →
+  Share with another device → Devices) gets **Make main** on every paired device that is not the
+  main one, and `gameslate pairing main <id>` does the same in a terminal on the PC; **`gameslate
+  pairing list`** prints every device (name, last seen, main, id), and `gameslate pairing main`
+  with no id prints that list. The route is `POST /api/pairing/main`, level **pc**: the PC alone,
+  not the main device (so a lost or broken main device is not needed to replace it) and not any
+  paired device. The dialog shows each device's last seen as well as its name (an iPad's Safari and
+  its Home Screen icon have the same name, so the name alone doesn't say which is which). It asks
+  first, in the app's voice: "Make <device name> (last seen <when>) the main device? <old main's
+  name> stays paired but is no longer the main device." with Yes and No, No the default; a press
+  not confirmed changes nothing. On Yes the PC writes one record in `pairing.json` that names the
+  new main device (the write is one: if it fails nothing changes and the player is told), and in
+  that same write **cancels every pending code**; it then **closes both devices' connections**, so
+  their pages ask again and show their new level (PAIRING-40, 72, 74). The old main device stays a
+  paired device with no managing rights (PAIRING-60). With **no main device yet** (the main device
+  was the PC's own browser, or after a reset) Make main takes the claim for the chosen device. After
+  it the dialog offers **Remove** for the old device next, since a lost device is the reason for
+  moving the main one. An id that is no longer paired is refused ("That device isn't paired
+  any more."). When the main device is the PC's own browser (no device record), Make main still
+  works and the PC's browser stops being the main device; it is still the PC and manages everything
+  (PAIRING-10). Proved by: pairing tests with three devices: only the PC may use the route (an
+  unpaired device, a paired device and the main device each get `ONLY_PC`), the record changes in
+  one write that also cancels the pending codes, a failed write changes nothing, both devices'
+  sockets close, the old main device is refused `/api/pairing/add` after and the new one allowed,
+  an id removed in between is refused, with no main device the chosen one is the main device, the
+  dialog's No sends nothing and its Yes offers Remove; and the command's list prints name, last
+  seen, main and id._
 
-- _PAIRING-81 (not built: #929's build PR) **Decided (the maintainer, 2026-12-28):** "if turned off,
+- _PAIRING-82 (not built: #929's build PR) **Decided (the maintainer, 2026-12-28):** "if turned off,
   only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,
   which was not the goal: it should have no access without a pairing token, and this toggle
   controls whether the UI is visible outside of the machine." So the network switch (Settings →
   Share with another device, NETWORK-01 to 06) means exactly two things. **Off:** GameSlate is
   reachable from this computer only (127.0.0.1 and ::1), as today. **On:** other devices can
-  connect, and only a paired device gets anything (PAIRING-69). The author's consequences:
+  connect, and only a paired device gets anything (PAIRING-69). The author's consequences (the
+  lead settled them, 2026-12-28: paired or the PC only):
   1. `POST /api/network` is for a paired device or the PC, never an unpaired device: turning the
      switch **off** is **paired** (or the PC), and turning it **on** stays the PC's alone by its
      body (NETWORK-10: nothing else can reach it while the switch is off). NETWORK-04's "taken
      from any device that can connect" is replaced.
-  2. The landing page's switch-off button is removed: that page is shown to unpaired devices on
-     plain http (PAIRING-03), and `networkHttpRoutes` no longer carries `POST /api/network`.
-     In its place the landing page says nothing about the switch; an unpaired device that wants
-     the sharing off is told by PAIRING-72's page: "To turn sharing off, use GameSlate on the PC or
-     a paired device (Settings → Share with another device)." A paired device's Settings keeps its
-     switch, and still says turning it off disconnects that device too (NETWORK-04's second half).
+  2. The landing page has no switch-off button; what is open is the **route**: PAIRING-03 has plain
+     http answer `POST /api/network` with `{ "lan": false }` (`networkHttpRoutes`) to any device.
+     That route goes from the landing's list, and an unpaired device that wants the sharing off is
+     told by PAIRING-72's page: "To turn sharing off, use GameSlate on the PC or a paired device
+     (Settings → Share with another device)." A paired device's Settings keeps its switch, and
+     still says turning it off disconnects that device too (NETWORK-04's second half).
   Proved by: `route-levels.test.ts` has `POST /api/network` as `paired` (an unpaired device with no
   cookie is refused and the switch is not turned off; the PC and a paired device may), `{ lan: true
-  }` from a paired device still refused by its body; a landing-page test that finds no switch-off
-  button and no route for it over plain http; and a web test of PAIRING-72's page that finds the
-  sentence._
+  }` from a paired device still refused by its body; a test that `networkHttpRoutes` holds no
+  `POST /api/network` and a plain-http POST of `{ lan: false }` from the network is the landing
+  page; and a web test of PAIRING-72's page that finds the sentence._
 
 ## Where the old words are
 
@@ -235,7 +302,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     ("any screen on the network may change pins and overlays"), `routes.ts` (`Who`'s comment cites
     PAIRING-16), `tls/certificate-reset.ts:13`, `server-access.test.ts:17`.
   - **Specs** (this folder): pairing.md lines 6, 34, 205, 323, 582, 590, 654, 728, 1056, 1092 (PAIRING-16's
-    text, replaced), 1165, 1271; network-access.md:42 and NETWORK-04 (any device may turn it off, PAIRING-81); windows-memory.md:155, 174;
+    text, replaced), 1165, 1271; network-access.md:42 and NETWORK-04 (any device may turn it off, PAIRING-82); windows-memory.md:155, 174;
     windows-installer.md:230, 235; windows-games.md:193; reports.md:256; first-run.md as above.
   - **Docs and agent files**: `docs/architecture.md:69, 87-90`, `docs/install-linux-manual.md:32-35`,
     `docs/plugin-architecture.md:849`, `.claude/skills/security-audit/SKILL.md:115-121, 259-262` and
@@ -246,6 +313,13 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   - Tests that name the old behaviour and change with it: `packages/web/src/panels/SettingsPage.test.tsx`
     (unpaired rows), `UpdatesSection.test.tsx` (PAIRING-17), `claim.test.ts:548, 810` ("viewing only"),
     `ws-away.test.ts:80`, `route-levels.test.ts`'s `anyone` rows and `WS_MESSAGE_WHO`.
+  - **PAIRING-26's own words** ("Pairing codes and device secrets are at least 128 bits"), and the
+    accepted IPv6 risk that rests on them (pairing.md, "Wrong codes from IPv6 privacy addresses.
+    Accepted (2026-12-18)": the slowing counts by address, and a device on IPv6 can take a new
+    one). An eight-digit typed code is not 128 bits, so PAIRING-26 says what holds for it
+    instead: the cap of PAIRING-77, not the number of bits, and the accepted risk is re-read for
+    it: a device that changes address can no longer start the five tries over, because the cap
+    counts all addresses together.
   Proved by: a test that greps the files above for the retired sentences ("may view", "can see what
   GameSlate shows", "Any device on your network can look", "paired or not (PAIRING-16)") and finds
   none outside this spec's own history lines._
@@ -256,13 +330,14 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 | Field | Who controls it | Who receives it, through what |
 |---|---|---|
-| The unpaired page's words and its short-code field | the core (static, in the build) | any device that can connect: https, or an icon's own copy |
+| The unpaired page's words and its short-code field (on an https page only) | the core (static, in the build) | any device that can connect: https, or an icon's own copy |
 | The app's own files (HTML, scripts, styles, fonts, icons) | the core (the build) | any device that can connect, as today; they hold nothing of the player |
 | `{ asker: 'unpaired', hasMain }` from `GET /api/pairing` | the core | the device that asked: one bit that says whether GameSlate has a main device (which tells it it may claim) |
 | The refusal "Only a paired device can do this" / the 404 of an unknown `/api/` path | the core's own words | the device that asked |
-| `{ ok: true }` from `/healthz` and `/api/ping`, the build id of `/api/app-build`, the PC's names of `/api/hostnames` | the core; the names hold the PC's hostname, which the player chose | any device that can connect; the full `/healthz` (`activeGameId`, `seq`) only to the PC and a paired device |
+| `{ ok: true }` from `/api/ping`, the build id of `/api/app-build`, the PC's names of `/api/hostnames` | the core; the names hold the PC's hostname, which the player chose | any device that can connect |
+| `/healthz` (`activeGameId`, `seq`) | the core, from the live session | the PC only (level `pc`): never a device on the network |
 | GameSlate's certificate and the probe image | the core | any device, as today (PAIRING-30, 33) |
-| The short code (eight digits) | the core, random, 5 minutes, once; kept only hashed | whoever reads the screen that pressed Add a device, or the PC's terminal (as the QR code's link, PAIRING-12); the device types it back over https |
+| The short code (eight digits) | the core, random, 15 minutes, once; stored hashed like the link's code, which adds nothing for eight digits: what protects them is the cap (PAIRING-77) | whoever reads the screen that pressed Add a device, or the PC's terminal (as the QR code's link, PAIRING-12); the device types it back over https |
 | The typed code, sent back | the player, typing what the PC's screen showed | the PC over TLS only (`POST /api/pairing/pair`); never logged (PAIRING-22) |
 | "Too many wrong pairing codes… try again in N minutes" and the `CODE_REFUSED` words | the core's own words | the device that sent the code |
 | The device cookie, set when a code is spent | the core (a random 256-bit secret) | that device's browser or icon, `Secure; HttpOnly`, as PAIRING-26 |
@@ -275,24 +350,50 @@ or error. What a plugin made (`/local-assets/`, `/registry/`) is refused to an u
 
 ## Open questions for the lead
 
-1. **The short code's shape.** Pick: **eight digits** (10^8 to guess; easy to type on an iPad;
-   shown as "1234 5678"). The alternative is a word list or eight letters and digits, harder to
-   read aloud and to type on a phone. With the 5-tries-per-address limit alone, eight digits are
-   not enough against many addresses, so PAIRING-77 adds the whole-code cap of 5 wrong tries.
-2. **A whole-code cap on wrong tries (PAIRING-77).** Pick: yes, 5 wrong typed codes in total end the
-   pending code (the player presses Add a device again). The cost is that anyone on the Wi-Fi can
-   end a pending code by guessing wrong five times, which is a nuisance, not a way in; the link's
-   own codes need no cap.
-3. **Who may move the main device, and what becomes of the old one (PAIRING-79).** Pick: the PC
-   alone (its page and `gameslate pairing main`), and the old main device **stays paired** without
-   managing rights. The alternatives are the main device too (then a lost main device is not
-   replaceable, which is the problem), or removing the old one (harsher than "move").
-4. **What `/healthz` tells an unpaired device (PAIRING-70, item 7).** Pick: `{ ok: true }` only
-   (`install-open.ts`, `loop-watch.ts`, `tools/*` read `activeGameId` and `seq` on loopback, which
-   is the PC). The alternative is dropping the route's open level altogether; `gameslate` tools and
-   the install probe use it from the PC, so nothing needs it from the network.
-5. **The app's own files to an unpaired device (PAIRING-70, item 1).** Pick: serve them, and draw
-   the unpaired page in the app, because an iPad's icon holds the bundle already and must end on
-   the same page. The alternative is a separate small page served in place of the app to an
-   unpaired device: it holds less, but an icon opened offline from its cache would still show the
-   old app, and there would be two pages to keep in step.
+None. The lead answered all of them on 2026-12-28 (eight digits; the cap, ending the typed half
+only; the network switch, PAIRING-82; the PC alone moves the main device, with PAIRING-79's added
+steps; `/healthz` at level `pc`; the app's own files served, with no guide sites in their
+headers), and each is a criterion above.
+
+## Build plan
+
+Five slices, to brief in parallel. "Conflicts" names the files two slices both touch, so the
+later one rebases on the earlier.
+
+- **A, the PC gate** (PAIRING-69, 70, 71, 73, 74, 82). Files: every module with `who: 'anyone'`
+  (`plugins/control.ts`, `problems/problem-routes.ts`, `guides/guide-routes.ts`,
+  `updates/update-routes.ts`, `cli/uninstall.ts`, `http/pack-routes.ts`, `http/file-routes.ts`,
+  `network/network-access.ts`, `http/http-routes.ts` (healthz, the CSP of item 1, the three ways in,
+  `/ws` upgrade, `networkHttpRoutes`), `http/ws-session.ts` (`WS_MESSAGE_WHO`), `pairing/pairing.ts`
+  (`askerOf`, close before answering), `tls/landing-routes.ts`), and `route-levels.test.ts`,
+  `claim.test.ts`. Depends on nothing. **Conflicts:** `pairing/pairing.ts` with B and D;
+  `route-levels.test.ts` with D (a new route); `http-routes.ts` with nobody else.
+- **B, the typed code in the pairing store** (PAIRING-75, 76, 77). Files: `pairing/store.ts`
+  (`CODE_LIFETIME_MS` 15 minutes, the eight digits, the cap and its separate address limit, 429 not
+  counted), `pairing/pairing.ts` (`spend`, Add a device's answer), `pairing/cli.ts` (the terminal's
+  code), `packages/sdk/src/pairing.ts` (`PairingCodeSchema`: the short code), `store.test.ts`,
+  `pairing.test.ts`. Depends on nothing; C reads its answer's shape. **Conflicts:**
+  `pairing/pairing.ts` with A and D; `sdk/src/pairing.ts` with C and E.
+- **C, the unpaired page in the web app** (PAIRING-72). Files: `packages/web/src/App.tsx` and the
+  shell that draws it, a new panel for the page, `hooks/usePairing.ts` (poll `GET /api/pairing` on
+  socket close and a slow timer, no claim, drop held state), `connection/pairing-link.ts` (the code
+  field spends through `spendPairingCode`, https only), `panels/SettingsPage.test.tsx`,
+  `UpdatesSection.test.tsx`. Depends on B's code shape for the field's words and on A for the
+  refusals it relies on (it can be built against the existing answers). **Conflicts:** `usePairing.ts`
+  and `PairingSection.tsx` with D; `sdk/src/pairing.ts` with B and E.
+- **D, make the main device** (PAIRING-79). Files: `pairing/pairing.ts` (`POST /api/pairing/main`,
+  level `pc`, one write cancelling the codes, closing both sockets), `pairing/store.ts` (the
+  record), `pairing/cli.ts` (`gameslate pairing list` and `main`), `packages/web/src/panels/PairingSection.tsx`
+  and the dialog (last seen, Remove offered next), `pairing.test.ts`, `route-levels.test.ts`.
+  Depends on A for `route-levels.test.ts`'s new shape. **Conflicts:** `pairing/pairing.ts` and
+  `store.ts` with A and B; `PairingSection.tsx` and `usePairing.ts` with C.
+- **E, the words and the release note** (PAIRING-78, 80, and PAIRING-26's wording). Files:
+  `PRINCIPLES.md`, `README.md`, `tools/site/sections.mjs`, `packages/sdk/src/pairing.ts:76` and its
+  copy in `cli/commands.test.ts`, `ConnectCard.tsx`, the specs and docs PAIRING-80 lists,
+  `tests/principles.test.ts` (the WINGAME-18 pin), `tools/release-manifest.mjs` (the line) and the
+  `.claude/` files only as a proposal. Depends on A to C having decided the words. **Conflicts:**
+  `sdk/src/pairing.ts` with B and C; the specs (`pairing.md`, `windows-memory.md`) with nobody
+  building code.
+
+Order: A and B and D can start together (they conflict only in `pairing/pairing.ts`, so one owner
+of that file merges first); C starts against the current answers; E last.

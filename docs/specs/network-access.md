@@ -80,7 +80,7 @@ address.
   off (NETWORK-04) is still judged by the socket alone, before any header is read: a proxy on
   the PC that the Host allowlist (`allowsHost`) lets through is served while off, but can't turn
   it on.
-- **NETWORK-04** _(Decided 2026-12-28, the maintainer, #929: turning it off is for a paired device or the PC, never an unpaired device; replaced by PAIRING-81 in [only-paired.md](only-paired.md) when built. What follows is today's rule until then.)_ Turning it off is taken from any device that can connect. The answer goes
+- **NETWORK-04** _(Decided 2026-12-28, the maintainer, #929: turning it off is for a paired device or the PC, never an unpaired device; replaced by PAIRING-82 in [only-paired.md](only-paired.md) when built. What follows is today's rule until then.)_ Turning it off is taken from any device that can connect. The answer goes
   first; then every connection from the network closes (the one that asked included) and new
   ones are refused, while this computer's stay. On a device other than the PC, Share says that
   turning it off disconnects that device too and that only the PC can turn it back on.
