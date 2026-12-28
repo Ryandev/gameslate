@@ -36,7 +36,9 @@ export async function checkMapsBuild(page, game, expect, outDir) {
         expect(game, about.length === 0, `the Map says of maps built now: ${about}`);
     }
     await openSettingsPage(page, 'plugins');
-    /* arriving at Plugins opens the playing game's plugin page by itself (SETTINGS-323) */
+    /* arriving at Plugins shows the list, the playing game's plugin first and marked (SETTINGS-323):
+     * its row opens its page */
+    await page.locator('a.plugin-row', { has: page.locator('.plugin-playing') }).click();
     await page.locator('.plugin-page').waitFor({ timeout: 5000 });
     await page.waitForTimeout(300);
     const problems = await page.$$eval('.plugin-page .plugin-game .plugin-job-note.is-error', els =>

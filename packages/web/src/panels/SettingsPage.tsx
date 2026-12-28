@@ -51,6 +51,7 @@ import { NeedsYouPage } from './NeedsYouPage.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
+import { PRODUCT_NAME } from '../brand.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../connection/updates.js';
 import {
@@ -389,7 +390,7 @@ function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage'
             isState: true,
             body: <AiSection {...props} />,
         },
-        reading: { title: 'How to read GameSlate', body: <ReadingKeySection /> },
+        reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',
             body: <StoragePage plugins={props.plugins.data?.plugins ?? null} />,

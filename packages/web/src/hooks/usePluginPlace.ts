@@ -17,7 +17,7 @@ export function usePluginPlace() {
         return () => window.removeEventListener('hashchange', onHash);
     }, []);
     /** Goes to a plugin's page, or back to the list with null: a history step, unless it is to
-     * `replace` the address the player was sent to (SETTINGS-323). */
+     * `replace` the address of a page the PC no longer lists (SETTINGS-325). */
     const go = useCallback((next: PluginPlace | null, how: 'step' | 'replace' = 'step') => {
         setPlace(next);
         if (how === 'replace') window.location.replace(hashOfPluginPlace(next));

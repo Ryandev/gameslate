@@ -23,7 +23,7 @@ const MAP_ONLY: readonly PanelId[] = ['map'];
 const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
 const tap = () =>
     act(() => {
-        window.dispatchEvent(new Event('pointerdown'));
+        window.dispatchEvent(new Event('pointerup'));
     });
 const setVisibility = (state: 'visible' | 'hidden') => {
     Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
