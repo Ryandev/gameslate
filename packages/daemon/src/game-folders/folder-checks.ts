@@ -136,7 +136,7 @@ export class FolderChecks {
     }
 
     /** The checks for one request, which judges the kept ones by `pc` as it is now. A game is looked
-     * at at most once for the request, however many times its list asks (SETTINGS-650). */
+     * at at most once for the request, however many times its list asks (SETTINGS-655). */
     at(pc: PcGameFolders): FolderChecksAt {
         const stamp = `${this.generation}|${pc.buildFoldersProblem ?? ''}|${pc.running?.stamp() ?? ''}`;
         const thisRequest = new Map<string, FolderChecked>();

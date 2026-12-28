@@ -98,7 +98,7 @@ export function polledRead<T>(read: () => Promise<T>): PolledRead<T> {
         if (subscribers.size > 0) {
             keep({ ok: true, value, began });
             if (!entry.going) due(entry, entry.period());
-        } else held = { ok: true, value, began };
+        }
         return value;
     };
     const subscribe: PolledRead<T>['subscribe'] = (period, deliver) => {
@@ -115,7 +115,11 @@ export function polledRead<T>(read: () => Promise<T>): PolledRead<T> {
         }
         return () => {
             subscribers.delete(sub);
-            if (subscribers.size === 0) leave(entry);
+            if (subscribers.size === 0) {
+                leave(entry);
+                /* nobody is reading: the next page to read starts from nothing, not from this answer */
+                held = null;
+            }
         };
     };
     return { join: flight.join, fresh, subscribe };

@@ -2313,7 +2313,7 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   again until the PC has answered (SETTINGS-645): a game's Block reading / Allow reading, a folder's
   Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
   only some of them. _(#919)_
-- **SETTINGS-650** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
+- **SETTINGS-655** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
   when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
   follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
 

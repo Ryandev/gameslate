@@ -148,7 +148,7 @@ describe('SETTINGS-642: the folder checks are not redone for every request', () 
     });
 });
 
-describe('SETTINGS-650: a look that takes long is kept from when it ended, and made once a request', () => {
+describe('SETTINGS-655: a look that takes long is kept from when it ended, and made once a request', () => {
     /* every directory read of the disk takes 900 ms of the checks' clock */
     function slowDisk() {
         const real = fs.readdirSync.bind(fs) as (...a: unknown[]) => unknown;
@@ -158,7 +158,7 @@ describe('SETTINGS-650: a look that takes long is kept from when it ended, and m
         }) as typeof fs.readdirSync);
     }
 
-    it('SETTINGS-650: a look slower than the lifetime is still reused by the request right after it', () => {
+    it('SETTINGS-655: a look slower than the lifetime is still reused by the request right after it', () => {
         const { running, world } = rig();
         const game = world.plugins[0]?.manifest.games[0];
         if (!game) throw new Error('no game');
@@ -171,7 +171,7 @@ describe('SETTINGS-650: a look that takes long is kept from when it ended, and m
         expect(checks.at(pc).of(game, owner)).toBe(first);
     });
 
-    it('SETTINGS-650: one request looks at a game once, however many times its list asks', () => {
+    it('SETTINGS-655: one request looks at a game once, however many times its list asks', () => {
         const { running, world } = rig();
         const game = world.plugins[0]?.manifest.games[0];
         if (!game) throw new Error('no game');
@@ -190,7 +190,7 @@ describe('SETTINGS-650: a look that takes long is kept from when it ended, and m
         expect(looks()).toBe(one);
     });
 
-    it('SETTINGS-650: a game whose maps are not built is asked for its existing folders alone, not looked at in full', () => {
+    it('SETTINGS-655: a game whose maps are not built is asked for its existing folders alone, not looked at in full', () => {
         const { running, world } = rig();
         const game = world.plugins[0]?.manifest.games[0];
         if (!game) throw new Error('no game');

@@ -135,6 +135,37 @@ describe('the page’s one poller', () => {
     });
 });
 
+describe('the answer held when nobody reads', () => {
+    it('SETTINGS-647: the answer held is not handed to a page that reads after the last reader left', async () => {
+        let n = 0;
+        const read = polledRead(() => Promise.resolve((n += 1)));
+        const seen: number[] = [];
+        const stop = read.subscribe(
+            () => 60_000,
+            a => a.ok && seen.push(a.value),
+        );
+        await vi.waitFor(() => expect(seen).toEqual([1]));
+        stop();
+        /* a read after a change with no reader is not kept either */
+        await read.fresh();
+        const later: number[] = [];
+        const second: number[] = [];
+        const stopA = read.subscribe(
+            () => 60_000,
+            a => a.ok && later.push(a.value),
+        );
+        /* the second reader mounts at once, before the first answer: it is handed nothing held */
+        const stopB = read.subscribe(
+            () => 60_000,
+            a => a.ok && second.push(a.value),
+        );
+        expect(second).toEqual([]);
+        await vi.waitFor(() => expect(later.length).toBeGreaterThan(0));
+        stopA();
+        stopB();
+    });
+});
+
 describe('a read that never answers', () => {
     const dead = (init?: RequestInit) =>
         new Promise<Response>((_, reject) => {
