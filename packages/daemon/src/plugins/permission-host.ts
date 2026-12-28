@@ -2,6 +2,7 @@ import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
 import { isWindowsProgram } from '../attach/consent-decision.js';
+import { pcIsWindows } from '../config/build-pins.js';
 import { pausedProblem } from '../attach/consent-posts.js';
 import { shownText } from '../attach/consent-facts.js';
 import { snapshotFiles } from '../attach/file-snapshot.js';
@@ -152,10 +153,18 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
     /* a Windows program with no answer of its own isn't one of the builds an Allow must cover: it
      * asks when it is started (SETTINGS-610), and until then there is nothing to press */
     const answered = new Set(entries.flatMap(e => e.builds));
+    const windowsPc = pcIsWindows();
+    /* and on a Windows PC a Linux build can't run, so there is nothing to answer for it (SETTINGS-665) */
     return (game?.builds ?? [])
+        .filter(b => !(windowsPc && isLinuxProgram(b)))
         .filter(b => answered.has(b.id) || !isWindowsProgram(b))
         .every(b => covered.has(b.id));
 }
+
+/* a program build the manifest writes as one and doesn't name `*.exe`; an image or a build with no
+ * kind written may be read inside an emulator, which runs anywhere */
+const isLinuxProgram = (build: { name?: string; kind?: string }): boolean =>
+    build.kind === 'program' && !isWindowsProgram(build);
 
 /* a folder's real path as the builds see it: a link beside the folder it leads to is one folder */
 const resolverOf = (control: PluginControl) => (folder: string, source?: FolderNameSource) =>
