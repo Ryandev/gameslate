@@ -2,6 +2,7 @@
  * each plugin's under its name (SETTINGS-53). */
 import type { PluginView } from '@gameslate/sdk';
 import type { ProblemFocus } from '../problem-focus.js';
+import { PRODUCT_NAME } from '../brand.js';
 import { CORE_VERSION, SOURCE_URL } from '../connection/version.js';
 import { hasCredits, PluginCreditList } from './PluginCredits.js';
 import { ProblemsBlock, useProblems } from './ProblemReport.js';
@@ -29,12 +30,12 @@ export function AboutSection(props: {
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}
             <div className="settings-plate about-text">
                 <p>
-                    GameSlate is a second screen for PC games: maps, items, missions and help, live
-                    from the game you&apos;re playing.
+                    {PRODUCT_NAME} is a second screen for PC games: maps, items, missions and help,
+                    live from the game you&apos;re playing.
                 </p>
                 <p className="about-version">Version {CORE_VERSION}</p>
                 <p>
-                    Free and open source, with no warranty. If you paid for GameSlate, you were
+                    Free and open source, with no warranty. If you paid for {PRODUCT_NAME}, you were
                     charged by someone else: ask them for a refund.
                 </p>
                 <p>
@@ -51,7 +52,7 @@ export function AboutSection(props: {
                     <ul>
                         <li>
                             <a href={LICENCE_URL} target="_blank" rel="noreferrer">
-                                GameSlate: GNU GPL, version 3 or later
+                                {PRODUCT_NAME}: GNU GPL, version 3 or later
                             </a>
                         </li>
                         <li>

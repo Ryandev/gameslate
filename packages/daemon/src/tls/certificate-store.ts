@@ -11,6 +11,7 @@ import {
     signServerCertificate,
     type MadeCertificate,
 } from './certificate.js';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * GameSlate's certificate and the server certificate it signs, kept in GameSlate's settings
@@ -36,7 +37,7 @@ const FOLDER_MODE = 0o700;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A server certificate this close to its end is remade (PAIRING-02). */
 export const REMAKE_BEFORE_END_DAYS = 30;
-const AUTHORITY_PREFIX = 'GameSlate on ';
+const AUTHORITY_PREFIX = `${PRODUCT_NAME} on `;
 /** X.520's bound for a common name, which the authority's whole name must fit. */
 const MAX_AUTHORITY_NAME_CHARS = 64;
 
@@ -153,7 +154,7 @@ export class CertificateStore {
         } catch (e) {
             if (e instanceof ResetPartlyDone) throw e;
             throw new ResetNotStarted(
-                `GameSlate couldn't write its new certificate, so the old one stays: ${errorText(e)}`,
+                `${PRODUCT_NAME} couldn't write its new certificate, so the old one stays: ${errorText(e)}`,
             );
         }
         this.authority = authority;
@@ -191,7 +192,7 @@ export class CertificateStore {
         const hasCert = fs.existsSync(certFile);
         guard(
             hasCert === fs.existsSync(keyFile),
-            `GameSlate's certificate is half there: ${hasCert ? keyFile : certFile} is missing. Restore it, or remove ${this.dir} to make a new one (every device then installs it again).`,
+            `${PRODUCT_NAME}'s certificate is half there: ${hasCert ? keyFile : certFile} is missing. Restore it, or remove ${this.dir} to make a new one (every device then installs it again).`,
         );
         if (hasCert) return readAuthority(certFile, keyFile);
         const made = makeAuthority({
@@ -203,7 +204,7 @@ export class CertificateStore {
             [FILES.authorityCert, made.certificatePem],
         ]);
         console.warn(
-            `[gameslate] made GameSlate's certificate; its fingerprint is ${made.fingerprint}`,
+            `[gameslate] made ${PRODUCT_NAME}'s certificate; its fingerprint is ${made.fingerprint}`,
         );
         return made;
     }
@@ -276,7 +277,7 @@ export class CertificateStore {
             for (const file of written.slice(moved)) fs.rmSync(newFileOf(file), { force: true });
             if (moved === 0) throw e;
             throw new ResetPartlyDone(
-                `GameSlate's certificates in ${this.dir} are only partly replaced (${errorText(e)}). Run \`gameslate certificate reset\` again.`,
+                `${PRODUCT_NAME}'s certificates in ${this.dir} are only partly replaced (${errorText(e)}). Run \`gameslate certificate reset\` again.`,
             );
         }
     }
@@ -327,7 +328,7 @@ function signServer(
     if (days < 1) {
         const ends = new X509Certificate(authority.certificatePem).validToDate;
         throw new Error(
-            `GameSlate's certificate ends on ${ends.toISOString().slice(0, 10)}, too soon to sign a server certificate. ${CERTIFICATE_RESET_ADVICE}`,
+            `${PRODUCT_NAME}'s certificate ends on ${ends.toISOString().slice(0, 10)}, too soon to sign a server certificate. ${CERTIFICATE_RESET_ADVICE}`,
         );
     }
     return signServerCertificate({
@@ -369,7 +370,7 @@ function readName(authority: Pick<MadeCertificate, 'certificatePem'>): {
 } {
     const cert = new X509Certificate(authority.certificatePem);
     const name = /^CN=(.*)$/.exec(cert.subject)?.[1];
-    guard(name !== undefined, `GameSlate's certificate has no name: ${cert.subject}`);
+    guard(name !== undefined, `${PRODUCT_NAME}'s certificate has no name: ${cert.subject}`);
     return { der: cert.raw, name };
 }
 
@@ -401,7 +402,7 @@ function readAuthority(certFile: string, keyFile: string): MadeCertificate {
         read = readPair(certFile, keyFile);
     } catch (e) {
         throw new Error(
-            `GameSlate's certificate in ${path.dirname(certFile)} can't be read (${e instanceof Error ? e.message : String(e)}). Restore it, or remove the folder to make a new one (every device then installs it again).`,
+            `${PRODUCT_NAME}'s certificate in ${path.dirname(certFile)} can't be read (${e instanceof Error ? e.message : String(e)}). Restore it, or remove the folder to make a new one (every device then installs it again).`,
         );
     }
     guard(

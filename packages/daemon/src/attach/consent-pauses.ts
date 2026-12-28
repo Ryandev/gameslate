@@ -54,10 +54,7 @@ export class UpdatePauses {
     }
 
     private addedFor(manifest: PluginManifest, game: PluginManifest['games'][number]): string[] {
-        return addedPrograms(
-            this.deps.entriesFor(manifest, game.id),
-            (game.builds ?? []).map(b => b.id),
-        );
+        return addedPrograms(this.deps.entriesFor(manifest, game.id), game.builds ?? []);
     }
 
     /* A pause keeps its id until it is answered; a new set of added programs is a new pause. */

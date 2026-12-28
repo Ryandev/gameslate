@@ -6,6 +6,7 @@ import { isLoopbackAddress } from '../network/listeners.js';
 import type { Route } from '../http/routes.js';
 import { CERTIFICATE_PATH, LANDING_CSP, PROBE_PATH, landingPage } from './landing-page.js';
 import { guard } from '@gameslate/sdk';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * What each way in answers (PAIRING-03, 05, 30, 33). Over TLS and on this computer's own
@@ -48,7 +49,9 @@ export function certificateRoutes(facts: HttpsFacts): Route[] {
             handle: (_req, res) => {
                 if (facts.authority === null) {
                     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-                    res.end("GameSlate's certificate is made once other devices may connect.");
+                    res.end(
+                        `${PRODUCT_NAME}'s certificate is made once other devices may connect.`,
+                    );
                     return;
                 }
                 res.writeHead(200, {
