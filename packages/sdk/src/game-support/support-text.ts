@@ -36,6 +36,7 @@ export const SPEC_PREFIXES = [
     'ASSETS',
     'AUDIT',
     'BRAND',
+    'BROWSER',
     'CHAT',
     'COMMIT',
     'COOP',
