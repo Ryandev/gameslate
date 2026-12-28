@@ -25,6 +25,9 @@
   the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again."
   (the switch itself is the state otherwise; the "This screen" card's "Awake" and "Tap to retry"
   went with that page, SETTINGS-553). _(#838)_
+- **SETTINGS-630** On an iPhone or iPad with the page opened from its Home Screen icon, that sentence goes on: "If that
+  doesn't help, update this device to iOS or iPadOS 18.4 or later, or open this page in a Safari tab." Before 18.4 the
+  lock is refused there even after a tap; from 18.4 it works as in a tab. It is said only while nothing is held. _(#838, the maintainer, 2026-12-28)_
 - **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
   Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
 - **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
