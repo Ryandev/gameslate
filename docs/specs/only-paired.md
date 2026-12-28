@@ -19,7 +19,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 ## What an unpaired device may reach
 
-- _PAIRING-69 (not built: #929's build PR) An unpaired device gets nothing about the player: no
+- **PAIRING-69** An unpaired device gets nothing about the player: no
   game state, no map, note, pin, plugin, setting, update, permission, problem record, guide, storage
   figure, disc or device list, not which game is being played, and not the sites of the guides the
   player saved (PAIRING-70, item 1). This holds over HTTP and over the WebSocket, and by **every
@@ -35,8 +35,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   none of the route's own answer, in the status, the headers and the body; and a WebSocket test that
   opens `/ws` without a cookie by the same three ways and is refused at the upgrade, before any
   `hello` (`ws-session.ts` sends the live game's id, state and the player's pins and notes in it),
-  and with a paired device's cookie is let in._
-- _PAIRING-70 (not built: #929's build PR) What stays open to an unpaired device is this list and no
+  and with a paired device's cookie is let in.
+- **PAIRING-70** What stays open to an unpaired device is this list and no
   other, each with why. Everything else is refused.
   1. **The app's own files**: a GET of a path no route takes (`serveWebApp`: the page's HTML,
      scripts, styles, fonts, icons, `manifest.webmanifest`), because the unpaired page (PAIRING-72)
@@ -72,8 +72,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   `/api/plugin-notices/`, `/api/updates`, `/api/uninstall`, `/api/packs/`, `/local-assets/`,
   `/registry/`, `/healthz`, and every WebSocket message (`WS_MESSAGE_WHO`: resync, spotlight,
   trail, pin:done, pin:resetGame, pin:custom:upsert, pin:custom:delete).
-  Proved by: PAIRING-71's test, and item 1's test._
-- _PAIRING-71 (not built: #929's build PR) One test goes through every route and fails for any
+  Proved by: PAIRING-71's test, and item 1's test.
+- **PAIRING-71** One test goes through every route and fails for any
   nobody listed. `packages/daemon/src/route-levels.test.ts` already builds the daemon's whole
   table (`routesFor` over a context with every module present, plus `networkHttpRoutes`, plus
   `WS_MESSAGE_WHO`) and has a row for each route's level. It gains one list, `OPEN_TO_UNPAIRED`,
@@ -93,11 +93,11 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   update-routes.ts, uninstall.ts, pack-routes.ts, file-routes.ts (`/local-assets/`, `/registry/`),
   network-access.ts (`GET /api/network`; `POST /api/network` as PAIRING-82 says), `GET /api/disc`,
   `/healthz` (to `pc`), and the `WS_MESSAGE_WHO` rows. Proved by: that test, with a deliberate
-  extra `who: 'anyone'` route in a temporary run failing it._
+  extra `who: 'anyone'` route in a temporary run failing it.
 
 ## What the unpaired device is shown
 
-- _PAIRING-72 (not built: #929's build PR) An unpaired device that finds GameSlate has a main
+- **PAIRING-72** An unpaired device that finds GameSlate has a main
   device gets one page, whatever address it opened, and it is **the page a Home Screen icon opens**.
   Its first line, on an iPad or phone, is the code field: "This device isn't paired. Type the code
   from the PC:" with the field for the eight digits (PAIRING-75), and under it, in smaller steps,
@@ -107,26 +107,42 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   secure address to type a code." It shows no game, no plugin, no setting, no device name and no
   navigation to any of them: the app's bar, tabs and Settings are not drawn. It adds: "On the PC
   itself, open http://localhost:<port>/" (the PC's own browser is the PC only at that address,
-  PAIRING-73), and "To turn sharing off, use GameSlate on the PC or a paired device (Settings →
-  Share with another device)." (PAIRING-82), and on https whose certificate steps aren't done, the
-  link to them (PAIRING-04). It asks the PC nothing but PAIRING-70's list and opens no
+  PAIRING-73; the PC serves http and https on one port, so the port is the one the page was opened
+  on, and a page whose address shows none says its scheme's own, 443 for https and 80 for http), and "To turn sharing off, use GameSlate on the PC or a paired
+  device (Settings → Share with another device)." (PAIRING-82). It has no link to the certificate
+  steps (PAIRING-04): a page that loaded over https has already got past the certificate, and one
+  that could not never loads. It asks the PC nothing but PAIRING-70's list and opens no
   WebSocket. **It learns that something changed:** it asks `GET /api/pairing` whenever its socket
   closes or cannot open, and on a slow timer (every 3 seconds, as PAIRING-40's page does) while it
   is unpaired, so a device the PC then pairs leaves it without a reload; and on an `unpaired`
-  answer it **drops the state it holds** (a page that was paired and is removed must not keep the
-  player's last state on it, saying the PC is offline). **It never claims by itself.** PAIRING-59
-  says only the app's own opening claims; with the timer above, a guest's phone left on this page
-  would become the main device seconds after a factory reset. When the answer says GameSlate has no
-  main device, the page says "GameSlate was reset. Reload this page to make this device the main
-  device." and sends no claim; a reload is the opening that claims. The page is the app's own,
+  answer it **drops the state it holds**: the player's data on the device (custom pins and notes,
+  completed pins, events, chat, the last game) and the page's kept packs and meshes, so a removed
+  device with the PC off doesn't say "Last played" again; the device's own preferences and its own
+  AI key stay, and it is never done by reloading, for with no main device a reload claims. While
+  the PC hasn't answered the page says "Connecting to your PC…", and every request it makes here
+  is given up on after a few seconds and taken for no answer (the app is let in, to say the PC is
+  off). A link's code is spent here only when the device is unpaired with a main device existing:
+  on the PC itself, with no main device, or with the PC unreachable, the code stays for the app,
+  which says its refusal (PAIRING-42). A `#carry=` in the address is taken off, unstored. The
+  page's failure reports start only once the app is let in. **It never claims by itself.**
+  PAIRING-59 says only the app's own opening claims, and only when this page's own opening read saw
+  GameSlate with no main device: after a failed opening read, "no main device" sends the app to
+  this page, and while the app's own claim is on its way, a read that began before it settled
+  is ignored. With the timer above, a guest's phone left on this page would otherwise become the
+  main device seconds after a factory reset. When the answer says GameSlate has no main device, the
+  page says only "GameSlate was reset. Reload this page to make this device the main device." with
+  a Reload button, and sends no claim; a reload is the opening that claims. The page is the app's own,
   drawn from `PairingViewSchema`'s `unpaired` answer, so an icon that holds an older copy still
   ends on it. Proved by: a web test that renders the app with the unpaired answer and finds the
   sentence, the field first, and no bar, no Settings and no request but `/api/pairing`; a test on
   plain http that finds the field hidden with its reason; a test of Remove under an open paired
   page (the socket closes, the page asks `/api/pairing`, finds `unpaired`, and shows the page with
   none of the old state); and a test of a factory reset under an open unpaired page that sends no
-  claim and says it was reset; and PAIRING-71's refusals for all the rest._
-- _PAIRING-73 (not built: #929's build PR) The PC's own browser is unchanged **at the PC's own
+  claim and says it was reset; and PAIRING-71's refusals for all the rest. (The door is
+  `panels/PairingGate.tsx` over `hooks/usePairingGate.ts`, tested in `panels/UnpairedPage.test.tsx`
+  and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
+  it has no socket.)
+- **PAIRING-73** The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no main device. It is
   not unchanged when the PC's browser opens GameSlate by its network name or address (the
@@ -142,11 +158,11 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   device in which an unpaired device's GET of `/api/plugins` and `/ws` are refused before and
   after another device's claim, while its own claim succeeds and the same two then work; and one
   test row in which a request from this computer to its own network name gets the unpaired
-  refusal while the same request to `localhost` is `pc`._
+  refusal while the same request to `localhost` is `pc`.
 
 ## Closing, and getting back in
 
-- _PAIRING-74 (not built: #929's build PR) Removing a device, and a factory reset, close the
+- **PAIRING-74** Removing a device, and a factory reset, close the
   device's open connections at once, and what it opens next is refused. PAIRING-14 and PAIRING-62
   already close its WebSocket and its kept HTTP connections (`closeSockets`); what is new is what
   follows: the page that reconnects at once (PAIRING-40) is no longer "unpaired, viewing only"
@@ -158,7 +174,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   connection, and (one test) remove its device and (another) factory-reset: the server's own
   record shows the socket destroyed before the response is written, the next `/ws` upgrade is
   refused, and `GET /api/plugins` with the old cookie is refused; and PAIRING-72's test of Remove
-  under an open page._
+  under an open page.
 - **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
@@ -259,7 +275,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   dialog's No sends nothing and its Yes offers Remove; and the command's list prints name, last
   seen, main and id._
 
-- _PAIRING-82 (not built: #929's build PR) **Decided (the maintainer, 2026-12-28):** "if turned off,
+- **PAIRING-82** **Decided (the maintainer, 2026-12-28):** "if turned off,
   only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,
   which was not the goal: it should have no access without a pairing token, and this toggle
   controls whether the UI is visible outside of the machine." So the network switch (Settings →
@@ -281,7 +297,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   cookie is refused and the switch is not turned off; the PC and a paired device may), `{ lan: true
   }` from a paired device still refused by its body; a test that `networkHttpRoutes` holds no
   `POST /api/network` and a plain-http POST of `{ lan: false }` from the network is the landing
-  page; and a web test of PAIRING-72's page that finds the sentence._
+  page; and a web test of PAIRING-72's page that finds the sentence.
 
 ## Where the old words are
 

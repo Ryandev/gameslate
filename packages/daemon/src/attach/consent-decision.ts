@@ -67,6 +67,12 @@ export function addedPrograms(
  * must cover (SETTINGS-667), and counts again the day this is true. */
 export const emulatorReadersAsk = (): boolean => false;
 
+/** The program a wrapper last said it opened (`bridge:reading`) is the one a session asks about. */
+export const isOpenedProgram = (
+    asked: { pid: number | null; buildId: string | null },
+    opened: { pid: number; buildId: string | null },
+): boolean => asked.pid === opened.pid && asked.buildId === opened.buildId;
+
 /** A build the manifest names as a Windows program: a program build whose name ends `.exe`. The
  * core's list of PC games isn't asked: a plugin's release comes before its entry in the list
  * (WINGAME-12). */
@@ -75,13 +81,16 @@ export const isWindowsProgram = (build: { name?: string; kind?: string }): boole
 
 /** What an update's Allow covers of the builds it was shown: not a Windows program's, which the
  * player was never asked about and so asks at its first start (WINGAME-12), unless an earlier
- * Allow already covered it. */
+ * Allow already covered it; and not a build the player answered Never for (SETTINGS-665). */
 export function coveredByUpdate(
     builds: ReadonlyArray<{ id: string; name?: string; kind?: string }>,
     entries: readonly ConsentEntry[],
 ): string[] {
     const had = new Set(entries.filter(e => e.answer === 'allow').flatMap(e => e.builds));
-    return builds.filter(b => had.has(b.id) || !isWindowsProgram(b)).map(b => b.id);
+    const refused = new Set(entries.filter(e => e.answer === 'never').flatMap(e => e.builds));
+    return builds
+        .filter(b => !refused.has(b.id) && (had.has(b.id) || !isWindowsProgram(b)))
+        .map(b => b.id);
 }
 
 export function decide(input: DecisionInput): Decision {

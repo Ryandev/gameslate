@@ -106,6 +106,9 @@ export function withoutIndices(data: ParsedMeshData): ParsedMeshData {
 
 const meshMemCache = new Map<string, ParsedMeshData>();
 
+/** Forgets every kept mesh (a device found unpaired keeps nothing of the PC, PAIRING-72). */
+export const forgetKeptMeshes = (): void => meshMemCache.clear();
+
 export async function loadMeshAndAtlas(
     gameId: string,
     layerId: string,

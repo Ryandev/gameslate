@@ -14,7 +14,7 @@ import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
 import { serveOn, type HttpContext } from './http/http-routes.js';
 import { newScreenServer, SocketCounts } from './http/ws-limits.js';
-import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
+import { LaunchWrapperIpc, type OpenedProgram, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import {
     clearOnEntry,
@@ -233,7 +233,7 @@ export class GameSlateDaemon {
         );
         this.uninstall = daemonUninstall(opts);
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
-            onMessage: msg => this.handleIpcMessage(msg),
+            onMessage: (msg, opened) => this.handleIpcMessage(msg, opened),
             onGameGone: gameId => this.ingestGameStopped(gameId),
         });
         this.wsHost = {
@@ -489,10 +489,13 @@ export class GameSlateDaemon {
         stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
 
-    private ingestWrapperState(msg: Extract<WrapperMessage, { type: 'bridge:state' }>): void {
+    private ingestWrapperState(
+        msg: Extract<WrapperMessage, { type: 'bridge:state' }>,
+        opened: OpenedProgram | null,
+    ): void {
         /* before anything of it is kept: a blocked game's state, or one no answer lets a plugin
-         * read, changes nothing (SETTINGS-74, 107, 113) */
-        if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId)) return;
+         * read, changes nothing (SETTINGS-74, 107, 113, 666) */
+        if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId, opened)) return;
         const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
         this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
         this.ingestSample(
@@ -504,10 +507,10 @@ export class GameSlateDaemon {
     }
 
     /** One launch-wrapper message (already validated by the IPC server). */
-    private handleIpcMessage(msg: WrapperMessage): void {
+    private handleIpcMessage(msg: WrapperMessage, opened: OpenedProgram | null): void {
         this.wrapperListener?.();
         if (msg.type === 'bridge:state') {
-            this.ingestWrapperState(msg);
+            this.ingestWrapperState(msg, opened);
         } else if (msg.type === 'bridge:reading') {
             if (!this.gameBlocked(msg.gameId)) this.consent.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {

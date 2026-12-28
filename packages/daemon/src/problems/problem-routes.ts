@@ -73,7 +73,7 @@ export class ProblemRoutes {
             {
                 method: 'GET',
                 path: '/api/problems',
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) => this.answer(req, res, null),
             },
             {
@@ -91,7 +91,7 @@ export class ProblemRoutes {
                 method: 'POST',
                 path: '/api/problems/page',
                 /* a page's own problems, from any screen (PAIRING-16) */
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) =>
                     this.answer(req, res, {
                         schema: PageProblemBodySchema,
@@ -101,7 +101,7 @@ export class ProblemRoutes {
             {
                 method: 'POST',
                 path: '/api/problems/reported',
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) =>
                     this.answer(req, res, {
                         schema: ReportedBodySchema,

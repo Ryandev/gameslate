@@ -334,7 +334,7 @@ export class NetworkAccess {
                 method: 'GET',
                 path: '/api/network',
                 /* the certificate's fingerprint only to the PC (PAIRING-20) */
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) =>
                     fromOwnPage(req)
                         ? reply(res, 200, this.view(req))
@@ -343,8 +343,9 @@ export class NetworkAccess {
             {
                 method: 'POST',
                 path: '/api/network',
-                /* off from any device (NETWORK-04); on only from the PC, by its body (answerPost) */
-                who: 'anyone',
+                /* off from a paired device or the PC (PAIRING-82); on only from the PC, by its body
+                 * (answerPost) */
+                who: 'paired',
                 handle: (req, res) => {
                     void this.answerPost(req, res).catch((e: unknown) => {
                         const why = e instanceof Error ? e.message : String(e);
