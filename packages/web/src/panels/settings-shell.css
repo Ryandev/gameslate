@@ -78,14 +78,16 @@
 }
 .settings-crumbs li {
     display: flex;
-    flex: 0 1 auto;
-    align-items: center;
+    /* a short step ("Settings", "Plugins", "Credits") keeps its words: no shrinking, no floor */
+    flex: 0 0 auto;
     min-width: 0;
+    align-items: center;
     min-height: 44px;
 }
-/* "Settings" and the chevrons keep their room; every later step may give way (SETTINGS-485) */
-.settings-crumbs li:first-child {
-    flex: 0 0 auto;
+/* only a step with a long label (the `long` class, over ten letters) gives way, with an
+ * ellipsis (SETTINGS-485) */
+.settings-crumbs li.long {
+    flex: 0 1 auto;
 }
 .settings-crumbs li + li::before {
     flex: none;
@@ -111,10 +113,14 @@
     text-decoration: underline;
 }
 .settings-crumbs [aria-current='page'] {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     min-width: 0;
     color: var(--ink-strong);
     font-weight: 600;
+}
+/* spelled out beside the rule above, which sets flex for the last step too */
+.settings-crumbs .long[aria-current='page'] {
+    flex: 0 1 auto;
 }
 
 /* the list of pages: one row each, a title and, for a state, a mark and a word */
