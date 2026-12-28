@@ -25,8 +25,9 @@ function ExtractCommand({ gameId }: { gameId: string }) {
 
 export function GameFilesNote(props: { game: PluginGame; foldersError: string | null }) {
     const { game } = props;
-    /* a folder is offered, or the games are not asked about (FILES-19: no folder for any game says why once) */
-    if (game.sources.length > 0 || props.foldersError) return null;
+    /* the games are not asked about (FILES-19: no folder for any game says why once) */
+    if (props.foldersError) return null;
+    /* a folder waits for the player's yes, though another may already build (GAMEDIR-50) */
     if (game.found != null) {
         return (
             <p className="plugin-job-note">
@@ -36,9 +37,15 @@ export function GameFilesNote(props: { game: PluginGame; foldersError: string | 
             </p>
         );
     }
-    if (game.lookedFor === undefined) return null;
+    if (game.sources.length > 0 || game.lookedFor === undefined) return null;
     return (
         <>
+            {/* why an agreed folder isn't offered, e.g. that it needs its yes again (GAMEDIR-49) */}
+            {game.unoffered.map(u => (
+                <p key={u.folder} className="plugin-job-note">
+                    {u.reason}
+                </p>
+            ))}
             <NotFoundNote lookedFor={game.lookedFor} />
             <ExtractCommand gameId={game.id} />
         </>

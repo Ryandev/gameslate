@@ -1,3 +1,4 @@
+import type { PluginsResponse } from '@gameslate/sdk';
 import { useConsentAnswers, type ConsentAnswersApi } from '../hooks/useConsentAnswers.js';
 import type { ConsentAnswers } from '../session/consent-messages.js';
 
@@ -14,20 +15,40 @@ const WORDS: Record<ConsentAnswers['answers'][number]['answer'], string> = {
     some: 'Allowed for some versions, never for others',
 };
 
+/** The plugin and game ids of the games the player blocked: a block wins over an Allow (SETTINGS-253). */
+export type BlockedGames = ReadonlySet<string>;
+export const blockedKey = (pluginId: string, gameId: string) => `${pluginId}\u0000${gameId}`;
+
+/** The games the loaded plugins offer that the player blocked (or whose block file can't be used,
+ * which blocks every game: the daemon says it in each game's `blocked`). */
+export const blockedGamesOf = (data: PluginsResponse | null): BlockedGames =>
+    new Set(
+        (data?.plugins ?? []).flatMap(p =>
+            p.games.filter(g => g.blocked).map(g => blockedKey(p.id, g.id)),
+        ),
+    );
+
+/* a block is said in place of an Allow, which the block overrides (SETTINGS-668) */
+const BLOCKED_WORDS = 'Blocked, so nothing is read (you allowed it before)';
+
 function Rows({
     rows,
     forget,
+    blocked,
 }: {
     rows: ConsentAnswers['answers'];
     forget: ConsentAnswersApi['forget'];
+    blocked: BlockedGames;
 }) {
     return rows.map(r => (
-        <p key={`${r.plugin.id}\u0000${r.game.id}`} className="plugin-job-note">
+        <p key={blockedKey(r.plugin.id, r.game.id)} className="plugin-job-note">
             <strong>{r.game.name}</strong>
             {' with '}
             {r.plugin.name}
             {': '}
-            {WORDS[r.answer]}{' '}
+            {r.answer !== 'never' && blocked.has(blockedKey(r.plugin.id, r.game.id))
+                ? BLOCKED_WORDS
+                : WORDS[r.answer]}{' '}
             <button
                 type="button"
                 className="text-link-btn"
@@ -42,7 +63,15 @@ function Rows({
 
 /* each list is a card (a dark plate), as Reading now and Never read are: bare on the page its text
  * sat on the themes' gold pages, under 4.5:1 */
-export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
+const NONE_BLOCKED: BlockedGames = new Set();
+
+export function ConsentAnswersList({
+    api,
+    blocked = NONE_BLOCKED,
+}: {
+    api: ConsentAnswersApi;
+    blocked?: BlockedGames;
+}) {
     const { answers, problem, error, forget } = api;
     const offered = answers?.filter(a => a.offered) ?? [];
     const gone = answers?.filter(a => !a.offered) ?? [];
@@ -64,7 +93,7 @@ export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
                     <div className="sec-kicker">
                         <span>What you told GameSlate to read</span>
                     </div>
-                    <Rows rows={offered} forget={forget} />
+                    <Rows rows={offered} forget={forget} blocked={blocked} />
                     <p className="plugin-job-note">
                         Forget an answer and GameSlate asks you again the next time that game is
                         read.
@@ -76,7 +105,7 @@ export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
                     <div className="sec-kicker">
                         <span>Answers, not offered now</span>
                     </div>
-                    <Rows rows={gone} forget={forget} />
+                    <Rows rows={gone} forget={forget} blocked={NONE_BLOCKED} />
                 </div>
             )}
         </>
@@ -84,6 +113,6 @@ export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
 }
 
 /** The list for this screen, read from the PC: only a screen that may change settings draws it. */
-export function ConsentAnswers() {
-    return <ConsentAnswersList api={useConsentAnswers(true)} />;
+export function ConsentAnswers({ blocked }: { blocked: BlockedGames }) {
+    return <ConsentAnswersList api={useConsentAnswers(true)} blocked={blocked} />;
 }
