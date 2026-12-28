@@ -1217,7 +1217,7 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
             blocks: new ReadingBlocks(config(), () => {}),
             plugins: () => [],
             pc: () => null,
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},

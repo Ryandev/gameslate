@@ -42,16 +42,21 @@ const root = () => {
     return createRoot(document.getElementById('host'));
 };
 
+/* SPOILERS-78: a Show how tap is a reveal, kept and drawn again, as the app does */
 window.mountWalkthrough = (level) => {
     const guide = stubGuide({ stepArt: artOf, hasStepArt: () => true, locationName: () => 'the Keep of the Broken Bridge' });
-    flushSync(() => root().render(
+    const reveals = [];
+    const host = root();
+    const page = () => (
         <div id="scroller" style={{ height: '100vh', overflowY: 'auto' }}>
             <div style={{ maxWidth: 746, margin: '0 auto', padding: 16 }}>
                 {underSpoilers(<Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={guide} shuffling="plain" />,
-                    scopeAt(level, { state: s }))}
+                    scopeAt(level, { state: s, reveals: [...reveals] }),
+                    (key) => { reveals.push(key); host.render(page()); })}
             </div>
-        </div>,
-    ));
+        </div>
+    );
+    flushSync(() => host.render(page()));
 };
 
 window.mountRoute = (label, readout) => {

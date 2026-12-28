@@ -51,7 +51,7 @@ describe('NoGameSteps', () => {
         const withOs = async (
             reply: Response | null,
             lastPlayed: string | null = null,
-            props: { live?: boolean; asked?: boolean } = {},
+            props: { live?: boolean; asked?: boolean; running?: boolean } = {},
         ) => {
             const fetchMock = vi.fn(() =>
                 Promise.resolve(reply ?? new Response('{}', { status: 500 })),
@@ -75,9 +75,16 @@ describe('NoGameSteps', () => {
         });
 
         it('SHELL-58: a Windows PC whose list holds no game, another system and a PC that does not answer keep the Linux words', async () => {
-            expect((await withOs(answer('windows', false))).first).toBe(linux);
             expect((await withOs(answer('other', true))).first).toBe(linux);
             expect((await withOs(null)).first).toBe(linux);
+        });
+
+        it('FIRSTRUN-31: a Windows PC with no Windows program listed says what works there, not "through GameSlate"', async () => {
+            const { first } = await withOs(answer('windows', false), 'Test Game');
+            expect(first).toBe(
+                'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.',
+            );
+            expect((await withOs(answer('windows', true))).first).toContain('GameSlate supports');
         });
 
         it('SHELL-59: the PC is asked again when the link goes live, not only once', async () => {
@@ -90,6 +97,12 @@ describe('NoGameSteps', () => {
             });
             expect(fetchMock).toHaveBeenCalledTimes(1);
             expect(r.container.querySelector('ol li')?.textContent).toContain('GameSlate supports');
+        });
+
+        it('FIRSTRUN-27: with a game running that is not read (Never, or blocked) the steps are not drawn', async () => {
+            const { r } = await withOs(null, null, { running: true });
+            expect(r.container.querySelector('ol')).toBeNull();
+            expect(r.container.textContent).not.toMatch(/start a game/);
         });
 
         it('SHELL-60: with a game running that waits for an answer the steps are not drawn', async () => {

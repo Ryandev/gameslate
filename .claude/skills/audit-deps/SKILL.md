@@ -105,8 +105,8 @@ When it can't be fixed now, add an entry to `audit-allowlist.json`:
 ## Licences
 
 A production or development package under a licence outside `PERMISSIVE` fails. Copyleft
-(GPL, AGPL, LGPL in a bundle) in the daemon or web bundles would put conditions on GameSlate's own
-MIT code, so a new dependency with one needs the maintainer's yes before it is added, not an
+(GPL, AGPL, LGPL in a bundle) in the daemon or web bundles would undo the permission that lets a
+plugin carry any licence, which can be given only for GameSlate's own code, so a new dependency with one needs the maintainer's yes before it is added, not an
 allowlist entry after. A package with no licence field fails too: read its repository's LICENSE.
 Accept one with a `licences` entry (`licence` as printed, `none` for a missing field; same fields
 otherwise). The licence *texts* of what the bundles include are shipped by

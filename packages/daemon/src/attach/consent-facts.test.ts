@@ -111,6 +111,8 @@ describe('the warnings the daemon writes from what it saw', () => {
         expect(factsOf(base()).file).toBe('~/Games/game/game.elf');
         expect(factsOf(base({ exePath: '/opt/secret-user/x/g.elf' })).file).toBe('…/g.elf');
         expect(factsOf(base({ exePath: null })).file).toBeNull();
+        expect(kinds({ exePath: null })).toEqual([]);
+        expect(kinds({ exePath: null, pathRefused: true })).toEqual(['path-unseen']);
         expect(JSON.stringify(factsOf(base()))).not.toContain(home);
     });
 

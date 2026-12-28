@@ -44,6 +44,11 @@ export interface OpenEmulator extends ProcessMemory {
     close(): void;
 }
 
+/** The disc to read, or why there is none, for the screens. `whenEmulatorRuns` marks a plain
+ * "no disc" notice, said only while an emulator runs (DISC-20); any other notice is about a disc
+ * that was found, or named, and is said at once (DISC-21). */
+export type DiscAnswer = { path: string } | { notice: string; whenEmulatorRuns?: true };
+
 /** The running emulators, and opening one (windows-memory.ts; a fake in tests). */
 export interface EmulatorAccess {
     list(): ProcessEntry[];
@@ -111,7 +116,7 @@ export class ProcessAttach {
         private readonly host: {
             /** the disc to read: the player's (GAMESLATE_DISC), or the one found by itself; else
              * why there's none, for the screens (DISC-02, 03) */
-            disc: () => { path: string } | { notice: string };
+            disc: () => DiscAnswer;
             hashes: ImageHashes;
             emulators: EmulatorAccess;
             log: (line: string) => void;
@@ -165,7 +170,8 @@ export class ProcessAttach {
         const disc = this.host.disc();
         if ('notice' in disc) {
             this.closeOpened(new Set());
-            return this.say(disc.notice);
+            const wanted = !disc.whenEmulatorRuns || this.runningEmulators().length > 0;
+            return this.say(wanted ? disc.notice : null);
         }
         const match = matchConsole(
             { args: [disc.path] },

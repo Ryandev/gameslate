@@ -222,11 +222,15 @@ describe('the disc found by itself (searchedDiscSource)', () => {
         const s = source();
         expect(s.discs.disc()).toEqual({
             notice: expect.stringMatching(/didn't find a game disc/),
+            whenEmulatorRuns: true,
         });
         expect(s.discs.status()).toEqual(noneStatus);
         s.set(found('/home/user/Games/PSX/game.cue'));
         s.at(DISC_SEARCH_MS - 1);
-        expect(s.discs.disc()).toEqual({ notice: expect.stringMatching(/didn't find/) });
+        expect(s.discs.disc()).toEqual({
+            notice: expect.stringMatching(/didn't find/),
+            whenEmulatorRuns: true,
+        });
         expect(s.look).toHaveBeenCalledTimes(1);
         s.at(DISC_SEARCH_MS);
         /* the reader is handed the data track the search checked, never the cue (DISC-06) */
@@ -240,8 +244,45 @@ describe('the disc found by itself (searchedDiscSource)', () => {
         expect(s.look).toHaveBeenCalledTimes(2);
         s.set(none);
         s.at(2 * DISC_SEARCH_MS);
-        expect(s.discs.disc()).toEqual({ notice: expect.stringMatching(/didn't find/) });
+        expect(s.discs.disc()).toEqual({
+            notice: expect.stringMatching(/didn't find/),
+            whenEmulatorRuns: true,
+        });
         expect(s.look).toHaveBeenCalledTimes(3);
+    });
+
+    it("DISC-20, DISC-21: only the plain 'no disc' notices wait for an emulator; a disc found but unusable is said at once", () => {
+        const s = source();
+        const asked = (r: DiscLook) => {
+            s.set(r);
+            s.discs.setPlugins([]);
+            return s.discs.disc();
+        };
+        expect(asked(none)).toEqual({
+            notice: expect.stringMatching(/didn't find a game disc/),
+            whenEmulatorRuns: true,
+        });
+        expect(asked({ kind: 'none', folders: [], notRead: [] })).toEqual({
+            notice: expect.stringMatching(/no game folder/),
+            whenEmulatorRuns: true,
+        });
+        expect(asked({ kind: 'cant-tell', reason: 'Not yet.' })).toEqual({
+            notice: 'Not yet.',
+            whenEmulatorRuns: true,
+        });
+        expect(
+            asked({
+                kind: 'none',
+                folders: [],
+                notRead: [{ name: 'A.cue', why: 'other-version' }],
+            }),
+        ).toEqual({ notice: expect.stringMatching(/It found A\.cue/) });
+        expect(
+            asked({ kind: 'none', folders: [], notRead: [{ name: 'B.cue', why: 'unreadable' }] }),
+        ).toEqual({ notice: expect.stringMatching(/It couldn't read B\.cue/) });
+        expect(asked({ kind: 'several', files: ['a.cue', 'b.cue'] })).toEqual({
+            notice: expect.stringMatching(/more than one game disc/),
+        });
     });
 
     it('DISC-01: new plugins search again at once', () => {

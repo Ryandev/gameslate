@@ -55,7 +55,7 @@ export function exeStrings(version, nodeVersion) {
         OriginalFilename: 'GameSlate.exe',
         FileVersion: version,
         ProductVersion: version,
-        LegalCopyright: 'MIT licence',
+        LegalCopyright: 'GNU GPL, version 3 or later (app\\LICENSE)',
         Comments: `Runs on Node.js ${nodeVersion} (its licence: node.LICENSE)`,
     };
 }

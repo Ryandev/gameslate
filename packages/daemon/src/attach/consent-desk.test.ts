@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { manifestOf } from '../testing/consent.js';
-import { ConsentDesk, type Attach, type ConsentScreen } from './consent-desk.js';
+import { ConsentDesk, type Attach, type ConsentScreen, type ExeRead } from './consent-desk.js';
 import { ConsentStateSchema, type ConsentState } from './consent-messages.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
@@ -44,6 +44,13 @@ interface Rig {
     stopped: string[];
     cleared: string[];
 }
+/* a path, null for a process that has gone, or 'refused' for an OS that won't say (SETTINGS-368) */
+const exeRead = (exe: string | null): ExeRead =>
+    exe === null
+        ? { kind: 'gone' }
+        : exe === 'refused'
+          ? { kind: 'refused' }
+          : { kind: 'path', path: exe };
 function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/game/g.elf`): Rig {
     const r: Rig = {
         desk: null as never,
@@ -62,7 +69,7 @@ function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/ga
             blocks: r.blocks,
             plugins: () => r.plugins,
             pc,
-            exePathOf: () => exe,
+            exePathOf: () => exeRead(exe),
             log: line => r.journal.push(line),
             say: (n, only) => (n === null ? r.cleared.push(only ?? '') : r.notices.push(n)),
             readable: a => r.read.push(a.gameId),
@@ -102,7 +109,7 @@ describe("the program's folder (GAMEDIR-01, 02)", () => {
             blocks: new ReadingBlocks(dir, () => {}),
             plugins: () => [{ manifest: A() }],
             pc,
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},
@@ -124,7 +131,7 @@ describe("the program's folder (GAMEDIR-01, 02)", () => {
             blocks: new ReadingBlocks(dir, () => {}),
             plugins: () => [],
             pc,
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},
@@ -504,6 +511,25 @@ describe('what the prompt carries (SETTINGS-110, 111)', () => {
         const [p] = r.desk.stateFor({ canChange: false }).prompts;
         expect(p?.warnings.map(w => w.kind)).toEqual(['outside-game-folders', 'found-running']);
         expect(p?.file).toBeNull();
+    });
+
+    it('SETTINGS-368: a path the OS refuses shows the fixed sentence where the File line would be, and Allow still reads as it would', () => {
+        const r = rig([A()], 'refused');
+        r.desk.attached(attach());
+        const [p] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(p?.file).toBeNull();
+        expect(p?.warnings.map(w => w.kind)).toEqual(['path-unseen']);
+        expect(p?.canAnswer).toBe(true);
+        expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-368: a process that has gone shows no such sentence', () => {
+        const r = rig([A()], null);
+        r.desk.attached(attach());
+        const [p] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(p?.file).toBeNull();
+        expect(p?.warnings).toEqual([]);
     });
 
     it('SETTINGS-111: Allow on a build the plugin does not list still reads nothing', () => {
