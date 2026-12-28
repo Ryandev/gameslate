@@ -158,11 +158,11 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
         });
     };
 
-    it('shows the folder and the files read before anything is read, and sends nothing', () => {
+    it('GAMEDIR-07, GAMEDIR-31: shows the folder and the files read before anything is read, and sends nothing', () => {
         const answer = vi.fn(() => Promise.resolve());
         const r = page(offered(), true, answer);
         expect(r.text()).toContain('Folder found');
-        expect(r.text()).toContain('Doom is running from ~/Apps/doom-port');
+        expect(r.text()).toContain('Found a folder for Doom: ~/Apps/doom-port');
         expect(r.text()).toContain('GameSlate remembers this folder for Doom.');
         expect(r.button('Use this folder')).toBeTruthy();
         expect(answer).not.toHaveBeenCalled();
