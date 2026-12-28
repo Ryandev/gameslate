@@ -2154,6 +2154,7 @@ Settings' busy row goes to the game (#842, #865).
 - **SETTINGS-622** A Windows program found running (a build whose file is a `.exe`) carries no
   "This program was already running; GameSlate didn't start it." warning, which is always so there;
   the Started line still says "found running". Any other build found running keeps the warning.
+  The run decides (a Windows program the daemon found and checked, WINGAME-10), not the build's name.
 - **SETTINGS-623** "This file is outside your game folders." is plain text, not drawn as a warning:
   most programs are, and it asks nothing of the player. The hidden-folder and unseen-path
   sentences stay warnings.

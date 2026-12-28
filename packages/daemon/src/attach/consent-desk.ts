@@ -158,6 +158,7 @@ export class ConsentDesk {
             exePath: exe.kind === 'path' ? exe.path : null,
             ...(exe.kind === 'refused' ? { pathRefused: true as const } : {}),
             started: attach.started,
+            ...(attach.run !== undefined ? { windowsRun: true as const } : {}),
             others: (this.deps.plugins() ?? []).map(p => p.manifest),
             pc,
         });

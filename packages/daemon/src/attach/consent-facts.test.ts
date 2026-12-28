@@ -145,14 +145,25 @@ describe('SETTINGS-622: a program found running', () => {
     const windowsGame = windows.games[0];
     guardNotNull(windowsGame, 'the test manifest has no game');
 
-    it('a Windows program is not warned that GameSlate did not start it', () => {
+    it('a Windows run is not warned that GameSlate did not start it', () => {
+        const found = base({
+            owner: windows,
+            game: windowsGame,
+            buildId: 'pc',
+            started: 'found-running',
+            windowsRun: true,
+        });
+        expect(factsOf(found).warnings.map(w => w.kind)).not.toContain('found-running');
+    });
+
+    it('a build named .exe found by name alone, with no Windows run, keeps the warning', () => {
         const found = base({
             owner: windows,
             game: windowsGame,
             buildId: 'pc',
             started: 'found-running',
         });
-        expect(factsOf(found).warnings.map(w => w.kind)).not.toContain('found-running');
+        expect(factsOf(found).warnings.map(w => w.kind)).toContain('found-running');
     });
 
     it('any other build found running keeps the warning (Linux)', () => {

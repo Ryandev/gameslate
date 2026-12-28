@@ -80,6 +80,21 @@ const firstPrompt = (desk: ConsentDesk) => {
 };
 
 describe('WINGAME-10, WINGAME-11: the question for a program that was found running', () => {
+    it('SETTINGS-622: the run decides, not the build name: a Windows run of a build not named .exe says nothing, a program found by name alone keeps the warning', () => {
+        const run = rig();
+        run.desk.fromProgram(program({ buildId: 'n64rom' }));
+        expect(firstPrompt(run.desk).warnings.map(w => w.kind)).not.toContain('found-running');
+        const named = rig();
+        named.desk.attached({
+            gameId: 'g',
+            program: 'soh.exe',
+            pid: 5,
+            buildId: 'pcbuild',
+            started: 'found-running',
+        });
+        expect(firstPrompt(named.desk).warnings.map(w => w.kind)).toContain('found-running');
+    });
+
     it('WINGAME-11: it says it was found running, shows the checked path, and never looks the process up', () => {
         const r = rig();
         r.desk.fromProgram(program());

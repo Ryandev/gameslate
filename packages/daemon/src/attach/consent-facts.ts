@@ -2,7 +2,6 @@ import path from 'node:path';
 import { buildPin, isWithin, judgeFolder, plainPluginText } from '@gameslate/sdk';
 import type { PluginManifest } from '@gameslate/sdk';
 import { shown, type PcGameFolders } from '../game-folders/game-folders.js';
-import { isWindowsProgram } from './consent-decision.js';
 import { shownProgramName } from './reading-now.js';
 
 /*
@@ -82,13 +81,11 @@ function fileWarning(exePath: string, pc: PcGameFolders): Warning | null {
     return { kind: hidden ? 'hidden-in-home' : 'outside-game-folders' };
 }
 
-/** Whether "found running" is worth a warning: a Windows program is always found running, never
- * started by GameSlate, so there it tells the player nothing (SETTINGS-622). */
-function isFoundRunningNews(game: Game, buildId: string | null, started: Started): boolean {
-    if (started !== 'found-running') return false;
-    const build = (game.builds ?? []).find(b => b.id === buildId);
-    return !(build && isWindowsProgram(build));
-}
+/** Whether "found running" is worth a warning: a Windows run is always found running, never
+ * started by GameSlate, so there it tells the player nothing (SETTINGS-622). The run itself
+ * decides, not the build's name. */
+const isFoundRunningNews = (started: Started, windowsRun: boolean): boolean =>
+    started === 'found-running' && !windowsRun;
 
 export interface FactsInput {
     owner: PluginManifest;
@@ -99,6 +96,8 @@ export interface FactsInput {
     /** the OS refused the path (not: the process is gone), so where the file is can't be decided (SETTINGS-368) */
     pathRefused?: true;
     started: Started;
+    /** the program is a Windows run the daemon found and checked (WINGAME-10), not a name */
+    windowsRun?: true;
     others: readonly PluginManifest[];
     pc: PcGameFolders;
 }
@@ -113,6 +112,7 @@ export interface Facts {
 /** The warnings of SETTINGS-111 and 368, from what the daemon saw. */
 export function factsOf(input: FactsInput): Facts {
     const { owner, game, buildId, exePath, pathRefused, started, others, pc } = input;
+    const windowsRun = input.windowsRun === true;
     const warnings: Warning[] = [];
     if (buildId === null || !(game.builds ?? []).some(b => b.id === buildId))
         warnings.push({ kind: 'build-not-listed' });
@@ -135,7 +135,7 @@ export function factsOf(input: FactsInput): Facts {
                 plugin: shownText(other.name),
             });
     }
-    if (isFoundRunningNews(game, buildId, started)) warnings.push({ kind: 'found-running' });
+    if (isFoundRunningNews(started, windowsRun)) warnings.push({ kind: 'found-running' });
     return {
         file: exePath === null ? null : shownFile(exePath, pc),
         matchedBy: matchedBy(game, buildId),
