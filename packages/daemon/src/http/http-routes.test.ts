@@ -79,7 +79,7 @@ const policy = (): AccessPolicy => ({
 
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-routes-'));
-    write('web/index.html', '<!doctype html><p>app</p>');
+    write('web/index.html', '<!doctype html><head></head><p>app</p>');
     write('web/other.html', '<!doctype html><p>other</p>');
     write('web/assets/app.js', 'console.log(1)');
     write('web/LICENSE.txt', 'the licence');

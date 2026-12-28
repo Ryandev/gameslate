@@ -15,6 +15,7 @@ import {
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectibleSheetSlot } from './panels/CollectibleSheetSlot.js';
 import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
+import { useReloadOnStrictPage } from './hooks/useReloadOnStrictPage.js';
 import { MayChange } from './panels/PluginFiles.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
@@ -343,6 +344,7 @@ function Shell({ m }: { m: AppModel }) {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
     const pairing = usePairing(m.live.connStatus, m.pairingLink.paired, shell.showGlobalSettings);
+    useReloadOnStrictPage(pairing.view?.asker);
     const stream = m.live.stream;
     /* SHELL-23: the game's theme and tabs only while a game streams */
     const live = stream === 'streaming';
