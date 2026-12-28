@@ -175,6 +175,16 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   record shows the socket destroyed before the response is written, the next `/ws` upgrade is
   refused, and `GET /api/plugins` with the old cookie is refused; and PAIRING-72's test of Remove
   under an open page.
+- **PAIRING-83** A code's 15 minutes (PAIRING-11, 75) are read on both clocks, and the code ends
+  when either says they are over (#941). The monotonic clock stops while the PC sleeps on Linux
+  (`performance.now` is libuv's `uv_hrtime`, `CLOCK_MONOTONIC`, which does not count suspend), so
+  a code made, then a night's sleep, would have been alive on waking while the wall clock had moved
+  on. A wall clock stepped forward ends a code early (the safe side: Add a device makes another),
+  and one stepped back changes nothing, for the monotonic clock still ends it. Whether Windows'
+  counter runs in sleep is not documented by Node, so nothing relies on it. Proved by: store tests
+  that move only the wall clock by 15 minutes and find the code refused and gone from the list,
+  that move only the monotonic clock and find the same, and that step the wall clock back an hour
+  and find the code still ends on the monotonic clock.
 - **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
