@@ -2437,7 +2437,7 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
-- **SETTINGS-675** Back to the Games list through a game's Permissions page keeps what Back
+- **SETTINGS-682** Back to the Games list through a game's Permissions page keeps what Back
   from the game alone keeps (SETTINGS-486): what was typed in "Find a game", how far the page was
   scrolled and the row that was opened, which takes the focus again. Opening Permissions unmounts
   the Games page, so the place is held by Settings, which stays; it is let go once the player is

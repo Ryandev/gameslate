@@ -233,7 +233,7 @@ export function GamesPage(props: {
     /** the game being played, or null */
     playingId: string | null;
     mayChange: boolean | undefined;
-    /** where the place is held across a visit to Permissions (SETTINGS-675); its own when none */
+    /** where the place is held across a visit to Permissions (SETTINGS-682); its own when none */
     kept?: GamesKept;
 }) {
     const { data, error } = props.api;

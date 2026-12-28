@@ -7,7 +7,7 @@ import { pluginsApi, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
 import { SettingsPage } from './SettingsPage.js';
 
-/* Back through Permissions keeps the Games list's place (SETTINGS-675, #889) */
+/* Back through Permissions keeps the Games list's place (SETTINGS-682, #889) */
 
 const listing = {
     problem: null,
@@ -82,13 +82,13 @@ const rowOf = (r: ReturnType<typeof render>, name: string) =>
         a.textContent?.includes(name),
     );
 
-describe('SETTINGS-675: Back from a game through its Permissions page', () => {
+describe('SETTINGS-682: Back from a game through its Permissions page', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         window.location.hash = '';
     });
 
-    it('SETTINGS-675: returns to the list as it was left: what was typed, the scroll and the opened row', async () => {
+    it('SETTINGS-682: returns to the list as it was left: what was typed, the scroll and the opened row', async () => {
         vi.stubGlobal(
             'fetch',
             vi.fn((url: string) =>

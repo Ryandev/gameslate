@@ -11,7 +11,7 @@ export interface GamesKept {
 
 /**
  * The Games pages' kept place, held where it survives their unmounting: opening a game's
- * Permissions page leaves Games, and Back must find the list as it was (SETTINGS-675). It is let go
+ * Permissions page leaves Games, and Back must find the list as it was (SETTINGS-682). It is let go
  * once the player is on a page that is neither Games nor Permissions.
  */
 export function useGamesKept(place: SettingsPlace): GamesKept {
