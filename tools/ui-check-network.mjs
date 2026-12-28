@@ -20,7 +20,7 @@ async function measureShare(share) {
         const shown = n => n !== null && n.getClientRects().length > 0;
         return {
             switchHeight: sw ? sw.getBoundingClientRect().height : 0,
-            switchOn: sw?.querySelector('.chk.on') !== null && sw !== undefined,
+            switchOn: sw?.querySelector('.switch.on') !== null && sw !== undefined,
             noteText: shown(note) ? (note?.textContent ?? '') : '',
             noteBg: noteStyle?.backgroundColor ?? '',
             noteInk: noteStyle?.color ?? '',
@@ -39,7 +39,7 @@ export async function checkNetworkSwitch(page, game, expect) {
     /* the checks before may have left Settings (the report sheet's Escape) */
     const card = await openSettingsPage(page, 'share');
     const share = card.locator('.share-section');
-    const toggle = share.getByRole('button', { name: LABEL });
+    const toggle = share.getByRole('switch', { name: LABEL });
     await toggle.waitFor();
 
     const off = await measureShare(share);

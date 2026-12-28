@@ -14,7 +14,8 @@ function thirdPartyLicences(): Plugin {
             const modules = Object.values(bundle).flatMap(chunk =>
                 chunk.type === 'chunk' ? chunk.moduleIds : [],
             );
-            this.emitFile({
+            /* the returned id only looks the file's name up, and the name is fixed here */
+            void this.emitFile({
                 type: 'asset',
                 fileName: 'THIRD_PARTY_LICENSES.txt',
                 source: renderLicences('Packages bundled into the GameSlate web app.', modules),

@@ -136,7 +136,7 @@ describe('UninstallSection', () => {
             "An environment setting keeps data in D:\\maps: it isn't removed.",
         ])
             expect(t).toContain(said);
-        expect(s.container.querySelector('.chk.on')).not.toBeNull();
+        expect(s.container.querySelector('.switch.on')).not.toBeNull();
         expect(s.button('Uninstall GameSlate…')).toBeDefined();
         /* nothing covers the page until Uninstall is tapped */
         expect(document.body.querySelector('.uninstall-cover')).toBeNull();

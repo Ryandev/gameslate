@@ -154,7 +154,7 @@ describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
         expect(ui.text()).toContain('RenderOutlineHybrid');
         expect(ui.text()).not.toMatch(/Drawn|Illustrated 3D map/);
         const ticked = [...ui.container.querySelectorAll('.opt-row-btn')]
-            .filter(b => b.querySelector('.chk.on'))
+            .filter(b => b.querySelector('.switch.on'))
             .map(b => b.textContent);
         expect(ticked).toContain('Render');
     });
@@ -180,7 +180,7 @@ describe('MAP-29: a list of map cells is a Map Options switch', () => {
         );
         const row = ui.button('Areas not explored');
         if (!row) throw new Error('no "Areas not explored" row');
-        expect(row.querySelector('.chk.on')).toBeNull();
+        expect(row.querySelector('.switch.on')).toBeNull();
         row.click();
         expect(turned).toEqual([['rooms', true]]);
     });
@@ -263,7 +263,7 @@ describe('MAP-33: Map Options in two groups, "Map view" and "POIs"', () => {
         const { ui, changes } = popoverWith();
         const row = ui.button('Area names');
         if (!row) throw new Error('no "Area names" row');
-        expect(row.querySelector('.chk.on')).not.toBeNull();
+        expect(row.querySelector('.switch.on')).not.toBeNull();
         ui.click(row);
         expect(changes.map(c => c.showPlaceNames)).toEqual([false]);
     });
@@ -306,5 +306,22 @@ describe('MAP-33: the groups are read out as groups', () => {
             return ui.container.querySelector(`[id="${id}"]`)?.textContent;
         });
         expect(groups).toEqual(['Map view', 'POIs']);
+    });
+});
+
+describe('SETTINGS-508: the Map’s option rows are announced as switches', () => {
+    it('every row is a switch named by its label, with its state in aria-checked', () => {
+        const { ui } = popoverWith();
+        const rows = [...ui.container.querySelectorAll<HTMLElement>('.opt-row-btn')];
+        expect(rows.length).toBeGreaterThan(5);
+        for (const row of rows) {
+            expect(row.getAttribute('role')).toBe('switch');
+            expect(['true', 'false']).toContain(row.getAttribute('aria-checked'));
+        }
+        const on = (row: HTMLElement) => row.getAttribute('aria-checked') === 'true';
+        const marked = (row: HTMLElement) => row.querySelector('.switch.on') !== null;
+        for (const row of rows) expect(on(row)).toBe(marked(row));
+        const cells = rows.find(r => r.textContent?.includes('not explored'));
+        expect(cells?.getAttribute('aria-checked')).toBe('false');
     });
 });

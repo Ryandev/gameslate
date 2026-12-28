@@ -4,6 +4,7 @@ import type { PluginsApi } from '../hooks/usePlugins.js';
 import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk, MayChange } from './PluginFiles.js';
+import { GamePermissionRow } from './GamePermissionRow.js';
 import { PlayingTag } from './PluginRows.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -116,6 +117,7 @@ export function GamePage(props: {
             )}
             <MapsBlock entry={entry} job={props.job} api={props.api} />
             <ul className="settings-list">
+                <GamePermissionRow gameId={entry.game.id} />
                 <li>
                     <a
                         className="settings-row plugin-row"

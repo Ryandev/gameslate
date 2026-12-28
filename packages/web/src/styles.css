@@ -18,6 +18,8 @@
 
     /* the default theme's gold (THEME-01); red is only danger */
     --accent: #c8a24a;
+    /* the switch's green, from the approved Settings mock-up (design/settings) */
+    --switch-on: #58b875;
     /* tints of the accent, so a game's theme that sets --accent moves them too */
     --accent-text: color-mix(in srgb, var(--accent) 70%, white);
     --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -484,22 +486,53 @@ select {
     color: var(--ink);
 }
 
-.chk {
-    width: 17px;
-    height: 17px;
-    border-radius: 4px;
-    border: 1.5px solid var(--border-strong);
-    background: var(--surface);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+/* the on/off switch of an option row (SETTINGS-500): the approved mock-up's pill, 52 by 30 px, a
+ * white knob that sits right when on; the knob's side says on as well as the green */
+.switch {
+    position: relative;
+    width: 52px;
+    height: 30px;
+    border-radius: 15px;
+    background: var(--border-strong);
+    flex: none;
+    transition: background 0.15s;
 }
 
-.chk.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--ink-on-accent);
+.switch::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: left 0.15s;
+}
+
+.switch.on {
+    background: var(--switch-on);
+}
+
+.switch.on::after {
+    left: 26px;
+}
+
+.opt-row-btn:disabled .switch {
+    opacity: 0.62;
+}
+
+/* a row's words, whatever they hold (a folder's long path): break anywhere before the switch is
+ * pushed off the screen (SETTINGS-502); a label is at least as large as the help under it
+ * (SETTINGS-504) */
+.opt-row-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.opt-row-label.has-line {
+    font-size: 15px;
 }
 
 /* --- Standalone Panel Headers & Kickers --- */

@@ -354,6 +354,7 @@ describe('SettingsPage', () => {
             'Connection',
             'Games',
             'Plugins',
+            'Permissions',
             'Share with another device',
             'Updates',
             'How to read GameSlate',
@@ -383,6 +384,7 @@ describe('SettingsPage', () => {
             ['Connection', '● Connected'],
             ['Games', null],
             ['Plugins', null],
+            ['Permissions', null],
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
             ['About', CORE_VERSION],
@@ -772,7 +774,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(10);
+            expect(heads(r)).toHaveLength(11);
         },
     );
 
@@ -1155,6 +1157,34 @@ describe('SettingsPage', () => {
         );
     });
 
+    it('SETTINGS-505, SETTINGS-506: Keep the screen awake is announced as a switch, named by its label, with its state', () => {
+        const off = settings({ stayAwakeOn: false });
+        open(off, 'This screen');
+        const row = off.button(/Keep the screen awake/);
+        expect(row?.getAttribute('role')).toBe('switch');
+        expect(row?.getAttribute('aria-checked')).toBe('false');
+        expect(row?.querySelector('.switch')?.getAttribute('aria-hidden')).toBe('true');
+        expect(row?.textContent).toContain('Keep the screen awake');
+        leave(off);
+        const on = settings({ stayAwakeOn: true, stayAwakeHeld: true });
+        open(on, 'This screen');
+        expect(on.button(/Keep the screen awake/)?.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('SETTINGS-507: a switch row stays a focusable button, so Space and Enter turn it', () => {
+        const onToggleStayAwake = vi.fn();
+        const r = settings({ onToggleStayAwake });
+        open(r, 'This screen');
+        const row = r.button(/Keep the screen awake/);
+        /* a button's own keys: the browser sends a click for Space and Enter on a focused one */
+        expect(row?.tagName).toBe('BUTTON');
+        expect(row?.getAttribute('type')).toBe('button');
+        expect(row?.tabIndex).toBe(0);
+        expect(row?.disabled).toBe(false);
+        r.click(row);
+        expect(onToggleStayAwake).toHaveBeenCalledOnce();
+    });
+
     it('SETTINGS-363: never says Awake while nothing is held, and says so in the row', () => {
         const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
         expect(headOf(r, 'This screen')).toEqual(['This screen', '● Tap to retry']);
@@ -1233,4 +1263,241 @@ describe('SettingsPage', () => {
             expect(fetched.mock.calls.some(c => c[0] === '/api/plugins/answers')).toBe(lists);
         },
     );
+});
+
+describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 397)', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        window.location.hash = '';
+    });
+    const game = (status: 'allowed' | 'blocked', readOn: boolean) => ({
+        gameId: 'oot',
+        title: 'Ocarina of Time',
+        plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        status,
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: { on: readOn, usable: true },
+            live: { on: true, usable: true },
+            folders: [],
+        },
+    });
+    /* the PC: the first list until a change is posted, then the list it answers with */
+    const stub = (answer: () => object) => {
+        const pc = { changed: false };
+        const first = () => ({ problem: null, games: [game('allowed', true)] });
+        const fetched = vi.fn((url: string, init?: RequestInit) => {
+            if (!url.startsWith('/api/permissions'))
+                return Promise.resolve(new Response('{}', { status: 404 }));
+            if (init?.method === 'POST') pc.changed = true;
+            return Promise.resolve(new Response(JSON.stringify(pc.changed ? answer() : first())));
+        });
+        vi.stubGlobal('fetch', fetched);
+        return fetched;
+    };
+    const settle = () =>
+        act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+
+    it('opens from the home, goes into a game with its crumb, and a press shows the PC’s answer, not the first list', async () => {
+        const fetched = stub(() => ({ problem: null, games: [game('blocked', false)] }));
+        window.location.hash = '';
+        const r = settings();
+        r.click(row(r, 'Permissions'));
+        await settle();
+        const list = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')];
+        const go = list.find(a => a.textContent?.includes('Ocarina of Time'));
+        expect(go?.textContent).toContain('● Allowed');
+        r.click(go);
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/oot');
+        const crumbs = [...r.container.querySelectorAll('.settings-crumbs li')].map(
+            c => c.textContent,
+        );
+        expect(crumbs).toEqual(['Settings', 'Permissions', 'Ocarina of Time']);
+        const read = [
+            ...r.container.querySelectorAll<HTMLButtonElement>('button[role="switch"]'),
+        ].find(b => b.textContent?.includes('Let GameSlate read this game'));
+        expect(read?.getAttribute('aria-checked')).toBe('true');
+        r.click(read);
+        await settle();
+        const post = fetched.mock.calls.find(([, init]) => init?.method === 'POST');
+        expect(post?.[0]).toBe('/api/permissions/read');
+        expect(post?.[1]?.body).toBe(JSON.stringify({ gameId: 'oot', on: false }));
+        expect(r.text()).toContain('● Blocked');
+        expect(read?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('SETTINGS-460: a game’s page through the page is titled once', async () => {
+        stub(() => ({ problem: null, games: [game('allowed', true)] }));
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        await settle();
+        const titles = [...r.container.querySelectorAll('h2, h3')].map(h => h.textContent);
+        expect(titles.filter(t => t === 'Permissions' || t === 'Ocarina of Time')).toEqual([
+            'Ocarina of Time',
+        ]);
+    });
+
+    it('SETTINGS-463: the list through the page puts a blocked game before an allowed one', async () => {
+        const blocked = { ...game('blocked', false), gameId: 'b', title: 'B Blocked' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({ problem: null, games: [game('allowed', true), blocked] }),
+                    ),
+                ),
+            ),
+        );
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        await settle();
+        const titles = [...r.container.querySelectorAll('a.settings-row .settings-row-title')].map(
+            t => t.textContent,
+        );
+        expect(titles).toEqual(['B Blocked', 'Ocarina of Time']);
+    });
+
+    it('SETTINGS-501: Back from a game returns to the same place in the Permissions list: scrolled, with the opened game’s row focused', async () => {
+        const second = { ...game('allowed', true), gameId: 'mm', title: 'Majora’s Mask' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({ problem: null, games: [game('allowed', true), second] }),
+                    ),
+                ),
+            ),
+        );
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        document.body.append(r.container);
+        await settle();
+        const page = r.container.querySelector<HTMLElement>('.settings-page');
+        if (page === null) throw new Error('no settings page');
+        page.scrollTop = 90;
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+                a.textContent?.includes('Majora'),
+            ),
+        );
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/mm');
+        expect(page.scrollTop).toBe(0);
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === 'Permissions',
+            ),
+        );
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions');
+        expect(page.scrollTop).toBe(90);
+        expect(document.activeElement?.getAttribute('data-game')).toBe('mm');
+        r.container.remove();
+    });
+
+    it('SETTINGS-501: a game opened by its address, with no list before it, takes no focus when the list returns', async () => {
+        stub(() => ({ problem: null, games: [game('allowed', true)] }));
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        document.body.append(r.container);
+        await settle();
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === 'Permissions',
+            ),
+        );
+        await settle();
+        expect(document.activeElement?.getAttribute('data-game')).toBeNull();
+        r.container.remove();
+    });
+
+    it('SETTINGS-397: a screen that is not paired is told how to add the device and the PC is never asked', async () => {
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const unpaired = pairingApi({
+            view: { asker: 'unpaired', hasMain: true },
+        });
+        window.location.hash = '#settings/permissions';
+        const r = settings({ pairing: unpaired });
+        await settle();
+        expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
+            false,
+        );
+    });
+
+    it('SETTINGS-480, SETTINGS-481: a game’s page in Games shows its state from the PC’s list, read for a paired screen, and links to its permissions', async () => {
+        window.location.hash = '#settings/games/oot';
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const base = pluginView().games[0];
+        if (!base) throw new Error('the fixture has a game');
+        const soh = pluginView({
+            id: 'soh',
+            name: 'Ship of Harkinian',
+            games: [{ ...base, id: 'oot', title: 'Ocarina of Time' }],
+        });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }) });
+        await settle();
+        const row = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+            a.textContent?.includes('Permissions'),
+        );
+        expect(row?.textContent).toContain('● Allowed');
+        expect(row?.getAttribute('href')).toBe('#settings/permissions/oot');
+        expect(fetched.mock.calls.some(c => c[0] === '/api/permissions')).toBe(true);
+    });
+
+    it('SETTINGS-481: an unpaired screen has no such row and asks the PC for no list', async () => {
+        window.location.hash = '#settings/games/oot';
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const base = pluginView().games[0];
+        if (!base) throw new Error('the fixture has a game');
+        const soh = pluginView({
+            id: 'soh',
+            games: [{ ...base, id: 'oot', title: 'Ocarina of Time' }],
+        });
+        const unpaired = pairingApi({ view: { asker: 'unpaired', hasMain: true } });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }), pairing: unpaired });
+        await settle();
+        expect(r.text()).not.toContain('● Allowed');
+        expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
+            false,
+        );
+    });
+
+    it('SETTINGS-415: a game the PC says must agree to the files again is asked on its page, and the yes goes to the PC with the game’s id', async () => {
+        window.location.hash = '#settings/permissions/oot';
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            problem: null,
+                            games: [{ ...game('allowed', true), filesAgain: true }],
+                        }),
+                    ),
+                ),
+            ),
+        );
+        const acceptFiles = vi.fn(async () => {});
+        const grants = [{ folder: '~/Games/Ship', pattern: '*.o2r' }];
+        const soh = pluginView({
+            id: 'soh',
+            files: {
+                lines: [{ folder: '~/Games/Ship', files: 'the .o2r file' }],
+                grants,
+                accepted: true,
+                problem: null,
+            },
+        });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }, { acceptFiles }) });
+        await settle();
+        act(() => r.click(r.button('Agree to these files')));
+        expect(acceptFiles).toHaveBeenCalledWith('soh', grants, 'oot');
+    });
 });

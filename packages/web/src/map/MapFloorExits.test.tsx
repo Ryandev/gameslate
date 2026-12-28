@@ -230,7 +230,7 @@ describe('Map Options', () => {
 
     it('MAP-316: offers the switch on by default, only where the place has more than one floor', () => {
         const { row } = popover({ hasFloorExits: true });
-        expect(row?.querySelector('.chk.on')).not.toBeNull();
+        expect(row?.querySelector('.switch.on')).not.toBeNull();
         expect(popover({ hasFloorExits: false }).row).toBeUndefined();
     });
 

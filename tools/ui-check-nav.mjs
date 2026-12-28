@@ -34,6 +34,7 @@ export const SETTINGS_PAGE_IDS = [
     'connection',
     'games',
     'plugins',
+    'permissions',
     'share',
     'screen',
     'spoilers',

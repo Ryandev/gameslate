@@ -210,7 +210,7 @@ async function checkPinCategories(page, game) {
     );
     expect(game, scrolls, 'map options list does not scroll when it is taller than the map');
     if (!(await row.count())) return;
-    expect(game, !(await row.locator('.chk.on').count()), '"Single ammo" should start hidden');
+    expect(game, !(await row.locator('.switch.on').count()), '"Single ammo" should start hidden');
     await row.click();
     await page.waitForTimeout(200);
     const after = await pins();

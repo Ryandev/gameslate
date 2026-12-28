@@ -119,8 +119,8 @@ describe('MAP-194, MAP-195: the switches', () => {
             if (!found) throw new Error(`no "${label}" row`);
             return found;
         };
-        expect(row('Health bars').querySelector('.chk.on')).not.toBeNull();
-        expect(row('Level bar').querySelector('.chk.on')).toBeNull();
+        expect(row('Health bars').querySelector('.switch.on')).not.toBeNull();
+        expect(row('Level bar').querySelector('.switch.on')).toBeNull();
         ui.click(row('Health bars'));
         ui.click(row('Level bar'));
         expect(changes.map(c => [c.showHealthBars, c.showLevelBar])).toEqual([
