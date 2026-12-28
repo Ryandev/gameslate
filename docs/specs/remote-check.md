@@ -128,7 +128,13 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   the demo stamp is skipped: the manifest copies and the known-plugins index of the staged lock are
   checked as ever (a merge that takes main's lock and keeps this side's copy or index is refused,
   naming it). A lock with a pin `origin/main` doesn't have, a merge when there is no `origin/main`,
-  and every staged lock outside a merge are checked in full, demo stamp included.
+  and every staged lock outside a merge or a pins branch (REMOTE-31) are checked in full, demo
+  stamp included.
+- **REMOTE-31** On a branch named `lead-pins-<n>` a staged `plugins.lock.json` needs no demo stamp:
+  the branch reaches main as a pull request, and a changed lock starts the Release rehearsal there
+  (`release.yml`), which runs the whole demo. The manifest copies and the known-plugins index are
+  checked as ever, and on every other branch the stamp is asked for as before. _(the maintainer,
+  2026-12-28: the demo ran here, on GitHub and again before each deploy)_
 - **REMOTE-10** A remote demo's screenshots come back into the laptop's `.harness/`, passed or
   failed; only plain PNG files at the top of the run's `.harness/`, within a size limit, are sent,
   and the laptop keeps only those again.

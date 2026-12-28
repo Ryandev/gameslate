@@ -48,7 +48,10 @@ Before writing code, decide how it will be tested. If a function is hard to test
   between pinning and committing; by hand, pin, then `yarn build && yarn ui:demo`, then commit.
   The pre-commit hook refuses a staged `plugins.lock.json` the demo hasn't passed on
   (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A merge that only
-  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22). A failing
+  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22), and neither does a
+  `lead-pins-<n>` branch (REMOTE-31): its PR's Release rehearsal runs the demo on GitHub, and
+  `yarn verify` runs it before the deploy. **Decided (the maintainer, 2026-12-28)**, to double what
+  gets finished: such a PR merges once CI is green, and its Release run is read after. A failing
   demo after a pin is fixed in the same change as the pin. Why: on 2026-12-17
   shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
