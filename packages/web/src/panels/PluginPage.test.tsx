@@ -109,6 +109,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         setAutoUpdate: vi.fn(async () => {}),
         acceptFiles: vi.fn(async () => {}),
         answerFolder: vi.fn(async () => {}),
+        listPlugins: vi.fn(() => Promise.reject(new Error('not read here'))),
         enableMaps: vi.fn(async () => {}),
         buildAnswer: vi.fn(async () => {}),
         ...over,
@@ -1273,7 +1274,11 @@ describe('a plugin page: plugins added by URL', () => {
     });
 
     describe('the folder the game runs from', () => {
-        const found = { id: 'offer-1', folder: '~/Apps/doom-port' };
+        const found = {
+            id: 'offer-1',
+            folder: '~/Apps/doom-port',
+            lines: [{ folder: '~/Apps/doom-port', files: 'every .wad file' }],
+        };
         const withFound = (over: Partial<PluginView['games'][number]> = {}) =>
             plugin.games.map(g => ({ ...g, found, ...over }));
 

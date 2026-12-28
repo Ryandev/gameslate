@@ -8,6 +8,7 @@ import {
 } from '@gameslate/sdk';
 import { judgeInputFolder, shown, type PcGameFolders } from './game-folders.js';
 import {
+    existingFolders,
     holdsInputs,
     judgeOffered,
     locationSubfolders,
@@ -161,8 +162,17 @@ export function gameFolderChoices(
                       .map(({ folder, reason }) => ({ folder, reason }))
                 : []),
         ],
-        found: offer?.kind === 'offer' ? offer.found : null,
+        found: offer?.kind === 'offer' ? withLines(offer.found, game) : null,
     };
+}
+
+/* the line of the files an agreement to the found folder adds (agreedLines), said before it is
+ * agreed so the build question shows what its yes allows (FIRSTRUN-90) */
+function withLines(found: { id: string; folder: string }, game: Game) {
+    const grants = game.inputs.flatMap(input =>
+        declaredFiles(input).map(pattern => ({ folder: found.folder, pattern })),
+    );
+    return { ...found, lines: fileLines(grants) };
 }
 
 /* whether an offered manifest folder holds a file the location takes (its verdict is known) */
@@ -221,7 +231,26 @@ export function agreedLines(
                 grants.push(...declaredFiles(input).map(pattern => ({ folder, pattern })));
         }
     }
-    return grants.length === 0
-        ? files
-        : { ...files, lines: [...files.lines, ...fileLines(grants)] };
+    const withAgreed =
+        grants.length === 0 ? files : { ...files, lines: [...files.lines, ...fileLines(grants)] };
+    const notHere = foldersNotHere(withAgreed.lines, manifest, pc, grants);
+    /* which folders exist is told to a paired screen only, as the folders themselves are (FIRSTRUN-92) */
+    return notHere === undefined || !paired ? withAgreed : { ...withAgreed, notHere };
+}
+
+/* the folders of the lines that are not on this PC, over all the plugin's games (FIRSTRUN-95): a
+ * folder is there when it exists, whatever it holds, and an agreed one is there by being agreed.
+ * Undefined while the PC cannot say where it looks (FILES-19): unknown is not missing. */
+function foldersNotHere(
+    lines: PluginFiles['lines'],
+    manifest: PluginManifest,
+    pc: PcGameFolders,
+    agreed: readonly FileGrant[],
+): string[] | undefined {
+    if (pc.buildFoldersProblem !== null) return undefined;
+    const here = new Set([
+        ...agreed.map(g => g.folder),
+        ...manifest.games.flatMap(game => game.inputs.flatMap(input => existingFolders(input, pc))),
+    ]);
+    return lines.map(l => l.folder).filter(folder => !here.has(folder));
 }

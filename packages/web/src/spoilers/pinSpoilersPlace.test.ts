@@ -148,3 +148,38 @@ describe('MAP-511: the pin of a place that is not reached', () => {
         expect(views(NEXT)).toEqual(['withheld', 'shown', 'shown']);
     });
 });
+
+describe('MAP-572: a way out to a reached place is named, whatever its name holds', () => {
+    /* "Mountain" is a place of its own, not reached, so "Death Mountain" names it */
+    const both: GameManifest = {
+        ...manifest,
+        locations: { ...manifest.locations, peak: { name: 'Mountain' } },
+    };
+    const wayOut = (over: Partial<MapLandmark>) =>
+        pin('exit', { kind: 'exit', label: 'Exit to Death Mountain', ...over } as never);
+    const viewAt = (lm: MapLandmark, visited: string[], level: SpoilerLevel = 'left') =>
+        pinSpoilerView(lm, 'world', {
+            scope: scopeAt(level, { state: at, manifest: both, visited, here: 'meadow' }),
+            state: at,
+            pinRules: [],
+            manualDoneForGame: undefined,
+            pinCategories: undefined,
+        });
+
+    it.each([{ opensPlace: 'mountain' }, { area: 'mountain' }])('by %j', leads => {
+        expect(viewAt(wayOut(leads), ['mountain'])).toBe('shown');
+        expect(viewAt(wayOut(leads), ['mountain'], 'found')).toBe('shown');
+        expect(viewAt(wayOut(leads), [])).toBe('masked');
+    });
+
+    it('but one whose label names something else unseen stays a "?"', () =>
+        expect(
+            viewAt(
+                wayOut({ opensPlace: 'mountain', label: 'Exit to Death Mountain, by the Sea' }),
+                ['mountain'],
+            ),
+        ).toBe('masked'));
+
+    it('and a pin that is no way out keeps its rule', () =>
+        expect(viewAt(door(), ['mountain'])).toBe('masked'));
+});

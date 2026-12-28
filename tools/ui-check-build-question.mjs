@@ -42,8 +42,11 @@ window.show = mayChange => {
     const host = document.createElement('div');
     document.body.append(host);
     const lines = Array.from({ length: 24 }, (_, i) => ({ folder: '~/Games/a-folder-' + i, files: 'every .o2r and .z64 file' }));
+    /* the folders are on this PC, so every line is drawn open: lines of folders that are not here sit
+     * under one closed line (FIRSTRUN-93) and would make the pop-up short */
+    const sources = lines.map(l => ({ label: 'The ROM', folder: l.folder, blocked: false }));
     const plugin = questionPlugin({
-        games: [questionGame({ title: TITLE })],
+        games: [questionGame({ title: TITLE, sources })],
         files: { ...questionPlugin().files, lines },
     });
     const facts = questionFor({ data: questionData(plugin), gameId: 'oot', reading: true, consent: null });
@@ -52,7 +55,7 @@ window.show = mayChange => {
         <div style={{ minHeight: '100vh' }}>
             <p>A running game's page</p>
             {mayChange
-                ? <BuildQuestion facts={facts} api={{ acceptFiles: noop, enableMaps: noop, startJob: noop, buildAnswer: noop }} />
+                ? <BuildQuestion facts={facts} api={{ acceptFiles: noop, enableMaps: noop, startJob: noop, buildAnswer: noop, answerFolder: noop, listPlugins: noop }} />
                 : <MapQuestionNote said={facts} onOpenPlugin={noop} />}
         </div>));
 };
