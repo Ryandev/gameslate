@@ -317,6 +317,11 @@ Read before you read the game's actor list, or put enemies or people on a map or
   choice, not two sections. A choice that would name something unmet takes `revealWhen` (QUEST-63).
 - **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
   built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).
+- **One mark for each thing the player fights.** A boss's parts, shots and helpers often share his actor id, told apart by the
+  spawn's parameters: walk every form of the id in the game's source. A rule that drops a part's health bar decides its mark too
+  (Gyorg had six marks, 2026-12-28).
+- **Somebody who runs with the player is spawned in every room of the run:** leave out the placed pins and draw the live one only
+  (five Zeldas on one map, 2026-12-28).
 - **Somebody who moves with the story is in several of a room's actor layers.** Name the layers the game loads
   at that step, from the code that picks one (The Wind Waker's `getLayerNo`), or the mark lands where they
   stood earlier (2026-12-27).
