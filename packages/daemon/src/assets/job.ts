@@ -18,7 +18,7 @@ import {
 } from '@gameslate/sdk/assets-core';
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
-import { failureLine, hasMaps, partsToRedo } from './job-format.js';
+import { builtEvent, failureLine, hasMaps, partsToRedo } from './job-format.js';
 import { listAssets, openSandbox } from './job-listing.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
@@ -78,7 +78,8 @@ export type JobEvent =
     | { kind: 'started'; id: string; label: string }
     /* a gentle builder is resting between parts (MAP-321); the next `started` ends it */
     | { kind: 'resting' }
-    /* `locations`: the places whose maps this part has just written into the index (MAP-52) */
+    /* `locations`: the places whose maps this part has just written into the index (MAP-52);
+     * `entries`: how many other things it listed (icons, maps, meshes, walk data: MAP-140) */
     | {
           kind: 'built';
           id: string;
@@ -86,6 +87,7 @@ export type JobEvent =
           done: number;
           total: number;
           locations: string[];
+          entries: number;
       }
     | { kind: 'upToDate'; id: string; label: string; done: number; total: number }
     | { kind: 'failed'; id: string; label: string; error: string; done: number; total: number };
@@ -218,14 +220,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
     if (redone) run.result[redone]--;
     run.redo.delete(asset.id);
     run.builtIds.add(asset.id);
-    run.hooks.onEvent({
-        kind: 'built',
-        id: asset.id,
-        label: asset.label,
-        done: doneCount(run),
-        total: run.total,
-        locations: written.index.locations,
-    });
+    run.hooks.onEvent(builtEvent(asset, doneCount(run), run.total, written.index));
     return true;
 }
 

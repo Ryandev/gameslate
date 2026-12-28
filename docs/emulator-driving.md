@@ -1366,6 +1366,13 @@ run found:
 `drive press --pid` can't focus RPCS3's window: Qt gives its client-leader window the same
 `_NET_WM_PID`, so the press goes to the headless display's focus instead.
 
+### What a headless run touches (2026-12-28)
+
+- `GAMESLATE_WRAPPED=1` in the environment makes RPCS3 and Xenia skip the headless profile.
+- A Flatpak emulator writes its shader cache into the player's own `~/.var/app/<id>/cache`; only
+  `MESA_SHADER_CACHE_DIR` moves it, not `XDG_CACHE_HOME`.
+- ChimeraOS's launcher rewrites `retroarch-core-options.cfg` at each PS1 or N64 launch.
+
 ## What didn't
 
 - **RetroArch's N64 core (mupen64plus-next) segfaulted on this machine** as its CPU core started,

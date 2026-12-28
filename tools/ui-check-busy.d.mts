@@ -34,3 +34,6 @@ export function checkBusy(
     game: string,
     expect: (game: string, ok: boolean, message: string) => void,
 ): Promise<void>;
+
+/** Shows the page a made-up job; the function it returns takes the job off, once no answer is on its way. */
+export function holdJob(page: unknown, job: { current: unknown }): Promise<() => Promise<void>>;

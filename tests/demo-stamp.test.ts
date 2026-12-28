@@ -217,6 +217,32 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
         ).toBe(0);
     });
 
+    it('REMOTE-31: takes an undemoed pin on a pins branch, but not one without its manifest copy', () => {
+        const { git, pin, writeLock, staged } = repo('0.8.6');
+        pin('0.8.7');
+        git('checkout', '-q', '-b', 'lead-pins-b86');
+        expect(staged()).toBeNull();
+        writeLock('0.8.8');
+        git('add', 'plugins.lock.json');
+        expect(staged()).toMatch(/whose manifest copies aren't: soh 0\.8\.8/);
+        pin('0.8.8');
+        git('checkout', '-q', '-b', 'fix-lead-pins-b86');
+        expect(staged()).toMatch(/yarn ui:demo has not passed/);
+    });
+
+    it('REMOTE-31: a changed lock starts the Release rehearsal, and that runs the demo', () => {
+        const root = path.resolve(__dirname, '..');
+        const workflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+        expect(workflow).toMatch(
+            /paths: &release-tooling\n(?: +(?:-|#) .*\n)* +- plugins\.lock\.json\n/,
+        );
+        expect(workflow).toMatch(
+            /pull_request:\n +branches: \[main\]\n +paths: \*release-tooling\n/,
+        );
+        expect(workflow).toMatch(/run: yarn verify\n/);
+        expect(fs.readFileSync(path.join(root, 'tools/verify.mjs'), 'utf8')).toMatch(/'ui:demo'/);
+    });
+
     it("is the pre-commit hook's and release-plugins': each command exits 1 on an undemoed pin", () => {
         const { dir, pin } = repo('0.8.6');
         pin('0.8.7');

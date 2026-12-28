@@ -30,7 +30,7 @@ export {
  */
 
 /** A folder's real path (links followed), or its name as written when that can't be had. */
-export type FolderResolver = (folder: string) => string;
+export type FolderResolver = (folder: string, source?: 'device' | 'saved') => string;
 
 export const FOLDER_BLOCKED = 'that folder is blocked in Settings';
 
@@ -43,7 +43,8 @@ export function folderIsBlocked(
 ): boolean {
     if (blocked.has(folder)) return true;
     const real = resolve(folder);
-    return [...blocked].some(b => resolve(b) === real);
+    /* a name in the file is read as saved: it may be an older build's unsalted alias (GAMEDIR-44) */
+    return [...blocked].some(b => resolve(b, 'saved') === real);
 }
 
 /** What the screens say of a blocked game that is running (SETTINGS-74). */

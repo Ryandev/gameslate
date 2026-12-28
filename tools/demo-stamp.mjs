@@ -156,6 +156,15 @@ function onlyMainsPins(git, repoRoot, lockText) {
     return JSON.parse(lockText).plugins.every(entry => main.has(JSON.stringify(entry)));
 }
 
+/**
+ * Whether this commit is on a pins branch (`lead-pins-<n>`): it reaches main as a pull request, whose
+ * Release rehearsal runs the whole demo on GitHub (release.yml: a changed plugins.lock.json starts
+ * it), so it needs no demo of its own first (REMOTE-31).
+ */
+function onPinsBranch(git) {
+    return /^lead-pins-/.test(git(['rev-parse', '--abbrev-ref', 'HEAD']).trim());
+}
+
 /** The pre-commit hook's check: a staged plugins.lock.json the demo passed on, or a refusal. */
 export function checkStaged(repoRoot, env = process.env) {
     const git = args => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', env });
@@ -189,8 +198,8 @@ export function checkStaged(repoRoot, env = process.env) {
             'Run node tools/known-plugins-index.mjs and commit it with the pins'
         );
     /* REMOTE-22: the manifest copies and the index above are asked of every lock; only the demo
-     * stamp is not asked of pins origin/main already has */
-    if (onlyMainsPins(git, repoRoot, lockText)) return null;
+     * stamp is not asked of pins origin/main already has, or of a pins branch (REMOTE-31) */
+    if (onlyMainsPins(git, repoRoot, lockText) || onPinsBranch(git)) return null;
     const reason = undemoedReason(repoRoot, lockText);
     return reason && `${LOCK} is staged, but ${reason}: run \`yarn build && yarn ui:demo\` first`;
 }
