@@ -10,6 +10,7 @@ import {
     daemonUninstall,
     failureOf,
     folderBytes,
+    newFolderWalk,
     startDetached,
     uninstallArgs,
     UninstallRoutes,
@@ -90,11 +91,11 @@ describe('the uninstaller’s start', () => {
 });
 
 describe('folderBytes', () => {
-    it('UNINSTALL-03: the map builds’ size counts plain files, follows no link, and is 0 before any build', () => {
+    it('UNINSTALL-03: the map builds’ size counts plain files, follows no link, and is 0 before any build', async () => {
         const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-size-'));
         try {
             const dir = path.join(work, 'local-assets');
-            expect(folderBytes(dir)).toBe(0);
+            expect(await folderBytes(dir)).toBe(0);
             fs.mkdirSync(path.join(dir, 'game', 'maps'), { recursive: true });
             fs.writeFileSync(path.join(dir, 'game', 'a.png'), Buffer.alloc(100));
             fs.writeFileSync(path.join(dir, 'game', 'maps', 'b.svg'), Buffer.alloc(23));
@@ -103,7 +104,41 @@ describe('folderBytes', () => {
             fs.writeFileSync(path.join(outside, 'big'), Buffer.alloc(5000));
             fs.symlinkSync(outside, path.join(dir, 'link'));
             fs.symlinkSync(path.join(outside, 'big'), path.join(dir, 'file-link'));
-            expect(folderBytes(dir)).toBe(123);
+            expect(await folderBytes(dir)).toBe(123);
+        } finally {
+            fs.rmSync(work, { recursive: true, force: true });
+        }
+    });
+
+    it('UNINSTALL-03: a file that vanishes between the listing and its size counts 0, not an error (a build renames its temporary files)', async () => {
+        const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-vanish-'));
+        const real = fs.promises.lstat.bind(fs.promises);
+        try {
+            fs.writeFileSync(path.join(work, 'keep'), Buffer.alloc(10));
+            fs.writeFileSync(path.join(work, 'x.tmp'), Buffer.alloc(99));
+            vi.spyOn(fs.promises, 'lstat').mockImplementation((file, opts) => {
+                if (String(file).endsWith('x.tmp')) fs.rmSync(String(file));
+                return real(file, opts);
+            });
+            expect(await folderBytes(work)).toBe(10);
+        } finally {
+            vi.restoreAllMocks();
+            fs.rmSync(work, { recursive: true, force: true });
+        }
+    });
+
+    it('UNINSTALL-03: a file hard-linked many times (a 3D map’s pictures and their atlas) is counted once, across one walk', async () => {
+        const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-links-'));
+        try {
+            const game = path.join(work, 'game');
+            fs.mkdirSync(game);
+            fs.writeFileSync(path.join(game, 'atlas.png'), Buffer.alloc(1000));
+            for (let i = 0; i < 20; i++)
+                fs.linkSync(path.join(game, 'atlas.png'), path.join(game, `m${i}.png`));
+            expect(await folderBytes(work)).toBe(1000);
+            const walk = newFolderWalk();
+            expect(await folderBytes(game, walk)).toBe(1000);
+            expect(await folderBytes(work, walk)).toBe(0);
         } finally {
             fs.rmSync(work, { recursive: true, force: true });
         }

@@ -83,23 +83,57 @@ export function failureOf(e: unknown): UninstallFailure {
     return 'failed';
 }
 
-/** The total size of the plain files under `dir`, never following a link; 0 when there is no
- * such folder (no map built yet). */
-export function folderBytes(dir: string): number {
+/** What one walk has counted, so a file reached twice is counted once: a hard link by its
+ * device and inode (a 3D map's pictures link to their atlas), a folder by its path. */
+export interface FolderWalk {
+    links: Set<string>;
+    folders: Set<string>;
+}
+
+export const newFolderWalk = (): FolderWalk => ({ links: new Set(), folders: new Set() });
+
+/** The total size of the plain files under `dir`, never following a link, each hard-linked file
+ * once; 0 when there is no such folder (no map built yet). A file or folder that vanishes
+ * mid-walk (a build renames its temporary files) counts 0. Asynchronous: a big build tree must
+ * not stop the daemon's live state. Pass one `walk` to several calls to count across them. */
+export async function folderBytes(
+    dir: string,
+    walk: FolderWalk = newFolderWalk(),
+): Promise<number> {
+    if (walk.folders.has(dir)) return 0;
+    walk.folders.add(dir);
     let entries: fs.Dirent[];
     try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
+        entries = await fs.promises.readdir(dir, { withFileTypes: true });
     } catch (e) {
+        /* Recovered: no folder (yet, or any more) holds nothing. */
         if (codeOf(e) === 'ENOENT') return 0;
         throw e;
     }
     let total = 0;
     for (const entry of entries) {
         const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) total += folderBytes(full);
-        else if (entry.isFile()) total += fs.lstatSync(full).size;
+        if (entry.isDirectory()) total += await folderBytes(full, walk);
+        else if (entry.isFile()) total += await fileBytes(full, walk);
     }
     return total;
+}
+
+async function fileBytes(file: string, walk: FolderWalk): Promise<number> {
+    let stat: fs.BigIntStats;
+    try {
+        stat = await fs.promises.lstat(file, { bigint: true });
+    } catch (e) {
+        /* Recovered: a file renamed away between the listing and now is no longer there to count. */
+        if (codeOf(e) === 'ENOENT') return 0;
+        throw e;
+    }
+    if (stat.nlink > 1n) {
+        const id = `${stat.dev}:${stat.ino}`;
+        if (walk.links.has(id)) return 0;
+        walk.links.add(id);
+    }
+    return Number(stat.size);
 }
 
 /** `dir` as the page names it: `~` and the rest under the home folder, else whole. */
@@ -109,7 +143,7 @@ function shown(home: string, dir: string, sep: string): string {
     return ['~', ...rel.split(path.sep)].join(sep);
 }
 
-const inside = (dir: string, root: string) => {
+export const inside = (dir: string, root: string) => {
     const rel = path.relative(root, dir);
     return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
@@ -180,7 +214,7 @@ export class UninstallRoutes {
             install: (await this.deps.findInstall()).install,
             dataFolders: roots.map(dir => shown(home, dir, sep)),
             movedFolders: moved,
-            mapBuildsBytes: localAssetsDir === undefined ? null : folderBytes(localAssetsDir),
+            mapBuildsBytes: localAssetsDir === undefined ? null : await folderBytes(localAssetsDir),
             certificates: isThere(path.join(this.deps.configDir, 'tls')),
             started: this.startedAt !== null,
         };
