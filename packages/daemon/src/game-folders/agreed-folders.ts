@@ -169,9 +169,9 @@ export function gameFolderChoices(
 /* the line of the files an agreement to the found folder adds (agreedLines), said before it is
  * agreed so the build question shows what its yes allows (FIRSTRUN-90) */
 function withLines(found: { id: string; folder: string }, game: Game) {
-    const grants = game.inputs.flatMap(input =>
-        declaredFiles(input).map(pattern => ({ folder: found.folder, pattern })),
-    );
+    /* one line for the folder: every pattern of the game's locations under it, each said once */
+    const patterns = [...new Set(game.inputs.flatMap(input => declaredFiles(input)))];
+    const grants = patterns.map(pattern => ({ folder: found.folder, pattern }));
     return { ...found, lines: fileLines(grants) };
 }
 

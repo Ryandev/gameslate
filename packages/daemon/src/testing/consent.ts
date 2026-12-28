@@ -51,13 +51,15 @@ export function manifestOf(spec: {
     version?: string;
     gameId?: string;
     title?: string;
-    builds: { id: string; name: string }[];
+    builds: { id: string; name: string; version?: string }[];
 }): PluginManifest {
     return PluginManifestSchema.parse({
         id: spec.id,
         name: spec.name ?? `${spec.id} plugin`,
         version: spec.version ?? '1.0.0',
         sdkApi: 3,
+        /* a build's version needs a newer sdk (SETTINGS-621) */
+        ...(spec.builds.some(b => b.version !== undefined) ? { minSdk: '0.31.0' } : {}),
         testedWith: ['1.0.0'],
         code: { file: 'live.js', sha256: 'a'.repeat(64) },
         games: [

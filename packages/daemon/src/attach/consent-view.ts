@@ -131,7 +131,12 @@ export function firstPrompt(
         /* the path goes only to a screen that may change settings (SETTINGS-110) */
         file: screen.canChange ? (facts?.file ?? null) : null,
         build: build
-            ? { id: build.id, name: shownText(build.name), matchedBy: facts?.matchedBy ?? null }
+            ? {
+                  id: build.id,
+                  name: shownText(build.name),
+                  ...(build.version === undefined ? {} : { version: shownText(build.version) }),
+                  matchedBy: facts?.matchedBy ?? null,
+              }
             : null,
         started: attach.started,
         warnings: facts?.warnings ?? [{ kind: 'build-not-listed' }],

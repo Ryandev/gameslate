@@ -263,7 +263,8 @@ export const GameBuildSchema = z
         /** an image's sha1 (contract 5); a program has none */
         sha1: Sha1Schema.optional(),
         /** the game's version this build is ("9.1.2"), shown to the player as one of the versions
-         * that work when another is found (SHELL-34); never read as anything else */
+         * that work when another is found (SHELL-34), and the first-time read question's Build line
+         * when given, in place of the name (SETTINGS-621); never read as anything else */
         version: BuildVersionSchema.optional(),
         /** a Unity program's: the sha1 of each `<program>_Data/Managed/Assembly-CSharp.dll` it was
          * checked on, since the program itself can be the same in many games (MONO-01) */
