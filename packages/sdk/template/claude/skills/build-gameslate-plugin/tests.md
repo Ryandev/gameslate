@@ -307,11 +307,21 @@ Read before you write the plugin's tests.
   of each boundary: the step before is done, this one is Next.
 - **A step ends on the thing done.** Not on standing near it, not on holding what can be traded or used up,
   and one that ends when a scene has played is tested with the scene left part way.
+- **What does the step still ask for after the moment that ticks it?** Its words fold away then, so a second action or a thing to
+  fetch for a later step goes in the next step, or one of its own, and the step that uses the thing `needs` it. Read each `done`
+  beside its text; search the texts for "then", "keep", "bring", "bottle", "before you leave", and for every item's name in any
+  case that isn't in `needs`. The maintainer was stranded by water told in the mask's step (2026-12-28).
+  A line that starts "After the fight" in a step that ticks on the fight is always read too late, and holding a thing that still has
+  to be delivered is not the end of its step (Wind Waker's bell, Chrono Trigger's mended sword).
+- **A boss test compares the game's list of live enemies with the marks on the page,** not only the health read from memory: Wart's
+  was right for the whole fight while no floor of the Map drew him (2026-12-28).
 - **A flag's name doesn't say when it is set, and a count found on a disc may never be filled.** Read the script
   that sets it, the guard round it and what triggers it; and look for the game's own progress record
   before any event flags. Only after listing the room's script bits may a README say nothing tells X.
 - **Try more than one save, one with nothing read and one finished,** each opening every page: a made-up save
   carries every set a real game sends, and every mapped room gives a state with the shipped groups.
+- **A made-up late save sets the scenes seen as well as the items,** or the walkthrough stops at an earlier step: Ocarina's last chapter
+  needs the "Light Arrows scene seen" flag. Check which step is Next before judging its screens (2026-12-28).
 - **Run the tests that need your own discs or archives before each release.** The remote check skips them: ten Next
   marks named after an enemy had been failing one for days, seen by nobody (2026-12-28).
 - **Run the spoiler test before writing all the steps' text.** A person's or an item's name inside a chapter's
