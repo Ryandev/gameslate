@@ -14,7 +14,7 @@ import {
 } from '@gameslate/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PackProvider } from '../pack/pack-views.js';
-import { buildIdOf, matchPluginForPid } from './process-match.js';
+import { buildIdOf, matchPluginForPid, type PluginMatch } from './process-match.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
@@ -368,13 +368,22 @@ export class WrappedGame {
         if (this.link.send(found.message)) this.unsupportedSaid = found.detail;
     }
 
+    /* The processes of the walk whose path could be read, one at a time (the walk stops at the
+     * first game opened). One whose path the system refuses (SETTINGS-441) is left out: not opened,
+     * not even by the unclaimed-console check, whatever its command line says. */
+    private *matchedWalk(rootPid: number): Generator<{ pid: number; match: PluginMatch }> {
+        for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
+            const matched = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
+            if (matched.kind === 'matched') yield { pid, match: matched.match };
+        }
+    }
+
     /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
     private scanWalk(
         rootPid: number,
         unsupported: (detail: string, version: FoundVersion | undefined) => void,
     ): boolean {
-        for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
-            const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
+        for (const { pid, match } of this.matchedWalk(rootPid)) {
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
             const { unsupportedVersion } = match;
             /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createGameCubePlatform } from './gamecube-platform.js';
 import { fakeGameCubeDisc } from './testing/gamecube-fakes.js';
@@ -96,5 +97,13 @@ describe('the GameCube platform', () => {
         expect(disc2?.unverifiedRevision(['TEST01.00.d2'])).toBe(
             'TEST01 (buildId TEST01.02.d2 not in verified offset table)',
         );
+    });
+});
+
+describe('the GameCube platform file', () => {
+    it("SETTINGS-446: its note on Dolphin's Flatpak does not say it isn't handled (it is read through the wrapper, #193)", () => {
+        const source = fs.readFileSync(new URL('./gamecube-platform.ts', import.meta.url), 'utf8');
+        expect(source).toContain('Flatpak');
+        expect(source).not.toMatch(/isn't handled yet/);
     });
 });

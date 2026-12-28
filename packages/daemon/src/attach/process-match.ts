@@ -11,6 +11,7 @@ import {
 import type { PinnedSource } from '../config/build-pins.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import { refusalCode, sayPathRefused, type PathRefused } from './path-refused.js';
 import { gameCodeBeside, type GameCode } from './game-code.js';
 import { isGameSlateItself, neverReadRefusal, ownNodePath } from './never-read.js';
 
@@ -432,12 +433,49 @@ export function argumentsAsPaths(pid: number): string[] {
     return processes.commandLine(pid).map(arg => path.resolve(cwd, arg));
 }
 
+/** What `matchPluginForPid` found of a process: its match (possibly nothing), or that its path
+ * was refused. Each caller handles both (a `switch` on `kind`). */
+export type PidMatch = { kind: 'matched'; match: PluginMatch } | PathRefused;
+
+/** The game and launcher hint a notice names: the plugin's own and the core's platform text. */
+export interface NoticeGame {
+    plugin: PinnedSource;
+    launcherHint?: string;
+}
+
+/**
+ * The game a process whose path was refused is running, for a notice only (SETTINGS-442): it
+ * never reads, attaches or says what the command line holds. Strict: the base name of `argv[0]` is
+ * a known emulator's program, and one of the absolute arguments is a disc or ROM a plugin
+ * supports. A later argument's name, an unpacked `sh -c`, a relative path, the working directory
+ * and the environment are never looked at (a file manager called `dolphin`, an editor on
+ * `retroarch.cfg` and Steam's `reaper` all say nothing).
+ */
+export function gameOnCommandLine(
+    pid: number,
+    plugins: readonly PinnedSource[],
+    hashes: ImageHashes,
+    platforms: readonly Platform[] = PLATFORMS,
+): NoticeGame | null {
+    const [program, ...rest] = processesOf(currentOs()).commandLine(pid);
+    if (program === undefined) return null;
+    const base = path.basename(program);
+    const known = platforms.filter(p => p.emulatorPrograms?.some(name => name.test(base)));
+    const absolute = rest.filter(arg => path.isAbsolute(arg));
+    const match = matchConsole({ args: [program, ...absolute] }, plugins, known, hashes);
+    if (!match?.plugin) return null;
+    const hint = match.console?.platform.launcherHint;
+    return hint === undefined
+        ? { plugin: match.plugin }
+        : { plugin: match.plugin, launcherHint: hint };
+}
+
 export function matchPluginForPid(
     pid: number,
     plugins: readonly PinnedSource[],
     hashes: ImageHashes,
     platforms: readonly Platform[] = PLATFORMS,
-): PluginMatch {
+): PidMatch {
     try {
         const processes = processesOf(currentOs());
         const exePath = processes.exePath(pid);
@@ -449,19 +487,31 @@ export function matchPluginForPid(
             (isGameSlateItself(pid, exePath, processes.commandLine(pid), ownNodePath())
                 ? { refused: true }
                 : null);
-        if (refusal) return refusal;
+        if (refusal) return { kind: 'matched', match: refusal };
         const argPaths = argumentsAsPaths(pid);
         const program: ProgramContext = {
             platforms,
             gameCode: programPath => gameCodeBeside(programPath, hashes),
         };
-        return (
-            matchElfProgram(exePath, () => processes.executableBuildId(pid), plugins, program) ??
-            matchConsole({ args: argPaths, pid }, plugins, platforms, hashes) ??
-            matchPeImages(images, plugins, program)
-        );
-    } catch {
-        /* Recovered: /proc/<pid> vanished or isn't ours to read: not a game we can attach to. */
-        return {};
+        return {
+            kind: 'matched',
+            match:
+                matchElfProgram(
+                    exePath,
+                    () => processes.executableBuildId(pid),
+                    plugins,
+                    program,
+                ) ??
+                matchConsole({ args: argPaths, pid }, plugins, platforms, hashes) ??
+                matchPeImages(images, plugins, program),
+        };
+    } catch (e) {
+        const code = refusalCode(e);
+        if (code === null) {
+            /* Recovered: /proc/<pid> vanished (ENOENT, ESRCH): not a game we can attach to. */
+            return { kind: 'matched', match: {} };
+        }
+        sayPathRefused(code);
+        return { kind: 'path-refused', code };
     }
 }
