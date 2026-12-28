@@ -162,21 +162,23 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 - **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
-  main device's page, `gameslate pairing`: PAIRING-11, 60) shows, beside the QR code and link, a
+  main device's page, `gameslate pairing`: PAIRING-11, 60) makes, beside the QR code and link, a
   short code of **eight digits** (decided by the lead, 2026-12-28; shown as "1234 5678"), and **a
   code, both halves, lasts 15 minutes** and works once (`CODE_LIFETIME_MS` goes from 5 minutes to
   15: pairing an iPad ran out of time twice on 2026-12-28; the cap of PAIRING-77 on typed codes is
   what makes the longer time safe). The short code is a second secret held for the same pending
   code, spent through the same `POST /api/pairing/pair` as `{ code }` (the route tells a typed
   code from a link's by its shape, as `CODE_PATTERN` does for the link's), so one spend pairs the
-  device and ends both. The field is the first line of PAIRING-72's page, takes the digits with or
-  without a space after the fourth, and says the PC's own words on a refusal (`CODE_REFUSED`) or a
-  slow-down (PAIRING-77). It pairs the page it is typed into: the cookie is set in that page's own
-  browser or icon, which is the point. Proved by: a daemon test that adds a device, spends its short
-  code from an address with no cookie and finds the device paired and the link's code dead (and the
-  other way round), and that a code made 14 minutes ago works and one made 16 does not (on an
-  injected clock); and a web test that types the digits into the unpaired page and finds the
-  paired page after the answer.
+  device and ends both, and it takes the digits with or without a space after the fourth. It pairs
+  the page it is typed into: the cookie is set in that page's own browser or icon, which is the
+  point. Proved by: daemon tests that add a device, spend its short code from an address with no
+  cookie and find the device paired and the link's code dead (and the other way round), and that
+  a code made 14 minutes ago works and one made 16 does not (on an injected clock).
+  - _(not built: slice C, #929) The web half of PAIRING-75, built with PAIRING-72's page: Add a
+    device draws the short code beside the QR code and link, the unpaired page has the field for the
+    eight digits as its first line (it says the PC's own words on a refusal, `CODE_REFUSED`, or a
+    slow-down, PAIRING-77), and a web test types the digits into that page and finds the paired page
+    after the answer. Until then a typed code can be made and spent, but no page shows or takes it._
 - **PAIRING-76** The short code is shown only where the link's code is
   already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
   the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
@@ -195,17 +197,24 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   is kept apart from the cap below. A typed and a linked code count in the same address tally.
   Eight digits are far fewer than a link's 128 bits and the tally is by address, so the pending
   code also has a **cap**: after **5 wrong typed codes in total from any addresses** while it
-  waits, the **typed half** ends (the QR code and link keep working, and the page that made the
-  code is told "The typed code was used up: scan the code instead" and offers a new one). The cap
+  waits, the **typed half** ends (the QR code and link keep working, and the PC's answer for that
+  code says its typed half is used up, `typedUsedUp`). The cap
   never ends the link, so five wrong tries by anyone on the Wi-Fi can't stop the owner pairing;
   and a try that is refused with 429, and a wrong code of the link's shape (not eight digits),
-  **do not count** towards the cap. Proved by: `store.test.ts`, with the two apart: (a) the cap on
+  **do not count** towards the cap; nor does a right code whose typed half is used up (it is
+  refused, but it is a match, and spends none of the other waiting codes' tries). A wrong typed
+  code counts against every pending code. The numbers (5, 5 and 10 minutes) are each asserted by a
+  test. Proved by: `store-typed-code.test.ts`, with the two apart: (a) the cap on
   its own, with the address limit made large: five wrong typed codes from five addresses end the
   typed half and the link still pairs; a sixth, right typed code is refused; (b) the address limit
   on its own, with the cap made large: the sixth wrong code from one address is slowed (429), the
   window ends it, **and a new code made after the five is still refused to that address**, so the
   test fails if the limit is removed; (c) a 429-refused try and a link-shaped wrong code leave the
   cap's count where it was.
+  - _(not built: slice C, #929) The web half of PAIRING-77: the page that made the code is told
+    "The typed code was used up: scan the code instead" when `typedUsedUp` is true, and offers a new
+    one. Slice C builds it, with the code on the Add a device page and the field on the unpaired
+    page (PAIRING-75)._
 - _PAIRING-78 (not built: #929's build PR) After an update, a device that only ever viewed lands on
   PAIRING-72's page, and the release notes say so. Such a device holds no record (a viewer was
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is
@@ -374,7 +383,9 @@ later one rebases on the earlier.
   code), `packages/sdk/src/pairing.ts` (`PairingCodeSchema`: the short code), `store.test.ts`,
   `pairing.test.ts`. Depends on nothing; C reads its answer's shape. **Conflicts:**
   `pairing/pairing.ts` with A and D; `sdk/src/pairing.ts` with C and E.
-- **C, the unpaired page in the web app** (PAIRING-72). Files: `packages/web/src/App.tsx` and the
+- **C, the unpaired page in the web app** (PAIRING-72, and the web halves of PAIRING-75 and 77:
+  the short code on the Add a device page, the typed field on the unpaired page, and the line "The
+  typed code was used up"). Files: `packages/web/src/App.tsx` and the
   shell that draws it, a new panel for the page, `hooks/usePairing.ts` (poll `GET /api/pairing` on
   socket close and a slow timer, no claim, drop held state), `connection/pairing-link.ts` (the code
   field spends through `spendPairingCode`, https only), `panels/SettingsPage.test.tsx`,

@@ -48,8 +48,8 @@ is in italics until it is built with its test (`README.md`).
   After that, claiming again needs a restart. _Replaced on 2026-12-18 (below): the primary is
   the PC's own browser, and nothing is claimed over the network._
 - **Only the primary adds devices.** "Add a device" shows a QR code with a one-time pairing code
-  in the https link. The code is valid for 5 minutes and works once. Each device gets its own
-  key. _Stands, with the primary now the PC's own browser._
+  in the https link. The code is valid for 15 minutes (it was 5 until 2026-12-28, PAIRING-75) and
+  works once. Each device gets its own key. _Stands, with the primary now the PC's own browser._
 - **The primary manages devices:** a Devices list (name, last seen) with Remove, which cuts the
   device off at once and closes its connection. Pending codes are listed too, and can be
   cancelled. _Stands, on the PC's own page._
@@ -263,7 +263,9 @@ What bounds it, and what doesn't:
   The cookie also goes with the `wss` upgrade with no new protocol. Browsers keep a cookie at
   most 400 days, so the PC renews it each time the app asks who it is (PAIRING-15).
 - **Secrets:**
-  - pairing codes and device secrets are at least 128 bits from `crypto.randomBytes`;
+  - the link's pairing code and device secrets are at least 128 bits from `crypto.randomBytes`
+    (the typed code of PAIRING-75 is eight digits: what holds it is PAIRING-77's cap of 5 wrong
+    tries in total and the address limit, never its size);
   - they are compared in constant time;
   - wrong code spends are slowed;
   - pairing always issues a new secret and never adopts a cookie the browser already sent.
@@ -585,7 +587,7 @@ past its warning, and nothing in this design serves one.
 | The server certificate: its names, the IP, public key and dates, and GameSlate's certificate's name and key identifier as its issuer | the core; the names hold the hostname | every device that opens https, in the TLS handshake |
 | The landing page's check of the https address (PAIRING-33): a GET for a small image every 2 seconds | the core | the PC over TLS; the device cookie goes with it, as with any request to that host, and the request changes nothing |
 | The device cookie `__Host-gameslate-device` (a random secret) | the core | that device's browser, set only over TLS. The browser sends it to any page on that host name, the http landing page included; the PC takes it only over TLS, with an `https://` Origin or none (PAIRING-25) |
-| An Add a device code, in the QR code's https link (its fragment) | the core (random, 5 minutes, once) | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
+| An Add a device code, in the QR code's https link (its fragment) | the core (random, 15 minutes, once), and beside it a typed code of eight digits for the same pending code (PAIRING-75), which no size protects: PAIRING-77's cap of 5 wrong tries in total and the address limit do | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
 | The Devices list: each device's name, last seen, pending codes' expiry (never the codes) | the core; a **name** is made by the core from the device's own `User-Agent`, which that device controls | the PC's own page, over loopback, as text; `gameslate pairing` and `gameslate status` on the PC |
 | Paired or not, for the device asking | the core | that device, over TLS |
 | GameSlate's certificate's fingerprint and end date | the core | the PC's own page (`GET /api/network`'s answer to the PC only), `gameslate status` (loopback), the start-up lines, `GameSlate.log` |
@@ -663,11 +665,16 @@ PAIRING-21):
   device scripted to claim (see "Not covered").
 - **Wrong codes from IPv6 privacy addresses. Accepted (2026-12-18, the pairing review).** The
   slowing of wrong codes counts by address (PAIRING-26), and a device on IPv6 can take a new
-  privacy address whenever it likes, so it can step past the count. It doesn't matter: a code
-  is 128 bits, lives 5 minutes and pairs once, so guessing one is out of reach at any rate a
-  network allows. The count is kept as it is, a brake on a stuck script rather than the
-  protection; for the same reason, its cap on addresses kept (the oldest dropped first) lets a
-  device that keeps changing address wipe other addresses' counts.
+  privacy address whenever it likes, so it can step past the count. For the link's code it doesn't
+  matter: that code is 128 bits, lives 15 minutes and pairs once, so guessing one is out of reach
+  at any rate a network allows, and the count is a brake on a stuck script rather than the
+  protection (so is its cap on addresses kept, the oldest dropped first, which lets a device that
+  keeps changing address wipe other addresses' counts). **It does matter for the typed code**
+  (PAIRING-75, eight digits, 15 minutes): there the address count protects nothing, and what holds
+  is PAIRING-77's cap of 5 wrong typed tries in total from all addresses together, so a device
+  that changes address cannot start the tries over. The accepted risk therefore rests on the cap
+  for typed codes: loosening the cap, or counting it by address, reopens it. Being stored hashed
+  adds nothing for eight digits.
 
 ## Criteria (#17: the certificate maker is built; the rest waits on wiring)
 
@@ -913,8 +920,8 @@ PAIRING-21):
   `http://<same host>:<port>`, as the http landing page sends, is refused, cookie or not.
 - **PAIRING-26** The device cookie is named `__Host-gameslate-device` and set
   with `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain` (moved here from
-  PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). Pairing codes and device secrets are at least 128 bits from
-  `crypto.randomBytes`, and are checked in constant time against the stored hash. Wrong code
+  PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). The link's pairing code and device secrets are at least 128 bits from
+  `crypto.randomBytes` (a typed code is eight digits, held by PAIRING-77's cap, not its size), and are checked in constant time against the stored hash. Wrong code
   spends from one address are slowed after a few tries. A device on https by IP (PAIRING-36)
   keeps its cookie and settings on that address, and pairs again if the IP changes. Spending a code always sets a new
   secret, and never adopts a cookie the browser already sent.
@@ -1037,7 +1044,7 @@ PAIRING-21):
 
 - **PAIRING-11** The PC's own page shows "Add a device" in
   Settings → Share with another device. It shows a QR code of the https link with a new pairing
-  code, valid 5 minutes, and says: "Set up the new device first: open <landing link> on it and
+  code, valid 15 minutes, and says: "Set up the new device first: open <landing link> on it and
   follow the steps, installing GameSlate's certificate, even where it's offered rather than
   asked. Then scan this code." (Without the certificate, the code can reach a page in the
   middle: see Risks.) The landing link is the one Share gives (PAIRING-05),
