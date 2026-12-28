@@ -38,7 +38,11 @@ const answers = {
         { pluginId: 'demo', gameId: 'h', builds: ['b1'], listed: ['b1'], answer: 'allow' },
     ],
 };
-const agreed = { agreed: { 'demo/g': ['/agreed/g'] }, declined: {} };
+const agreed = {
+    agreed: { 'demo/g': ['/agreed/g'] },
+    declined: {},
+    files: { 'demo/g': { '/agreed/g': ['g.bin'] } },
+};
 
 function rig(opts: { buildFoldersProblem?: string } = {}) {
     fs.mkdirSync(configDir(), { recursive: true });
@@ -141,7 +145,12 @@ describe('Remove through the real control, with a program attached (SETTINGS-272
         expect(JSON.parse(read('reading-consents.json') ?? '').entries).toEqual([
             answers.entries[1],
         ]);
-        expect(JSON.parse(read('game-folders.json') ?? '')).toEqual({ agreed: {}, declined: {} });
+        expect(JSON.parse(read('game-folders.json') ?? '')).toEqual({
+            agreed: {},
+            declined: {},
+            files: {},
+            declinedFiles: {},
+        });
         expect(forgot).toHaveBeenCalledWith('g', 'all');
         expect(refresh).toHaveBeenCalledTimes(1);
         expect(sources).toEqual([1]);

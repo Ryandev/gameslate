@@ -91,8 +91,23 @@ export const buildsMaps = (game: PluginGame): boolean =>
     game.unoffered.length > 0 ||
     game.found != null;
 
-/** How a game's maps are being made now, and the one button that follows (SETTINGS-376). */
+/** How a game's maps are being made now, and the one button that follows (SETTINGS-376). A folder
+ * found that waits for the player's answer is said under it whenever one builds meanwhile
+ * (GAMEDIR-50). */
 export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadline {
+    const head = mapsHeadlineOf(game, job);
+    if (
+        game.found == null ||
+        head.folder === null ||
+        head.button === null ||
+        head.button === 'Stop'
+    )
+        return head;
+    const waits = `A folder was found for ${game.title}: it waits for your answer`;
+    return { ...head, now: head.now === null ? waits : `${head.now} ${waits}` };
+}
+
+function mapsHeadlineOf(game: PluginGame, job: JobStatus | null): MapsHeadline {
     const folder = game.sources.find(s => !s.blocked)?.folder ?? null;
     if (job?.gameId === game.id && job.state === 'running') {
         return {

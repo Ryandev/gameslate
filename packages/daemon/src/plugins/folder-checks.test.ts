@@ -207,6 +207,17 @@ describe('SETTINGS-655: a look that takes long is kept from when it ended, and m
     });
 });
 
+/* the player's yes to a folder, for the one pattern the game declares (GAMEDIR-45) */
+const agreeTo = (dir: string) =>
+    fs.writeFileSync(
+        path.join(configDir, 'game-folders.json'),
+        JSON.stringify({
+            agreed: { 'demo/g': [dir] },
+            declined: {},
+            files: { 'demo/g': { [dir]: ['*.bin'] } },
+        }),
+    );
+
 describe('SETTINGS-643: a change shows in the very next request', () => {
     it('SETTINGS-643: a folder the player agreed to is listed at once', () => {
         const { control } = rig();
@@ -214,10 +225,7 @@ describe('SETTINGS-643: a change shows in the very next request', () => {
         const elsewhere = path.join(home, 'Apps', 'copy');
         fs.mkdirSync(elsewhere, { recursive: true });
         fs.writeFileSync(path.join(elsewhere, 'g.bin'), 'x');
-        fs.writeFileSync(
-            path.join(configDir, 'game-folders.json'),
-            JSON.stringify({ agreed: { 'demo/g': [elsewhere] }, declined: {} }),
-        );
+        agreeTo(elsewhere);
         expect(gameOf(control).sources.map(s => s.folder)).toHaveLength(2);
     });
 
@@ -225,10 +233,7 @@ describe('SETTINGS-643: a change shows in the very next request', () => {
         const elsewhere = path.join(home, 'Apps', 'copy');
         fs.mkdirSync(elsewhere, { recursive: true });
         fs.writeFileSync(path.join(elsewhere, 'g.bin'), 'x');
-        fs.writeFileSync(
-            path.join(configDir, 'game-folders.json'),
-            JSON.stringify({ agreed: { 'demo/g': [elsewhere] }, declined: {} }),
-        );
+        agreeTo(elsewhere);
         const { control, running } = rig();
         expect(gameOf(control).sources).toHaveLength(2);
         running.forgetGame('g');

@@ -68,6 +68,27 @@ describe('Add a device', () => {
         expect(CODE_LIFETIME_MS).toBe(15 * 60_000);
     });
 
+    it('PAIRING-83: a code ends when the wall clock says 15 minutes passed, though the monotonic clock slept', () => {
+        const s = storeIn();
+        const { code } = s.store.addCode();
+        s.clock.wall += CODE_LIFETIME_MS - 1;
+        expect(s.store.pendingCodes()).toEqual([
+            { id: expect.any(String), expiresInMs: 1, typedUsedUp: false },
+        ]);
+        s.clock.wall += 1;
+        expect(s.store.pendingCodes()).toEqual([]);
+        expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
+    });
+
+    it('PAIRING-83: a wall clock stepped back an hour does not keep a code past the monotonic 15 minutes', () => {
+        const s = storeIn();
+        const { code } = s.store.addCode();
+        s.clock.wall -= 60 * 60_000;
+        s.clock.mono += CODE_LIFETIME_MS;
+        expect(s.store.pendingCodes()).toEqual([]);
+        expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
+    });
+
     it('PAIRING-11: a cancelled code pairs nothing', () => {
         const s = storeIn();
         const { code, id } = s.store.addCode();
