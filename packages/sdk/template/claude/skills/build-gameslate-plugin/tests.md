@@ -85,8 +85,9 @@ Read before you write the plugin's tests.
 - **A gated test opens its disc or archive inside the test, never while the file loads,** and is run
   once without it before the commit: one that read its archive at the top of the file failed wherever
   there is none, CI included (Zelda 0.8.41, 2026-12-27).
-- **Run `yarn build` before taking pictures or handing back:** the typecheck and every test passed on
-  a spread argument that the build refuses (Zelda 0.8.41, 2026-12-27).
+- **Run `yarn build` before taking pictures or handing back:** the typecheck and every test pass on a spread
+  in a call's arguments (`any(...x)`) that the build refuses; write `{ any: [...x] }` (three times by
+  2026-12-28).
 - **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
   two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
   A table transcribed from a source is tested row by row against it, never by a total
@@ -230,22 +231,17 @@ Read before you write the plugin's tests.
   (2026-12-26).
 - **A promise about "every" gets a sweep over every one.** Four chosen scenes kept their names under the
   Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
-- **After moving to a new sdk, run `yarn support --write` before the full check:** the sdk words the
-  features, so a new one can put every README's support table out of date. It stopped a release at its
-  last step (0.45.0, 2026-12-26).
 - **A made-up spawn or flag in a test is packed as the game's file packs it.** Tests that gave a hole its
   plain number passed while no hole of the real game was named: its archive keeps the turn above seven
   other bits. Run new marks on the real archive before calling them done (2026-12-26), and a guard that rests
   on a list on the player's own file before it ships: a made-up file holds only what the list has (2026-12-27).
-- **An extractor's fallback is listed by the disc test, and the list is empty.** Eleven of The Wind Waker's Next
-  pins stood mid-island because the real spot was looked for under a wrong name; the made-up disc is built
-  from the same names, so only the player's own showed it (2026-12-27).
 - **A player's position in a test stands on drawn ground,** or it proves a place no player can be in
   (Demon's Souls, 2026-12-27).
 - **A tracked test names no guide:** a count and the game's own function are evidence enough (2026-12-27).
 - **vitest's JSON reporter writes a `.vitest/` folder in the repo:** delete it before you commit (2026-12-27).
-- **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
-  been removed (2026-12-26).
+- **Run `yarn support` with the tests, and `yarn support --write` after moving to a new sdk or editing a
+  README:** 2,300 tests passed while the README named a page that had been removed, and a new sdk's
+  wording stopped a release at its last step (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
 - **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
@@ -300,9 +296,21 @@ Read before you write the plugin's tests.
 - **When a row gains a part, the older layout checks for that row need it in their page too.** A new
   picture moved a side quest's title away from its button; the check that lined them up drew rows without
   one, and passed (2026-12-27).
-- **Run `yarn build` before you hand back, not only the tests:** the plugin's build refuses a spread in a call's
-  arguments (`any(...x)`) that every test passes; write `{ any: [...x] }` (twice on 2026-12-27).
 - **Missions needs `'objectives'` in two places:** the source's `capabilities` and the registry's manifest
   (Demon's Souls, 2026-12-27).
 - **"Reached" marks of your own go in a flag set, not in `flags`:** the tests that nothing is claimed while unread
   compare `flags` exactly (2026-12-27).
+
+### Next and the story (six games' walkthroughs, 2026-12-28)
+
+- **Next's test loops over every value the story can hold,** not the ones the steps name, and checks both sides
+  of each boundary: the step before is done, this one is Next.
+- **A step ends on the thing done.** Not on standing near it, not on holding what can be traded or used up,
+  and one that ends when a scene has played is tested with the scene left part way.
+- **A flag's name doesn't say when it is set, and a count found on a disc may never be filled.** Read the script
+  that sets it, the guard round it and what triggers it; and look for the game's own progress record
+  before any event flags. Only after listing the room's script bits may a README say nothing tells X.
+- **Try more than one save, one with nothing read and one finished,** each opening every page: a made-up save
+  carries every set a real game sends, and every mapped room gives a state with the shipped groups.
+- **Run the spoiler test before writing all the steps' text.** A person's or an item's name inside a chapter's
+  or a place's title hides that title.

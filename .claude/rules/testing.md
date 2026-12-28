@@ -210,6 +210,11 @@ see if the code were wrong.
 - **A process is matched by a name recorded from the real program.** The notice for a console game
   started without GameSlate passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
   (#888, 2026-12-28).
+- **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
+  that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
+  the fake let a silent video hold the screen on, and Safari doesn't (2026-12-28).
+- **A report that could mean several things gets each of them looked at** before it's closed: list every
+  outline, button or link on that screen that differs from what was asked (2026-12-28).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
