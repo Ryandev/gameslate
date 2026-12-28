@@ -7,7 +7,6 @@ import { useLatest } from './useLatest.js';
 type Spend =
     | { state: 'asking'; n: number }
     | { state: 'paired'; name: string }
-    | { state: 'already' }
     | { state: 'refused'; reason: string };
 const spent = new Map<string, Spend>();
 /* the code opened last, across the page (React's development mode runs the effect twice): only
@@ -66,7 +65,8 @@ export function usePairingLink(flashToast: (msg: string) => void): PairingLinkAp
                             spent.set(code, { state: 'refused', reason: outcome.reason });
                             return say(n, outcome.reason);
                         case 'already':
-                            spent.set(code, { state: 'already' });
+                            /* asked again if it's opened again: the device may be removed by then */
+                            spent.delete(code);
                             return say(n, null);
                         case 'paired':
                             spent.set(code, { state: 'paired', name: outcome.name });

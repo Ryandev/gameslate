@@ -66,6 +66,7 @@ describe('usePairingLink', () => {
 
     it.each([
         ['paired', { asker: 'paired', name: NAME, hasMain: true }, null],
+        ['the main one', { asker: 'primary', name: NAME, devices: [], pending: [] }, null],
         ['not paired', { asker: 'unpaired', hasMain: true }, REFUSED],
     ])(
         'PAIRING-81: a used code opened again, as an icon added from the link does: a device that is %s',
@@ -80,7 +81,7 @@ describe('usePairingLink', () => {
                     ),
                 ),
             );
-            history.replaceState(null, '', `/#pair=used-${who.replace(' ', '-')}`);
+            history.replaceState(null, '', `/#pair=used-${who.replaceAll(' ', '-')}`);
             const h = renderHook(() => usePairingLink(vi.fn()));
             await settle();
             await settle();
@@ -88,6 +89,31 @@ describe('usePairingLink', () => {
             h.unmount();
         },
     );
+
+    it('PAIRING-81: the same used code, opened again once the PC removed this device, is said', async () => {
+        let view: object = { asker: 'paired', name: NAME, hasMain: true };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((_url: string, init?: RequestInit) =>
+                Promise.resolve(
+                    init?.method === 'POST'
+                        ? new Response(JSON.stringify({ error: REFUSED }), { status: 403 })
+                        : new Response(JSON.stringify(view), { status: 200 }),
+                ),
+            ),
+        );
+        history.replaceState(null, '', '/#pair=used-then-removed');
+        const h = renderHook(() => usePairingLink(vi.fn()));
+        await settle();
+        await settle();
+        expect(h.result.current.refused).toBeNull();
+        view = { asker: 'unpaired', hasMain: true };
+        openLink('used-then-removed');
+        await settle();
+        await settle();
+        expect(h.result.current.refused).toBe(REFUSED);
+        h.unmount();
+    });
 
     it('PAIRING-42: a later link opened in the same tab is spent, and once it pairs the refusal goes', async () => {
         const spent = stubPc(['good2']);
