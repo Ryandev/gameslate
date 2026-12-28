@@ -312,7 +312,6 @@ function GamePage(props: {
                     <FoundFolder
                         game={offered}
                         found={offered.found}
-                        files={plugin.files}
                         answer={(id, use) =>
                             answer(game.gameId, id, use).then(() => {
                                 if (use) setUsedFolder(true);

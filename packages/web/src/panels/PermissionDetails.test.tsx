@@ -145,7 +145,11 @@ describe('SETTINGS-592: a game’s permissions page ends with Exact details', ()
 });
 
 describe('SETTINGS-594: the folder the PC found is asked on the game’s permissions page', () => {
-    const found = { id: 'offer-1', folder: '~/Apps/doom-port', lines: [] };
+    const found = {
+        id: 'offer-1',
+        folder: '~/Apps/doom-port',
+        lines: [{ folder: '~/Apps/doom-port', files: 'every .wad file' }],
+    };
     const offered = () => {
         const p = pluginView();
         return pluginsData({
@@ -182,6 +186,49 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
         expect(r.text()).toContain('~/Apps/doom-port: every .wad file');
         expect(r.button('Use this folder')).toBeTruthy();
         expect(answer).not.toHaveBeenCalled();
+    });
+
+    it("SETTINGS-620: the offer lists only the found folder's files, never the plugin's other folders", () => {
+        const p = offered();
+        const [plugin] = p.plugins;
+        if (plugin === undefined) throw new Error('fixture');
+        const other = { folder: '~/Games/mm', files: 'every .z64 file' };
+        const wide = {
+            ...plugin,
+            files: { ...plugin.files, lines: [...plugin.files.lines, other] },
+        };
+        const r = page(
+            { ...p, plugins: [wide] },
+            true,
+            vi.fn(() => Promise.resolve()),
+        );
+        const offer = r.button('Use this folder')?.closest('.plugin-source-row');
+        expect(offer?.textContent).toContain('~/Apps/doom-port: every .wad file');
+        expect(offer?.textContent).not.toContain('~/Games/mm');
+        expect(offer?.querySelectorAll('li')).toHaveLength(1);
+    });
+
+    it("SETTINGS-620: the offer says the one line the PC sends for the found folder, whole, not joined from the game's locations", () => {
+        const p = offered();
+        const [plugin] = p.plugins;
+        if (plugin === undefined) throw new Error('fixture');
+        const files = 'every .z64 file; in its mods folder: every .o2r file, every .otr file';
+        const games = plugin.games.map(g => ({
+            ...g,
+            found: { ...found, lines: [{ folder: found.folder, files }] },
+            lookedFor: [
+                { folder: '~/Games/a', files: 'every .z64 file' },
+                { folder: '~/Games/b', files: 'in its mods folder: every .o2r file' },
+            ],
+        }));
+        const r = page(
+            { ...p, plugins: [{ ...plugin, games }] },
+            true,
+            vi.fn(() => Promise.resolve()),
+        );
+        const offer = r.button('Use this folder')?.closest('.plugin-source-row');
+        const items = [...(offer?.querySelectorAll('li') ?? [])];
+        expect(items.map(li => li.textContent)).toEqual([`~/Apps/doom-port: ${files}`]);
     });
 
     it('sends the offer shown, never a path, and says a refusal', async () => {

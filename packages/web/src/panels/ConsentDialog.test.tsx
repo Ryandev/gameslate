@@ -106,6 +106,51 @@ describe('the first-time read dialog', () => {
         expect(d.container.querySelectorAll('.consent-warning.is-error')).toHaveLength(4);
     });
 
+    it('SETTINGS-621: the Build line names the version when the plugin gives one, the name when not', () => {
+        const withVersion = prompt({
+            build: { id: 'pc', name: 'soh.exe', version: '9.3.3', matchedBy: 'build-id' },
+        });
+        const d = render(<ConsentDialog prompt={withVersion} onAnswer={noAnswer} />);
+        expect(d.text()).toContain('Build: 9.3.3 (matched by its build id)');
+        expect(d.text()).not.toContain('soh.exe');
+        const without = prompt({ build: { id: 'pc', name: 'soh.exe', matchedBy: null } });
+        const e = render(<ConsentDialog prompt={without} onAnswer={noAnswer} />);
+        expect(e.text()).toContain('Build: soh.exe');
+    });
+
+    it('SETTINGS-623: "outside your game folders" is plain text; the other file sentences stay warnings', () => {
+        const sentence = (kind: 'outside-game-folders' | 'hidden-in-home') => {
+            const d = render(
+                <ConsentDialog prompt={prompt({ warnings: [{ kind }] })} onAnswer={noAnswer} />,
+            );
+            return [...d.container.querySelectorAll('.consent-warning')].map(e => [
+                e.textContent,
+                e.classList.contains('is-error'),
+            ]);
+        };
+        expect(sentence('outside-game-folders')).toEqual([
+            ['This file is outside your game folders.', false],
+        ]);
+        expect(sentence('hidden-in-home')).toEqual([
+            ['This file is in a hidden folder in your home folder.', true],
+        ]);
+    });
+
+    it("SETTINGS-624: a folder that couldn't be checked stays a warning, in the attention colour", () => {
+        const d = render(
+            <ConsentDialog
+                prompt={prompt({ warnings: [{ kind: 'folder-unchecked' }] })}
+                onAnswer={noAnswer}
+            />,
+        );
+        expect(
+            [...d.container.querySelectorAll('.consent-warning')].map(e => [
+                e.textContent,
+                e.classList.contains('is-error'),
+            ]),
+        ).toEqual([["GameSlate couldn't check whether this file is in your game folders.", true]]);
+    });
+
     it('SETTINGS-368: a path the daemon could not see is one sentence where the File line would be', () => {
         const d = render(
             <ConsentDialog

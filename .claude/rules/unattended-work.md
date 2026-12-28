@@ -48,6 +48,13 @@ ranked: what the maintainer asked for that isn't done, then what the plan's next
 needs, then open "Support" tickets a player would notice. A PR watch or waiting on
 an answer doesn't fill a slot. Say in a line what was started.
 
+**Look at what is idle, not only at what you wait for.** Keep a list of jobs that can start now, and before
+each status line look at the load of the laptop and the gaming PC beside it: an idle machine and a job on the
+list means start it first, then write. A job that waits for one piece is split, and the half that is ready goes
+on the list at once. Why: on 2026-12-28 the laptop stood idle for an hour while a Windows test waited for the
+second of two fixes, though it could already prove the first; every check in that hour read only the waits. The
+maintainer: "Why are you waiting until I nudge you to start work?"
+
 Why: on 2026-12-21 three agents handed back by 12:00 and nothing new started until 13:30, while
 both Sonic packs listed gaps; the backlog rule above covered only time the maintainer was away.
 The maintainer: "why did you stop then?"

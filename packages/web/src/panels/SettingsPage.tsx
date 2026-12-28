@@ -331,7 +331,7 @@ function firstRows(
     const plugins = props.plugins.data?.plugins;
     return {
         games: {
-            title: 'Games',
+            title: 'Supported games',
             badge: plugins === undefined ? undefined : String(gamesOf(plugins).length),
             body: (
                 <GamesPage
