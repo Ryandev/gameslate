@@ -31,6 +31,7 @@ import { usePermissions } from '../hooks/usePermissions.js';
 import { usePermissionPlace } from '../hooks/usePermissionPlace.js';
 import { PermissionsPage } from './PermissionsPage.js';
 import { AboutSection } from './AboutSection.js';
+import { StoragePage } from './StoragePage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
 import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
@@ -384,7 +385,9 @@ function firstRows(
 }
 
 /** Chat AI to Uninstall (Updates is its own, last). */
-function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'about' | 'uninstall'> {
+function lastRows(
+    props: SettingsPageProps,
+): RowsOf<'ai' | 'reading' | 'storage' | 'about' | 'uninstall'> {
     return {
         ai: {
             title: 'Chat AI',
@@ -393,6 +396,10 @@ function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'about' |
             body: <AiSection {...props} />,
         },
         reading: { title: 'How to read GameSlate', body: <ReadingKeySection /> },
+        storage: {
+            title: 'Storage',
+            body: <StoragePage plugins={props.plugins.data?.plugins ?? null} />,
+        },
         about: {
             title: 'About',
             badge: CORE_VERSION,

@@ -14,7 +14,7 @@ export interface HomeRow {
 export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[]; danger?: true }[] = [
     { name: 'This device', ids: ['screen', 'spoilers', 'ai'] },
     { name: 'Your PC', ids: ['connection', 'games', 'plugins', 'permissions', 'share', 'updates'] },
-    { name: 'Help', ids: ['reading', 'about'] },
+    { name: 'Help', ids: ['reading', 'storage', 'about'] },
     { name: 'Danger zone', ids: ['uninstall'], danger: true },
 ];
 

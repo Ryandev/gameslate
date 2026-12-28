@@ -358,6 +358,7 @@ describe('SettingsPage', () => {
             'Share with another device',
             'Updates',
             'How to read GameSlate',
+            'Storage',
             'About',
             'Uninstall GameSlate',
         ]);
@@ -387,10 +388,68 @@ describe('SettingsPage', () => {
             ['Permissions', null],
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
+            ['Storage', null],
             ['About', CORE_VERSION],
             ['Uninstall GameSlate', null],
         ]);
         expect(shown(settings())).toBeNull();
+    });
+
+    it('SETTINGS-410: Storage is under Help, has its own address and breadcrumbs, and asks the PC for its sizes', async () => {
+        const answer = { totalBytes: 5 * 1024 * 1024, maps: [{ gameId: 'zz', bytes: 1024 }] };
+        const fetcher = vi.fn((url: string) =>
+            Promise.resolve(
+                url === '/api/storage'
+                    ? new Response(JSON.stringify(answer))
+                    : new Response('{}', { status: 404 }),
+            ),
+        );
+        vi.stubGlobal('fetch', fetcher);
+        const r = settings();
+        const help = [...r.container.querySelectorAll('.settings-group')].find(
+            g => g.querySelector('.settings-group-title')?.textContent === 'Help',
+        );
+        expect(
+            [...(help?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
+        ).toEqual(['How to read GameSlate', 'Storage', 'About']);
+        open(r, 'Storage');
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(window.location.hash).toBe('#settings/storage');
+        const crumbs = r.container.querySelector('nav[aria-label="Breadcrumbs"]');
+        expect([...(crumbs?.querySelectorAll('li') ?? [])].map(li => li.textContent)).toEqual([
+            'Settings',
+            'Storage',
+        ]);
+        expect(r.text()).toContain('GameSlate uses 5.0 MB on your PC.');
+        expect(fetcher).toHaveBeenCalledWith('/api/storage', expect.anything());
+    });
+
+    it('SETTINGS-412: through Settings, a game shows its plugin’s title; before the plugin list arrives nothing is claimed about its plugin', async () => {
+        const answer = { totalBytes: 10, maps: [{ gameId: 'game-a', bytes: 1024 }] };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(JSON.stringify(answer)))),
+        );
+        const storageRows = async (over: Partial<SettingsPageProps>) => {
+            const r = settings(over);
+            open(r, 'Storage');
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+            const text = r.container.querySelector('.storage-row')?.textContent ?? '';
+            leave(r);
+            return text;
+        };
+        expect(await storageRows({ plugins: pluginsApi({ plugins: [pluginView()] }) })).toBe(
+            'Doom1.0 KB',
+        );
+        /* the list not here yet (or failed for good): no "isn't installed" about a plugin that may be */
+        const waiting = await storageRows({ plugins });
+        expect(waiting).toContain('1.0 KB');
+        expect(waiting).not.toContain('installed');
+        expect(waiting).not.toContain('game-a');
     });
 
     it('SETTINGS-157: a page has breadcrumbs, Settings then its title, and no back button', () => {
@@ -498,7 +557,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(11);
+            expect(heads(r)).toHaveLength(12);
         },
     );
 
