@@ -4,7 +4,7 @@ import type { PairingApi } from '../hooks/usePairing.js';
 import { DangerZone } from './DangerZone.js';
 import { SettingsIcon } from './SettingsIcons.js';
 import { OptionToggle } from './PanelChrome.js';
-import { stayAwakeRefused } from './SettingsSections.js';
+import { STAY_AWAKE_REFUSED } from './SettingsSections.js';
 import { BusyRow } from './BusyRow.js';
 import type { Busy } from '../settings/busy.js';
 
@@ -157,7 +157,7 @@ function AwakeRow(props: { on: boolean; held: boolean; onToggle: () => void }) {
                 onToggle={props.onToggle}
                 icon={<SettingsIcon name="awake" />}
             />
-            {props.on && !props.held && <p className="settings-row-note">{stayAwakeRefused()}</p>}
+            {props.on && !props.held && <p className="settings-row-note">{STAY_AWAKE_REFUSED}</p>}
         </li>
     );
 }

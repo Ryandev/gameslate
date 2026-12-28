@@ -118,17 +118,8 @@ export function ShareSection(props: {
     );
 }
 
-const STAY_AWAKE_REFUSED =
+/** What the row says while nothing is held (SETTINGS-363). */
+export const STAY_AWAKE_REFUSED =
     "The browser isn't letting this screen stay awake. Tap anywhere to try again.";
-const STAY_AWAKE_REFUSED_FROM_ICON =
-    "The browser isn't letting this screen stay awake. Tap anywhere to try again. If that doesn't help, update this device to iOS or iPadOS 18.4 or later, or open this page in a Safari tab.";
-
-/** What the row says while nothing is held. `navigator.standalone` is only iOS's and iPadOS's: true
- * for a page opened from its Home Screen icon, where Apple's system before 18.4 refuses the lock even
- * after a tap (https://bugs.webkit.org/show_bug.cgi?id=254545). */
-export const stayAwakeRefused = (): string =>
-    'standalone' in navigator && navigator.standalone === true
-        ? STAY_AWAKE_REFUSED_FROM_ICON
-        : STAY_AWAKE_REFUSED;
 
 export { AiSection } from './AiSection.js';
