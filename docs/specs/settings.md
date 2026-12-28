@@ -837,7 +837,8 @@ change what is read.
   dropped, SETTINGS-120). An Allow for another build never covers it.
 - **SETTINGS-613** An update that adds a Linux build as well as a
   Windows program still pauses and asks, and the question lists everything, the Windows program
-  too.
+  too. The Windows program is not drawn as new, since this Allow doesn't cover it (SETTINGS-112): its
+  row says it asks when it is started, unless an earlier Allow already covered it.
 - **SETTINGS-614** A player who answered Never for the game stays
   refused after an update that adds a Windows program.
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
@@ -1010,8 +1011,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
 | SETTINGS-610 | a Windows program (`*.exe` program build) an update adds is not counted as added; a Linux build or an image still is |
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
-| SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is read before the answer, an Allow for another build never covers it |
-| SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked |
+| SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
+| SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
 | SETTINGS-614 | Never stays refused after an update that adds the `.exe`, with no pause or question |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
 | SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |

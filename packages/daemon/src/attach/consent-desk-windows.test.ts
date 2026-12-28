@@ -150,6 +150,29 @@ describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () =>
         expect(update?.builds.filter(b => b.isNew).map(b => b.id)).toEqual(['elf']);
     });
 
+    it('SETTINGS-613: in that question the .exe is marked as asking when it is started, and a .exe an Allow already covered is not', () => {
+        const r = allowedForImage();
+        r.plugins[0] = { manifest: withLinux() };
+        r.desk.attached(IMAGE);
+        const [update] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(update?.builds.filter(b => b.asksAtStart).map(b => b.id)).toEqual(['pcbuild']);
+        const covered = rig();
+        covered.consents.record(
+            {
+                pluginId: 'a',
+                gameId: 'g',
+                builds: ['n64rom', 'pcbuild'],
+                listed: ['n64rom', 'pcbuild'],
+                answer: 'allow',
+            },
+            false,
+        );
+        covered.plugins[0] = { manifest: withLinux() };
+        covered.desk.attached(IMAGE);
+        const [again] = covered.desk.stateFor({ canChange: true }).prompts;
+        expect(again?.builds.filter(b => b.asksAtStart)).toEqual([]);
+    });
+
     it('SETTINGS-614: a player who answered Never stays refused, with no question for an update that adds the .exe', () => {
         const r = rig();
         r.consents.record(
