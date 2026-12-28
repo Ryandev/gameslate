@@ -244,6 +244,15 @@
     justify-items: stretch;
     gap: 10px;
 }
+/* a popup's buttons (SETTINGS-585): side by side at the bottom right, Cancel first, the same
+ * height; they wrap to a stack, on the right, only when the two don't fit on one line */
+.settings-btns-popup {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 10px;
+}
 
 /* the popup (SETTINGS-160 to 162); the page behind does not scroll */
 .settings-popup-backdrop {

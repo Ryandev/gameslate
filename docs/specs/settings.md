@@ -1180,7 +1180,8 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-163** A Settings button is words only (no icon; the exceptions are "Add a phone or
   tablet", the page's one lead action, and × to close or dismiss). Solid red is the next step
   (Update, Install); outlined is everything else; a red outline and a red word is Delete and
-  Remove, always and only. Buttons that belong together are the same width, stacked, on the right.
+  Remove, always and only. Buttons that belong together on a page are the same width, stacked, on
+  the right; in a popup they are side by side (SETTINGS-585).
 - **SETTINGS-164** No page of Settings has a tooltip (`title`): a phone or tablet can't hover.
   What a tooltip said is said on the page.
 - **SETTINGS-166** Lettering on Settings' shell (the breadcrumbs, the rows, the buttons, the
@@ -2162,3 +2163,12 @@ Settings' busy row goes to the game (#842, #865).
 - **SETTINGS-584** A plugin's page, its Credits and a plugin not yet installed are titled once, by the
   plugin's name (the page's one heading); "Plugins" is in the breadcrumb, not a second title above it.
   The list of plugins is still titled "Plugins".
+- **SETTINGS-585** In every Settings popup (Factory reset, Uninstall, Remove and the rest) the two
+  buttons sit side by side at the bottom right, Cancel on the left and the action on the right, the
+  same height. They stack, Cancel above the action and both on the right, only when the two don't
+  fit on one line: a long label, a very narrow screen or large text. The buttons on a page keep their
+  rule (SETTINGS-163): the same width, stacked, on the right.
+- **SETTINGS-586** `tools/ui-check-settings-popup.mjs` measures it, in the real built CSS, with real
+  positions at 360 and 390 px: side by side with the action to the right of Cancel on one row, the
+  same height, the right edge on the popup's, and stacked with a label too long for one row. It
+  needs a browser: written on a machine with none, its first run is the Thinkpad's.

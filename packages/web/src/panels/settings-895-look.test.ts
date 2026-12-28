@@ -62,3 +62,19 @@ describe('SETTINGS-582: of two long breadcrumb steps the later one gives way', (
         expect(rule(shell, '.settings-crumbs li.long:has(~ li.long)')).toMatch(/flex:\s*0 0 auto/);
     });
 });
+
+describe('SETTINGS-585: a popup’s buttons sit side by side, a page’s stay stacked', () => {
+    it('lays a popup’s buttons in a row on the right, wrapping to a stack only when they do not fit', () => {
+        const popup = rule(shell, '.settings-btns-popup');
+        expect(popup).toContain('display: flex');
+        expect(popup).toContain('flex-wrap: wrap');
+        expect(popup).toContain('justify-content: flex-end');
+        expect(popup).toContain('align-items: stretch');
+    });
+    it('keeps the page group stacked in one width, on the right', () => {
+        const page = rule(shell, '.settings-btns');
+        expect(page).toContain('display: grid');
+        expect(page).toContain('justify-items: stretch');
+        expect(page).toContain('justify-content: end');
+    });
+});

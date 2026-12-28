@@ -122,7 +122,7 @@ export function SettingsPopup(props: SettingsPopupProps) {
                 <h2 id={titleId}>{props.title}</h2>
                 <Says {...props} />
                 {props.extra}
-                <SettingsButtons>
+                <SettingsButtons inPopup>
                     <SettingsButton kind="plain" onClick={onCancel} autoFocus>
                         {props.kind === 'notice' ? 'Close' : 'Cancel'}
                     </SettingsButton>

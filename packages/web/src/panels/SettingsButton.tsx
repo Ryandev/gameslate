@@ -27,7 +27,13 @@ export function SettingsButton(props: {
     );
 }
 
-/** Buttons that belong together: the same width, stacked, on the right. */
-export function SettingsButtons(props: { children: ReactNode }) {
-    return <div className="settings-btns">{props.children}</div>;
+/** Buttons that belong together: on a page the same width, stacked, on the right; in a popup side
+ * by side at the bottom right, Cancel first, stacking only when both don't fit on a line
+ * (SETTINGS-163, SETTINGS-585). */
+export function SettingsButtons(props: { children: ReactNode; inPopup?: boolean }) {
+    return (
+        <div className={props.inPopup ? 'settings-btns settings-btns-popup' : 'settings-btns'}>
+            {props.children}
+        </div>
+    );
 }
