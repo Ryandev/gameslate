@@ -851,11 +851,17 @@ change what is read.
   refused after an update that adds a Windows program. A Never is for the builds it was given
   for: the added program, when it is started, asks at its own first start (SETTINGS-612), and
   nothing of it is read before the answer.
-- **SETTINGS-650** On a PC that is not Windows, a Windows program (a program build named `*.exe`,
-  SETTINGS-610) an update adds is not a new permission: the update of a plugin the player added
-  installs itself, as one that adds nothing. Everything else it adds (another Linux build, a
-  game in an emulator, a file or a download) is still asked, as before. Why: "so under your
-  scenario linux users would not be bothered" (the maintainer, #876). Follows #909.
+- **SETTINGS-650** On a PC that is not Windows, a Windows program (a build that writes
+  `kind: "program"`, is named `*.exe` in any case, and has no `gameCodeSha1`; SETTINGS-610) an
+  update adds is not a new permission: the update of a plugin the player added installs itself,
+  as one that adds nothing. Only that build is left out, for its id is the program itself, so an
+  Allow by id is sound. Everything else it adds is still asked, as before: another Linux build, a
+  game in an emulator, a file or a download, and an `.exe` that writes no kind (an image), or
+  carries a `gameCodeSha1` (another game's code on a shared player program), or keeps an allowed
+  id but changes what it covers (a new pin; a Linux build renamed `*.exe`), in one update or in
+  two. Why: "so under your scenario linux users would not be bothered" (the maintainer, #876);
+  and a permission key holds the pin where an Allow holds only build ids, so a filter that
+  drops more than the program lets an update read what the player never allowed. Follows #909.
 - **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
   permission" on that PC.
 - **SETTINGS-652** Nor does Settings list a "Review" item for it ("It wants to read something new").
@@ -863,7 +869,8 @@ change what is read.
   an index pin that only adds one is not a newer ask.
 - **SETTINGS-654** On Windows, where that program is what would be read, all four still ask for
   it; so does a PC that is not Windows for an update that adds a Windows program and anything
-  else, which lists what is read there (the Linux build), not the Windows program.
+  else, which lists what is read there (the Linux build, or a game in an emulator even when its file
+  is named `*.exe`), not the Windows program.
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
   no reader attaches, no state is taken from a program already attached (a launch wrapper stops
   sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
@@ -1036,7 +1043,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
 | SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
-| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, file or download still holds it |
+| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |
 | SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |
