@@ -20,7 +20,7 @@ const PreviewResponseSchema = z.object({ preview: PluginPreviewSchema });
 
 /** Said after a change this page made, so every reader of the PC's plugins here reads again now
  * (a Not now on the pop-up is a button on the Map a moment later), not at its next poll. */
-const CHANGED = 'gameslate:plugins-changed';
+export const CHANGED = 'gameslate:plugins-changed';
 
 const JOB_POLL_MS = 1000;
 const IDLE_POLL_MS = 5000;
@@ -56,7 +56,8 @@ export interface PluginsApi {
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
     /** the player's yes to the files shown (FILES-08); throws the daemon's reason */
-    acceptFiles: (pluginId: string, grants: readonly FileGrant[]) => Promise<void>;
+    /** `gameId`: the game whose "agree to the files again" this answers (SETTINGS-292, 415) */
+    acceptFiles: (pluginId: string, grants: readonly FileGrant[], gameId?: string) => Promise<void>;
     /** the player's yes or no to the folder the PC found a game running from (GAMEDIR-08);
      * throws the daemon's reason */
     answerFolder: (gameId: string, id: string, use: boolean) => Promise<void>;
@@ -117,6 +118,15 @@ function useReadOnChange(open: boolean, refresh: () => Promise<void>): void {
         return () => window.removeEventListener(CHANGED, again);
     }, [open, refresh]);
 }
+
+const nothing = (): void => undefined;
+
+/* the body of a files answer: the game's id only when it is for one game (SETTINGS-292) */
+const filesAnswer = (pluginId: string, grants: readonly FileGrant[], gameId?: string) => ({
+    pluginId,
+    grants,
+    ...(gameId === undefined ? {} : { gameId }),
+});
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
@@ -208,7 +218,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         rollback: pluginId => post('/api/plugins/rollback', { pluginId }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
-        acceptFiles: (pluginId, grants) =>
-            request('/api/plugins/files', { pluginId, grants }).then(() => undefined),
+        acceptFiles: (pluginId, grants, gameId) =>
+            request('/api/plugins/files', filesAnswer(pluginId, grants, gameId)).then(nothing),
     };
 }

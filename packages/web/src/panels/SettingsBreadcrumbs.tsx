@@ -10,7 +10,7 @@ export function SettingsBreadcrumbs(props: {
                 {steps.map((step, i) =>
                     i === steps.length - 1 ? (
                         <li key={step.href} aria-current="page">
-                            {step.label}
+                            <span className="settings-crumb-label">{step.label}</span>
                         </li>
                     ) : (
                         <li key={step.href}>
@@ -21,7 +21,7 @@ export function SettingsBreadcrumbs(props: {
                                     step.onGo();
                                 }}
                             >
-                                {step.label}
+                                <span className="settings-crumb-label">{step.label}</span>
                             </a>
                         </li>
                     ),

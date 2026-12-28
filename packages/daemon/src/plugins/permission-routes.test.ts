@@ -155,6 +155,7 @@ describe('the Permissions routes', () => {
                         plugin: { id: 'demo', name: 'Demo plugin' },
                         status: 'asks-first',
                         problem: null,
+                        filesAgain: false,
                         switches: {
                             read: { on: true, usable: true },
                             live: { on: true, usable: true },
@@ -298,6 +299,39 @@ describe('the Permissions routes', () => {
         /* a game this plugin doesn't offer clears nothing and says so */
         expect(control.acceptFiles('demo', [], 'elsewhere')).toMatch(/doesn't offer/);
         expect(control.filesProblem(manifest, 'g2')).toMatch(/files/);
+    });
+
+    it('SETTINGS-415: the paired listing says, for each game, that it must agree to the files again: left by its Remove, cleared by its own files answer, and no sibling’s', async () => {
+        const { control } = rig('desk', true);
+        await served(control, async call => {
+            const filesAgain = async () =>
+                (await listing(await call('GET', ''))).games.map(g => [g.gameId, g.filesAgain]);
+            expect(await filesAgain()).toEqual([
+                ['g', false],
+                ['g2', false],
+            ]);
+            /* what a Remove leaves on a game that has maps (SETTINGS-276) */
+            fs.writeFileSync(
+                path.join(configDir(), 'permissions.json'),
+                JSON.stringify({
+                    version: 1,
+                    games: {
+                        g: { read: true, live: true, filesAgain: true },
+                        g2: { read: true, live: true, filesAgain: true },
+                    },
+                    held: {},
+                }),
+            );
+            expect(await filesAgain()).toEqual([
+                ['g', true],
+                ['g2', true],
+            ]);
+            expect(control.acceptFiles('demo', [], 'g')).toBeNull();
+            expect(await filesAgain()).toEqual([
+                ['g', false],
+                ['g2', true],
+            ]);
+        });
     });
 
     it('SETTINGS-292: the question names the game it is asked for', () => {

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { hashOfPermissionGame } from './permissions-state.js';
 import {
     hashOfPlace,
     hashOfUrl,
+    isCanonicalHash,
     isSettingsHash,
+    permissionGameFromHash,
     placeFromHash,
     SETTINGS_PAGES,
     settingsChangeOf,
@@ -61,5 +64,31 @@ describe('what a hashchange did to Settings', () => {
         expect(change('#pair=abc', '')).toBe('other');
         expect(hashOfUrl(at(''))).toBe('');
         expect(hashOfUrl(at('#a=b'))).toBe('#a=b');
+    });
+});
+
+describe('SETTINGS-392: a game has its own address under Permissions', () => {
+    it('reads #settings/permissions/<id>, and writes the same back', () => {
+        expect(permissionGameFromHash('#settings/permissions/oot')).toBe('oot');
+        expect(hashOfPermissionGame('oot')).toBe('#settings/permissions/oot');
+        expect(hashOfPermissionGame(null)).toBe('#settings/permissions');
+        expect(placeFromHash('#settings/permissions/oot')).toBe('permissions');
+        expect(placeFromHash('#settings/permissions')).toBe('permissions');
+        expect(isCanonicalHash('#settings/permissions/oot', 'permissions')).toBe(true);
+    });
+
+    it('reads no id that is a path, markup or deeper', () => {
+        for (const hash of [
+            '#settings/permissions/',
+            '#settings/permissions/..',
+            '#settings/permissions/a/b',
+            '#settings/permissions/<img src=x>',
+            '#settings/permissions/%2e%2e',
+            '#settings/plugins/oot',
+        ]) {
+            expect(permissionGameFromHash(hash), hash).toBeNull();
+        }
+        expect(placeFromHash('#settings/permissions/<x>')).toBeNull();
+        expect(isCanonicalHash('#settings/permissions/<x>', null)).toBe(false);
     });
 });

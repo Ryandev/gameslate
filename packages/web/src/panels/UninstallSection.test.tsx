@@ -162,9 +162,10 @@ describe('UninstallSection', () => {
             "An environment setting keeps data in D:\\maps: it isn't removed.",
         ])
             expect(t).toContain(said);
-        expect(s.container.querySelector('.chk.on')).not.toBeNull();
+        expect(s.container.querySelector('.switch.on')).not.toBeNull();
         /* no size anywhere: Storage shows sizes */
         expect(t).not.toMatch(/\d\s?(MB|KB|GB|bytes)/);
+        /* nothing covers the page until Uninstall is tapped */
         expect(document.body.querySelector('.uninstall-cover')).toBeNull();
         /* no certificates yet: neither line */
         s.unmount();

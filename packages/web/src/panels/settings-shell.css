@@ -69,7 +69,7 @@
 /* breadcrumbs: the steps from Settings to the page; the last is where you are */
 .settings-crumbs ol {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     margin: 0;
     padding: 0;
@@ -78,22 +78,41 @@
 }
 .settings-crumbs li {
     display: flex;
+    flex: 0 1 auto;
     align-items: center;
+    min-width: 0;
     min-height: 44px;
 }
+/* "Settings" and the chevrons keep their room; every later step may give way (SETTINGS-485) */
+.settings-crumbs li:first-child {
+    flex: 0 0 auto;
+}
 .settings-crumbs li + li::before {
-    content: '/';
+    flex: none;
+    /* the second form is read as nothing by a screen reader (SETTINGS-495); a browser that
+     * doesn't know it keeps the first */
+    content: '›';
+    content: '›' / '';
     margin: 0 8px;
     color: var(--muted);
+}
+.settings-crumb-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .settings-crumbs a {
     display: inline-flex;
     align-items: center;
+    min-width: 0;
     min-height: 44px;
     color: var(--ink);
     text-decoration: underline;
 }
 .settings-crumbs [aria-current='page'] {
+    flex: 0 1 auto;
+    min-width: 0;
     color: var(--ink-strong);
     font-weight: 600;
 }
