@@ -226,6 +226,45 @@ describe('which asset code built the maps', () => {
         });
     });
 
+    describe('SETTINGS-537: a retry of the same code records it', () => {
+        const retry = {
+            outcome: 'done',
+            replacedAll: false,
+            built: 1,
+            keptFromThisCode: true,
+        } as const;
+        const failedRunThenStarted = (by: AssetCode) => {
+            recordRun(dir, { outcome: 'failed', replacedAll: false, built: 2 }, by, at(GOOD));
+            recordStarted(dir, by, at(LATER), process.pid);
+        };
+
+        it('after a failed run of this code, and keeps the time and code of a run that kept nothing', () => {
+            failedRunThenStarted(NEW);
+            recordRun(dir, { ...retry, keptFromThisCode: false }, NEW, at(LATER));
+            expect(readMapsBuilt(dir, NEW)).toMatchObject({ code: { state: 'older' } });
+            failedRunThenStarted(NEW);
+            recordRun(dir, { ...retry, outcome: 'done' }, NEW, at(LATER));
+            expect(readMapsBuilt(dir, NEW)).toMatchObject({ state: 'built', code: CURRENT });
+        });
+
+        it('not after a failed run of another code', () => {
+            failedRunThenStarted(OLD);
+            recordStarted(dir, NEW, at(LATER), process.pid);
+            recordRun(dir, retry, NEW, at(LATER));
+            expect(readMapsBuilt(dir, NEW)).toMatchObject({ code: { state: 'older' } });
+        });
+
+        it('not over maps an earlier record says another code built', () => {
+            recordRun(dir, { ...WHOLE, built: 3 }, OLD, at(GOOD));
+            recordRun(dir, { outcome: 'failed', replacedAll: false, built: 1 }, NEW, at(GOOD));
+            recordStarted(dir, NEW, at(LATER), process.pid);
+            recordRun(dir, retry, NEW, at(LATER));
+            expect(readMapsBuilt(dir, NEW)).toMatchObject({
+                code: { state: 'older', builtWith: { version: OLD.version } },
+            });
+        });
+    });
+
     /* review fix: a record that can't be read threw in every later run, so the rebuild the
      * notice asks for failed and the notice stayed */
     it.each(['not json', '{"schemaVersion": 1, "builtAt": 3}'])(

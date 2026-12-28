@@ -62,6 +62,9 @@ const BuildRecordSchema = z.object({
             /** the process that began it: one still alive is a run in progress, not a cut-short one
              * (MAP-106); absent in a record from before this was kept */
             pid: z.number().int().positive().optional(),
+            /** the asset code of the run this one superseded, which `lastRun` held until now: a retry
+             * of that code's own run can tell (SETTINGS-537) */
+            previousSha256: Sha256Schema.optional(),
         })
         .optional(),
     /** how the last run ended, with the asset code it ran: the PC does not start that one again
@@ -123,7 +126,13 @@ function readEarlierRecord(outDir: string): BuildRecord | null {
  * earlier record's (SETTINGS-46). */
 export function recordRun(
     outDir: string,
-    run: { outcome: 'done' | 'failed' | 'cancelled'; built: number; replacedAll: boolean },
+    run: {
+        outcome: 'done' | 'failed' | 'cancelled';
+        built: number;
+        replacedAll: boolean;
+        /** something was kept, and every kept part's stamp is of this run's key (this code) */
+        keptFromThisCode?: boolean;
+    },
     code: AssetCode,
     now: Date,
 ): void {
@@ -131,7 +140,15 @@ export function recordRun(
     const earlierAt = earlier?.builtAt ?? null;
     const done = run.outcome === 'done';
     const whole = done && (run.built > 0 || earlierAt === null);
-    const builtWith = done && run.replacedAll ? builderOf(code) : earlier?.builtWith;
+    /* A retry of this same code's unfinished run (SETTINGS-537): no code is recorded to be mixed
+     * with, and the run before it was this code's, so the parts it kept are its own. */
+    const finishesOwnRun =
+        run.keptFromThisCode === true &&
+        earlier !== null &&
+        !earlier.builtWith &&
+        earlier.started?.previousSha256 === code.sha256;
+    const builtWith =
+        done && (run.replacedAll || finishesOwnRun) ? builderOf(code) : earlier?.builtWith;
     const record: BuildRecord = {
         schemaVersion: 1,
         builtAt: whole ? now.toISOString() : earlierAt,
@@ -168,7 +185,12 @@ export function recordStarted(
         schemaVersion: 1,
         builtAt: earlier?.builtAt ?? null,
         ...(earlier?.builtWith ? { builtWith: earlier.builtWith } : {}),
-        started: { sha256: code.sha256, at: now.toISOString(), pid },
+        started: {
+            sha256: code.sha256,
+            at: now.toISOString(),
+            pid,
+            ...(earlier?.lastRun ? { previousSha256: earlier.lastRun.sha256 } : {}),
+        },
     });
 }
 

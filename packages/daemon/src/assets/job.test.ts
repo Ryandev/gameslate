@@ -1027,6 +1027,65 @@ globalThis.__gsAssets = {
         });
     });
 
+    describe('SETTINGS-537: a retry that finishes the unfinished parts records the asset code', () => {
+        const OTHER: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'd'.repeat(64) };
+        const builtWith = (out: string): unknown =>
+            JSON.parse(fs.readFileSync(path.join(out, '.last-build.json'), 'utf8')).builtWith;
+
+        /* a partial source never replaces the index, so only its kept parts can say the maps are its own */
+        it('after a partial run cut short, the run that finishes it, keeping its parts', async () => {
+            const first = await run({
+                code: WHOLE_GUEST,
+                assetCode: OTHER,
+                partial: true,
+                cancelAfter: 1,
+            });
+            expect(first.result).toMatchObject({ cancelled: true });
+            expect(builtWith(first.out)).toBeUndefined();
+            const retry = await run({
+                dir: first.dir,
+                code: WHOLE_GUEST,
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(retry.result).toMatchObject({ failed: 0, cancelled: false });
+            expect(retry.result.upToDate).toBeGreaterThan(0);
+            expect(builtWith(retry.out)).toMatchObject({ sha256: OTHER.sha256 });
+        });
+
+        it('not when the maps under it were built by other code', async () => {
+            const dir = tmp();
+            await run({ dir, code: WHOLE_GUEST, assetCode: ASSET_CODE });
+            await run({
+                dir,
+                code: WHOLE_GUEST,
+                assetCode: OTHER,
+                partial: true,
+                input: [7],
+                cancelAfter: 1,
+            });
+            const retry = await run({
+                dir,
+                code: WHOLE_GUEST,
+                assetCode: OTHER,
+                partial: true,
+                input: [7],
+            });
+            expect(retry.result).toMatchObject({ failed: 0, cancelled: false });
+            expect(retry.result.upToDate).toBeGreaterThan(0);
+            expect(builtWith(retry.out)).toMatchObject({ sha256: ASSET_CODE.sha256 });
+        });
+
+        it('not when a run kept nothing: a partial run over maps nobody can vouch for', async () => {
+            const dir = tmp();
+            fs.mkdirSync(path.join(dir, 'out'));
+            fs.writeFileSync(path.join(dir, 'out', 'assets-manifest.json'), '{}');
+            const only = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial: true });
+            expect(only.result.upToDate).toBe(0);
+            expect(builtWith(only.out)).toBeUndefined();
+        });
+    });
+
     it('stops between assets when cancelled, still writing the indexes', async () => {
         const { result, out } = await run({ cancelAfter: 1 });
         expect(result).toEqual({

@@ -280,6 +280,12 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-537** A build that ends done with nothing failed, and kept parts an earlier run of
+  the same asset code stored (their stamps are of this run's key, which holds the code), records
+  that code too when no code was recorded before it: a retry after a part failed or the run was
+  cut short, which never replaces the whole index, no longer leaves the maps called older for good.
+  A run that kept nothing, or whose maps an earlier record names another code for, records
+  nothing new (SETTINGS-46 stands). _(#756)_
 - **SETTINGS-151** A game in the manifest may carry `mapsSince`, the first plugin version whose
   maps and pictures for that game come out as the installed ones do. When the hash of the asset
   code differs, maps are told apart by it: built by the same plugin, at a version from

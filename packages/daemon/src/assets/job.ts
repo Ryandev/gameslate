@@ -361,7 +361,13 @@ function recordJobRun(run: Run, hadMaps: boolean): void {
     const replacedAll = replacesIndex(run) || !hadMaps;
     recordRun(
         outDir,
-        { outcome: runOutcome(result), built: result.built, replacedAll },
+        {
+            outcome: runOutcome(result),
+            built: result.built,
+            replacedAll,
+            /* a kept part passed `isUpToDate`: its stamp's key is this run's, which holds the code */
+            keptFromThisCode: result.upToDate > 0 && result.failed === 0,
+        },
         assetCode,
         new Date(),
     );
