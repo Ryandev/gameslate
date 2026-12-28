@@ -73,6 +73,14 @@ export const PLUGIN_FILES_CSP = [
     "style-src 'unsafe-inline'",
 ].join('; ');
 
+/** Both of those routes' security headers. `same-origin` keeps a page from another site, open in
+ * the PC's own browser, from drawing these files and telling from the load which games have maps
+ * built (PAIRING-89). The app and the guides are of this origin and still draw. */
+const PLUGIN_FILES_HEADERS = {
+    'Content-Security-Policy': PLUGIN_FILES_CSP,
+    'Cross-Origin-Resource-Policy': 'same-origin',
+};
+
 /** A registry file (`games/<gameId>/…`) from the plugin that carries that game, or null. Rooted
  * at that plugin's `registry/`, so a path can't reach another plugin's files. */
 export function registryFile(registry: ReadonlyMap<string, string>, rel: string): string | null {
@@ -126,7 +134,7 @@ export function fileRoutes(
             handle: (req, res, rel) =>
                 serveFile(req, res, registryFile(registry, rel), {
                     'Cache-Control': 'no-cache',
-                    'Content-Security-Policy': PLUGIN_FILES_CSP,
+                    ...PLUGIN_FILES_HEADERS,
                 }),
         },
     ];
@@ -155,9 +163,7 @@ function serveLocalAsset(
     root: string,
     rel: string,
 ): void {
-    serveRevalidated(req, res, safeStaticFile(root, rel), {
-        'Content-Security-Policy': PLUGIN_FILES_CSP,
-    });
+    serveRevalidated(req, res, safeStaticFile(root, rel), PLUGIN_FILES_HEADERS);
 }
 
 /** A file whose content can change under the same URL: devices always ask again (a cheap 304 via

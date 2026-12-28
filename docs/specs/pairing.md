@@ -1147,6 +1147,11 @@ PAIRING-21):
   script and reaches nothing: `sandbox; default-src 'none'; img-src 'self' data:; style-src
   'unsafe-inline'`. Maps and pictures still draw in the app. (Decided here, 2026-12-19, from the
   security audit's Low 3: since pairing, a script on the PC's own origin could add a device.)
+- **PAIRING-89** The same files are sent with `Cross-Origin-Resource-Policy: same-origin`, on the
+  file and on a 304 for it, so a page from another site open in the PC's own browser can't draw
+  them and tell from whether a picture loads which games have maps built. The app and the
+  guides' pictures are of the PC's own origin and still draw. (Decided here, 2026-12-28, from the
+  lead's review of #940, low 5.)
 
   The landing page's "why it matters" (PAIRING-04) says so: "or install plugins on your PC".
 - **PAIRING-17** On an unpaired device, Settings shows plugin installs, updates,
