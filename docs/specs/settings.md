@@ -2436,3 +2436,39 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
+
+## Settings: delete a game's built maps (#894, from #546)
+
+A player can see what each game's maps take (Settings → Storage, SETTINGS-410 to 414) and can now
+delete them, from the game's page and, for maps a removed plugin left, from Storage. _(For the lead
+session's review, line by line: a route that removes files. Security design: the fields that go out
+are one number, `freedBytes`, made by the core; the receiver is the page that asked.)_
+
+- **SETTINGS-690** `POST /api/maps/delete` takes `{ "gameId": "<id>" }` and answers `{ "freedBytes": n }`.
+  Its level is `paired` (a paired device or the PC, as for starting a build: PAIRING-70, listed in
+  `tests/route-levels`), and a request from another site's page is refused (`fromOwnPage`) before any
+  folder is read. Its refusals are fixed words with no path in them.
+- **SETTINGS-691** It takes a game's id and never a path. The id must be a plain game id
+  (`STORAGE_GAME_ID`) and is matched, as a whole name, against the folders under the maps folder;
+  the text it was sent is never joined into a path. An id like `../x` or `a/b` is refused (400), and
+  an id with no folder of maps is answered 404 "no maps are built for that game": nothing is removed.
+  A loaded game's folder and the folder a removed plugin left are both known this way.
+- **SETTINGS-692** It removes only what is under that game's own maps folder, and follows no link out
+  of it: each entry is read without following links, a link inside the folder is removed as a link
+  and what it points at is left whole, and a maps folder that is itself a link (or a file) is
+  refused (409) and left as it is.
+- **SETTINGS-693** It refuses (409, "the maps for that game are being built") while that game's
+  build is running here, or while another program's build of it is (`extract-assets` in a terminal:
+  MAP-106), and removes nothing. Another game's build doesn't stop it.
+- **SETTINGS-694** `freedBytes` is measured as Storage measures (`folderBytes`, each hard-linked file
+  once, links never followed): the game's folder before, minus after. Storage's kept answer
+  (SETTINGS-413) is forgotten by the delete, so the next `GET /api/storage` has its total lower by
+  exactly `freedBytes`, and the game is gone from "Built maps by game" (or left with only the small
+  record of SETTINGS-695).
+- **SETTINGS-695** After a delete the game doesn't go straight back to building as it is played: the
+  PC keeps the player's no, the way a cancelled build is kept (MAP-81): a cancelled run of the
+  installed asset code in the game's `.last-build.json`, so the build on launch (MAP-80) leaves it,
+  until the plugin's asset code changes. The maps are then "not built", and Build still builds them.
+  A game whose plugin isn't installed keeps nothing: the folder goes whole. _(The per-game hold of
+  the open #954 isn't on `main`; this is the off-switch that exists today. Move it to that hold when
+  it lands.)_
