@@ -40,6 +40,8 @@ export interface PermissionHost {
     foldersOf(gameId: string): readonly string[];
     /** a folder's real path: one folder under two names is one switch, as a build sees it */
     resolveFolder: FolderResolver;
+    /** how a saved real folder is named to a device: this start's alias, never the path (GAMEDIR-07) */
+    nameOnScreen(dir: string): string;
     /** the plugins that are loaded, with their games */
     loadedGames(): readonly LoadedGames[];
     /** whether the PC has answered where its game folders are (a hold on maps waits for it) */
@@ -221,14 +223,26 @@ export class PermissionWriter {
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
         const real = this.host.resolveFolder(folder);
-        const names = [...now.folders].filter(
-            b => b === folder || this.host.resolveFolder(b) === real,
-        );
+        /* a saved name is read as saved; a folder no plugin offers now is named to the page by this
+         * start's alias, which must find its block too */
+        const names = [...now.folders].filter(b => {
+            const saved = this.host.resolveFolder(b, 'saved');
+            return b === folder || saved === real || this.host.nameOnScreen(saved) === folder;
+        });
         for (const name of names.length > 0 ? names : [folder]) {
             const problem = this.host.blocks.setFolder(name, false, true);
             if (problem !== null) return problem;
         }
         return null;
+    }
+
+    /* A block is saved under the folder's real path: the name the cog offers an agreed folder by
+     * (`@…`) is new at each start, so a block saved under it would match nothing after a restart
+     * (GAMEDIR-44). The path stays in the file and never reaches a screen or an answer. */
+    private blockFolder(folder: string, offered: boolean): string | null {
+        const name = folder.startsWith('@') ? this.host.resolveFolder(folder) : folder;
+        if (name.startsWith('@')) return NOT_THIS_GAMES_FOLDER;
+        return this.host.blocks.setFolder(name, true, offered);
     }
 
     private isOff(now: Extract<BlocksNow, { kind: 'ok' }>, folder: string): boolean {
@@ -244,7 +258,7 @@ export class PermissionWriter {
         if (!isHeld(perms.content, pluginId, 'assets')) return null;
         for (const folder of this.foldersOfPlugin(pluginId)) {
             if (folder === chosen) continue;
-            const problem = this.host.blocks.setFolder(folder, true, true);
+            const problem = this.blockFolder(folder, true);
             if (problem !== null) return problem;
         }
         return this.dropHold(pluginId, 'assets');
@@ -267,10 +281,7 @@ export class PermissionWriter {
         const holders = blocked ? [] : this.holdersOf(folder);
         return this.commit(
             `${game ?? this.gamesOffering(folder)}: folder ${blocked ? 'off' : 'on'}`,
-            () =>
-                blocked
-                    ? this.host.blocks.setFolder(folder, true, offered)
-                    : this.allowFolder(folder),
+            () => (blocked ? this.blockFolder(folder, offered) : this.allowFolder(folder)),
             now =>
                 this.isOff(now, folder) === blocked && holders.every(id => !now.heldAssets.has(id)),
         );
@@ -324,9 +335,7 @@ export class PermissionWriter {
             `${gameIds.join(', ')}: maps ${on ? 'on' : 'off'}`,
             () => {
                 for (const folder of folders) {
-                    const problem = on
-                        ? this.clearNames(folder)
-                        : this.host.blocks.setFolder(folder, true, true);
+                    const problem = on ? this.clearNames(folder) : this.blockFolder(folder, true);
                     if (problem !== null) return problem;
                 }
                 /* "off" also stands as a hold, so a folder offered later is blocked too and nothing

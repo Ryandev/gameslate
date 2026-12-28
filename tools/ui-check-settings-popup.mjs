@@ -14,7 +14,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,11 +29,15 @@ import { createRoot } from 'react-dom/client';
 import { SettingsPopup } from './packages/web/src/panels/SettingsPopup.tsx';
 
 const noop = () => undefined;
+let root = null;
 window.mountPopup = confirm => {
+    /* the one before is unmounted first: a second popup is a bug the popup itself guards against */
+    if (root) flushSync(() => root.unmount());
     document.body.replaceChildren();
     const host = document.createElement('div');
     document.body.append(host);
-    flushSync(() => createRoot(host).render(
+    root = createRoot(host);
+    flushSync(() => root.render(
         <SettingsPopup title="Delete the maps?" goes="The maps built for this game."
             stays="Your saves, your notes and the game." confirm={confirm} kind="danger"
             onConfirm={noop} onCancel={noop} />,
@@ -69,7 +73,10 @@ async function script() {
 function measure() {
     const box = el => el.getBoundingClientRect();
     const pop = document.querySelector('.settings-popup');
-    const pad = parseFloat(window.getComputedStyle(pop).paddingRight);
+    if (!pop) return { missing: '.settings-popup (the real SettingsPopup, drawn by the check)' };
+    const style = window.getComputedStyle(pop);
+    /* the inner edge is inside the border and the padding */
+    const pad = parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth);
     const [cancel, action] = [...pop.querySelectorAll('.settings-btn')].map(b => ({
         what: b.textContent,
         left: box(b).left,
@@ -91,6 +98,7 @@ function measure() {
 export function judge(label, m, stacked) {
     const failures = [];
     const fail = (ok, msg) => ok || failures.push(`${label}: ${msg}`);
+    if (m.missing) return [`${label}: SETTINGS-585 the check found no ${m.missing}`];
     if (!m.cancel || !m.action) return [`${label}: SETTINGS-585 the popup has no two buttons`];
     fail(
         m.cancel.what === 'Cancel',
@@ -133,29 +141,38 @@ async function main() {
     const live = await script();
     const failures = [];
     let measured = 0;
-    const browser = await chromium.launch();
-    try {
-        for (const width of WIDTHS) {
-            const page = await browser.newPage({ viewport: { width, height: 740 } });
-            await page.setContent(
-                `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style></head><body></body></html>`,
-            );
-            await page.addScriptTag({ content: live });
-            for (const [what, confirm, stacked] of [
-                ['short label', 'Delete maps', false],
-                ['long label', LONG, true],
-            ]) {
-                await page.evaluate(c => window.mountPopup(c), confirm);
-                await page.waitForTimeout(50);
-                failures.push(
-                    ...judge(`${width} px, ${what}`, await page.evaluate(measure), stacked),
+    for (const [engine, type] of [
+        ['chromium', chromium],
+        ['webkit', webkit],
+    ]) {
+        const browser = await type.launch();
+        try {
+            for (const width of WIDTHS) {
+                const page = await browser.newPage({ viewport: { width, height: 740 } });
+                await page.setContent(
+                    `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}</style></head><body></body></html>`,
                 );
-                measured++;
+                await page.addScriptTag({ content: live });
+                for (const [what, confirm, stacked] of [
+                    ['short label', 'Delete maps', false],
+                    ['long label', LONG, true],
+                ]) {
+                    await page.evaluate(c => window.mountPopup(c), confirm);
+                    await page.waitForTimeout(50);
+                    failures.push(
+                        ...judge(
+                            `${engine}, ${width} px, ${what}`,
+                            await page.evaluate(measure),
+                            stacked,
+                        ),
+                    );
+                    measured++;
+                }
+                await page.close();
             }
-            await page.close();
+        } finally {
+            await browser.close();
         }
-    } finally {
-        await browser.close();
     }
     if (measured === 0) failures.push('nothing was measured');
     if (failures.length > 0) {

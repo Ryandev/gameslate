@@ -142,9 +142,23 @@ yarn release-plugins --remote …  # the demo on the pins and the pin commit's c
 ```
 
 `GAMESLATE_CHECK_REMOTE=1` does the same for `yarn ui:demo`. A demo over some games
-(`GAMESLATE_DEMO_GAMES`), over local plugin builds (`GAMESLATE_LOCAL_PLUGINS`) or approving
-screenshots (`GAMESLATE_APPROVE_BASELINES`) runs here, and says so; so does one whose PC can't be
-reached.
+(`GAMESLATE_DEMO_GAMES`) or approving screenshots (`GAMESLATE_APPROVE_BASELINES`) runs here, and
+says so; so does one whose PC can't be reached.
+
+**Before a plugin's release** (REMOTE-32 to 35), build the plugin in its own repo, then, from a core
+checkout:
+
+```sh
+GAMESLATE_LOCAL_PLUGINS=/home/user/gameslate-ps3/dist/ps3 yarn ui:demo --remote
+```
+
+The files of each `dist/<id>` named go with the tree (nothing else of the plugin's repo) into the
+run's own folder on the PC, and the build there installs them over the pins. The core needs no
+`yarn build` here first, and nothing queues on the laptop, unless the Doom extractor's plugin is
+named: its check (DEMO-57) runs here on `dist/plugins/`, so build the core with the same variable
+first (it refuses otherwise, and so does a demo that falls back to here with the PC off). Up to three run at once, from one checkout too: each one's screenshots come back into
+`.harness/local-<id>/`. It never writes the demo stamp, so the pin still needs its own demo, and
+`yarn verify` with the variable set runs its demo here: a deploy ships this checkout's `dist/`.
 
 1. The laptop sends the tree the demo here would build from: HEAD's files with every tracked
    change and new file git doesn't ignore (as the policy scans see the tree), scanned for
@@ -231,7 +245,7 @@ deleting that folder undoes it all.
 | `results/<run>-shots/` | a demo's screenshots, for the laptop to fetch, kept a week |
 | `browsers/`, `playwright-core/` | the demo's Chromium (read-only to a run), and the Playwright that installed it |
 | `presets/<sha256>.zip` | plugin releases fetched for demos' builds, by sha256 |
-| `run-presets/<run>/` | a demo's releases as the build looks for them, read-only to its sandbox; removed with the run |
+| `run-presets/<run>/` | a demo's releases as the build looks for them, and in `local/` the unreleased builds sent with it; read-only to its sandbox; removed with the run |
 | `browsers/.playwright-version` | the Playwright that installed the browsers; a demo of another fails, naming `yarn runner:setup` |
 | `sockets/<run>.sock` | a demo's forwarded socket to the laptop's WebKit, while it runs |
 

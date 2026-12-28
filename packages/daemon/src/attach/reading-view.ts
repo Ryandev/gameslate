@@ -1,5 +1,5 @@
 import type { PluginsResponse } from '@gameslate/sdk';
-import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { nameOnScreen, resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import type { BlocksNow } from './reading-blocks.js';
@@ -60,21 +60,28 @@ export function blocksSummary(
 ): PluginsResponse['blocks'] {
     if (now.kind === 'problem') return { problem: now.reason, games: [], folders: [] };
     const games = new Set(loaded.plugins.flatMap(p => p.manifest.games.map(g => g.id)));
-    const folders = new Set(
+    /* real folders, so a block saved as a path matches the alias its folder is offered by */
+    const offered = new Set(
         loaded.plugins.flatMap(p =>
             p.manifest.games.flatMap(g =>
                 loaded.assets.has(g.id)
                     ? gameFolderChoices(g, pc, {
                           pluginId: p.manifest.id,
                           paired: false,
-                      }).sources.map(s => s.folder)
+                      }).sources.map(s => resolvedFolder(s.folder, pc))
                     : [],
             ),
         ),
     );
+    /* what a device is told of a saved folder: a `~/…` name as it is, any other by this start's
+     * alias, never the real path (GAMEDIR-07, 44) */
+    const named = (saved: string) =>
+        saved.startsWith('~') ? saved : nameOnScreen(resolvedFolder(saved, pc, 'saved'), pc);
     return {
         problem: null,
         games: [...now.games].filter(g => !games.has(g)),
-        folders: [...now.folders].filter(f => !folders.has(f)),
+        folders: [...now.folders]
+            .filter(f => !offered.has(resolvedFolder(f, pc, 'saved')))
+            .map(named),
     };
 }

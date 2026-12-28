@@ -60,6 +60,8 @@ export interface RunningFolderSource {
     aliasOf(dir: string): string;
     /** the real folder an alias names, from any game's agreements, or null */
     resolve(alias: string): string | null;
+    /** as `resolve`, and the unsalted name an older build saved in a block (GAMEDIR-44) */
+    resolveSaved(name: string): string | null;
     /** forgets every folder agreed or declined for a game; throws while the record can't be used (SETTINGS-272) */
     forgetGame(gameId: string): void;
     /** why nothing is offered from the record, or null (GAMEDIR-11) */
@@ -257,11 +259,34 @@ export function unreadableText(e: unknown, home: string): string {
         : message(e);
 }
 
+/** Where a folder name came from: a device's request or answer (this start's alias only,
+ * GAMEDIR-30), or `reading-blocks.json` (which may hold an older build's unsalted name, GAMEDIR-44). */
+export type FolderNameSource = 'device' | 'saved';
+
+/** `resolvedFolder` as the one function the blocks take: a name they hold is read as saved. */
+export const folderResolver =
+    (pc: PcGameFolders) =>
+    (folder: string, source?: FolderNameSource): string =>
+        resolvedFolder(folder, pc, source);
+
+/** How a real folder is named to a device: this start's alias when agreed folders are kept, else
+ * its screen form. Never the path (GAMEDIR-07). */
+export const nameOnScreen = (dir: string, pc: PcGameFolders): string =>
+    pc.running ? pc.running.aliasOf(dir) : shown(dir, pc.homePath);
+
 /** A `~/…` folder's real path (links followed); the name as written when it can't be resolved
  * (it doesn't exist, or can't be read): then only the same name is the same folder. */
-export function resolvedFolder(folder: string, pc: PcGameFolders): string {
+export function resolvedFolder(
+    folder: string,
+    pc: PcGameFolders,
+    source: FolderNameSource = 'device',
+): string {
     try {
-        if (folder.startsWith('@')) return pc.running?.resolve(folder) ?? folder;
+        if (folder.startsWith('@')) {
+            const known =
+                source === 'saved' ? pc.running?.resolveSaved(folder) : pc.running?.resolve(folder);
+            return known ?? folder;
+        }
         return pc.host.realFolder(
             folder.startsWith('~') ? expandHome(folder, pc.homePath) : folder,
         );

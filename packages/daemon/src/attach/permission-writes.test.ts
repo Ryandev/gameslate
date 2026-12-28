@@ -124,6 +124,7 @@ function rig(
             { pluginId: 'other', gameIds: ['k'] },
         ],
         resolveFolder: f => opts.links?.[f] ?? f,
+        nameOnScreen: d => d,
         foldersKnown: () => opts.foldersKnown ?? true,
         forgetFolders: id => {
             if (opts.forgetFoldersThrows) throw new Error('the folders record broke');
@@ -957,6 +958,7 @@ function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
         offered: () => ({ pluginId: 'demo', hasMaps: false }),
         foldersOf: () => [],
         resolveFolder: f => f,
+        nameOnScreen: d => d,
         loadedGames: () => [],
         foldersKnown: () => true,
         forgetFolders: undefined,

@@ -2156,7 +2156,9 @@ Settings' busy row goes to the game (#842, #865).
 - **SETTINGS-583** On the Permissions list and a game's page, "Asks first" is in the page's ordinary
   colour: it is what most games say, and amber means only "waiting on you". It is amber only for a
   game with a question waiting for the player (the one Remove leaves, to agree to its plugin's files
-  again, SETTINGS-415); the mark and the word are the same either way.
+  again, SETTINGS-415); the mark and the word are the same either way. Plainly: amber here means
+  "the next build will ask" (`filesAgain`, set by Remove), the only field the PC sends for it; it does
+  not mean a request is open on screen.
 - **SETTINGS-584** A plugin's page, its Credits and a plugin not yet installed are titled once, by the
   plugin's name (the page's one heading); "Plugins" is in the breadcrumb, not a second title above it.
   The list of plugins is still titled "Plugins".

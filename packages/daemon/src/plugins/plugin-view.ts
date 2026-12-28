@@ -9,7 +9,7 @@ import type {
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
-import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
+import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
 import { agreedLines, gameFolderChoices } from '../game-folders/agreed-folders.js';
 import { gameBuildOf } from './game-build.js';
 import type { PluginControl } from './control.js';
@@ -87,8 +87,7 @@ export function pluginViewOf(
     const { loaded, blocks } = ctx;
     const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
     const folderBlocked = (f: string) =>
-        blocks.kind === 'problem' ||
-        folderIsBlocked(blocks.folders, f, name => resolvedFolder(name, pc));
+        blocks.kind === 'problem' || folderIsBlocked(blocks.folders, f, folderResolver(pc));
     const ids = new Set(manifest.games.map(g => g.id));
     /* the old plugin-wide switches, as the per-game ones make them: live is on while every game is
      * followed live, maps while some folder is on (or none is offered) (SETTINGS-267, 268) */

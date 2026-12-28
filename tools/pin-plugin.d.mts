@@ -19,4 +19,8 @@ export function manifestCopy(
     manifestText: string,
     release: { id: string; version: string },
 ): string;
+export function requireLicence(
+    entryNames: readonly string[],
+    release: { id: string; version: string },
+): void;
 export function parsePins(argv: readonly string[]): { id: string; version: string }[];

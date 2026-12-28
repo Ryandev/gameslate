@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { managesDevices, RESET_NO_ANSWER, type PairingApi } from '../hooks/usePairing.js';
 import { DangerRow } from './DangerRow.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -20,7 +20,11 @@ function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
     const [reason, setReason] = useState<string | null>(null);
     /* a reset under way: its button waits for the answer, so two presses are never two resets */
     const [resetting, setResetting] = useState(false);
+    /* which opening of the popup an answer belongs to: one that comes after Cancel is not shown,
+     * now or when the popup opens again (SETTINGS-587) */
+    const opening = useRef(0);
     const close = () => {
+        opening.current += 1;
         setAsking(false);
         setReason(null);
     };
@@ -37,11 +41,13 @@ function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
                     kind="danger"
                     onCancel={close}
                     onConfirm={() => {
+                        const mine = opening.current;
                         setResetting(true);
                         setReason(null);
                         /* nothing to await: the answer is shown here, as the reason or the close */
                         void props.onReset().then(failure => {
                             setResetting(false);
+                            if (mine !== opening.current) return;
                             if (failure === null) close();
                             else
                                 setReason(
