@@ -1,5 +1,11 @@
 import type { ConsentState } from '../session/consent-messages.js';
-import type { BuildAsk as GameBuild, PluginsResponse, PluginView } from '@gameslate/sdk';
+import {
+    guardNotNull,
+    type BuildAsk as GameBuild,
+    type FileLine,
+    type PluginsResponse,
+    type PluginView,
+} from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 
 /*
@@ -10,11 +16,20 @@ import type { PluginsApi } from '../hooks/usePlugins.js';
 type Game = PluginView['games'][number];
 
 /** What the question and the Map's own button use of the PC. */
-export type BuildApi = Pick<PluginsApi, 'acceptFiles' | 'enableMaps' | 'startJob' | 'buildAnswer'>;
+export type BuildApi = Pick<
+    PluginsApi,
+    'acceptFiles' | 'enableMaps' | 'startJob' | 'buildAnswer' | 'answerFolder' | 'listPlugins'
+>;
 
-/** What the question is about, or why it says the game's files aren't found (FIRSTRUN-15). */
+/** The folder the PC found the running game in, offered to this screen (GAMEDIR-07): the offer's
+ * id, which is all an answer names, and the line of the files its agreement allows. */
+export type FoundOffer = NonNullable<Game['found']>;
+
+/** What the question is about, or why it says the game's files aren't found (FIRSTRUN-15).
+ * `found`: `folder` is the running game's own folder as the PC names it, still to be agreed to
+ * (FIRSTRUN-90). */
 export type BuildQuestionFacts =
-    | { kind: 'ask'; plugin: PluginView; game: Game; folder: string }
+    | { kind: 'ask'; plugin: PluginView; game: Game; folder: string; found?: FoundOffer }
     | { kind: 'not-found'; plugin: PluginView; game: Game };
 
 /** The core's words for a game whose files are not found: nothing the plugin wrote but the game's
@@ -66,9 +81,14 @@ function candidate(
     /* files already allowed: the PC builds by itself as the game starts (MAP-80), so no question
      * is flashed for it; a no is the player's: Not now, or a cancel or failure of this build
      * (MAP-81), over a restart too, since the PC says it */
-    if (plugin.files.accepted || build.declined || build.ended !== null) return null;
-    return { plugin, game, build };
+    if (build.declined || build.ended !== null) return null;
+    return builtByItself(plugin, game, build) ? null : { plugin, game, build };
 }
+
+/* the PC builds by itself as the game starts (MAP-80) where the files are allowed, but only from a
+ * folder it already offers: the running game's own folder still needs the question (FIRSTRUN-90) */
+const builtByItself = (plugin: PluginView, game: Game, build: GameBuild): boolean =>
+    plugin.files.accepted && (build.folder !== null || !game.found);
 
 /** What the build question is now, or null when it is not asked: only while the game is being read,
  * after the read question's Allow (FIRSTRUN-11); only for a plugin that builds maps for a game
@@ -92,21 +112,65 @@ export function questionFor(facts: {
     if (found === null) return null;
     const { plugin, game, build } = found;
     if (build.folder !== null) return { kind: 'ask', plugin, game, folder: build.folder };
+    /* no folder builds yet, but the PC found where the game runs: that folder is asked for, as the
+     * PC names it, and agreed to by the press (FIRSTRUN-90); it is not "not found" */
+    if (game.found)
+        return { kind: 'ask', plugin, game, folder: game.found.folder, found: game.found };
     /* the PC may not be able to say where it looks (FILES-19) */
     return build.missing && data.foldersError === null ? { kind: 'not-found', plugin, game } : null;
 }
 
+/** Which of the plugin's lines are for folders that exist on this PC (those the PC offers for the
+ * game, or found and refused), and which are not: the second kind is drawn under one closed line,
+ * none dropped, since FILES-09 asks for all of them (FIRSTRUN-93). A line is matched by the
+ * folder's text as the manifest names it, or as the PC names an agreed one. */
+export function splitLines(
+    lines: readonly FileLine[],
+    game: Pick<Game, 'sources' | 'unoffered'>,
+): { here: FileLine[]; elsewhere: FileLine[] } {
+    const exist = new Set([
+        ...game.sources.flatMap(s => (s.shown === undefined ? [s.folder] : [s.folder, s.shown])),
+        ...game.unoffered.map(u => u.folder),
+    ]);
+    return {
+        here: lines.filter(l => exist.has(l.folder)),
+        elsewhere: lines.filter(l => !exist.has(l.folder)),
+    };
+}
+
+/* the name the PC gives the running game's folder once it is agreed: its listing's source that
+ * says the folder as the question named it (FIRSTRUN-91) */
+async function agreedFolder(
+    api: Pick<BuildApi, 'listPlugins'>,
+    facts: Extract<BuildQuestionFacts, { kind: 'ask' }>,
+    found: FoundOffer,
+): Promise<string> {
+    const listing = await api.listPlugins();
+    const game = listing.plugins
+        .find(p => p.id === facts.plugin.id)
+        ?.games.find(g => g.id === facts.game.id);
+    const name = game?.sources.find(s => s.shown === found.folder && !s.blocked)?.folder;
+    guardNotNull(
+        name,
+        `${found.folder} is agreed, but the PC does not offer it to build from now (it moved, or is blocked).`,
+    );
+    return name;
+}
+
 /** One press of Build maps (FIRSTRUN-10): the plugin's file grants the screen showed (FILES-08),
  * then its map-building switch, then the start of the build, stopping at the first refusal and
- * saying it. A refused start leaves the grants and the switch as just set. Throws the PC's
- * reason. */
+ * saying it. A refused start leaves the grants and the switch as just set. For the running game's
+ * own folder the player's yes to that folder comes first, by the offer's id (FIRSTRUN-91), and the
+ * build starts from the name the PC then gives it. Throws the PC's reason. */
 export async function pressBuild(
-    api: Pick<BuildApi, 'acceptFiles' | 'enableMaps' | 'startJob'>,
+    api: Pick<BuildApi, 'acceptFiles' | 'enableMaps' | 'startJob' | 'answerFolder' | 'listPlugins'>,
     facts: Extract<BuildQuestionFacts, { kind: 'ask' }>,
 ): Promise<void> {
-    const { plugin, game, folder } = facts;
+    const { plugin, game, found } = facts;
+    if (found) await api.answerFolder(game.id, found.id, true);
     if (!plugin.files.accepted) await api.acceptFiles(plugin.id, plugin.files.grants);
     if (!plugin.features.assets.on) await api.enableMaps(plugin.id);
+    const folder = found ? await agreedFolder(api, facts, found) : facts.folder;
     try {
         await api.startJob(game.id, folder);
     } catch (e) {

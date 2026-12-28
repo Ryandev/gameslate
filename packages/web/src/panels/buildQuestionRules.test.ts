@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { consentState, pausedEntry, prompt } from '../testing/consent.js';
 import { questionData, questionGame, questionPlugin } from '../testing/buildQuestion.js';
-import { pressBuild, questionFor } from './buildQuestionRules.js';
+import { pressBuild, questionFor, splitLines } from './buildQuestionRules.js';
 
 /* "Build the maps for <game>?": when it is asked and what one press does (FIRSTRUN-10 to 15). */
 
@@ -141,6 +141,109 @@ describe('when the question is asked', () => {
     });
 });
 
+/* the folder the PC found the running game in, as `GET /api/plugins` says it (GAMEDIR-07) */
+const FOUND = {
+    id: 'offer-1',
+    folder: '~/Apps/soh',
+    lines: [{ folder: '~/Apps/soh', files: 'the .o2r file' }],
+};
+const withFound = (over: Partial<NonNullable<ReturnType<typeof questionGame>['build']>> = {}) =>
+    plugin({
+        games: [
+            game({
+                sources: [],
+                found: FOUND,
+                build: { folder: null, missing: false, declined: false, ended: null, ...over },
+            }),
+        ],
+    });
+
+describe("the running game's own folder (FIRSTRUN-90)", () => {
+    it('FIRSTRUN-90: a folder the PC found the game in, with no other to build from, is asked, named as the PC names it', () => {
+        expect(ask({ data: data(withFound()) })).toMatchObject({
+            kind: 'ask',
+            folder: '~/Apps/soh',
+            found: { id: 'offer-1', lines: FOUND.lines },
+        });
+    });
+
+    it('FIRSTRUN-90: asked even where the files are allowed, since the PC builds by itself only from folders it already offers', () => {
+        const allowed = withFound();
+        allowed.files = { ...allowed.files, accepted: true };
+        expect(ask({ data: data(allowed) })).toMatchObject({ kind: 'ask', found: FOUND });
+    });
+
+    it('FIRSTRUN-90: a folder to build from that the PC already names is asked about as before, never twice', () => {
+        const both = plugin({
+            games: [game({ found: FOUND })],
+        });
+        const asked = ask({ data: data(both) });
+        expect(asked).toMatchObject({ kind: 'ask', folder: '~/Games/oot' });
+        expect(asked).not.toHaveProperty('found');
+    });
+
+    it('FIRSTRUN-90: the same conditions as FIRSTRUN-10, 11, 12, 14 hold: Not now, a failed build, built maps, map building off, a read question open', () => {
+        expect(ask({ data: data(withFound({ declined: true })) })).toBeNull();
+        expect(ask({ data: data(withFound({ ended: 'failed' })) })).toBeNull();
+        expect(ask({ data: data(withFound({ declined: true })), ignoreNo: true })).toMatchObject({
+            kind: 'ask',
+        });
+        const built = withFound();
+        built.games = built.games.map(g => ({
+            ...g,
+            maps: { state: 'built', at: '2026-12-01T00:00:00Z', code: { state: 'current' } },
+        }));
+        expect(ask({ data: data(built) })).toBeNull();
+        const off = withFound();
+        off.features = { ...off.features, assets: { available: true, on: false } };
+        expect(ask({ data: data(off) })).toBeNull();
+        const open = consentState({ prompts: [prompt({ game: { id: 'oot', name: 'x' } })] });
+        expect(ask({ data: data(withFound()), consent: open })).toBeNull();
+        expect(ask({ data: data(withFound()), reading: false })).toBeNull();
+    });
+
+    it('FIRSTRUN-15, FIRSTRUN-90: a folder waiting for its own yes is not "not found"', () => {
+        const waiting = withFound();
+        const [only] = waiting.games;
+        if (!only) throw new Error('a game');
+        only.build = { folder: null, missing: true, declined: false, ended: null };
+        expect(ask({ data: data(waiting) })).toMatchObject({ kind: 'ask', found: FOUND });
+    });
+});
+
+describe('the lines the question draws (FIRSTRUN-93)', () => {
+    const lines = [
+        { folder: '~/Games/oot', files: 'the .o2r file' },
+        { folder: '~/Games/mm', files: 'the .o2r file' },
+        { folder: '~/Downloads', files: 'every .zip file' },
+        { folder: '~/Apps/soh', files: 'the .o2r file' },
+    ];
+
+    it('FIRSTRUN-93: the folders on this PC come first and in full; the rest, none dropped, are the closed line', () => {
+        const here = game({
+            sources: [
+                { label: 'x', folder: '~/Games/oot', blocked: false },
+                { label: 'y', folder: '@abc', shown: '~/Apps/soh', blocked: false },
+            ],
+        });
+        expect(splitLines(lines, here)).toEqual({
+            here: [lines[0], lines[3]],
+            elsewhere: [lines[1], lines[2]],
+        });
+    });
+
+    it('FIRSTRUN-93: a folder that exists but is not offered counts as there; a game with no folder has all lines elsewhere', () => {
+        const refused = game({
+            sources: [],
+            unoffered: [{ folder: '~/Downloads', reason: 'a link' }],
+        });
+        expect(splitLines(lines, refused).here).toEqual([lines[2]]);
+        const none = splitLines(lines, game({ sources: [] }));
+        expect(none.here).toEqual([]);
+        expect(none.elsewhere).toEqual(lines);
+    });
+});
+
 describe('one press (FIRSTRUN-10)', () => {
     /* the plugin's map building off, so the press has all three steps to take */
     const facts = (): Extract<NonNullable<ReturnType<typeof ask>>, { kind: 'ask' }> => ({
@@ -168,6 +271,9 @@ describe('one press (FIRSTRUN-10)', () => {
             acceptFiles: step('grants', over.acceptFiles),
             enableMaps: step('switch', over.enableMaps),
             startJob: step('start', over.startJob),
+            /* only the running game's own folder uses these two (FIRSTRUN-91) */
+            answerFolder: vi.fn(async () => {}),
+            listPlugins: vi.fn(() => Promise.resolve(data())),
         };
     };
 
@@ -210,5 +316,87 @@ describe('one press (FIRSTRUN-10)', () => {
         await expect(pressBuild(a, facts())).rejects.toThrow(
             'The files are allowed and map building is on, but the build did not start: no room',
         );
+    });
+});
+
+describe("one press for the running game's own folder (FIRSTRUN-91)", () => {
+    /* the question as drawn, but with map building off, so the press has every step to take */
+    const asked = () => {
+        const f = questionFor({
+            data: data(withFound()),
+            gameId: 'oot',
+            reading: true,
+            consent: null,
+        });
+        if (f?.kind !== 'ask' || f.found === undefined) throw new Error('not asked for a folder');
+        const features = { ...f.plugin.features, assets: { available: true, on: false } };
+        return { ...f, plugin: { ...f.plugin, features } };
+    };
+    /* what the PC lists once the folder is agreed: it is now a source, named by an alias */
+    const listed = (shown = '~/Apps/soh') =>
+        data(
+            plugin({
+                games: [
+                    game({ sources: [{ label: 'x', folder: '@a1b2', shown, blocked: false }] }),
+                ],
+            }),
+        );
+    const api = (
+        over: {
+            answerFolder?: () => Promise<void>;
+            listPlugins?: () => Promise<ReturnType<typeof data>>;
+            acceptFiles?: () => Promise<void>;
+            startJob?: () => Promise<void>;
+        } = {},
+    ) => {
+        const order: string[] = [];
+        const step = (name: string, fail?: () => Promise<void>) =>
+            vi.fn(async (..._args: unknown[]): Promise<void> => {
+                order.push(name);
+                await fail?.();
+            });
+        const list = vi.fn(async () => {
+            order.push('list');
+            return over.listPlugins ? over.listPlugins() : listed();
+        });
+        return {
+            order,
+            answerFolder: step('folder', over.answerFolder),
+            acceptFiles: step('grants', over.acceptFiles),
+            enableMaps: step('switch'),
+            listPlugins: list,
+            startJob: step('start', over.startJob),
+        };
+    };
+
+    it('FIRSTRUN-91: agrees the folder by the offer id (never a path), allows the files, turns map building on, reads the PC’s list, then builds from the folder the PC then names', async () => {
+        const a = api();
+        await pressBuild(a, asked());
+        expect(a.order).toEqual(['folder', 'grants', 'switch', 'list', 'start']);
+        expect(a.answerFolder).toHaveBeenCalledWith('oot', 'offer-1', true);
+        expect(a.startJob).toHaveBeenCalledWith('oot', '@a1b2');
+    });
+
+    it('FIRSTRUN-91: a refused yes to the folder stops the press: no grants, no switch, no build', async () => {
+        const a = api({
+            answerFolder: () =>
+                Promise.reject(new Error('that folder is no longer the one offered')),
+        });
+        await expect(pressBuild(a, asked())).rejects.toThrow('no longer the one offered');
+        expect(a.order).toEqual(['folder']);
+    });
+
+    it('FIRSTRUN-91: a refusal after the yes says the folder is agreed, and later steps never run', async () => {
+        const grants = api({ acceptFiles: () => Promise.reject(new Error('This plugin changed')) });
+        await expect(pressBuild(grants, asked())).rejects.toThrow(/This plugin changed/);
+        expect(grants.order).toEqual(['folder', 'grants']);
+        const start = api({ startJob: () => Promise.reject(new Error('no room')) });
+        await expect(pressBuild(start, asked())).rejects.toThrow(/no room/);
+    });
+
+    it('FIRSTRUN-91: a folder the PC does not list after the yes (moved, refused) starts nothing, and says so', async () => {
+        const a = api({ listPlugins: () => Promise.resolve(listed('~/Elsewhere')) });
+        await expect(pressBuild(a, asked())).rejects.toThrow(/agreed, but .*not offer/);
+        expect(a.startJob).not.toHaveBeenCalled();
     });
 });

@@ -7,6 +7,7 @@ import {
     BUILD_MEANWHILE,
     foundFirst,
     pressBuild,
+    splitLines,
     type BuildQuestionFacts,
     type BuildApi,
 } from './buildQuestionRules.js';
@@ -32,11 +33,36 @@ export const questionKey = (facts: AskFacts): string =>
     [
         facts.plugin.id,
         facts.game.id,
+        facts.found?.id ?? '',
         ...facts.plugin.files.grants.map(g => `${g.folder}\n${g.pattern}`),
     ].join('\n');
 
+/** The lines the yes covers: the folders on this PC in full, the running game's own folder among
+ * them, and the plugin's other folders under one closed line, none dropped (FIRSTRUN-93). */
+function QuestionLines(props: { facts: AskFacts }) {
+    const { plugin, game, found, folder } = props.facts;
+    const { here, elsewhere } = splitLines(plugin.files.lines, game);
+    return (
+        <>
+            <FileLines
+                lines={foundFirst([...(found?.lines ?? []), ...here], folder)}
+                problem={plugin.files.problem}
+            />
+            {elsewhere.length > 0 && (
+                <details className="plugin-files">
+                    <summary className="plugin-job-note">
+                        {elsewhere.length} more {elsewhere.length === 1 ? 'folder' : 'folders'} it
+                        looks in, none found on this PC
+                    </summary>
+                    <FileLines lines={elsewhere} intro={false} />
+                </details>
+            )}
+        </>
+    );
+}
+
 function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAway: () => void }) {
-    const { plugin, game } = props.facts;
+    const { plugin, game, found, folder } = props.facts;
     const quiet = useQuietAfter(questionKey(props.facts));
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
@@ -55,10 +81,16 @@ function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAw
     return (
         <>
             <h2 id={props.titleId}>Build the maps for {game.title}?</h2>
-            <FileLines
-                lines={foundFirst(plugin.files.lines, props.facts.folder)}
-                problem={plugin.files.problem}
-            />
+            {found && (
+                /* the folder as the PC names it to a screen it may tell (GAMEDIR-07): text, in an
+                 * element of its own, like the file lines' folders */
+                <p className="connect-line">
+                    {game.title} is running from{' '}
+                    <span className="plugin-files-folder">{folder}</span>. Build maps agrees to read
+                    the files below from it, and GameSlate remembers it for {game.title}.
+                </p>
+            )}
+            <QuestionLines facts={props.facts} />
             <p className="connect-line">{BUILD_MEANWHILE}</p>
             <p className="connect-line">{BUILD_LEAVES}</p>
             {problem && (

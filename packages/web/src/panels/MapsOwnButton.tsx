@@ -16,7 +16,10 @@ export function MapsOwnButton(props: {
     const { plugin, game } = facts;
     const [asking, setAsking] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    const needsAsk = !plugin.files.accepted || !plugin.features.assets.on;
+    /* the running game's own folder is always asked about, with its line (FIRSTRUN-90) */
+    const needsAsk =
+        !plugin.files.accepted || !plugin.features.assets.on || facts.found !== undefined;
+    const lines = [...(facts.found?.lines ?? []), ...plugin.files.lines];
     const build = async () => {
         await pressBuild(api, facts);
         /* forgotten once the press worked, so a refusal does not lose the Not now (FIRSTRUN-12) */
@@ -39,7 +42,7 @@ export function MapsOwnButton(props: {
             )}
             {asking && (
                 <FilesAsk
-                    lines={plugin.files.lines}
+                    lines={lines}
                     grants={plugin.files.grants}
                     problem={plugin.files.problem}
                     allowLabel="Allow and build"

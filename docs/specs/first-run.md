@@ -243,7 +243,7 @@ Linux the launch option is the player's yes to it, and the build question then f
 
 ### The running game's own folder, asked in the question (#741)
 
-- _FIRSTRUN-90 (not built: #741, built in the commits after this one) Where the PC has found the folder a game is running from and offers it to this
+- **FIRSTRUN-90** Where the PC has found the folder a game is running from and offers it to this
   screen (GAMEDIR-07, 40; a paired screen or the PC's page only, GAMEDIR-16), and no other folder
   builds, the build question (FIRSTRUN-10) is asked for that folder, under the same conditions as
   FIRSTRUN-10, 11, 12 and 14 and in the same pop-up, with the same buttons and words. It names the
@@ -252,28 +252,31 @@ Linux the launch option is the player's yes to it, and the build question then f
   declaration as an agreement adds it (FILES-06's words for that folder), so what is shown is
   what is allowed. It is asked even where the plugin's files are already allowed, since the PC
   builds by itself only from folders it already offers (MAP-80). A folder the manifest already
-  offers is asked about as FIRSTRUN-10 says, never twice._
-- _FIRSTRUN-91 (not built: #741, built in the commits after this one) One press of **Build maps** for it does, in this order, stopping at the first
+  offers is asked about as FIRSTRUN-10 says, never twice.
+- **FIRSTRUN-91** One press of **Build maps** for it does, in this order, stopping at the first
   refusal and saying it: the player's yes to that folder (the one POST of GAMEDIR-08, naming the
-  offer's id the PC listed, never a path); then, from what the PC lists after it, the plugin's
-  file grants (FILES-08; refused as "This plugin changed" if they are not the lines shown plus the
-  folder's line), the map-building switch, and the build from the folder the PC then offers
-  (`/api/jobs/start`, FILES-09). Nothing is read by the first step (GAMEDIR-07). A refusal after
-  the first leaves the folder agreed, as "Use this folder" would, and says so._
-- _FIRSTRUN-92 (not built: #741, built in the commits after this one) No new route, no path and no text a plugin wrote: the question's folder is the
+  offer's id the PC listed, never a path); then the plugin's file grants the screen showed
+  (FILES-08: the folder's line is what its agreement adds, so the grants are the manifest's as
+  before), the map-building switch, and the build, from the name the PC gives the folder when
+  asked again after the yes (`/api/jobs/start`, FILES-09; none offered now means nothing starts and
+  the question says so). Nothing is read by the first step (GAMEDIR-07). A refusal after the first
+  leaves the folder agreed, as "Use this folder" would. The Map's own Build maps (FIRSTRUN-12)
+  asks with the folder's line before it does any of this.
+- **FIRSTRUN-92** No new route, no path and no text a plugin wrote: the question's folder is the
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC
-  for that screen; the whole-answer test (GAMEDIR-44's style) covers the new field._
-- _FIRSTRUN-93 (not built: #741, built in the commits after this one) The question draws in full the lines of the folders that exist on this PC (those
+  for that screen; the whole-answer test (GAMEDIR-44's style) covers the new field.
+- **FIRSTRUN-93** The question draws in full the lines of the folders that exist on this PC (those
   the PC offers, and the running game's own). The lines of folders the plugin names that are not
   on this PC are not dropped, because FILES-09 asks for all of them to be allowed: they sit under
   one closed line, "N more folders it looks in, none found on this PC", that opens to the same
-  lines, so what the yes covers is still all on the screen._
-- _FIRSTRUN-94 (not built: #741, built in the commits after this one) On a 1366 by 680 window the question's buttons are in view without scrolling,
-  the closed line of FIRSTRUN-93 holding the folders that are not there; the dialog still scrolls
-  inside itself when the lines of folders that are there are many (FIRSTRUN-10).
-  `tools/ui-check-build-question.mjs` holds it (a run for a machine with a browser); a unit test
-  holds the split of lines._
+  lines, so what the yes covers is still all on the screen.
+- **FIRSTRUN-94** With the folders that are not on this PC under the closed line (FIRSTRUN-93),
+  a plugin that names eleven folders draws only the lines of the ones that are there open, so the
+  buttons are in view without scrolling in a 1366 by 680 window; the dialog still scrolls inside
+  itself when the folders that are there are many (FIRSTRUN-10). A unit test holds what is drawn
+  open. _Not built: the run in a 1366 by 680 window in `tools/ui-check-build-question.mjs`, which
+  needs a browser (the lead's, on a machine with one)._
 
 ### The two pop-ups, one after the other
 
