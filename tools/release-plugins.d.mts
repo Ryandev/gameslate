@@ -25,6 +25,7 @@ export interface RunResult {
 }
 export interface ReleaseDeps {
     run(cmd: string, args: string[], opts: { cwd: string }): RunResult;
+    exists(dir: string): boolean;
     readFile(file: string): string;
     writeFile(file: string, text: string): void;
     sleep(ms: number): Promise<void>;
@@ -46,6 +47,7 @@ export function findRepo(
     lock: PluginLock,
     id: string,
     reposDir: string,
+    deps: { exists: ReleaseDeps['exists']; originOf(dir: string): string },
 ): { slug: string; dir: string };
 export const PIN_PATHS: string[];
 export function pinsInProgress(statusText: string): string | null;

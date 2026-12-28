@@ -29,6 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMPANION_FILES, CORE_COPIES } from './plugin-core-copies.mjs';
+import { pluginNameOf, sameRepoName } from './plugin-repo-names.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMPLATE = 'packages/sdk/template';
@@ -155,15 +156,15 @@ function gitHistoryOf(rel) {
         });
 }
 
-/* The plugin repos in `parent`: gameslate-<name> folders with a plugin manifest, each once.
- * A link to another (gameslate-psx -> gameslate-ps1, an old name) is the same repo: synced
+/* The plugin repos in `parent`: folders named as one (`plugin-repo-names.mjs`) with a plugin
+ * manifest, each once. A link to another (gameslate-psx -> gameslate-ps1, an old name) is the same repo: synced
  * twice, a `--skip` of one name didn't hold for the other. Only a repo's main checkout counts:
  * a git worktree left beside it (gameslate-ps1-comp5-wt) has a `.git` file, not a folder, and
  * `--write` wrote into its branch too (2026-12-18). */
 export function pluginReposIn(parent) {
     return fs
         .readdirSync(parent)
-        .filter(n => n.startsWith('gameslate-'))
+        .filter(n => pluginNameOf(n) !== undefined)
         .map(n => path.join(parent, n))
         .filter(d => !fs.lstatSync(d).isSymbolicLink())
         .filter(d => fs.existsSync(path.join(d, 'plugin/manifest.json')))
@@ -189,6 +190,12 @@ export function valuesOf(argv, flag) {
 
 /* `--skip <repo>`: a repo another agent owns is left alone (unattended-work.md) */
 export const skippedRepos = argv => new Set(valuesOf(argv, '--skip'));
+
+/** `repos` (folders) without the skipped ones, a repo skipped under either of its names. */
+export function withoutSkipped(repos, skipped) {
+    const names = [...skipped];
+    return repos.filter(repo => !names.some(name => sameRepoName(name, path.basename(repo))));
+}
 
 /** The commit message, each trailer on its own line after a blank one. */
 export function commitMessage(message, trailers) {
@@ -468,7 +475,7 @@ function main() {
         copiesPart({ base: ROOT, copies: CORE_COPIES, earlierOf: coreEarlierOf }),
     ];
     let stale = 0;
-    for (const repo of repos.filter(r => !skipped.has(path.basename(r)))) {
+    for (const repo of withoutSkipped(repos, skipped)) {
         const result = syncRepoReported({
             repo,
             templateDir,
