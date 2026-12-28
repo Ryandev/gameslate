@@ -7,7 +7,7 @@ import {
     type ConsentPrompt,
     type ConsentState,
 } from './consent-messages.js';
-import { coveredByUpdate, decide, type Decision } from './consent-decision.js';
+import { coveredByUpdate, decide, isOpenedProgram, type Decision } from './consent-decision.js';
 import { factsOf, neverLine, noScreenLine, type Facts } from './consent-facts.js';
 import {
     entryOf,
@@ -202,11 +202,13 @@ export class ConsentDesk {
 
     /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). A state with no attach
      * before it is asked about as a program no one named. A PC game's session is never a yes
-     * here: a game id is shared with an emulator's image (WINGAME-10). */
-    mayRead(gameId: string): boolean {
+     * here (WINGAME-10). `opened` is what the sending wrapper last opened: a state is read only
+     * while the question is about that program (SETTINGS-666); null: it never said. */
+    mayRead(gameId: string, opened: Parameters<typeof isOpenedProgram>[1] | null = null): boolean {
         this.frame = null;
         let session = this.sessions.get(gameId);
         if (session?.attach.run !== undefined) return false;
+        if (session && opened && !isOpenedProgram(session.attach, opened)) return false;
         if (!session) {
             this.attached({
                 gameId,

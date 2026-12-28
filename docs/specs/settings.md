@@ -847,6 +847,18 @@ change what is read.
   Proton too) is asked at its own first start, and nothing of it is kept or shown before the
   answer (on Linux the launch wrapper may have opened the game's memory already; what it sends is
   dropped, SETTINGS-120). An Allow for another build never covers it.
+- **SETTINGS-665** The Allow that answers an update's question (SETTINGS-112) turns no earlier
+  **Never** into an Allow: a build the player answered Never for stays refused, and keeps its
+  Never, beside the new Allow that covers the rest. The question lists the build as it does any
+  other; the player takes a Never back only by forgetting it in Settings (SETTINGS-119).
+  SETTINGS-108's "asks nothing again until the player forgets it" holds across an update. The
+  update's own **Never** still replaces every earlier answer for the game. _(#910)_
+- **SETTINGS-666** A launch wrapper's state is read only while it comes from the program that
+  wrapper last told the daemon it opened (`bridge:reading`: its process and build), as for a
+  Windows run (WINGAME-10). With two copies of one game running at once, each under its own
+  wrapper, the Allow given for one build never lets the other's state through, whichever opened
+  last. A wrapper that never said what it opened (one from before `bridge:reading`) is asked
+  about as a program no one named, as before. _(#910)_
 - **SETTINGS-613** An update that adds a Linux build as well as a
   Windows program still pauses and asks, and the question lists everything, the Windows program
   too. The Windows program is not drawn as new, since this Allow doesn't cover it (SETTINGS-112): its
@@ -1043,6 +1055,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |
 | SETTINGS-368 | a refused path shows the fixed sentence, no File line, no OS text, and Allow still works; a gone process shows none; a code-less or `OsUnsupportedError` failure through the real desk (attach and refresh) is the same sentence; a refused read is journaled once per pid; an unknown warning kind reads as a generic sentence |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
+| SETTINGS-665 | an update's Allow keeps a Never beside it: the Never build stays refused and stored, the rest is allowed; the update's own Never still replaces all |
+| SETTINGS-666 | two wrappers, one game, an Allow for one build: the other's state is kept by nothing, in either order of opening; a wrapper that said nothing is asked about as before |
 | SETTINGS-610 | a Windows program (`*.exe` program build) an update adds is not counted as added; a Linux build or an image still is |
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
