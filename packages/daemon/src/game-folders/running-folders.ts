@@ -210,6 +210,13 @@ export class RunningFolders {
         return r.kind === 'ok' ? own(r.file.agreed, keyOf(pluginId, gameId)) : [];
     }
 
+    /** The real folders the player said no to for a plugin's game; none while the record can't be
+     * read. */
+    declined(pluginId: string, gameId: string): string[] {
+        const r = this.read();
+        return r.kind === 'ok' ? own(r.file.declined, keyOf(pluginId, gameId)) : [];
+    }
+
     aliasOf = (dir: string): string => folderAlias(dir, this.salt);
 
     /** The real folder an alias names among everything agreed, or null. */
