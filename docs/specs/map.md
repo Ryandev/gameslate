@@ -670,8 +670,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   builds in is built again with the rest, instead of failing the parts that follow or leaving
   the index pointing at files that are not there: a plugin that changed format for some parts
   (the others' stamps still match) ends with every picture in the new format. _(#461)_
-- **MAP-119** A build that ended failed is said so where the player looks, and logged. The cog's
-  line for the game names that the last build failed, why in one line (the first part's reason,
+- **MAP-119** A build that ended failed is said so where the player looks, and logged. The game's
+  page in Settings (its Maps block, SETTINGS-597) names that the last build failed, why in one line (the first part's reason,
   and how many others), and that the maps shown are the earlier ones only where that holds (an
   earlier build left maps and this one built none: not on a first build, nor after a build some of
   whose parts built); Needs you lists it (NOTICE-09). The daemon logs the same facts under

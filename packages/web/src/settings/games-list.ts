@@ -1,4 +1,5 @@
 import type { JobStatus, PluginView } from '@gameslate/sdk';
+import { mapsAreOlder } from '../map/mapsCode.js';
 
 /* What Settings → Games shows, made from the plugin list the PC sends (SETTINGS-371 to 376). The
  * PC names no console for a game: a game's system is the name of the plugin that provides it. */
@@ -128,6 +129,16 @@ export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadl
     }
     switch (game.maps.state) {
         case 'built':
+            /* other asset code built them: the page's note says so, and a rebuild is the fix (SETTINGS-45) */
+            if (mapsAreOlder(game.maps)) {
+                return {
+                    headline: 'Maps need rebuilding',
+                    button: 'Rebuild',
+                    folder,
+                    now: null,
+                    buttonWords: REBUILD_WORDS,
+                };
+            }
             return {
                 headline: 'Every map is built',
                 button: 'Rebuild',

@@ -406,3 +406,144 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
         vi.unstubAllGlobals();
     });
 });
+
+describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a failed build, said in the Maps block', () => {
+    const builtAt = '2026-12-01T00:00:00Z';
+    const earlier = { pluginId: 'idtech1', name: 'idTech 1', version: '0.0.9' };
+    const older = (builtWith: typeof earlier | null) =>
+        ({ state: 'built', at: builtAt, code: { state: 'older', builtWith } }) as const;
+    const failedJob = (over: Partial<JobStatus> = {}): JobStatus => ({
+        ...running('doom'),
+        state: 'failed',
+        total: 34,
+        done: 34,
+        built: 0,
+        failed: 34,
+        ...over,
+    });
+    const open = async (over: Partial<typeof baseGame>, job: JobStatus | null = null) => {
+        await at('#settings/games/doom');
+        const game = { ...baseGame, id: 'doom', title: 'Doom', ...over };
+        return page({
+            api: pluginsApi({ plugins: [pluginView({ games: [game] })], job }),
+        });
+    };
+    const block = (r: ReturnType<typeof render>) => r.container.querySelector('.game-maps');
+    const warnings = (r: ReturnType<typeof render>) =>
+        [...(block(r)?.querySelectorAll('.plugin-job-note.is-error') ?? [])].map(
+            n => n.textContent,
+        );
+
+    it.each([
+        [
+            'names the version that built them',
+            older(earlier),
+            'Maps built with idTech 1 0.0.9, not the installed 0.1.0: rebuild to update them.',
+        ],
+        [
+            'names the other plugin and the installed one when another plugin built them',
+            older({ pluginId: 'old', name: 'Old Doom', version: '2.0.0' }),
+            'Maps built with Old Doom 2.0.0, not the installed idTech 1 0.1.0: rebuild to update them.',
+        ],
+        [
+            'says a build from before this was recorded is older',
+            older(null),
+            'Built with an older version: rebuild to get the latest maps.',
+        ],
+        [
+            'says the same of a build from before build times were recorded',
+            {
+                state: 'unknown',
+                reason: 'built before build times were recorded',
+                code: { state: 'older', builtWith: null },
+            } as const,
+            'Built with an older version: rebuild to get the latest maps.',
+        ],
+    ])(
+        'SETTINGS-45: %s, in the attention colour, once, and the headline does not say every map is built',
+        async (_what, maps, line) => {
+            const r = await open({ maps });
+            expect(warnings(r)).toContain(line);
+            expect(r.text().split(line)).toHaveLength(2);
+            expect(r.text()).not.toContain('Every map is built');
+            expect(r.button(/^(Rebuild|Build)$/)?.disabled).toBe(false);
+        },
+    );
+
+    it('SETTINGS-45: with no folder found it still says so, and how the files were looked for', async () => {
+        const r = await open({ sources: [], lookedFor: [], maps: older(earlier) });
+        expect(warnings(r)).toContain(
+            'Maps built with idTech 1 0.0.9, not the installed 0.1.0: rebuild to update them.',
+        );
+        expect(r.text()).toContain('No game files found in the usual places.');
+    });
+
+    it('SETTINGS-45: a record that cannot be read is a problem, never up to date', async () => {
+        const r = await open({ maps: { state: 'unknown', reason: 'EACCES', code: null } });
+        expect(r.container.querySelector('.game-maps-headline.is-error')?.textContent).toBe(
+            'Can’t tell whether maps are built: EACCES',
+        );
+    });
+
+    it('SETTINGS-141: says the last build failed from the record with no job on screen, and says nothing when the record holds none', async () => {
+        const r = await open({ maps: { state: 'none', lastBuildFailed: true } });
+        expect(warnings(r)).toContain('The last build failed.');
+        const ok = await open({ maps: { state: 'none' } });
+        expect(ok.text()).not.toContain('The last build failed');
+    });
+
+    it('SETTINGS-141: a failed job on screen for the game has the only line, with its reason; another game’s does not hide this one’s', async () => {
+        const mine = await open(
+            { maps: { state: 'none', lastBuildFailed: true } },
+            failedJob({ error: 'the disc was unreadable' }),
+        );
+        expect(mine.text().match(/The last build failed/g)).toHaveLength(1);
+        expect(mine.text()).toContain('The last build failed: the disc was unreadable.');
+        const other = await open(
+            { maps: { state: 'none', lastBuildFailed: true } },
+            failedJob({ gameId: 'heretic', error: 'no disc' }),
+        );
+        expect(other.text().match(/The last build failed/g)).toHaveLength(1);
+        expect(other.text()).not.toContain('no disc');
+    });
+
+    it('MAP-119: a failed build says why and that the maps shown are the earlier ones', async () => {
+        const r = await open(
+            { maps: { state: 'none' } },
+            failedJob({
+                earlierMaps: true,
+                failures: [{ label: 'The Holy Line: picture', error: 'd01z01: a webp image' }],
+            }),
+        );
+        expect(r.text()).toContain(
+            'The last build failed: The Holy Line: picture: d01z01: a webp image (and 33 more). ' +
+                'The maps shown are from the earlier build.',
+        );
+    });
+
+    it('MAP-119: says the maps shown are the earlier ones only where earlier maps are what is shown', async () => {
+        const failures = [{ label: 'Picture', error: 'a webp image' }];
+        const text = async (over: Partial<JobStatus>) =>
+            (await open({ maps: { state: 'none' } }, failedJob({ failures, ...over }))).text();
+        expect(await text({ earlierMaps: false })).toContain(
+            'The last build failed: Picture: a webp image (and 33 more).',
+        );
+        expect(await text({ earlierMaps: false })).not.toContain('earlier build');
+        expect(await text({})).not.toContain('earlier build');
+        expect(await text({ earlierMaps: true, built: 3, failed: 31 })).not.toContain(
+            'earlier build',
+        );
+        expect(await text({ earlierMaps: true })).toContain(
+            'The maps shown are from the earlier build.',
+        );
+    });
+
+    it('MAP-119: a failed build with a reason of its own shows that reason once, and its notes', async () => {
+        const r = await open(
+            { maps: { state: 'none' } },
+            failedJob({ error: 'no builder thread started', notes: ['one part was skipped'] }),
+        );
+        expect(r.text().split('no builder thread started')).toHaveLength(2);
+        expect(r.text()).toContain('one part was skipped');
+    });
+});

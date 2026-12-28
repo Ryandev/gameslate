@@ -271,8 +271,8 @@
   again when it starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
   #17; the SD card, the maintainer's call on review, 2026-12-12)_
 - **SETTINGS-45** When a game's maps were built by other asset code than its installed plugin's,
-  the game's row in the cog says so in one line in the attention colour, above its build button,
-  naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
+  the game's page says so, in its Maps block, in one line in the attention colour, under the
+  headline (which says the maps need rebuilding, never that every map is built), naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
   0.7.0: rebuild to update them." The row is shown even when no folder for the game is found, and
   then says how to build its maps on the PC. The code is told apart by its hash with those of the
   WebAssembly modules it may load, so a release that changed neither asks for no rebuild. Where
@@ -322,7 +322,7 @@
   otherwise, and leaves it out otherwise (a cancelled run is not a failure). Older daemons omit
   it, and the schema allows that. _(#478, from #465's review: after a restart the cog stopped
   saying the last build failed)_
-- _SETTINGS-141 (not built any more: the plugin's page has no game rows, SETTINGS-590; the failure is said by the needs-you list and the game's page) With `lastBuildFailed` and no failed job on screen for the game, the game's row in the cog says "The last build failed." in the attention colour under the maps line, and the row is shown even with no folder found. A failed job on screen for the game keeps its own line with the reason, and the row then adds no second one. _(#478)__
+- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's page says "The last build failed." in the attention colour in its Maps block, even with no folder found. A failed job on screen for the game keeps its own line with the reason (MAP-119), and the page then adds no second one. _(#478)_
 - **SETTINGS-103** A build from the command line never drops maps another source built, as the
   cog's doesn't: `extract-assets --input` names only some of the game's files, so it is partial;
   a folder build (`--input-dir`, or the folder the plugin offers) is partial when the manifest
@@ -2233,4 +2233,8 @@ blocks are on the game's permissions page, the build is on the game's page under
   found" is not said then (GAMEDIR-07); and after the yes, a link back to the game's page, where its
   build is. A game that builds no maps says "GameSlate builds no maps for this game". The Map's own
   words for files not found point to this page, not the plugin's.
+- **SETTINGS-597** The game's Maps block carries what the plugin's row in the cog said (SETTINGS-45,
+  SETTINGS-141, MAP-119): that other asset code built the maps, that the last build failed and why, and
+  what a finished build left (its summary, its reason, its notes), each once, from what `GET /api/plugins`
+  already sends. A record that can't be read is a problem, in the attention colour, never up to date.
 

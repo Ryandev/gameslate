@@ -6,6 +6,7 @@ import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk, MayChange } from './PluginFiles.js';
 import { GamePermissionRow } from './GamePermissionRow.js';
 import { GameFilesNote } from './GameFilesNote.js';
+import { GameMapNotes } from './GameMapNotes.js';
 import { PlayingTag } from './PluginRows.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -47,7 +48,11 @@ function MapsBlock(props: {
             </h3>
             <div className="settings-list game-maps">
                 <div className="game-maps-head">
-                    <p className="game-maps-headline">{headline}</p>
+                    <p
+                        className={`game-maps-headline${entry.game.maps.state === 'unknown' ? ' is-error' : ''}`}
+                    >
+                        {headline}
+                    </p>
                     {mayChange && button !== null && (
                         <SettingsButtons>
                             <SettingsButton kind="plain" onClick={press}>
@@ -56,6 +61,15 @@ function MapsBlock(props: {
                         </SettingsButtons>
                     )}
                 </div>
+                <GameMapNotes
+                    game={entry.game}
+                    installed={{
+                        pluginId: entry.plugin.id,
+                        name: entry.plugin.name,
+                        version: entry.plugin.version,
+                    }}
+                    job={job}
+                />
                 <GameFilesNote game={entry.game} foldersError={props.foldersError} />
                 {problem && (
                     <p className="plugin-job-note is-error" role="alert">
