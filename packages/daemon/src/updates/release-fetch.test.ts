@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
-    allowedReleaseUrl,
+    allowedRedirect,
+    isOwnReleaseUrl,
     fetchReleaseFile,
     latestAssetUrl,
     UpdateUnreachable,
@@ -10,6 +11,10 @@ import {
 import { UpdateRefused } from './signed-files.js';
 
 const LATEST = latestAssetUrl('update-manifest.json');
+/* what could be reached before #897: the core's own address, or what an asset host leads to */
+const reachable = (raw: string) =>
+    isOwnReleaseUrl(raw) ||
+    (URL.canParse(raw) && allowedRedirect(raw, 'https://objects.githubusercontent.com/x'));
 
 async function refusal(p: Promise<unknown>): Promise<string> {
     const e: unknown = await p.then(
@@ -34,7 +39,7 @@ describe('fetchReleaseFile', () => {
             'https://objects.githubusercontent.com/x/y?sig=1',
             'https://release-assets.githubusercontent.com/x/y?sig=1',
         ])
-            expect(allowedReleaseUrl(ok)).toBe(true);
+            expect(reachable(ok)).toBe(true);
         for (const bad of [
             'http://github.com/Ryandev/gameslate/releases/latest/download/x',
             'https://github.com/Ryandev/gameslate-n64/releases/latest/download/x',
@@ -46,7 +51,7 @@ describe('fetchReleaseFile', () => {
             'https://user@github.com/Ryandev/gameslate/releases/x',
             'not a url',
         ])
-            expect({ bad, ok: allowedReleaseUrl(bad) }).toEqual({ bad, ok: false });
+            expect({ bad, ok: reachable(bad) }).toEqual({ bad, ok: false });
     });
 
     it('UPDATES-10: follows redirects to the asset host, and refuses one anywhere else', async () => {
@@ -79,6 +84,158 @@ describe('fetchReleaseFile', () => {
         const big = fakeFetch(new Map([[LATEST, Buffer.alloc(101)]]));
         expect(await refusal(fetchReleaseFile(big.fetch, LATEST, 100))).toBe('too-large');
         expect((await fetchReleaseFile(big.fetch, LATEST, 101)).length).toBe(101);
+    });
+
+    it("UPDATES-29: a redirect from the core's address to another owner's releases is followed", async () => {
+        const moved = 'https://github.com/NewOrg/gameslate-core/releases/download/v2.5.0/x.json';
+        const net = fakeFetch(
+            new Map<string, FakeRoute>([
+                [LATEST, { location: moved }],
+                [moved, { location: 'https://release-assets.githubusercontent.com/a?sig=1' }],
+                ['https://release-assets.githubusercontent.com/a?sig=1', Buffer.from('{}')],
+            ]),
+        );
+        expect((await fetchReleaseFile(net.fetch, LATEST, 100)).toString()).toBe('{}');
+        expect(net.requests).toContain(moved);
+    });
+
+    it("UPDATES-29: the first request is the core's own address only, never another owner's", async () => {
+        const other = 'https://github.com/NewOrg/gameslate-core/releases/download/v2.5.0/x.json';
+        const net = fakeFetch(new Map<string, FakeRoute>([[other, Buffer.from('{}')]]));
+        expect(await refusal(fetchReleaseFile(net.fetch, other, 100))).toBe('wrong-host');
+        const asset = 'https://release-assets.githubusercontent.com/a?sig=1';
+        expect(await refusal(fetchReleaseFile(net.fetch, asset, 100))).toBe('wrong-host');
+        expect(net.requests).toEqual([]);
+    });
+
+    it('UPDATES-30: a redirect to any other page, host, scheme, port or login is refused, unrequested', async () => {
+        const bads = [
+            'https://github.com/NewOrg/gameslate/issues/1',
+            'https://github.com/login',
+            'https://github.com/NewOrg/gameslate/releases',
+            'https://github.com/NewOrg/gameslate/releasesx/download/x',
+            'https://github.com/NewOrg/releases/x',
+            'https://github.com.evil.test/NewOrg/gameslate/releases/download/x',
+            'https://evilgithub.com/NewOrg/gameslate/releases/download/x',
+            'https://GitHub.com.evil.test/NewOrg/gameslate/releases/download/x',
+            'http://github.com/NewOrg/gameslate/releases/download/x',
+            'https://github.com:8443/NewOrg/gameslate/releases/download/x',
+            'https://user@github.com/NewOrg/gameslate/releases/download/x',
+            'https://user:pw@github.com/NewOrg/gameslate/releases/download/x',
+            'https://example.com/NewOrg/gameslate/releases/download/x',
+            'https://raw.githubusercontent.com/NewOrg/gameslate/releases/x',
+        ];
+        for (const bad of bads) {
+            const net = fakeFetch(
+                new Map<string, FakeRoute>([
+                    [LATEST, { location: bad }],
+                    [bad, Buffer.from('{}')],
+                ]),
+            );
+            expect({
+                bad,
+                refusal: await refusal(fetchReleaseFile(net.fetch, LATEST, 100)),
+            }).toEqual({
+                bad,
+                refusal: 'wrong-host',
+            });
+            expect({ bad, requests: net.requests }).toEqual({ bad, requests: [LATEST] });
+        }
+    });
+
+    it('UPDATES-34: only plain names, and no dot-dot, encoded slash or backslash in the path', async () => {
+        const bads = [
+            'https://github.com/New%2FOrg/gameslate/releases/download/x',
+            'https://github.com/NewOrg/game%2Fslate/releases/download/x',
+            'https://github.com/NewOrg/gameslate/releases/%2e%2e/x',
+            'https://github.com/NewOrg/gameslate/releases/download/%2Fx',
+            'https://github.com/NewOrg/gameslate/releases/download/%5cx',
+            'https://github.com/NewOrg/gameslate/releases/../../evil/x/releases/y',
+            'https://github.com/NewOrg/gameslate/releases/a\\b',
+            'https://github.com/../gameslate/releases/x',
+            'https://github.com/./gameslate/releases/x',
+            'https://github.com/NewOrg/../releases/x',
+            'https://github.com/New Org/gameslate/releases/x',
+            'https://github.com/New_Org/gameslate/releases/x',
+            `https://github.com/${'a'.repeat(40)}/gameslate/releases/x`,
+            `https://github.com/NewOrg/${'a'.repeat(101)}/releases/x`,
+        ];
+        for (const bad of bads) {
+            const net = fakeFetch(
+                new Map<string, FakeRoute>([
+                    [LATEST, { location: bad }],
+                    [bad, Buffer.from('{}')],
+                ]),
+            );
+            expect({
+                bad,
+                refusal: await refusal(fetchReleaseFile(net.fetch, LATEST, 100)),
+            }).toEqual({
+                bad,
+                refusal: 'wrong-host',
+            });
+        }
+        const goods = [
+            'https://github.com/New-Org1/game.slate_core-2/releases/download/v1/x',
+            `https://github.com/${'a'.repeat(39)}/${'b'.repeat(100)}/releases/x`,
+        ];
+        for (const good of goods) {
+            const net = fakeFetch(
+                new Map<string, FakeRoute>([
+                    [LATEST, { location: good }],
+                    [good, Buffer.from('{}')],
+                ]),
+            );
+            expect((await fetchReleaseFile(net.fetch, LATEST, 100)).toString()).toBe('{}');
+        }
+    });
+
+    it('UPDATES-33: each hop of a chain is checked, and a loop or more than 5 hops is refused', async () => {
+        const a = 'https://github.com/OrgA/r/releases/download/x';
+        const b = 'https://github.com/OrgB/r/releases/download/x';
+        const end = 'https://release-assets.githubusercontent.com/a?sig=1';
+        const fine = fakeFetch(
+            new Map<string, FakeRoute>([
+                [LATEST, { location: a }],
+                [a, { location: b }],
+                [b, { location: end }],
+                [end, Buffer.from('{}')],
+            ]),
+        );
+        expect((await fetchReleaseFile(fine.fetch, LATEST, 100)).toString()).toBe('{}');
+        const badSecond = 'https://github.com/OrgB/r/issues/1';
+        const bad = fakeFetch(
+            new Map<string, FakeRoute>([
+                [LATEST, { location: a }],
+                [a, { location: badSecond }],
+                [badSecond, Buffer.from('{}')],
+            ]),
+        );
+        expect(await refusal(fetchReleaseFile(bad.fetch, LATEST, 100))).toBe('wrong-host');
+        expect(bad.requests).toEqual([LATEST, a]);
+        const loop = fakeFetch(
+            new Map<string, FakeRoute>([
+                [LATEST, { location: a }],
+                [a, { location: b }],
+                [b, { location: a }],
+            ]),
+        );
+        expect(await refusal(fetchReleaseFile(loop.fetch, LATEST, 100))).toBe('unreachable');
+        expect(loop.requests).toHaveLength(6);
+    });
+
+    it('UPDATES-29: an asset host never leads on to a github.com address', async () => {
+        const asset = 'https://release-assets.githubusercontent.com/a?sig=1';
+        const back = 'https://github.com/NewOrg/gameslate/releases/download/x';
+        const net = fakeFetch(
+            new Map<string, FakeRoute>([
+                [LATEST, { location: asset }],
+                [asset, { location: back }],
+                [back, Buffer.from('{}')],
+            ]),
+        );
+        expect(await refusal(fetchReleaseFile(net.fetch, LATEST, 100))).toBe('wrong-host');
+        expect(net.requests).not.toContain(back);
     });
 
     it('UPDATES-10: an HTTP error or a dead network is unreachable, not a refusal', async () => {
