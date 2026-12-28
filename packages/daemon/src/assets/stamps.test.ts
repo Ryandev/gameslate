@@ -45,7 +45,13 @@ describe('runKey', () => {
 });
 
 describe('AssetStamps: what the stamps cover (SETTINGS-190)', () => {
-    const index = (locations: string[]) => ({ entries: [], locations, notes: [], labels: [] });
+    const index = (locations: string[]) => ({
+        entries: [],
+        locations,
+        notes: [],
+        labels: [],
+        sharedLayers: [],
+    });
     const made = (key: string) => {
         const stamps = new AssetStamps(tmp(), key);
         stamps.built('a', { files: [], index: index(['m1']) });
