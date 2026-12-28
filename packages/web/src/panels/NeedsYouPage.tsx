@@ -1,6 +1,11 @@
 import { useId } from 'react';
 import type { NeedItem } from '../settings/settings-needs.js';
+import { hashOfGamePlace } from '../settings/game-hash.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
+
+const openGame = (id: string): void => {
+    window.location.hash = hashOfGamePlace(id);
+};
 
 /** Settings → Needs you (SETTINGS-341 to 348): what waits on the player, each row a state (a mark
  * and a word), what waits, the one next step that opens its fix, and a Dismiss. */
@@ -33,7 +38,12 @@ export function NeedsYouPage(props: {
                     </h3>
                     <p className="needs-why">{n.why}</p>
                     <SettingsButtons>
-                        <SettingsButton kind="next" onClick={() => props.onGo(n.page)}>
+                        <SettingsButton
+                            kind="next"
+                            onClick={() =>
+                                n.game === undefined ? props.onGo(n.page) : openGame(n.game)
+                            }
+                        >
                             {n.action}
                         </SettingsButton>
                         <SettingsButton kind="plain" onClick={() => props.onDismiss(n.key)}>

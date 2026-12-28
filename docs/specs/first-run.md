@@ -215,7 +215,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   by itself, after a restart too, and the PC does not build that game by itself on launch either (a
   yes to another game of the plugin does not undo it). The empty Map then
   shows the build's own ask as today (MAP-82's "Allow and build", or a Build maps button where
-  that has nothing to ask), and Settings → Plugins, under the game, says "You chose Not now" with
+  that has nothing to ask), and the game's permissions page (Settings → Permissions, SETTINGS-595) says "You chose Not now" with
   **Ask again**. Pressing Build maps on the Map forgets the Not now once the build started (a refusal
   keeps it); so does Allow and build on the Map, and Ask again. A cancelled or failed build leaves the
   Map its own words and button, and the question is not asked again by itself. A damaged
@@ -234,7 +234,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   no maps (they were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building off.
 - **FIRSTRUN-15** If the game's files are not found, the empty Map says so, in the core's words
   and naming nothing the plugin wrote (#707), instead of a build that would find nothing, with a way
-  to the plugin's card in Settings (FILES-32). It is a line on the page, never a pop-up that blocks
+  to the game's own page in Settings (FILES-32, SETTINGS-596). It is a line on the page, never a pop-up that blocks
   the way to what it points at, and nothing is remembered for it. Folders that exist but are
   blocked or empty (the PC says "not found" by what a paired screen would be offered), and an
   unreadable list of folders (FILES-19), are not "not found": nothing is said for them. A folder
@@ -416,11 +416,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   it." instead of asking to start a game through GameSlate. When programs are listed the wording
   of FIRSTRUN-01's steps takes over (#870).
 - **FIRSTRUN-32** On Windows, a plugin that has no game read inside an emulator and no program in
-  the core's list of Windows programs says "Not read on Windows yet." in Settings → Plugins, in
-  place of the switch's on-state and launch words. The PC says it per plugin (`readsOnWindows` in
+  the core's list of Windows programs says "Not read on Windows yet." on each of its games'
+  permissions pages (Settings → Permissions), in place of "Follow the game live" and its on-state. The PC says it per plugin (`readsOnWindows` in
   `GET /api/plugins`); the page never decides it from the plugin's id (#870).
-- **FIRSTRUN-33** On Windows the game's maps section doesn't offer `gameslate extract-assets …`,
-  a command that install doesn't have (#870).
+- **FIRSTRUN-33** On Windows the game's page, where it says no folder was found, doesn't offer `gameslate extract-assets …`, a command that install doesn't have (#870).
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 

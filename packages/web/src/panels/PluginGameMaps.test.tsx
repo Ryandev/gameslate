@@ -1,6 +1,6 @@
 import type { JobStatus } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { jobSummary, mapsStatus } from './PluginGameMaps.js';
+import { jobSummary } from './PluginGameMaps.js';
 
 const job = (over: Partial<JobStatus>): JobStatus => ({
     id: 1,
@@ -16,19 +16,6 @@ const job = (over: Partial<JobStatus>): JobStatus => ({
     notes: [],
     failures: [],
     ...over,
-});
-
-describe('mapsStatus', () => {
-    it('formats when the maps were built', () => {
-        const maps = {
-            state: 'built',
-            at: '2026-12-06T14:02:00.000Z',
-            code: { state: 'current' },
-        } as const;
-        expect(mapsStatus(maps, { locale: 'en-GB', timeZone: 'UTC' })).toBe(
-            'Maps built 6 Dec 2026, 14:02',
-        );
-    });
 });
 
 describe('jobSummary', () => {

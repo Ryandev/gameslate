@@ -66,31 +66,6 @@ export function MayRead({ plugin }: { plugin: PluginView }) {
     );
 }
 
-/** SETTINGS-73, 75: Block reading / Allow reading for each game of the plugin. */
-export function GameReading({ plugin, api }: { plugin: PluginView; api: PluginsApi }) {
-    const mayChange = useContext(MayChange);
-    return (
-        <>
-            {plugin.games.map(g => (
-                <p key={g.id} className={`plugin-job-note${g.blocked ? ' is-error' : ''}`}>
-                    {g.title}
-                    {g.blocked && ': Not read: blocked in Settings'}{' '}
-                    {mayChange && (
-                        <button
-                            type="button"
-                            className="text-link-btn"
-                            aria-label={`${g.blocked ? 'Allow' : 'Block'} reading ${g.title}`}
-                            onClick={() => void api.blockGame(g.id, !g.blocked)}
-                        >
-                            {g.blocked ? 'Allow reading' : 'Block reading'}
-                        </button>
-                    )}
-                </p>
-            ))}
-        </>
-    );
-}
-
 /** SETTINGS-79: blocks that name nothing offered now, and the block file's problem (SETTINGS-78). */
 export function BlocksNotOffered({
     blocks,

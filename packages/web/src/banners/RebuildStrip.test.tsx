@@ -9,33 +9,33 @@ import { RebuildStrip, RebuildStripSlot } from './RebuildStrip.js';
 type SlotModel = Parameters<typeof RebuildStripSlot>[0]['m'];
 
 const model = (over: Record<string, unknown> = {}) => {
-    const openPlugin = vi.fn();
+    const openGame = vi.fn();
     const m = {
         gameId: 'cv',
         pack: { title: 'Castlevania', buildsAssets: true },
         mapsOlderBy: 'plug',
         mapsOlderVersion: '0.3.0',
-        shell: { openPlugin, showGlobalSettings: false },
+        shell: { openGame, showGlobalSettings: false },
         ...over,
     } as unknown as SlotModel;
-    return { m, openPlugin };
+    return { m, openGame };
 };
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the toast that says a game needs its maps rebuilt', () => {
-    it('SHELL-53: names the game, says to rebuild, and Rebuild opens the plugin card without building', () => {
+    it('SHELL-53: names the game, says to rebuild, and Rebuild opens the game page without building', () => {
         const fetchFn = vi.fn(() => Promise.resolve(new Response(null, { status: 404 })));
         vi.stubGlobal('fetch', fetchFn);
-        const { m, openPlugin } = model();
+        const { m, openGame } = model();
         const t = render(<RebuildStripSlot m={m} mayChange />);
         expect(t.text()).toContain(
             "Castlevania has an update. Rebuild its maps to see what's new.",
         );
         expect(t.text()).not.toMatch(/\d\.\d/);
         t.click(t.button('Rebuild'));
-        expect(openPlugin).toHaveBeenCalledWith('plug');
+        expect(openGame).toHaveBeenCalledWith('cv');
         expect(fetchFn).not.toHaveBeenCalled();
     });
 
@@ -83,7 +83,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
     it('SHELL-56: hidden while Settings is open, back when it closes, on the other pages as before', () => {
         const on = (open: boolean) => (
             <RebuildStripSlot
-                m={model({ shell: { openPlugin: vi.fn(), showGlobalSettings: open } }).m}
+                m={model({ shell: { openGame: vi.fn(), showGlobalSettings: open } }).m}
                 mayChange
             />
         );
@@ -98,7 +98,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
     it('SHELL-56: opening Settings is not a dismissal, and a dismissed toast stays dismissed after Settings', () => {
         const on = (open: boolean) => (
             <RebuildStripSlot
-                m={model({ shell: { openPlugin: vi.fn(), showGlobalSettings: open } }).m}
+                m={model({ shell: { openGame: vi.fn(), showGlobalSettings: open } }).m}
                 mayChange
             />
         );
@@ -152,7 +152,6 @@ describe('the toast that says a game needs its maps rebuilt', () => {
             <RebuildStrip
                 gameId="g"
                 title="G"
-                pluginId="p"
                 version="1"
                 mayChange
                 onOpen={() => undefined}
@@ -166,14 +165,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
 
     it('SHELL-53: without a pack title it says "This game"', () => {
         const t = render(
-            <RebuildStrip
-                gameId="g"
-                title={null}
-                pluginId="p"
-                version="1"
-                mayChange
-                onOpen={() => undefined}
-            />,
+            <RebuildStrip gameId="g" title={null} version="1" mayChange onOpen={() => undefined} />,
         );
         expect(t.text()).toContain('This game has an update.');
     });

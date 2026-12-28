@@ -1,19 +1,17 @@
 import { useContext, useState, type ReactNode } from 'react';
 import type { JobStatus, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { usePcOs } from '../hooks/usePcOs.js';
 import type { PluginPlace } from '../settings/settings-route.js';
 import { authorLine, stateOf } from '../settings/plugin-state.js';
-import { GameMaps, installedOf, shownGames } from './PluginGameMaps.js';
-import { OptionToggle } from './PanelChrome.js';
+import { hashOfPermissionGame } from '../settings/permissions-state.js';
 import { hasCredits, PluginCreditList } from './PluginCredits.js';
-import { AssetsSwitch, MayChange } from './PluginFiles.js';
-import type { BuildStarts } from './PluginBuilds.js';
+import { MayChange } from './PluginFiles.js';
 import { InstalledControls } from './PluginInstall.js';
-import { GameReading, MayRead } from './PluginReading.js';
+import { MayRead } from './PluginReading.js';
 import { PluginJob } from './PluginJob.js';
 import { PageRow, PlayingTag, RowGroup } from './PluginRows.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
+import { SettingsIcon } from './SettingsIcons.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
 /* An installed plugin's page (SETTINGS-314 to 317): who and what it is, its state, what the old
@@ -117,72 +115,39 @@ function Removal(props: {
     );
 }
 
-/** The switches and what the plugin may read, as the old card had them. */
-function Switches({ plugin, api }: { plugin: PluginView; api: PluginsApi }) {
-    const mayChange = useContext(MayChange);
-    const { live, assets } = plugin.features;
-    /* FIRSTRUN-32: the PC says the system and, per plugin, whether it reads anything there */
-    const notOnWindows = usePcOs(true)?.pcOs === 'windows' && plugin.readsOnWindows === false;
+/** What the plugin may read, in the core's lines (SETTINGS-72, 314): words only. The switches that
+ * allow it are on each game's permissions page (SETTINGS-590). */
+function MayReadGroup({ plugin }: { plugin: PluginView }) {
     return (
         <section className="settings-group">
-            {live.available && notOnWindows && (
-                <p className="plugin-job-note">Not read on Windows yet.</p>
-            )}
-            {live.available && !notOnWindows && (
-                <OptionToggle
-                    label="Read the live game (position, items, progress)"
-                    checked={live.on}
-                    disabled={!mayChange}
-                    /* the api shows a refusal as the page's error */
-                    onToggle={() => void api.setFeature(plugin.id, 'live', !live.on)}
-                />
-            )}
-            {assets.available && <AssetsSwitch plugin={plugin} api={api} />}
-            {live.available && !notOnWindows && !live.on && (
-                <p className="plugin-job-note">Takes effect the next time the game starts.</p>
-            )}
-            <GameReading plugin={plugin} api={api} />
             <MayRead plugin={plugin} />
         </section>
     );
 }
 
-/** Each game: its maps, folders and builds where it has them (SETTINGS-316), else its name. */
-function Games(props: {
-    plugin: PluginView;
-    job: JobStatus | null;
-    builds: BuildStarts;
-    api: PluginsApi;
-}) {
-    const { plugin, job } = props;
-    const withMaps = plugin.features.assets.on ? shownGames(plugin, job) : [];
-    const plain = plugin.games.filter(g => !withMaps.some(m => m.id === g.id));
+/** Each game of the plugin: one row, a link to that game's permissions (SETTINGS-591). Nothing is
+ * changed here: a permission is changed in one place, on that page. */
+function GameLinks({ plugin }: { plugin: PluginView }) {
     if (plugin.games.length === 0) return null;
     return (
-        <section className="settings-group">
-            <h3 className="settings-group-title">
-                {plugin.games.length === 1 ? 'Game' : `${plugin.games.length} games`}
-            </h3>
-            {plain.length > 0 && (
-                <ul className="plugin-games">
-                    {plain.map(g => (
-                        <li key={g.id}>{g.title}</li>
-                    ))}
-                </ul>
-            )}
-            {withMaps.map(game => (
-                <GameMaps
-                    key={game.id}
-                    game={game}
-                    installed={installedOf(plugin)}
-                    job={job}
-                    builds={props.builds}
-                    api={props.api}
-                    files={plugin.files}
-                    pluginId={plugin.id}
-                />
+        <RowGroup title={plugin.games.length === 1 ? 'Game' : `${plugin.games.length} games`}>
+            {plugin.games.map(g => (
+                <li key={g.id}>
+                    <a
+                        className="settings-row plugin-row plugin-game-link"
+                        href={hashOfPermissionGame(g.id)}
+                    >
+                        <span className="plugin-row-text">
+                            <span className="settings-row-title">{g.title}</span>
+                            <span className="plugin-row-line">Permissions</span>
+                        </span>
+                        <span className="settings-chevron">
+                            <SettingsIcon name="chevron" size={16} />
+                        </span>
+                    </a>
+                </li>
             ))}
-        </section>
+        </RowGroup>
     );
 }
 
@@ -191,7 +156,6 @@ export function InstalledPluginPage(props: {
     playing: boolean;
     api: PluginsApi;
     job: JobStatus | null;
-    builds: BuildStarts;
     installError: string | null;
     onGo: (place: PluginPlace | null) => void;
 }) {
@@ -211,7 +175,7 @@ export function InstalledPluginPage(props: {
                     <PlayingTag />
                 </p>
             )}
-            <PluginJob plugin={plugin} job={props.job} api={api} />
+            <PluginJob plugin={plugin} job={props.job} />
             {plugin.updateNotices.map(w => (
                 <p key={w} className="plugin-job-note is-error">
                     {w}
@@ -227,8 +191,8 @@ export function InstalledPluginPage(props: {
                     onBusy={setWorking}
                 />
             )}
-            <Switches plugin={plugin} api={api} />
-            <Games plugin={plugin} job={props.job} builds={props.builds} api={api} />
+            <GameLinks plugin={plugin} />
+            <MayReadGroup plugin={plugin} />
             {hasCredits(plugin) && (
                 <RowGroup title="Credits">
                     <PageRow

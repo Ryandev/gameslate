@@ -434,7 +434,10 @@ describe('PluginControl', () => {
             ['~/ROMs/g', true],
             ['~/Games/g', true],
         ]);
-        expect(c.startJob('g', '~/ROMs/g')).toMatch(/blocked in Settings/);
+        /* blocking the plugin's last folder also stands as the hold (SETTINGS-599) */
+        expect(c.startJob('g', '~/ROMs/g')).toMatch(
+            /blocked in Settings|map building is switched off/,
+        );
     });
 
     it('SETTINGS-76: only a folder the cog offers can be blocked', () => {

@@ -399,17 +399,17 @@ describe('what the Map says in words, never a pop-up (FIRSTRUN-13, 15)', () => {
         const opened: string[] = [];
         const facts = notFound();
         expect(facts.kind).toBe('not-found');
-        const r = render(<MapQuestionNote said={facts} onOpenPlugin={id => opened.push(id)} />);
+        const r = render(<MapQuestionNote said={facts} onOpenGame={id => opened.push(id)} />);
         expect(r.container.textContent).toContain(FILES_NOT_FOUND);
         expect(r.button('Not now')).toBeUndefined();
         expect(r.button('Build maps')).toBeUndefined();
         expect(r.container.querySelector('[role="dialog"], .settings-backdrop')).toBeNull();
-        r.click(r.button('Open the plugin in Settings'));
-        expect(opened).toEqual(['soh']);
+        r.click(r.button("Open the game's page in Settings"));
+        expect(opened).toEqual(['oot']);
     });
 
     it('FIRSTRUN-13: a screen that may not change plugins is told where to answer, in one line', () => {
-        const r = render(<MapQuestionNote said={factsOf()} onOpenPlugin={() => {}} />);
+        const r = render(<MapQuestionNote said={factsOf()} onOpenGame={() => {}} />);
         expect(r.container.textContent).toContain('Build the maps for Ocarina of Time?');
         expect(r.container.textContent).toContain(ANSWER_ELSEWHERE);
         expect(r.container.querySelector('button')).toBeNull();

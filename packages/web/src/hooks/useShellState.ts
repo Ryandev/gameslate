@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { hashOfGamePlace } from '../settings/game-hash.js';
 import { isSettingsHash } from '../settings/settings-route.js';
 import { useSettingsAddress } from './useSettingsAddress.js';
 import type { CellFocus, MapPanelProps } from '../map/map-types.js';
@@ -32,6 +33,11 @@ export function useShellState() {
     const [pluginFocus, setPluginFocus] = useState<PluginFocus | null>(null);
     const openPlugin = useCallback((pluginId: string) => {
         setPluginFocus(prev => ({ pluginId, seq: (prev?.seq ?? 0) + 1 }));
+        setShowGlobalSettings(true);
+    }, []);
+    /* a link from the app to a game's own page in Settings, where its maps and build button are */
+    const openGame = useCallback((gameId: string) => {
+        window.location.hash = hashOfGamePlace(gameId);
         setShowGlobalSettings(true);
     }, []);
     useEffect(() => {
@@ -85,6 +91,7 @@ export function useShellState() {
         openProblem,
         pluginFocus,
         openPlugin,
+        openGame,
         viewedArea,
         setViewedArea,
         followMemo: followMemo.current,

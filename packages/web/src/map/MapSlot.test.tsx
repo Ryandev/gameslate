@@ -47,20 +47,20 @@ describe('NoMap', () => {
         );
     });
 
-    it('MAP-101: where there is no map, older maps are said once, and the line opens the cog on the plugin', () => {
+    it('MAP-101: where there is no map, older maps are said once, and the line opens the game page in Settings', () => {
         const opened: string[] = [];
         const t = render(
             <NoMap
                 m={model({
                     mapsOlderBy: 'plugin-a',
-                    shell: { openPlugin: (id: string) => opened.push(id) },
+                    shell: { openGame: (id: string) => opened.push(id) },
                 })}
             />,
         );
         expect(t.container.querySelectorAll('.plugin-job-note')).toHaveLength(1);
         expect(t.text()).toContain('maps and pictures were built with an older version');
         t.click(t.button(/Rebuild in the cog/));
-        expect(opened).toEqual(['plugin-a']);
+        expect(opened).toEqual(['g']);
     });
 
     it('MAP-100: where there is no map, current or never built maps add no line', () => {
@@ -342,14 +342,14 @@ describe('NoMap', () => {
         const t = render(
             paired(
                 <NoMap
-                    m={model({ ...asking, shell: { openPlugin: (id: string) => opened.push(id) } })}
+                    m={model({ ...asking, shell: { openGame: (id: string) => opened.push(id) } })}
                 />,
             ),
         );
         await settle();
         expect(t.text()).toContain("couldn't find this game's files");
-        t.click(t.button('Open the plugin in Settings'));
-        expect(opened).toEqual(['demo']);
+        t.click(t.button("Open the game's page in Settings"));
+        expect(opened).toEqual(['g']);
         t.unmount();
     });
 
