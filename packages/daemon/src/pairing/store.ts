@@ -381,12 +381,13 @@ export class PairingStore {
         if (digits === null)
             return CODE_PATTERN.test(code) ? this.matchPending(hashOf(code), 'hash') : undefined;
         const found = this.matchPending(hashOf(digits), 'shortHash');
-        /* a right code of a typed half that is used up is as wrong as any other */
-        if (found === undefined || found.typedWrong >= TYPED_WRONG_CAP) {
+        if (found === undefined) {
             this.countTypedWrong();
             return undefined;
         }
-        return found;
+        /* a right code whose typed half is used up is refused, but it is a match: it spends none
+         * of the other waiting codes' tries */
+        return found.typedWrong >= TYPED_WRONG_CAP ? undefined : found;
     }
 
     /* every wrong typed code counts against every pending code whose typed half is still live */

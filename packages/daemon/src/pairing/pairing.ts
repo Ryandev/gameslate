@@ -405,8 +405,6 @@ export class Pairing {
             /* shown only to the page that pressed Add a device, and to `gameslate pairing`
              * (PAIRING-76) */
             shortCode: made.shortCode,
-            /* shown only to the page that pressed Add a device, and to `gameslate pairing`
-             * (PAIRING-76) */
             landingLink: links.landing,
             expiresInS: Math.ceil(made.expiresInMs / 1000),
         };

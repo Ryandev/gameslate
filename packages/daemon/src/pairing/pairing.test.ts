@@ -157,12 +157,12 @@ function fromPc(ask: Ask, host = `localhost:${port}`): Promise<Answer> {
 }
 
 /** A device on the network over https by the one name; `cookie` is its device cookie. */
-function fromDevice(ask: Ask, cookie?: string): Promise<Answer> {
+function fromDevice(ask: Ask, cookie?: string, from = LAN): Promise<Answer> {
     return new Promise((resolve, reject) => {
         https
             .request(
                 {
-                    host: LAN,
+                    host: from,
                     servername: HTTPS_NAME,
                     port,
                     ca: authorityPem,
@@ -607,17 +607,37 @@ describe('secrets (PAIRING-22, 76)', () => {
         /* PAIRING-76: the code is waiting, with its typed half, and no listing holds it */
         const waiting = await fromPc({ path: '/api/pairing' });
         expect(waiting.body).toContain('"pending":[{');
+        /* a wrong typed code, then a right one of a second code, both spent here (PAIRING-76) */
+        const wrongDigits = shortCode.startsWith('0000') ? '99999999' : '00000000';
+        /* from the loopback address over TLS: the LAN address's tally is full from the tests above */
+        const wrongTyped = await fromDevice(
+            { path: '/api/pairing/pair', body: { code: wrongDigits } },
+            undefined,
+            '127.0.0.1',
+        );
+        expect(wrongTyped.status).toBe(403);
+        const second = await newCode();
+        const typedPaired = await fromDevice({
+            path: '/api/pairing/pair',
+            body: { code: second.shortCode },
+        });
+        expect(typedPaired.status).toBe(200);
         const paired = await fromDevice({ path: '/api/pairing/pair', body: { code } });
         const secret = paired.headers['set-cookie']?.[0]?.split(';')[0]?.split('=')[1] ?? '';
         expect(secret).toHaveLength(43);
         const seen = [
             waiting,
+            wrongTyped,
+            typedPaired,
             await fromPc({ path: '/api/pairing' }),
             await fromDevice({ path: '/api/pairing' }, `__Host-gameslate-device=${secret}`),
         ].map(a => a.body);
         for (const text of [...logged, ...seen, paired.body]) {
             expect(text).not.toContain(shortCode);
             expect(text).not.toContain(shortCode.replace(' ', ''));
+            expect(text).not.toContain(second.shortCode);
+            expect(text).not.toContain(second.shortCode.replace(' ', ''));
+            expect(text).not.toContain(wrongDigits);
         }
         const file = fs.readFileSync(path.join(tmp, 'pairing.json'), 'utf8');
         expect(file).not.toContain(shortCode);

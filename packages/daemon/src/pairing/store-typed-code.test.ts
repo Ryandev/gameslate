@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
     CODE_LIFETIME_MS,
     PairingStore,
+    TYPED_WRONG_CAP,
     WRONG_CODE_WINDOW_MS,
     WRONG_CODES_ALLOWED,
 } from './store.js';
@@ -93,6 +94,19 @@ describe('the typed code (PAIRING-75)', () => {
         expect(s.store.spendCode(made.shortCode, PHONE, IPAD)).toEqual({ kind: 'refused' });
     });
 
+    it('PAIRING-75: a draw from the uneven top of 2^32 is made again, so no digits are likelier', () => {
+        let draws = 0;
+        const s = storeIn(size => {
+            if (size !== 4) return Buffer.alloc(size, 7);
+            draws++;
+            return draws === 1
+                ? Buffer.from([0xff, 0xff, 0xff, 0xff])
+                : Buffer.from([0, 0, 0x04, 0xd2]);
+        });
+        expect(s.store.addCode().shortCode).toBe('0000 1234');
+        expect(draws).toBe(2);
+    });
+
     it('PAIRING-75: the digits are kept as digits: a code that starts with zeros is typed with them', () => {
         /* a random source whose four bytes make 00001234 */
         const s = storeIn(size =>
@@ -106,6 +120,40 @@ describe('the typed code (PAIRING-75)', () => {
 });
 
 describe('guessing the typed code (PAIRING-77)', () => {
+    it('PAIRING-77: the numbers that protect eight digits are 5 wrong typed tries, 5 wrong codes per address, 10 minutes', () => {
+        expect(WRONG_CODES_ALLOWED).toBe(5);
+        expect(TYPED_WRONG_CAP).toBe(5);
+        expect(WRONG_CODE_WINDOW_MS).toBe(10 * MINUTE_MS);
+    });
+
+    it('PAIRING-77: a wrong typed code counts against every pending code, not the first only', () => {
+        const s = storeIn();
+        const first = s.store.addCode();
+        const second = s.store.addCode();
+        for (let n = 1; n <= TYPED_WRONG_CAP; n++)
+            s.store.spendCode(otherTyped(second.shortCode), addressN(n), IPAD);
+        expect(s.store.pendingCodes().map(p => p.typedUsedUp)).toEqual([true, true]);
+        expect(s.store.spendCode(first.shortCode, addressN(9), IPAD)).toEqual({ kind: 'refused' });
+        expect(s.store.spendCode(second.shortCode, addressN(9), IPAD)).toEqual({
+            kind: 'refused',
+        });
+    });
+
+    it('PAIRING-77: a right typed code whose typed half is used up is refused and spends no other code’s tries', () => {
+        const s = storeIn();
+        const old = s.store.addCode();
+        for (let n = 1; n <= TYPED_WRONG_CAP; n++)
+            s.store.spendCode(otherTyped(old.shortCode), addressN(n), IPAD);
+        const fresh = s.store.addCode();
+        /* an owner retyping the old code, from more addresses than the cap */
+        for (let n = 11; n < 11 + TYPED_WRONG_CAP + 1; n++)
+            expect(s.store.spendCode(old.shortCode, addressN(n), IPAD)).toEqual({
+                kind: 'refused',
+            });
+        expect(s.store.pendingCodes().map(p => p.typedUsedUp)).toEqual([true, false]);
+        expect(s.store.spendCode(fresh.shortCode, addressN(30), IPAD).kind).toBe('paired');
+    });
+
     it('PAIRING-77 (a) the cap on its own: five wrong typed codes from five addresses end the typed half, the link still pairs, a sixth right typed code is refused', () => {
         const s = storeIn();
         const made = s.store.addCode();
