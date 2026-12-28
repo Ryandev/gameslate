@@ -1,4 +1,5 @@
 import type { PluginsResponse } from '@gameslate/sdk';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { pluginsData, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
@@ -34,7 +35,11 @@ const reading = {
 
 const plugins = pluginsData;
 
-function page(data: PluginsResponse | null, mayChange = true) {
+function page(
+    data: PluginsResponse | null,
+    mayChange = true,
+    answerFolder?: (gameId: string, id: string, use: boolean) => Promise<void>,
+) {
     return render(
         <PermissionsPage
             api={{
@@ -46,6 +51,7 @@ function page(data: PluginsResponse | null, mayChange = true) {
             gameId="game-a"
             mayChange={mayChange}
             plugins={data}
+            {...(answerFolder ? { answerFolder } : {})}
             onGo={vi.fn()}
         />,
     );
@@ -132,5 +138,77 @@ describe('SETTINGS-592: a game’s permissions page ends with Exact details', ()
         expect(r.container.querySelector('.never-read')?.textContent).toContain('Never read');
         expect(r.text()).not.toContain('dsda-doom');
         expect(r.text()).not.toContain('Reading now');
+    });
+});
+
+describe('SETTINGS-594: the folder the PC found is asked on the game’s permissions page', () => {
+    const found = { id: 'offer-1', folder: '~/Apps/doom-port' };
+    const offered = () => {
+        const p = pluginView();
+        return pluginsData({
+            plugins: [{ ...p, games: p.games.map(g => ({ ...g, id: 'game-a', found })) }],
+        });
+    };
+    const click = async (r: ReturnType<typeof render>, name: string) => {
+        await act(async () => {
+            r.click(r.button(name));
+            await Promise.resolve();
+        });
+    };
+
+    it('shows the folder and the files read before anything is read, and sends nothing', () => {
+        const answer = vi.fn(() => Promise.resolve());
+        const r = page(offered(), true, answer);
+        expect(r.text()).toContain('Folder found');
+        expect(r.text()).toContain('Doom is running from ~/Apps/doom-port');
+        expect(r.text()).toContain('GameSlate remembers this folder for Doom.');
+        expect(r.button('Use this folder')).toBeTruthy();
+        expect(answer).not.toHaveBeenCalled();
+    });
+
+    it('sends the offer shown, never a path, and says a refusal', async () => {
+        const answer = vi.fn((_game: string, _id: string, _use: boolean) => Promise.resolve());
+        const r = page(offered(), true, answer);
+        await click(r, 'Use this folder');
+        expect(answer).toHaveBeenLastCalledWith('game-a', 'offer-1', true);
+        await click(r, 'Not this one');
+        expect(answer).toHaveBeenLastCalledWith('game-a', 'offer-1', false);
+        const refused = page(offered(), true, () =>
+            Promise.reject(new Error('that folder is no longer the one offered')),
+        );
+        await click(refused, 'Use this folder');
+        expect(refused.text()).toContain('that folder is no longer the one offered');
+    });
+
+    it('asks a screen that may not change things nothing', () => {
+        const r = page(offered(), false, () => Promise.resolve());
+        expect(r.text()).not.toContain('Use this folder');
+        expect(r.text()).not.toContain('Folder found');
+    });
+
+    it('names an agreed folder as shown, not by the name that carries no path (GAMEDIR-07)', () => {
+        const p = pluginView();
+        const named = pluginsData({
+            plugins: [
+                {
+                    ...p,
+                    games: p.games.map(g => ({
+                        ...g,
+                        id: 'game-a',
+                        sources: [
+                            {
+                                label: 'Port',
+                                folder: '@0123456789abcdef',
+                                shown: '~/Apps/doom-port',
+                                blocked: false,
+                            },
+                        ],
+                    })),
+                },
+            ],
+        });
+        const text = details(page(named))?.textContent ?? '';
+        expect(text).toContain('~/Apps/doom-port');
+        expect(text).not.toContain('@0123456789abcdef');
     });
 });

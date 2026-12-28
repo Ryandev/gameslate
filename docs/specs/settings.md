@@ -1644,16 +1644,17 @@ still reachable (the table in the commit that built this).
   read Settings, Plugins, the plugin's name (then Credits). Back from a plugin returns to the same
   place in the list.
 - **SETTINGS-314** An installed plugin's page says its version, where it was added from, who made
-  it, its games (one plain row each, naming no link: the permissions page doesn't exist yet), what
+  it, its games (one row each, a link to that game's permissions: SETTINGS-591), what
   it may read (the plugin's "May read" lines) and a Credits row. The address it was added from
   (which may carry a token) is shown only on a screen that may change plugins; any other screen
   says "Added by link".
 - **SETTINGS-315** The Credits row opens that plugin's credits directly: its author, its credits
   with their hosts, and its third-party notices.
-- **SETTINGS-316** The page keeps what the old card did, unchanged: the switches (read the live game,
-  build maps), the games' folders, builds and notes, the update and its review ("Allow and update"
-  with what it wants), the core's newer pin, "Update automatically", "Go back to <version>", and
-  Hide for a built-in plugin.
+- **SETTINGS-316** The page keeps what the old card did that is the plugin's own, unchanged: the update
+  and its review ("Allow and update" with what it wants), the core's newer pin, "Update automatically",
+  "Go back to <version>", and Hide for a built-in plugin. The switches (read the live game, build
+  maps), the games' folders, builds and notes are no longer on it: a permission is changed on the
+  game's permissions page and a build on the game's page (SETTINGS-590 to 594). _(changed in #895)_
 - **SETTINGS-317** Remove plugin is the red-outline button, and opens a popup saying what goes (the
   plugin and its switches) and what stays (your games and their maps already built) before it asks;
   its button does the removing, with no second question. A plugin that can't be removed offers none.
@@ -2210,4 +2211,10 @@ blocks are on the game's permissions page, the build is on the game's page under
   are the ones `GET /api/plugins` already sends this screen; no new request is made.
 - **SETTINGS-593** The Plugins list no longer carries "Reading now" and "Never read": they are under
   Exact details (SETTINGS-592). The rest of its lower half is as SETTINGS-319 says.
+- **SETTINGS-594** The offer of the folder the PC found a game running from (GAMEDIR-07, GAMEDIR-08:
+  the folder, the files read, "Use this folder" and "Not this one") is asked on that game's
+  permissions page, under "Folder found", for a screen that may change things, and no longer on the
+  plugin's page: it is a permission, so it is changed in the one place that changes them. It sends the
+  same answer to the same route; a refusal is said under it; a screen that may not change things is
+  asked nothing.
 

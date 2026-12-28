@@ -9,6 +9,7 @@ import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import type { FileGrant, FileLine, PluginsResponse } from '@gameslate/sdk';
 import { ExactDetails } from './PermissionDetails.js';
+import { FoundFolder } from './PluginBuilds.js';
 import { NeverRead } from './PluginReading.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -185,6 +186,10 @@ function RemoveButton(props: { game: GamePermissions; api: PermissionsApi }) {
     );
 }
 
+/** The player's answer to the folder the PC found a game running from: the game, the offer and
+ * yes or no (GAMEDIR-08); throws the PC's reason. */
+export type FolderAnswer = (gameId: string, offerId: string, use: boolean) => Promise<void>;
+
 /** What the question about a plugin's files shows, and how its yes is sent (SETTINGS-415). */
 export interface FilesAgain {
     lines: readonly FileLine[];
@@ -225,8 +230,12 @@ function GamePage(props: {
     mayChange: boolean;
     files: FilesAgain | null;
     plugins: PluginsResponse | null;
+    answerFolder: FolderAnswer | null;
 }) {
     const { game, api, mayChange } = props;
+    const plugin = props.plugins?.plugins.find(p => p.id === game.plugin.id);
+    const offered = plugin?.games.find(g => g.id === game.gameId);
+    const answer = props.answerFolder;
     const problem = api.data?.problem ?? null;
     /* looking only, a file the PC can't use, or a list that could not be read again: shown as
      * they are, not changeable */
@@ -241,6 +250,19 @@ function GamePage(props: {
             <GameSwitches game={game} usable={usable} api={api} />
             {usable && game.filesAgain && props.files && (
                 <FilesAgainAsk game={game} files={props.files} />
+            )}
+            {usable && plugin && offered?.found && answer && (
+                /* GAMEDIR-07, 08 (SETTINGS-594): the folder the PC found, asked here, where a
+                 * permission is changed */
+                <section className="settings-group">
+                    <h3 className="settings-group-title">Folder found</h3>
+                    <FoundFolder
+                        game={offered}
+                        found={offered.found}
+                        files={plugin.files}
+                        answer={(id, use) => answer(game.gameId, id, use)}
+                    />
+                </section>
             )}
             {usable && <RemoveButton game={game} api={api} />}
             <ExactDetails game={game} plugins={props.plugins} />
@@ -257,6 +279,7 @@ export function PermissionsPage(props: {
     filesOf?: (pluginId: string) => FilesAgain | null;
     /** what `GET /api/plugins` sent, for the game's Exact details (SETTINGS-592) */
     plugins?: PluginsResponse | null;
+    answerFolder?: FolderAnswer;
     onGo: (gameId: string | null) => void;
 }) {
     const { api, gameId } = props;
@@ -287,6 +310,7 @@ export function PermissionsPage(props: {
                     mayChange={props.mayChange === true}
                     files={props.filesOf?.(game.plugin.id) ?? null}
                     plugins={props.plugins ?? null}
+                    answerFolder={props.answerFolder ?? null}
                 />
             ) : (
                 <section className="settings-group">

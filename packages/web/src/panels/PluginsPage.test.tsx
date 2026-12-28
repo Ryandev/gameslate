@@ -60,7 +60,7 @@ describe('SETTINGS-310: the installed plugins, one row each', () => {
         r.click(rowOf(r, 'idTech 1'));
         expect(window.location.hash).toBe('#settings/plugins/idtech1');
         expect(r.text()).toContain('Version');
-        expect(r.container.querySelectorAll('a.settings-row').length).toBeLessThan(2);
+        expect(r.container.querySelector('.plugin-page')).not.toBeNull();
     });
 
     it('leaves nothing out of the count when none is installed', () => {
@@ -283,7 +283,7 @@ describe('SETTINGS-313: a plugin page has an address, matched against the PC lis
 });
 
 describe('SETTINGS-314: an installed plugin page', () => {
-    it("says its version, its source, who made it, its games and what it may read, with no links that aren't there", () => {
+    it('says its version, its source, who made it, its games (as links) and what it may read', () => {
         window.location.hash = '#settings/plugins/idtech1';
         const r = page();
         const text = r.text();
@@ -293,8 +293,8 @@ describe('SETTINGS-314: an installed plugin page', () => {
         expect(text).toContain('Doom');
         expect(text).toContain('Read Doom while it runs');
         expect(text).toContain('Credits');
-        /* the games' permissions page isn't built: a game is a plain row, not a link */
-        expect(r.container.querySelector('a[href*="permissions"]')).toBeNull();
+        /* each game is a link to its permissions (SETTINGS-591) */
+        expect(r.container.querySelector('a[href="#settings/permissions/game-a"]')).not.toBeNull();
     });
 
     it('says "Author not given" for an installed plugin that names none, on its row and its page', () => {
@@ -388,14 +388,6 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
         await act(async () => {});
         r.click(r.button('Go back to 0.0.9'));
         expect(r.api.rollback).toHaveBeenCalledWith('idtech1');
-    });
-
-    it('has the switches and the maps build', () => {
-        const r = open(pluginView());
-        r.click(r.button(/Read the live game/));
-        expect(r.api.setFeature).toHaveBeenCalledWith('idtech1', 'live', false);
-        r.click(r.button('Build maps'));
-        expect(r.api.startJob).toHaveBeenCalledWith('game-a', '~/Steam/rerelease');
     });
 
     it('hides a built-in plugin, and says what it does', () => {

@@ -9,7 +9,6 @@ import { ConsentDialogs, promptsOf } from './ConsentDialog.js';
 import { KnownPluginPage } from './KnownPluginPage.js';
 import { SwitchInWords } from './PanelChrome.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
-import { useBuildStarts } from './PluginBuilds.js';
 import { HiddenRow, MayChange } from './PluginFiles.js';
 import { AddPlugin } from './PluginInstall.js';
 import { InstalledPluginPage, PluginCreditsPage } from './PluginPage.js';
@@ -167,7 +166,6 @@ function Body(props: {
     onLeaveList: () => void;
 }) {
     const { data, place } = props;
-    const builds = useBuildStarts(props.api);
     const installed = place && data.plugins.find(p => p.id === place.id);
     const known = place && data.known.find(k => k.id === place.id);
     const open = (to: PluginPlace) => {
@@ -182,7 +180,6 @@ function Body(props: {
                 playing={playsGame(installed, props.gameId)}
                 api={props.api}
                 job={data.job}
-                builds={builds}
                 installError={data.installError}
                 onGo={props.onGo}
             />
