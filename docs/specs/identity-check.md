@@ -95,5 +95,5 @@ of PR 900): `range <revs> --merged-forks`.
   repository, answers anything but 200, or finds no merged pull request from another repository
   refuses the commit, as without the flag; the refusal names the commit and part, never the value.
 - **IDENT-97** CI's push events give `--merged-forks` and the step the token to look with
-  (`GH_TOKEN`, with `pull-requests: read` on the workflow); a pull request still gives `--fork`
+  (`GH_TOKEN`, with `pull-requests: read` on the CI job alone, the workflow keeps `contents: read`); a pull request still gives `--fork`
   only, and the flag is refused with `--fork` or anywhere but after `range <revs>` (IDENT-94).
