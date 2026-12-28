@@ -182,6 +182,31 @@ describe("the running game's own folder (FIRSTRUN-90)", () => {
         expect(asked).not.toHaveProperty('found');
     });
 
+    it('GAMEDIR-50: the found folder is the one already agreed: it is asked first, even where the files are allowed', () => {
+        const agreed = plugin({
+            games: [
+                game({
+                    sources: [
+                        {
+                            label: 'The ROM',
+                            folder: '@agreed',
+                            shown: '~/Apps/soh',
+                            blocked: false,
+                        },
+                    ],
+                    found: FOUND,
+                    build: { folder: '@agreed', missing: false, declined: false, ended: null },
+                }),
+            ],
+        });
+        agreed.files = { ...agreed.files, accepted: true };
+        expect(ask({ data: data(agreed) })).toMatchObject({
+            kind: 'ask',
+            folder: '~/Apps/soh',
+            found: FOUND,
+        });
+    });
+
     it('FIRSTRUN-90: the same conditions as FIRSTRUN-10, 11, 12, 14 hold: Not now, a failed build, built maps, map building off, a read question open', () => {
         expect(ask({ data: data(withFound({ declined: true })) })).toBeNull();
         expect(ask({ data: data(withFound({ ended: 'failed' })) })).toBeNull();

@@ -149,6 +149,7 @@ describe('Remove through the real control, with a program attached (SETTINGS-272
             agreed: {},
             declined: {},
             files: {},
+            declinedFiles: {},
         });
         expect(forgot).toHaveBeenCalledWith('g', 'all');
         expect(refresh).toHaveBeenCalledTimes(1);

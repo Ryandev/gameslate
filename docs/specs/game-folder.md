@@ -201,11 +201,29 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-46** When a game's declared files grow beyond those an agreement recorded, the folder
   is offered again while the game is found running from it, with every file the plugin now reads
   there; the old files keep being read meanwhile. A yes records all of them; a no leaves the old
-  files as they were and is not asked again. An agreement made before the files were recorded has
-  none recorded: it reads nothing and is offered again, as it can't say what was shown.
+  files as they were and is not asked again until the game declares files beyond those the no was
+  answered for (GAMEDIR-52). An agreement made before the files were recorded has none recorded: it
+  reads nothing and is offered again, as it can't say what was shown (GAMEDIR-49).
 - **GAMEDIR-47** An agreement is for one game: another game of the same plugin that declares the
   same folder, or the same files, reads nothing from a folder it was not agreed for, and its yes
   records its own files.
+- **GAMEDIR-48** An answer is for the files the offer listed: the offer's id holds them, so a yes
+  sent for an offer made before the plugin was updated to declare other files is not the offer
+  (`that folder is no longer the one offered`) and records nothing.
+- **GAMEDIR-49** An agreement with no files recorded (made by an older build) is not said to hold
+  none of the game's files, which it may. The cog says `<the product> needs your yes again for
+  <folder>: start the game, then answer on its permissions page`, and the game's page the same
+  while the game isn't running; it says nothing of the kind while the offer is up.
+- **GAMEDIR-50** The renewed offer (GAMEDIR-46) is easy to find: the game's page links to its
+  permissions page whenever a folder is found, the Maps headline's line says a folder waits for the
+  player's answer, and the build question asks about the found folder, in place of building from the
+  files already agreed, when the found folder is the one agreed.
+- **GAMEDIR-51** A file the plugin declares is covered by an agreement when a pattern recorded
+  matches it, whatever its case (`*.bin` recorded covers `a.bin`; `*` never reaches into a
+  subfolder), so an update that asks for less keeps the folder with no new yes.
+- **GAMEDIR-52** A no records the files it was answered for: the folder is offered again when the
+  game declares a file beyond them, and not before. A no recorded without files (an older build's)
+  is not asked again.
 
 ### A PC game running on Windows (#720, with `windows-games.md`)
 
@@ -279,6 +297,11 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   for a file an update added; the offer back with every file, and a yes widening the read; a no
   keeping the old read and not asking again; a record without files reading nothing and asked
   again; two games of one plugin with one folder and different files.
+- **GAMEDIR-48..52:** `agreed-files.test.ts`: a yes answered with an old offer's id refused and
+  nothing recorded; the words of an older record, with the offer up and not; an update that asks
+  for less or changes case; a no kept until the files grow. `GameFilesNote.test.tsx`,
+  `games-list.test.ts`, `buildQuestionRules.test.ts`: the link, the headline's line and the question
+  for a renewed offer.
 
 ## Security design (`.claude/rules/security-design.md`)
 

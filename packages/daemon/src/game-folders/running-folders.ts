@@ -10,6 +10,7 @@ import {
     type Candidate,
     type ProgramView,
 } from './running-folder.js';
+import { coversPatterns, filesWith, idOf, recordedFiles, without } from './record-files.js';
 import type { PcGameFolders } from './game-folders.js';
 import { shown } from './game-folders.js';
 
@@ -26,20 +27,21 @@ export const MAX_AGREED_PER_GAME = 4;
 const MAX_GAMES = 200;
 
 const Paths = z.array(z.string().min(1).max(4096)).max(MAX_AGREED_PER_GAME);
+const FilesByFolder = z.record(
+    z.string().max(201),
+    z.record(z.string().max(4096), z.array(z.string().max(512)).max(512)),
+);
 /* keyed by the plugin and the game, so an agreement is never another plugin's (GAMEDIR-15) */
 const RecordSchema = z.object({
     agreed: z.record(z.string().max(201), Paths),
     /* the files each agreed folder was agreed for, as the offer listed them (GAMEDIR-45): a folder
      * with none here reads nothing. Absent in a record an older build saved. */
-    files: z
-        .record(
-            z.string().max(201),
-            z.record(z.string().max(4096), z.array(z.string().max(512)).max(512)),
-        )
-        .default({}),
+    files: FilesByFolder.default({}),
     declined: z.record(z.string().max(201), z.array(z.string().max(4096)).max(50)),
+    /* the files each no was answered for (GAMEDIR-52): a folder with none here is not asked again */
+    declinedFiles: FilesByFolder.default({}),
 });
-type RecordFile = z.infer<typeof RecordSchema>;
+export type RecordFile = z.infer<typeof RecordSchema>;
 
 export const FOLDERS_UNREADABLE =
     "Can't read the folders you agreed to build maps from: can't be read";
@@ -61,7 +63,7 @@ function load(file: string): Read {
     } catch (e) {
         /* Recovered: no record is a first run with nothing agreed; any other failure is a problem */
         if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
-            return { kind: 'ok', file: { agreed: {}, declined: {}, files: {} } };
+            return { kind: 'ok', file: { agreed: {}, declined: {}, files: {}, declinedFiles: {} } };
         return { kind: 'problem', reason: FOLDERS_UNREADABLE, detail: errorText(e) };
     }
     let detail: string;
@@ -141,27 +143,6 @@ export const declaredPatterns = (game: Game): string[] => [
     ...new Set(game.inputs.flatMap(input => declaredFiles(input))),
 ];
 
-/* whether what an agreement recorded holds every file the game declares now */
-const coversDeclared = (game: Game, recorded: readonly string[]): boolean =>
-    declaredPatterns(game).every(p => recorded.includes(p));
-
-/* the record's files with `dir` agreed for the game's declared files now; the other kept folders
- * keep theirs, and a folder no longer kept has none */
-function filesWith(
-    all: RecordFile['files'],
-    at: string,
-    yes: { kept: readonly string[]; dir: string; game: Game },
-): RecordFile['files'] {
-    const old = Object.hasOwn(all, at) ? (all[at] ?? {}) : {};
-    const folders = Object.fromEntries(
-        yes.kept.map(d => [d, d === yes.dir ? declaredPatterns(yes.game) : own(old, d)]),
-    );
-    return { ...all, [at]: folders };
-}
-
-const idOf = (seed: string, dir: string): string =>
-    crypto.createHash('sha256').update(`${seed}\0${dir}`).digest('hex').slice(0, 32);
-
 export class RunningFolders {
     private readonly file: string;
     private logged: string | null = null;
@@ -219,9 +200,7 @@ export class RunningFolders {
     agreedFiles(pluginId: string, gameId: string, dir: string): string[] {
         const r = this.read();
         if (r.kind !== 'ok') return [];
-        const at = keyOf(pluginId, gameId);
-        const byFolder = Object.hasOwn(r.file.files, at) ? r.file.files[at] : undefined;
-        return byFolder !== undefined && Object.hasOwn(byFolder, dir) ? (byFolder[dir] ?? []) : [];
+        return recordedFiles(r.file.files, keyOf(pluginId, gameId), dir) ?? [];
     }
 
     /** The real folders the player agreed to for a plugin's game; none while the record can't be
@@ -271,16 +250,14 @@ export class RunningFolders {
         const r = this.read();
         /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (r.kind === 'problem') throw new Error(r.reason);
-        const mine = (key: string) => key.startsWith(`${pluginId}/`);
-        const without = (record: Record<string, string[]>) =>
-            Object.fromEntries(Object.entries(record).filter(([key]) => !mine(key)));
-        const had = [...Object.keys(r.file.agreed), ...Object.keys(r.file.declined)].some(mine);
+        this.forget(r.file, key => key.startsWith(`${pluginId}/`));
+    }
+
+    /* saves the record without the games `mine` picks, when it holds any */
+    private forget(file: RecordFile, mine: (key: string) => boolean): void {
+        const had = [...Object.keys(file.agreed), ...Object.keys(file.declined)].some(mine);
         if (!had) return;
-        const problem = this.save({
-            agreed: without(r.file.agreed),
-            declined: without(r.file.declined),
-            files: Object.fromEntries(Object.entries(r.file.files).filter(([key]) => !mine(key))),
-        });
+        const problem = this.save(without(file, mine));
         guard(!problem, () => `${problem}`);
     }
 
@@ -292,17 +269,7 @@ export class RunningFolders {
         const r = this.read();
         /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (r.kind === 'problem') throw new Error(r.reason);
-        const mine = (key: string) => key.slice(key.indexOf('/') + 1) === gameId;
-        const without = (record: Record<string, string[]>) =>
-            Object.fromEntries(Object.entries(record).filter(([key]) => !mine(key)));
-        const had = [...Object.keys(r.file.agreed), ...Object.keys(r.file.declined)].some(mine);
-        if (!had) return;
-        const problem = this.save({
-            agreed: without(r.file.agreed),
-            declined: without(r.file.declined),
-            files: Object.fromEntries(Object.entries(r.file.files).filter(([key]) => !mine(key))),
-        });
-        guard(!problem, () => `${problem}`);
+        this.forget(r.file, key => key.slice(key.indexOf('/') + 1) === gameId);
     }
 
     /** A game's process was matched: looks where it runs from (GAMEDIR-01, 02) and keeps what it
@@ -350,11 +317,17 @@ export class RunningFolders {
         const none: Offer = { kind: 'none', refused: [] };
         if (!found || r.kind !== 'ok' || pc.buildFoldersProblem !== null) return none;
         const key = keyOf(pluginId, game.id);
-        /* an agreed folder is known while its files cover what the game declares now (GAMEDIR-46) */
+        /* a folder agreed to is known while its files cover what the game declares now, and one said
+         * no to likewise (GAMEDIR-46, 52); a no an older build recorded, with no files, always is */
+        const declared = declaredPatterns(game);
         const covered = own(r.file.agreed, key).filter(dir =>
-            coversDeclared(game, this.agreedFiles(pluginId, game.id, dir)),
+            coversPatterns(declared, recordedFiles(r.file.files, key, dir) ?? []),
         );
-        const known = [...covered, ...own(r.file.declined, key)];
+        const refusedBefore = own(r.file.declined, key).filter(dir => {
+            const said = recordedFiles(r.file.declinedFiles, key, dir);
+            return said === undefined || coversPatterns(declared, said);
+        });
+        const known = [...covered, ...refusedBefore];
         const refused: Refusal[] = [];
         /* a refusal names the folder and says why, but never for the data variable's value: a plugin
          * picks that variable, so its value may be anything the process holds (GAMEDIR-19) */
@@ -396,7 +369,7 @@ export class RunningFolders {
             }
             const worth = known.includes(judged.dir) ? 'skip' : check(judged.dir);
             if (worth === 'ask') {
-                const id = idOf(found.seed, judged.dir);
+                const id = idOf(found.seed, judged.dir, declaredPatterns(game));
                 return {
                     kind: 'offer',
                     found: { id, folder: shown(judged.dir, pc.homePath) },
@@ -439,11 +412,16 @@ export class RunningFolders {
         );
         if (!Object.hasOwn(r.file[key], at) && Object.keys(r.file[key]).length >= MAX_GAMES)
             return 'too many games have a remembered folder';
-        /* a yes records the files the offer listed (GAMEDIR-45); a folder a fifth yes pushed out goes */
-        const files = use
-            ? filesWith(r.file.files, at, { kept, dir: offered.dir, game })
-            : r.file.files;
-        return this.save({ ...r.file, files, [key]: { ...r.file[key], [at]: kept } });
+        /* an answer records the files the offer listed, which its id holds (GAMEDIR-45, 48, 52); a
+         * folder a fifth yes pushed out goes */
+        const patterns = declaredPatterns(game);
+        const table = use ? 'files' : 'declinedFiles';
+        const withFile = filesWith(r.file[table], at, { kept, dir: offered.dir, patterns });
+        return this.save({
+            ...r.file,
+            [table]: withFile,
+            [key]: { ...r.file[key], [at]: kept },
+        });
     }
 
     private save(file: RecordFile): string | null {

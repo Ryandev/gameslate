@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { guard, guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { PRODUCT_NAME } from '../brand.js';
 import { agreedLines, askableFolder, gameFolderChoices, jobInputsFor } from './agreed-folders.js';
 import { gameFolderRoots } from './game-folders.js';
-import { RunningFolders } from './running-folders.js';
+import { NOT_THE_OFFER, RunningFolders } from './running-folders.js';
 
 /* what a yes to a folder covers (GAMEDIR-45..47, #913) */
 
@@ -176,7 +177,7 @@ describe('GAMEDIR-45: what is forgotten with an agreement', () => {
         const record: unknown = JSON.parse(
             fs.readFileSync(path.join(configDir, 'game-folders.json'), 'utf8'),
         );
-        expect(record).toEqual({ agreed: {}, declined: {}, files: {} });
+        expect(record).toEqual({ agreed: {}, declined: {}, files: {}, declinedFiles: {} });
     });
 });
 
@@ -195,5 +196,140 @@ describe('GAMEDIR-47: an agreement is for one game', () => {
         expect(answer(both, second, true)).toBeNull();
         expect(readNames(both, second)).toEqual(['b.bin']);
         expect(readNames(both, first)).toEqual(['a.bin']);
+    });
+});
+
+describe('GAMEDIR-48: an answer is for the files the offer listed', () => {
+    it('GAMEDIR-48: a yes to an offer made before an update declared more files is refused and records nothing', () => {
+        const data = dataFolder();
+        const before = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        const r = runFrom(before, data);
+        const offered = offerFor(r, before);
+        guard(offered.kind === 'offer', 'the first manifest offers the folder');
+        /* the plugin was updated while the page held the offer: the daemon's find outlives it */
+        const after = gameIn(manifestOf({ g: ['a.bin', 'b.bin'] }), 'g');
+        const said = r.running.answer(
+            { pluginId: 'demo', game: after },
+            { id: offered.found.id, use: true },
+            r.pc(),
+            askableFolder(after, r.pc()),
+        );
+        expect(said).toBe(NOT_THE_OFFER);
+        expect(r.running.agreed('demo', 'g')).toEqual([]);
+        expect(r.running.agreedFiles('demo', 'g', data)).toEqual([]);
+    });
+});
+
+/* the record an older build saved: the folder agreed, no files kept */
+function oldRecord(data: string) {
+    fs.mkdirSync(configDir, { recursive: true });
+    fs.writeFileSync(
+        path.join(configDir, 'game-folders.json'),
+        JSON.stringify({ agreed: { 'demo/g': [data] }, declined: {} }),
+    );
+}
+
+describe('GAMEDIR-49: an older record asks for a yes again, in its own words', () => {
+    it('GAMEDIR-49: with the game stopped it says the yes is needed, not that no files are there', () => {
+        const data = dataFolder();
+        const game = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        oldRecord(data);
+        const r = runFrom(game, data);
+        r.running.gone('g');
+        const reasons = gameFolderChoices(game, r.pc(), owner).unoffered.map(u => u.reason);
+        expect(reasons).toEqual([
+            `${PRODUCT_NAME} needs your yes again for ~/Apps/data: start the game, then answer on its permissions page`,
+        ]);
+    });
+
+    it('GAMEDIR-49: while the offer is up the folder is offered and the words are left out', () => {
+        const data = dataFolder();
+        const game = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        oldRecord(data);
+        const choices = gameFolderChoices(game, runFrom(game, data).pc(), owner);
+        expect(choices.found).not.toBeNull();
+        expect(choices.unoffered.map(u => u.reason).join('\n')).not.toMatch(/yes again/);
+    });
+
+    it('GAMEDIR-49: a folder with its files recorded that has since lost them keeps the old words', () => {
+        const data = dataFolder();
+        const game = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        answer(runFrom(game, data), game, true);
+        fs.rmSync(path.join(data, 'a.bin'));
+        const r = runFrom(game, data);
+        r.running.gone('g');
+        const reasons = gameFolderChoices(game, r.pc(), owner).unoffered;
+        expect(reasons.map(u => u.reason)).toEqual([
+            expect.stringMatching(/holds none of the files/),
+        ]);
+    });
+});
+
+describe('GAMEDIR-45: the record is read once for a listing, whatever the game declares', () => {
+    it('GAMEDIR-45: a game with three locations reads the record as often as one with a single one', () => {
+        const data = dataFolder();
+        const one = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        answer(runFrom(one, data), one, true);
+        const first = one.inputs[0];
+        guardNotNull(first, 'the game has a location');
+        const three = {
+            ...one,
+            inputs: [{ ...first, files: ['x.bin'] }, { ...first, files: ['y.bin'] }, first],
+        };
+        const reads = (game: Game): number => {
+            const r = runFrom(game, data);
+            const spy = vi.spyOn(r.running, 'agreedFiles');
+            gameFolderChoices(game, r.pc(), owner);
+            return spy.mock.calls.length;
+        };
+        expect(reads(one)).toBeGreaterThan(0);
+        expect(reads(three)).toBe(reads(one));
+    });
+});
+
+describe('GAMEDIR-51: an update that asks for less keeps the folder', () => {
+    it.each([
+        ['a narrower pattern', ['*.bin'], ['a.bin']],
+        ['a change of case', ['A.BIN'], ['a.bin']],
+    ])('GAMEDIR-51: %s is read and not asked again', (_name, recorded, declared) => {
+        const data = dataFolder();
+        const before = gameIn(manifestOf({ g: recorded }), 'g');
+        expect(answer(runFrom(before, data), before, true)).toBeNull();
+        const after = gameIn(manifestOf({ g: declared }), 'g');
+        const updated = runFrom(after, data);
+        expect(readNames(updated, after)).toEqual(['a.bin']);
+        expect(offerFor(updated, after).kind).toBe('none');
+    });
+
+    it('GAMEDIR-51: a recorded pattern does not cover a file in a subfolder', () => {
+        const data = dataFolder();
+        touch(path.join(data, 'mods', 'a.bin'));
+        const before = gameIn(manifestOf({ g: ['*.bin'] }), 'g');
+        answer(runFrom(before, data), before, true);
+        const after = gameIn(manifestOf({ g: ['mods/a.bin'] }), 'g');
+        const updated = runFrom(after, data);
+        expect(readNames(updated, after)).toEqual('not offered');
+        expect(offerFor(updated, after).kind).toBe('offer');
+    });
+});
+
+describe('GAMEDIR-52: a no is for the files it was answered for', () => {
+    it('GAMEDIR-52: a no to a folder never agreed is asked again only when the files grow', () => {
+        const data = dataFolder();
+        const before = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        expect(answer(runFrom(before, data), before, false)).toBeNull();
+        expect(offerFor(runFrom(before, data), before).kind).toBe('none');
+        const grown = gameIn(manifestOf({ g: ['a.bin', 'b.bin'] }), 'g');
+        expect(offerFor(runFrom(grown, data), grown).kind).toBe('offer');
+    });
+
+    it('GAMEDIR-52: a no to the growth is asked again when the files grow once more', () => {
+        const { after, updated, data } = agreedThenUpdated();
+        touch(path.join(data, 'c.bin'));
+        expect(answer(updated, after, false)).toBeNull();
+        expect(offerFor(runFrom(after, data), after).kind).toBe('none');
+        const more = gameIn(manifestOf({ g: ['a.bin', 'b.bin', 'c.bin'] }), 'g');
+        expect(offerFor(runFrom(more, data), more).kind).toBe('offer');
+        expect(readNames(runFrom(more, data), more)).toEqual(['a.bin']);
     });
 });
