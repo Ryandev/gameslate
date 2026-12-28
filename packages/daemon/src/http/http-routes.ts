@@ -15,6 +15,7 @@ import type { PackCatalog } from '../pack/pack-views.js';
 import type { PluginControl } from '../plugins/control.js';
 import type { ProblemRoutes } from '../problems/problem-routes.js';
 import { findRoute, type Route } from './routes.js';
+import { daemonLoop } from '../loop-watch.js';
 import type { NetworkAccess } from '../network/network-access.js';
 import { ONLY_PC, refusalFor, type Asker, type Pairing } from '../pairing/pairing.js';
 import { appBuildRoutes } from './app-build.js';
@@ -239,7 +240,7 @@ export function handleHttp(
         if (!found) return serveUnrouted(ctx, { req, res }, { pathname, asker });
         const refusal = refusalFor(found.route.who, asker);
         if (refusal !== null) return refuse(res, found.route, refusal);
-        found.route.handle(req, res, found.rest);
+        runRoute(found, req, res);
     } catch (e) {
         /* Recovered: a route that throws is logged and answered 500 (answerFailedRoute) instead of
          * crashing the server */
@@ -295,7 +296,17 @@ function answerNetworkHttp(
     /* never a paired device here (its cookie counts over TLS only), so only `anyone` passes */
     const refusal = refusalFor(found.route.who, ctx.pairing.askerOf(req));
     if (refusal !== null) return refuse(res, found.route, refusal);
-    found.route.handle(req, res, found.rest);
+    runRoute(found, req, res);
+}
+
+/* Runs a route under its own name, so a blocked event loop's line says which answer held it
+ * (REPORTS-28): the table's path, never the request's. What it does after its first wait isn't timed. */
+function runRoute(
+    { route, rest }: NonNullable<ReturnType<typeof findRoute>>,
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+): void {
+    daemonLoop.run(`the answer to ${route.path}`, () => route.handle(req, res, rest));
 }
 
 /* A route that throws is a bug to see in the log, not a way for any LAN device to stop the
