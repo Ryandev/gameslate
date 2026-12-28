@@ -9,7 +9,9 @@
  *  - SETTINGS-163: the popup's buttons are one width, stacked, on the right; the next step is solid
  *    red, a plain button is outlined, a danger button has a red outline and a red word;
  *  - SETTINGS-166: lettering is 4.5:1 or better and everything tapped is at least 44 px;
- *  - the page behind a popup does not scroll (SETTINGS-161).
+ *  - the page behind a popup does not scroll (SETTINGS-161);
+ *  - SETTINGS-485: the breadcrumbs of Settings → Plugins → a plugin with a long name → Credits fit
+ *    the window, "Credits" in view, the middle steps cut short with an ellipsis.
  * No screenshot is taken, so no baseline is touched. Run `yarn build:web` first, then
  * `node tools/ui-check-settings-shell.mjs`. (Written on a machine with no Chromium: its first run
  * is the Thinkpad's.)
@@ -66,6 +68,28 @@ window.mountHome = () => {
     host.style.cssText = 'height:700px;display:flex;flex-direction:column';
     document.body.append(host);
     flushSync(() => createRoot(host).render(<SettingsPage {...props} />));
+};
+/* a plugin with a long name, on its Credits page: the deepest breadcrumbs in Settings */
+const longPlugin = {
+    id: 'soh', name: 'Ship of Harkinian & 2 Ship 2 Harkinian', version: '1.0.0', untested: false,
+    updateNotices: [], installed: null, notices: false, author: 'Ada Example', credits: [],
+    features: { live: { available: true, on: true }, assets: { available: true, on: true } },
+    mayRead: [], files: { lines: [], grants: [], accepted: true, problem: null }, games: [],
+};
+window.mountCredits = () => {
+    document.body.replaceChildren();
+    window.location.hash = '#settings/plugins/soh/credits';
+    const host = document.createElement('div');
+    host.style.cssText = 'height:700px;display:flex;flex-direction:column';
+    document.body.append(host);
+    const data = {
+        plugins: [longPlugin], job: null, hidden: [], known: [], refused: [], installError: null,
+        switchesProblem: null, foldersError: null, reading: [],
+        blocks: { problem: null, games: [], folders: [] },
+    };
+    flushSync(() => createRoot(host).render(
+        <SettingsPage {...props} plugins={everything({ data, error: null })} />,
+    ));
 };
 window.mountPopup = () => {
     const host = document.createElement('div');
@@ -146,6 +170,22 @@ function measureHome() {
     };
 }
 
+/* runs in the page: where the breadcrumbs end */
+function measureCrumbs() {
+    const box = el => el.getBoundingClientRect();
+    const ol = document.querySelector('.settings-crumbs ol');
+    return {
+        viewport: window.innerWidth,
+        pageScroll: document.documentElement.scrollWidth,
+        olOverflow: ol ? ol.scrollWidth - ol.clientWidth : 0,
+        steps: [...document.querySelectorAll('.settings-crumbs li')].map(li => ({
+            what: li.textContent.trim(),
+            right: box(li).right,
+            labelWidth: box(li.querySelector('.settings-crumb-label') ?? li).width,
+        })),
+    };
+}
+
 /* runs in the page: the popup and its buttons */
 function measurePopup() {
     const css = (el, p) => window.getComputedStyle(el)[p];
@@ -203,6 +243,31 @@ function judgeHome(label, m, fail) {
             t.h >= TAP_PX - 0.5 && t.w >= TAP_PX - 0.5,
             `${label}: SETTINGS-166 "${t.what}" is ${t.w.toFixed(0)} x ${t.h.toFixed(0)}, under ${TAP_PX}`,
         );
+}
+
+function judgeCrumbs(label, m, fail) {
+    fail(
+        m.steps.length === 4,
+        `${label}: SETTINGS-485 the crumbs have ${m.steps.length} steps, not 4`,
+    );
+    for (const t of m.steps)
+        fail(
+            t.right <= m.viewport + 0.5,
+            `${label}: SETTINGS-485 "${t.what}" ends at ${t.right.toFixed(0)} px, past the window's ${m.viewport}`,
+        );
+    fail(
+        m.olOverflow <= 0.5,
+        `${label}: SETTINGS-485 the crumbs overflow their line by ${m.olOverflow.toFixed(0)} px`,
+    );
+    fail(
+        m.pageScroll <= m.viewport + 0.5,
+        `${label}: SETTINGS-485 the page scrolls sideways (${m.pageScroll} px)`,
+    );
+    const last = m.steps[m.steps.length - 1];
+    fail(
+        last?.what === 'Credits' && last.labelWidth >= 40,
+        `${label}: SETTINGS-485 "Credits" is not in view`,
+    );
 }
 
 function judgePopup(label, m, fail) {
@@ -285,6 +350,14 @@ async function main() {
             judgeHome(
                 win.name,
                 await page.evaluate(measureHome),
+                (ok, msg) => ok || failures.push(msg),
+            );
+            measured++;
+            await page.evaluate(() => window.mountCredits());
+            await page.waitForTimeout(100);
+            judgeCrumbs(
+                win.name,
+                await page.evaluate(measureCrumbs),
                 (ok, msg) => ok || failures.push(msg),
             );
             measured++;

@@ -70,7 +70,7 @@ describe('Share with another device, while other devices may not connect', () =>
     it('NETWORK-09: offers the one switch, with its note, and no QR code or link', () => {
         const r = share(read(OFF), true);
         expect(r.button(NETWORK_SWITCH_LABEL)).toBeDefined();
-        expect(r.container.querySelector('.chk.on')).toBeNull();
+        expect(r.container.querySelector('.switch.on')).toBeNull();
         expect(r.button('Show QR code')).toBeUndefined();
         expect(r.button('Copy link')).toBeUndefined();
         expect(said(r)).toContain(WINDOWS_LINE);
@@ -97,7 +97,7 @@ describe('Share with another device, while other devices may connect', () => {
         expect(r.link).toBe('http://chimeraos.local:4310/');
         expect(r.button('Show QR code')).toBeDefined();
         expect(r.button('Copy link')).toBeDefined();
-        expect(r.container.querySelector('.chk.on')).not.toBeNull();
+        expect(r.container.querySelector('.switch.on')).not.toBeNull();
     });
 
     it("NETWORK-10, PAIRING-05: on another device, the PC's link too, not the page's own https address", () => {

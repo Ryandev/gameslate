@@ -295,6 +295,8 @@ describe('SettingsPage', () => {
         it('SETTINGS-170: values are the live state, and an unknown one is left out', () => {
             const r = settings({ plugins: withPlugins([review, ready1]), connectedClients: 3 });
             expect(headOf(r, 'Plugins')).toEqual(['Plugins', '2']);
+            /* SETTINGS-370: Games says how many games the plugins list */
+            expect(headOf(r, 'Games')).toEqual(['Games', '0']);
             expect(headOf(r, 'Share with another device')).toEqual([
                 'Share with another device',
                 '3',
@@ -350,7 +352,9 @@ describe('SettingsPage', () => {
             'Spoilers',
             'Chat AI',
             'Connection',
+            'Games',
             'Plugins',
+            'Permissions',
             'Share with another device',
             'Updates',
             'How to read GameSlate',
@@ -379,7 +383,9 @@ describe('SettingsPage', () => {
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
             ['Connection', '● Connected'],
+            ['Games', null],
             ['Plugins', null],
+            ['Permissions', null],
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
             ['Storage', null],
@@ -501,6 +507,282 @@ describe('SettingsPage', () => {
         });
     });
 
+    describe('SETTINGS-441, 443, 445: Games pages, through Settings', () => {
+        const game = pluginView().games[0];
+        if (game === undefined) throw new Error('the fixture has a game');
+        const listed = () =>
+            pluginsApi({
+                plugins: [
+                    pluginView({
+                        id: 'n64',
+                        name: 'Nintendo 64',
+                        games: [{ ...game, id: 'mk', title: 'Mario Kart' }],
+                    }),
+                    pluginView({
+                        id: 'bl',
+                        name: 'Blasphemous',
+                        games: [{ ...game, id: 'bl1', title: 'Blasphemous' }],
+                    }),
+                ],
+            });
+        const crumbs = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(li => li.textContent);
+        const headings = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('h2, h3.game-title')].map(h => h.textContent);
+
+        it('SETTINGS-443: a game’s page is titled once, by its name, with its system under it', () => {
+            window.location.hash = '#settings/games/mk';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Mario Kart']);
+            expect(headings(r)).toEqual(['Mario Kart']);
+            expect(r.container.querySelector('.game-system')?.textContent).toBe('Nintendo 64');
+        });
+
+        it('SETTINGS-445: a game named as its plugin is printed once, with no system line', () => {
+            window.location.hash = '#settings/games/bl1';
+            const r = settings({ plugins: listed() });
+            expect(headings(r)).toEqual(['Blasphemous']);
+            expect(r.container.querySelector('.game-system')).toBeNull();
+        });
+
+        it('SETTINGS-441: a system’s page is titled by its name, with its own crumb', () => {
+            window.location.hash = '#settings/games/system/n64';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Nintendo 64']);
+            expect(headings(r)).toEqual(['Nintendo 64']);
+            expect(r.text()).toContain('Mario Kart');
+            expect(window.location.hash).toBe('#settings/games/system/n64');
+        });
+
+        it('SETTINGS-441: a system the PC does not list shows the list', () => {
+            window.location.hash = '#settings/games/system/nope';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games']);
+            expect(headings(r)).toEqual(['Games']);
+        });
+    });
+
+    describe('SETTINGS-485 to 495: the Games pages reviewed, through Settings', () => {
+        const base = pluginView().games[0];
+        if (base === undefined) throw new Error('the fixture has a game');
+        type Game = typeof base;
+        const many = (over: Partial<Game> = {}) =>
+            pluginsApi({
+                plugins: [
+                    pluginView({
+                        id: 'n64',
+                        name: 'Nintendo 64',
+                        games: [
+                            { ...base, id: 'mk', title: 'Mario Kart', ...over },
+                            { ...base, id: 'sf', title: 'Star Fox' },
+                            { ...base, id: 'ys', title: 'Yoshi’s Story' },
+                        ],
+                    }),
+                    pluginView({
+                        id: 'idtech1',
+                        name: 'idTech 1',
+                        games: [{ ...base, id: 'doom', title: 'Doom' }],
+                    }),
+                ],
+            });
+        /* the browser's Back: the address changes by itself and the page hears it */
+        const back = () =>
+            act(async () => {
+                window.history.back();
+                await new Promise(done => setTimeout(done, 20));
+            });
+        const tick = () => act(async () => void (await new Promise(done => setTimeout(done, 0))));
+        const rowOf = (r: ReturnType<typeof render>, name: string) =>
+            [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+                a.textContent?.includes(name),
+            );
+        const crumbLink = (r: ReturnType<typeof render>, name: string) =>
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === name,
+            );
+        const scroller = (r: ReturnType<typeof render>) => {
+            const el = r.container.querySelector<HTMLElement>('.settings-page');
+            if (el === null) throw new Error('no settings page');
+            return el;
+        };
+        const typeIn = (r: ReturnType<typeof render>, value: string) => {
+            const input = r.container.querySelector('input');
+            if (input === null) throw new Error('no search field');
+            act(() => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+                    input,
+                    value,
+                );
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        };
+        const mounted = (over: Partial<SettingsPageProps>) => {
+            const r = settings(over);
+            document.body.append(r.container);
+            return r;
+        };
+        const done = (r: ReturnType<typeof render>) => {
+            r.container.remove();
+            leave(r);
+        };
+
+        it('SETTINGS-485: every step of a breadcrumb line, the middle ones too, can be cut short', () => {
+            window.location.hash = '#settings/games/system/n64';
+            const r = settings({ plugins: many() });
+            const steps = [...r.container.querySelectorAll('.settings-crumbs li')];
+            expect(steps).toHaveLength(3);
+            for (const li of steps) {
+                expect(li.querySelectorAll('.settings-crumb-label')).toHaveLength(1);
+            }
+            expect(
+                r.container.querySelector('.settings-crumbs a .settings-crumb-label'),
+            ).not.toBeNull();
+            leave(r);
+        });
+
+        it('SETTINGS-486: Back from a game returns to what was typed, the scroll and the opened row', async () => {
+            window.location.hash = '#settings/games';
+            const r = mounted({ plugins: many() });
+            typeIn(r, 'nintendo');
+            scroller(r).scrollTop = 300;
+            r.click(rowOf(r, 'Yoshi'));
+            await tick();
+            expect(scroller(r).scrollTop).toBe(0);
+            expect(r.container.querySelector('input')).toBeNull();
+            r.click(crumbLink(r, 'Games'));
+            await tick();
+            expect(r.container.querySelector('input')?.value).toBe('nintendo');
+            expect(scroller(r).scrollTop).toBe(300);
+            expect(document.activeElement).toBe(rowOf(r, 'Yoshi'));
+            done(r);
+        });
+
+        it('SETTINGS-487: Back from a system’s game returns to that list, and from the system to Games', async () => {
+            window.location.hash = '#settings/games';
+            const r = mounted({ plugins: many() });
+            scroller(r).scrollTop = 40;
+            r.click(rowOf(r, 'Nintendo 64'));
+            await tick();
+            scroller(r).scrollTop = 250;
+            r.click(rowOf(r, 'Star Fox'));
+            await tick();
+            expect(scroller(r).scrollTop).toBe(0);
+            await back();
+            expect(scroller(r).scrollTop).toBe(250);
+            expect(document.activeElement).toBe(rowOf(r, 'Star Fox'));
+            await back();
+            expect(scroller(r).scrollTop).toBe(40);
+            expect(document.activeElement).toBe(rowOf(r, 'Nintendo 64'));
+            done(r);
+        });
+
+        it.each([
+            ['maps are built as you play', {}, 'Maps are built as you play', 'Each area is built'],
+            [
+                'every map is built',
+                {
+                    maps: {
+                        state: 'built',
+                        at: '2026-12-01T00:00:00Z',
+                        code: { state: 'current' },
+                    },
+                },
+                'Every map is built',
+                'Every map is already built.',
+            ],
+            ['the game is paused', { blocked: true }, 'Maps are paused', null],
+            ['no files were found', { sources: [] }, 'No game files were found', null],
+        ] as const)(
+            'SETTINGS-488: "Now" under a headline of its own: %s',
+            (_what, over, headline, now) => {
+                window.location.hash = '#settings/games/mk';
+                const r = settings({ plugins: many(over as Partial<Game>) });
+                expect(r.text()).toContain(headline);
+                const nowLines = [...r.container.querySelectorAll('.game-maps-now dd')].map(
+                    d => d.textContent,
+                );
+                expect(now === null ? nowLines : []).toEqual([]);
+                expect(nowLines.some(l => now !== null && (l ?? '').includes(now))).toBe(
+                    now !== null,
+                );
+                /* the line that is true of one headline stays under that one */
+                expect(r.text().includes('Each area is built the first time')).toBe(
+                    headline === 'Maps are built as you play',
+                );
+                leave(r);
+            },
+        );
+
+        it('SETTINGS-489: the Maps button sits in the headline’s row and is outlined', () => {
+            window.location.hash = '#settings/games/mk';
+            const r = settings({ plugins: many() });
+            const head = r.container.querySelector('.game-maps-head');
+            expect(head?.querySelector('.game-maps-headline')?.textContent).toBe(
+                'Maps are built as you play',
+            );
+            const build = head?.querySelector('button');
+            expect(build?.textContent).toBe('Build');
+            expect(build?.className).toContain('settings-btn-plain');
+            expect(build?.className).not.toContain('settings-btn-next');
+            leave(r);
+        });
+
+        it('SETTINGS-491: a system’s page names its games without repeating the system', () => {
+            window.location.hash = '#settings/games/system/n64';
+            const r = settings({ plugins: many() });
+            expect(
+                [...r.container.querySelectorAll('a.settings-row')].map(a => a.textContent),
+            ).toEqual(['Mario Kart', 'Star Fox', 'Yoshi’s Story']);
+            leave(r);
+        });
+
+        it('SETTINGS-492: a search lists the game being played once', () => {
+            window.location.hash = '#settings/games';
+            const r = settings({ plugins: many(), gameId: 'mk', gameTitle: 'Mario Kart' });
+            typeIn(r, 'mario');
+            const rows = [...r.container.querySelectorAll('a.settings-row')].filter(a =>
+                a.textContent?.includes('Mario Kart'),
+            );
+            expect(rows).toHaveLength(1);
+            expect(r.text()).toContain('Playing now');
+            leave(r);
+        });
+
+        it('SETTINGS-493: a game the PC stops listing takes its history entry; no step is added', async () => {
+            window.location.hash = '#settings/games/mk';
+            const r = settings({ plugins: many() });
+            const before = window.history.length;
+            const gone = many();
+            const [n64, ...rest] = gone.data?.plugins ?? [];
+            if (n64 === undefined || gone.data === null) throw new Error('fixture');
+            const next = {
+                ...gone,
+                data: {
+                    ...gone.data,
+                    plugins: [{ ...n64, games: n64.games.filter(g => g.id !== 'mk') }, ...rest],
+                },
+            };
+            r.rerender(<SettingsPage {...props({ plugins: next })} />);
+            await tick();
+            expect(window.location.hash).toBe('#settings/games');
+            expect(window.history.length).toBe(before);
+            leave(r);
+        });
+
+        it('SETTINGS-494: the game being played says Playing on its own page', () => {
+            window.location.hash = '#settings/games/mk';
+            const playing = settings({ plugins: many(), gameId: 'mk', gameTitle: 'Mario Kart' });
+            expect(playing.container.querySelector('.game-system')?.textContent).toContain(
+                'Playing',
+            );
+            leave(playing);
+            window.location.hash = '#settings/games/mk';
+            const other = settings({ plugins: many(), gameId: 'sf', gameTitle: 'Star Fox' });
+            expect(other.container.querySelector('.game-system')?.textContent).toBe('Nintendo 64');
+            leave(other);
+        });
+    });
+
     it('SETTINGS-300: the home has no breadcrumbs (the page is titled once); a page keeps them', () => {
         const r = settings();
         expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
@@ -551,7 +833,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(10);
+            expect(heads(r)).toHaveLength(12);
         },
     );
 
@@ -1012,4 +1294,241 @@ describe('SettingsPage', () => {
             expect(fetched.mock.calls.some(c => c[0] === '/api/plugins/answers')).toBe(lists);
         },
     );
+});
+
+describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 397)', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        window.location.hash = '';
+    });
+    const game = (status: 'allowed' | 'blocked', readOn: boolean) => ({
+        gameId: 'oot',
+        title: 'Ocarina of Time',
+        plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        status,
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: { on: readOn, usable: true },
+            live: { on: true, usable: true },
+            folders: [],
+        },
+    });
+    /* the PC: the first list until a change is posted, then the list it answers with */
+    const stub = (answer: () => object) => {
+        const pc = { changed: false };
+        const first = () => ({ problem: null, games: [game('allowed', true)] });
+        const fetched = vi.fn((url: string, init?: RequestInit) => {
+            if (!url.startsWith('/api/permissions'))
+                return Promise.resolve(new Response('{}', { status: 404 }));
+            if (init?.method === 'POST') pc.changed = true;
+            return Promise.resolve(new Response(JSON.stringify(pc.changed ? answer() : first())));
+        });
+        vi.stubGlobal('fetch', fetched);
+        return fetched;
+    };
+    const settle = () =>
+        act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+
+    it('opens from the home, goes into a game with its crumb, and a press shows the PC’s answer, not the first list', async () => {
+        const fetched = stub(() => ({ problem: null, games: [game('blocked', false)] }));
+        window.location.hash = '';
+        const r = settings();
+        r.click(row(r, 'Permissions'));
+        await settle();
+        const list = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')];
+        const go = list.find(a => a.textContent?.includes('Ocarina of Time'));
+        expect(go?.textContent).toContain('● Allowed');
+        r.click(go);
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/oot');
+        const crumbs = [...r.container.querySelectorAll('.settings-crumbs li')].map(
+            c => c.textContent,
+        );
+        expect(crumbs).toEqual(['Settings', 'Permissions', 'Ocarina of Time']);
+        const read = [
+            ...r.container.querySelectorAll<HTMLButtonElement>('button[role="switch"]'),
+        ].find(b => b.textContent?.includes('Let GameSlate read this game'));
+        expect(read?.getAttribute('aria-checked')).toBe('true');
+        r.click(read);
+        await settle();
+        const post = fetched.mock.calls.find(([, init]) => init?.method === 'POST');
+        expect(post?.[0]).toBe('/api/permissions/read');
+        expect(post?.[1]?.body).toBe(JSON.stringify({ gameId: 'oot', on: false }));
+        expect(r.text()).toContain('● Blocked');
+        expect(read?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('SETTINGS-460: a game’s page through the page is titled once', async () => {
+        stub(() => ({ problem: null, games: [game('allowed', true)] }));
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        await settle();
+        const titles = [...r.container.querySelectorAll('h2, h3')].map(h => h.textContent);
+        expect(titles.filter(t => t === 'Permissions' || t === 'Ocarina of Time')).toEqual([
+            'Ocarina of Time',
+        ]);
+    });
+
+    it('SETTINGS-463: the list through the page puts a blocked game before an allowed one', async () => {
+        const blocked = { ...game('blocked', false), gameId: 'b', title: 'B Blocked' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({ problem: null, games: [game('allowed', true), blocked] }),
+                    ),
+                ),
+            ),
+        );
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        await settle();
+        const titles = [...r.container.querySelectorAll('a.settings-row .settings-row-title')].map(
+            t => t.textContent,
+        );
+        expect(titles).toEqual(['B Blocked', 'Ocarina of Time']);
+    });
+
+    it('SETTINGS-501: Back from a game returns to the same place in the Permissions list: scrolled, with the opened game’s row focused', async () => {
+        const second = { ...game('allowed', true), gameId: 'mm', title: 'Majora’s Mask' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({ problem: null, games: [game('allowed', true), second] }),
+                    ),
+                ),
+            ),
+        );
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        document.body.append(r.container);
+        await settle();
+        const page = r.container.querySelector<HTMLElement>('.settings-page');
+        if (page === null) throw new Error('no settings page');
+        page.scrollTop = 90;
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+                a.textContent?.includes('Majora'),
+            ),
+        );
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/mm');
+        expect(page.scrollTop).toBe(0);
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === 'Permissions',
+            ),
+        );
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions');
+        expect(page.scrollTop).toBe(90);
+        expect(document.activeElement?.getAttribute('data-game')).toBe('mm');
+        r.container.remove();
+    });
+
+    it('SETTINGS-501: a game opened by its address, with no list before it, takes no focus when the list returns', async () => {
+        stub(() => ({ problem: null, games: [game('allowed', true)] }));
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        document.body.append(r.container);
+        await settle();
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === 'Permissions',
+            ),
+        );
+        await settle();
+        expect(document.activeElement?.getAttribute('data-game')).toBeNull();
+        r.container.remove();
+    });
+
+    it('SETTINGS-397: a screen that is not paired is told how to add the device and the PC is never asked', async () => {
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const unpaired = pairingApi({
+            view: { asker: 'unpaired', hasMain: true },
+        });
+        window.location.hash = '#settings/permissions';
+        const r = settings({ pairing: unpaired });
+        await settle();
+        expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
+            false,
+        );
+    });
+
+    it('SETTINGS-480, 481: a game’s page in Games shows its state from the PC’s list, read for a paired screen, and links to its permissions', async () => {
+        window.location.hash = '#settings/games/oot';
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const base = pluginView().games[0];
+        if (!base) throw new Error('the fixture has a game');
+        const soh = pluginView({
+            id: 'soh',
+            name: 'Ship of Harkinian',
+            games: [{ ...base, id: 'oot', title: 'Ocarina of Time' }],
+        });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }) });
+        await settle();
+        const row = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+            a.textContent?.includes('Permissions'),
+        );
+        expect(row?.textContent).toContain('● Allowed');
+        expect(row?.getAttribute('href')).toBe('#settings/permissions/oot');
+        expect(fetched.mock.calls.some(c => c[0] === '/api/permissions')).toBe(true);
+    });
+
+    it('SETTINGS-481: an unpaired screen has no such row and asks the PC for no list', async () => {
+        window.location.hash = '#settings/games/oot';
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const base = pluginView().games[0];
+        if (!base) throw new Error('the fixture has a game');
+        const soh = pluginView({
+            id: 'soh',
+            games: [{ ...base, id: 'oot', title: 'Ocarina of Time' }],
+        });
+        const unpaired = pairingApi({ view: { asker: 'unpaired', hasMain: true } });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }), pairing: unpaired });
+        await settle();
+        expect(r.text()).not.toContain('● Allowed');
+        expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
+            false,
+        );
+    });
+
+    it('SETTINGS-415: a game the PC says must agree to the files again is asked on its page, and the yes goes to the PC with the game’s id', async () => {
+        window.location.hash = '#settings/permissions/oot';
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            problem: null,
+                            games: [{ ...game('allowed', true), filesAgain: true }],
+                        }),
+                    ),
+                ),
+            ),
+        );
+        const acceptFiles = vi.fn(async () => {});
+        const grants = [{ folder: '~/Games/Ship', pattern: '*.o2r' }];
+        const soh = pluginView({
+            id: 'soh',
+            files: {
+                lines: [{ folder: '~/Games/Ship', files: 'the .o2r file' }],
+                grants,
+                accepted: true,
+                problem: null,
+            },
+        });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }, { acceptFiles }) });
+        await settle();
+        act(() => r.click(r.button('Agree to these files')));
+        expect(acceptFiles).toHaveBeenCalledWith('soh', grants, 'oot');
+    });
 });

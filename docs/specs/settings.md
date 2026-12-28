@@ -1696,6 +1696,208 @@ floors and places stay tabs, a dropdown only where they don't fit (the maintaine
 - **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
   The Map's pickers are outside it.
 
+## Games and a game's page (#546, part 7c)
+
+Games is a page of Settings, and each game has its own page. Plugins stay apart. The PC sends no
+console field for a game: a game's system is the name of the plugin that provides it, which a
+console plugin gives in full ("Nintendo 64"; the build skill's rule for a manifest's `name`). Deleting
+built maps waits for a daemon route (none exists), and a game's permissions row waits for the
+Permissions page (a separate job).
+
+- **SETTINGS-370** Games is a page of Settings with its own address, `#settings/games`, and a row
+  on the home list (under "Your PC") that says how many games the PC lists. Its breadcrumbs read
+  Settings, Games.
+- **SETTINGS-371** A game's row, wherever it is listed, says the title, its system (the plugin's
+  name, left out when it is the title, SETTINGS-445) and, for the game being played, a mark and the
+  word "Playing". Tapping a row opens the game's page. _(changed 2026-12-28, the approved
+  mock-up: the list is no longer grouped under each plugin, SETTINGS-440)_
+- **SETTINGS-372** The game being played is first, apart, under "Playing now"; with none playing
+  there is no such group.
+- **SETTINGS-373** "Find a game" filters the list as the player types: a game stays when its title
+  or its plugin's name holds every word typed, ignoring case. With no match the page says "No game
+  matches." and draws no group. Typing never changes the address.
+- **SETTINGS-374** A game's page has its own address, `#settings/games/<id>`; the id is matched
+  against the games the PC lists and is never used to build a path or markup, so an id it doesn't
+  list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
+  returns to the same place in the list.
+- **SETTINGS-375** The game's page has a
+  "Provided by" row, "<plugin name>" with its version, that opens that plugin's page
+  (`#settings/plugins/<id>`).
+- **SETTINGS-376** The page's "Maps" block says how maps are being made now, as the headline, and
+  the one button that follows: "Maps are built as you play" with Build; "Building every map…" with
+  Stop while a build of this game runs; "Every map is built" with Rebuild; "Maps are paused (the
+  game's files are off)" with no button, while the game, or every folder it builds from, is
+  blocked. A game whose maps can't be told says so and offers Build. No folder to build from says
+  so and offers no button.
+- **SETTINGS-377** Build and Rebuild start the build the Plugins page starts (`/api/jobs/start`,
+  with the game's id and its first folder that isn't blocked); Stop cancels the running job
+  (`/api/jobs/cancel`). While the plugin's files aren't all accepted, Build reads "Review files"
+  and asks first, as FILES-09 says. A device that may not change things sees no button.
+  Under the headline come "Now" and, beside Build or Rebuild, what it does, in words.
+- **SETTINGS-378** Every button on the Games pages is words only and outlined (SETTINGS-489, the approved mock-up: Build and Rebuild were solid red until 2026-12-28); nothing carries a `title`;
+  a state is a mark and
+  a word; what is tapped is 44 px high at least.
+- **SETTINGS-379** A game page open while the PC stops listing its game goes back to the list,
+  in place of that page's address.
+
+### Systems, one title, one line of breadcrumbs (the approved mock-up, 2026-12-28)
+
+- **SETTINGS-440** Under "Find a game" and "Playing now", Games has a "Systems" group: one row per
+  system (the plugin's name), with the number of games it has and a chevron, in name order. There
+  is no heading per plugin.
+- **SETTINGS-441** A system's row opens its games, at its own address
+  `#settings/games/system/<plugin id>`: the page is titled by the system's name, lists that
+  system's games (rows as SETTINGS-371), and its breadcrumbs read Settings, Games, the system. An
+  id the PC doesn't list opens the list.
+- **SETTINGS-442** The search box reads "Name or console". With something typed, the games that
+  match are listed as rows with no Systems group.
+- **SETTINGS-443** A game's page is titled once, by the game's name, as the page's heading (not
+  "Games" with the name again below it); the one line under it is its system, and is left out
+  when it is the game's name.
+- **SETTINGS-444** The breadcrumbs stay on one line with a chevron between steps; a step too long
+  for the line is cut short with an ellipsis, never wrapped. It is the shared component, so every
+  page that has them.
+- **SETTINGS-445** A game and its plugin of the same name (ignoring case) are printed once, in a
+  game's rows and under its page's title.
+
+### Review of the Games pages (#865, 2026-12-28)
+
+Where the approved mock-up and an earlier line here differ, the mock-up wins (SETTINGS-376, 378,
+443 and 371 are changed below, not weakened).
+
+- **SETTINGS-485** The breadcrumbs of every page fit a phone's 390 px: a step too long for the line,
+  the middle ones as well as the last, is cut short with an ellipsis, and the first ("Settings") and
+  the chevrons keep their room. `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a
+  plugin with a long name → Credits at 390 px (written on a machine with no browser, so its first
+  run is the Thinkpad's).
+- **SETTINGS-486** Back from a game to Games returns to the same place: what was typed in "Find a
+  game", how far the page was scrolled, and the row that was opened, which takes the focus again.
+- **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
+  system's list scrolled as it was, with the game's row focused; Back from the system to Games
+  returns to the list with the system's row focused.
+- **SETTINGS-488** "Now" says what is true under the headline: "Each area is built the first time
+  you reach it, with a short wait." only under "Maps are built as you play"; "Every map is being
+  built." while building; "Every map is already built." when built;
+  and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
+- **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
+  outlined like the rest (the approved mock-up; this replaces "solid red" in SETTINGS-378).
+- **SETTINGS-490** A game's title and the one line under it sit together (no wide gap between the
+  heading and the line).
+- **SETTINGS-491** A system's own page doesn't repeat the system under each of its games.
+- **SETTINGS-492** A search lists the game being played once, under "Playing now", not again among
+  the matches (SETTINGS-372).
+- **SETTINGS-493** A game page open while the PC stops listing its game replaces its history entry:
+  Back does not return to it (SETTINGS-379).
+- **SETTINGS-494** The game being played shows "Playing" on its own page.
+- **SETTINGS-495** A screen reader doesn't read the chevron between breadcrumb steps as part of a
+  step's name.
+
+## Settings → Permissions: every game's state and switches (#546 part 4, the page)
+
+The web half of the Permissions section above, against `4-permissions.png`, on the routes the daemon
+already has (`GET /api/permissions`, `POST /api/permissions/read|live|folder|remove`; no new route).
+The page works out nothing: the status word and each switch come from the daemon's payload
+(SETTINGS-252). SETTINGS-390 to 409 are reserved for it. **Left for later, with the reason:** the
+mock-up's "Exact details" row, its program and file-type lines and its Downloads group need fields
+the payload doesn't carry (the plugin's plain names beside file names, a plugin-side change), and
+the Games page's link from "A game" to its permissions waits for that page to land.
+
+- **SETTINGS-390** Settings has a Permissions page at `#settings/permissions`, in the "Your PC" group of
+  the home list. It lists every game `GET /api/permissions` names,
+  one row each: the game's title, its plugin's name, and its status as a mark and a word.
+- **SETTINGS-391** The word is the payload's status (Allowed, Partly allowed, Blocked, Asks first) and
+  nothing else: the page repeats none of the status rules, so a payload whose switches disagree with
+  its status still shows the status it was sent, on the list and on the game's page alike.
+- **SETTINGS-392** A game has its own page at `#settings/permissions/<game id>`, with breadcrumbs
+  Settings, Permissions, the game's title (a step returns to the list). It shows "Let GameSlate read
+  this game", then under "While you play" "Follow the game live", then under "Files, to build maps"
+  one switch per folder the payload lists, each drawn as This screen's switches are (SETTINGS-462: a
+  mark that is there only when on, and `aria-checked` for the rest), never by colour alone.
+  An address naming no game the PC lists shows the list.
+- **SETTINGS-393** A folder switch that is shared names the other games on its row, in the game's
+  titles as text, before it is pressed (SETTINGS-291).
+- **SETTINGS-394** Pressing a switch posts the opposite to the matching route with the game's id (and
+  the folder for a folder) and shows what the PC answers, never what was asked: nothing changes
+  on the screen until the PC's list says so, and a refusal's reason is written on the page.
+- **SETTINGS-395** "Remove permissions" is a red-outlined button; it opens one popup that says what
+  goes (this game's answers, block, live switch and the files it agreed) and what stays (folder
+  blocks, the game's maps, notes, pins and progress) before it asks, and its confirm posts
+  `remove` for that game. Cancel posts nothing.
+- **SETTINGS-396** While the PC says a file can't be used (`problem`), the page says so in the PC's
+  words at the top, and no switch or Remove is usable (the games show the Blocked the PC sends).
+- **SETTINGS-397** A screen that is not paired (PAIRING-17) is not sent the list: `GET /api/permissions`
+  is paired-only, so the page does not ask for it, and says in place of the switches how to add
+  the device (the words of PAIRING-17's note: Settings → Share with another device → Add a
+  device). It shows no switch and no Remove.
+- **SETTINGS-398** The page reads the PC's list when it opens, every 5 seconds while it is open (so a
+  game another device blocked or allowed shows here without a press), after each change and when
+  another part of Settings has changed the PC's plugins, so a status shown here and elsewhere
+  agree. A read that began before a change is dropped, so an older list never lands over the PC's
+  answer to it; a refusal's reason stays until the next change, whatever a poll reads; while the
+  last read failed the switches shown are unusable (they may not be the PC's now), and before the
+  first answer the page says it is reading. On a Blocked game the live switch's line says nothing
+  is followed while it is blocked.
+- **SETTINGS-415** After Remove, a game with maps must agree to its plugin's files again before a map
+  is built (SETTINGS-276, 292). Each game in the paired `GET /api/permissions` carries `filesAgain`
+  (the PC's own mark, exact: true only while it holds that game's mark, false after its own files
+  answer, never another game's; `GET /api/plugins` gains nothing, SETTINGS-257). A paired screen's
+  game page shows, while it is true, the plugin's files with "Agree to these files", and the
+  answer is sent with the game's id (`POST /api/plugins/files` with `gameId`), which clears that
+  game's mark only. _(The Map's and the cog's own build buttons still refuse with the PC's
+  "Review the files…" words and do not ask; the question is here, on the game's page.)_
+- SETTINGS-399 On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
+  and nothing has a `title`: the Thinkpad's pictures (`tools/ui-check-nav.mjs` lists the page).
+
+Fixes to the Permissions pages toward the approved `3-game.png` and `4-permissions.png` (SETTINGS-460
+to 479 are reserved for them). **Left out, with the reason:** the line under a game's title is the
+game's system in the mock-up, but neither `GET /api/permissions` nor the plugin list carries one, so
+no system is written (the daemon is not widened); the breadcrumb's chevron is the shared
+breadcrumb's styling, changed elsewhere.
+
+- **SETTINGS-460** A game's permissions page has one title, the game's own name: the page's own
+  "Permissions" heading is not drawn above it. The one line under it is the game's status as a mark
+  and a word (SETTINGS-391), and its plugin's name only when that differs from the game's name.
+- **SETTINGS-462** "Let GameSlate read this game", "Follow the game live" and each folder switch
+  are the same row as "Keep the screen awake" on This screen (`OptionToggle`), the words on the
+  left and the mark on the right, and are announced as switches (`role="switch"`, `aria-checked`).
+- **SETTINGS-463** The list of games puts every game that is not Allowed (Blocked, Asks first,
+  Partly allowed) first, then the Allowed ones, each group in the PC's order.
+- **SETTINGS-464** A game row says its plugin's name only when it differs from the game's name:
+  "Blasphemous" by "Blasphemous" is printed once.
+
+Follow-ups from the lead's re-review of the Permissions pages (SETTINGS-500 to 519 are reserved).
+
+- **SETTINGS-500** The shared on/off row (`OptionToggle`, and the Map's option rows) draws the
+  approved mock-up's switch, not a tick box: a 52 by 30 px pill with a white 22 px knob that sits
+  on the right when on, green when on (the one token `--switch-on`, the mock-up's green). Changed once,
+  so every page that uses the row has it. The row stays a button of 44 px at least, works from the
+  keyboard and keeps its focus ring, and a row announced as a switch keeps `aria-checked`.
+  (Under Plugins' pages the row still says "On" or "Off" in words, SETTINGS-163.)
+- **SETTINGS-501** Back from a game's page returns to the Permissions list where it was left:
+  scrolled as before, with the game that was opened focused. A game opened by its address, with no
+  list before it, takes no focus.
+- **SETTINGS-502** A row's words (a long folder path) break anywhere and shrink, so the switch is
+  never pushed off the screen.
+- **SETTINGS-503** The Permissions breadcrumbs are kept on one line, a step too long cut short with
+  an ellipsis, by the shared breadcrumbs (SETTINGS-444, there is no wrapper of Permissions' own),
+  and a test of the stylesheet fails when they may wrap again.
+- **SETTINGS-504** A row's label is at least as large as the help line under it.
+
+A game's page links to its permissions (#546, the mock-up's `3-game.png`; SETTINGS-480, 481).
+
+- **SETTINGS-480** A game's page in Games has, above "Provided by", a row "Permissions" that says the
+  game's state as Settings → Permissions does (a mark and one of its four words, SETTINGS-391) and
+  opens that game's permissions page (`#settings/permissions/<id>`).
+- **SETTINGS-481** The state is the PC's own permissions list, read (and kept current, SETTINGS-398)
+  while a game's page is open, for a paired screen only: a screen that is not paired asks the PC for
+  no list and the page has no such row, and neither has a game the PC's list does not name.
+- _SETTINGS-465 (not built: it would need the list read while the home list is open, one more
+  request on every visit) The home list's "Permissions" row says a value ("All allowed", "2 need
+  you"). Until then the row carries no value._
+- **SETTINGS-482** Every on/off option row in the app is the one switch: the Map's option rows
+  (Map view, POIs, areas, categories) are drawn by the shared `OptionToggle` (the green switch of
+  SETTINGS-500), not a copy of it, so a change to the switch reaches them all.
+
 ## Settings: Storage, and the Danger zone (#546)
 
 Storage is a page under Help. The Danger zone is a group on Settings' list whose rows are not

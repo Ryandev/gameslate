@@ -7,7 +7,11 @@ const PATHS: Record<SettingsPageId | 'phone' | 'chevron' | 'close', ReactNode> =
     connection: (
         <path d="M2 9a14 14 0 0 1 20 0M5 13a9 9 0 0 1 14 0M8.5 16.5a4 4 0 0 1 7 0M12 20h.01" />
     ),
+    games: (
+        <path d="M7 8h10a4 4 0 0 1 4 4v2a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-2a4 4 0 0 1 4-4zM8 10v3M6.5 11.5h3M16 11h.01M18 13h.01" />
+    ),
     plugins: <path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10" />,
+    permissions: <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6zM9 12l2 2 4-4" />,
     share: <path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" />,
     screen: <path d="M3 5h18v11H3zM8 20h8M12 16v4" />,
     spoilers: (
