@@ -859,7 +859,7 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         expect(lines(true).map(l => l.folder)).not.toContain('~/Apps/soh');
     });
 
-    it('#741: the found folder carries the line of the files an agreement then adds, word for word', () => {
+    it('FIRSTRUN-90: the found folder carries the line of the files an agreement then adds, word for word', () => {
         const r = rig();
         touch(path.join(home, 'Apps', 'soh', 'oot.o2r'));
         r.run(path.join(home, 'Apps', 'soh', 'soh'));
@@ -1155,7 +1155,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(listedGame(c.listing()).found ?? null).toBeNull();
     });
 
-    it('#741: the found folder and its line are for the PC and a paired device; a stranger gets neither, nor a path', () => {
+    it('FIRSTRUN-92: the found folder and its line are for the PC and a paired device; a stranger gets neither, nor a path', () => {
         const r = rig();
         touch(path.join(home, 'Apps', 'soh', 'oot.o2r'));
         const { c } = controlWith(r);

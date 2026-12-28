@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { PRODUCT_NAME } from '../brand.js';
 import type { GameManifest, GameState, MapLandmark } from '@gameslate/sdk';
 import {
     effectiveLandmarkKind,
@@ -63,7 +64,7 @@ export function useLocationInfo(
     const objectives = useMemo(() => (manifest ? objectivesById(manifest) : undefined), [manifest]);
 
     /* the place's own name: the map's caption, which the floors' buttons sit under */
-    const placeTitle = locMeta?.name ?? manifest?.title ?? packTitle ?? 'GameSlate';
+    const placeTitle = locMeta?.name ?? manifest?.title ?? packTitle ?? PRODUCT_NAME;
     /* where the player is out of context, with the floor they're on where the pack gives levels
      * ("Lea Monde › Wine Cellar › Gallows", MAP-39) */
     const position = gameState?.position;

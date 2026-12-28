@@ -9,6 +9,7 @@ import {
     type GuidePage,
 } from '../guides/guides.js';
 import type { GamePhase, JobStatus, ServedPackData } from '@gameslate/sdk';
+import { PRODUCT_NAME } from '../brand.js';
 import type { PanelId } from '../settings/appConfig.js';
 import {
     IconBook,
@@ -45,7 +46,7 @@ export const TAB_LABEL: Record<PanelId, string> = {
 
 /** A page's name in its title strip: the theme's words for it, else the app's. */
 export function pageTitle(page: Page, titles: Partial<Record<PanelId, string>>): string {
-    if (page === 'settings') return 'GameSlate settings';
+    if (page === 'settings') return `${PRODUCT_NAME} settings`;
     return isGuidePage(page) ? 'Guide' : (titles[page] ?? TAB_LABEL[page]);
 }
 

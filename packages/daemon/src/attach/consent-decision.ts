@@ -31,8 +31,8 @@ export interface DecisionInput {
     blocked: boolean;
     /** the build the program matched, or null when the reader did not say */
     buildId: string | null;
-    /** every build the plugin lists for the game now, by id */
-    listed: readonly string[];
+    /** every build the plugin lists for the game now */
+    builds: readonly ProgramBuild[];
     entries: readonly ConsentEntry[];
     /** Allow was answered for a program that matched no build, which nothing can key */
     answeredNoBuild: boolean;
@@ -42,14 +42,23 @@ export interface DecisionInput {
     notNowUpdate: boolean;
 }
 
-/** The ids the plugin lists now that an Allow of this game never saw (SETTINGS-112). */
+export interface ProgramBuild {
+    id: string;
+    name?: string;
+    kind?: string;
+}
+
+/** The ids the plugin lists now that an Allow of this game never saw (SETTINGS-112), but not a
+ * Windows program: it counts only once started, when it asks for itself (SETTINGS-610). */
 export function addedPrograms(
     entries: readonly ConsentEntry[],
-    listed: readonly string[],
+    builds: readonly ProgramBuild[],
 ): string[] {
     const allows = entries.filter(e => e.answer === 'allow');
     if (allows.length === 0) return [];
-    return listed.filter(id => allows.some(e => !e.listed.includes(id)));
+    return builds
+        .filter(b => !isWindowsProgram(b) && allows.some(e => !e.listed.includes(b.id)))
+        .map(b => b.id);
 }
 
 /** A build the manifest names as a Windows program: a program build whose name ends `.exe`. The
@@ -70,17 +79,17 @@ export function coveredByUpdate(
 }
 
 export function decide(input: DecisionInput): Decision {
-    const { entries, buildId, listed } = input;
+    const { entries, buildId, builds } = input;
     const covering = buildId === null ? undefined : entries.find(e => e.builds.includes(buildId));
     const allowed = entries.some(e => e.answer === 'allow');
     /* block always wins, and both records stay (SETTINGS-117) */
     if (input.blocked)
         return { kind: 'refused', reason: allowed ? 'blocked-though-allowed' : 'blocked' };
-    const added = addedPrograms(entries, listed);
+    const added = addedPrograms(entries, builds);
     if (added.length > 0) return { kind: 'paused', added, notNow: input.notNowUpdate };
     if (covering?.answer === 'never') return { kind: 'refused', reason: 'never' };
     if (covering?.answer === 'allow')
-        return buildId !== null && listed.includes(buildId)
+        return buildId !== null && builds.some(b => b.id === buildId)
             ? { kind: 'read' }
             : { kind: 'refused', reason: 'not-listed' };
     if (input.answeredNoBuild) return { kind: 'refused', reason: 'not-listed' };

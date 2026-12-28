@@ -2,6 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { newStatusBuffer, writeStatus, type TrayCommands } from './menu.js';
 import { WM_CLOSE, WM_PAIRING_NOT_RESET } from './window.js';
 import { TrayMessageSchema, trayWorkerData, type TrayWorkerData } from './worker.js';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * The daemon's side of the Windows tray icon (docs/specs/windows-tray.md): starts the tray's
@@ -12,7 +13,7 @@ import { TrayMessageSchema, trayWorkerData, type TrayWorkerData } from './worker
 /* how often the status line is refreshed: a menu opened just after a game starts may lag by this */
 const STATUS_REFRESH_MS = 1000;
 /** The status line when it can't be worked out. */
-export const STATUS_UNKNOWN = "Status unknown (GameSlate's log says why)";
+export const STATUS_UNKNOWN = `Status unknown (${PRODUCT_NAME}'s log says why)`;
 /* how long the tray's thread has to take its icon down before it's terminated */
 const CLOSE_WAIT_MS = 3000;
 
@@ -45,7 +46,7 @@ export interface Tray {
 }
 
 /** The hidden window's title: the port tells two GameSlates' windows apart (a check finds it). */
-export const trayWindowTitle = (port: number) => `GameSlate on port ${port}`;
+export const trayWindowTitle = (port: number) => `${PRODUCT_NAME} on port ${port}`;
 
 const newWorker = (entryFile: string, data: TrayWorkerData): TrayThread =>
     new Worker(entryFile, { workerData: data });
@@ -98,7 +99,7 @@ export function startTray(o: TrayOptions): Tray {
             koffiPath: o.koffiPath,
             iconPath: o.iconPath,
             title: trayWindowTitle(o.port),
-            tip: 'GameSlate',
+            tip: PRODUCT_NAME,
             status,
         }),
     );
@@ -118,12 +119,12 @@ export function startTray(o: TrayOptions): Tray {
         if (m.type === 'log') o.log(m.line);
         else if (m.type === 'ready') {
             hwnd = BigInt(m.hwnd);
-            if (m.iconShown) o.log('[tray] GameSlate is in the tray');
+            if (m.iconShown) o.log(`[tray] ${PRODUCT_NAME} is in the tray`);
         } else if (o.commands.run(m.command) === 'reset-failed') tellResetFailed(o, hwnd);
     });
     thread.on('error', e =>
         o.log(
-            `[tray] GameSlate has no tray icon: ${e.message}. It runs on; open it at http://localhost:${o.port}`,
+            `[tray] ${PRODUCT_NAME} has no tray icon: ${e.message}. It runs on; open it at http://localhost:${o.port}`,
         ),
     );
     /* a PostMessageW that can't be bound or refuses leaves terminate, said in the log */

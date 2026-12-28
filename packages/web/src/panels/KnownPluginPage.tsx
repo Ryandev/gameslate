@@ -38,7 +38,7 @@ export function KnownPluginPage(props: { known: KnownPlugin; api: PluginsApi }) 
     const { asking, setAsking, busy, problem, install } = useInstall(known, props.api);
     return (
         <div className="plugin-page">
-            <h3 className="plugin-page-title">{known.name}</h3>
+            <h2 className="plugin-page-title">{known.name}</h2>
             <p className="plugin-page-state">
                 <span aria-hidden="true">○ </span>
                 Not installed

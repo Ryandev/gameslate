@@ -102,13 +102,13 @@
 }
 .pad-k-outline {
     fill: var(--surface);
-    stroke: currentColor;
+    stroke: var(--ink);
     stroke-width: 2;
     stroke-linejoin: round;
 }
 .pad-k-inner {
     fill: none;
-    stroke: currentColor;
+    stroke: var(--ink);
     stroke-width: 2;
 }
 .pad-k-solid {
@@ -129,7 +129,7 @@
 /* a button under the pad is dashed, and says so (PADREF-09) */
 .pad-k-hidden {
     fill: none;
-    stroke: currentColor;
+    stroke: var(--ink);
     stroke-width: 2;
     stroke-dasharray: 5 4;
 }
@@ -137,9 +137,10 @@
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
-    opacity: 0.4;
+    opacity: 0.65;
 }
-/* faint by colour, not by opacity: a see-through shoulder button would show the one behind it
+/* only its letter or symbol: its outlines take the ink itself, or the pad looks part drawn
+ * (PADREF-98). Faint by colour, not by opacity: a see-through shoulder button would show the one behind it
  * through itself (PADREF-59) */
 .pad-button.is-faint {
     color: color-mix(in srgb, var(--ink) 60%, var(--surface));

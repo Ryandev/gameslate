@@ -111,6 +111,9 @@ Anything with a place to move through, a track or a board still gets one.
 - **"No way out" is checked in the actors' code** (`nextEntrance` and its like), not only in the exit
   list: Great Bay Temple's turtle and Stone Tower's emblem are actors, and the README said there was
   no exit. One test follows every tap from the first field and lists each place no tap reaches, with why.
+  Follow them at the default level too, on a device that has seen only the first place: a door to a place
+  not reached is a "?" that opens nothing. A town's shops say they are known from its streets, by `reachedWhen`
+  (Clock Town's all were "?" to the first player, 2026-12-28, though every link was in the maps).
 - **One id for several of the game's scenes is a wrong map** unless they are one place. A test lists every
   shared id with its reason: four Kokiri houses all showed the same one (Zelda 0.8.43, 2026-12-27).
 

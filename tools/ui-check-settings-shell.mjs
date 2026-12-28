@@ -6,7 +6,7 @@
  * theme set on the root, with getBoundingClientRect and computed styles:
  *  - SETTINGS-155: Settings wears its own charcoal, white and the icon's red, not the game's;
  *  - SETTINGS-156: one column: no child of the page is wider than a phone's column, on the iPad too;
- *  - SETTINGS-163: the popup's buttons are one width, stacked, on the right; the next step is solid
+ *  - SETTINGS-163, SETTINGS-585: the popup's buttons are side by side, on the right; the next step is solid
  *    red, a plain button is outlined, a danger button has a red outline and a red word;
  *  - SETTINGS-166: lettering is 4.5:1 or better and everything tapped is at least 44 px;
  *  - the page behind a popup does not scroll (SETTINGS-161);
@@ -196,6 +196,7 @@ function measurePopup() {
         cls: b.className,
         w: box(b).width,
         h: box(b).height,
+        left: box(b).left,
         right: box(b).right,
         top: box(b).top,
         colour: css(b, 'color'),
@@ -277,21 +278,14 @@ function judgePopup(label, m, fail) {
         `${label}: the popup's buttons are ${m.buttons.map(b => b.what)}`,
     );
     if (!confirm) return;
+    /* SETTINGS-585: side by side, Cancel left; the finer measure is ui-check-settings-popup.mjs */
     fail(
-        Math.abs(cancel.w - confirm.w) < 0.5,
-        `${label}: SETTINGS-163 the buttons are ${cancel.w} and ${confirm.w} px wide`,
-    );
-    fail(
-        confirm.top >= cancel.top + cancel.h - 0.5,
-        `${label}: SETTINGS-163 the buttons are not stacked`,
-    );
-    fail(
-        Math.abs(cancel.right - confirm.right) < 0.5,
-        `${label}: SETTINGS-163 the buttons do not share a right edge`,
+        confirm.left >= cancel.right - 0.5 && Math.abs(confirm.top - cancel.top) < 0.5,
+        `${label}: SETTINGS-585 the popup's buttons are not side by side`,
     );
     fail(
         m.popup.right - confirm.right < 40,
-        `${label}: SETTINGS-163 the buttons are ${(m.popup.right - confirm.right).toFixed(0)} px from the popup's right, not on it`,
+        `${label}: SETTINGS-585 the buttons are ${(m.popup.right - confirm.right).toFixed(0)} px from the popup's right, not on it`,
     );
     fail(
         cancel.background === 'rgba(0, 0, 0, 0)' && cancel.border === cancel.colour,

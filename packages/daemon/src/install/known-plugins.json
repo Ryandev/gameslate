@@ -59,14 +59,14 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.3.4",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.4/dreamcast-0.3.4.zip",
-            "sha256": "78c5a47ffd7f22e551247ebdf13b2f6c162de11965531179d529b074e6e2a5cd",
+            "version": "0.3.5",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.5/dreamcast-0.3.5.zip",
+            "sha256": "3c16b7c4e3ab6984fca3a00d486212dd02746a00b356bab83b17b996f3443679",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
                 "author": "Ryandev",
-                "version": "0.3.4",
+                "version": "0.3.5",
                 "sdkApi": 5,
                 "minSdk": "0.36.0",
                 "credits": [
@@ -155,11 +155,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "1e8f717ce198a69ca3b8c5d05aea07c04705d2c5b8be807025e529e22588baee"
+                    "sha256": "3f706eb86fba8e9f4c0dcf2c368ed3b9b8051a3d402d9e84cab392766d0b2dc3"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b99908c0bddc2e473ddb6e52bff70cfa248234ca40cb05f789f6f23979065348"
+                    "sha256": "ef7b5d3b674911fe362358dc1ed0c90d6eec60b982a0fc6ca187c19f6804b1fa"
                 }
             }
         },
@@ -1924,14 +1924,14 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.46",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.46/shipofharkinian-0.8.46.zip",
-            "sha256": "7cc1696705d2dea680bc06c3e502ebeb1117bae079bdb714b45f07c879e3719b",
+            "version": "0.8.47",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.47/shipofharkinian-0.8.47.zip",
+            "sha256": "512f9e9f953166d3b64b75afd81b0069e8a16ba411ae257448443988d087dd00",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.46",
+                "version": "0.8.47",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [

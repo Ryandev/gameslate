@@ -201,7 +201,7 @@ export function InstalledPluginPage(props: {
     const state = stateOf(plugin);
     return (
         <div className="plugin-page">
-            <h3 className="plugin-page-title">{plugin.name}</h3>
+            <h2 className="plugin-page-title">{plugin.name}</h2>
             <p className={`plugin-page-state${state.waiting ? ' is-waiting' : ''}`}>
                 <span aria-hidden="true">● </span>
                 {state.word}
@@ -254,7 +254,7 @@ export function InstalledPluginPage(props: {
 export function PluginCreditsPage({ plugin }: { plugin: PluginView }) {
     return (
         <div className="plugin-page">
-            <h3 className="plugin-page-title">{plugin.name}</h3>
+            <h2 className="plugin-page-title">{plugin.name}</h2>
             {hasCredits(plugin) ? (
                 <PluginCreditList plugin={plugin} />
             ) : (

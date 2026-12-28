@@ -224,3 +224,12 @@
     gap: 2px;
     margin: 0;
 }
+/* Reading now and Never read (SETTINGS-580): cards like the plugin cards, their words not on the edge */
+.settings-page :is(.reading-now, .never-read) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+}

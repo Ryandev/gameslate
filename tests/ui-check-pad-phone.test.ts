@@ -12,6 +12,7 @@ import {
     shoulderProblems,
     type BoxMeasure,
 } from '../tools/ui-check-pad-box.mjs';
+import { outlineProblems } from '../tools/ui-check-pad-outlines.mjs';
 import { CONSOLE, ENTRY, bundle, onConsole } from '../tools/ui-check-pad-phone-entry.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
@@ -29,6 +30,30 @@ const clean: BoxMeasure = {
     scrolls: false,
     html: '<div>Cross</div>',
 };
+
+describe('PADREF-98: every outline of the controller is in one ink', () => {
+    const body = { stroke: 'rgb(42, 35, 22)', fill: 'rgb(232, 222, 197)' };
+    const L2 = { id: 'L2', unused: true, stroke: body.stroke, width: 2, opacity: 1 };
+    const decor = [{ stroke: body.stroke, opacity: 0.65 }];
+
+    it('passes an unused button outlined as the body is', () => {
+        expect(outlineProblems({ body, outlines: [L2], decor })).toEqual([]);
+    });
+
+    it('names a paler outline, one with no stroke and one seen through', () => {
+        for (const bad of [{ stroke: 'rgb(87, 76, 55)' }, { width: 0 }, { opacity: 0.6 }])
+            expect(outlineProblems({ body, outlines: [{ ...L2, ...bad }], decor })).toEqual([
+                expect.stringContaining("L2's outline is not drawn"),
+            ]);
+    });
+
+    it('names a part under 3:1, and a run that saw no pad or no unused button', () => {
+        const pale = [{ stroke: body.stroke, opacity: 0.4 }];
+        expect(outlineProblems({ body, outlines: [L2], decor: pale }).join()).toContain(':1');
+        expect(outlineProblems({ body, outlines: [], decor }).join()).toContain('no unused button');
+        expect(outlineProblems(null)).toHaveLength(1);
+    });
+});
 
 describe('PADREF-48: the box on a phone (the offline check on the built page)', () => {
     it('passes a box with 14 px chips at 4.5:1 inside the screen', () => {

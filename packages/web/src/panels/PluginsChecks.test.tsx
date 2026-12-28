@@ -1,4 +1,3 @@
-import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nextPluginsStep, readPluginsView } from '../../../../tools/ui-check-nav.mjs';
 import { knownPlugin, pluginsApi, pluginView } from '../testing/plugins.js';
@@ -38,12 +37,15 @@ describe("the checks' reading of Settings → Plugins", () => {
         expect(read(r.container)).toEqual({ kind: 'page', title: 'Blasphemous' });
     });
 
-    it("SETTINGS-323: arriving while its game plays, the plugin's page is what shows, not the list", () => {
+    it("SETTINGS-323: arriving while its game plays, the list is what shows, not the plugin's page", () => {
         window.location.hash = '#settings/plugins';
         const r = render(<PluginsPage api={api()} mayChange gameId="game-a" />);
         const view = read(r.container);
-        expect(view).toEqual({ kind: 'page', title: 'Blasphemous' });
-        expect(nextPluginsStep(view, 'GameCube')).toEqual({ step: 'back' });
+        expect(view).toEqual({
+            kind: 'list',
+            names: ['Blasphemous', 'GameCube', 'Sonic'],
+        });
+        expect(nextPluginsStep(view, 'GameCube')).toEqual({ step: 'row', index: 1 });
     });
 
     it('reads nothing while the list has not arrived', () => {
@@ -78,40 +80,6 @@ describe("the checks' reading of Settings → Plugins", () => {
 });
 
 describe('the list a check taps a row of stays', () => {
-    it("SETTINGS-323: is never drawn for a moment when the playing game's plugin page is about to replace it", () => {
-        window.location.hash = '#settings/plugins';
-        const seen: number[] = [];
-        let box: HTMLDivElement | null = null;
-        const keep = (el: HTMLDivElement | null) => {
-            box = el ?? box;
-        };
-        const ui = (next: ReturnType<typeof api>, loaded: boolean) => (
-            <div ref={keep}>
-                <Profiler
-                    id="plugins"
-                    onRender={() =>
-                        seen.push(
-                            box?.querySelector('.plugin-page')
-                                ? 0
-                                : (box?.querySelectorAll('a.plugin-row').length ?? 0),
-                        )
-                    }
-                >
-                    <PluginsPage
-                        api={loaded ? next : { ...next, data: null }}
-                        mayChange
-                        gameId="game-a"
-                    />
-                </Profiler>
-            </div>
-        );
-        const r = render(ui(api(), false));
-        r.rerender(ui(api(), true));
-        expect(seen.length).toBeGreaterThan(1);
-        expect(Math.max(...seen)).toBe(0);
-        expect(window.location.hash).toBe('#settings/plugins/blasphemous');
-    });
-
     it("keeps the same row element across a poll's new data", () => {
         const r = render(<PluginsPage api={api()} mayChange gameId={null} />);
         const row = r.container.querySelector('a.plugin-row');

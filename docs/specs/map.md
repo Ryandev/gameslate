@@ -1454,6 +1454,10 @@ The web half.
   left lights for 1.5 s, as the far end of a floor's way does (MAP-450): none is nearer than
   another, for each place of a game has its own origin, so one is right and none is a lie. Only a
   pin the level draws counts, and it lights once, from when it is first drawn.
+- **MAP-572** A way out that leads to a place the player has reached (MAP-499) is not held back for a
+  name inside that place's own: "Exit to Impa's House" is drawn by name, and opens the house, though
+  Impa is not met. A label that names something else unseen stays a "?", as does a way out to a place not
+  reached. _(the maintainer, 2026-12-28, playing Majora's Mask: the town's map had no links to its buildings)_
 - **MAP-520** The way back to following the player from a place opened by an exit is the one the
   first place opened from Missions has (MAP-311): opening another place from it keeps that.
   In a real browser, tapping an exit shows the other place's map and its way back is lit

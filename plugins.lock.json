@@ -11,9 +11,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.3.4",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.4/dreamcast-0.3.4.zip",
-      "sha256": "78c5a47ffd7f22e551247ebdf13b2f6c162de11965531179d529b074e6e2a5cd"
+      "version": "0.3.5",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.5/dreamcast-0.3.5.zip",
+      "sha256": "3c16b7c4e3ab6984fca3a00d486212dd02746a00b356bab83b17b996f3443679"
     },
     {
       "id": "gamecube",
@@ -60,9 +60,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.46",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.46/shipofharkinian-0.8.46.zip",
-      "sha256": "7cc1696705d2dea680bc06c3e502ebeb1117bae079bdb714b45f07c879e3719b"
+      "version": "0.8.47",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.47/shipofharkinian-0.8.47.zip",
+      "sha256": "512f9e9f953166d3b64b75afd81b0069e8a16ba411ae257448443988d087dd00"
     },
     {
       "id": "timesplitters-2",

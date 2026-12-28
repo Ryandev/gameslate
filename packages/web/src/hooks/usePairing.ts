@@ -63,6 +63,11 @@ export function mayChangeOf(view: PairingView | undefined): boolean | undefined 
     return view === undefined ? undefined : view.asker !== 'unpaired';
 }
 
+/** What a reset says when the PC's answer never arrived (the connection dropped): not that it
+ * didn't reset, for it may have (SETTINGS-587). */
+export const RESET_NO_ANSWER =
+    "The PC didn't answer, so it may have reset. Reload this page to see.";
+
 const reasonOf = async (res: Response): Promise<string> => {
     const body: unknown = await res.json().catch(() => null);
     if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string')
@@ -70,7 +75,10 @@ const reasonOf = async (res: Response): Promise<string> => {
     return `HTTP ${res.status}`;
 };
 
-async function ask(url: string, body?: object): Promise<unknown> {
+/** The fetch itself rejected: no answer came back at all (the connection dropped). */
+class NoAnswerError extends Error {}
+
+async function ask(url: string, body?: object, noAnswerIsLost = false): Promise<unknown> {
     const res = await fetch(
         url,
         body === undefined
@@ -80,7 +88,10 @@ async function ask(url: string, body?: object): Promise<unknown> {
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify(body),
               },
-    );
+    ).catch((e: unknown) => {
+        /* fetch rejects with a TypeError when nothing answered */
+        throw noAnswerIsLost && e instanceof TypeError ? new NoAnswerError() : e;
+    });
     const failure = res.ok ? '' : await reasonOf(res);
     guard(res.ok, () => failure);
     const json: unknown = await res.json();
@@ -182,16 +193,23 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
         closeCode: () => setCode(null),
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
-        reset: () =>
-            ask('/api/pairing/reset', {})
-                .then(show)
-                .then(
-                    () => null,
-                    (e: unknown) => {
-                        fail(e);
-                        return e instanceof Error ? e.message : String(e);
-                    },
-                ),
+        reset: async () => {
+            let json: unknown;
+            try {
+                json = await ask('/api/pairing/reset', {}, true);
+            } catch (e) {
+                /* Reported: only the fetch itself failing is a lost answer (SETTINGS-587); every other
+                 * failure is said in its own words, in `error` and in what reset returns */
+                const lost = e instanceof NoAnswerError;
+                fail(lost ? new Error(RESET_NO_ANSWER) : e);
+                if (lost) return RESET_NO_ANSWER;
+                return e instanceof Error ? e.message : String(e);
+            }
+            /* what the page makes of an answer it got is its own code: a failure there surfaces */
+            /* show sets the view; the view it returns is not needed here */
+            void show(json);
+            return null;
+        },
         recheck: () => {
             /* only the PC's own page may get the right to claim back; any other page keeps what its
              * first answer decided (PAIRING-59, 62) */
