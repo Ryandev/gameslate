@@ -40,6 +40,8 @@ export interface PermissionHost {
     foldersOf(gameId: string): readonly string[];
     /** a folder's real path: one folder under two names is one switch, as a build sees it */
     resolveFolder: FolderResolver;
+    /** how a saved real folder is named to a device: this start's alias, never the path (GAMEDIR-07) */
+    nameOnScreen(dir: string): string;
     /** the plugins that are loaded, with their games */
     loadedGames(): readonly LoadedGames[];
     /** whether the PC has answered where its game folders are (a hold on maps waits for it) */
@@ -221,9 +223,12 @@ export class PermissionWriter {
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
         const real = this.host.resolveFolder(folder);
-        const names = [...now.folders].filter(
-            b => b === folder || this.host.resolveFolder(b) === real,
-        );
+        /* a saved name is read as saved; a folder no plugin offers now is named to the page by this
+         * start's alias, which must find its block too */
+        const names = [...now.folders].filter(b => {
+            const saved = this.host.resolveFolder(b, 'saved');
+            return b === folder || saved === real || this.host.nameOnScreen(saved) === folder;
+        });
         for (const name of names.length > 0 ? names : [folder]) {
             const problem = this.host.blocks.setFolder(name, false, true);
             if (problem !== null) return problem;

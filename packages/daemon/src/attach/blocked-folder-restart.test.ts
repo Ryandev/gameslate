@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gameFolderRoots, resolvedFolder } from '../game-folders/game-folders.js';
+import { folderResolver, gameFolderRoots, nameOnScreen } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { snapshotFiles } from './file-snapshot.js';
 import { LegacyFiles } from './legacy-mirror.js';
@@ -52,7 +52,8 @@ function start() {
         offered: id => (id === 'g' ? { pluginId: 'demo', hasMaps: true } : null),
         foldersOf: id => (id === 'g' ? offers() : []),
         loadedGames: () => [{ pluginId: 'demo', gameIds: ['g'] }],
-        resolveFolder: f => resolvedFolder(f, pc),
+        resolveFolder: folderResolver(pc),
+        nameOnScreen: d => nameOnScreen(d, pc),
         foldersKnown: () => true,
         forgetFolders: undefined,
         foldersProblem: () => running.problem(),
@@ -62,8 +63,7 @@ function start() {
         changed: () => {},
         log: () => {},
     };
-    const problem = (dir: string) =>
-        blocks.folderProblem(running.aliasOf(dir), f => resolvedFolder(f, pc));
+    const problem = (dir: string) => blocks.folderProblem(running.aliasOf(dir), folderResolver(pc));
     return { running, blocks, writer: new PermissionWriter(host), problem };
 }
 

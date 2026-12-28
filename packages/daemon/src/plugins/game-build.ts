@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { BuildAsk, PluginManifest } from '@gameslate/sdk';
 import { gameFolderChoices, inputLocationFor } from '../game-folders/agreed-folders.js';
 import { readableInputs } from '../game-folders/input-folders.js';
-import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
+import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
 import { lastRunOf } from '../assets/build-record.js';
 import type { PluginControl } from './control.js';
 
@@ -33,7 +33,7 @@ export function buildFolder(control: PluginControl, game: Game, at: AskedOf): st
         /* a folder the player agreed to is named by an id the manifest doesn't have (GAMEDIR-08) */
         const location = inputLocationFor(game, s.folder, pc);
         if (!location || location.partial === true) return false;
-        if (opts.blocks.folderProblem(s.folder, f => resolvedFolder(f, pc)) !== null) return false;
+        if (opts.blocks.folderProblem(s.folder, folderResolver(pc)) !== null) return false;
         const readable = readableInputs(s.folder, location, pc);
         return typeof readable !== 'string' && readable.inputs.length > 0;
     })?.folder;
