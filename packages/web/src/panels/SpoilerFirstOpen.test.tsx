@@ -68,7 +68,7 @@ const press = (key: string, shiftKey = false) => {
 };
 
 describe('SPOILERS-03: the first-open pop-up', () => {
-    it('asks once, over the whole app, with a title, three radio rows and level 2 chosen', () => {
+    it('SPOILERS-82: asks once, over the whole app, with a title, three radio rows and level 2 chosen', () => {
         const { r } = openGame();
         const dialog = theDialog();
         expect(dialog.getAttribute('aria-modal')).toBe('true');
@@ -83,10 +83,10 @@ describe('SPOILERS-03: the first-open pop-up', () => {
         /* no dropdown: one radio row per level, named and described as the spec words them */
         expect(dialog.querySelector('select')).toBeNull();
         expect(
-            [...dialog.querySelectorAll('.spoiler-level-row')].map(row => [
+            [...dialog.querySelectorAll('.choice-row')].map(row => [
                 row.querySelector('input')?.value,
-                row.querySelector('.spoiler-level-name')?.textContent,
-                row.querySelector('.spoiler-level-desc')?.textContent,
+                row.querySelector('.choice-row-name')?.textContent,
+                row.querySelector('.choice-row-desc')?.textContent,
             ]),
         ).toEqual([
             [
@@ -94,11 +94,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
                 'Only what I’ve found',
                 'Only what you’ve found or reached is named. The rest stays out of sight.',
             ],
-            [
-                'left',
-                'Where to go next',
-                'Shows what to do next. Everything after that stays a “?”.',
-            ],
+            ['left', 'Where to go next', 'Shows where to go next. How to do it is one tap away.'],
             ['all', 'Everything', 'Everything the guide knows, ahead or not.'],
         ]);
         expect(radios().map(x => x.checked)).toEqual([false, true, false]);
@@ -108,8 +104,8 @@ describe('SPOILERS-03: the first-open pop-up', () => {
 
     it('Continue saves the level chosen, by tapping anywhere on its row, and never asks again', () => {
         const { r, saved } = openGame();
-        const row = theDialog().querySelectorAll<HTMLElement>('.spoiler-level-row')[2];
-        r.click(row?.querySelector<HTMLElement>('.spoiler-level-desc') ?? undefined);
+        const row = theDialog().querySelectorAll<HTMLElement>('.choice-row')[2];
+        r.click(row?.querySelector<HTMLElement>('.choice-row-desc') ?? undefined);
         expect(radios().map(x => x.checked)).toEqual([false, false, true]);
         /* nothing saved before Continue */
         expect(saved.current.games).toEqual({});
@@ -215,7 +211,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
 
     it("another game opened while it's up asks afresh, for that game, and frees the app after", () => {
         const { r, saved, appRoot, switchTo } = openGame();
-        r.click(theDialog().querySelectorAll<HTMLElement>('.spoiler-level-row')[0]);
+        r.click(theDialog().querySelectorAll<HTMLElement>('.choice-row')[0]);
         switchTo('h');
         expect(
             document.getElementById(theDialog().getAttribute('aria-labelledby') ?? '')?.textContent,

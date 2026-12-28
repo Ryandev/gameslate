@@ -370,7 +370,10 @@ describe('PADREF-10: a screen reader and the keyboard reach each button', () => 
         const rows = [...r.container.querySelectorAll('.pad-row')];
         expect(rows.map(x => x.getAttribute('data-label'))).toContain('Z');
         tap(r, '[data-label="Z"]');
-        expect(box(r)?.getAttribute('aria-live')).toBe('polite');
+        /* the polite region is its own, there before the box (PADREF-94) */
+        expect(r.container.querySelector('[aria-live="polite"]')?.textContent).toContain(
+            'what it does',
+        );
     });
 });
 
@@ -486,6 +489,11 @@ describe('PADREF-28: buttons pressed together read "L1 + R1", not "L1 while hold
         expect(drawn(use({}))).toMatchObject({ plus: 1, or: 0, said: 'L1 plus R1' });
         expect(drawn(use({ when: ['in battle'] })).said).toBe('L1 plus R1, in battle');
         expect(drawn(use({ with: [] }))).toMatchObject({ plus: 0, or: 0, said: 'L1, single tap' });
+    });
+
+    it('PADREF-97: a C button in a motion is said "C-Up", not "c and up"', () => {
+        const said = drawn(use({ with: [], sequence: ['c-up', 'down-back'] })).said;
+        expect(said).toBe('C-Up, down and back, then L1');
     });
 
     it('PADREF-51: either of two buttons with a held one is "(A or B) + held", not all three', () => {

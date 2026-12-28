@@ -142,6 +142,22 @@ export const KnownPluginSchema = z.object({
 });
 export type KnownPlugin = z.infer<typeof KnownPluginSchema>;
 
+/** The PC's answer on whether to ask "Build the maps for <game>?" (FIRSTRUN-10 to 15): the page
+ * draws it and decides none of it. */
+export const BuildAskSchema = z.object({
+    /** the folder a build would use now: MAP-88's rule, one that holds the game's files; null
+     * when there is none */
+    folder: z.string().nullable(),
+    /** no folder was looked for in any place the PC would offer (FIRSTRUN-15) */
+    missing: z.boolean(),
+    /** the player said Not now (FIRSTRUN-12) */
+    declined: z.boolean(),
+    /** how the last run with this asset code ended, when it was cancelled or failed: the
+     * player's no, kept over a restart (MAP-81) */
+    ended: z.enum(['cancelled', 'failed']).nullable(),
+});
+export type BuildAsk = z.infer<typeof BuildAskSchema>;
+
 export const PluginViewSchema = z.object({
     id: z.string(),
     /* the manifest's rule: About shows it as a heading */
@@ -162,6 +178,10 @@ export const PluginViewSchema = z.object({
      * `shownCredits` keeps the rest when one fails */
     credits: z.preprocess(shownCredits, PluginCreditsSchema),
     features: z.object({ live: Feature, assets: Feature }),
+    /** whether the PC can read any of its games on Windows: one read inside an emulator, or a
+     * program the core lists there. False says "Not read on Windows yet" on a Windows PC
+     * (FIRSTRUN-32); absent from a PC that doesn't say, taken as unknown, never as false */
+    readsOnWindows: z.boolean().optional(),
     /** what it may read and fetch, in the core's words: the permission lines shown at install
      * (SETTINGS-72); each line's own text is the manifest's, shown as text */
     mayRead: z.array(plainText(300)),
@@ -197,6 +217,9 @@ export const PluginViewSchema = z.object({
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),
             maps: MapsBuiltSchema,
+            /** what the first-run build question needs, decided by the PC (FIRSTRUN-10 to 15):
+             * absent for a game that can't build maps */
+            build: BuildAskSchema.optional(),
         }),
     ),
 });
@@ -264,6 +287,8 @@ export const PluginsResponseSchema = z.object({
     /** why no folder is offered for map builds to any plugin now (on Windows, until Windows has
      * said where the player's own files are: FILES-19), or null */
     foldersError: z.string().nullable(),
+    /** why every plugin switch reads off (plugins.json can't be used), or null (SETTINGS-177) */
+    switchesProblem: z.string().nullable(),
     /** what the player blocked that no loaded plugin offers now, so it can be allowed again; or
      * why the block file can't be used (SETTINGS-78, 79) */
     reading: z.array(ReadingEntrySchema),

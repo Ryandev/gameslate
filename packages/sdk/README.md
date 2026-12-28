@@ -97,8 +97,77 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.46.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.52.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.52.0** (MAP-553 to MAP-557, #832): a pin of kind `exit` may carry `backTo: 'came-from'`, for the
+  exit of a place shared by several doors (a shop, a fairy fountain, a grotto) that the game only
+  knows from where the player came in. It names no place (no `opensPlace`, no `area`). On a place
+  the player opened by tapping an exit, a tap on it opens the place just left and it lights on
+  arrival; reached any other way (following the player, the Whole map, the place list) it opens its
+  card. The core never reads the exit's label. An older core ignores the field and opens the card,
+  so a plugin using it requires the sdk that holds it.
+- **0.52.0** (LICENCE-05): `gameslate-plugin build` copies the plugin repository's `LICENSE` into the
+  plugin, beside `THIRD_PARTY_NOTICES.md`. GameSlate itself is now under the GNU GPL, version 3 or
+  later; this package and its template stay MIT, and a plugin may carry any licence
+  (`PLUGIN-EXCEPTION.md` in GameSlate's repository). The template's rules, review lens and skill say
+  so, and that a plugin has the licence in its own `LICENSE`. The credit of the traced N64 pad now stays in a
+  plugin's bundle, and the package carries `THIRD_PARTY_NOTICES.md`, which it names.
+- **0.51.0** (MAP-544 to MAP-551, #829): a map layer may carry `camera`, twelve numbers (a 3x4 matrix,
+  row by row), the camera its picture was painted from: `[pu, pv, w] = camera * [x, y, z, 1]`,
+  `u = pu / w`, `v = pv / w` in the floor's viewBox units. The core places anything on that floor
+  by it instead of by `affine`; `affine`, `headingSign` and `headingOffsetDeg` still give the
+  facing in the game's units, and state, pins and notes stay in those units. A place behind the
+  camera (`w <= 0`) is not drawn, tilt and rotation are off on the floor, and a tap that meets no
+  plane in front of the camera drops no note. `worldToMapPoint` may answer `behindCamera`, and
+  `findMapPointToWorld` answers nothing where a tap misses. A layer without `camera` is placed as
+  before. An older core ignores the field and draws the floor by `affine`, so a plugin using it
+  requires the sdk that holds it.
+- **0.50.0** (PADREF-97, #819): a `sequence` step may be `c-up`, `c-down`, `c-left` or `c-right`: the N64's
+  C buttons, drawn as the arrow of that way and named "C-Up", "C-Down", "C-Left", "C-Right" (a
+  screen reader, the hover title). A pad row's `sequence` accepts them (`SEQUENCE_WORDS`); a
+  Reference entry's `sequence` already took any word. `up`, `down`, `left` and `right` stay the
+  D-pad's. They are no `withDirection`. In a Reference entry's or a moves
+  page's `sequence` an older core prints the words as text; in a pad row's `sequence` it refuses the
+  pack (the schemas are strict). Either way a plugin using them sets `minSdk` to the version that
+  holds them.
+- **0.49.0** (MAP-490 to MAP-506, #794): a Whole map for games of many places. A pin may carry
+  `opensPlace` (a location id: its card offers "Open map" for a place the plugin has a map for, and
+  `placeToOpen` says which). A game manifest may carry `sharedLayers`, floors declared once and
+  offered in every place with a map or in the `places` listed (`placeLayers` gives a place's floors:
+  its own, then the shared ones), and a floor may carry `viewBox`, its own canvas shape
+  (`layerViewBox`). `placePinMarked` says Next marks the pin that opens its place. A place id that
+  is no place of the game, an empty or unknown `places`, and a shared floor clashing with a place's
+  floor fail when the manifest is read (`placeLinkProblems`). All optional; a plugin that uses one
+  sets `minSdk` to the version that has it: an older core drops the field and draws as before.
+  A pin may also carry `standsFor` (more location ids it speaks for: Next or the player in a
+  dungeon or house with no pin of its own marks the pin of the place that holds it; `pinStandsOn`
+  says it, and `placePinMarked` asks `reached` of Next's place and of the pin's own `opensPlace`). Each id must be a
+  place of the game, and a place named by two pins of one floor is refused.
+  Asset code may return `{ kind: 'sharedLayers', id, layers }` to build the shared floors from the
+  player's own files (MAP-507): the core writes them to the game's local `manifest.json`, checks
+  their floorplans are built (MAP-21), keeps them with an up-to-date asset, and merges them over
+  the manifest's `sharedLayers` by id when the app reads them (MAP-508).
+- **0.49.0** (MISSIONS-59 to MISSIONS-62): a mission may carry `shows`, one or two of
+  `{ actor: '<actor id>' }`, `{ item: '<item id>' }` or `{ icon: '<icon id>' }`, as a walkthrough
+  step does: the small picture at the head of its row in Missions. With none, a row whose `pins`
+  name a place has the piece of that map, where the Map itself would hide nothing at the player's level
+  (never on a floor with `exploredWhen` or `secretWhen` below "Everything": give those quests `shows`), and so does a timeline entry with a time. Show nobody and
+  nothing the mission's own words don't tell of: the core holds back an unseen item they don't
+  name, but can't tell who an actor or an icon is. An item must be in the catalogue. A plugin using
+  it requires the sdk that holds it.
+- **0.48.0** (ITEMS-99, #786): a counter's `format` may be `playtime`: whole milliseconds of time played,
+  shown without them (42s, 8m 31s, 2h 24m 58s) on the card, the counter row and in chip text.
+  `duration` is unchanged and keeps its milliseconds for race times. `formatPlaytime` is exported
+  beside `formatDuration`. The format list is a strict enum: a plugin using `playtime` needs this sdk,
+  an older core refuses the file and the pack, so a plugin using it declares `minSdk` as this release's
+  number or newer.
+- **0.47.0** (QUEST-100, QUEST-101, ITEMS-93 to ITEMS-95, #766): two optional fields. An actor note's drop may
+  name `itemId` (a catalogue item id), and an `itemGuide` entry may carry `droppedBy`, a sentence. An
+  item's card then draws a labelled "Dropped by" line naming the enemies whose notes drop it (their
+  names are on the player's disc, so a pack can't commit them), the `droppedBy` sentence while none can
+  be named. Both schemas are strict: a plugin using either field needs this sdk, an older core refuses
+  the file and the pack, so a plugin using either declares `minSdk` 0.47.0 or newer. `droppedBy` is
+  at most 200 characters. Nothing of it goes to the chat or off the PC.
 - **0.46.0** (SETTINGS-173, SHELL-58, #741): a plugin's "May read" line for a program named `*.exe`
   ends "when you start it, and GameSlate asks" on a Windows PC only (a game is found running
   there), "when it runs in an emulator" for an emulator's game there, and "when you launch it
@@ -1076,4 +1145,11 @@ A table is also refused if a chain of names is deeper than 16, whatever order th
 or if a name, or all the uses of names in the catalogue, write out to more than 1,000,000 nodes (each
 use counted; the NAMEDCOND-06 cap, well above the biggest pack known). It is a normal load failure.
 
-MIT licensed.
+## Licence
+
+MIT, and so is the template `gameslate-plugin init` copies. GameSlate itself is under the GNU GPL,
+version 3 or later, with a permission for plugins
+([PLUGIN-EXCEPTION.md](https://github.com/Ryandev/gameslate/blob/main/PLUGIN-EXCEPTION.md)): your
+plugin may carry any licence you like, a closed one included. Put yours in the repo's `LICENSE`; the
+build copies it into the plugin, beside `THIRD_PARTY_LICENSES.txt`, which carries the notices of the
+sdk and the packages your bundle holds and must stay with it.

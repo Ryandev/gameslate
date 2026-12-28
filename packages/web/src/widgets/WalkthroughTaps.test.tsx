@@ -230,10 +230,10 @@ describe('MISSIONS-14: the next step is counted, recorded or not', () => {
         expect(badge(r.container)).toBeNull();
     });
 
-    it('MISSIONS-14: while another step is Next it is counted aside', () => {
+    it('MISSIONS-14: a step the game does not record is counted in the total, with no mark aside (#765)', () => {
         const r = render(page(at(true), 'all'));
-        expect(badge(r.container)?.querySelector('.count-figure')?.textContent).toBe('2/3');
-        expect(badge(r.container)?.querySelector('.unknown-mark')).not.toBeNull();
+        expect(badge(r.container)?.textContent).toBe('2/4');
+        expect(badge(r.container)?.querySelector('.unknown-mark')).toBeNull();
     });
 });
 

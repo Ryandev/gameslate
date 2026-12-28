@@ -1,6 +1,8 @@
+import { DetailHow } from './DetailHow.js';
 import { FactLines } from './FactLines.js';
 import type { GuideContext } from '../prompt/guide-context.js';
-import { TimePic } from './StepPic.js';
+import { entryArt, missionArt, RowPicture } from './RowPicture.js';
+import { hasArt, type StepArt } from './step-art.js';
 import { RowPinAction } from './RowPinAction.js';
 import { AskGuideButton } from './AskGuideButton.js';
 import { MissionSteps, missionProgress } from './MissionSteps.js';
@@ -70,12 +72,17 @@ function MissionRow({
     ctx,
     onAsk,
     guide,
+    art,
+    aligned,
 }: {
     mission: CatalogueMission;
     state: GameState;
     ctx: EvaluationContext;
     onAsk: AskGuide;
     guide: GuideContext;
+    art: StepArt | null;
+    /** another row of its list has a picture (MISSIONS-60) */
+    aligned: boolean;
 }) {
     const status = getMissionStatus(mission, state, ctx);
     /* MISSIONS-40: listed steps are counted where the mission has no counter of its own */
@@ -87,6 +94,7 @@ function MissionRow({
         : 0;
     return (
         <div className={`goal-item ${status === 'done' ? 'is-done' : ''}`}>
+            <RowPicture art={art} aligned={aligned} variant="mini" />
             <div className="goal-item-main">
                 <span>{mission.title}</span>
                 {progress && status !== 'done' && (
@@ -101,14 +109,18 @@ function MissionRow({
                     <AskGuideButton onAsk={() => onAsk(mission.ask ?? mission.title)} />
                 )}
             </div>
-            <MissionFacts mission={mission} />
+            <MissionFacts mission={mission} done={status === 'done'} />
             {progress && status === 'active' && progress.current > 0 && (
                 <div className="goal-prog-bar" aria-hidden="true">
                     <div className="goal-prog-fill" style={{ width: `${pct}%` }} />
                 </div>
             )}
             {mission.steps && stepStates && status !== 'done' && (
-                <MissionSteps steps={mission.steps} done={stepStates} />
+                <MissionSteps
+                    steps={mission.steps}
+                    done={stepStates}
+                    failed={status === 'failed'}
+                />
             )}
             {status === 'active' && (
                 <RowPinAction guide={guide} pins={mission.pins} state={state} ctx={ctx} />
@@ -122,15 +134,34 @@ function MissionRow({
  * and Reward lines, then its detail (MISSIONS-23), as a timeline entry draws them. `location`,
  * the older name of `where`, is its Where line: until sdk 0.5.18 it was drawn nowhere.
  */
-function MissionFacts({ mission }: { mission: CatalogueMission }) {
+function MissionFacts({ mission, done }: { mission: CatalogueMission; done: boolean }) {
     const where = findMissionWhere(mission);
     const { needsText, reward, detail } = mission;
-    if (!where && !needsText && !reward)
-        return detail ? <p className="sq-fairy-reward goal-item-detail">{detail}</p> : null;
+    /* SPOILERS-83: a main mission's detail is plain facts (a cup's tracks, a medal's hits), drawn at
+     * once; SPOILERS-81: a side quest's tells how, so it waits behind Show how */
+    const early = mission.group === 'main';
+    if (!where && !needsText && !reward) {
+        if (!detail) return null;
+        const line = <p className="sq-fairy-reward goal-item-detail">{detail}</p>;
+        return early ? (
+            line
+        ) : (
+            <DetailHow id={mission.id} done={done} wide>
+                {line}
+            </DetailHow>
+        );
+    }
     return (
         <div className="goal-item-detail goal-facts">
             <FactLines where={where} needsText={needsText} reward={reward} />
-            {detail && <p className="sq-fairy-reward">{detail}</p>}
+            {detail &&
+                (early ? (
+                    <p className="sq-fairy-reward">{detail}</p>
+                ) : (
+                    <DetailHow id={mission.id} done={done}>
+                        <p className="sq-fairy-reward">{detail}</p>
+                    </DetailHow>
+                ))}
         </div>
     );
 }
@@ -192,6 +223,45 @@ function sectionView(all: CatalogueMission[], props: MissionListProps, scope: Sp
     };
 }
 
+const listClass = (aligned: boolean) => (aligned ? 'goal-list has-pics' : 'goal-list');
+
+function MissionRows(
+    props: Pick<MissionListProps, 'state' | 'ctx' | 'onAsk' | 'guide'> & {
+        rows: ReturnType<typeof sectionView>['rows'];
+        scope: SpoilerScope;
+    },
+) {
+    const { state, ctx, onAsk, guide, scope } = props;
+    /* a masked row's picture is not even asked for (MISSIONS-61) */
+    const rows = props.rows.map(r => ({
+        ...r,
+        art:
+            r.view === 'shown'
+                ? missionArt(r.mission, r.status, { guide, state, ctx, scope })
+                : null,
+    }));
+    const aligned = rows.some(r => hasArt(r.art));
+    return (
+        <div className={listClass(aligned)}>
+            {rows.map(({ mission: m, view, art }) =>
+                view === 'masked' ? (
+                    <UnseenRow
+                        key={m.id}
+                        className="goal-item"
+                        revealKey={spoilerKey.mission(m.id)}
+                    />
+                ) : (
+                    <MissionRow
+                        key={m.id}
+                        mission={m}
+                        {...{ state, ctx, onAsk, guide, art, aligned }}
+                    />
+                ),
+            )}
+        </div>
+    );
+}
+
 /** Any pack's main or side missions, grouped by section, with status from conditions. */
 export function MissionList(props: MissionListProps) {
     const { missions, group, state, ctx, onAsk } = props;
@@ -223,26 +293,11 @@ export function MissionList(props: MissionListProps) {
                             <p className="guide-intro goal-section-note">{notes.get(section)}</p>
                         )}
                         {rows.length > 0 && (
-                            <div className="goal-list">
-                                {rows.map(({ mission: m, view }) =>
-                                    view === 'masked' ? (
-                                        <UnseenRow
-                                            key={m.id}
-                                            className="goal-item"
-                                            revealKey={spoilerKey.mission(m.id)}
-                                        />
-                                    ) : (
-                                        <MissionRow
-                                            key={m.id}
-                                            mission={m}
-                                            state={state}
-                                            ctx={ctx}
-                                            onAsk={onAsk}
-                                            guide={props.guide}
-                                        />
-                                    ),
-                                )}
-                            </div>
+                            <MissionRows
+                                rows={rows}
+                                {...{ state, ctx, onAsk, scope }}
+                                guide={props.guide}
+                            />
                         )}
                         <KeptBackNote
                             {...kept}
@@ -279,13 +334,23 @@ const openPins = (e: TimelineEntry) =>
 
 /* MISSIONS-22: facts, then detail, across the row's width (MISSIONS-18); an entry without facts
  * keeps its detail under its time. MISSIONS-51: only an entry with a time has a picture. */
-function TimelineEntryRow(props: { e: TimelineEntry } & Omit<TimelineProps, 'timeline'>) {
+function TimelineEntryRow(
+    props: { e: TimelineEntry; art: StepArt | null; aligned: boolean } & Omit<
+        TimelineProps,
+        'timeline'
+    >,
+) {
     const { e, onAsk } = props;
     const hasFacts = Boolean(e.where ?? e.needsText ?? e.reward);
-    const detail = e.detail && <span className="sq-fairy-reward">{e.detail}</span>;
+    /* SPOILERS-81: the detail tells how, so it waits behind Show how */
+    const detail = e.detail && (
+        <DetailHow id={e.id} done={e.status === 'done'}>
+            <span className="sq-fairy-reward">{e.detail}</span>
+        </DetailHow>
+    );
     return (
         <div className={`goal-item ${e.status === 'done' ? 'is-done' : ''}`}>
-            {e.when && e.shows && <TimePic pictures={props.guide?.showPictures?.(e.shows) ?? []} />}
+            <RowPicture art={props.art} aligned={props.aligned} variant="time" />
             <div className="goal-item-main">
                 <span>{e.title}</span>
                 <span className="sq-fairy-reward">{e.when}</span>
@@ -339,16 +404,22 @@ export function TimelineList({
     hideDone = false,
 }: TimelineProps) {
     const entries = hideDone ? timeline.entries.filter(e => e.status !== 'done') : timeline.entries;
+    const { scope } = useSpoilers();
     if (hideDone && entries.length === 0) return null;
+    const rows = entries.map(e => ({ e, art: entryArt(e, { guide, state, ctx, scope }) }));
+    const aligned = rows.some(r => hasArt(r.art));
     return (
         <div className="goal-section">
             <div className="sec-kicker">
                 <span>{timeline.title}</span>
                 {timeline.subtitle && <span>{timeline.subtitle}</span>}
             </div>
-            <div className="goal-list timeline-list">
-                {entries.map(e => (
-                    <TimelineEntryRow key={e.id} {...{ e, onAsk, guide, state, ctx }} />
+            <div className={`${listClass(aligned)} timeline-list`}>
+                {rows.map(({ e, art }) => (
+                    <TimelineEntryRow
+                        key={e.id}
+                        {...{ e, art, aligned, onAsk, guide, state, ctx }}
+                    />
                 ))}
             </div>
         </div>

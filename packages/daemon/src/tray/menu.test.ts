@@ -35,11 +35,17 @@ describe('the status line', () => {
 });
 
 describe('the menu', () => {
-    it('TRAY-03, TRAY-13: the status line (not clickable), then Open, Restart, Factory reset… and Quit, in that order, with no Start with Windows', () => {
+    it('TRAY-03, TRAY-13, FIRSTRUN-03: the status line (not clickable), then Open, Connect a phone or tablet, Restart, Factory reset… and Quit, in that order, with no Start with Windows', () => {
         expect(trayMenu('Waiting for a game')).toEqual([
             { kind: 'status', label: 'Waiting for a game' },
             { kind: 'separator' },
             { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
+            {
+                kind: 'command',
+                command: 'connect',
+                label: 'Connect a phone or tablet',
+                isDefault: false,
+            },
             { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
             {
                 kind: 'command',
@@ -66,6 +72,7 @@ describe('TrayCommands', () => {
         const did: string[] = [];
         const commands = new TrayCommands({
             openPage: () => did.push('open'),
+            connect: () => did.push('connect'),
             factoryReset: () => {
                 factoryReset();
                 did.push('factory-reset');

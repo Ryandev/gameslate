@@ -1,9 +1,20 @@
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { prompt } from '../testing/consent.js';
-import { WarningSchema } from '../session/consent-messages.js';
+import {
+    ConsentStateSchema,
+    KnownWarningSchema,
+    WarningSchema,
+} from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
 import { ConsentDialog } from './ConsentDialog.js';
+
+const press = (click: () => void) =>
+    act(async () => {
+        click();
+        await Promise.resolve();
+    });
 
 const noAnswer = () => Promise.resolve();
 
@@ -39,9 +50,9 @@ describe('the first-time read dialog', () => {
     it("SETTINGS-107: each button answers with the prompt id; the daemon's refusal is shown", async () => {
         const answer = vi.fn(() => Promise.reject(new Error('already answered')));
         const d = render(<ConsentDialog prompt={prompt()} onAnswer={answer} />);
-        d.click(d.button('Not now'));
-        d.click(d.button('Never'));
-        d.click(d.button('Allow'));
+        /* each press is answered before the next: the buttons are off while one is on its way */
+        for (const name of ['Not now', 'Never', 'Allow'])
+            await press(() => d.button(name)?.click());
         expect(answer.mock.calls).toEqual([
             ['p1', 'not-now'],
             ['p1', 'never'],
@@ -95,8 +106,45 @@ describe('the first-time read dialog', () => {
         expect(d.container.querySelectorAll('.consent-warning.is-error')).toHaveLength(4);
     });
 
+    it('SETTINGS-368: a path the daemon could not see is one sentence where the File line would be', () => {
+        const d = render(
+            <ConsentDialog
+                prompt={prompt({ file: null, warnings: [{ kind: 'path-unseen' }] })}
+                onAnswer={noAnswer}
+            />,
+        );
+        const lines = [...d.container.querySelectorAll('.consent-line, .consent-warning')].map(
+            e => e.textContent,
+        );
+        expect(lines[1]).toBe(
+            "GameSlate can't see which file this is, so it can't tell whether it is in your game folders.",
+        );
+        expect(d.text()).not.toContain('File:');
+    });
+
+    it('SETTINGS-368: a warning kind this page does not know is one fixed sentence, and the question stays', () => {
+        const state = ConsentStateSchema.parse({
+            type: 'consent:state',
+            problem: null,
+            prompts: [
+                {
+                    ...prompt(),
+                    warnings: [{ kind: 'from-a-newer-daemon', text: 'secret OS text' }],
+                },
+            ],
+            paused: [],
+            blockedAllowed: [],
+        });
+        const p = state.prompts[0] ?? prompt();
+        expect(p.warnings).toHaveLength(1);
+        const d = render(<ConsentDialog prompt={p} onAnswer={noAnswer} />);
+        expect(d.text()).toContain("GameSlate can't check this one.");
+        expect(d.text()).not.toContain('secret OS text');
+        expect(d.container.querySelectorAll('.consent-warning')).toHaveLength(1);
+    });
+
     it('SETTINGS-111: the sentences come from the web for every kind the daemon sends, the file ones too', () => {
-        for (const w of WarningSchema.options) {
+        for (const w of KnownWarningSchema.options) {
             const kind = w.shape.kind.value;
             const sample = kind === 'also-wanted' ? { kind, pluginId: 'o', plugin: 'O' } : { kind };
             const said = WORDS.warning(WarningSchema.parse(sample), 'P', 'G');

@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
-/* serves a page another check opens and closes: ui-check-facts.mjs closes it with closeRouted */
-const CLOSED_BY_ITS_CALLER = new Set(['ui-check-entry-icons.mjs']);
+/* serve a page another check opens and closes: ui-check-facts.mjs and ui-check-demo.mjs close theirs with closeRouted */
+const CLOSED_BY_ITS_CALLER = new Set(['ui-check-entry-icons.mjs', 'ui-check-busy.mjs']);
 
 /** Whether a check fetches in a route handler and may still close its page the plain way. */
 function mayCrashOnClose(source: string): boolean {

@@ -15,7 +15,6 @@ import { RESET_PAGE_CSP, RESET_PAGE_PATH } from './reset-page.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { PluginControl } from '../plugins/control.js';
-import { PluginSettings } from '../plugins/settings.js';
 import { emptyPluginControl, grantsFor, loaded } from '../testing/plugin-control.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { InstallRoutes } from '../install/install-routes.js';
@@ -682,7 +681,6 @@ describe('work a removed device started (PAIRING-41)', () => {
         const control = new PluginControl({
             loaded: plugins,
             fileGrants: grantsFor(configDir, plugins),
-            settings: new PluginSettings(configDir),
             blocks: new ReadingBlocks(configDir, () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -871,7 +869,6 @@ describe('the folder found for a running game, to a device that is not paired (G
         const control = new PluginControl({
             loaded: withFiles,
             fileGrants: grantsFor(configDir, withFiles),
-            settings: new PluginSettings(configDir),
             blocks: new ReadingBlocks(configDir, () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',

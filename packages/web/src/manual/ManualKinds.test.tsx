@@ -34,7 +34,7 @@ const pack = (icons = false): PackData =>
                         id: 'gale',
                         title: 'Gale',
                         summary: 'Blows things away.',
-                        sequence: ['up', 'back'],
+                        sequence: ['up', 'c-left', 'back'],
                         area: 'The tower',
                         ...(icons ? { icon: 'gale' } : {}),
                         revealWhen: { flag: 'tower' },
@@ -135,6 +135,17 @@ describe('the moves page (REFMAN-32)', () => {
         expect(cards[1]?.querySelector('[aria-label="sequence"]')).not.toBeNull();
     });
 
+    it('PADREF-97: a step of c-left says C-Left, and up and down say Up and Down', () => {
+        const r = panel('all', { flags: { tower: true } });
+        const cards = [...r.container.querySelectorAll('.move-card')];
+        const said = (i: number) =>
+            [...(cards[i]?.querySelectorAll('.oca-note') ?? [])].map(n =>
+                n.getAttribute('aria-label'),
+            );
+        expect(said(0)).toEqual(['Down', 'Down and forward', 'Forward', null]);
+        expect(said(1)).toEqual(['Up', 'C-Left', 'Back']);
+    });
+
     it('REFMAN-32: "Cast" is said once the spell is owned, not before', () => {
         expect(panel('all').container.querySelector('.move-card .is-done')).toBeNull();
         const r = panel('all', { has: ['lamp'] });
@@ -170,6 +181,13 @@ describe('the moves page with pictures (REFMAN-32)', () => {
         expect(details?.querySelector('[aria-label="sequence"]')).not.toBeNull();
         expect(details?.textContent).toContain('A small flash.');
         expect(details?.textContent).toContain('One heart.');
+    });
+
+    it('PADREF-97: a picture grid entry opens its C button as C-Left', () => {
+        const r = panel('all', { flags: { tower: true }, icons: true });
+        r.click(r.button(/Gale/));
+        const note = r.container.querySelector('.ref-page .actor-details [aria-label="C-Left"]');
+        expect(note).not.toBeNull();
     });
 });
 

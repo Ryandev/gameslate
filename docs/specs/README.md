@@ -21,6 +21,9 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
   can hold ("the gold reads as a page") is named there, with the screen that shows it.
 - **A criterion changes only when the maintainer changes it.** Replace its text and say when; retire
   an id by deleting it with its tests, never by reusing it.
+- **Take a new id from `yarn spec:next-id ITEMS`** (its own prefix), after `git fetch`: it skips those open pull requests
+  took. A new prefix also goes into `SPEC_PREFIXES`
+  (`packages/sdk/src/game-support/support-text.ts`), or SUPPORT-27 fails.
 - **A promise not built yet** is recorded in italics, not bold, with "(not built: why)" after
   its id: `- _SETTINGS-44 (not built: …) …_`. The trace reads only bold ids, so it asks no test
   of it; building it makes it bold, with its test, in the same change. Why: on 2026-12-12 "a
@@ -41,6 +44,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [guides.md](guides.md) | `GUIDES-`: the player's own guide tab |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
+| [notices.md](notices.md) | `NOTICE-`: where GameSlate says it is busy, what waits on the player, and what it says over a page (#818) |
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
@@ -84,6 +88,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [sdk-changes.md](sdk-changes.md) | `SDKCHG-`: an sdk change adds `packages/sdk/changes/<ticket>.md`, not a README bullet |
 | [ignored-result.md](ignored-result.md) | `IGNORED-`: the lint rule on a dropped call result, and what a `void` drop needs (#235) |
 | [sdk-reach-lint.md](sdk-reach-lint.md) | `SDKREACH-`: lint for a `debug` import or a spread argument in the sdk files a plugin bundle reaches |
+| [licence.md](licence.md) | `LICENCE-`: what is GPL, what is MIT, and the licence texts that ship |
 | [principles.md](principles.md) | `PRINCIPLES-`: `PRINCIPLES.md`, its links, the rule agents work to, and the scan for writes to another process (#318) |
 | [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |
 | [stray-merge.md](stray-merge.md) | `STRAY-`: the PR check that fails a merge of `main` that changed a file by hand outside a conflict (#321) |

@@ -13,6 +13,8 @@ import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
+import { pluginLogFor } from './plugin-log.js';
+import { stopForSocketPath, warnIfIpChanged } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -21,14 +23,16 @@ import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
+import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
-import { PluginSettings } from '../plugins/settings.js';
 import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { wrapperGate } from '../attach/source-gate.js';
+import { ReadingConsents } from '../attach/reading-consents.js';
+import { QUIET_HOOKS } from './quiet-hooks.js';
 import {
     disposeReplaced,
     inspectForInstall,
@@ -157,6 +161,11 @@ async function runExtractAssets(
         console.error(`No plugin builds assets for "${args[1] ?? ''}".`);
         return 1;
     }
+    /* the same question every reader and builder asks: is this game Blocked? (SETTINGS-296) */
+    if (pluginControl(paths, plugins, undefined, QUIET_HOOKS).gameBlocked(game.id)) {
+        console.error(`Reading ${game.title} is blocked in Settings, so no maps are built.`);
+        return 1;
+    }
     for (const line of readsText(game.inputs)) console.log(line);
     const pc = gameFolderRoots(os.homedir(), line => console.error(line));
     const inputs = extractInputs(game, args.slice(2), pc, folderCheck(paths.configDir, pc));
@@ -207,17 +216,23 @@ function pluginControl(
     );
     return new PluginControl({
         loaded: plugins,
-        settings: new PluginSettings(paths.configDir),
+        buildQuestion: new BuildQuestion(paths.configDir, line => console.error(line)),
         blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
         fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
         coreVersion: CORE_VERSION,
         entryFile: fileURLToPath(import.meta.url),
         consent,
+        /* with no desk the control reads the answers file itself (SETTINGS-290, 296) */
+        consents:
+            consent === undefined
+                ? new ReadingConsents(paths.configDir, line => console.error(line))
+                : undefined,
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
         log: line => console.error(line),
         gameFolders: () =>
             gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
+        runningFolders: running,
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });
@@ -296,12 +311,7 @@ async function runWrapped(
     const sep = args.indexOf('--');
     const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
     /* no desk: the daemon asks, the wrapper answers nothing */
-    const control = pluginControl(paths, plugins, undefined, {
-        onLiveSources: () => {},
-        onAssetsUpdated: () => {},
-        /* the wrapper reads no listing */
-        reading: () => ({ records: [], activeGame: null }),
-    });
+    const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
     const providers = packProvidersOf(plugins.plugins);
     return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
         /* every source whose plugin reads live: the gate judges each against the blocks as the
@@ -312,14 +322,6 @@ async function runWrapped(
         hashes: imageHashes(paths),
         problems,
     });
-}
-
-function warnIfIpChanged(from: string | null, now: string | undefined): void {
-    if (!from) return;
-    console.warn(
-        `[WARN] Host LAN IP changed from ${from} to ${now}! ` +
-            `Assign a router DHCP reservation or use the .local mDNS URL so browser storage stays on one origin.`,
-    );
 }
 
 /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
@@ -364,13 +366,6 @@ async function startingFolders(sub: string) {
     return gameFolderRoots(os.homedir(), line => console.error(line));
 }
 
-/* a socket path past the OS's limit stops the start, naming it (OSDIR-06, #41) */
-function stopForSocketPath(paths: Paths): void {
-    if (paths.ipcPathProblem === null) return;
-    console.error(paths.ipcPathProblem);
-    process.exit(1);
-}
-
 export async function main(given: Os | undefined, dev?: DevWindows) {
     pickOs(given);
     const paths = startPaths(dev);
@@ -388,7 +383,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const problems = problemsFor(sub, paths, CORE_VERSION);
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
-        log: line => console.error(line),
+        log: pluginLogFor(sub, line => console.error(line)),
         onProblem: problems.add,
         isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
         gameFolders: await startingFolders(sub),

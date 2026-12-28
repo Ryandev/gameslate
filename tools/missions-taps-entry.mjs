@@ -13,7 +13,7 @@ export const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Walkthrough } from './packages/web/src/widgets/Walkthrough.tsx';
-import { MapBottomBar } from './packages/web/src/map/MapPanelParts.tsx';
+import { MapBottomBar } from './packages/web/src/map/MapBottomBar.tsx';
 import { stubGuide } from './packages/web/src/testing/guide.ts';
 import { state } from './packages/web/src/testing/fixtures.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
@@ -42,16 +42,21 @@ const root = () => {
     return createRoot(document.getElementById('host'));
 };
 
+/* SPOILERS-78: a Show how tap is a reveal, kept and drawn again, as the app does */
 window.mountWalkthrough = (level) => {
     const guide = stubGuide({ stepArt: artOf, hasStepArt: () => true, locationName: () => 'the Keep of the Broken Bridge' });
-    flushSync(() => root().render(
+    const reveals = [];
+    const host = root();
+    const page = () => (
         <div id="scroller" style={{ height: '100vh', overflowY: 'auto' }}>
             <div style={{ maxWidth: 746, margin: '0 auto', padding: 16 }}>
                 {underSpoilers(<Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={guide} shuffling="plain" />,
-                    scopeAt(level, { state: s }))}
+                    scopeAt(level, { state: s, reveals: [...reveals] }),
+                    (key) => { reveals.push(key); host.render(page()); })}
             </div>
-        </div>,
-    ));
+        </div>
+    );
+    flushSync(() => host.render(page()));
 };
 
 window.mountRoute = (label, readout) => {
@@ -59,6 +64,7 @@ window.mountRoute = (label, readout) => {
     flushSync(() => root().render(
         <div className="fm-map-panel" style={{ height: 600 }}><div className="map-stage">
             <MapBottomBar bannerLabel={label} wayfinding onCenter={noop} navProblem={null} mapsBuild={null}
+                activeLayer={{}} onShowOwn={noop}
                 p={{ onClearOverlay: noop, onChangeMapOptions: noop, mapOptions: {} }}
                 el={{ wayfindArrow: { current: null }, wayfindDist: distance }}
                 v={{

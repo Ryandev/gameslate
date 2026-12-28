@@ -5,7 +5,7 @@
  * The real SettingsPage is opened where a banner's link opens it (the Plugins page, at the plugin
  * the question is about) with eight plugins listed, the question being about the last one, and
  *  - the Allow button is inside the window with no scrolling, at least 44 px high and wide;
- *  - the question is above every plugin card;
+ *  - the question is above the plugin's page;
  *  - with Plugins scrolled away, pressing the link again brings Allow back into view;
  *  - the question starts inside the window too (the card the link opens does not scroll it away).
  * Pictures go to --out (default: the system temp folder). No baseline is read or written. Run
@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { untilStill } from './ui-check-still.mjs';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,7 +47,10 @@ const plugin = n => ({
     files: { lines: [], grants: [], accepted: true, problem: null },
     games: [game('g' + n)],
 });
-const plugins = [1, 2, 3, 4, 5, 6, 7, 8].map(plugin);
+/* the plugin the link opens has a long page (many games), so that scrolling it away is possible */
+const plugins = [1, 2, 3, 4, 5, 6, 7, 8].map(n =>
+    n === 8 ? { ...plugin(n), games: Array.from({ length: 100 }, (_, i) => game('g8-' + i)) } : plugin(n),
+);
 const prompt = {
     promptId: 'q1', kind: 'first', game: { id: 'g8', name: 'Ship of Harkinian' },
     plugin: { id: 'p8', name: 'Plugin 8', version: '1.0.0' },
@@ -136,7 +140,8 @@ const measure = () => {
         b => b.textContent.trim() === 'Allow',
     );
     const dialog = document.querySelector('.consent-dialog');
-    const card = document.querySelector('.plugin-block');
+    /* the plugin's page, which the link opens (SETTINGS-319), where its card used to be */
+    const card = document.querySelector('.plugin-page');
     return {
         allow: allow ? box(allow) : null,
         dialogTop: dialog ? box(dialog).top : null,
@@ -152,8 +157,9 @@ async function scrollAndPress(page) {
     await page.waitForTimeout(100);
     const away = await page.evaluate(measure);
     await page.evaluate(() => window.pressLink());
-    await page.waitForTimeout(900);
-    return { away, back: await page.evaluate(measure) };
+    /* the page scrolls smoothly: read where it arrives, which on a long page takes over a second */
+    const back = await untilStill(() => page.evaluate(measure));
+    return { away, back };
 }
 
 async function main() {
@@ -203,7 +209,7 @@ async function main() {
             }
             ok(
                 m.cardTop === null || (m.dialogTop !== null && m.dialogTop < m.cardTop),
-                `${at} SETTINGS-174 the question is not above the plugin cards`,
+                `${at} SETTINGS-174 the question is not above the plugin's page`,
             );
             ok(
                 m.dialogTop !== null && m.dialogTop >= 0,

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
+import { CameraSchema } from './map/camera-schema.js';
 import { levelProblems } from './map/levels.js';
+import { placeLinkProblems } from './map/place-links.js';
 import { boundedId } from './state/state-limits.js';
 import { GameCapabilitySchema } from './types.js';
 
@@ -81,6 +83,17 @@ export const LandmarkSchema = z.object({
             always: z.boolean().optional(),
         })
         .optional(),
+    /** the place (a location id of the game) the pin's card opens as a visited place, with no route:
+     * checked against the game's places when the manifest is read (MAP-490, MAP-491, #794) */
+    opensPlace: z.string().min(1).optional(),
+    /** an exit that leads back the way the player came, for a place shared by several doors (a shop,
+     * a fairy fountain, a grotto) whose way out the game only knows from where they came in: it
+     * names no place, and a tap on it opens the place the player tapped in from; reached any other
+     * way it opens its card (MAP-553, #832). The core never reads the label. */
+    backTo: z.literal('came-from').optional(),
+    /** more places (location ids of the game) the pin speaks for, where Next or the player is in a
+     * place with no pin of its own on this picture (MAP-503, #794) */
+    standsFor: z.array(z.string().min(1)).min(1).optional(),
     /** Which of the pack's pin categories it is in (the player filters by these). */
     category: z.string().optional(),
     /** How this pin connects to others on the map, e.g. a switch "Opens" a door, a door is
@@ -139,7 +152,15 @@ export const MapLayerSchema = z.object({
     affine: z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()]),
     headingOffsetDeg: z.number(),
     headingSign: z.union([z.literal(1), z.literal(-1)]),
+    /** the picture's own camera, for a floor painted from an angle: rows of a 3x4 matrix.
+     * `[pu, pv, w] = camera * [x, y, z, 1]`; `u = pu / w`, `v = pv / w`, in the floor's viewBox
+     * units. `w <= 0` is behind the camera: nothing is drawn there. Used instead of `affine` to
+     * place anything on the floor; none, `affine` (MAP-544, #829) */
+    camera: CameraSchema.optional(),
     landmarks: z.array(LandmarkSchema).min(3),
+    /** the shape of this floor's own canvas, width and height: a Whole map is wide, the places are
+     * not; none, the place's `viewBox` (MAP-494, #794) */
+    viewBox: z.tuple([z.number().positive(), z.number().positive()]).optional(),
     /** when each cell of its drawing (a shape's `data-cell`, `FloorplanLayer.cells`) is explored:
      * below spoiler level 3 a cell not explored is a fog (level 2) or not drawn (level 1); a
      * cell it doesn't name, or whose condition isn't read, is drawn (MAP-19, sdk 0.7.0) */
@@ -165,6 +186,13 @@ export const LocationMapConfigSchema = z.object({
     layers: z.array(MapLayerSchema).min(1),
 });
 export type LocationMapConfig = z.infer<typeof LocationMapConfigSchema>;
+
+/** A floor the game declares once for its places (MAP-495, #794): `places` lists the places
+ * it is offered in; left out, every place that has a map. */
+export const SharedLayerSchema = MapLayerSchema.extend({
+    places: z.array(z.string().min(1)).optional(),
+});
+export type SharedLayer = z.infer<typeof SharedLayerSchema>;
 
 export const ObjectiveMetaSchema = z.object({
     id: z.string(),
@@ -235,6 +263,9 @@ const GameManifestObjectSchema = z.object({
         .record(z.string(), z.object({ label: z.string(), rank: z.number().int() }))
         .optional(),
     locations: z.record(z.string(), LocationMetaSchema),
+    /** floors declared once for the game and offered in its places, not copied into each (MAP-495,
+     * sdk 0.49.0) */
+    sharedLayers: z.array(SharedLayerSchema).optional(),
     items: z.record(z.string(), z.object({ name: z.string(), category: z.string() })),
     chips: z
         .array(
@@ -250,6 +281,8 @@ export const GameManifestSchema = GameManifestObjectSchema.superRefine((m, ctx) 
     for (const message of objectiveConflicts(m.locations))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
     for (const message of levelProblems(m.locations))
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
+    for (const message of placeLinkProblems(m))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
 });
 export type GameManifest = z.infer<typeof GameManifestSchema>;
@@ -295,6 +328,8 @@ export type HintGraph = z.infer<typeof HintGraphSchema>;
 export const LocalManifestSchema = z.object({
     schemaVersion: z.literal(1),
     locations: z.record(z.string(), LocationMetaSchema),
+    /** floors the player's own files give every place (an asset's `sharedLayers` output, MAP-507) */
+    sharedLayers: z.array(SharedLayerSchema).optional(),
 });
 export type LocalManifest = z.infer<typeof LocalManifestSchema>;
 
@@ -364,6 +399,19 @@ export interface LocalMerge {
     conflicts: string[];
 }
 
+/* The registry's shared floors, with the local ones over any of the same id (their `svg` under
+ * the local-assets dir, as a local location's layers are). */
+function mergedSharedLayers(
+    registry: SharedLayer[] | undefined,
+    local: SharedLayer[] | undefined,
+    base: string,
+): SharedLayer[] | undefined {
+    if (!local?.length) return registry;
+    const own = local.map(l => ({ ...l, svg: `${base}/${l.svg.replace(/^\/+/, '')}` }));
+    const ids = new Set(own.map(l => l.id));
+    return [...(registry ?? []).filter(l => !ids.has(l.id)), ...own];
+}
+
 /**
  * Overlays local locations on the registry manifest. For an objective id the registry declares,
  * the registry's rule (`completedByItems` / `completedByFlags`) replaces the local one wherever it
@@ -409,9 +457,14 @@ export function mergeLocalAssets(
         };
     }
     const conflicts = objectiveConflicts(locations);
+    const shared = mergedSharedLayers(manifest.sharedLayers, local.sharedLayers, base);
     return conflicts.length > 0
         ? { manifest, staleObjectives: [], conflicts }
-        : { manifest: { ...manifest, locations }, staleObjectives: [...stale], conflicts };
+        : {
+              manifest: { ...manifest, locations, ...(shared ? { sharedLayers: shared } : {}) },
+              staleObjectives: [...stale],
+              conflicts,
+          };
 }
 
 /** `mergeLocalAssets`'s manifest, for a caller with no one to tell of stale or conflicting maps. */

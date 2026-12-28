@@ -29,8 +29,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **Actor tokens from a game's own models** (OoT's `zelda/tools/token.ts` in
   gameslate-shipofharkinian, The Wind Waker's `wind-waker/tools/token.ts` in gameslate-gamecube):
   an image asset with `purpose: 'actor'` and the id the app makes from the pin's label
-  (`actorLabelToSlug` in the core's `packages/web/src/actorSlug.ts`; a plugin copies it and holds
-  the copy to the core's test rows). Draw the bind pose, framed to the model's bounds, lit as
+  (import `actorLabelToSlug` from `@gameslate/sdk`; never copy the app's code into a plugin: it is
+  GPL). Draw the bind pose, framed to the model's bounds, lit as
   the game lights an actor, and read the light from the game's code, not by eye:
   - TWW's actor palette is Pale's first six bytes (`mActor_C0`, `mActor_K0`), not a background
     model's. Its toon materials look up a ramp texture by the lit colour (GX_TG_SRTG from
@@ -307,6 +307,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **A live actor's `notes` key is its picture's key too.** The Map draws `actors/<notes key>`, never the
   entry's `picture`: with no image under its own key a token turns into a plain dot. File one there, and
   photograph the Map with no card open (30 kinds of enemy lost theirs, 2026-12-27).
+- **A list entry can name a row the game never spawns.** Look for "unused" in the decomp's row names before
+  taking facts from it: the Enemy List's Corpseweed had 18 HP, the living one 20 (2026-12-27).
 - **Its room, where the map hides rooms (sdk 0.34.0):** a live enemy or person takes `cell`, the same id
   as the layer's `exploredWhen` and its pins' `cell`, so nobody shows in a room not yet entered.
 - **A character's id and its name's text id can be out of step:** follow the text id in its own record.
@@ -315,3 +317,11 @@ Read before you read the game's actor list, or put enemies or people on a map or
   choice, not two sections. A choice that would name something unmet takes `revealWhen` (QUEST-63).
 - **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
   built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).
+- **Somebody who moves with the story is in several of a room's actor layers.** Name the layers the game loads
+  at that step, from the code that picks one (The Wind Waker's `getLayerNo`), or the mark lands where they
+  stood earlier (2026-12-27).
+- **Enemies by region: hold each choice back, and keep to the core's limits.** Give every region in the filter a
+  `revealWhen` (28 of them pushed the enemies off an iPad's first screen). A filter's label holds 40 letters and
+  an entry 20 choices, and one over loses the whole notes file: cap both in the builder, and give the made-up world
+  an enemy that is everywhere. Held-back enemies aren't drawn or counted, so no line says "see who waits there"
+  (Blasphemous, 2026-12-27).

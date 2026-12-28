@@ -187,6 +187,7 @@ function build(version: string, changes: Tamper = {}): Built {
     write(path.join(folder, 'web/assets/app.js'), 'app');
     write(path.join(folder, 'plugins/n64/manifest.json'), '{"id":"n64"}');
     write(path.join(folder, 'README.md'), 'README.md');
+    write(path.join(folder, 'PLUGIN-EXCEPTION.md'), 'PLUGIN-EXCEPTION.md');
     for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md'])
         fs.cpSync(path.join(REPO, name), path.join(folder, name));
     write(path.join(folder, 'bin/n64-gameslate'), '#!/bin/sh\n');

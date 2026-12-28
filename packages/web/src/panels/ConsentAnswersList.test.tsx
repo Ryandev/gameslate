@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useConsentAnswers } from '../hooks/useConsentAnswers.js';
 import { render } from '../testing/render.js';
-import { PluginsCard } from './PluginsCard.js';
+import { PluginsPage } from './PluginsPage.js';
 import { ConsentAnswersList } from './ConsentAnswersList.js';
 
 const forgetFor = (container: HTMLElement, label: string) =>
@@ -275,20 +275,22 @@ const noApi = (): PluginsApi => ({
     setAutoUpdate: vi.fn(),
     acceptFiles: vi.fn(),
     answerFolder: vi.fn(async () => {}),
+    enableMaps: vi.fn(async () => {}),
+    buildAnswer: vi.fn(async () => {}),
 });
 
-describe('the Plugins card (SETTINGS-119)', () => {
+describe('the Plugins page (SETTINGS-119)', () => {
     it('SETTINGS-119: a screen that may change settings lists the answers in Plugins; one that may not asks for nothing and shows none', async () => {
         const fetched = vi.fn(() =>
             Promise.resolve(new Response(JSON.stringify({ problem: null, answers: [row()] }))),
         );
         vi.stubGlobal('fetch', fetched);
-        const may = render(<PluginsCard mayChange api={noApi()} />);
+        const may = render(<PluginsPage mayChange api={noApi()} />);
         await act(async () => {});
         expect(may.text()).toContain('Majora with Plugin A: Allowed to read');
         may.unmount();
         fetched.mockClear();
-        const readOnly = render(<PluginsCard mayChange={false} api={noApi()} />);
+        const readOnly = render(<PluginsPage mayChange={false} api={noApi()} />);
         await act(async () => {});
         expect(readOnly.text()).not.toContain('Majora');
         expect(fetched).not.toHaveBeenCalled();

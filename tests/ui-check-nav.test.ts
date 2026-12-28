@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { TabState } from '../tools/ui-check-nav.mjs';
-import { openPanel } from '../tools/ui-check-nav.mjs';
+import {
+    openPanel,
+    openPluginPage,
+    openPluginsList,
+    nextPluginsStep,
+    SETTINGS_PAGE_IDS,
+} from '../tools/ui-check-nav.mjs';
+import { SETTINGS_PAGES } from '../packages/web/src/settings/settings-route.js';
 
 /*
  * A page on a virtual clock (`now`, `sleep`: no real waiting), whose tab for `id`:
@@ -222,5 +229,104 @@ describe('openPanel', () => {
         await openPanel(page, 'Inventory', { timeoutMs: 2_000, pollMs: 5 });
         expect(page.clicks).toHaveLength(1);
         expect(Date.now() - born).toBeGreaterThanOrEqual(40);
+    });
+});
+
+describe('the Settings pages the checks open', () => {
+    it("SETTINGS-158: the checks name the pages by the app's closed list, in its order", () => {
+        expect(SETTINGS_PAGE_IDS).toEqual([...SETTINGS_PAGES]);
+    });
+});
+
+type PluginsView =
+    { kind: 'page'; title: string } | { kind: 'list'; names: string[] } | { kind: 'none' };
+
+describe("a plugin's page the checks open (SETTINGS-310, 313, 323)", () => {
+    /* a page whose Plugins area shows the views in turn (one per look), and that records every tap */
+    function pluginsPage(views: PluginsView[]) {
+        const log: string[] = [];
+        let i = 0;
+        const locator = (selector: string, o?: { hasText?: string }): unknown => {
+            const self = {
+                selector,
+                first: () => self,
+                count: () => Promise.resolve(0),
+                nth: (n: number) => locator(`${selector}[${n}]`),
+                click: () => Promise.resolve(void log.push(`click ${selector}${o?.hasText ?? ''}`)),
+                waitFor: () => Promise.resolve(void log.push(`wait ${selector}`)),
+            };
+            return self;
+        };
+        const page = {
+            locator,
+            evaluate: () => Promise.resolve(views[Math.min(i++, views.length - 1)]),
+            waitForTimeout: () => Promise.resolve(),
+        };
+        return { log, page };
+    }
+    const opened = [
+        'click [data-panel-tab="settings"]',
+        'click .settings-row[data-page="plugins"]',
+        'wait .settings-card',
+    ];
+
+    it("taps the named plugin's row in the list and waits for its page", async () => {
+        const { log, page } = pluginsPage([
+            { kind: 'none' },
+            { kind: 'list', names: ['Other', 'Blasphemous'] },
+            { kind: 'page', title: 'Blasphemous' },
+        ]);
+        const view = await openPluginPage(page, 'Blasphemous');
+        expect(log).toEqual([...opened, 'click a.plugin-row[1]', 'wait .plugin-page']);
+        expect(view).toMatchObject({ selector: '.plugin-page' });
+    });
+
+    it("SETTINGS-323: with the playing game's plugin page already open, goes back to the list for the named one", async () => {
+        const { log, page } = pluginsPage([
+            { kind: 'page', title: 'Playing One' },
+            { kind: 'list', names: ['Playing One', 'Blasphemous'] },
+            { kind: 'page', title: 'Blasphemous' },
+        ]);
+        await openPluginPage(page, 'Blasphemous');
+        expect(log.slice(opened.length)).toEqual([
+            'click .settings-crumbs aPlugins',
+            'click a.plugin-row[1]',
+            'wait .plugin-page',
+        ]);
+    });
+
+    it('is done at once when the named plugin page is the one that opened by itself', async () => {
+        const { log, page } = pluginsPage([{ kind: 'page', title: 'Blasphemous' }]);
+        await openPluginPage(page, 'Blasphemous');
+        expect(log).toEqual([...opened, 'wait .plugin-page']);
+    });
+
+    it('opens the list from a page that opened by itself, and waits for a row', async () => {
+        const { log, page } = pluginsPage([
+            { kind: 'page', title: 'Blasphemous' },
+            { kind: 'list', names: ['Blasphemous'] },
+        ]);
+        await openPluginsList(page);
+        expect(log.slice(opened.length)).toEqual([
+            'click .settings-crumbs aPlugins',
+            'wait a.plugin-row',
+        ]);
+    });
+
+    it('says what it saw when the plugin never shows', async () => {
+        const { page } = pluginsPage([{ kind: 'list', names: ['Other'] }]);
+        await expect(openPluginPage(page, 'Blasphemous')).rejects.toThrow(/"names":\["Other"\]/);
+    });
+});
+
+describe('what the checks read of the Plugins area', () => {
+    it('is a page, a list of row names, or nothing', () => {
+        expect(nextPluginsStep({ kind: 'none' }, 'A')).toEqual({ step: 'wait' });
+        expect(nextPluginsStep({ kind: 'page', title: 'A' }, null)).toEqual({ step: 'back' });
+        expect(nextPluginsStep({ kind: 'list', names: ['A'] }, null)).toEqual({ step: 'done' });
+        expect(nextPluginsStep({ kind: 'list', names: ['A', 'B Plugin'] }, 'B')).toEqual({
+            step: 'row',
+            index: 1,
+        });
     });
 });

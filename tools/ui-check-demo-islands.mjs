@@ -5,8 +5,8 @@
  * loads. It fails when the loading list is not a panel on top of a dimmed, inert app, when it is
  * still there once the app is connected (DEMO-44), when a download's bytes or the map's count do not rise, when the loading list is
  * not in the first screen, when the app waits for the map, when the player's level is not drawn
- * before the build ends (MAP-51, MAP-52), when the notification area's "Building maps: N of M" does
- * not count up or is not the only count in the app (MAP-53), or when Inventory has pictures before
+ * before the build ends (MAP-51, MAP-52), when the cog's bar (NOTICE-01) does not count up or is
+ * not the only count in the app (MAP-53, NOTICE-11), or when Inventory has pictures before
  * they are built (or none after). Run by tools/ui-check-demo-page.mjs.
  */
 
@@ -58,7 +58,7 @@ function sample(page) {
             app: document.querySelector('#app .fm-shell') !== null,
             /* the Map has drawn a level (not its placeholder) */
             drawn: document.querySelector('#app main .map-viewport') !== null,
-            /* the notification area's count (MAP-53), and how many counts the app holds */
+            /* the cog's bar and its count (NOTICE-01), and how many counts the app holds */
             built: build ? Number(build.getAttribute('data-done')) : null,
             builtOf: build ? Number(build.getAttribute('data-total')) : null,
             counts: document.querySelectorAll(
@@ -166,6 +166,20 @@ function expectOverlay(seen, expect) {
     );
 }
 
+/* Freedoom 1's levels, each a part of the plugin's (DEMO-51) */
+const LEVELS = 36;
+
+/**
+ * Whether the Map drew the player's level as soon as it could (MAP-52): before the build ended, or,
+ * for a build of the one place's own parts, at its end, since the level is the last of them (the
+ * three others are what it waits on, DEMO-51). A plugin that names no places builds every level.
+ */
+export function levelDrawnInTime(seen) {
+    if (seen.some(s => s.drawn && s.built !== null && s.built < s.builtOf)) return true;
+    const parts = Math.max(0, ...seen.map(s => s.builtOf ?? 0));
+    return parts > 0 && parts < LEVELS && seen.some(s => s.drawn);
+}
+
 /* DEMO-32, DEMO-37, MAP-51 to MAP-53: what the samples show while it loads */
 function expectIslands(seen, inventory, expect) {
     const last = seen.at(-1);
@@ -188,11 +202,11 @@ function expectIslands(seen, inventory, expect) {
         'DEMO-37: the app waited (it was not on the page before the engine ran and the map was built)',
     );
     expectOverlay(seen, expect);
-    /* the notification area counted up (MAP-53) ... */
+    /* the cog's bar counted up (MAP-53, NOTICE-01) ... */
     const counts = rising(seen.map(s => s.built).filter(v => v !== null));
     expect(
         counts.length >= 2,
-        `MAP-53: the notification area did not show "Building maps: N of M" counting up (${counts.join(', ')})`,
+        `MAP-53, NOTICE-01: the cog's bar did not count up (${counts.join(', ')})`,
     );
     /* ... and was the only count the app held, and the only one on the page (DEMO-44) */
     const most = Math.max(0, ...seen.map(s => s.counts));
@@ -203,9 +217,8 @@ function expectIslands(seen, inventory, expect) {
         `DEMO-44: the page held ${onPage} build counts while the map built, not exactly one`,
     );
     /* the player's level was drawn while the rest still built (MAP-51, MAP-52) */
-    const drawnEarly = seen.find(s => s.drawn && s.built !== null && s.built < s.builtOf);
     expect(
-        drawnEarly !== undefined,
+        levelDrawnInTime(seen),
         `MAP-52: no level was drawn before the build ended (the Map drew at ${seen.find(s => s.drawn)?.built ?? 'no count'} of ${seen.find(s => s.drawn)?.builtOf ?? '?'})`,
     );
     /* the player's level is built and drawn first (MAP-51, MAP-52), so its pictures land while the

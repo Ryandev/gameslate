@@ -402,7 +402,7 @@ call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
   - SETTINGS-22 (the "unsecured" notice) is replaced by PAIRING-21's text.
   - SETTINGS-23 ("No pairing token anywhere") is retired with its tests: `server-access.test.ts`,
     `http-routes.test.ts`, `cli-commands.test.ts` (`pair`, `GAMESLATE_REQUIRE_TOKEN`),
-    `appConfig.test.ts`, `usePlugins.test.tsx`, `PluginsSection.test.tsx` and
+    `appConfig.test.ts`, `usePlugins.test.tsx`, `PluginPage.test.tsx` and
     `SettingsPage.test.tsx`. Its old-link stripping and old-`auth` tolerance stay, under new
     PAIRING ids, so an old link is still read.
   - SETTINGS-04 stays withdrawn, and its id unused.
@@ -516,7 +516,7 @@ write one. Windows has no openssl.
 
 | Option | Publisher | Last publish | Weekly downloads | Install scripts | Licence | Installed, with its dependencies |
 |---|---|---|---|---|---|---|
-| Write the DER ourselves: Node's `generateKeyPairSync('rsa')`, the key's own SPKI export, `crypto.sign('sha256')` | the core | n/a | n/a | none | ours (MIT) | none; about 150 lines |
+| Write the DER ourselves: Node's `generateKeyPairSync('rsa')`, the key's own SPKI export, `crypto.sign('sha256')` | the core | n/a | n/a | none | ours | none; about 150 lines |
 | `@peculiar/x509` 3.1.0 (with WebCrypto) | PeculiarVentures (7 maintainers, PKI.js's authors) | 2026-10-27 | 29.5 M | none | MIT | 15 packages, 845 KiB (`tsyringe`, `tslib` 1, eleven `@peculiar/asn1-*`) |
 | `node-forge` 1.4.5 | Digital Bazaar (3 maintainers) | 2026-12-14 | 59.6 M | none | BSD-3-Clause or GPL-2.0 | 1 package, 1.7 MiB of its own crypto in JavaScript |
 | `selfsigned` 5.5.0 | 2 maintainers | 2026-01-12 | 24.6 M | none | MIT | 23 packages, 5.4 MiB (`@peculiar/x509` 1.x and `pkijs` 3, `@noble/hashes`, `reflect-metadata`) |
@@ -1117,6 +1117,8 @@ PAIRING-21):
   | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC; primary (PAIRING-60) |
   | `POST /api/pairing/claim` (PAIRING-59) | anyone, once: refused when GameSlate has a primary |
   | `GET /reset-pairing` (PAIRING-19) | PC |
+  | `POST /api/build-question` (whom the player said Not now to, FIRSTRUN-12; read in `GET /api/plugins`) | paired |
+  | `POST /api/first-boot` (PAIRING-65), `POST /api/connect-card`, `POST /api/connect` (FIRSTRUN-04, 05): each a POST the PC alone may make, because answering clears what it tells | PC |
   | `POST /api/uninstall` (UNINSTALL-) | PC |
   | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,

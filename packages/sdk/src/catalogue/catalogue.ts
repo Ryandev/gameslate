@@ -3,7 +3,12 @@ import type { Condition } from '../condition.js';
 import { collectReferences, PackConditionSchema } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
-import { checkMissions, MissionSchema, MissionSectionSchema } from './missions.js';
+import {
+    checkMissions,
+    missionItemReferences,
+    MissionSchema,
+    MissionSectionSchema,
+} from './missions.js';
 import { PinCategorySchema, PinRuleSchema } from './pin-categories.js';
 import { conditionSites } from './sites.js';
 import { resolveNamedConditionsOf } from './resolve-named-conditions.js';
@@ -72,9 +77,10 @@ export const CounterSchema = z
         /** what core features know it as: the AI's health and magic, the "no small key" chip */
         role: z.enum(['health', 'magic', 'armor', 'keys']).optional(),
         /** `percent`: a 0..max bar (max defaults to 1), shown as a percentage. `duration`: whole
-         * milliseconds, shown as 1'23"456 (also in chips); any other value reads as unknown, and
-         * `display` doesn't apply */
-        format: z.enum(['number', 'percent', 'duration']).optional(),
+         * milliseconds, shown as 1'23"456 (also in chips); `playtime`: whole milliseconds of time
+         * played, shown without them, 8m 31s, then 2h 24m 58s (ITEMS-99, sdk 0.48.0); any other
+         * value reads as unknown, and `display` doesn't apply */
+        format: z.enum(['number', 'percent', 'duration', 'playtime']).optional(),
         /** a `percent`'s digits after the point, as the game shows it ("200.6%" is 1); none by
          * default (ITEMS-37, sdk 0.7.0) */
         decimals: z.number().int().min(0).max(3).optional(),
@@ -492,7 +498,10 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
         ...counterReferences(cat)
             .filter(([, id]) => !known.counters.has(id))
             .map(([where, id]) => `${where}: unknown counter "${id}"`),
-        ...guideItemReferences(guideSections(cat.reference, cat.itemGuide), cat.walkthrough)
+        ...[
+            ...guideItemReferences(guideSections(cat.reference, cat.itemGuide), cat.walkthrough),
+            ...missionItemReferences(cat.missions),
+        ]
             .filter(([, id]) => !known.items.has(id))
             .map(([where, id]) => `${where}: unknown item "${id}"`),
     ];

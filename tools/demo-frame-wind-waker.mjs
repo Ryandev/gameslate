@@ -1,10 +1,13 @@
 /* The demo's Wind Waker frame (`yarn demo wind-waker`), apart from demo-session.mjs to keep it
  * under the line cap. */
 
+/* the event bytes every save sends (the plugin's EVENT_BYTES), none set: without them a song not
+ * held reads as unknown, and Next goes past it */
+const NO_EVENTS = Array.from({ length: 27 }, () => 0);
+
 /* The Wind Waker in Dragon Roost Cavern on a save past the Tower of the Gods and Fire Mountain,
  * its inventory as the gamecube plugin's decoder lists it (an upgraded bow lists the bow too), so
- * the guide's ticks, the next step (the Iron Boots) and the dungeon chip show. Hand-made: the
- * pack's item reads aren't tracked yet, so a real save sends no inventory. */
+ * the guide's ticks, the next step (the Earth God's Lyric) and the dungeon chip show. Hand-made. */
 export function wwFrame(tick) {
     return {
         type: 'bridge:state',
@@ -43,7 +46,7 @@ export function wwFrame(tick) {
             ],
             objectives: {},
             flags: {},
-            flagSets: { triforce: [0], collect: [0x02] },
+            flagSets: { triforce: [0], collect: [0x02], events: NO_EVENTS, spoilsGot: [0] },
             counters: {
                 hearts: 5.75,
                 heartsMax: 8,

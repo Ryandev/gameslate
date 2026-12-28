@@ -1,4 +1,5 @@
-import type { MapLayer } from '@gameslate/sdk';
+import { findMapPointToWorld, guard, type MapLayer } from '@gameslate/sdk';
+import { projectOnCameraFloor, type CameraProjection } from './camera-view.js';
 
 /*
  * World <-> map-viewport projection under the 3D camera (yaw + pitch). At yaw 0 / pitch 90 it is the
@@ -28,8 +29,9 @@ export interface MapView3D {
 export function projectWorldToMap3D(
     view: MapView3D,
     world: { x: number; y: number; z: number; headingDeg?: number },
-): { u: number; v: number; floorU: number; floorV: number; screenHeadingDeg: number } {
+): CameraProjection {
     const { layer, vbW, vbH, angles, pivotY = 0 } = view;
+    if (layer.camera) return projectOnCameraFloor(layer, view, world);
     const [a, b, tx, c, d, ty] = layer.affine;
     const uBase = a * world.x + b * world.z + tx;
     const vBase = c * world.x + d * world.z + ty;
@@ -66,6 +68,19 @@ export function projectWorldToMap3D(
 }
 
 /**
+ * `projectWorldToMap3D`, or `undefined` for a place behind a camera floor's camera (MAP-549): the
+ * one place that is decided. A caller that draws, centres on or measures a place asks this and
+ * skips what it doesn't give, so no NaN reaches a style, a line or a distance.
+ */
+export function findProjectWorldToMap3D(
+    view: MapView3D,
+    world: { x: number; y: number; z: number; headingDeg?: number },
+): CameraProjection | undefined {
+    const p = projectWorldToMap3D(view, world);
+    return p.behindCamera ? undefined : p;
+}
+
+/**
  * Inverse of `projectWorldToMap3D` onto horizontal plane `y = fallbackY` so tapping or
  * long-pressing to drop a note works accurately even while rotated or tilted in 3D.
  */
@@ -76,6 +91,7 @@ export function unprojectMap3DToWorld(
     fallbackY = 0,
 ): [number, number, number] {
     const { layer, vbW, vbH, angles, pivotY = 0 } = view;
+    guard(!layer.camera, 'a floor with a camera may miss the plane: ask findUnprojectMap3DToWorld');
     const [a, b, tx, c, d, ty] = layer.affine;
     const scaleUv = Math.hypot(a, c) || Math.hypot(b, d) || 0.25;
     const pivotU = vbW * 0.5;
@@ -106,6 +122,20 @@ export function unprojectMap3DToWorld(
     const x = (d * duTx - b * dvTy) / det;
     const z = (-c * duTx + a * dvTy) / det;
     return [Math.round(x * 10) / 10, Math.round(fallbackY * 10) / 10, Math.round(z * 10) / 10];
+}
+
+/**
+ * `unprojectMap3DToWorld` for any floor: on one with a `camera`, tilt and rotation are off and a
+ * tap that doesn't meet the plane in front of the camera drops nothing (MAP-546, MAP-547).
+ */
+export function findUnprojectMap3DToWorld(
+    view: MapView3D,
+    uScreen: number,
+    vScreen: number,
+    fallbackY = 0,
+): [number, number, number] | undefined {
+    if (view.layer.camera) return findMapPointToWorld(view.layer, uScreen, vScreen, fallbackY);
+    return unprojectMap3DToWorld(view, uScreen, vScreen, fallbackY);
 }
 
 /** A map point's offset as a CSS percentage of the map, kept 1% inside its edges. */

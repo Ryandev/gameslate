@@ -26,14 +26,16 @@ distributed with it):
 and the same files are published in the GameSlate repository (https://github.com/Ryandev/gameslate)
 under tools/demo-engine/.
 
-GameSlate's own code on this page is under the MIT licence, which is compatible with the GPL: the
-app and its sandbox, and the plugin's two files (plugin/assets.js, which builds the map, and
-plugin/live.js, which reads the game). The app reaches into the engine's frame, reads the engine's
+GameSlate's own code on this page is the app and its sandbox, under the GNU General Public License,
+version 3 or later (LICENSE.txt, in the page's own folder; packages/sdk in its source is under the
+MIT licence), and the plugin's two files (plugin/assets.js, which builds the map, and
+plugin/live.js, which reads the game), under the licence in the plugin's source below. All of these
+go with the engine's "version 2 or later". The app reaches into the engine's frame, reads the engine's
 memory from outside and calls the one function the patch above adds (gs_mobj_thinker), and the
 plugin walks the engine's own data structures, all on one page built and pinned for each other.
 Whether that makes the page one work with the engine, under the GPL's section 2, is not for this
 notice to settle; to the extent it does, the page as a whole is distributed under the GNU General
-Public License, version 2 or later, and this is its source offer too. So that the offer stands
+Public License, version 3 or later, and this is its source offer too. So that the offer stands
 either way, the source of the page's own code is offered the same way as the engine's, in
 engine/source/:
   - gameslate-source-<commit>.tar.gz: GameSlate (the app, its sandbox and this page's build) at

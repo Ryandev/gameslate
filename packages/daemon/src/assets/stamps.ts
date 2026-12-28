@@ -113,6 +113,15 @@ function listedLocations(outDir: string): ReadonlySet<string> {
     return new Set(Object.keys(LocalManifestSchema.parse(json).locations));
 }
 
+/* The shared floors manifest.json lists, as for locations. */
+function listedSharedLayers(outDir: string): ReadonlySet<string> {
+    const file = path.join(outDir, 'manifest.json');
+    if (!fs.existsSync(file)) return new Set();
+    const json: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (usesRetiredPinFields(json)) return new Set();
+    return new Set((LocalManifestSchema.parse(json).sharedLayers ?? []).map(l => l.id));
+}
+
 function readStamps(file: string): Record<string, Stamp> {
     /* No stamps yet (first run, or the folder was cleared) is the normal start: build all. */
     if (!fs.existsSync(file)) return {};
@@ -125,6 +134,7 @@ export class AssetStamps {
     private readonly assets: Record<string, Stamp>;
     private readonly file: string;
     private readonly locations: ReadonlySet<string>;
+    private readonly sharedLayers: ReadonlySet<string>;
     /** whether the stamps record every asset's index entries (none yet, or an older file: no) */
     readonly knowIndex: boolean;
 
@@ -135,6 +145,7 @@ export class AssetStamps {
         this.file = path.join(outDir, STAMPS_FILE);
         this.assets = readStamps(this.file);
         this.locations = listedLocations(outDir);
+        this.sharedLayers = listedSharedLayers(outDir);
         this.knowIndex = Object.keys(this.assets).length > 0;
     }
 
@@ -145,7 +156,8 @@ export class AssetStamps {
         return (
             stamp?.key === this.key &&
             stamp.files.every(f => fs.existsSync(path.join(this.outDir, f))) &&
-            stamp.index.locations.every(id => this.locations.has(id))
+            stamp.index.locations.every(id => this.locations.has(id)) &&
+            stamp.index.sharedLayers.every(id => this.sharedLayers.has(id))
         );
     }
 
@@ -172,7 +184,15 @@ export class AssetStamps {
 
     /** The index entries an earlier run recorded for this asset (none if it never built). */
     indexOf(assetId: string): AssetIndex {
-        return this.assets[assetId]?.index ?? { entries: [], locations: [], notes: [], labels: [] };
+        return (
+            this.assets[assetId]?.index ?? {
+                entries: [],
+                locations: [],
+                notes: [],
+                labels: [],
+                sharedLayers: [],
+            }
+        );
     }
 
     /** The files an earlier run recorded for an asset it built (one that's up to date). */

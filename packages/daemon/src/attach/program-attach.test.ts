@@ -81,11 +81,19 @@ function rig(opts: RigOptions = {}) {
     const desk = new ConsentDesk({
         consents,
         blocks: {
-            now: () => ({ kind: 'ok', games: loaded.blocked, folders: new Set<string>() }),
+            now: () => ({
+                kind: 'ok',
+                games: loaded.blocked,
+                folders: new Set<string>(),
+                liveOff: new Set<string>(),
+                filesAgain: new Set<string>(),
+                heldLive: new Set<string>(),
+                heldAssets: new Set<string>(),
+            }),
         },
         plugins: () => [loaded],
         pc: () => pc,
-        exePathOf: () => null,
+        exePathOf: () => ({ kind: 'gone' }),
         log: () => {},
         say: () => {},
         ...readingHooks(reading, gameId => {

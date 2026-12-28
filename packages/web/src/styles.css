@@ -157,14 +157,94 @@ select {
     object-fit: contain;
     object-position: left center;
 }
-.fm-topbar-cog {
+/* named with .tool-btn.icon-only so its 44 px beats `.tool-btn.icon-only` (34 px, later in the file),
+ * which tied it at two classes and drew it small */
+.tool-btn.icon-only.fm-topbar-cog {
     width: 44px;
+    flex-shrink: 0;
     height: 44px;
     padding: 0;
+    position: relative;
 }
-.fm-topbar-cog.active {
-    border-color: var(--trim);
-    color: var(--trim);
+.fm-cog-badge {
+    /* the number of things waiting on the player (SETTINGS-200): amber, which means only that */
+    position: absolute;
+    /* off the gear's top corner, outside its box, so the gear shows whole */
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: var(--waiting);
+    color: #141414;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+.tool-btn.fm-topbar-cog.active {
+    /* open: the icon's red border and a white gear, not a game's gold (SETTINGS-171;
+     * --brand-red: panels/settings-shell.css); it names .tool-btn so it beats `.tool-btn.active`,
+     * the game's accent and backing */
+    border-color: var(--brand-red);
+    color: #fff;
+    background: var(--panel-bg);
+}
+/* NOTICE-01 to 04: the job's bar inside the cog's button. The button stays 44 x 44; the bar is 3 px
+ * high, 8 px in from each side and 6 px from the bottom, clear of the border and its corners, and
+ * is drawn in the gear's own colour, which stands out on the button's colours as the gear does. */
+.fm-cog-bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: color-mix(in srgb, currentColor 30%, transparent);
+    pointer-events: none;
+}
+.fm-cog-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: currentColor;
+    transition: width 0.4s ease;
+}
+/* the gear moves up 4 px while there is a bar, to make room for it, and back when it ends */
+.fm-topbar-cog svg {
+    transition: transform 0.2s ease;
+}
+.fm-topbar-cog.is-busy svg {
+    transform: translateY(-4px);
+}
+/* no length known yet: a short piece slides along the bar */
+.fm-cog-bar.is-unknown > span {
+    width: 35%;
+    transition: none;
+    animation: fm-cog-slide 1.2s ease-in-out infinite alternate;
+}
+@keyframes fm-cog-slide {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(185%);
+    }
+}
+/* NOTICE-04: with reduced motion nothing slides or eases: the bar is still, striped and full width */
+@media (prefers-reduced-motion: reduce) {
+    .fm-topbar-cog svg,
+    .fm-cog-bar > span {
+        transition: none;
+    }
+    .fm-cog-bar.is-unknown > span {
+        width: 100%;
+        animation: none;
+        background: repeating-linear-gradient(-45deg, currentColor 0 4px, transparent 4px 8px);
+    }
 }
 
 .fm-panel-tabs {
@@ -659,6 +739,16 @@ select {
     pointer-events: auto;
 }
 
+/* MAP-542: the floors' column is as wide as the room beside the tools: only its buttons take a tap,
+ * so what the map shows beside them can be tapped */
+.map-bar-top > .map-floors-and-place {
+    pointer-events: none;
+}
+
+.map-floors > .seg-floors:not(.floor-measure) {
+    pointer-events: auto;
+}
+
 .seg-floors {
     display: inline-flex;
     flex-wrap: wrap;
@@ -875,10 +965,11 @@ select {
     /* MAP-375: over the pins (4, drawn before it) and under the player and the counts (5), whose taps
      * it never takes */
     z-index: 4;
-    left: 50%;
-    top: 50%;
+    /* over the dot, off its middle where a neighbour stands close (MAP-541) */
+    left: var(--tag-tap-x, -8px);
+    top: var(--tag-tap-y, -8px);
     margin: 0;
-    transform: translate(-50%, -50%);
+    transform: none;
     width: var(--tag-tap, 24px);
     height: var(--tag-tap, 24px);
     box-sizing: border-box;
@@ -943,6 +1034,15 @@ select {
 }
 
 .map-floor-anchor.is-lit .trail-dot {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
+/* MAP-543: and where there was no room for words, the mark, with the same ring round it */
+.map-floor-anchor.is-lit[data-label-side='mark']::before {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 35%, var(--surface));
     box-shadow:
         0 0 0 2px var(--surface),
         0 0 0 5px var(--accent);
@@ -1112,6 +1212,43 @@ select {
     user-select: none;
 }
 
+/* MAP-564: the ground, with its stand-in beneath while a zoom is under way. The stand-in is the same
+ * picture at the size it was last drawn sharp (set by the camera), stretched to the live zoom: soft,
+ * never blank. It is hidden once the sharp one is drawn, and takes no taps. */
+.map-ground {
+    position: absolute;
+    inset: 0;
+    /* its own stacking context: the wrapper as a whole sits where the bare picture sat, under the
+     * lines, the heights and the trail drawn after it (MAP-568) */
+    isolation: isolate;
+}
+
+.map-ground > :not(.map-standin) {
+    position: relative;
+    z-index: 1;
+}
+
+.map-standin {
+    /* painted all the time at one fixed layout size, so a pinch changes only its transform; seen
+     * only while a zoom is under way: opacity near 0 when settled, never display or visibility,
+     * which would make the browser lay it out and paint it on the first frame of a pinch (MAP-564) */
+    opacity: 0.01;
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 0;
+    width: var(--standin-w, 100%);
+    height: var(--standin-h, 100%);
+    transform-origin: 0 0;
+    transform: scale(var(--standin-k, 1));
+    will-change: transform;
+    pointer-events: none;
+}
+
+.map-viewport.is-zooming .map-standin {
+    opacity: 1;
+}
+
 /* a floor's base map: the shown one and, while it fades out (MAP-335), the one just left; the fade's
  * length is set inline from FADE_MS, so the two stay together */
 .map-floor-layer {
@@ -1236,6 +1373,110 @@ select {
     margin: 0;
     padding-left: 22px;
     max-width: 34rem;
+}
+
+/* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
+ * and over a game's page when the tray or `gameslate connect` asked for it. Its words are the
+ * plate's ink, every long word broken so nothing runs off a 360 px screen. */
+.connect-card {
+    max-width: 34rem;
+    margin: 16px 0 0;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.connect-card h2 {
+    margin: 0;
+    font-size: 16px;
+}
+.connect-card p {
+    margin: 0;
+}
+.connect-card .network-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.connect-card .qr-help,
+.connect-card .share-url {
+    color: var(--muted);
+}
+.connect-card .tool-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+}
+.connect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.connect-problem {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+.connect-joined {
+    font-weight: 700;
+}
+.connect-scan {
+    font-weight: 700;
+    font-size: 16px;
+}
+/* the code with its address and buttons beside it where there is room (FIRSTRUN-01) */
+.connect-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+}
+.connect-card .share-qr {
+    width: min(70vw, 220px);
+}
+.connect-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.connect-about > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+}
+.connect-about {
+    width: 100%;
+}
+.connect-about > summary::after {
+    content: '\25BE';
+    margin-left: 8px;
+}
+.connect-about p {
+    margin-top: 6px;
+}
+.connect-small {
+    align-self: flex-start;
+    margin: 12px 0 0;
+    min-height: 44px;
+}
+/* over a running game the card is the share sheet's scrolling pop-up (FIRSTRUN-01) */
+.connect-modal .connect-card {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
 }
 
 /* SHELL-32 to 41: a game found in a version no plugin checked, said in the page's body where the
@@ -1770,6 +2011,12 @@ select {
     box-shadow: 0 0 0 3px rgba(125, 41, 56, 0.18);
 }
 
+/* A boss whose marker lies over an exit that opens a map (z 4) is drawn above it: the label pass
+ * marks it (MAP-559). Every other boss keeps its place in the stack (MAP-375, MAP-302). */
+.map-landmark[data-over-exit] {
+    z-index: 5;
+}
+
 /* --- Local 3D Actor / Chest / Owl Portrait Tokens on Map (Red Enemy vs Green NPC Outlines) --- */
 
 .landmark-token {
@@ -1852,6 +2099,45 @@ select {
     border-color: #b8862b;
     background: color-mix(in srgb, #b8862b 16%, var(--surface));
     color: color-mix(in srgb, #b8862b 60%, var(--ink));
+}
+
+/* An objective's number in a gold square, the same on its pin and its Missions row (MAP-512).
+ * Fixed colours, as every ring's: the two match in any theme, the number at 8.7:1 on the gold (MAP-513). */
+.number-square {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #1a1712;
+    border-radius: 5px;
+    background: #dcae45;
+    color: #1a1712;
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* on a way out's door, which stays (MAP-516): the same square, smaller, on its corner */
+.number-square.is-corner {
+    position: absolute;
+    left: -9px;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border-width: 1.5px;
+    border-radius: 4px;
+    font-size: 11px;
+}
+
+/* the found tick, further out than on a round pin: it would cover the number */
+.number-square .token-done-pip {
+    right: -8px;
+    bottom: -8px;
 }
 
 .landmark-token.is-mechanism-ring {
@@ -2082,6 +2368,25 @@ select {
     box-shadow: 0 0 0 7px rgba(24, 23, 21, 0.55);
 }
 
+/* The pin of the place the player is in on a world picture (MAP-504): a solid ring in the ink,
+ * inside the Next ring's room and apart from the open pin's white one. */
+.map-landmark.is-here-pin :is(.landmark-token, .landmark-dot, .glyph-token) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* the exit back to the place just left is gold for a moment (MAP-519), as a floor sign's far end is */
+.map-landmark.is-lit-exit :is(.landmark-token, .landmark-dot, .glyph-token) {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 5px var(--accent);
+}
+
+/* "Open map" on a pin's card (MAP-499): a touch target of 44 px */
+.spot-action-btn.open-map-btn {
+    min-height: 44px;
+}
+
 /* The pin NEXT names (MAP-388): a second ring outside the pin's own, the accent's, with a thin dark
  * edge and a small glow (a few pixels, so it doesn't spread over the marks beside it). It lies
  * outside the open pin's white ring (MAP-372, 7 px out) and a boss's red one (the token's own),
@@ -2283,6 +2588,53 @@ select {
 /* Completed / Opened Map Markers: Muted Field-Manual Ink with Checkmark & Strikethrough */
 .map-landmark.is-done {
     z-index: 2;
+}
+
+/* An exit that opens a map (MAP-559, MAP-560, #839): over ordinary enemies (3) and their bars,
+ * under bosses (5) and the player; a larger marker with an arrow badge on its corner, which an
+ * exit that opens nothing hasn't, so the two differ by more than colour. */
+.map-landmark.opens-map:not(.is-done):not(.is-spotlight):not(.is-open-pin):not(.is-next-pin) {
+    z-index: 4;
+}
+
+.map-landmark.opens-map :is(.landmark-token, .glyph-token) {
+    transform: scale(1.25);
+}
+
+.map-landmark.opens-map .landmark-dot {
+    width: 14px;
+    height: 14px;
+}
+
+.opens-map-badge {
+    position: absolute;
+    left: 20px;
+    bottom: -1px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--secondary);
+    color: #fff;
+    border: 1.5px solid var(--surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/* the shorter name, where the whole had no room (MAP-561) */
+.map-landmark[data-label-form='short'] .exit-to,
+.map-landmark[data-label-form='lines'] .exit-to {
+    display: none;
+}
+
+/* two lines: the break between the halves is a block, centred (MAP-563) */
+.map-landmark[data-label-form='lines'] .exit-br {
+    display: block;
+}
+
+.map-landmark[data-label-form='lines'] .landmark-tag {
+    text-align: center;
 }
 
 .map-landmark.is-done .landmark-dot {
@@ -3144,7 +3496,7 @@ select {
     margin-top: 0;
 }
 
-/* a row's Show on map, under all it says, at the title's edge (MISSIONS-58) */
+/* a row's Show on map, under all it says, at the row's own edge, as its detail is (MISSIONS-58) */
 .goal-item-acts {
     flex-basis: 100%;
 }
@@ -4358,6 +4710,11 @@ select {
     font-weight: 600;
     cursor: pointer;
 }
+/* a question's quiet time (SHELL-69): the tap is waited on, not ignored */
+.text-link-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
 
 .fm-input {
     width: 100%;
@@ -4718,6 +5075,24 @@ select {
 .fact-needs-text {
     flex-basis: 100%;
 }
+/* ITEMS-96: a name in the Dropped by line is a chip like a Needs chip (.guide-need); as a button it
+ * takes the page's type and has its 44 px touch area from the THEME-05 list below. */
+button.guide-need {
+    font: inherit;
+    cursor: pointer;
+}
+.fact.is-droppedBy .drop-more {
+    color: var(--muted);
+}
+/* a tap on a chip's drawn edge must not reach the next row's invisible area (ITEMS-96) */
+.fact.is-droppedBy {
+    row-gap: 10px;
+}
+/* ITEMS-98: the line last of the facts and something after them (a place's divider, uses, notes):
+ * room below it */
+.facts:has(> .fact.is-droppedBy:last-child):not(:last-child) {
+    margin-bottom: 6px;
+}
 /* ITEMS-35: a reward in tiers, one a line, the count first */
 .fact-tiers {
     margin: 0;
@@ -5010,6 +5385,11 @@ select {
 }
 .seg-viewed .fl-btn {
     position: relative;
+}
+/* the tabs' own least width, in the unseen row that is measured too: a short name ("1F") is 44 px
+ * wide as a tab, so measuring its text alone judged the row narrower than it is (MAP-489) */
+.seg-viewed .fl-btn,
+.floor-measure .fl-btn.tab-size {
     min-width: 44px;
 }
 /* the plate is a floor button's height, so the bar does not grow; the touch area is 44 px high
@@ -5127,6 +5507,11 @@ select {
     transform: translate(-50%, 12px);
     z-index: 6;
     pointer-events: none;
+}
+
+/* a bar that lies over an exit that opens a map goes under it, as its enemy is (MAP-559) */
+.enemy-bar-layer[data-under-exit] {
+    z-index: 3;
 }
 
 .enemy-bar-layer .enemy-health {
@@ -5684,6 +6069,7 @@ select {
  * its middle, so how it looks doesn't change. tools/ui-check-specs.mjs probes the area. */
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,
@@ -5700,6 +6086,7 @@ select {
 }
 :is(
     .text-link-btn,
+    button.guide-need,
     .tool-btn,
     .bomber-ask-btn,
     .spot-action-btn,
@@ -6018,14 +6405,7 @@ select {
 .spot-popover.is-unseen .reveal-btn {
     margin-top: 8px;
 }
-.spoiler-level-help {
-    display: block;
-    margin-top: 6px;
-    font-size: 12.5px;
-    line-height: 1.4;
-    color: var(--muted);
-}
-/* the dropdown's buttons keep their own width on the plate's column */
+/* the rows' neighbour button keeps its own width on the plate's column */
 .spoiler-section .ai-fields > .tool-btn {
     align-self: flex-start;
 }
@@ -6055,15 +6435,26 @@ select {
     line-height: 1.45;
     color: var(--ink);
 }
-.spoiler-levels {
+/* SETTINGS-354: one choice out of a short list, a row each (ChoiceRows): the whole row is the
+ * radio button's tap target (SETTINGS-355), the chosen one marked by a tick and a heavier name
+ * as well as its outline (SETTINGS-356) */
+.choice-rows {
     margin: 0;
     padding: 0;
     border: none;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
-.spoiler-level-row {
+.choice-legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+.choice-row {
     display: flex;
     align-items: flex-start;
     gap: 12px;
@@ -6075,38 +6466,51 @@ select {
     border-radius: var(--radius-sm);
     cursor: pointer;
 }
-.spoiler-level-row.is-chosen {
+.choice-row.is-chosen {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
-.spoiler-level-row input {
+.choice-row input {
     flex: none;
     width: 20px;
     height: 20px;
     margin: 1px 0 0;
     accent-color: var(--accent);
 }
-.spoiler-level-row input:focus-visible {
+.choice-row input:focus-visible {
     outline: none;
 }
-.spoiler-level-row:has(input:focus-visible) {
+.choice-row:has(input:focus-visible) {
     outline: 2px solid var(--accent-text);
     outline-offset: 2px;
 }
-.spoiler-level-text {
+.choice-row-text {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 3px;
 }
-.spoiler-level-name {
+.choice-row-name {
     font-size: 15px;
     font-weight: 600;
     color: var(--ink-strong);
+    overflow-wrap: anywhere;
 }
-.spoiler-level-desc {
+.choice-row.is-chosen .choice-row-name {
+    font-weight: 700;
+}
+.choice-row-desc {
     font-size: 13px;
     line-height: 1.4;
     color: var(--muted);
+    overflow-wrap: anywhere;
+}
+.choice-row-tick {
+    flex: none;
+    width: 1em;
+    font-weight: 700;
+    color: var(--accent-text);
 }
 .spoiler-ask .spoiler-continue {
     min-height: 44px;
@@ -6218,6 +6622,10 @@ select {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+    /* QUEST-102: an even margin inside the tile's frame, in the same share of every tile (the small
+     * pictures elsewhere keep their own 2px: this is the grid's frame, not the picture) */
+    padding: 7%;
+    box-sizing: border-box;
 }
 /* no picture built: the name alone, in a frame of the same size */
 .actor-tile-blank {
@@ -6666,7 +7074,7 @@ select {
 .plugin-qr-btn {
     min-width: 44px;
     min-height: 44px;
-    padding: 0;
+    padding: 0 12px;
     display: inline-flex;
     align-items: center;
     justify-content: center;

@@ -81,7 +81,7 @@ async function popupLayout(page) {
             barCovered: hit === backdrop,
             dim: window.getComputedStyle(backdrop).backgroundColor,
             inShell: dialog.closest('.fm-shell') !== null,
-            rows: [...dialog.querySelectorAll('.spoiler-level-row')].map(tall),
+            rows: [...dialog.querySelectorAll('.choice-row')].map(tall),
             /* NaN with no Continue button: it fails the 44 px check */
             button: (b => (b ? tall(b) : NaN))(
                 [...dialog.querySelectorAll('button')].find(x => x.textContent === 'Continue'),
@@ -140,6 +140,32 @@ function expectPopupLayout(expect, game, where, n) {
     expect(game, n.focused, say(`the focus isn't in the pop-up (it's on ${n.focusAt})`));
 }
 
+/* The first-run questions come first (FIRSTRUN-17: read, then build, then this one), and the demo's
+ * page asks them like any: each is put away with Not now, then the spoiler question must come and
+ * stay (three polls running). Polls to a timeout; null once it is up, else the pop-ups that are. */
+export async function reachSpoilerQuestion(page, timeoutMs = 20000) {
+    const spoiler = page.locator('[role="dialog"].spoiler-ask');
+    const until = Date.now() + timeoutMs;
+    let steady = 0;
+    while (Date.now() < until) {
+        steady = (await spoiler.count()) === 1 ? steady + 1 : 0;
+        if (steady >= 3) return null;
+        for (const asking of ['.read-question', '.build-question']) {
+            const notNow = page.locator(`${asking} button`, { hasText: 'Not now' }).first();
+            /* off for the first 600 ms after it appears: tried again at the next poll */
+            if ((await notNow.count()) === 1 && (await notNow.isEnabled())) {
+                await notNow.click();
+                steady = 0;
+            }
+        }
+        await page.waitForTimeout(200);
+    }
+    const up = await page.evaluate(() =>
+        [...document.querySelectorAll('[role="dialog"]')].map(d => d.className).join(' | '),
+    );
+    return up || 'no pop-up';
+}
+
 /* SPOILERS-03 on one screen: nothing saved, the pop-up asks over the app; a tap outside and
  * Escape leave it; a row's line picks its level; Continue saves it and shows the pages */
 async function checkFirstOpenOn(browser, opts, screen) {
@@ -147,11 +173,11 @@ async function checkFirstOpenOn(browser, opts, screen) {
     const { ctx, page } = await openGame(browser, opts, null, screen.viewport);
     try {
         const dialog = page.locator('[role="dialog"].spoiler-ask');
-        await dialog.waitFor({ timeout: 5000 }).catch(() => undefined);
+        const stuck = await reachSpoilerQuestion(page);
         expect(
             game,
-            (await dialog.count()) === 1,
-            `SPOILERS-03 (${screen.name}): no first-open pop-up`,
+            stuck === null && (await dialog.count()) === 1,
+            `SPOILERS-03 (${screen.name}): no first-open pop-up; what is up: ${stuck}`,
         );
         if ((await dialog.count()) === 0) return;
         /* asked before the page under it is drawn: no panel names anything behind it */
@@ -175,7 +201,7 @@ async function checkFirstOpenOn(browser, opts, screen) {
             (await dialog.count()) === 1,
             `SPOILERS-03 (${screen.name}): a tap outside or Escape closed the pop-up`,
         );
-        await dialog.locator('.spoiler-level-row .spoiler-level-desc').nth(2).click();
+        await dialog.locator('.choice-row .choice-row-desc').nth(2).click();
         expect(
             game,
             await dialog.locator('input[value="all"]').isChecked(),

@@ -4,6 +4,7 @@ import { runCertificate } from './cli/certificate.js';
 import type { Command } from './cli/commands.js';
 import { runPairing } from './pairing/cli.js';
 import { openRunningCopy } from './config/running-copy.js';
+import { runConnect } from './cli/connect.js';
 import { runStatus } from './cli/status.js';
 import { runInstallOpen, startOpener, type InstallOpenIo } from './cli/install-open.js';
 import { currentOs } from '@gameslate/sources';
@@ -70,6 +71,8 @@ export async function runLoopbackCommand(
             return openRunningCopy(port, appDir, say);
         case 'install-open':
             return runInstallOpen(port, opening());
+        case 'connect':
+            return runConnect(port, opening());
         case 'pairing':
             return runPairing(rest, port, {
                 fetch,

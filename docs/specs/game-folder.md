@@ -199,8 +199,10 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   reason, then a sentence of its own: "Move the game's folder to ~/Games and start it again."
   Nothing else gets the sentence (a link inside the folder, a folder that couldn't be checked, a
   folder swapped for a link since the check, another source), and it is said whatever else is
-  listed, an empty `~/Games/<game>` included. The sentence is fixed text, no rule is loosened.
-  A folder swapped for a link after the file was checked is refused, not offered under its target.
+  listed, an empty `~/Games/<game>` included, but not while an offered folder (the manifest's or
+  one agreed to) already holds the game's files: that player isn't told to move. The sentence is
+  fixed text, no rule is loosened. A folder swapped for a link after the file was checked is
+  refused, not offered under its target.
 - **GAMEDIR-43** The folder of a run lasts that run (GAMEDIR-18): it is forgotten when the run
   ends, when the game stops, and when the Allow is taken away (Forget, Never, a block). An
   agreement already made stays, as for any folder.
@@ -219,7 +221,7 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   file, a named subfolder that is a link out. Each row proved by removing its check.
 - **GAMEDIR-07, 08:** `running-folders.test.ts` (the store: offer, agree, decline, an answer the
   PC doesn't offer, a path in a build request, the listing holding no path, a build reading only
-  the declared files); the web (`PluginsSection.test.tsx`): the row's words, "Use this folder"
+  the declared files); the web (`PluginPage.test.tsx`): the row's words, "Use this folder"
   sends the offer's id, "Not this one" the decline, a viewer isn't asked.
 - **GAMEDIR-09, 10:** the same file: an agreed folder emptied, linked to `~/.ssh`; a subfolder
   leading out; the order against an empty manifest folder (the first offered folder, which build

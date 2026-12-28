@@ -1,4 +1,8 @@
-import { mapPercent as pct, projectWorldToMap3D, type MapView3D } from './map/map-projection.js';
+import {
+    mapPercent as pct,
+    findProjectWorldToMap3D,
+    type MapView3D,
+} from './map/map-projection.js';
 import { partnerHue, partnerLabel, type PartnerOnMap } from './partners.js';
 
 /*
@@ -36,12 +40,13 @@ export function PartnerMark(props: { player: number; screenHeadingDeg: number | 
  * state frame. Nothing to open, so it takes no taps.
  */
 function PartnerPin({ partner, view }: { partner: PartnerOnMap; view: MapView3D }) {
-    const p = projectWorldToMap3D(view, {
+    const p = findProjectWorldToMap3D(view, {
         x: partner.x,
         y: partner.y,
         z: partner.z,
         headingDeg: partner.headingDeg ?? 0,
     });
+    if (!p) return null;
     return (
         <div
             className={`partner-pin partner-hue-${partnerHue(partner.player)}`}

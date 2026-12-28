@@ -27,8 +27,8 @@ the app would otherwise draw.
 
 ## The setting
 
-- **SPOILERS-01** Settings has a "Spoilers" section for the game being played, with one dropdown
-  of the three levels, in order, labelled "Only what I've found", "Where to go next"
+- **SPOILERS-01** Settings has a "Spoilers" section for the game being played, with one row for
+  each of the three levels, all shown at once and one marked (SETTINGS-354), in order, labelled "Only what I've found", "Where to go next"
   and "Everything". It is saved per game on this device. It replaces the three switches that did
   part of its job, which are gone: Items' "Hide items not found yet" (ITEMS-12), Missions' "Hide
   quests not reached yet" (MISSIONS-21) and Ref's "Unlocked" / "All" tabs (QUEST-03).
@@ -43,17 +43,19 @@ the app would otherwise draw.
   level's name and one line under it, and the whole row its tap target, 44 px or more:
   - "Only what I've found": "Only what you've found or reached is named. The rest stays out of
     sight."
-  - "Where to go next": "Shows what to do next. Everything after that stays a "?"."
+  - "Where to go next": "Shows where to go next. How to do it is one tap away." (SPOILERS-82)
   - "Everything": "Everything the guide knows, ahead or not."
 
   The level it starts at is chosen (the default, SPOILERS-02, or SPOILERS-04's). It needs an
   answer: a tap outside it and Escape do nothing. "Continue" saves the choice for that game and
-  the pop-up never comes back for it. Changing the level later is Settings' job, where it stays a
-  dropdown (SPOILERS-01) with the chosen level's line under it. Decided (the maintainer,
+  the pop-up never comes back for it. Changing the level later is Settings' job, where it is the same
+  three rows (SPOILERS-01, SETTINGS-354), each with its line. Decided (the maintainer,
   2026-12-17, after trying it live): _"For the spoilers selection on load. I want it as a popup
   centralized not within the map tab. Secondly I want radio box selection not drop down. The
   button should read as 'Ok' or 'Continue' not 'Done'"_. Escape does nothing rather than keep the
   level chosen, so the only answer is one the player tapped.
+  On the first run it comes after the read and build questions (FIRSTRUN-17), and waits while
+  Settings, Chat or a guide is the page (FIRSTRUN-20).
 - **SPOILERS-04** A device that saved the old switches starts every game at the nearest level:
   either "Hide items not found yet" or "Hide quests not reached yet" saved on → "What's left, not
   what it is"; both saved off → "Everything"; otherwise (neither saved, or one saved off alone,
@@ -89,8 +91,9 @@ the app would otherwise draw.
   counted under it ("3 more not reached yet", MISSIONS-21), never named. The walkthrough draws the
   chapters reached and counts the chapters ahead ("Still ahead: 3 more chapters", MISSIONS-16).
   At level 2 every quest is listed, the unseen ones (SPOILERS-05) as "?" rows in their place; the
-  walkthrough is as SPOILERS-54 says: the next step's directions at once, the steps after it "?"
-  cards, the chapters ahead counted. The next step stays behind its Hint tap at level 1 only.
+  walkthrough is as SPOILERS-54 says: the next step's title and place, its directions behind Show
+  how (SPOILERS-77), the steps after it "?" cards, the chapters ahead counted. At level 1 the next
+  step's directions stay behind its Hint tap.
 - **SPOILERS-11** Ref at level 1 draws its unlocked entries (found, or revealed by the pack, or
   with no lock and naming nothing unseen) and leaves out the rest. At level 2 a locked entry is a
   "?" in its place, in a list or a slot grid.
@@ -101,7 +104,7 @@ the app would otherwise draw.
   visited (its pack's `area`, on the pin or a pin rule) is unseen until the area is visited. Areas
   visited are the ones this device has seen the player in (the live state's place and the
   daemon's "entered" events), kept per game; past 2,000 the oldest are forgotten. A pin the
-  player routed to is theirs, and drawn. A drawn pin's links never name a pin the level keeps
+  player routed to keeps its "?" (SPOILERS-60). A drawn pin's links never name a pin the level keeps
   back, and "Route all" never goes through a "?" pin.
 - **SPOILERS-39** A pin whose category is `stillAPlace` (MAP-62) is not something to find, though
   its game tracks it with a `collectedBy`: at level 1 a shut door is drawn when it names nothing
@@ -351,13 +354,15 @@ device and never sent anywhere but as the filter above.
   only for a step done or the next one: no later step's picture is requested at all, not only
   hidden. At "Only what I've found" the next step's picture waits for Hint (SPOILERS-55). _(#731)_
 - **SPOILERS-54** The middle level is called "Where to go next" and is the default. In Missions'
-  walkthrough, at "Where to go next": the next step shows its directions, its picture and Show on
-  map at once, with no Hint tap; the steps after it in its chapter are blank "?" cards with no
+  walkthrough, at "Where to go next": the next step shows its title, its place, what it needs and
+  Show on map, with its directions and its picture of who or what behind one tap on Show how
+  (SPOILERS-77 to 79); the steps after it in its chapter are blank "?" cards with no
   title (a step reached, or whose pack reveal holds, or revealed, is drawn); the chapters ahead
   are one line, "Still ahead: 8 more chapters", that opens nothing, as at the first level; a
   finished chapter still shows and the current one is open. "Only what I've found": the next
   step's title with the rest behind Hint, the later steps "?" cards, the chapters ahead counted.
-  "Everything": every title and picture, every chapter. _(#731; the lead, 2026-12-26)_
+  "Everything": every title and picture, every chapter. _(#731; changed by #840: the 2026-12-26
+  "directions at once, with no Hint tap" gave the whole solution at the level meant for hints)_
 - **SPOILERS-55** At "Only what I've found", before Hint is tapped, the next step's picture is
   the place only if the step's area is one visited (SPOILERS-12; a game that records no visits
   is not been there), and never who or what; after Hint it is drawn whole. _(#731)_
@@ -380,3 +385,112 @@ device and never sent anywhere but as the filter above.
   the chat draw as the middle level drew them. _(#731)_
 - **SPOILERS-58** No page, test, check, README or skill names the middle level by its old name
   ("What's left, not what it is") or says the next step waits for Hint at every level. _(#731)_
+
+## A route's words (#745)
+
+- **SPOILERS-60** One function (`pinNameAtLevel`, `spoilers/pinSpoilers.ts`) says what a pin is
+  called at the level the page is on: its label where the level draws the pin by name, "?" where
+  it draws it as a "?" or not at all. A pin the player routed to is no exception: the route still
+  goes to it, and the pin stays a "?" on the Map, with "Next" alone as its label, until the level
+  or a Reveal names it. (This replaces SPOILERS-12's "a pin the player routed to is theirs, and
+  drawn".) _(#745)_
+- **SPOILERS-61** Every word a route prints on a screen (the Map's route banner, the "Wayfinding
+  to …" and "Waypoint sent to Map: …" toasts) names its pin with that function, at that screen's
+  own level: from the pin's card, Missions, Items, Ref, the chat's waypoint and a nudge alike.
+  _(#745)_
+- **SPOILERS-62** A route or waypoint sent to the other screens carries pin ids and never a pin's
+  name: the trail's label for one pin is the word "Wayfind" and its stop has no label, so a screen
+  at a lower level names the pin as its own level does (SPOILERS-60). A route whose stop that
+  screen keeps back reads "Route" there, whatever label it came with. _(#745)_
+- **SPOILERS-63** The chat's chip for a one-pin route (`<words> on Map`) is said at the level of the
+  screen the player asked on: "Route to <name>" where that level names the pin, the words of
+  SPOILERS-66 and 67 where it holds the pin back. What goes to the other screens stays the pin's id and the word "Wayfind"
+  (SPOILERS-62). _(#745)_
+- **SPOILERS-64** A route to a pin that a screen's map does not have is named by the sender's
+  level, never by the receiver's: the stop carries the pin's label only when the sender's level
+  names the pin, and a screen that lacks the pin reads that label, or "?" when none came. A screen
+  that has the pin always names it by its own level (SPOILERS-60), label or not. A screen that has
+  not loaded its game names no pin ("?"). A pin hidden only by an unexplored cell, drawn in full
+  before when routed to, is now a visible "?" at its true position: the route shows where it is
+  anyway. _(#745)_
+- **SPOILERS-65** A spotlight of a pin is named on the Map by the pin's own level, whatever label
+  came with it, and is sent to the other screens as the pin's id with no label while the sender's
+  level holds the pin back. "Route all" sends pin ids and no labels. A spotlight of an objective
+  keeps the objective's own words. _(#745)_
+- **SPOILERS-66** A route to the pin Next names, where the screen's level holds that pin back, says
+  the step's own title, which every level shows on Next's card: the Map's banner and the "Wayfind"
+  toasts read "Wayfind: <the step's title>". Each screen reads the title from its own Next state;
+  nothing new goes to the other screens. The pin itself stays a "?" with "Next" at its side
+  (SPOILERS-60). Where the level names the pin, its name is said as before. _(#745)_
+- **SPOILERS-67** Any other pin the level holds back is routed to as "Wayfinding" alone (the banner;
+  the toasts "Wayfinding" and "Waypoint sent to Map"): no colon and no "?", since "Wayfind: ?"
+  reads as a fault. _(#745)_
+- **SPOILERS-68** On a phone the longest step title of the three games' walkthroughs wraps in the
+  route banner, and the banner's close button stays on the screen. _(#745)_
+- **SPOILERS-69** The button under an AI reply for a pin the player tapped and the level holds back
+  (the pin asked about, SPOILERS-25) names it "?" as the Map does: it reads "Set waypoint", its
+  waypoint carries "?" and no label, and it still sets the route. _(#745)_
+- **SPOILERS-70** What a screen calls a pin is built from the app's real state by one function of
+  it (`pinNameWhenLoaded`, `pinNameOnMapWhenLoaded`), tested without a fake: with no game loaded
+  nothing is named ("?"). _(#745)_
+- **SPOILERS-71** The chat chip for a one-pin route to a pin the sender's level holds back follows
+  SPOILERS-66 and 67: "Wayfind: <the step's title>" for the pin Next names (the title read from the
+  sender's own walkthrough state), "Wayfinding" alone for any other held pin, never "Wayfind: ?".
+  Where the sender's level names the pin the chip stays "Route to <name>". _(#745)_
+- **SPOILERS-72** The waypoint button under a pin card's AI reply follows the same words: a held
+  pin the player tapped reads "Wayfind: <the step's title>" if it is Next's pin, else "Wayfinding";
+  a pin the level names reads "Wayfind: <name>" as before. _(#745)_
+- **SPOILERS-73** Once the route to a held pin from a reply's button is on, the button reads "View
+  waypoint" (with a map) or "Waypoint set" (without), with no colon and no "?". _(#745)_
+- **SPOILERS-74** A route to Next's own pin where the level holds the pin back reads "Wayfind: <the
+  step's title>" also when Next's step is in another place than the one the player is in or views
+  (Show on map on Next's card): the toasts say it as for a step in the current place, never
+  "Wayfinding" alone. The title is read from the screen's own walkthrough state; nothing new goes
+  on the wire. _(#745)_
+- **SPOILERS-75** A pin id names a pin only within its place (the same id is in many places), so a
+  route to a held pin reads as Next's pin (SPOILERS-66, 74) only where the pin is in the place of
+  Next's step: a route to a pin of the same id in another place reads "Wayfinding" alone, on the
+  banner, the toasts, the chat chip and the waypoint button. A step that names no place is read in
+  the place the screen is in (the player's, or the one the Map shows). A route says the place it
+  was made in (`placeId` on its waypoint, the one id of a place, never a name), so a screen that
+  views another place words it by that place; a route that says none (a sender from before) is
+  "Wayfinding" alone. _(#774)_
+- **SPOILERS-76** The chip of a pin shown on the Map (Show on map for a pin of another area) where
+  the level holds the pin back says the step's title if it is Next's own pin (the same id in the
+  same place, SPOILERS-75), else "Shown on the map": never "?" and never the pin's own name. The
+  pin's own label is not sent with the highlight, so a map that cannot yet name the pin says
+  "Pinned Location", not the name. _(#782)_
+
+## How to do a step is one tap away (#840)
+
+- **SPOILERS-77** At "Where to go next" the Next card shows the step's title, its place by name
+  (where SPOILERS-55's place rule lets it be named), what it needs and Show on map. Its directions
+  and the picture of who or what are behind one button, **Show how**, which opens them in the card.
+  _(#840)_
+- **SPOILERS-78** Show how is remembered for that step, among the player's reveals under the key
+  `how:<step id>`: the card stays open after a reload, the step after it starts closed, and "Hide
+  revealed again" closes it. It draws nothing the level keeps back apart from this step's
+  directions. _(#840)_
+- **SPOILERS-79** Until Show how is tapped, the Next card's picture is the place alone, by the
+  rules SPOILERS-55 has for the first level (the visited place's whole picture, no spot, no ring,
+  never who or what), and the step's own card in its chapter is as SPOILERS-59 says before Hint.
+  A Show how tap draws the picture whole. _(#840)_
+- **SPOILERS-80** "Only what I've found" is as it was (the Hint button, SPOILERS-54, 55).
+  "Everything" shows the directions at once, with no Show how. _(#840)_
+- **SPOILERS-81** One function, `stepHowOpen` (`packages/web/src/widgets/step-how.ts`), says
+  whether a step's directions are drawn, and every place that draws them asks it: the Next card,
+  and the step's Ask (the chat's "Help me with this step", whose prompt carries the directions, so
+  it waits for them too). A side quest's `detail` (a mission's, and a timeline entry's) tells how
+  too, so it asks the same function with a key of its own, `how:detail:<quest id>`: its Where,
+  Needs, Reward and time stay drawn, the detail waits behind Show how ("Only what I've found":
+  Hint, this visit only), and a done quest or entry draws it. The Map's Next card and a side
+  quest's `steps` draw no directions, only a title or a label, and keep to that. A step that is
+  not Next opens its directions with the tap that opens its row. _(#840)_
+- **SPOILERS-83** A main mission's `detail` is drawn at once, at every level, with no Show how or
+  Hint: in a game with no walkthrough it is plain facts (a cup's tracks, a medal's hits, a count
+  of scenes), not a method, and a page of them under buttons hid nothing worth hiding. Only a
+  side quest's detail (SPOILERS-81) waits. A pack's own mark for a detail that is a note, not
+  a method, is left for later. _(#866)_
+- **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
+  go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
+  _(#840)_

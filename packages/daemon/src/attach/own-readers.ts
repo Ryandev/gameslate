@@ -21,7 +21,7 @@ import {
 import type { ProblemLog } from '../problems/problem-log.js';
 import { osPrograms } from './program-access.js';
 import { ProgramAttach } from './program-attach.js';
-import { ProcessAttach, osEmulators, runProcessAttach } from './process-attach.js';
+import { ProcessAttach, osEmulators, runProcessAttach, type DiscAnswer } from './process-attach.js';
 import type { WindowsProgram } from './windows-programs.js';
 import type { GameSlateDaemon } from '../server.js';
 
@@ -86,7 +86,7 @@ export function ownReaderDeps({
 /** The disc the Windows reader reads, and its status for the screens (null while it can't say
  * yet: no plugins loaded). */
 export interface DiscSource {
-    disc(): { path: string } | { notice: string };
+    disc(): DiscAnswer;
     status(): DiscStatus | null;
     setPlugins(sources: readonly PinnedSource[]): void;
 }
@@ -108,6 +108,21 @@ export function namedDiscSource(named: NonNullable<ReturnType<typeof namedDisc>>
         status,
         setPlugins: () => {},
     };
+}
+
+/* No disc and nothing found that the player has: the notice that waits for an emulator (DISC-20).
+ * A disc found but unusable, or several, is said at once (DISC-21). */
+function noDiscYet(status: DiscStatus): boolean {
+    switch (status.kind) {
+        case 'none':
+            return status.unreadable.length === 0 && status.otherVersions.length === 0;
+        case 'cant-tell':
+            return true;
+        case 'found':
+        case 'named':
+        case 'several':
+            return false;
+    }
 }
 
 /* what the disc search's reader says until the plugins have loaded */
@@ -138,7 +153,9 @@ export function searchedDiscSource(deps: ReaderDeps, search: Pick<DiscSearch, 'l
         disc: () => {
             if (plugins === null) return { notice: LOADING };
             const { track, status } = current(plugins);
-            return track === null ? { notice: discMessage(status) } : { path: track };
+            if (track !== null) return { path: track };
+            const notice = discMessage(status);
+            return noDiscYet(status) ? { notice, whenEmulatorRuns: true } : { notice };
         },
         status: () => (plugins === null ? null : current(plugins).status),
         setPlugins: sources => {

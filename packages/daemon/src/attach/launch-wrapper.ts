@@ -14,7 +14,8 @@ import {
 } from '@gameslate/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PackProvider } from '../pack/pack-views.js';
-import { buildIdOf, matchPluginForPid } from './process-match.js';
+import { buildIdOf } from './process-match.js';
+import { matchedWalk } from './process-walk.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
@@ -49,39 +50,6 @@ export function bridgeStateMessage(
         ...(readBy ? { plugin: readBy } : {}),
         state,
     };
-}
-
-/** Every descendant of rootPid, breadth first, given each process's children. */
-export function descendantPids(rootPid: number, children: ReadonlyMap<number, number[]>): number[] {
-    const result: number[] = [];
-    const queue = [rootPid];
-    for (let cur = queue.shift(); cur !== undefined; cur = queue.shift()) {
-        for (const child of children.get(cur) ?? []) {
-            result.push(child);
-            queue.push(child);
-        }
-    }
-    return result;
-}
-
-function readChildrenMap(): Map<number, number[]> {
-    const children = new Map<number, number[]>();
-    /* the wrapper is Linux only: Windows' view refuses what it needs (stat, command lines) by name, so a
-     * wrapper there fails loud instead of finding no descendants */
-    const processes = processesOf(currentOs());
-    let pids: number[];
-    try {
-        pids = processes.listPids();
-    } catch {
-        /* Recovered: the process table can't be listed: no descendants to find. */
-        return children;
-    }
-    for (const pid of pids) {
-        const ppid = processes.parentPid(pid);
-        if (ppid === null) continue;
-        children.set(ppid, [...(children.get(ppid) ?? []), pid]);
-    }
-    return children;
 }
 
 /** A record the wrapper sends the daemon, and its plugin's own words beside it. */
@@ -373,8 +341,11 @@ export class WrappedGame {
         rootPid: number,
         unsupported: (detail: string, version: FoundVersion | undefined) => void,
     ): boolean {
-        for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
-            const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
+        for (const { pid, match } of matchedWalk(
+            rootPid,
+            this.reading.plugins,
+            this.reading.hashes,
+        )) {
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
             const { unsupportedVersion } = match;
             /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are
@@ -426,6 +397,34 @@ export class WrappedGame {
     }
 }
 
+/** The failure to say for a child's 'error' event, or null when the child had started (it has a
+ * pid): such an error, a signal that could not be delivered say, does not end the run. */
+export function unstartedFailure(
+    pid: number | undefined,
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } | null {
+    return pid === undefined ? startFailure(command, err) : null;
+}
+
+/** What to say when the game could not be started (FIRSTRUN-24): what went wrong in a
+ * player's words, not a stack trace; the exit code the shell expects (127 not found, 126 not run). */
+export function startFailure(
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } {
+    if (err.code === 'ENOENT') {
+        const here = command.includes('/') ? '' : ` If it's in this folder, type ./${command}`;
+        return { text: `Couldn't find ${command}.${here}`, exit: 127 };
+    }
+    if (err.code === 'EACCES')
+        return {
+            text: `${command} isn't allowed to run. If it's a file you downloaded, make it runnable first: chmod +x ${command}`,
+            exit: 126,
+        };
+    return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
+}
+
 /**
  * `gameslate run -- <command> [args...]`
  * Spawns the game as a direct descendant so Yama `ptrace_scope=1` permits reading `/proc/<pid>/mem`
@@ -475,6 +474,17 @@ export async function runLaunchWrapper(
     }, POLL_MS);
 
     return await new Promise<number>(resolve => {
+        /* the game never started (no pid): say why, once, and end as the exit would; an error
+         * after it started (a signal that can't be delivered) is not the end of the run */
+        child.on('error', err => {
+            const failure = unstartedFailure(child.pid, command, err);
+            if (failure === null) return;
+            console.error(`gameslate run: ${failure.text}`);
+            clearInterval(timer);
+            game.stop();
+            link.end();
+            resolve(failure.exit);
+        });
         child.on('exit', code => {
             clearInterval(timer);
             game.stop();

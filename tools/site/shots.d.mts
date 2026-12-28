@@ -8,7 +8,7 @@ export interface ShotSeen {
 }
 export function shotButtons(shot: SiteShot): readonly SiteButton[];
 export function textInPicture(
-    pieces: readonly { text: string; bottom: number }[],
+    pieces: readonly { text: string; bottom: number; heardOnly: boolean }[],
     height: number | undefined,
 ): string;
 export function shotProblems(shot: SiteShot, seen: ShotSeen): string[];

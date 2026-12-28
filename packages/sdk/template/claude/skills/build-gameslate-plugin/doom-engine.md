@@ -16,3 +16,6 @@ Read for a Doom engine game. Its ports are native ports too (`native-ports.md`).
   anything, and saves keep the count; shots and monsters aren't in it. `gametic` runs on in the menus
   where `leveltime` waits, and no save sets it back, so the two together show a loaded save
   (gameslate-idtech1 DOOM-32, 2026-12-24).
+- **Try a new build on the core's Demo page before its release:** run the steps at the top of
+  `tools/ui-check-demo-page.mjs` with `GAMESLATE_DEMO_PLUGIN_DIR` set to it and `GAMESLATE_ENGINE_DIR` to the
+  engine. Its checks otherwise run only once the pin is on `main` (2026-12-27).

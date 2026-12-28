@@ -166,7 +166,8 @@ its atlases PNG, and the PC's build failed on the first picture (2026-12-18, #9)
 
 A mesh may link to an atlas another asset builds (one atlas per campaign): the core writes the
 mesh once the atlas is written, whatever order the builder threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
-failed, so a race or a missing atlas can't pass as a partial success.
+failed, so a race or a missing atlas can't pass as a partial success. With no `--input` it builds only the first
+folder the plugin offers: for a game in several, name each (Demon's Souls, 2026-12-27).
 
 In the sandbox:
 
@@ -399,7 +400,7 @@ bundles; a package without a licence file fails the build) and copies the repo's
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
-  2026-12-23).
+  2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
 - **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
   Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
 - **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of
@@ -411,3 +412,10 @@ bundles; a package without a licence file fails the build) and copies the repo's
   `yarn release-plugins --maps <id>/<game>=changed|same`: only `changed` asks them to.
   Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
   (2026-12-26).
+- **A number at the top of its field (32767) is the game's own mark, not an amount.** List every value at the
+  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27).
+- **A picture cut to "all that isn't background" is as large as its farthest stray dot.** One pixel drew an enemy
+  2.7 times too small, and 23 of Castlevania's 146 had such a dot, a thrown thing or a glow. Measure each picture's
+  parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
+- **A margin belongs to the frame that draws a picture, not to the picture:** the same file is the Map's small
+  dot, which a margin would shrink (2026-12-27).

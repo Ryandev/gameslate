@@ -208,6 +208,29 @@ describe('the first-time read prompt, end to end (SETTINGS-107, 108)', () => {
         live.close();
     });
 
+    it('SETTINGS-296: a wrapper already streaming is not read once live is off, and is again when it is back on', async () => {
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        const store = (live: boolean) =>
+            fs.writeFileSync(
+                path.join(tmp, 'permissions.json'),
+                JSON.stringify({
+                    version: 1,
+                    games: { g: { read: true, live, filesAgain: false } },
+                    held: {},
+                }),
+            );
+        store(false);
+        send(reading);
+        stream();
+        await new Promise(r => setTimeout(r, 300));
+        expect(daemon.activeGame()).toBeNull();
+        expect(daemon.readingNow.list()).toEqual([]);
+        store(true);
+        send(reading);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+    });
+
     it('SETTINGS-113: while an update waits for its answer a map build for the game is refused, and starts again after Allow', async () => {
         const entry = {
             pluginId: 'demo',

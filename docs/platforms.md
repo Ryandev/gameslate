@@ -242,9 +242,10 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
   command line. Reads are big-endian, from 0x80000000 to 0x817fffff only.
 - **Which process**: RetroArch itself; under the Dolphin core its `comm` becomes `Video thread`,
   so it's matched by its command line, as every console is.
-- **Not yet**: standalone Dolphin (the Flatpak) names its object the same way, but inside its own
-  `/dev/shm` and pid namespace. The GameCube's row in `memory-offsets.md` waits on the
-  maintainer; until then no GameCube plugin ships anything above `attract_only` or `unit_only`.
+- **Standalone Dolphin (the Flatpak)** names its object the same way, but inside its own
+  `/dev/shm` and pid namespace; it is read through the launch wrapper (#193, 2026-12-27). Not yet:
+  the GameCube's row in `memory-offsets.md` waits on the maintainer; until then no GameCube
+  plugin ships anything above `attract_only` or `unit_only`.
 
 ## Dreamcast (RetroArch's Flycast core)
 

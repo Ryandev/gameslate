@@ -1,5 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
+import {
+    variantShuffling,
+    type PinCategory,
+    type PinRule,
+    type SpoilerLevel,
+} from '@gameslate/sdk';
 
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { useCheckNotes } from '../notes/checkNotes.js';
@@ -15,13 +20,14 @@ import { useLocationInfo } from './useLocationInfo.js';
 import { usePackData } from './usePackData.js';
 import { spotCard, useNudge } from './useMapAssist.js';
 import { useMapPins } from './useMapPins.js';
+import { useEnemyFocus } from './useEnemyFocus.js';
 import { usePanelNav } from './usePanelNav.js';
 import { useRegistryData } from './useRegistryData.js';
 import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
 import { wayfinding } from '../map/wayfinding.js';
-import { withNextGoal } from '../map/nextMark.js';
+import { nextNamingAnywhereOfModel, withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
@@ -30,7 +36,18 @@ import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
-import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
+import {
+    pinNameOnMapWhenLoaded,
+    pinNameWhenLoaded,
+    type PinNameBase,
+} from '../spoilers/pinSpoilers.js';
+import {
+    levelFor,
+    NO_REVEALS,
+    revealsFor,
+    wasAsked,
+    withReveal,
+} from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
 /* Games without a pack have no pin rules: pins keep their registry-only status. */
@@ -57,7 +74,13 @@ export function useSpoilerScope(
     const { gameId, gameState, playerPlace: here } = live;
     const visited = useVisitedAreas(gameId, here, live.events);
     const { spoilers, updateSpoilers } = prefs;
-    const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
+    /* FIRSTRUN-23: until the spoiler question is answered, Chat and the AI hold to what was found
+     * (Settings and the pop-up read levelFor themselves, so the level they pre-select stays) */
+    const level: SpoilerLevel = !gameId
+        ? spoilers.startLevel
+        : wasAsked(spoilers, gameId)
+          ? levelFor(spoilers, gameId)
+          : 'found';
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
     const next = prefs.mapOptions.showNextMark !== false;
     const scope = useMemo(
@@ -92,7 +115,11 @@ function useCore() {
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
     const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
     const { setActivePanel } = nav;
-    const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
+    const enemies = useEnemyFocus(
+        setActivePanel,
+        actorLoad.notes !== null && pack?.catalogue.actorNotes?.reference !== undefined,
+    );
+    const { stayAwakeOn, stayAwakeHeld, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
     const registry = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
     const { manifest, hintGraph, localAssets, mapsProblem, status: registryStatus } = registry;
@@ -129,6 +156,7 @@ function useCore() {
         nav,
         setActivePanel,
         stayAwakeOn,
+        stayAwakeHeld,
         toggleStayAwake,
         manifest,
         hintGraph,
@@ -145,6 +173,8 @@ function useCore() {
         localNotesFile,
         checkNotes: notesLoad.notes,
         actorNotes: actorLoad.notes,
+        actorNotesProblem: actorLoad.problem,
+        ...enemies,
         collectibleLoad,
         setCollectSheet,
         spoilers,
@@ -224,7 +254,8 @@ function useChatAndNudge({
 }
 
 /** Wayfinding and the pin card. */
-function useMapAssistants({
+export function useMapAssistants({
+    spoilers,
     prefs,
     flashToast,
     live,
@@ -241,11 +272,22 @@ function useMapAssistants({
     complete,
     nudge,
 }: ReturnType<typeof useCore> & ReturnType<typeof useChatAndNudge>) {
+    const nameBase: PinNameBase = {
+        scope: spoilers.scope,
+        pinRules,
+        manualDoneForGame: pins.manualDoneForGame,
+        pinCategories: pack?.catalogue.pinCategories,
+    };
     const way = wayfinding({
         gameState,
         positionRef: live.positionRef,
         locMap,
         customPinsForLocation: pins.customPinsForLocation,
+        /* not loaded: nothing is named (SPOILERS-64, 70) */
+        pinName: pinId => pinNameOnMapWhenLoaded(pinId, locMap, gameState, nameBase),
+        landmarkName: lm => pinNameWhenLoaded(lm, gameState, nameBase),
+        /* Next's step may be in another place than the player's: its title is still its words */
+        next: nextNamingAnywhereOfModel({ pack, gameState, spoilers }),
         send: live.send,
         showSpotlight: live.showSpotlight,
         broadcastTrail: live.broadcastTrail,
@@ -329,7 +371,7 @@ function useDerivedViews({
         [gameState, prefs.inventoryOptions.equippedFirst],
     );
 
-    const openSettings = () => shell.setShowGlobalSettings(true);
+    const openSettings = shell.openSettings;
     return {
         inventoryCounters,
         chatCount,
@@ -366,6 +408,7 @@ export function useAppModel() {
         nav: m.nav,
         setActivePanel: m.setActivePanel,
         stayAwakeOn: m.stayAwakeOn,
+        stayAwakeHeld: m.stayAwakeHeld,
         toggleStayAwake: m.toggleStayAwake,
         manifest: m.manifest,
         localAssets: m.localAssets,
@@ -378,6 +421,10 @@ export function useAppModel() {
         locMap: m.locMap,
         pins: m.pins,
         actorNotes: m.actorNotes,
+        actorNotesProblem: m.actorNotesProblem,
+        enemyFocus: m.enemyFocus,
+        showEnemy: m.showEnemy,
+        enemyApplied: m.enemyApplied,
         collectibleLoad: m.collectibleLoad,
         setCollectSheet: m.setCollectSheet,
         chat: m.chat,

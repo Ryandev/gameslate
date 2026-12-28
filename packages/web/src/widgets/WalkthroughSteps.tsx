@@ -13,6 +13,7 @@ import { PictureGrid, type PictureTile } from './PictureGrid.js';
 import { RowDetails } from './RowDetails.js';
 import { RevealButton, UnseenMark, UnseenRow, useSpoilers } from './Spoilers.js';
 import { hasArt, mayShowArt, type StepArt } from './step-art.js';
+import { stepHowOpen } from './step-how.js';
 import { StepPic } from './StepPic.js';
 
 export interface Shared {
@@ -32,10 +33,21 @@ function stepPrompt(chapter: WalkthroughChapter, step: WalkthroughStep): string 
     );
 }
 
-export function StepDetails({ chapter, step, state, ctx, guide }: StepProps) {
+/**
+ * A step's card body. `how` is `stepHowOpen`'s answer (SPOILERS-81): without it the directions
+ * and the Ask, whose prompt carries them, are left out; what it needs and Show on map stay.
+ */
+export function StepDetails({
+    chapter,
+    step,
+    state,
+    ctx,
+    guide,
+    how,
+}: StepProps & { how: boolean }) {
     return (
         <div className="guide-entry-body">
-            <p className="guide-step-text">{step.text}</p>
+            {how && <p className="guide-step-text">{step.text}</p>}
             {step.needs && <NeedsLine guide={guide} needs={step.needs} state={state} ctx={ctx} />}
             <div className="guide-acts">
                 <PinAction
@@ -43,10 +55,17 @@ export function StepDetails({ chapter, step, state, ctx, guide }: StepProps) {
                     pinId={step.pinId}
                     locationId={step.locationId ?? chapter.locationId}
                 />
-                <AskAction guide={guide} prompt={stepPrompt(chapter, step)} />
+                {how && <AskAction guide={guide} prompt={stepPrompt(chapter, step)} />}
             </div>
         </div>
     );
+}
+
+/* the details of a step in its chapter: whether its directions show is the shared answer */
+function ChapterStepDetails(props: StepProps & { next: boolean }) {
+    const { scope } = useSpoilers();
+    const how = stepHowOpen(scope, { id: props.step.id, next: props.next }, false);
+    return <StepDetails {...props} how={how} />;
 }
 
 /** `art` undefined: the plain list row; null or art: a trail stop (MISSIONS-46), bare with null. */
@@ -83,7 +102,7 @@ function StepRow(
                 <span className="guide-entry-title">{props.step.title}</span>
                 <StatusMark status={status} kind="step" />
             </button>
-            {open && <StepDetails {...props} />}
+            {open && <ChapterStepDetails {...props} />}
         </li>
     );
 }
@@ -163,7 +182,11 @@ function StepCards({
                             <RevealButton revealKey={spoilerKey.step(row.step.id)} />
                         </p>
                     ) : (
-                        <StepDetails {...props} step={row.step} />
+                        <ChapterStepDetails
+                            {...props}
+                            step={row.step}
+                            next={row.step.id === props.nextId}
+                        />
                     )}
                 </RowDetails>
             )}

@@ -241,6 +241,12 @@
 [data-frame='page'] .step-trail .is-done .guide-entry-title {
     color: var(--page-ink);
 }
+/* a stop of the trail sits on no panel, so on the gold's deepest part (past its 240 px run, where
+ * --page-bottom holds) the page's ink alone is 4.4:1 (THEME-02 wants 4.5): pushed on as the stop's
+ * words are below, 5.1:1 */
+[data-frame='page'] .step-trail .step-stop .guide-entry-title {
+    color: oklch(from var(--page-ink) calc(l + (l - 0.5) * 0.4) c h);
+}
 /* MISSIONS-54: what a stop opens is on that same paper, so its words take the page's ink too, and
  * it starts under the step's name, clear of the line (the head's 10, the picture's 72, the gap) */
 .step-trail .guide-entry-body {
@@ -288,9 +294,24 @@
     border-color: var(--accent);
 }
 
-/* 6: Clear times: a small picture beside a time, a rounded rectangle as on the cards */
-.timeline-list .step-pic.is-time {
+/* 6: a side quest's row and a timeline's: a small picture before the title, a rounded rectangle as
+ * on the cards; a row with none keeps its space, and a "?" sits in it (MISSIONS-60) */
+.goal-list .step-pic:is(.is-mini, .is-time),
+.goal-list.has-pics .unseen-mark {
+    box-sizing: border-box;
     width: 54px;
     height: 40px;
     border-radius: var(--radius-xs);
+    --zoom: 5;
+}
+.goal-list.has-pics .unseen-row {
+    /* a quest row's, so its "?" stands under the pictures */
+    padding-inline: 12px;
+}
+.goal-list .step-pic-ring {
+    /* the cards' ring would fill it */
+    width: 20px;
+    height: 20px;
+    margin: -10px;
+    border-width: 3px;
 }

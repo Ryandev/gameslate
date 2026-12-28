@@ -403,3 +403,43 @@ describe('the first load claims (PAIRING-59)', () => {
         h.unmount();
     });
 });
+
+/* FIRSTRUN-04: a press the PC refused for want of a main device reads who the page is again, and
+ * claims if GameSlate has none: on the PC's own page only. Another device's page, whatever it sent
+ * or failed to read, never gets back the right to claim (PAIRING-59, 62). */
+describe('the page reads again after a refused press (FIRSTRUN-04)', () => {
+    const pc = (main: 'none' | 'pc'): PairingView => ({
+        asker: 'pc',
+        devices: [],
+        pending: [],
+        main,
+    });
+
+    it('FIRSTRUN-04: the PC’s own stale page, told again after a Factory reset, claims', async () => {
+        let view: PairingView = pc('pc');
+        const calls = stubPc(() => view, { '/api/pairing/claim': () => pc('pc') });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        view = pc('none');
+        h.result.current.recheck();
+        await settle();
+        expect(calls).toContain('POST /api/pairing/claim');
+        h.unmount();
+    });
+
+    it('FIRSTRUN-04: a phone’s page that read a main device, fails a read, and then finds a reset, sends no claim, even if told to read again', async () => {
+        let view: unknown = { asker: 'unpaired', hasMain: true };
+        const calls = stubPc(() => view);
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        /* a read that fails, then the reset, then the page is told to read again */
+        view = null;
+        h.result.current.recheck();
+        await settle();
+        view = { asker: 'unpaired', hasMain: false };
+        h.result.current.recheck();
+        await settle();
+        expect(calls).not.toContain('POST /api/pairing/claim');
+        h.unmount();
+    });
+});

@@ -117,7 +117,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-37** A row takes `sequence`: 1 to 8 steps of the motion before the press in `buttons`,
   drawn as an entry's `sequence` is. A row's step is one of `a`, `up`, `down`, `left`, `right`,
   `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` (the last six relative to
-  the way the player faces; case ignored), the one vocabulary the web draws as arrows, handed to it lowercased (`Down-Forward` comes out
+  the way the player faces; case ignored; and the four C buttons, PADREF-97), the one vocabulary the web draws as arrows, handed to it lowercased (`Down-Forward` comes out
   `down-forward`); another
   word is refused for a row. An entry's `sequence` is left as it was (any word: a pack may name
   a note the web prints as text). The pack check refuses a row with `sequence` and no `buttons`.
@@ -238,7 +238,9 @@ views), so a manual's Controls page embeds it as it is.
   _(the lead, #540, Wing Smash)_
 - **PADREF-69** The "+" stays with the press before it, so a wrapped line never starts with it.
 - **PADREF-70** A use whose second line only repeats its picture ("Jump" over "Cross") leaves the line out.
-- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six.
+- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six. A
+  direction is a direction: they are named "Up", "Down", "Left" and "Right" (the C buttons are
+  PADREF-97).
 - **PADREF-72** Tapping a button does not switch the other labels off: they keep their ink, their
   bold use and the pill on "+N more"; the tapped one is told apart by its frame.
 - **PADREF-73** The tapped label's frame is round its words, not round the whole box its words sit
@@ -309,3 +311,17 @@ views), so a manual's Controls page embeds it as it is.
   picture can't say (a plain round button, a stick on a pad with two), a label two buttons share
   shows both pictures, and a screen reader is still told the name. _(the maintainer, 2026-12-26:
   "keep the icon, but drop the text")_
+- **PADREF-91** When the only entry with a pad of its own is held back by the level, the moves the section's other entries share are still drawn, on the section's pad, as a set of their own: a withheld entry takes its own set with it and nothing else. _(ticket #753, from #605's first review)_
+- **PADREF-92** A box taller than the screen whose top is off the screen (above it, or past its foot) is scrolled so its heading is at the top; one already showing its top is left where it is (this amends PADREF-74). Tested with a mocked layout, which proves the call and its alignment, not where a real browser lands the box. _(ticket #753)_
+- **PADREF-93** A box whose uses go away (the level withholds them) is closed for good: when its rows come back it stays shut until the player taps again. _(ticket #753)_
+- **PADREF-94** The polite live region that tells a screen reader a box opened is on the page before the box is, and stays: it is never the box itself, which arrives with its content and so is not announced. Each label and phone row says whether its box is open (`aria-expanded`) as well as pressed. _(ticket #753)_
+- **PADREF-95** A row with a motion made while a button is held, and another button held with the press, draws the press and what is held with it first (together, as one group), then the arrows, as it says it: "Cross plus L1, hold, then down, up" (this completes PADREF-68). _(ticket #753)_
+- **PADREF-97** A step of a `sequence` may be `c-up`, `c-down`, `c-left` or `c-right` (the N64 C buttons):
+  drawn as the same tailed arrow as up, down, left and right, and named "C-Up", "C-Down", "C-Left" and
+  "C-Right" (the name a screen reader gets and the hover title), wherever a sequence is drawn: a moves
+  page, a Reference song entry, a pad row. A pad row's `sequence` accepts the four words; they are no
+  D-pad direction, so `withDirection` still refuses them. In a Reference entry's or a moves page's
+  `sequence` an older core prints the words as text; in a pad row's `sequence` it refuses the pack
+  (the schemas are strict). Either way a plugin using them sets `minSdk` to the version that holds
+  them. _(the lead's review of #817: both Zeldas' ocarina
+  songs showed "Up" for the C buttons)_

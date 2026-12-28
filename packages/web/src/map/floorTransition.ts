@@ -1,4 +1,4 @@
-import { guard, type MapLayer } from '@gameslate/sdk';
+import { guard, layerViewBox, type MapLayer } from '@gameslate/sdk';
 
 /*
  * How two floors of one place sit against each other, from their drawings' own `affine` (world
@@ -109,6 +109,8 @@ function stacked(a: MapLayer, b: MapLayer): boolean {
  * stacked floors of a building (MAP-334), never two separate rooms that happen to overlap.
  */
 export function floorTransition(from: MapLayer, to: MapLayer, vb: ViewBox): FloorTransition {
+    /* a floor painted from an angle shares no frame with any other (MAP-547) */
+    if (from.camera || to.camera) return { kind: 'apart' };
     if (!invertible(from.affine) || !invertible(to.affine)) return { kind: 'apart' };
     if (sameFrame(from.affine, to.affine)) return { kind: 'same' };
     if (
@@ -119,6 +121,20 @@ export function floorTransition(from: MapLayer, to: MapLayer, vb: ViewBox): Floo
         return { kind: 'apart' };
     }
     return { kind: 'marry' };
+}
+
+/**
+ * `floorTransition` for two floors of a place, each on its own canvas (MAP-500): floors on
+ * different canvases share no frame, so they are `apart`.
+ */
+export function floorTransitionIn(
+    place: { viewBox: [number, number] },
+    from: MapLayer,
+    to: MapLayer,
+): FloorTransition {
+    const [a, b] = [layerViewBox(place, from), layerViewBox(place, to)];
+    if (a[0] !== b[0] || a[1] !== b[1]) return { kind: 'apart' };
+    return floorTransition(from, to, a);
 }
 
 /**

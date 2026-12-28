@@ -61,6 +61,32 @@ describe('mergeLocalManifest', () => {
     });
 });
 
+describe("MAP-508: local sharedLayers are merged into the game's", () => {
+    const shared = (id: string, svg: string) => ({ ...layer, id, svg });
+    it('adds them with their svg under the local folder, over a registry one of the same id', () => {
+        const base: GameManifest = {
+            ...manifest,
+            sharedLayers: [shared('a', 'maps/a.svg'), shared('b', 'maps/b.svg')],
+        };
+        const local: LocalManifest = {
+            schemaVersion: 1,
+            locations: {},
+            sharedLayers: [shared('b', 'maps/b-local.svg'), shared('c', '/maps/c.svg')],
+        };
+        const merged = mergeLocalAssets(base, local, '/l/').manifest.sharedLayers;
+        expect(merged?.map(l => [l.id, l.svg])).toEqual([
+            ['a', 'maps/a.svg'],
+            ['b', '/l/maps/b-local.svg'],
+            ['c', '/l/maps/c.svg'],
+        ]);
+    });
+    it("leaves the game's alone when the player has none", () => {
+        const base: GameManifest = { ...manifest, sharedLayers: [shared('a', 'maps/a.svg')] };
+        const merged = mergeLocalAssets(base, { schemaVersion: 1, locations: {} }, '/l/');
+        expect(merged.manifest.sharedLayers).toEqual(base.sharedLayers);
+    });
+});
+
 /* A plugin update changes the registry before the player rebuilds their maps, so a local map
  * may name an objective without its rule, or with an older one: the registry's applies. */
 describe('mergeLocalAssets and completion rules', () => {

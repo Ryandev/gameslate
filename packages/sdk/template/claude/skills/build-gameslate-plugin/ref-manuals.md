@@ -64,6 +64,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
     disc's layouts, which a test now holds the words to. Name a lever by what it starts ("Lever:
     starts the elevator"), and a tip that needs an item says "if you have it" (gameslate-ps1
     SOTN-70, SOTN-75, 2026-12-24).
+    A way through a room is read from every door of it and every moving platform's path points, the next
+    rooms' included, not from the one platform the question names: Woodfall Temple's boss key step named
+    the wrong ledge until a test on the archive held its doors and lift (Majora's Mask, 2026-12-27).
   - **A manual's story can open by the game's own progress flags.** With no walkthrough to
     reach, gate each part of The Story So Far, and the people and enemies first met in it, on the
     flag the game sets when that part opens (Sonic Unleashed: each country's open-on-the-globe
@@ -206,6 +209,15 @@ Read when you write a walkthrough, a Ref manual or hint text.
     own `revealWhen` is met: `next-step.test.ts` (every scaffold) plays the guide as Next. A boss step titled with
     the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
     title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
+  - **A step's first sentence names the place its way starts from,** never "the arena" of the step before:
+    the player reads it alone, from anywhere. Hold it with a test over every step (gameslate-ps1's
+    `guide/guide.test.ts`, SOTN-154, 2026-12-27).
+  - **A dungeon goes room by room,** each room's floor and door named, with every key's finding and spending, one
+    step per thing the save keeps. For each door read what opens it (a cleared room bars it), and for each foe
+    what hurts it, in the game's source. Then **a second reader follows every step against a guide and the
+    source**, counting keys: two fresh readers who only read the texts passed ten wrong lines (a sword for a foe
+    only fire kills, a torch not yet lit). What the archive tells, a test holds (gameslate-shipofharkinian's
+    `dungeon-steps-archive.test.ts`, 2026-12-28).
   - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
     story chapter before it done (begun) and its own last tracked step not done, with the
     chapter's own `revealWhen`, built from the walkthrough so the two can't drift (gameslate-ps1
@@ -245,6 +257,15 @@ Read when you write a walkthrough, a Ref manual or hint text.
     over (the boss's reward), and keep steps that can be done early out of a chapter's last
     place. Chapters the game lets the player take in another order (OoT's temples) each stay
     open until their own last step, so the card goes back for one skipped.
+    A last step that can be done with an earlier one still needed (the eighth shard, a cavern entered without
+    its song) drops the earlier one for good: its `done` also asks for what the story still needs.
+  - **What the game takes away or swaps for a fight (items, songs, the whole record) sends Next back: play
+    the walkthrough through the climax with them gone.** Assert that Next stays and no step, quest or name
+    is undone. The Wind Waker empties the bow's slot on its last roof and hands back the first fight's
+    things for each rematch, so ask what was ever got, by the game's own record of it, or for what was done
+    with the thing (gameslate-gamecube's `guide/conditions.ts` `held`, 2026-12-27).
+  - **A step ticked by a scene has a second way to be done:** what can only be had after it. Play the steps
+    with every scene left out: Next is always past the step just done (2026-12-27).
   - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
     one: a dungeon's chest in a chapter named for the town outside needs its own.
   - **In a game with days or cycles, check each person and object on every day,** and write each
@@ -257,6 +278,23 @@ Read when you write a walkthrough, a Ref manual or hint text.
     a note in its place, so declare every variant the decoder emits.
 
 ## Pitfalls seen in real plugins: Ref manuals and guides
+
+- **A step lists everything it can't be done without, and an errand it hides is a step of its own.** Test
+  it: walk the guide from a new game with only what earlier steps give, and fail on an item a step's
+  words name that is in neither its `needs`, an earlier step nor what it gives (a short table holds
+  the exceptions, each with why). What gets used up is in `needs` even when an earlier step gave it.
+  Why: Majora's Mask sent the maintainer to break ice "with bombs from West Clock Town" with only the
+  bow under Needs and no step to buy a Bomb Bag; the same test then found 20 more
+  (gameslate-shipofharkinian's `plugin/step-needs.test.ts`, 2026-12-27).
+  - Holding an item's slot isn't having any left: a step that uses bombs reads the count, not the bag.
+  - "Ticked by something later" needs proof that the later thing can't be reached without the item.
+- **For each step, ask who or what must already have happened for this person, door or fight to be
+  there, and name the step that says so.** No item check sees it. Read the actor's create check and
+  the room's story layers, or the part's script, and compare the step with the side quests, which
+  often know. If nothing earlier sends the player, add a step, ticked by that event or by anything
+  that can only come after it, and put the mark on what comes first. Why: The Wind Waker sent Link
+  to pirates who hadn't come and to a Tingle still in jail, and Demon's Souls marked a fight that
+  can't be won yet (2026-12-27).
 
 - **A Reference panel states rules, not tables.** "Game rules stated as text" (2026-12-06) covers
   a single rule the player reads: a cap, a cup's level limit, an unlock. A whole gameplay table
@@ -355,6 +393,11 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
     row), `also` (what isn't an item: "a shield in that hand"), `revealWhen` (not shown until
     learnt) and `sequence` (the motion before the press, written for facing right).
+  - A `sequence` step (a row's or an entry's, a song's included) may be `c-up`, `c-down`, `c-left`
+    or `c-right` for the N64's C buttons: drawn as the arrow, named "C-Up" and so on. `up` and the
+    rest are the D-pad, so an ocarina song written `up` reads as the D-pad. The sdk that adds
+    these (PADREF-97) is the plugin's `minSdk`: in a Reference entry's or moves page's `sequence` an
+    older core prints the words as text; in a pad row's `sequence` it refuses the pack (strict schemas).
 - **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
   0.37.0 entry): name only sections that have something to show, in the order a player needs them.
   - **The same tabs, words and order in every manual:** Story, Characters, Controls, On screen, then
@@ -367,7 +410,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     That found pages with no opening line, and an Enemies page that is empty until a rebuild. A test
     holds the opening line (`ref-pages.test.ts` in gameslate-shipofharkinian).
   - A page's `revealWhen` counts what is held, not only what the story did, or an item found out of
-    order leaves its page hidden (2026-12-26).
+    order leaves its page hidden (2026-12-26). And it survives a fight that swaps or takes the player's
+    items: put each new page through the test that takes things away (The Wind Waker, 2026-12-27).
   - A held-back title blanks any text that contains it: "Bat form" hid the bat's moves, and a place
     called Menus hid "In the menus". Name the sets, then run `spoilerProblems` at once.
   - Run the repo's whole test suite before the first commit: the pad, registry and live tests that
@@ -377,3 +421,19 @@ Read when you write a walkthrough, a Ref manual or hint text.
   knows the areas it has been to. Put optional chapters after the story, and test what each story step
   reveals, not only which is Next: every step before Next counts as reached. Take both from flags the save keeps, and check in the decomp what
   *sets* each: Majora's "entered the moon" flag has a name and no code that sets it.
+- **A side quest is named by the time its Show on map has somewhere to go.** Steps on a quest are the core's signs
+  that it was reached, so adding them can turn a named row into a "?" with no button until the first is done. Test the
+  button as the starting spoiler level draws it, not `pins` alone (The Wind Waker's Hero's Charm, 2026-12-27).
+- **What a side quest needs next is what the giver's own code counts** (three goods in the shop, pendants handed
+  over in all), not a guide's order of trades: the save often holds just that (2026-12-27).
+- **Enemies' tips in a built file reach a player only after Build in the cog:** the release note says so. Every
+  `seenWhen` in it is met or unmet at the title too, since the app draws one it can't read as met (2026-12-27).
+- **Write guide text from the game's code or from what the player sees, never down a guide's page.** Reworded line
+  by line it shares no run of words and still copies the source's order of facts, which `overlap` can't see. Then
+  set the finished passage beside each source and compare the order of its facts. Five games had it, two of them
+  after a clean `overlap` run (2026-12-27).
+- **A rewording is a new claim: check its facts again.** Three of 33 suggested rewordings were wrong about the game.
+- **A condition the manual and the walkthrough both use lives in a file of its own that imports no values** (types
+  only), or the two files import each other and one reads it before it exists (Demon's Souls, 2026-12-27).
+- **When a tip or a page's name changes, search the other tabs for the old words:** a boss's short tip on its card,
+  "see People" in Side Quests after the page became Characters (2026-12-27).

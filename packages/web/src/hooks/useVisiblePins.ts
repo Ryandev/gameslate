@@ -13,6 +13,7 @@ import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
 import { nextLiveActor } from '../map/nextMark.js';
+import { placeMarksOf } from '../map/placeMarks.js';
 import {
     categoryShownFor,
     hiddenByLiveActors,
@@ -21,6 +22,7 @@ import {
 } from '../map/pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
 import { partnersOnMap } from '../partners.js';
+import { isSharedFloor, ownFloors } from '../session/sharedLayers.js';
 import {
     pinAsNamed,
     pinAsShown,
@@ -61,10 +63,14 @@ function usePinsAsSeen(
         cellView,
         pinCategories: p.pinCategories,
     };
-    /* a spotlit pin shows whatever the level would hold of it, but a goal pin NEXT does not name stays out (MAP-441) */
+    /* a spotlit pin is drawn, a goal pin NEXT does not name stays out (MAP-441) */
     const spotlit = (lm: MapLandmark) => isSpotlighted(lm) && goalPinVisible(lm, scope.nextGoal);
-    const spotlightView = (lm: MapLandmark) =>
-        spotlit(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc);
+    /* SPOILERS-60: a routed pin is still where the route goes, and still a "?" if the level holds
+     * its name back: the route never names it */
+    const spotlightView = (lm: MapLandmark) => {
+        const view = pinSpoilerView(lm, p.locationId, sc);
+        return view === 'withheld' && spotlit(lm) ? 'masked' : view;
+    };
     const viewed = passed.map(lm => ({ lm, view: spotlightView(lm) }));
     const ids = new Set(viewed.filter(v => v.view === 'masked').map(v => v.lm.id));
     const landmarks = viewed.flatMap(({ lm, view }) =>
@@ -76,6 +82,8 @@ function usePinsAsSeen(
         landmarks,
         /** what NEXT names for the goal pins, for the pins to be ringed (MAP-442) */
         nextGoal: scope.nextGoal,
+        /** the pins that open places: Next's, and the player's (MAP-502, MAP-504) */
+        placeMarks: placeMarksOf(scope),
         /** how the level views a pin that passed the filters: shown, masked ("?") or withheld */
         viewOf: spotlightView,
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
@@ -190,15 +198,14 @@ export function useVisiblePins(
     const spotTarget = p.spotlight?.target ?? null;
     const isSpotlighted = (lm: MapLandmark) => isSpotlit(lm, spotTarget, trail);
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
+    /* a shared floor takes no partner, and is not one of the place's own floors (MAP-509) */
+    const ownCount = ownFloors(p.mapConfig.layers).length;
     const partners = useMemo(
         () =>
-            partnersOnMap(
-                gameState?.partners,
-                p.locationId,
-                activeLayer,
-                p.mapConfig.layers.length,
-            ),
-        [gameState?.partners, p.locationId, activeLayer, p.mapConfig.layers.length],
+            isSharedFloor(activeLayer)
+                ? []
+                : partnersOnMap(gameState?.partners, p.locationId, activeLayer, ownCount),
+        [gameState?.partners, p.locationId, activeLayer, ownCount],
     );
     const { categoryShown, cellView } = usePinFilters(p, activeLayer);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */

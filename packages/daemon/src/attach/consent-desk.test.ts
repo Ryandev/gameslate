@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { manifestOf } from '../testing/consent.js';
-import { ConsentDesk, type Attach, type ConsentScreen } from './consent-desk.js';
+import { ConsentDesk, type Attach, type ConsentScreen, type ExeRead } from './consent-desk.js';
 import { ConsentStateSchema, type ConsentState } from './consent-messages.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
@@ -44,6 +44,13 @@ interface Rig {
     stopped: string[];
     cleared: string[];
 }
+/* a path, null for a process that has gone, or 'refused' for an OS that won't say (SETTINGS-368) */
+const exeRead = (exe: string | null): ExeRead =>
+    exe === null
+        ? { kind: 'gone' }
+        : exe === 'refused'
+          ? { kind: 'refused' }
+          : { kind: 'path', path: exe };
 function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/game/g.elf`): Rig {
     const r: Rig = {
         desk: null as never,
@@ -62,7 +69,7 @@ function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/ga
             blocks: r.blocks,
             plugins: () => r.plugins,
             pc,
-            exePathOf: () => exe,
+            exePathOf: () => exeRead(exe),
             log: line => r.journal.push(line),
             say: (n, only) => (n === null ? r.cleared.push(only ?? '') : r.notices.push(n)),
             readable: a => r.read.push(a.gameId),
@@ -102,7 +109,7 @@ describe("the program's folder (GAMEDIR-01, 02)", () => {
             blocks: new ReadingBlocks(dir, () => {}),
             plugins: () => [{ manifest: A() }],
             pc,
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},
@@ -124,7 +131,7 @@ describe("the program's folder (GAMEDIR-01, 02)", () => {
             blocks: new ReadingBlocks(dir, () => {}),
             plugins: () => [],
             pc,
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},
@@ -203,8 +210,11 @@ describe('the first-time prompt (SETTINGS-107)', () => {
         expect(s.got).toHaveLength(1);
         r.desk.answer(idOf(r), 'allow');
         expect(s.got.at(-1)?.prompts).toEqual([]);
+        /* a game being read is something to tell (FIRSTRUN-22): it is told again at a refresh */
+        expect(s.got.at(-1)?.reading).toHaveLength(1);
+        const told = s.got.length;
         r.desk.refresh();
-        expect(s.got).toHaveLength(2);
+        expect(s.got).toHaveLength(told + 1);
     });
 
     it('SETTINGS-107: a state with no program named before it is asked about, never read', () => {
@@ -267,6 +277,51 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(rig([A()]).desk.attached(attach())).toEqual({ kind: 'ask' });
     });
 
+    it('SETTINGS-261, 284: forgetting the files changes no notice and no session; only `forgotten`, after the change held, does', () => {
+        const never = rig([A()]);
+        never.desk.attached(attach());
+        never.desk.answer(idOf(never), 'never');
+        expect(never.desk.forgetGame('g', 'all')).toBe('forgot');
+        /* the file changed, but the "you chose Never" line is still up until the change has held */
+        expect(never.cleared).toEqual([]);
+        never.desk.forgotten('g', 'all');
+        expect(never.cleared).toEqual(['Not read: you chose Never for Game with Plugin A.']);
+
+        const later = rig([A()]);
+        later.desk.attached(attach());
+        later.desk.answer(idOf(later), 'not-now');
+        later.desk.forgetGame('g', 'all');
+        later.desk.refresh();
+        expect(later.desk.stateFor({ canChange: true }).waiting).toHaveLength(1);
+        later.desk.forgotten('g', 'all');
+        later.desk.refresh();
+        expect(later.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+    });
+
+    it('SETTINGS-272: forgetting a game wholly takes its Not now with it, so it asks again at once', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'not-now');
+        expect(r.desk.stateFor({ canChange: true }).waiting).toHaveLength(1);
+        expect(r.desk.forgetGame('g', 'all')).toBe('had-none');
+        r.desk.forgotten('g', 'all');
+        r.desk.refresh();
+        expect(r.desk.stateFor({ canChange: true }).waiting).toEqual([]);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+    });
+
+    it('SETTINGS-259: forgetting only the Nevers keeps the Allow and an unanswered Not now', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.forgetGame('g', 'nevers')).toBe('had-none');
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.forgetGame('g', 'all')).toBe('forgot');
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+
     it('SETTINGS-175: after Not now the state says the game is waiting, for any screen, until it is answered another way or the game stops', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
@@ -324,19 +379,49 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(s.got.at(-1)?.waiting).toEqual([]);
     });
 
-    it('SETTINGS-118: with the file damaged an earlier Allow is not honoured, and an answer holds for the session', () => {
+    it('SETTINGS-290: with the file damaged nothing is read, the file is not touched, and fixing it asks again', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
         r.desk.answer(idOf(r), 'allow');
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
         const damaged = rig([A()]);
-        expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(damaged.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'blocked' });
+        expect(damaged.desk.mayRead('g')).toBe(false);
         expect(damaged.desk.stateFor({ canChange: true }).problem).toMatch(
             /reading-consents\.json/,
         );
-        damaged.desk.answer(idOf(damaged), 'allow');
-        expect(damaged.desk.mayRead('g')).toBe(true);
+        /* no question is shown, so no answer can be kept in memory either */
+        expect(damaged.desk.stateFor({ canChange: true }).prompts).toEqual([]);
         expect(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8')).toBe('{');
+        fs.rmSync(path.join(dir, 'reading-consents.json'));
+        expect(damaged.desk.mayRead('g')).toBe(false);
+        expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-290: a game already being read stops at the next ask when the file is damaged, and what the file says holds when it is fixed', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.mayRead('g')).toBe(true);
+        const good = fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8');
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.stopped).toEqual(['g']);
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), good);
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-290: an answer given only in memory while the file is damaged is gone when it is fixed', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const id = idOf(r);
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        /* a late answer to the question held in memory only, and reads nothing */
+        expect(r.desk.answer(id, 'allow')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(false);
+        fs.rmSync(path.join(dir, 'reading-consents.json'));
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
 
     it('SETTINGS-118: an answer past the 500 entries is refused with the reason, and nothing is read for it', () => {
@@ -426,6 +511,25 @@ describe('what the prompt carries (SETTINGS-110, 111)', () => {
         const [p] = r.desk.stateFor({ canChange: false }).prompts;
         expect(p?.warnings.map(w => w.kind)).toEqual(['outside-game-folders', 'found-running']);
         expect(p?.file).toBeNull();
+    });
+
+    it('SETTINGS-368: a path the OS refuses shows the fixed sentence where the File line would be, and Allow still reads as it would', () => {
+        const r = rig([A()], 'refused');
+        r.desk.attached(attach());
+        const [p] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(p?.file).toBeNull();
+        expect(p?.warnings.map(w => w.kind)).toEqual(['path-unseen']);
+        expect(p?.canAnswer).toBe(true);
+        expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-368: a process that has gone shows no such sentence', () => {
+        const r = rig([A()], null);
+        r.desk.attached(attach());
+        const [p] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(p?.file).toBeNull();
+        expect(p?.warnings).toEqual([]);
     });
 
     it('SETTINGS-111: Allow on a build the plugin does not list still reads nothing', () => {
@@ -576,7 +680,8 @@ describe('block always wins (SETTINGS-117)', () => {
             { game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin A' } },
         ]);
         expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(true);
-        expect(fs.existsSync(path.join(dir, 'reading-blocks.json'))).toBe(true);
+        /* a game's block is kept with its per-game switches (SETTINGS-264) */
+        expect(fs.existsSync(path.join(dir, 'permissions.json'))).toBe(true);
         new ReadingBlocks(dir, () => {}).setGame('g', false, true);
         r.desk.refresh();
         expect(r.desk.mayRead('g')).toBe(true);
@@ -827,5 +932,94 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         const r = answered();
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
         expect(r.desk.answers().problem).toMatch(/reading-consents\.json is damaged/);
+    });
+});
+
+describe('FIRSTRUN-16: a question’s id is its own, and moves when what it asks moves', () => {
+    it('FIRSTRUN-16: two desks (a daemon restart) give the same game different ids, and an old id answers nothing on the new one', () => {
+        const before = rig([A()]);
+        before.desk.attached(attach());
+        const staleId = idOf(before);
+        const after = rig([A()]);
+        after.desk.attached(attach());
+        expect(idOf(after)).not.toBe(staleId);
+        expect(after.desk.answer(staleId, 'allow')).toBe('that question was already answered');
+        expect(after.read).toEqual([]);
+        expect(after.consents.now().entries).toEqual([]);
+    });
+
+    it('FIRSTRUN-16: another game on a fresh desk never carries the first game’s id', () => {
+        const before = rig([A()]);
+        before.desk.attached(attach({ gameId: 'g' }));
+        const first = idOf(before);
+        const after = rig([
+            manifestOf({ id: 'a', name: 'A', version: '0.7.0', gameId: 'h', builds: [one] }),
+        ]);
+        after.desk.attached(attach({ gameId: 'h' }));
+        expect(idOf(after)).not.toBe(first);
+    });
+
+    it('FIRSTRUN-16: the id stays while nothing it asks changes, and is a new one when the plugin, its version or the program changes', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const first = idOf(r);
+        r.desk.refresh();
+        expect(idOf(r)).toBe(first);
+        r.plugins[0] = {
+            manifest: manifestOf({ id: 'a', name: 'Plugin A', version: '0.8.0', builds: [one] }),
+        };
+        r.desk.refresh();
+        const second = idOf(r);
+        expect(second).not.toBe(first);
+        expect(r.desk.answer(first, 'allow')).toBe('that question was already answered');
+        r.plugins[0] = {
+            manifest: manifestOf({
+                id: 'a',
+                name: 'Plugin A renamed',
+                version: '0.8.0',
+                builds: [one],
+            }),
+        };
+        r.desk.refresh();
+        expect(idOf(r)).not.toBe(second);
+    });
+});
+
+describe('FIRSTRUN-22: a game that is allowed and read is told to the screens, so they can say they wait for it', () => {
+    const named = {
+        game: { id: 'g', name: expect.any(String) },
+        plugin: { id: 'a', name: 'Plugin A' },
+    };
+    it('FIRSTRUN-22: not while it is asked about, named once Allow is answered', () => {
+        const r = rig([A()]);
+        const got = screen(true);
+        r.desk.open(got);
+        r.desk.attached(attach());
+        expect(r.desk.stateFor({ canChange: true }).reading).toEqual([]);
+        expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
+        expect(r.desk.stateFor({ canChange: true }).reading).toEqual([named]);
+        expect(got.got.at(-1)?.reading).toEqual([named]);
+    });
+
+    it.each(['never', 'not-now'] as const)('FIRSTRUN-22: not for %s', answer => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), answer);
+        expect(r.desk.stateFor({ canChange: true }).reading).toEqual([]);
+    });
+});
+
+describe('FIRSTRUN-16: a screen is told when only the question’s id changes', () => {
+    it('FIRSTRUN-16: the same program said again under another name or start asks anew, and every screen is sent the new id at once', () => {
+        const r = rig([A()]);
+        const got = screen(true);
+        r.desk.open(got);
+        r.desk.attached(attach());
+        const first = got.got.at(-1)?.prompts[0]?.promptId;
+        r.desk.attached(attach({ program: 'renamed.elf', started: 'found-running' }));
+        const last = got.got.at(-1)?.prompts[0];
+        expect(last?.promptId).toBeDefined();
+        expect(last?.promptId).not.toBe(first);
+        expect(last?.program.name).toBe('renamed.elf');
     });
 });

@@ -10,7 +10,6 @@ import { RunningFolders } from '../game-folders/running-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { foundFolderPosts } from './found-folders.js';
-import { PluginSettings } from './settings.js';
 
 /* GAMEDIR-40..43 over the real parts: the consent desk the daemon makes (`daemonConsent`), the
  * plugin control and the record of folders. A hook that does nothing fails here. */
@@ -56,6 +55,7 @@ function rig(inputs: unknown[] = [main, rom]) {
         say: () => {},
         reading: new ReadingNow(() => 0),
         unread: () => {},
+        exePathOf: () => ({ kind: 'gone' }),
     });
     const job = {
         done: Promise.resolve({
@@ -78,7 +78,6 @@ function rig(inputs: unknown[] = [main, rom]) {
             return job;
         }) as never,
         downloads: { fileFor: () => Promise.reject(new Error('no')) },
-        settings: new PluginSettings(cfg),
         blocks: new ReadingBlocks(cfg, () => {}),
         reading: () => ({ records: [], activeGame: null }),
         coreVersion: '2.0.0',
@@ -198,6 +197,16 @@ describe('GAMEDIR-42: the move sentence, whole, only for a refusal of the place 
         expect(r.view().unoffered.map(u => u.reason)).toContain(
             `~/Downloads/soh: in your Downloads folder. ${MOVE}`,
         );
+    });
+
+    it('is not said while ~/Games already holds the game’s files and only a copy runs from Downloads', () => {
+        const r = rig();
+        r.put('Games', 'g', 'oot.o2r');
+        r.put('Downloads', 'soh', 'oot.o2r');
+        r.see('Downloads/soh');
+        r.allow();
+        expect(r.view().sources.length).toBeGreaterThan(0);
+        expect(JSON.stringify(r.view().unoffered)).not.toContain('Move the game');
     });
 
     it('is not said for a game already in ~/Games whose mods folder is a link', () => {

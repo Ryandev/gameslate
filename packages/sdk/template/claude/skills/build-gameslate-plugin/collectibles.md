@@ -495,6 +495,13 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   condition that the place is reached on each of the entry's `pins`, beside what else that pin waits for.
   With none reached there is no button, so the list needs no last entry (2026-12-26).
 
+**A quest's row has a small picture before its name** (`shows` on a mission, one or two of an `actor`, an
+`item` or an `icon`; MISSIONS-59). Give the person it is about, or what it wins, and only what the row's own
+words name: the core holds back an unseen item they don't name, but knows no actor's or icon's. With none
+the row draws the map around its `pins`, but below "Everything" never where the Map would hide something
+(a floor with `exploredWhen`, a place not visited), so give those quests `shows`. Keep the pictures in one table by mission id, with why a row has
+none, test that every id is in it, and look at the page: a tall model is small in it.
+
 **A quest's row points at its next part** (`pins` on a mission, a timeline entry and a Ref or item
 guide entry; MISSIONS-55, ITEMS-91). List them furthest along first, each with the `when` it is for;
 only a `when` that reads met counts, and a last entry with no `when` shows only when all before it read
@@ -503,8 +510,11 @@ characters, or one holding a `{ ref }`, fails every view the pack sends, and an 
 pins without a word: let the pack's code pick the pin and send that one with no `when`. A
 person who moves by the clock gets one entry a window, and the entry's words say when. Test every
 state a trade can be in, not the list: which pin shows, and that it is on the map you build
-(`rowPinProblems(catalogueRowPins(catalogue), places)`). Until core #745 lands a route prints its
-pin's real name, so give no pin whose name the default level still holds back.
+(`rowPinProblems(catalogueRowPins(catalogue), places)`, in the test that already builds every map). Where a
+walkthrough step already goes to the thing a row is about, give the row that same pin and test that the two
+agree in every state. The core draws no button on a row a level keeps as a "?", so an unnamed boss is reached
+from his step, not his row; test that a row is named only where its pin is. A pin's id is unique only within
+its place (`ex_1` is in 79 of Ocarina's): name a pin with its `locationId`, and compare both.
 Where a person is listed isn't where they stand at that hour: follow the walk their schedule takes to
 its end (Majora's Mask's Anju meets in the kitchen, fifteen walks on from the desk she is listed at),
 and check the half days the actor is listed for in the same test. Somebody only a later day or age has
@@ -515,8 +525,19 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **A chain is played through once per way it can go wrong.** Read each person's day from start to finish
   and list every step that can be missed: a thing not handed over, a letter not posted, a fight lost, another
   quest that sends the person away. Each is a row of the test table with its moment, and says where the button
-  goes or that the entry is missed. A table of runs that go right passed 176 tests while Anju's keepsake,
+  goes, or that the entry is missed and why. A table of runs that go right passed 176 tests while Anju's keepsake,
   Kafei's letter, the Gorman race and the milk run each led nowhere (2026-12-27).
+- **A deadline ends one reward, not always the whole row:** ask of each what can still be had after it, and
+  until when.
 - **Check who a pin is, not only that it exists:** beside each state write the name the quest wants, and
   compare it with the built map's label. A wrong pin copied into pack and table passes every other check.
   Two of a kind stand apart in the fixture: two postboxes at one spot let the wrong one pass.
+- **A way in isn't always a doorway in the ground.** It can be part of an actor (a temple that rises, a turtle), a
+  hole that names its own exit, or an event a tag starts; and the stage's file, not the room's, may place a
+  person. Read its place as the maps are built and give it a mark of its own (2026-12-27).
+- **A "Show on map" pin stands where the map is drawn.** For a room the map hides, pin the way in
+  (Blasphemous, 2026-12-27).
+- **A checklist row reads unknown until the source sends it as not found,** not only as found (2026-12-27).
+- **A category that ticks needs a `doneWord`,** or its ticked rows say "Opened", the default, of a bone that was found (2026-12-27).
+- **A boss's pin has a plain label ("Boss"), and the name goes in `holds` with `holdsRevealWhen`.** A goal's copy of a
+  pin carries no `collectedBy`, `context` or `holds`, or one beating ticks two (2026-12-27).

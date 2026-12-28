@@ -82,6 +82,13 @@ export function lastPlayedTitle(s: {
     return s.manifestTitle ?? s.packTitle ?? s.gameId;
 }
 
+/** "Waiting for <game>…" once the PC has allowed and is reading it, until its data comes
+ * (FIRSTRUN-22): in place of "No game streaming", which the caller holds by `asked`. */
+function WaitingLine(props: { reading: string | null; live: boolean }) {
+    if (props.reading === null || !props.live) return null;
+    return <p>Waiting for {props.reading}…</p>;
+}
+
 /**
  * What the screen says when no game streams to it (SHELL-25): that none does (the daemon may still
  * miss a game launched outside GameSlate, so it doesn't claim none runs), or that the PC can't be
@@ -94,6 +101,7 @@ export function NoGameBanner({
     pageStale,
     lastPlayed,
     asked = false,
+    reading = null,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
@@ -105,6 +113,8 @@ export function NoGameBanner({
     lastPlayed: string | null;
     /** a game is running and waits for an answer: its own line says so (SHELL-60) */
     asked?: boolean;
+    /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
+    reading?: string | null;
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
@@ -115,6 +125,7 @@ export function NoGameBanner({
     /* SHELL-31: the live region is there, empty, before its first line */
     return (
         <div className="no-game" role="status">
+            <WaitingLine reading={reading} live={connStatus === 'live'} />
             {noGame && (
                 <p>
                     No game streaming.{' '}

@@ -17,18 +17,21 @@ export function RenderedCells({
     plan,
     view,
     cellView,
+    pictureOnly = false,
 }: {
     url: string;
     plan: ParsedVectorFloorplan;
     view: MapView3D;
     cellView: CellView;
+    /** only the cut picture: the zoom's stand-in (MAP-564) draws no fog or shapes of its own */
+    pictureOnly?: boolean;
 }) {
     const clipId = `map-cells-${useId().replace(/:/g, '')}`;
     const shown = plan.shapes.filter(
         s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
     );
-    const untagged = plan.shapes.filter(s => s.cell === undefined);
-    const fog = plan.shapes.filter(s => cellView(s.cell) === 'masked');
+    const untagged = pictureOnly ? [] : plan.shapes.filter(s => s.cell === undefined);
+    const fog = pictureOnly ? [] : plan.shapes.filter(s => cellView(s.cell) === 'masked');
     return (
         <svg
             className="map-vector-svg map-rendered-cells"

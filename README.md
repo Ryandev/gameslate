@@ -55,8 +55,9 @@ other PC ports don't work on Windows yet: they are read on Linux only.
 `gameslate daemon`, and launch your games through `gameslate run`. A one-step installer is being
 built (#23) and is not finished.
 
-Then, on either system, open GameSlate in a browser on the PC, turn on "Let other devices on this
-network connect" in Settings, Share with another device, and open the link it shows on your phone.
+Then, on either system, open GameSlate in a browser on the PC, press "Connect a phone or tablet"
+(on Linux without a tray, `gameslate connect` opens the same page), or turn on "Let other devices on
+this network connect" in Settings, Share with another device, and open the link it shows on your phone.
 
 ## Is it safe?
 
@@ -80,8 +81,8 @@ network connect" in Settings, Share with another device, and open the link it sh
 - Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
   network can see what GameSlate shows; only a device you pair on the PC can install plugins or
   build maps.
-- It is free and open source (MIT): the code is in this repository. What it promises, and what
-  holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
+- It is free and open source ([GNU GPL](#licence)): the code is in this repository. What it promises,
+  and what holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 
 ## Something wrong? Report a problem
 
@@ -157,5 +158,12 @@ will be looked at promptly.
 
 ## Licence
 
-MIT (see `LICENSE`). Release archives include the licences of the packages they bundle
-(`THIRD_PARTY_LICENSES.txt`).
+GameSlate is free software under the GNU General Public License, version 3 or later (`LICENSE`),
+with one added permission ([PLUGIN-EXCEPTION.md](PLUGIN-EXCEPTION.md)): **a plugin may carry any
+licence, closed ones included,** and may be distributed together with GameSlate. The plugin kit,
+[`@gameslate/sdk`](packages/sdk) and the template a new plugin starts from, is MIT.
+
+Releases up to 2.4.2 stay under the MIT licence they came with. Release archives include the
+licences of the packages they bundle (`THIRD_PARTY_LICENSES.txt`).
+
+Copyright (C) 2026 Ryan Powell. GameSlate comes with no warranty, to the extent the law allows.
