@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { PRODUCT_NAME as TOOLS_NAME } from '../tools/brand.mjs';
 import { PRODUCT_NAME as DAEMON_NAME } from '../packages/daemon/src/brand.js';
 import { PRODUCT_NAME as WEB_NAME } from '../packages/web/src/brand.js';
 
@@ -28,6 +29,7 @@ export const NAMED_PLACES = [
     'packages/daemon/src/tls/certificate-store.ts',
     'packages/daemon/src/pairing/reset-page.ts',
     'packages/daemon/src/cli/announce.ts',
+    'tools/site/shell.mjs',
 ];
 
 /**
@@ -68,6 +70,18 @@ describe('the display name', () => {
 
     it('BRAND-02: the daemon says the same name as the web app', () => {
         expect(DAEMON_NAME).toBe(WEB_NAME);
+    });
+
+    it('BRAND-03: the tools say the same name, and the installer script is held equal', () => {
+        expect(TOOLS_NAME).toBe(WEB_NAME);
+        const iss = read('deploy/windows/GameSlate.iss').split('\n');
+        for (const line of [
+            `AppName=${TOOLS_NAME}`,
+            `AppPublisher=${TOOLS_NAME}`,
+            `UninstallDisplayName=${TOOLS_NAME}`,
+            `WelcomeLabel1=Install ${TOOLS_NAME}`,
+        ])
+            expect(iss).toContain(line);
     });
 
     it('BRAND-04: the guard sees a hard-coded name and passes the allowed spellings', () => {

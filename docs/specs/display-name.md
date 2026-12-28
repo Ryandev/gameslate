@@ -16,6 +16,7 @@ names the product in a sentence elsewhere is left as it is: only the files the t
   title and the manifest's `name` and `short_name` equal what it says.
 - **BRAND-02** The daemon reads its name from `packages/daemon/src/brand.ts`: the tray, the landing
   and reset pages and the certificate authority.
-- _BRAND-03 (not built: the tools follow in the last commit) The site header and the installer script name the product as `tools/brand.mjs` says, the script held equal by a test._
+- **BRAND-03** The site's header and footer read the name from `tools/brand.mjs`; the installer
+  script, which can't import it, names the product as it says, held equal by a test.
 - **BRAND-04** A hard-coded display name in a listed file fails `tests/display-name.test.ts`, unless
   it is on the test's short allowlist, each entry with its reason.
