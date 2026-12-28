@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { Socket } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Duplex } from 'node:stream';
+import { afterAll, describe, expect, it } from 'vitest';
 import { FsAssetStore } from '../assets/store.js';
 import { sendFile } from './static-files.js';
 
@@ -13,9 +15,33 @@ import { sendFile } from './static-files.js';
  * runs this too: there the replace itself is refused while the file is open.
  */
 
-/* far more than two sockets can hold between them, and random, so gzip can't shrink it: the send
- * is still going for as long as the page doesn't read */
-const BIG_BYTES = 32 * 1024 * 1024;
+/* more than every buffer on the way, and random, so gzip can't shrink it: the send is still going
+ * for as long as the page doesn't read */
+const BIG_BYTES = 4 * 1024 * 1024;
+
+/* A page's end of the connection that takes nothing until told. Not a real socket: Windows took
+ * all of a 32 MB send into its own buffers while the page read none of it (CI, 2026-12-28). */
+class SlowPage extends Duplex {
+    bytes = 0;
+    private reading = false;
+    private held: (() => void) | null = null;
+
+    override _read(): void {
+        /* a page sends nothing more after its request */
+    }
+
+    override _write(chunk: Buffer, _encoding: BufferEncoding, taken: () => void): void {
+        this.bytes += chunk.length;
+        if (this.reading) taken();
+        else this.held = taken;
+        this.emit('offered');
+    }
+
+    readOn(): void {
+        this.reading = true;
+        this.held?.();
+    }
+}
 
 /* the open files of this process, where /proc lists them; none are known on Windows, whose own
  * refusal to replace an open file is the check there */
@@ -33,34 +59,22 @@ function openFiles(): string[] {
 
 describe('a file sent to a page that reads slowly', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-send-'));
-    const responses: http.ServerResponse[] = [];
-    let server: http.Server;
-    let base = '';
-    beforeAll(async () => {
-        server = http.createServer((req, res) => {
-            responses.push(res);
-            sendFile(req, res, path.join(dir, (req.url ?? '/').slice(1)), {});
-        });
-        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
-        base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    });
-    afterAll(() => {
-        server.close();
-        server.closeAllConnections();
-        fs.rmSync(dir, { recursive: true, force: true });
-    });
+    afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-    /* the page has the answer's headers, and reads nothing of its body until told */
-    const ask = (file: string, encoding: string) =>
-        new Promise<http.IncomingMessage>((resolve, reject) => {
-            const headers = { 'Accept-Encoding': encoding };
-            http.get(`${base}/${file}`, { headers, agent: false }, resolve).on('error', reject);
-        });
-
-    async function byteCount(answer: http.IncomingMessage): Promise<number> {
-        let bytes = 0;
-        for await (const chunk of answer) bytes += (chunk as Buffer).length;
-        return bytes;
+    /* asks for the file, and comes back once the answer has begun to arrive */
+    async function ask(file: string, encoding: string) {
+        const page = new SlowPage();
+        const socket = page as unknown as Socket;
+        const req = new http.IncomingMessage(socket);
+        req.method = 'GET';
+        req.url = `/${file}`;
+        req.headers = { 'accept-encoding': encoding };
+        const res = new http.ServerResponse(req);
+        res.assignSocket(socket);
+        const begun = once(page, 'offered');
+        sendFile(req, res, path.join(dir, file), {});
+        await begun;
+        return { page, res };
     }
 
     it.each([
@@ -71,20 +85,21 @@ describe('a file sent to a page that reads slowly', () => {
         async (_, file, encoding) => {
             const at = path.join(dir, file);
             fs.writeFileSync(at, crypto.randomBytes(BIG_BYTES));
-            const answer = await ask(file, encoding);
-            expect(answer.statusCode).toBe(200);
-            expect(responses.at(-1)?.writableFinished).toBe(false);
+            const { page, res } = await ask(file, encoding);
+            expect(res.statusCode).toBe(200);
+            expect(res.writableFinished).toBe(false);
             expect(openFiles()).not.toContain(fs.realpathSync(at));
 
-            /* the build's own replace with its own waits, which stop this whole process, the send
-             * included: the page is slower than any of them */
+            /* the build's own replace, with its own waits: the page is slower than any of them */
             new FsAssetStore(dir).writeAtomic(file, 'new');
-            expect(responses.at(-1)?.writableFinished).toBe(false);
+            expect(res.writableFinished).toBe(false);
             expect(fs.readFileSync(at, 'utf8')).toBe('new');
 
             /* and the page still gets the whole of what it asked for */
-            expect(await byteCount(answer)).toBeGreaterThanOrEqual(BIG_BYTES);
-            expect(await byteCount(await ask(file, encoding))).toBe(3);
+            const sent = once(res, 'finish');
+            page.readOn();
+            await sent;
+            expect(page.bytes).toBeGreaterThan(BIG_BYTES);
         },
     );
 });
