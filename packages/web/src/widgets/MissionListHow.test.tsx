@@ -30,6 +30,7 @@ function drawMissions(
         flags?: Record<string, boolean>;
         onReveal?: (k: string) => void;
         mission?: CatalogueMission;
+        group?: 'main' | 'side';
     },
 ) {
     const s = state({ flags: { ...over.flags } });
@@ -38,7 +39,7 @@ function drawMissions(
         underSpoilers(
             <MissionList
                 missions={catalogue.missions}
-                group="side"
+                group={over.group ?? 'side'}
                 state={s}
                 ctx={createEvaluationContext(catalogue, s)}
                 hideDone={false}
@@ -86,6 +87,47 @@ function drawTimeline(
         ),
     );
 }
+
+/* a main mission as a pack without a walkthrough writes it: plain facts, no method (made up) */
+const cup: CatalogueMission = {
+    id: 'cup',
+    title: 'Flower Cup',
+    group: 'main',
+    done: { flag: 'cup_done' },
+    detail: 'Tracks: Luigi Raceway, Moo Moo Farm, Koopa Troopa Beach, Kalimari Desert.',
+};
+const FACTS = 'Luigi Raceway, Moo Moo Farm';
+
+describe('SPOILERS-83: a main mission’s detail is drawn at once', () => {
+    it.each(['left', 'found', 'all'] as const)(
+        'SPOILERS-83: at %s the detail of a main mission with no Where, Needs or Reward is drawn, with no Show how or Hint',
+        level => {
+            const r = drawMissions(level, { mission: cup, group: 'main' });
+            expect(r.text()).toContain(FACTS);
+            expect(r.button('Show how')).toBeUndefined();
+            expect(r.button('Hint')).toBeUndefined();
+        },
+    );
+
+    it('SPOILERS-83: with a Where line too the detail is drawn after it, and a side quest beside it still waits', () => {
+        const withWhere = { ...cup, where: 'Mushroom Cup' };
+        const main = drawMissions('left', { mission: withWhere, group: 'main' });
+        expect(main.text()).toContain('Mushroom Cup');
+        expect(main.text()).toContain(FACTS);
+        expect(main.button('Show how')).toBeUndefined();
+        const side = drawMissions('left', { mission: { ...withWhere, group: 'side' } });
+        expect(side.text()).not.toContain(FACTS);
+        expect(side.button('Show how')).toBeDefined();
+    });
+
+    it('SPOILERS-81, SPOILERS-83: a side quest with only a detail keeps it behind Show how', () => {
+        const r = drawMissions('left', {
+            mission: { ...cup, id: 'plain', group: 'side', detail: 'Slash Sakon as he runs off.' },
+        });
+        expect(r.text()).not.toContain('Slash Sakon');
+        expect(r.button('Show how')).toBeDefined();
+    });
+});
 
 describe('SPOILERS-81: a side quest keeps its detail behind Show how', () => {
     it('SPOILERS-81: at "Where to go next" the quest says where, needs and reward; the detail waits', () => {
