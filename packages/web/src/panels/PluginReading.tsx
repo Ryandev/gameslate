@@ -66,6 +66,28 @@ export function MayRead({ plugin }: { plugin: PluginView }) {
     );
 }
 
+/** A link-styled answer. While the PC is saving it, it says so and can't be pressed again
+ * (SETTINGS-645). */
+function AnswerLink(props: { label: string; words: string; saving: boolean; onPress: () => void }) {
+    if (props.saving) {
+        return (
+            <button type="button" className="text-link-btn" disabled>
+                Saving…
+            </button>
+        );
+    }
+    return (
+        <button
+            type="button"
+            className="text-link-btn"
+            aria-label={props.label}
+            onClick={props.onPress}
+        >
+            {props.words}
+        </button>
+    );
+}
+
 /** SETTINGS-73, 75: Block reading / Allow reading for each game of the plugin. */
 export function GameReading({ plugin, api }: { plugin: PluginView; api: PluginsApi }) {
     const mayChange = useContext(MayChange);
@@ -76,14 +98,12 @@ export function GameReading({ plugin, api }: { plugin: PluginView; api: PluginsA
                     {g.title}
                     {g.blocked && ': Not read: blocked in Settings'}{' '}
                     {mayChange && (
-                        <button
-                            type="button"
-                            className="text-link-btn"
-                            aria-label={`${g.blocked ? 'Allow' : 'Block'} reading ${g.title}`}
-                            onClick={() => void api.blockGame(g.id, !g.blocked)}
-                        >
-                            {g.blocked ? 'Allow reading' : 'Block reading'}
-                        </button>
+                        <AnswerLink
+                            label={`${g.blocked ? 'Allow' : 'Block'} reading ${g.title}`}
+                            words={g.blocked ? 'Allow reading' : 'Block reading'}
+                            saving={api.isSaving(`game:${g.id}`)}
+                            onPress={() => void api.blockGame(g.id, !g.blocked)}
+                        />
                     )}
                 </p>
             ))}
@@ -129,14 +149,12 @@ export function BlocksNotOffered({
                         <p key={r.key} className="plugin-job-note">
                             {r.name}{' '}
                             {mayChange && (
-                                <button
-                                    type="button"
-                                    className="text-link-btn"
-                                    aria-label={`Allow ${r.name}`}
-                                    onClick={() => void r.allow()}
-                                >
-                                    Allow
-                                </button>
+                                <AnswerLink
+                                    label={`Allow ${r.name}`}
+                                    words="Allow"
+                                    saving={api.isSaving(r.key)}
+                                    onPress={() => void r.allow()}
+                                />
                             )}
                         </p>
                     ))}

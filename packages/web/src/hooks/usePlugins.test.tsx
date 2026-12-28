@@ -238,7 +238,7 @@ describe('usePlugins', () => {
             '/api/plugins': { status: 200, body: empty },
             '/api/plugins/remove': { status: 409, body: { error: "p wasn't added by URL" } },
         });
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         try {
             const { api } = await mount(true);
             await act(async () => {

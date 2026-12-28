@@ -98,6 +98,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         startJob: vi.fn(async () => {}),
         cancelJob: vi.fn(async () => {}),
         blockGame: vi.fn(async () => {}),
+        isSaving: () => false,
         blockFolder: vi.fn(async () => {}),
         preview: vi.fn(() => Promise.reject(new Error('not looked up'))),
         install: vi.fn(() => Promise.resolve()),
@@ -1666,6 +1667,25 @@ describe('what GameSlate reads (#25)', () => {
         expect(rb.text()).toContain('Not read: blocked in Settings');
         rb.click(rb.button('Allow reading'));
         expect(b.blockGame).toHaveBeenCalledWith('doom', false);
+    });
+
+    it('SETTINGS-645: a game whose block is being saved says Saving… and cannot be pressed again; the others can', () => {
+        const a = api({ isSaving: key => key === 'game:doom' });
+        const r = render(<OnPluginPage mayChange api={a} />);
+        const saving = r.button('Saving…');
+        expect(saving?.disabled).toBe(true);
+        r.click(saving);
+        expect(a.blockGame).not.toHaveBeenCalled();
+        expect(r.text()).not.toContain('Block reading');
+    });
+
+    it('SETTINGS-645: an allow of a block nothing offers says Saving… while it is saved', () => {
+        const a = api({
+            data: data({ blocks: { problem: null, games: ['gone'], folders: [] } }),
+            isSaving: key => key === 'game:gone',
+        });
+        const r = render(<OnPluginPage at={null} mayChange api={a} />);
+        expect(r.button('Saving…')?.disabled).toBe(true);
     });
 
     it('SETTINGS-76: a folder has Block folder; a blocked one says Blocked, offers Allow folder and no Build', () => {

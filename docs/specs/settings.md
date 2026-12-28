@@ -2221,3 +2221,22 @@ Settings' busy row goes to the game (#842, #865).
   a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
   Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
   The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
+
+## A busy PC: one question at a time, folders looked at once (#919)
+
+On a Windows PC a map build, a PC page and a phone page asked the PC for its plugins so often that
+each answer waited for the last, and a Block took 23 seconds with nothing saying it was being saved.
+
+- **SETTINGS-640** A page has at most one request for the PC's plugins (`GET /api/plugins`) going.
+  The next is asked after the last was answered or failed, one polling period later (a second while a
+  build runs, five otherwise), so a slow PC is never given more than one at a time by a page; a
+  change the page made, or another part of Settings announcing one, asks again once the answer in
+  flight has come, not beside it. _(#919)_
+- **SETTINGS-641** That holds with the page's own clock: nothing in the page passes it a
+  timer, and a slow answer that outlasts several polling periods still counts one request. _(#919)_
+- **SETTINGS-645** A control that is saving an answer (Block reading, Allow, a switch on a game's
+  permissions) says "Saving…" and cannot be pressed again until the PC has answered; when it
+  fails, the PC's reason is shown as before and the control is pressable again. _(#919)_
+- **SETTINGS-646** An answer that was pressed is sent whatever the page does next: the request is
+  made when the control is pressed, not when the page next draws, and it is allowed to finish after the page is left
+  (leaving Settings, closing the tab or switching to another app on a phone). _(#919)_

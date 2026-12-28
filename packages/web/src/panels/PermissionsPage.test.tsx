@@ -45,6 +45,7 @@ function setup(
         mayChange?: boolean;
         error?: string | null;
         stale?: boolean;
+        saving?: (key: string) => boolean;
         filesOf?: (pluginId: string) => FilesAgain | null;
     } = {},
 ) {
@@ -56,6 +57,7 @@ function setup(
                 data,
                 error: over.error ?? null,
                 stale: over.stale ?? false,
+                isSaving: over.saving ?? (() => false),
                 change: c => changes.push(c),
             }}
             gameId={over.gameId ?? null}
@@ -323,7 +325,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     }
 
     it('reads when opened, every few seconds while open, and again when the plugins changed elsewhere', async () => {
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const { fetchMock } = pc(listing([game()]));
         const r = render(<Probe into={() => undefined} />);
         await flush();
@@ -334,8 +336,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
         });
         expect(fetchMock).toHaveBeenCalledTimes(2);
         await act(async () => {
-            vi.advanceTimersByTime(10 * 60_000);
-            await Promise.resolve();
+            await vi.advanceTimersByTimeAsync(10 * 60_000);
         });
         expect(fetchMock.mock.calls.length).toBeGreaterThan(100);
         r.unmount();
@@ -345,7 +346,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     });
 
     it('shows a game another device blocked, without a press on this one', async () => {
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const { state } = pc(listing([game()]));
         const r = render(<Probe into={() => undefined} />);
         await flush();
@@ -367,7 +368,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     });
 
     it('a good poll does not wipe the reason a refusal gave, and the next change does', async () => {
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         pc(listing([game()]));
         let api: ReturnType<typeof usePermissions> | undefined;
         render(<Probe into={a => (api = a)} />);
@@ -388,7 +389,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     });
 
     it('drops a read that began before a change: the older list never lands over the PC’s answer', async () => {
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const before = PermissionsListingSchema.parse(listing([game()]));
         const after = PermissionsListingSchema.parse(listing([game({ status: 'blocked' })]));
         let releaseOld: () => void = () => undefined;
@@ -425,6 +426,32 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
             await Promise.resolve();
         });
         expect(r.text()).toBe('blocked');
+    });
+
+    it('SETTINGS-645: a switch whose answer is being saved says Saving… and cannot be pressed again; the others can', () => {
+        const { r, changes } = setup(listing([game()]), {
+            gameId: 'oot',
+            saving: key => key === 'read:oot',
+        });
+        const read = switchOf(r, 'Let GameSlate read this game');
+        expect(read?.disabled).toBe(true);
+        expect(read?.textContent).toContain('Saving…');
+        r.click(read);
+        expect(changes).toEqual([]);
+        const live = switchOf(r, 'Follow the game live');
+        expect(live?.disabled).toBe(false);
+        expect(live?.textContent).not.toContain('Saving…');
+        const folder = switchOf(r, '~/Games/Ship');
+        expect(folder?.disabled).toBe(false);
+    });
+
+    it('SETTINGS-645: a folder switch being saved says so by its own key', () => {
+        const { r } = setup(listing([game()]), {
+            gameId: 'oot',
+            saving: key => key === 'folder:oot:~/Games/Ship',
+        });
+        expect(switchOf(r, '~/Games/Ship')?.textContent).toContain('Saving…');
+        expect(switchOf(r, 'Let GameSlate read this game')?.textContent).not.toContain('Saving…');
     });
 
     it('after a failed read the switches shown are not pressable', () => {

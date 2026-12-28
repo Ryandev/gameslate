@@ -18,6 +18,7 @@ const plugins: PluginsApi = {
     startJob: vi.fn(async () => {}),
     cancelJob: vi.fn(async () => {}),
     blockGame: vi.fn(async () => {}),
+    isSaving: () => false,
     blockFolder: vi.fn(async () => {}),
     preview: vi.fn(() => Promise.reject(new Error('not looked up'))),
     install: vi.fn(() => Promise.resolve()),
