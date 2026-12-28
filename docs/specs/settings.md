@@ -2253,6 +2253,23 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
 - **SETTINGS-646** An answer that was pressed is sent whatever the page does next: the request is
   made when the control is pressed, not when the page next draws, and it is allowed to finish after the page is left
   (leaving Settings, closing the tab or switching to another app on a phone). _(#919)_
+- **SETTINGS-647** A page has one poller for everything it reads from the PC (the plugins, the
+  permissions), not one for each part of Settings that wants them: every reader subscribes to it, and
+  it asks each thing once, then again one period after the answers, the shortest period any reader
+  wants (a second while a build runs, five otherwise). A reader that appears later is handed the
+  answer already held and adds no request of its own. Four readers mounted at different moments with
+  answers taking 200 ms cost the PC what one reader costs it. _(#919)_
+- **SETTINGS-648** A read of the PC that never answers does not stop the page asking or hold a
+  control: the plugins' and the permissions' reads give up after 30 seconds and the next poll asks
+  again. A change the player pressed is settled when the PC answers that change ("Saving…" ends, a
+  refusal's reason is shown), not when the list has been read again behind it. _(#919)_
+- **SETTINGS-649** Every control whose answer is being saved says "Saving…" and cannot be pressed
+  again until the PC has answered (SETTINGS-645): a game's Block reading / Allow reading, a folder's
+  Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
+  only some of them. _(#919)_
+- **SETTINGS-650** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
+  when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
+  follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
-import { pollAfterAnswer } from './pollAfterAnswer.js';
-import { singleFlight } from './singleFlight.js';
+import { polledRead } from './pagePoller.js';
+import { readSignal } from './readTimeout.js';
 import {
     PluginPreviewSchema,
     PluginsResponseSchema,
@@ -115,14 +115,14 @@ const throwing = (send: (url: string, body: object) => Promise<void>) => ({
 });
 
 async function fetchPlugins(): Promise<PluginsResponse> {
-    const resp = await fetch('/api/plugins', { cache: 'no-store' });
+    const resp = await fetch('/api/plugins', { cache: 'no-store', signal: readSignal() });
     await okOrThrow(resp);
     return PluginsResponseSchema.parse(await resp.json());
 }
 
 /* The one read of the PC's plugins this page has going (SETTINGS-640): every reader on the page
  * shares it, so a slow PC is asked once, not once for each. */
-const plugins = singleFlight(fetchPlugins);
+const plugins = polledRead(fetchPlugins);
 
 /* a change in a request's own body is small, so it may outlive the page (SETTINGS-646); one past
  * the browser's limit for that is sent as it is */
@@ -174,19 +174,17 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
     useEffect(() => {
         if (!open) return undefined;
         let stopped = false;
-        /* the poll says its own failure here, so the next one is still asked */
-        const tick = () =>
-            plugins.join().then(
-                next => {
-                    if (stopped) return;
-                    setData(next);
+        /* the page's one poller says each answer, and its failure, here (SETTINGS-647) */
+        const stop = plugins.subscribe(
+            () => (running ? JOB_POLL_MS : idleMs),
+            answer => {
+                if (stopped) return;
+                if (answer.ok) {
+                    setData(answer.value);
                     setPollError(null);
-                },
-                (e: unknown) => {
-                    if (!stopped) setPollError(errorText(e));
-                },
-            );
-        const stop = pollAfterAnswer(tick, running ? JOB_POLL_MS : idleMs);
+                } else setPollError(errorText(answer.error));
+            },
+        );
         return () => {
             stopped = true;
             stop();
@@ -224,7 +222,9 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
                 const result: unknown = await resp.json();
                 return result;
             } finally {
-                await refresh().then(announceChange, (e: unknown) => setPollError(errorText(e)));
+                /* the list is read again behind the answer: the press settles with the POST's own
+                 * answer or reason, never when the read comes (SETTINGS-648); a failed read is said */
+                void refresh().then(announceChange, (e: unknown) => setPollError(errorText(e)));
             }
         },
         [refresh],

@@ -5,8 +5,8 @@ import {
     type PermissionsListing,
 } from '../settings/permissions-state.js';
 import { CHANGED } from './usePlugins.js';
-import { pollAfterAnswer } from './pollAfterAnswer.js';
-import { singleFlight } from './singleFlight.js';
+import { polledRead, stamp } from './pagePoller.js';
+import { readSignal } from './readTimeout.js';
 
 /*
  * The PC's permissions as the Permissions page shows them (SETTINGS-394, 398): read when the page
@@ -56,7 +56,7 @@ async function fetchList(url: string, init?: RequestInit): Promise<PermissionsLi
 }
 
 /* the one read of the list this page has going, shared by every reader (SETTINGS-640) */
-const lists = singleFlight(() => fetchList('/api/permissions'));
+const lists = polledRead(() => fetchList('/api/permissions', { signal: readSignal() }));
 
 /* a change's body is small, so it may outlive the page (SETTINGS-646) */
 const KEEPALIVE = { keepalive: true } as const;
@@ -74,46 +74,52 @@ export function usePermissions(open: boolean): PermissionsApi {
      * poll must not wipe the reason the player was just given) */
     const [readError, setReadError] = useState<string | null>(null);
     const [changeError, setChangeError] = useState<string | null>(null);
-    /* counts the changes begun and ended: a read that began before one may hold the list from
-     * before it, and is dropped */
-    const changes = useRef(0);
+    /* when a change last began or ended (a `stamp`): a read that began before it may hold the
+     * list from before the change, and is dropped */
+    const changedAt = useRef(0);
 
-    /* a poll joins the read going; after a change a read waits for it and reads once more */
-    const read = useCallback(async (fresh: boolean) => {
-        const began = changes.current;
-        const list = await (fresh ? lists.fresh() : lists.join());
-        if (began === changes.current) setData(list);
+    /* after a change a read waits for the one going and reads once more */
+    const readAfterChange = useCallback(async () => {
+        const began = stamp();
+        const list = await lists.fresh();
+        if (began > changedAt.current) setData(list);
     }, []);
 
     useEffect(() => {
         if (!open) return undefined;
         let stopped = false;
-        const tick = (fresh: boolean) =>
-            read(fresh).then(
-                () => {
-                    if (!stopped) setReadError(null);
-                },
-                (e: unknown) => {
-                    if (!stopped) setReadError(errorText(e));
-                },
-            );
-        /* each poll answers its own failure (readError), and the next is asked after its answer */
-        const stop = pollAfterAnswer(() => tick(false), POLL_MS);
-        /* as the poll: tick() answers its own failure */
-        const onChanged = () => void tick(true);
+        const said = (e: unknown) => {
+            if (!stopped) setReadError(errorText(e));
+        };
+        /* the page's one poller says each answer, and its failure, here (SETTINGS-647) */
+        const stop = lists.subscribe(
+            () => POLL_MS,
+            answer => {
+                if (stopped) return;
+                if (!answer.ok) return said(answer.error);
+                if (answer.began > changedAt.current) setData(answer.value);
+                setReadError(null);
+            },
+        );
+        /* a change another part of Settings made: read again now; its failure is said here */
+        const onChanged = () => {
+            readAfterChange().then(() => {
+                if (!stopped) setReadError(null);
+            }, said);
+        };
         window.addEventListener(CHANGED, onChanged);
         return () => {
             stopped = true;
             stop();
             window.removeEventListener(CHANGED, onChanged);
         };
-    }, [open, read]);
+    }, [open, readAfterChange]);
 
     const change = useCallback(
         (pressed: PermissionChange) => {
             const { route, ...body } = pressed;
             const key = savingKey(pressed);
-            changes.current += 1;
+            changedAt.current = stamp();
             saved(key, 1);
             /* sent now, and let finish if the page is left (SETTINGS-646) */
             fetchList(`/api/permissions/${route}`, {
@@ -123,7 +129,7 @@ export function usePermissions(open: boolean): PermissionsApi {
                 ...KEEPALIVE,
             }).then(
                 list => {
-                    changes.current += 1;
+                    changedAt.current = stamp();
                     saved(key, -1);
                     setData(list);
                     setChangeError(null);
@@ -134,19 +140,19 @@ export function usePermissions(open: boolean): PermissionsApi {
                     );
                 },
                 (e: unknown) => {
-                    changes.current += 1;
+                    changedAt.current = stamp();
                     saved(key, -1);
                     /* the PC's reason is written on the page; the list is read again so what
                      * shows is what the PC holds */
                     setChangeError(errorText(e));
-                    read(true).then(
+                    readAfterChange().then(
                         () => setReadError(null),
                         (f: unknown) => setReadError(errorText(f)),
                     );
                 },
             );
         },
-        [read, saved],
+        [readAfterChange, saved],
     );
 
     return { isSaving, data, error: changeError ?? readError, stale: readError !== null, change };
