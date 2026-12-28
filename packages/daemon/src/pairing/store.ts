@@ -4,6 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { deviceName } from './names.js';
 import { guard } from '@gameslate/sdk';
+import { codeMsLeft, type Pending } from './pending-code.js';
 import { makeShortDigits, showShortCode, typedDigits } from './short-code.js';
 
 /*
@@ -119,17 +120,6 @@ export interface PairingStoreOptions {
     monotonic: () => number;
     /** random bytes; crypto.randomBytes outside tests */
     random?: (size: number) => Buffer;
-}
-
-interface Pending {
-    id: string;
-    hash: Buffer;
-    /* the hash of the eight digits: stored hashed like the link's code, which protects nothing
-     * for eight digits (PAIRING-76) */
-    shortHash: Buffer;
-    /* wrong typed codes counted against this code while it waited (PAIRING-77) */
-    typedWrong: number;
-    expiresAt: number;
 }
 
 interface Throttle {
@@ -251,6 +241,7 @@ export class PairingStore {
             shortHash: hashOf(digits),
             typedWrong: 0,
             expiresAt: this.opts.monotonic() + CODE_LIFETIME_MS,
+            expiresAtWall: this.opts.now() + CODE_LIFETIME_MS,
         });
         return { id, code, shortCode: showShortCode(digits), expiresInMs: CODE_LIFETIME_MS };
     }
@@ -259,9 +250,10 @@ export class PairingStore {
     pendingCodes(): PendingCode[] {
         this.prunePending();
         const at = this.opts.monotonic();
+        const wall = this.opts.now();
         return this.pending.map(p => ({
             id: p.id,
-            expiresInMs: p.expiresAt - at,
+            expiresInMs: codeMsLeft(p, at, wall),
             typedUsedUp: p.typedWrong >= TYPED_WRONG_CAP,
         }));
     }
@@ -428,7 +420,8 @@ export class PairingStore {
 
     private prunePending(): void {
         const at = this.opts.monotonic();
-        this.pending = this.pending.filter(p => p.expiresAt > at);
+        const wall = this.opts.now();
+        this.pending = this.pending.filter(p => codeMsLeft(p, at, wall) > 0);
     }
 
     private dropUnseen(): void {

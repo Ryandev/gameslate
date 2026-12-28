@@ -57,3 +57,62 @@ describe('MAP-151: a hidden live actor covers no static pin', () => {
         expect([...r.npcCoveredRooms]).toEqual([7]);
     });
 });
+
+describe('MAP-577: an actor high in a tall room is on the floor that lists the room', () => {
+    /** Which of a two-floor place's floors draw the actor, and whether its room is covered. */
+    function floorsDrawing(rooms: [number[], number[]], y: number) {
+        const map = cellMap([], []);
+        const base = map.layers[0];
+        guardNotNull(base, 'the fixture map has a layer');
+        const floor = (id: string, listed: number[], yRange: [number, number]) => ({
+            ...base,
+            id,
+            rooms: listed,
+            yRange,
+        });
+        const layers = [
+            floor('1F', rooms[0], [-300, 400]),
+            floor('B2-1F', rooms[1], [-1035, -315]),
+        ];
+        const wart = actor('wart', { roomId: 8, y, boss: true });
+        const gameState = state({ position: null, enemies: [wart], npcs: [wart] });
+        const seen: Record<string, ReturnType<typeof useLiveActors>> = {};
+        const Probe = ({ at }: { at: number }) => {
+            const layer = layers[at];
+            guardNotNull(layer, 'one of the two floors');
+            seen[layer.id] = useLiveActors(
+                gameState,
+                { showEnemies: true, showNpcs: true },
+                layer,
+                layers,
+            );
+            return null;
+        };
+        const both = (
+            <>
+                <Probe at={0} />
+                <Probe at={1} />
+            </>
+        );
+        render(underSpoilers(both, scopeAt('all', { state: gameState })));
+        const on = (kind: 'enemies' | 'npcs') =>
+            Object.keys(seen).filter(id => seen[id]?.[kind].length === 1);
+        return {
+            enemies: on('enemies'),
+            npcs: on('npcs'),
+        };
+    }
+
+    it('Wart on his ceiling is drawn on his own floor', () => {
+        expect(floorsDrawing([[1], [8]], 20)).toEqual({
+            enemies: ['B2-1F'],
+            npcs: ['B2-1F'],
+        });
+    });
+
+    it('in a room both floors list, it is on the one that holds its height, else the nearest', () => {
+        expect(floorsDrawing([[1, 8], [8]], 20).enemies).toEqual(['1F']);
+        expect(floorsDrawing([[1, 8], [8]], 2000).enemies).toEqual(['1F']);
+        expect(floorsDrawing([[1, 8], [8]], -3000).enemies).toEqual(['B2-1F']);
+    });
+});

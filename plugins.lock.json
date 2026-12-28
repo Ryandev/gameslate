@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.36",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.36/gamecube-0.8.36.zip",
-      "sha256": "819640db8fdb9c46ad0484e2e69d77e0b2ce4771bb13b30c82432e0468c69fdb"
+      "version": "0.8.37",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.37/gamecube-0.8.37.zip",
+      "sha256": "daf279cb725f2615f7f3394cb4bdf9270d7b66fd34beed239df30d6fa285a6fb"
     },
     {
       "id": "idtech1",
@@ -46,9 +46,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.69",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.69/ps1-0.4.69.zip",
-      "sha256": "b5acd953f558267b1a329f31807e561ca0e92d029e3d5710177119577fe58d19"
+      "version": "0.4.70",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.70/ps1-0.4.70.zip",
+      "sha256": "b4b1c4947b62df8ae40c54ea409dd7f62c1e1e03c55ebab3ee260d6e3d689c9d"
     },
     {
       "id": "ps3",

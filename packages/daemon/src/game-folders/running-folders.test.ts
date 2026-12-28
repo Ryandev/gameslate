@@ -567,10 +567,14 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
             fs.mkdirSync(configDir, { recursive: true });
             fs.writeFileSync(
                 path.join(configDir, 'game-folders.json'),
-                JSON.stringify({ agreed: { 'demo/g': [dir] }, declined: {} }),
+                JSON.stringify({
+                    agreed: { 'demo/g': [dir] },
+                    files: { 'demo/g': { [dir]: ['oot.o2r', 'mods/*.o2r'] } },
+                    declined: {},
+                }),
             );
             expect(
-                inputLocationFor(r.game, r.pc().running?.aliasOf(dir) ?? '', r.pc()),
+                inputLocationFor(r.game, r.pc().running?.aliasOf(dir) ?? '', r.pc(), 'demo'),
             ).toBeUndefined();
             expect(listed.filter(p => p.startsWith(dir))).toEqual([]);
         } finally {

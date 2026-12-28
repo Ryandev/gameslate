@@ -11,7 +11,12 @@ import {
 } from './agreed-folders.js';
 import { gameFolderRoots } from './game-folders.js';
 import type { ProgramView } from './running-folder.js';
-import { DATA_FOLDER_WORDS, DATA_REFUSED_WORDS, RunningFolders } from './running-folders.js';
+import {
+    DATA_FOLDER_WORDS,
+    DATA_REFUSED_WORDS,
+    declaredPatterns,
+    RunningFolders,
+} from './running-folders.js';
 
 /* the lows of the review of #436 (GAMEDIR-20 to 22), apart from running-folders.test.ts */
 
@@ -81,7 +86,11 @@ function rig(...locations: string[][]) {
             fs.mkdirSync(configDir, { recursive: true });
             fs.writeFileSync(
                 path.join(configDir, 'game-folders.json'),
-                JSON.stringify({ agreed: { 'demo/g': [dir] }, declined: {} }),
+                JSON.stringify({
+                    agreed: { 'demo/g': [dir] },
+                    declined: {},
+                    files: { 'demo/g': { [dir]: declaredPatterns(game) } },
+                }),
             );
         },
     };
@@ -154,7 +163,9 @@ describe('GAMEDIR-22: the offer is stricter than the build about a bad subfolder
         });
         /* but once agreed (an earlier yes), the build skips only that location */
         r.agree(dir);
-        expect(inputLocationFor(r.game, r.running.aliasOf(dir), r.pc())?.label).toBe('Place 0');
+        expect(inputLocationFor(r.game, r.running.aliasOf(dir), r.pc(), 'demo')?.label).toBe(
+            'Place 0',
+        );
         const alias = gameFolderChoices(r.game, r.pc(), owner).sources[0]?.folder;
         guardNotNull(alias, 'no source offered');
         const built = jobInputsFor(r.game, alias, r.pc(), 'demo');
