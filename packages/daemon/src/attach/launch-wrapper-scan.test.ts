@@ -3,6 +3,7 @@ import type { IpcMessage } from '../config/boundaries.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { WrappedGame, WrapperProblems } from './launch-wrapper.js';
+import { UnclaimedConsoles } from './unclaimed-console.js';
 import type { PluginMatch } from './process-match.js';
 import type * as Sources from '@gameslate/sources';
 import type * as ProcessMatch from './process-match.js';
@@ -15,6 +16,9 @@ import type * as ProcessMatch from './process-match.js';
 const table = vi.hoisted(() => ({
     children: new Map<number, number[]>(),
     matches: new Map<number, unknown>(),
+    /* processes whose path the system refuses (SETTINGS-530) */
+    refused: new Set<number>(),
+    opened: [] as number[],
 }));
 
 vi.mock('@gameslate/sources', async importOriginal => {
@@ -23,7 +27,10 @@ vi.mock('@gameslate/sources', async importOriginal => {
         listPids: () => [...table.children.values()].flat(),
         parentPid: (pid: number) =>
             [...table.children].find(([, kids]) => kids.includes(pid))?.[0] ?? null,
-        openMemory: () => ({ read: () => null, close: () => {} }),
+        openMemory: (pid: number) => {
+            table.opened.push(pid);
+            return { read: () => null, close: () => {} };
+        },
         exePath: (pid: number) => `/games/p${pid}`,
         isRunning: () => true,
     };
@@ -37,7 +44,10 @@ vi.mock('@gameslate/sources', async importOriginal => {
 
 vi.mock('./process-match.js', async importOriginal => ({
     ...(await importOriginal<typeof ProcessMatch>()),
-    matchPluginForPid: (pid: number) => table.matches.get(pid) ?? {},
+    matchPluginForPid: (pid: number) =>
+        table.refused.has(pid)
+            ? { kind: 'path-refused', code: 'EACCES' }
+            : { kind: 'matched', match: table.matches.get(pid) ?? {} },
     buildIdOf: () => 'abc',
 }));
 
@@ -66,6 +76,30 @@ describe('WrappedGame.scan', () => {
     beforeEach(() => {
         table.children = new Map([[1, [11, 12]]]);
         table.matches = new Map();
+        table.refused = new Set();
+        table.opened = [];
+    });
+
+    it('SETTINGS-531: a process whose path is refused is not looked at by the unclaimed-console check, which opens memory; an unmatched one is', () => {
+        const check = vi.spyOn(UnclaimedConsoles.prototype, 'check').mockImplementation(() => {});
+        table.matches.set(11, {});
+        table.refused.add(12);
+        const { game } = wrapped();
+        game.tick(1);
+        const looked = check.mock.calls.map(([pid]) => pid);
+        expect(looked).toContain(11);
+        expect(looked).not.toContain(12);
+        expect(table.opened).toEqual([]);
+        check.mockRestore();
+    });
+
+    it("SETTINGS-531: a refused process is never opened, though the walk goes on to the rest of the wrapper's tree", () => {
+        table.refused.add(11);
+        table.matches.set(12, { plugin: PLUGIN });
+        const { game, types } = wrapped();
+        game.tick(1);
+        expect(table.opened).toEqual([12]);
+        expect(types()).toEqual(['bridge:reading']);
     });
 
     it('SHELL-37: a game found but not read is said with its game and build id', () => {

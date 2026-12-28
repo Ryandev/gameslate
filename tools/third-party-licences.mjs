@@ -48,3 +48,14 @@ export function renderLicences(title, modulePaths) {
         );
     return `${title}\n\n${entries.join('\n')}`;
 }
+
+/* the package's own Apache-2.0, and the BSD licence of Google's libwebp, compiled into its module */
+const WEBP_LICENCES = ['LICENSE', 'codec/LICENSE.codec.md'];
+
+/** webp_enc.LICENSE: what goes beside webp_enc.wasm, from the @jsquash/webp yarn installed. */
+export function webpLicence(repoRoot) {
+    const dir = path.join(repoRoot, 'node_modules', '@jsquash', 'webp');
+    return WEBP_LICENCES.map(
+        f => `== @jsquash/webp/${f} ==\n\n${fs.readFileSync(path.join(dir, f), 'utf8').trim()}\n`,
+    ).join('\n');
+}

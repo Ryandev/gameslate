@@ -105,9 +105,30 @@ describe('MapPlaceholder', () => {
 
     /* Review fix: games whose maps are built on the PC said "No floorplan is registered" before
      * the player had built any, as if the game had no map */
-    it('says the maps are not built yet, and where to build them', () => {
-        expect(text('not-built')).toMatch(/none are built yet.*cog.*Build maps/);
-        expect(text('not-built')).not.toMatch(/registered/);
+    it('FIRSTRUN-25: says the maps are not built yet, and points only at a button that is on the page', () => {
+        const words = (buildButton: 'below' | 'elsewhere' | 'none') => {
+            const t = render(
+                <MapPlaceholder
+                    locationTitle="Forest"
+                    locationLabel="Forest"
+                    hasGame
+                    phase="in_stage"
+                    mapStatus="ready"
+                    mapBuild="not-built"
+                    mapsJob={null}
+                    nudgeCard={null}
+                    onNudge={() => undefined}
+                    buildButton={buildButton}
+                />,
+            );
+            return t.container.querySelector('p')?.textContent ?? '';
+        };
+        expect(words('below')).toMatch(/none are built yet: press "Build maps" below\.$/);
+        expect(words('below')).not.toMatch(/cog/);
+        expect(words('none')).toMatch(/none are built yet\.$/);
+        expect(words('none')).not.toMatch(/cog|Build maps/);
+        expect(words('elsewhere')).toBe('Answer on the PC or a paired device.');
+        expect(text('not-built')).not.toMatch(/registered|cog/);
     });
 
     it('says no map was built for this place once some are', () => {

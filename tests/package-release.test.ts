@@ -53,6 +53,7 @@ describe('package-release', () => {
         expect(shipped).toEqual(
             expect.arrayContaining([
                 'LICENSE',
+                'PLUGIN-EXCEPTION.md',
                 'THIRD_PARTY_LICENSES.txt',
                 'THIRD_PARTY_NOTICES.md',
             ]),

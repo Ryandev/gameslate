@@ -21,6 +21,7 @@ import { sectionCount, UntrackedCount } from './MissionList.js';
 import { keptBack, useSpoilers } from './Spoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { mayShowArt, type StepArt } from './step-art.js';
+import { stepHowKey, stepHowOpen } from './step-how.js';
 import { StepPic } from './StepPic.js';
 import { guideView, stepView } from './WalkthroughPassedOver.js';
 import { ChapterSteps, type Shared, type StepRowView } from './WalkthroughSteps.js';
@@ -214,7 +215,7 @@ export function Walkthrough(
         hideFinished?: boolean;
     },
 ) {
-    const { scope } = useSpoilers();
+    const { scope, reveal } = useSpoilers();
     /* the step whose Hint was tapped: a newly reached one starts hidden again */
     const [hintedId, setHintedId] = useState<string | null>(null);
     const { goToNext, card } = useGoToNext();
@@ -259,7 +260,15 @@ export function Walkthrough(
     const nextId = next?.step.id;
     /* cleared, not only passed by: an earlier save can make the same step Next again */
     if (hintedId !== null && hintedId !== nextId) setHintedId(null);
-    const hinted = nextId !== undefined && hintedId === nextId;
+    /* SPOILERS-81: whether the next step's directions (and its whole picture) are open, asked once */
+    const hinted =
+        !!next && stepHowOpen(scope, { id: next.step.id, next: true }, hintedId === next.step.id);
+    const onHint = () => {
+        if (nextId === undefined) return;
+        /* SPOILERS-78: Show how is remembered with the reveals; Hint only for this visit */
+        if (scope.level === 'left') reveal(stepHowKey(nextId));
+        else setHintedId(nextId);
+    };
     const listedAhead = ahead.filter(a => a.view !== 'withheld');
     const chapterCard = (chapter: WalkthroughChapter) => (
         <ChapterCard
@@ -272,13 +281,7 @@ export function Walkthrough(
     );
     return (
         <div className="guide-walkthrough">
-            <NextCard
-                {...props}
-                reach={reach}
-                hinted={hinted}
-                onHint={() => setHintedId(nextId ?? null)}
-                card={card}
-            />
+            <NextCard {...props} reach={reach} hinted={hinted} onHint={onHint} card={card} />
             {recent.map(chapterCard)}
             {ahead.length > 0 && (
                 <p className="guide-ahead">

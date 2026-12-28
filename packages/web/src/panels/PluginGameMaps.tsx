@@ -3,6 +3,7 @@ import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/s
 import { NotFoundNote } from './NotFoundNote.js';
 import { GameNotes, InputHints, lastBuildFailed } from './GameMapsNotes.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { usePcOs } from '../hooks/usePcOs.js';
 import { mapsAreOlder, olderMapsNote } from '../map/mapsCode.js';
 import { FoundFolder, isRow, SourceRow, type BuildStarts } from './PluginBuilds.js';
 import { MayChange } from './PluginFiles.js';
@@ -127,6 +128,18 @@ export const installedOf = (p: PluginView): MapsBuilder => ({
     version: p.version,
 });
 
+/* FIRSTRUN-33: a Windows install has no `gameslate` command to offer */
+function ExtractCommand({ gameId }: { gameId: string }) {
+    if (usePcOs(true)?.pcOs === 'windows') return null;
+    return (
+        <p className="plugin-job-note">
+            {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
+            Or build them on the PC with: gameslate extract-assets {gameId} --input-dir
+            &lt;folder&gt;
+        </p>
+    );
+}
+
 export function GameMaps(props: {
     game: Game;
     /** the game's plugin as installed, to name beside the version that built its maps */
@@ -169,11 +182,7 @@ export function GameMaps(props: {
             {game.sources.length === 0 && !api.data?.foldersError && !(mayChange && game.found) && (
                 <>
                     <NotFoundNote lookedFor={game.lookedFor ?? []} />
-                    <p className="plugin-job-note">
-                        {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
-                        Or build them on the PC with: gameslate extract-assets {game.id} --input-dir
-                        &lt;folder&gt;
-                    </p>
+                    <ExtractCommand gameId={game.id} />
                 </>
             )}
             {mayChange && game.found && (

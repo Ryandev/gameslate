@@ -77,7 +77,7 @@ isn't.
 
 ## 6. Code and notices
 
-Each repo has a `LICENSE`. Each file ported from another project has its `/*! Derived from … */` header
+Each repo has a `LICENSE` (the core GPL-3.0-or-later with `PLUGIN-EXCEPTION.md`, `packages/sdk` MIT). Each file ported from another project has its `/*! Derived from … */` header
 and an entry in `THIRD_PARTY_NOTICES.md`, and its source's licence allows it. Nothing comes from GPL or
 unlicensed code.
 

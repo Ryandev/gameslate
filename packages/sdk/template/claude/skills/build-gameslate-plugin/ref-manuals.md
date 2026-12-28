@@ -212,6 +212,12 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - **A step's first sentence names the place its way starts from,** never "the arena" of the step before:
     the player reads it alone, from anywhere. Hold it with a test over every step (gameslate-ps1's
     `guide/guide.test.ts`, SOTN-154, 2026-12-27).
+  - **A dungeon goes room by room,** each room's floor and door named, with every key's finding and spending, one
+    step per thing the save keeps. For each door read what opens it (a cleared room bars it), and for each foe
+    what hurts it, in the game's source. Then **a second reader follows every step against a guide and the
+    source**, counting keys: two fresh readers who only read the texts passed ten wrong lines (a sword for a foe
+    only fire kills, a torch not yet lit). What the archive tells, a test holds (gameslate-shipofharkinian's
+    `dungeon-steps-archive.test.ts`, 2026-12-28).
   - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
     story chapter before it done (begun) and its own last tracked step not done, with the
     chapter's own `revealWhen`, built from the walkthrough so the two can't drift (gameslate-ps1
@@ -280,6 +286,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
   Why: Majora's Mask sent the maintainer to break ice "with bombs from West Clock Town" with only the
   bow under Needs and no step to buy a Bomb Bag; the same test then found 20 more
   (gameslate-shipofharkinian's `plugin/step-needs.test.ts`, 2026-12-27).
+  - Holding an item's slot isn't having any left: a step that uses bombs reads the count, not the bag.
+  - "Ticked by something later" needs proof that the later thing can't be reached without the item.
 - **For each step, ask who or what must already have happened for this person, door or fight to be
   there, and name the step that says so.** No item check sees it. Read the actor's create check and
   the room's story layers, or the part's script, and compare the step with the side quests, which

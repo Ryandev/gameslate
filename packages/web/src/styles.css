@@ -1956,6 +1956,12 @@ select {
     box-shadow: 0 0 0 3px rgba(125, 41, 56, 0.18);
 }
 
+/* A boss whose marker lies over an exit that opens a map (z 4) is drawn above it: the label pass
+ * marks it (MAP-559). Every other boss keeps its place in the stack (MAP-375, MAP-302). */
+.map-landmark[data-over-exit] {
+    z-index: 5;
+}
+
 /* --- Local 3D Actor / Chest / Owl Portrait Tokens on Map (Red Enemy vs Green NPC Outlines) --- */
 
 .landmark-token {
@@ -2527,6 +2533,53 @@ select {
 /* Completed / Opened Map Markers: Muted Field-Manual Ink with Checkmark & Strikethrough */
 .map-landmark.is-done {
     z-index: 2;
+}
+
+/* An exit that opens a map (MAP-559, MAP-560, #839): over ordinary enemies (3) and their bars,
+ * under bosses (5) and the player; a larger marker with an arrow badge on its corner, which an
+ * exit that opens nothing hasn't, so the two differ by more than colour. */
+.map-landmark.opens-map:not(.is-done):not(.is-spotlight):not(.is-open-pin):not(.is-next-pin) {
+    z-index: 4;
+}
+
+.map-landmark.opens-map :is(.landmark-token, .glyph-token) {
+    transform: scale(1.25);
+}
+
+.map-landmark.opens-map .landmark-dot {
+    width: 14px;
+    height: 14px;
+}
+
+.opens-map-badge {
+    position: absolute;
+    left: 20px;
+    bottom: -1px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--secondary);
+    color: #fff;
+    border: 1.5px solid var(--surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/* the shorter name, where the whole had no room (MAP-561) */
+.map-landmark[data-label-form='short'] .exit-to,
+.map-landmark[data-label-form='lines'] .exit-to {
+    display: none;
+}
+
+/* two lines: the break between the halves is a block, centred (MAP-563) */
+.map-landmark[data-label-form='lines'] .exit-br {
+    display: block;
+}
+
+.map-landmark[data-label-form='lines'] .landmark-tag {
+    text-align: center;
 }
 
 .map-landmark.is-done .landmark-dot {
@@ -5394,6 +5447,11 @@ button.guide-need {
     transform: translate(-50%, 12px);
     z-index: 6;
     pointer-events: none;
+}
+
+/* a bar that lies over an exit that opens a map goes under it, as its enemy is (MAP-559) */
+.enemy-bar-layer[data-under-exit] {
+    z-index: 3;
 }
 
 .enemy-bar-layer .enemy-health {

@@ -31,6 +31,7 @@ const sample = {
                 { kind: 'build-not-listed' },
                 { kind: 'outside-game-folders' },
                 { kind: 'hidden-in-home' },
+                { kind: 'path-unseen' },
                 { kind: 'also-wanted', pluginId: 'b', plugin: 'Other' },
                 { kind: 'found-running' },
             ],

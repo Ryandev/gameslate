@@ -109,7 +109,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (the daemon bundle, its WebAssembly, `web/`, `plugins/`) match its sizes and sha256s and none is
   missing; the installer, the QR printer, the command, the unit, `LICENSE` and
   `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
-  file the installer never reads is `README.md` or a `bin/<name>-gameslate` (the other consoles'
+  file the installer never reads is `README.md`, `PLUGIN-EXCEPTION.md` or a `bin/<name>-gameslate` (the other consoles'
   wrappers: any name of that form); any other is refused.
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.

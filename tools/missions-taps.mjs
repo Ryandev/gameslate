@@ -8,6 +8,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { tapsScript } from './missions-taps-entry.mjs';
+import { howProblems, probeTouch, tapProblems } from './missions-how-problems.mjs';
+
+/* the steps this check's walkthrough draws after the Next one (missions-taps-entry.mjs: k3 to k8) */
+const LATER_STEPS = 6;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LAYOUTS = {
@@ -160,6 +164,37 @@ async function hintProblems(page, layout) {
     return out;
 }
 
+/* runs in the page: what the middle level's Next card shows of how to do the step */
+function howMeasure() {
+    const count = sel => document.querySelectorAll(sel).length;
+    return {
+        directions: count('.guide-next .guide-step-text'),
+        showHow: [...document.querySelectorAll('.guide-next button')].filter(
+            b => b.textContent.trim() === 'Show how',
+        ).length,
+        unseen: count('.step-pic.is-unseen'),
+    };
+}
+
+/* SPOILERS-77 to 79: "Where to go next" keeps the directions behind a real tap on Show how */
+async function showHowProblems(page) {
+    await page.evaluate(() => window.mountWalkthrough('left'));
+    const closed = await page.evaluate(howMeasure);
+    const out = [];
+    const button = page.locator('.guide-next button', { hasText: 'Show how' });
+    if (closed.showHow === 1) {
+        /* THEME-05: probed with elementFromPoint, for the touch area is the ::after's 44 px */
+        out.push(...tapProblems(await button.evaluate(probeTouch)));
+        await button.click();
+    }
+    const opened = await page.evaluate(howMeasure);
+    out.push(...howProblems({ closed, opened, laterSteps: LATER_STEPS }));
+    const ratio = await contrastOf(page, '.guide-next .guide-step-text');
+    if (ratio !== null && ratio < MIN_CONTRAST)
+        out.push(`SPOILERS-77: the directions after Show how read at ${ratio.toFixed(2)}:1`);
+    return out;
+}
+
 /* runs in the page */
 function goneToNext(opened) {
     const card = document.querySelector('.guide-next');
@@ -258,6 +293,7 @@ export async function tapFailures(browser, engine) {
                 const found = [
                     ...(await openedProblems(page, layout)),
                     ...(await hintProblems(page, layout)),
+                    ...(await showHowProblems(page)),
                     ...(await tapNextProblems(page)),
                     ...(await kickerProblems(page)),
                     ...(await routeProblems(page, layout)),
